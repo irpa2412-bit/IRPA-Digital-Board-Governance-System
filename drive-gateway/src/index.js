@@ -150,6 +150,7 @@ import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes
 import { createFormTemplateAuthorisationRouter } from "./formTemplateAuthorisationRoutes.mjs";
 import { createStaffFormWorkflowRouter } from "./staffFormWorkflowRouter.mjs";
 import { createStaffFormSignatureEnvelope, parseStaffFormExternalReference } from "./staffFormSigning.mjs";
+import { isExternalSignatureDeclaration } from "../../src/authorization/signaturePrerequisiteDeclaration.mjs";
 import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";

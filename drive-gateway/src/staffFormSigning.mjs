@@ -28,7 +28,7 @@ export async function buildStaffApplicationSigningPdf(record, signers) {
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const page = pdf.addPage([595.28, 841.89]);
+  let page = pdf.addPage([595.28, 841.89]);
   let y = 790;
   const title = "IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)";
   page.drawText(title, {x:42,y,size:12,font:bold,color:rgb(0.12,0.2,0.16)});
@@ -48,14 +48,15 @@ export async function buildStaffApplicationSigningPdf(record, signers) {
     const label = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ");
     y = drawWrapped(page, label + ": " + (typeof value === "object" ? JSON.stringify(value) : String(value)), regular, {x:48,y,size:9,maxWidth:495,lineHeight:13});
     if (y < 48) {
-      const next = pdf.addPage([595.28,841.89]);
-      y = drawWrapped(next, "STAFF APPLICATION — CONTINUED", bold, {x:42,y:790,size:11,maxWidth:510});
+      page = pdf.addPage([595.28,841.89]);
+      y = drawWrapped(page, "STAFF APPLICATION — CONTINUED", bold, {x:42,y:790,size:11,maxWidth:510});
     }
   }
   y -= 8;
   drawWrapped(page, "This application is signed in the Gateway in the sequence shown below. Each required signature is cryptographically bound to the final completed PDF and its audit trail.", regular, {x:42,y,size:8,maxWidth:510,lineHeight:11,color:rgb(0.3,0.34,0.32)});
 
   const signatureFields = [];
+  const signaturePageStart = pdf.getPageCount() + 1;
   for (let index=0; index<signers.length; index++) {
     const signer = signers[index];
     const signerPage = pdf.addPage([595.28,841.89]);
@@ -71,7 +72,7 @@ export async function buildStaffApplicationSigningPdf(record, signers) {
     signatureFields.push({
       fieldId:"staff-signature-" + (index+1),
       type:"Signature",
-      page:index+2,
+      page:signaturePageStart+index,
       x:0.09,
       y:0.12,
       width:0.78,
