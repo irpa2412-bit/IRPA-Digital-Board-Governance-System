@@ -183,10 +183,10 @@ function buildStaffFormEsignContext(env) {
   const ctx=buildEsignContext({
     env,
     verifyUser:async()=>null,
-    sendInvitation:async({to,name,link,title,ownerName,expiresAt,emailLink,onStage})=>{
+    sendInvitation:async({to,name,link,title,ownerName,expiresAt,emailLink,position,positionCount,onStage})=>{
       const recipient=validateRecipient(to);
       if(!recipient)throw Object.assign(new Error("Invalid staff application signer email address."),{stageCode:"BUILD_MESSAGE"});
-      const subject=buildSignerInvitationSubject({title,position:1,positionCount:1,name});
+      const subject=buildSignerInvitationSubject({title,position,positionCount,name});
       const messageId="<"+crypto.randomUUID()+"@irpa.or.tz>";
       return sendEmailSigningInvitation({
         email:recipient,name,link,title,ownerName,expiresAt,onStage,

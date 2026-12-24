@@ -164,6 +164,14 @@ export async function distributeCompletedSignatureDocument(ctx,envelope,completi
   if(envelope?.status!=="Completed"||!completion?.primaryStorageId||!completion?.finalHash)throw new Error("Only a verified completed signature envelope can be distributed.");
   const finalBytes=bytes||await ctx.storage.get(completion.primaryStorageId);
   if(!(finalBytes instanceof Uint8Array)||!finalBytes.length||await sha256Hex(finalBytes)!==completion.finalHash)throw new Error("The authoritative completed PDF failed its integrity check; distribution was stopped.");
+  if(String(envelope.externalReference||"").startsWith("STAFFFORM-")){
+    const summary={total:0,sent:0,failed:0,pending:0,unknown:0,suppressed:true,reason:"STAFF_APPLICATION_NOTIFICATION_AFTER_ISSUANCE"};
+    const current=await ctx.meta.get("envelopes",envelope.id);
+    if(current?.completion)await ctx.meta.update("envelopes",envelope.id,{
+      completion:{...current.completion,emailDistribution:{status:"SUPPRESSED",reason:summary.reason,recordedAt:ctx.now().toISOString()}}
+    },{ifVersion:current._v});
+    return summary;
+  }
   const recipients=recipientsFor(envelope);
   for(const recipient of recipients){
     const recipientKeyHash=await sha256Hex(recipient.recipientKey);

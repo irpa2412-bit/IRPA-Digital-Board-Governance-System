@@ -294,8 +294,22 @@ export function createStaffFormWorkflowRouter(deps){
     const actual=signed[index],assignment=expected[index];
     if(!assignment||actual.id!==assignment.signerId||clean(actual.email).toLowerCase()!==clean(assignment.email).toLowerCase()||!actual.signedAt)
       fail(409,"STAFF_SIGNATURE_IDENTITY_MISMATCH","The signing identity or sequence does not match the saved Employee Register route.");
-    if(actual.profileUid&&String(actual.profileUid)!==String(assignment.uid||record.requesterUid))fail(409,"STAFF_SIGNATURE_PROFILE_MISMATCH","The authenticated signer profile does not match the Employee Register assignment.");
+    const expectedUid=String(assignment.uid||record.requesterUid);
+    if(!expectedUid||String(actual.profileUid||"")!==expectedUid)fail(409,"STAFF_SIGNATURE_PROFILE_MISMATCH","The signed email-link identity is not bound to the assigned Employee Register UID.");
+    const employeeRows=await getFirestoreDocumentsByField(env,"employees","uid",expectedUid,token,5);
+    const currentEmployee=employeeRows.map(firestoreDocumentToPlain).find(profile=>String(profile?.uid||"")===expectedUid);
+    const currentEmail=clean(currentEmployee?.email||currentEmployee?.emailAddress||currentEmployee?.workEmail||currentEmployee?.officialEmail).toLowerCase();
+    if(!currentEmployee||!isActive(currentEmployee)||!appointmentCurrent(currentEmployee)||currentEmail!==clean(assignment.email).toLowerCase())
+      fail(409,"STAFF_SIGNER_EMPLOYEE_PROFILE_CHANGED","The assigned staff signer is no longer an active Employee Register identity with the saved email address.");
     const isApplicant=assignment.kind==="APPLICANT";
+    if(!isApplicant){
+      const stage=(record.routeSnapshot?.stages||[]).find(item=>Number(item.sequence)===Number(assignment.stageSequence));
+      const start=stage?date(stage.effectiveFrom):null,end=stage?.effectiveTo?endDate(stage.effectiveTo):null,at=new Date();
+      if(!stage||stage.mandatory===false||String(stage.assigneeUid)!==expectedUid||norm(stage.appointmentTitle)!==norm(currentTitle(currentEmployee))||!start||start>at||(end&&end<at))
+        fail(409,"STAFF_SIGNER_AUTHORITY_EXPIRED","The authorising officer's current appointment or route effective period no longer authorises this signature.");
+      if(norm(currentTitle(currentEmployee))===BOARD)
+        fail(403,"BOARD_SECRETARY_OPERATIONAL_AUTHORITY_FORBIDDEN","The Board Secretary cannot sign an operational staff application authorisation stage.");
+    }
     const event={event:isApplicant?"APPLICANT_SIGNED":"AUTHORISATION_SIGNED",actorUid:actual.profileUid||null,assignedOfficerUid:assignment.uid||record.requesterUid,actorIdentityType:actual.identityType||"email-link",actorEmailHash:actual.emailHash||null,actorUidVerified:Boolean(actual.profileUid),authorityRole:isApplicant?"Applicant":assignment.role,stage:assignment.stageSequence||0,stageName:isApplicant?"Applicant signature":assignment.role,authorisedFields:assignment.authorisedFields||[],signerId:actual.id,signatureEnvelopeId:envelope.id,at:actual.signedAt};
     events.push(event);
     if(isApplicant)next.applicantSignedAt=actual.signedAt;
