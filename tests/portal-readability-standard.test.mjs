@@ -18,6 +18,7 @@ function contrast(a, b) {
 
 test("shared portal readability and information architecture styles load through existing application stylesheets", () => {
   assert.match(entry, /\.\/styles\/portal-readability-standard\.css/);
+  assert.match(bootstrap, /import "\.\/styles\/tokens\.css";/);
   assert.match(tokens, /IRPA-DBGS shared portal presentation architecture/);
 });
 test("portal information identity panels remain visible while operational workspace panels remain collapsible", () => {
