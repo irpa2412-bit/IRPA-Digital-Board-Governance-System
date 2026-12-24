@@ -31,6 +31,7 @@ test("portal information identity panels remain visible while operational worksp
   assert.match(entry, /collapsed \? "EXPAND" : "COLLAPSE"/);
 });
 test("shared presentation defines distinct portal surfaces, readable copy, form controls and tables", () => {
+  assert.ok(tokens.includes(".active-portal-content :is("), "Styles must cover portals without a nested .page wrapper.");
   for (const fragment of ["--irpa-ia-canvas", "--irpa-ia-surface", ".welcome-panel", ".panel", "table th", "table td", ":focus-visible"]) {
     assert.ok(tokens.includes(fragment), "Missing presentation contract: " + fragment);
   }
