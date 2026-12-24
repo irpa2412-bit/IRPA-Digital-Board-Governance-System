@@ -231,6 +231,65 @@ export function createStaffFormWorkflowRouter(deps){
     }
     return json({ok:true,request:next},200,headers);
    }
+   const stageFieldsMatch=pathname.match(/^\\/api\\/staff-form-workflow\\/requests\\/([A-Za-z0-9_-]+)\\/fields$/);
+   if(stageFieldsMatch&&["POST","PUT"].includes(request.method)){
+    const id=stageFieldsMatch[1],record=await get(env,who.token,"staffFormWorkflowRequests",id);
+    if(!record)fail(404,"REQUEST_NOT_FOUND","Staff form request not found.");
+    if(record.status!=="PENDING_APPROVAL"||record.assignedUid!==who.uid||record.requesterUid===who.uid)
+      fail(403,"NOT_CURRENT_ASSIGNEE","Only the current assigned approval-stage officer may update stage-owned fields.");
+    const stage=record.routeSnapshot?.stages?.[Number(record.currentStage)-1];
+    if(!stage||stage.mandatory===false||String(stage.assigneeUid)!==who.uid||String(stage.authorisingOfficerUid||stage.assigneeUid)!==who.uid)
+      fail(409,"STAGE_MISMATCH","The request is not assigned to this mandatory approval stage.");
+    if(norm(stage.appointmentTitle)!==norm(currentTitle(who.profile))||norm(currentTitle(who.profile))===BOARD)
+      fail(403,"APPROVER_APPOINTMENT_CHANGED","The assigned approval appointment is no longer current.");
+    const from=date(stage.effectiveFrom),to=stage.effectiveTo?endDate(stage.effectiveTo):null,nowDate=new Date();
+    if(!from||from>nowDate||(to&&to<nowDate))fail(403,"APPROVAL_STAGE_OUTSIDE_EFFECTIVE_DATES","This approval stage is outside its configured effective period.");
+    const assignedFields=(record.routeSnapshot?.stages||[]).filter(item=>String(item.assigneeUid)===who.uid).reduce((sum,item)=>sum+(Array.isArray(item.fieldNames)?item.fieldNames.length:0),0);
+    if(assignedFields>MAX_FIELDS_PER_OFFICER)fail(409,"OFFICER_FIELD_LIMIT_EXCEEDED","This route exceeds the three-field limit for the assigned individual.");
+    const allowed=new Set(Array.isArray(stage.fieldNames)?stage.fieldNames:[]);
+    if(!allowed.size)fail(409,"NO_STAGE_FIELDS_ASSIGNED","No fields are assigned to this approval stage.");
+    const supplied=body.fields&&typeof body.fields==="object"&&!Array.isArray(body.fields)?body.fields:{};
+    const keys=Object.keys(supplied);
+    if(!keys.length)fail(422,"STAGE_FIELDS_REQUIRED","Provide at least one assigned field to update.");
+    if(keys.some(key=>!allowed.has(key)))fail(403,"STAGE_FIELD_SCOPE_FORBIDDEN","An approval stage may update only its explicitly assigned fields.");
+    if(keys.some(key=>financeOwnedFields(record.formType).some(field=>field.name===key)))fail(403,"FINANCE_FIELD_STAGE_FORBIDDEN","Finance-owned fields may only be completed by the Finance processing stage.");
+    const catalogue=new Map(fieldsForForm(record.formType).map(field=>[field.name,field]));
+    const patch={};
+    for(const key of keys){
+     const field=catalogue.get(key),value=supplied[key];
+     if(!field)fail(422,"UNKNOWN_STAGE_FIELD","The assigned field is not in the registered staff-form catalogue.");
+     if(field.fieldOwner==="FINANCE"||field.editableByStage==="FINANCE")fail(403,"FINANCE_FIELD_STAGE_FORBIDDEN","Finance-owned fields may only be completed by the Finance processing stage.");
+     if(value===null||value===undefined||String(value).trim()===""){
+      if(field.required)fail(422,"STAGE_FIELD_REQUIRED","The assigned field "+field.label+" is required.");
+      patch[key]="";
+      continue;
+     }
+     if(field.type==="number"){
+      const number=Number(value);
+      if(!Number.isFinite(number)||number<0)fail(422,"INVALID_STAGE_FIELD_VALUE","The field "+field.label+" must be a non-negative number.");
+      patch[key]=number;
+     }else if(field.type==="date"){
+      const dateText=String(value).trim(),parsed=date(dateText);
+      if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateText)||!parsed||parsed.toISOString().slice(0,10)!==dateText)
+       fail(422,"INVALID_STAGE_FIELD_VALUE","The field "+field.label+" must be a valid date in YYYY-MM-DD format.");
+      patch[key]=dateText;
+     }else{
+      if(typeof value!=="string"&&typeof value!=="number")fail(422,"INVALID_STAGE_FIELD_VALUE","The field "+field.label+" must be text.");
+      const textValue=String(value).replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g,"").trim();
+      if(textValue.length>5000)fail(422,"STAGE_FIELD_TOO_LONG","The field "+field.label+" exceeds the 5,000 character limit.");
+      if(field.type==="select"&&Array.isArray(field.options)&&field.options.length&&!field.options.includes(textValue))
+       fail(422,"INVALID_STAGE_FIELD_OPTION","Choose a registered option for "+field.label+".");
+      patch[key]=textValue;
+     }
+    }
+    const payload=validateFormPayload(record.formType,{...record.payload,...patch});
+    const now=new Date().toISOString(),changed=Object.keys(patch);
+    const event={event:"STAGE_FIELDS_UPDATED",actorUid:who.uid,authorityRole:who.session.authorityRole,stage:record.currentStage,stageName:stage.stageName||("Approval stage "+record.currentStage),fields:changed,at:now};
+    const next={...record,payload,stageFieldUpdates:[...(record.stageFieldUpdates||[]),{stage:Number(record.currentStage),stageName:stage.stageName||"",actorUid:who.uid,fields:changed,at:now}],updatedAt:now,audit:[...(record.audit||[]),event]};
+    await put(env,who.token,"staffFormWorkflowRequests",id,next);
+    await auditEvent(env,who.token,id,event);
+    return json({ok:true,request:next,updatedFields:changed},200,headers);
+   }
    const match=pathname.match(/^\/api\/staff-form-workflow\/requests\/([A-Za-z0-9_-]+)\/(decision|finance)$/);
    if(match&&request.method==="POST"){
     const [,id,action]=match,record=await get(env,who.token,"staffFormWorkflowRequests",id);

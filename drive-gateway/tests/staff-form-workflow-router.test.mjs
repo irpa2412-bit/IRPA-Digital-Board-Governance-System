@@ -38,6 +38,9 @@ test("staff-form implementation keeps self-approval, profile, stage and finance 
  assert.match(source,/EMERGENCY_LOAN_TERMS_REQUIRED/);
  assert.match(source,/FINANCE_FIELDS_APPLICANT_FORBIDDEN/);
   assert.match(source,/MAX_FIELDS_PER_OFFICER=3/);
+ assert.match(source,/STAGE_FIELD_SCOPE_FORBIDDEN/);
+ assert.match(source,/STAGE_FIELDS_UPDATED/);
+ assert.match(source,/NOT_CURRENT_ASSIGNEE/);
   assert.match(source,/fieldNames/);
 });
 
