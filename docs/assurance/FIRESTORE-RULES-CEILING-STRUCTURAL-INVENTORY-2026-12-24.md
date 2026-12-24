@@ -54,9 +54,9 @@ Every candidate deletion or condensation must be recorded with:
 
 ## Implementation boundaries
 
-- Keep the `risks` collection and its production rule until every consumer is migrated and tested. The portal can be consolidated without deleting the register's data or authorization boundary.
-- Keep the official Windows and Android release links, checksums, PWA installation instructions and release provenance when moving download access into an app-entry prompt. The current iPhone/iPad instructions correctly describe the PWA path; do not invent an IPA.
-- ED and DIO must receive read-only Finance visibility only. Do not add either role to `financePersonnel()`, `financeDataEntry()` or any create/update/delete predicate.
+- Keep the `risks` collection and its production rule until every consumer is migrated and tested. The portal can be consolidated without deleting the register's data or authorization boundary. Preserve all existing risk-sharing outlets: risk register records and lifecycle, reports, decisions, action/treatment pathways, supporting documents, audit history, and external-auditor evidence/reporting. The DIO-owned design adds aggregate likelihood × impact analysis and carries record references into the existing outlets; it does not replace or narrow them.
+- Keep every existing Downloads outlet when moving access into an app-entry prompt: official Windows installer link, Android APK link and install instructions, Apple iPhone/iPad PWA instructions, SHA-256 checksums and verification commands, release tag/provenance, and the maintained /downloads/ page. The prompt is an additional front door, not a replacement for the download catalogue. The current iPhone/iPad instructions correctly describe the PWA path; do not invent an IPA.
+- ED and DIO must receive read-only Finance visibility only. Their supervisory view must retain existing read-only register, procurement-handoff, payment-trace and generated-reference reporting outlets, while hiding document issuance and all operational actions. Do not add either role to `financePersonnel()`, `financeDataEntry()` or any create/update/delete predicate.
 - Preserve the existing production Finance Journal, ledger, payment, procurement and authorization controls.
 - Do not change deployment configuration, GitHub settings, credentials, branch protection, CI policy or production rules deployment gates as part of this inventory.
 
@@ -71,8 +71,8 @@ Every candidate deletion or condensation must be recorded with:
 ## Acceptance criteria
 
 - Risk records, history, audit references, reports and external-auditor reads remain intact.
-- The DIO profile has a clear Risk Register + analysis entry point; unrelated staff workflows are not broken.
-- Downloads remain available for Windows, Android and Apple users, with accurate installation and checksum guidance.
+- The DIO profile has a clear Risk Register + analysis entry point; risk records continue flowing to all existing reporting, decision, action, document, audit and external-auditor outlets; unrelated staff workflows are not broken.
+- Downloads retain Windows, Android and Apple installation routes, checksums, verification commands, release provenance and the full official download page.
 - ED/DIO Finance visibility is read-only; direct Firestore/API writes remain denied to them unless separately authorized by an existing operational office.
 - No Finance Journal, payment, procurement or authorization rule is weakened.
 - The compiled production rules artifact is measured and remains below the hard limit with margin.
