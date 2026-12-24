@@ -373,3 +373,8 @@ Official limits: [Firestore pricing/free quota](https://firebase.google.com/docs
 - TRIAL tests must not write ACTUAL records. No production E2E or live production fixture is part of this plan.
 - Every failure is entered once in the consolidated Test Failure Register with exact test, expected/actual, reason, classification, and rerun result. UNKNOWN blocks release.
 - No Firestore rule, production flag, production Gateway/frontend, or paid-plan change is authorized by this design document.
+
+
+## Change and deployment boundary
+
+This pull request is documentation-only. It does not modify Firestore rules or indexes, does not authorize removal of any rule, and does not trigger or authorize a Firestore rules deployment. Any future rule removal remains conditional on a separate Gateway migration, regression evidence, owner approval and an independently authorized deployment.
