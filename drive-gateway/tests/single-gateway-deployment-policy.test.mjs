@@ -32,6 +32,28 @@ test("Gateway rollback is a separate owner-dispatched break-glass action only",(
  assert.match(rollback,/workflow_dispatch:/);
  assert.doesNotMatch(rollback,/^  push:/m);
  assert.match(rollback,/percentage:100/);
+ assert.doesNotMatch(rollback,/^  push:/m,"break-glass rollback must never be triggered by a merge");
+});
+
+test("canonical automatic rollback preserves the complete previous-version and health contract",()=>{
+ const start=canonical.indexOf("      - name: Roll back by promoting the captured Worker version");
+ const end=canonical.indexOf("      - name: Failure summary",start);
+ const block=canonical.slice(start,end);
+ assert.ok(start>=0&&end>start,"canonical workflow must retain an auditable automatic rollback step");
+ for(const required of [
+  "PREVIOUS_VERSION:",
+  "PREVIOUS_COMMIT:",
+  "active.length===1&&Number(active[0]?.percentage)===100&&active[0].version_id===process.env.PREVIOUS_VERSION",
+  "h.ok!==true",
+  'h.environment!=="production"',
+  "h.commit!==process.env.PREVIOUS_COMMIT",
+  "h.documentPathwayV2Enabled!==false",
+  'h.documentPathwayV2Mode!=="disabled"',
+  "h.documentPathwayV2CanaryCount!==0",
+  "h.documentIssuanceModuleEnabled!==true",
+  "h.documentGovernanceEnforced!==false",
+  'rollback:"VERIFIED"'
+ ]) assert.ok(block.includes(required),"automatic rollback must preserve assertion: "+required);
 });
 
 test("frontend workflow deploys only the frontend Worker and cannot deploy or roll back Gateway",()=>{
