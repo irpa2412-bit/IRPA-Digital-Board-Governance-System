@@ -19,7 +19,12 @@
       "firestore.rules",
       "src/components/FinanceAccountingEngine.jsx",
       "src/components/FinanceDonorControlCockpit.jsx",
-      "src/components/DonorFunderRelations.jsx"
+      "src/components/DonorFunderRelations.jsx",
+      "src/pages/EmployeePayments.jsx",
+      "drive-gateway/src/staffFormWorkflowRouter.mjs",
+      "drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
+      "drive-gateway/tests/staff-form-workflow-router.test.mjs",
+      "tests/system-forms-d49-contract.test.mjs"
     ],
     "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
     "prohibitedChanges": [
@@ -165,7 +170,10 @@
       "drive-gateway/src/staffFormWorkflowRouter.mjs",
       "drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
       "drive-gateway/tests/staff-form-workflow-router.test.mjs",
-      "tests/system-forms-d49-contract.test.mjs"
+      "tests/system-forms-d49-contract.test.mjs",
+      "docs/portal-protection/records/members-and-employees-portal.json",
+      "docs/portal-protection/windows/members-and-employees-portal.json",
+      "src/pages/EmployeePayments.jsx"
     ],
     "expectedEffect": "Every registered staff form submission and resubmission is validated by the Gateway regardless of the legacy UI flag. Requests requiring external signature remain explicitly AWAITING_EXTERNAL_DELIVERY and cannot be marked completed without verified signature completion. Requesters can cancel pending external-signature requests; authorised approvers can return/reject them through the existing route. No request is falsely marked sent or signed while external delivery remains disabled.",
     "prohibitedChanges": [
@@ -268,7 +276,10 @@
         "drive-gateway/src/staffFormWorkflowRouter.mjs",
         "drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
         "drive-gateway/tests/staff-form-workflow-router.test.mjs",
-        "tests/system-forms-d49-contract.test.mjs"
+        "tests/system-forms-d49-contract.test.mjs",
+        "docs/portal-protection/records/members-and-employees-portal.json",
+        "docs/portal-protection/windows/members-and-employees-portal.json",
+        "src/pages/EmployeePayments.jsx"
       ],
       "expectedEffect": "Every registered staff form submission and resubmission is validated by the Gateway regardless of the legacy UI flag. Requests requiring external signature remain explicitly AWAITING_EXTERNAL_DELIVERY and cannot be marked completed without verified signature completion. Requesters can cancel pending external-signature requests; authorised approvers can return/reject them through the existing route. No request is falsely marked sent or signed while external delivery remains disabled.",
       "prohibitedChanges": [
