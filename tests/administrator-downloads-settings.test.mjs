@@ -10,6 +10,14 @@ test("application distribution is administered from Administrator Settings, not 
   assert.doesNotMatch(app, /<DownloadInstallPrompt\/>/);
   assert.match(settings, /APPLICATION DISTRIBUTION/);
   assert.match(settings, /Application Downloads & Installation/);
+  assert.match(settings, /function installApplication\(\)/);
+  assert.match(settings, /function downloadDesktopShortcut\(\)/);
+  assert.match(settings, /Install \/ Add to PC/);
+  assert.match(settings, /Download PC Shortcut \.url/);
+  assert.match(settings, /actions\/runs\/35520435278/);
+  assert.match(settings, /archive\/refs\/heads\/main\.zip/);
+  assert.match(settings, /Open Live Application/);
+  assert.match(settings, /Return to Application/);
   assert.match(settings, /href="\/downloads\//);
   assert.match(settings, /IRPA-DBGS-Setup-1\.0\.0\.exe/);
   assert.match(settings, /IRPA-DBGS-Android-debug\.apk/);
