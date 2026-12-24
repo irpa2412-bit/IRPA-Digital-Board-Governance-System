@@ -94,7 +94,7 @@ async function call(h,uid,path,method="GET",body){
 }
 test("staff application signs applicant-first, records each authoriser, verifies, issues, files and notifies before Finance",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
- let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType],fieldNames:["period","justification"]}],financeAssigneeUid:"finance-1"});
  assert.equal(result.response.status,200);
  result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"TRIAL request",recoveryMonths:5,monthlyRecovery:20000}});
  assert.equal(result.response.status,201,JSON.stringify(result.data));
@@ -119,13 +119,16 @@ test("staff application signs applicant-first, records each authoriser, verifies
  result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
  assert.equal(result.response.status,409);
  assert.equal(result.data.code,"SIGNATURE_REQUIRED");
- const approverSigned={...approverPending,status:"Signed",profileUid:"director-senior",signedAt:"2026-12-24T11:02:00.000Z"};
+ const approverSigned={...approverPending,status:"Signed",profileUid:"director-senior",fieldValues:{"staff-field-1-period":"January 2027","staff-field-1-justification":"Updated by the assigned authorising stage"},signedAt:"2026-12-24T11:02:00.000Z"};
  envelope={...envelope,status:"Completed",signers:[applicantSigned,approverSigned]};
  await h.route.onStaffFormSignerProgress({env,envelope});
  stored=h.records.get(id);
  assert.equal(stored.status,"SIGNATURES_COMPLETED");
  assert.equal(stored.assignedUid,null);
  assert.equal(stored.signatureProgressCount,2);
+ assert.equal(stored.payload.period,"January 2027");
+ assert.equal(stored.payload.justification,"Updated by the assigned authorising stage");
+ assert.deepEqual(stored.stageFieldUpdates[0].fields,["period","justification"]);
  assert.ok(stored.audit.some(event=>event.event==="AUTHORISATION_SIGNED"&&event.assignedOfficerUid==="director-senior"));
  const completion={finalHash:"a".repeat(64),primaryStorageId:"completed-pdf",completedAt:"2026-12-24T11:02:00.000Z",cryptographicEvidenceIds:["e1","e2"],fileName:"signed-staff.pdf"};
  const personalCopies={files:[{kind:"owner-copy",recipientUid:"requester-1",id:"my-docs-entry",path:"My Documents/signed-staff.pdf"}],stored:1,failed:0,pending:0};
@@ -314,32 +317,6 @@ test("returned internal staff application receives a new applicant-first signatu
  assert.match(result.data.request.signatureExternalReference,/-A2$/);
  assert.equal(result.data.request.signatureSigners[0].kind,"APPLICANT");
 });
-
-test("only the current mandatory stage may update its assigned fields and all edits are audited",async()=>{
- const h=harness(),formType="SALARY_ADVANCE_REQUEST";
- let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[
-  {stageName:"Department data completion",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType],fieldNames:["period","justification"]},
-  {stageName:"Final authorisation",assigneeUid:"director-junior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType],fieldNames:["monthlyRecovery"]}
- ],financeAssigneeUid:"finance-1"});
- assert.equal(result.response.status,200);
- result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"Original justification",recoveryMonths:5,monthlyRecovery:20000}});
- assert.equal(result.response.status,201);
- const id=result.data.request.id;
- const applicantSigned={id:"S1",order:1,status:"Signed",email:"requester@irpa.test",profileUid:"requester-1",identityType:"email-link",emailHash:"1".repeat(64),signedAt:"2026-12-24T10:00:00.000Z"};
- const approverPending={id:"S2",order:2,status:"Pending",email:"dio@irpa.test",identityType:"email-link",emailHash:"2".repeat(64)};
- await h.route.onStaffFormSignerProgress({env,envelope:{id:result.data.request.signatureEnvelopeId,externalReference:result.data.request.signatureExternalReference,signers:[applicantSigned,approverPending]}});
- result=await call(h,"director-junior","/api/staff-form-workflow/requests/"+id+"/fields","POST",{fields:{period:"Blocked change"}});
- assert.equal(result.response.status,403);
- result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/fields","POST",{fields:{period:"January 2027",justification:"Updated by owning stage"}});
- assert.equal(result.response.status,200,JSON.stringify(result.data));
- assert.equal(result.data.request.payload.period,"January 2027");
- assert.equal(result.data.request.payload.justification,"Updated by owning stage");
- assert.equal(result.data.request.audit.at(-1).event,"STAGE_FIELDS_UPDATED");
- assert.deepEqual(result.data.updatedFields,["period","justification"]);
- result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/fields","POST",{fields:{monthlyRecovery:10000}});
- assert.equal(result.response.status,403);
-});
-
 test("same active employee may hold multiple route stages but no more than three assigned fields",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
  const base={stageName:"Review",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]};
