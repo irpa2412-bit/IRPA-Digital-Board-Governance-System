@@ -115,33 +115,6 @@ test("No submission without completion: missing assigned signature, initials, te
   assert.throws(()=>validateFieldValues(fields,signer,{"TEXT-1":"Done"},{type:"drawn",value:application.value},[application]),/Complete the assigned checkbox field/);
 });
 
-test("Gateway optional fields may remain empty while required fields remain enforced",()=>{
-  const signer={id:"S1",uid:"signer-uid",roleAssignments:[{role:"Signer"}]};
-  const fields=validateEnvelopeFields([
-    {fieldId:"REQUIRED-1",type:"Text",signerId:"S1",required:true,page:1,x:0.1,y:0.1,width:0.2,height:0.1},
-    {fieldId:"OPTIONAL-1",type:"Text",signerId:"S1",required:false,page:1,x:0.1,y:0.2,width:0.2,height:0.1},
-    {fieldId:"OPTIONAL-SELECT",type:"Select",signerId:"S1",required:false,page:1,x:0.1,y:0.3,width:0.2,height:0.1,options:["TZS","USD"]},
-    {fieldId:"OPTIONAL-CHECK",type:"Checkbox",signerId:"S1",required:false,page:1,x:0.1,y:0.4,width:0.1,height:0.1}
-  ],[signer]);
-  assert.deepEqual(validateFieldValues(fields,signer,{
-    "REQUIRED-1":"Completed",
-    "OPTIONAL-1":"",
-    "OPTIONAL-SELECT":"",
-    "OPTIONAL-CHECK":"false"
-  },{type:"typed",value:"Signer"},[]),{
-    "REQUIRED-1":"Completed",
-    "OPTIONAL-1":"",
-    "OPTIONAL-SELECT":"",
-    "OPTIONAL-CHECK":"false"
-  });
-  assert.throws(()=>validateFieldValues(fields,signer,{
-    "REQUIRED-1":"",
-    "OPTIONAL-1":"",
-    "OPTIONAL-SELECT":"",
-    "OPTIONAL-CHECK":"false"
-  },{type:"typed",value:"Signer"},[]),/Complete the assigned text field/);
-});
-
 test("Gateway Select fields accept only registered options before signing",()=>{
   const signer={id:"S1",uid:"signer-uid",roleAssignments:[{role:"Signer"}]};
   const fields=validateEnvelopeFields([{fieldId:"SELECT-1",type:"Select",signerId:"S1",required:true,page:1,x:0.1,y:0.1,width:0.4,height:0.1,options:["TZS","USD"]}],[signer]);

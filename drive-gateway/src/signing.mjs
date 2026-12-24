@@ -205,16 +205,11 @@ export function validateFieldValues(fields,signer,values,signature,fieldApplicat
       // Each assigned Signature/Initials field carries its own confirmed specimen; signer-level evidence remains a separate transaction event.
     }else if(f.type==="Checkbox"){
       value=value===true||value==="true"?"true":value===false||value==="false"?"false":"";
-      if(value===""&&!f.required)value="false";
       if(value==="")throw new HttpError(400,"Complete the assigned checkbox field.");
-      if(f.required&&value!=="true")throw new HttpError(400,"Complete the required checkbox field.");
+      if(value!=="true")throw new HttpError(400,"Complete the assigned checkbox field before signing.");
     }else{
       value=String(value??"").trim();
-      if(!value){
-        if(f.required)throw new HttpError(400,"Complete the assigned "+f.type.toLowerCase()+" field.");
-        out[f.fieldId]="";
-        continue;
-      }
+      if(!value)throw new HttpError(400,"Complete the assigned "+f.type.toLowerCase()+" field.");
       if(f.type==="Select"&&(!Array.isArray(f.options)||!f.options.includes(value)))throw new HttpError(400,"Choose one of the listed options for the assigned select field.");
       if(f.type==="Date"){
         const dateOnly=/^\d{4}-\d{2}-\d{2}$/.test(value);
