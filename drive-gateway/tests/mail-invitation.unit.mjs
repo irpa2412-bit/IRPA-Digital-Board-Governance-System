@@ -45,9 +45,9 @@ test("email signing invitation offers the Gateway installation opportunity along
  assert.match(invitation.text,/Optional Gateway installation:/);
  assert.match(invitation.text,/https:\/\/irpa\.example\.test\//);
  assert.match(invitation.html,/Open secure document link/);
- assert.match(invitation.html,/Open IRPA app installation page/);
+ assert.match(invitation.html,/href="https:\/\/irpa\.example\.test\/">Open IRPA app installation page/);
  assert.match(invitation.html,/Install app or Installation help/);
- assert.doesNotMatch(invitation.html,/emailSignToken/);
+ assert.equal((invitation.html.match(/emailSignToken/g)||[]).length,1,"the signing token stays only in the secure document link");
  assert.match(invitation.html,/does not sign, approve or change this document/);
 });
 
