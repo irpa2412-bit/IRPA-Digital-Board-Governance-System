@@ -117,5 +117,3 @@ draft/renew-communication-and-media-portal-20261208
 
 - 2026-12-21: Renewal branch refreshed against main after PR #1478 retired-staging assertion repairs merged. No portal isolation guard, workflow protection, or deployment control was changed.
 - 2026-12-21T18:51:40.734Z — Members and Employees Portal — RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1494 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922984559 — expires 2026-12-24T18:51:40.734Z
-
-- 2026-12-24T05:47:03.422Z — Members and Employees Portal — RENEW Members and Employees Portal 72-hour repair window for the mandatory staff-form completion / external-signature declaration repair. Include the Gateway staff-form router and its TRIAL lifecycle/contract tests in the authorised scope. Preserve approval routes, authority checks, self-approval prevention and audit. Keep all external-delivery flags OFF. No Firestore rules changes or rules deployment. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1580#issuecomment-8022451498 — expires 2026-12-27T05:47:03.422Z
