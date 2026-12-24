@@ -96,3 +96,13 @@ test("D49-F12 requester receives a completion notification after issuance", () =
   assert.match(staffRouter, /notification/);
   assert.match(staffRouter, /requesterUid/);
 });
+
+test("D49-F13 undelivered external-signature requests expose audited requester cancellation", () => {
+  assert.match(staffRouter, /CANCELLATION_FORBIDDEN/);
+  assert.match(staffRouter, /EXTERNAL_DELIVERY_ALREADY_STARTED/);
+  assert.match(staffRouter, /EXTERNAL_SIGNATURE_ALREADY_COMPLETED/);
+  assert.match(staffRouter, /CANCELLATION_REASON_REQUIRED/);
+  assert.match(staffRouter, /externalSignatureDeliveryStatus:\s*"CANCELLED"/);
+  assert.match(staffUi, /cancelExternalSignature/);
+  assert.match(staffUi, /Cancel pending external signature/);
+});
