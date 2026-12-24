@@ -65,7 +65,9 @@ test("lifecycle completion requires canonical Gateway quorum, PDF hash and crypt
   const lifecycle = await read("../src/documentLifecycle.mjs");
   assert.match(index, /verifyCanonicalSignatureEnvelopeRecord\(ctx,envelopeId\)/);
   assert.match(canonical, /envelope\.status!=="Completed"/);
-  assert.match(canonical, /signers\.some\(s=>s\.status!=="Signed"\|\|!s\.uid\|\|!s\.signedAt\)/);
+  assert.match(canonical, /const hasUid=Boolean\(s\?\.uid\)/);
+  assert.match(canonical, /identityType==="email-link"/);
+  assert.match(canonical, /!hasUid&&!hasEmailIdentity/);
   assert.match(canonical, /finalHash!==envelope\.completion\.finalHash/);
   assert.match(canonical, /verifyCryptographicEvidence\(evidence/);
   assert.match(lifecycle, /deps\.verifyCanonicalSignatureEnvelope\(env,gatewayEnvelopeId\)/);

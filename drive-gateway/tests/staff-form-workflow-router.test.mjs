@@ -31,9 +31,17 @@ test("staff-form implementation keeps self-approval, profile, stage and finance 
  assert.match(source,/Independent authorisation for ED-originated request/);
  assert.match(source,/administrativeProfiles/);
  assert.match(source,/mostSeniorDirector/);
+ assert.match(source,/validateSignaturePrerequisiteDeclaration\(body\.signatureDeclaration\)/);
+ assert.match(source,/EXTERNAL_SIGNATURE_PENDING/);
+ assert.match(source,/AWAITING_EXTERNAL_DELIVERY/);
  assert.match(source,/nextRequiredStage/);
  assert.match(source,/EMERGENCY_LOAN_TERMS_REQUIRED/);
- assert.match(source,/FUNDS_CONFIRMATION_FIELDS_REQUIRED/);
+ assert.match(source,/FINANCE_FIELDS_APPLICANT_FORBIDDEN/);
+  assert.match(source,/MAX_FIELDS_PER_OFFICER=3/);
+ assert.match(source,/STAGE_FIELD_SCOPE_FORBIDDEN/);
+ assert.match(source,/STAGE_FIELDS_UPDATED/);
+ assert.match(source,/STAGE_FIELDS_REQUIRED/);
+  assert.match(source,/fieldNames/);
 });
 
 test("all three requested staff forms are registered and route stages are not role-count hardcoded",async()=>{
@@ -54,6 +62,10 @@ test("ED profile exposes the staff-form route editor while Employee Payments rem
  assert.match(editor,/Save authorisation route/);
  assert.match(editor,/Add approval stage/);
  assert.match(payments,/Review complete form/);
+ assert.doesNotMatch(payments,/VITE_STAFF_FORM_SIGNATURE_DECLARATION_ENABLED/);
+ assert.match(payments,/Prerequisite declaration/);
+ assert.match(payments,/External signer name/);
+ assert.match(payments,/Awaiting external delivery/);
  assert.match(payments,/My pending authorisation tasks/);
 });
 
@@ -70,7 +82,7 @@ test("staff leave forms do not require Finance handoff and Funds Availability is
  assert.match(source,/RETURN_DATE_REQUIRED/);
  assert.match(payments,/Amount to be confirmed/);
  assert.match(payments,/form.requestedAmount/);
- assert.match(source,/FUNDS_CONFIRMATION_FIELDS_REQUIRED/);
+ assert.match(source,/FINANCE_FIELDS_APPLICANT_FORBIDDEN/);
  assert.match(registry,/"Funds Availability Confirmation"/);
  assert.match(registry,/"availableBalance"/);
  assert.match(payments,/InitiatorFormReview/);
@@ -99,11 +111,24 @@ test("staff applications expose seven ordered lifecycle states and review is a s
 });
 
 
-test("approver decisions require the explicit audited Under Review transition",async()=>{
+test("pre-authorisation review is optional and approval decisions remain Gateway-authorised",async()=>{
  const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
  const ui=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
- assert.match(source,/REVIEW_NOT_STARTED/);
- assert.match(source,/record\.applicationStatus!=="UNDER_REVIEW"/);
+ assert.doesNotMatch(source,/REVIEW_NOT_STARTED/);
+ assert.doesNotMatch(source,/record\.applicationStatus!=="UNDER_REVIEW"/);
+ assert.match(source,/NOT_CURRENT_ASSIGNEE/);
+ assert.match(source,/SELF_APPROVAL_FORBIDDEN/);
  assert.match(ui,/startReview\(r\)/);
- assert.match(ui,/applicationStatus!=="UNDER_REVIEW"/);
+ assert.match(ui,/onClick=\{\(\)=>decide\(r,"APPROVE"\)\}/);
+ assert.match(ui,/onClick=\{\(\)=>decide\(r,"RETURN"\)\}/);
+});
+
+test("stage authorisation is limited to its assigned fields and audited separately from visible application context",async()=>{
+ const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
+ const ui=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
+ assert.match(source,/authorisedFields:decision==="APPROVE"\?\(stage\.fieldNames\|\|\[\]\):\[\]/);
+ assert.match(source,/OFFICER_FIELD_LIMIT_EXCEEDED/);
+ assert.match(ui,/Submitted fields — visible for review/);
+ assert.match(ui,/Assigned for authorisation/);
+ assert.match(ui,/Only the fields assigned to this approval stage/);
 });
