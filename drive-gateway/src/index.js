@@ -148,7 +148,7 @@ import { createDocumentGovernanceRouter, assertGovernanceIssue, markGovernanceIs
 import { createRequestAuthorisationRouter } from "./requestAuthorisationRouter.mjs";
 import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes.mjs";
 import { createFormTemplateAuthorisationRouter } from "./formTemplateAuthorisationRoutes.mjs";
-import { createStaffFormWorkflowRouter } from "./staffFormWorkflowRouter.mjs";
+import { createStaffFormWorkflowRouter, runStaffFormVerifiedCompletion } from "./staffFormWorkflowRouter.mjs";
 import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
@@ -282,7 +282,7 @@ async function createStaffFormSignatureEnvelope({env,request,actorUid}){
   return{envelopeId:created.envelopeId,externalReference,signerUid,signerEmail,status:created.status};
 }
 
-const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,json,corsHeaderscreateStaffFormSignatureEnvelope,json,corsHeaders});
+const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,createStaffFormSignatureEnvelope,json,corsHeaders});
 const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
 const externalFormsRouter = createExternalFormsRouter({
   authenticateFirebaseRequest,
