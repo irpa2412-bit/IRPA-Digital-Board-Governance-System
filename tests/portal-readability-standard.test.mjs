@@ -183,7 +183,7 @@ test("selected portal information cards remain visible within a collapsed operat
 test("the shared presentation layer does not change authorization, routing, storage or workflow behavior", () => {
   const presentationLayer = tokens.slice(tokens.indexOf("/* IRPA-DBGS shared portal presentation architecture."));
   assert.ok(presentationLayer.length > 0, "Shared presentation layer marker must exist.");
-  assert.doesNotMatch(presentationLayer, /firebase|firestore|localStorage|sessionStorage|onClick|onSubmit|pointer-events:\\s*none/i);
+  assert.doesNotMatch(presentationLayer, /firebase|firestore|localStorage|sessionStorage|onClick|onSubmit|pointer-events:\s*none/i);
   assert.doesNotMatch(entry, /characterData:\\s*true/);
 });
 
