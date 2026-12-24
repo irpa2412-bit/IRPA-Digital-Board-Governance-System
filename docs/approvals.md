@@ -117,3 +117,5 @@ draft/renew-communication-and-media-portal-20261208
 
 - 2026-12-21: Renewal branch refreshed against main after PR #1478 retired-staging assertion repairs merged. No portal isolation guard, workflow protection, or deployment control was changed.
 - 2026-12-21T18:51:40.734Z — Members and Employees Portal — RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1494 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922984559 — expires 2026-12-24T18:51:40.734Z
+
+- 2026-12-24T04:53:25.839Z — GIS Mapping — RENEW GIS Mapping 72-hour owner-authorized Firestore Rules restructuring and necessary regression tests. Preserve all existing authorization boundaries, access permissions and security protections. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1579#issuecomment-8021083560 — expires 2026-12-27T04:53:25.839Z

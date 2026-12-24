@@ -98,6 +98,16 @@
       "command": "renew",
       "reason": "I am authorizing the extension of 72 more hours for PR #1369",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-24T04:53:25.839Z",
+      "expiresAt": "2026-12-27T04:53:25.839Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping 72-hour owner-authorized Firestore Rules restructuring and necessary regression tests. Preserve all existing authorization boundaries, access permissions and security protections.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1579#issuecomment-8021083560",
+      "command": "renew",
+      "reason": "72-hour owner-authorized Firestore Rules restructuring and necessary regression tests. Preserve all existing authorization boundaries, access permissions and security protections.",
+      "prNumber": null
     }
   ],
   "activeAmendment": {
