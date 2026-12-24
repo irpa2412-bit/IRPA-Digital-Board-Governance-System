@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-18T06:17:20.640Z",
-  "expiresAt": "2026-12-21T06:17:20.640Z",
-  "lastActivityAt": "2026-12-19T11:45:00Z",
+  "openedAt": "2026-12-23T15:33:13.731Z",
+  "expiresAt": "2026-12-26T15:33:13.731Z",
+  "lastActivityAt": "2026-12-23T15:33:13.731Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised platform-wide contrast remediation covering the shared application shell, authentication controls and shared design tokens; GIS Mapping is an eighth independent owner and its existing lock tests remain mandatory.",
@@ -75,6 +75,17 @@
       "at": "2026-12-19T11:45:00Z",
       "action": "owner-authorized shared employee payment workflow rules scope extension",
       "description": "Owner-authorized employee payment migration: shared Firestore rules may retire direct client writes to legacy staffPaymentRequests and explicitly deny browser access to the new Gateway-managed staffFormWorkflow collections. No GIS collections, GIS data, GIS permissions, Worker routes or map behavior change."
+    },
+    {
+      "at": "2026-12-23T15:33:13.731Z",
+      "expiresAt": "2026-12-26T15:33:13.731Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping 72-hour renewal for PR #1571 validation of the shared application-shell integration; preserve the existing GIS-only shared-path scope, dedicated lock tests, baseline evidence requirements and prohibited-change boundaries. No GIS-specific runtime source, map data, GIS permissions, collections, Worker routes or GIS data changes are included.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1571#issuecomment-7998426883",
+      "command": "renew",
+      "reason": "72-hour renewal for PR #1571 validation of the shared application-shell integration; preserve the existing GIS-only shared-path scope, dedicated lock tests, baseline evidence requirements and prohibited-change boundaries. No GIS-specific runtime source, map data, GIS permissions, collections, Worker routes or GIS data changes are included.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
     }
   ],
   "emergencyExpiresAt": null

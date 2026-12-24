@@ -98,6 +98,16 @@
       "command": "renew",
       "reason": "I am authorizing the extension of 72 more hours for PR #1369",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-23T15:33:13.731Z",
+      "expiresAt": "2026-12-26T15:33:13.731Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping 72-hour renewal for PR #1571 validation of the shared application-shell integration; preserve the existing GIS-only shared-path scope, dedicated lock tests, baseline evidence requirements and prohibited-change boundaries. No GIS-specific runtime source, map data, GIS permissions, collections, Worker routes or GIS data changes are included.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1571#issuecomment-7998426883",
+      "command": "renew",
+      "reason": "72-hour renewal for PR #1571 validation of the shared application-shell integration; preserve the existing GIS-only shared-path scope, dedicated lock tests, baseline evidence requirements and prohibited-change boundaries. No GIS-specific runtime source, map data, GIS permissions, collections, Worker routes or GIS data changes are included.",
+      "prNumber": null
     }
   ],
   "activeAmendment": {

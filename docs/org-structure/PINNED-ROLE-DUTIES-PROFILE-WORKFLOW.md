@@ -16,7 +16,7 @@ The role register records the Executive Director and Board Secretary as occupied
 
 ## Amendments and version control
 
-The Executive Director is the designated authority to initiate and approve amendments to role descriptions. Amendments must be versioned, attributable, dated, and preserve prior versions. The Administrator may not select holders, edit role descriptions, assign duties, or approve amendments.
+The Executive Director is the designated authority to initiate and approve amendments to role descriptions. Amendments must be versioned, attributable, dated, and preserve prior versions. The Administrator assigns approved Secretariat administrative roles to delegates but may not select or alter job-description content, change duties, expand authority limits, create employment appointments, or approve amendments.
 
 This change records the amendment authority in the governance configuration and displays it on the Executive Director profile. It does **not** introduce a new client-side write path. The current Firestore rules do not provide an ED-only write target for the static role catalogue. Therefore, actual in-system amendment submission and persistence remain unavailable until a separately secured persistence mechanism is implemented and tested. No Firestore rules were changed in this release.
 

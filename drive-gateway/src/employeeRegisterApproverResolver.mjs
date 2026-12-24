@@ -15,6 +15,22 @@ export const INSTITUTIONAL_APPROVER_DELEGATIONS = Object.freeze([
   // from a Board Secretary role or from a member/administrative profile.
 ]);
 const norm = value => String(value ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+const DIO_ROLE_ALIASES = new Set(["directorinternaloversight","directorofinternaloversight","internaloversightdirector"]);
+const ROLE_TITLE_GROUPS = [DIO_ROLE_ALIASES];
+function roleTitleMatches(left,right){
+ const a=norm(left),b=norm(right);
+ return a===b||ROLE_TITLE_GROUPS.some(group=>group.has(a)&&group.has(b));
+}
+export function hasCurrentRoleAssignment(row, roleTitle, now=new Date()){
+ const entries=Array.isArray(row?.assignedRoleEntries)?row.assignedRoleEntries:[];
+ return entries.some(entry=>{
+  const from=date(entry?.effectiveFrom),to=endDate(entry?.reviewBy);
+  return entry?.assignmentType==="SECRETARIAT_ADMINISTRATIVE_ROLE"&&
+   String(entry?.status||"").toUpperCase()==="ACTIVE"&&
+   roleTitleMatches(entry?.roleTitle,roleTitle)&&
+   !!from&&from<=now&&(!entry?.reviewBy||(!!to&&to>=now));
+ });
+}
 const boardSecretary = value => norm(value) === "boardsecretary";
 const director = value => {
   const role = norm(value);
@@ -110,9 +126,16 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     // employees retain every existing eligibility flag and restriction.
     if (!active(row) || (!isExecutiveDirector && (row.documentApprovalAvailable === false || row.approvalEligible === false))) continue;
     if (!appointment.current) continue;
-    // A Board Secretary appointment is never an approval basis. If the same
-    // person also holds ED, the ED appointment alone is considered.
     const appointmentTitle = appointment.title;
+    // Board Secretary is never an approval basis, including through an ED grant.
+    // A dual ED/Board Secretary incumbent is evaluated only on the ED appointment.
+    if (boardSecretary(appointmentTitle)) continue;
+    const delegation = delegationFor(row,String(portal).toUpperCase(),docType,now,delegations);
+    const hasAssignedRole = hasCurrentRoleAssignment(row,appointmentTitle,now);
+    // Secretariat office-based eligibility requires a current assigned role.
+    // A separate, current ED-issued delegation remains an independent route for
+    // active employees; it must not be silently revoked by this role-assignment change.
+    if (!isExecutiveDirector && !hasAssignedRole && !delegation) continue;
     const higherOfficial = INSTITUTIONAL_HIGHER_OFFICIAL_APPOINTMENTS.find(item =>
       norm(item.appointmentTitle) === norm(appointmentTitle) && item.status === "APPROVED" &&
       date(item.effectiveFrom) && date(item.effectiveFrom) <= now &&
@@ -125,7 +148,6 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     const scopedOperationalTitle = isExecutiveDirector
       ? appointmentTitle
       : baseAppointmentTitle && (!roleScope || roleScope.includes(norm(baseAppointmentTitle))) ? baseAppointmentTitle : null;
-    const delegation = delegationFor(row,String(portal).toUpperCase(),docType,now,delegations);
     // ED authority is additive and remains independently eligible across every
     // management document type. Delegations never replace or narrow ED authority.
     const financePortal = String(portal).toUpperCase() === "FINANCE";
@@ -134,7 +156,7 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
       // Board-reporting Director of Internal Oversight. An ED delegate is a
       // fallback only when no active, current DIO appointment exists.
       if (activeInternalOversightDirectorExists) {
-        if (!isInternalOversightDirector(row)) continue;
+        if (!isInternalOversightDirector(row) || !hasCurrentRoleAssignment(row,appointmentTitle,now)) continue;
       } else if (!delegation) continue;
     } else if (financePortal && !isExecutiveDirector && !delegation) continue;
     if (!financePortal && !isExecutiveDirector && !scopedOperationalTitle && !delegation) continue;
@@ -225,6 +247,9 @@ export async function canInitiate({ portal, docType, employeeId, deps, env = {},
   // The Executive Director may initiate on the strength of the current ED appointment.
   const hasEdAppointment = appointments.some(a => norm(a.title || a.position || a.designation || a.institutionalDesignation || employee.role || employee.position) === "executivedirector");
   if (hasEdAppointment) return {allowed:true,employeeUid:uid,grantId:null,appointmentTitle:"Executive Director",ruleVersion:INITIATOR_RULE_VERSION};
+  // Initiator authority remains separate from Secretariat role assignment.
+  // Active personnel with a current appointment may initiate only when the
+  // existing ED-issued, dated, scoped INITIATOR grant is valid.
   if (!Array.isArray(delegations)) {
     const stored = await deps.getFirestoreDocumentsByField(env,"approverDelegations","status","ACTIVE",token,500).catch(() => []);
     delegations = stored.map(deps.firestoreDocumentToPlain).filter(Boolean);

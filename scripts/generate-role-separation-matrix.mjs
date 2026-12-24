@@ -10,7 +10,7 @@ for(const item of manifest.capabilities){
   assert.ok(allowed.has(item.authority),"Unclassified capability: "+item.id);
   assert.ok(item.source,"Capability source is required: "+item.id);
 }
-const sourceFiles=["src/App.jsx","drive-gateway/src/stampProfileRoutes.mjs","drive-gateway/src/stampRoutes.mjs","drive-gateway/src/router.mjs","src/pages/MeetingRoom.jsx","src/pages/FinancePortfolio.jsx","src/pages/AdministrativeProfiles.jsx","src/pages/JobDescriptionWorkflowPortal.jsx","drive-gateway/src/signing.mjs","drive-gateway/src/signatureWorkflowVisibility.mjs"];
+const sourceFiles=["src/App.jsx","drive-gateway/src/stampProfileRoutes.mjs","drive-gateway/src/stampRoutes.mjs","drive-gateway/src/router.mjs","src/pages/MeetingRoom.jsx","src/pages/FinancePortfolio.jsx","src/pages/AdministrativeProfiles.jsx","src/pages/JobDescriptionWorkflowPortal.jsx","src/pages/RolesAssignmentPortal.jsx","drive-gateway/src/signing.mjs","drive-gateway/src/signatureWorkflowVisibility.mjs"];
 const discovered=new Set();
 for(const file of sourceFiles){
  const content=fs.readFileSync(file,"utf8");
