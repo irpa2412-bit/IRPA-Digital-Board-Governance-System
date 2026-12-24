@@ -89,4 +89,5 @@ test("Risk Register analysis remains in Internal Oversight with shared workflow 
 test("ED and DIO receive Finance navigation and explicit read-only presentation", () => {
   assert.ok(source.includes('if(["Executive Director","Director Internal Oversight","Internal Oversight Director"].includes(selected))m.push("Finance Portfolio")'));
   assert.ok(source.includes('readOnlyAccess={["Executive Director","Director Internal Oversight","Internal Oversight Director"].includes(selectedAuthority)}'));
+  assert.ok(source.includes('financePortalAccess=sessionAdministrator||isFinancePortalMember(authorityProfile,authorityEmployee)||financeInitiatorPortalAccess||["Director Internal Oversight","Internal Oversight Director"].includes(selectedAuthority)'));
 });
