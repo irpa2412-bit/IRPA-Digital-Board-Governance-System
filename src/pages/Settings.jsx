@@ -229,8 +229,8 @@ export default function Settings({ admin = false, section = "settings" }) {
           <div className="panel-header">
             <div>
               <span className="eyebrow">ADMINISTRATOR · RELEASE DOWNLOADS</span>
-              <h2 id="application-distribution-title">Windows and Android Packages</h2>
-              <p className="panel-description">The only maintained package-download routes are listed here. Verify each published SHA-256 checksum before installation.</p>
+              <h2 id="application-distribution-title">Application Installation</h2>
+              <p className="panel-description">Official Windows and Android installer packages, plus the iPhone/iPad Home Screen installation route. Verify published package checksums before installation.</p>
             </div>
           </div>
           <div className="dashboard-grid">
@@ -245,6 +245,18 @@ export default function Settings({ admin = false, section = "settings" }) {
               <small>Published debug-signed package · minimum Android 7.0 (API 24).</small>
               <a className="secondary-button" href="https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/releases/download/offline-app-v1/IRPA-DBGS-Android-debug.apk" target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:12,textDecoration:"none"}}>Download Android APK</a>
               <small style={{display:"block",marginTop:8}}>SHA-256: 0a24d9483cb37eaa2f9a442ec052868c0950e530d4201c91f91723304bac464a</small>
+            </article>
+            <article className="stat-card">
+              <strong>iPhone and iPad · iOS web app</strong>
+              <small>No native iOS IPA is published. Install IRPA Digital Governance from Safari as a Home Screen web app (PWA); no separate App Store or IPA download is required.</small>
+              <a className="secondary-button" href="https://irpa-digital-board-governance.web.app/" target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:12,textDecoration:"none"}}>Open IRPA for iPhone / iPad installation</a>
+              <ol style={{marginTop:12,paddingLeft:20}}>
+                <li>Open this link in Safari on your iPhone or iPad.</li>
+                <li>Tap Share, then choose “Add to Home Screen”.</li>
+                <li>Confirm the app name and tap Add.</li>
+                <li>Launch IRPA Digital Governance from the Home Screen.</li>
+              </ol>
+              <small style={{display:"block",marginTop:8}}>Offline access is limited to app content cached on the device; online services require connectivity. This is the supported iOS installation route, not a native IPA package.</small>
             </article>
           </div>
         </section>
