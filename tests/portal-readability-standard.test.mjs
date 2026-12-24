@@ -184,3 +184,14 @@ test("the shared presentation layer does not change authorization, routing, stor
   assert.doesNotMatch(tokens, /firebase|firestore|localStorage|sessionStorage|onClick|onSubmit|pointer-events:\s*none/i);
   assert.doesNotMatch(entry, /characterData:\s*true/);
 });
+
+
+test("operational stat, identity, workflow-stage and record-detail cards are not exempted from parent collapse", () => {
+  const keepVisible = entry.slice(
+    entry.indexOf("const KEEP_VISIBLE_CONTENT_SELECTOR"),
+    entry.indexOf("const NEVER_COLLAPSE_PANE_SELECTOR")
+  );
+  for (const selector of [".stat-card", ".identity-card", ".workflow-stage", ".record-details"]) {
+    assert.ok(!keepVisible.includes(selector), "Operational card must collapse with its parent: " + selector);
+  }
+});
