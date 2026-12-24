@@ -18,6 +18,8 @@ beforeEach(async () => {
     const db = context.firestore();
     await db.doc("members/finance-staff").set({status:"Active", department:"Finance & Administration", unit:"Finance Unit", role:"Finance Officer"});
     await db.doc("members/executive").set({status:"Active", department:"Executive Office", unit:"Executive Director's Office", role:"Executive Director"});
+    await db.doc("members/dio").set({status:"Active", department:"Internal Oversight", unit:"Director Internal Oversight", role:"Director Internal Oversight"});
+    await db.doc("staffPaymentRequests/legacy-payment").set({employeeUid:"employee-target",involvedUids:[],status:"Submitted",amount:100});
     await db.doc("members/outsider").set({status:"Active", department:"Environment & Sustainable Rangeland Management", unit:"Rangeland Management Unit", role:"Rangeland Officer"});
     await db.doc("financeTransactions/live-record").set({recordOrigin:"PRODUCTION",status:"Draft",workflowStage:"Draft",amount:500});
     await db.doc("financeTransactions/trial-record").set({recordOrigin:"TRIAL",status:"Draft",workflowStage:"Draft",postingStatus:"Unposted",amount:5});
@@ -26,6 +28,7 @@ beforeEach(async () => {
 });
 const finance = () => env.authenticatedContext("finance-staff").firestore();
 const executive = () => env.authenticatedContext("executive").firestore();
+const dio = () => env.authenticatedContext("dio").firestore();
 const outsider = () => env.authenticatedContext("outsider").firestore();
 const admin = () => env.authenticatedContext("admin-user", {admin:true}).firestore();
 
@@ -48,4 +51,18 @@ test("Assigned executive role is review-only, not full finance write access", as
 test("Unassigned profile cannot read finance records", async () => {
   await assertFails(outsider().doc("financeTransactions/live-record").get());
   await assertFails(outsider().doc("financeTransactions/trial-record").get());
+});
+
+
+test("Director Internal Oversight has read-only access to the Finance portfolio and legacy staff-payment register", async () => {
+  await assertSucceeds(dio().doc("financeTransactions/live-record").get());
+  await assertSucceeds(dio().doc("staffPaymentRequests/legacy-payment").get());
+  await assertFails(dio().doc("financeTransactions/new-record").set({recordOrigin:"PRODUCTION",status:"Draft",workflowStage:"Draft",amount:10}));
+  await assertFails(dio().doc("staffPaymentRequests/legacy-payment").update({status:"Authorized"}));
+  await assertFails(dio().doc("staffPaymentRequests/new-request").set({employeeUid:"dio",status:"Submitted",amount:10}));
+});
+
+test("Executive Director retains Finance viewer access to legacy staff-payment records without write access", async () => {
+  await assertSucceeds(executive().doc("staffPaymentRequests/legacy-payment").get());
+  await assertFails(executive().doc("staffPaymentRequests/legacy-payment").update({status:"Authorized"}));
 });
