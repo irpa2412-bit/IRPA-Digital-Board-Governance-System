@@ -12,6 +12,7 @@ export const IRPA_DOCUMENT_TYPES = Object.freeze({
   EXPENSE_CLAIM_TRAVEL_AUTHORISATION:{label:"Expense Claim / Travel Authorisation",code:"ETA",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","claimant","destination","purpose","amount","currency","travelDates","approvedBy"],registration:true},
   PETTY_CASH_IMPREST_VOUCHER:{label:"Petty Cash Imprest Voucher",code:"PCV",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","custodian","amount","currency","purpose","retirementDate","approvedBy"],registration:true},
   DONOR_FINANCIAL_REPORT:{label:"Donor Financial Report",code:"DFRPT",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","donor","project","periodStart","periodEnd","currency","preparedBy","approvedBy"],registration:true},
+  STAFF_APPLICATION:{label:"Staff Application",code:"SA",portal:"Staff Applications",department:"Human Resources",issueScope:"CENTRAL_AUTHORIZATION_ONLY",fields:["date","requestId","formType","requesterName","requesterEmployeeNumber","requesterAppointment","applicationPayload","authorisingOffice","authorisingOfficerName","authorisingOfficerRole","authorisedAt","financeStatus","paymentTransactionReference","signatureEnvelopeId","signatureFinalHash"],registration:true},
   DOCUMENT_REGISTER:{label:"Document Register",code:"REG",portal:"Documents Portal",department:"Administration",issueScope:"GOVERNANCE",fields:["date","title","documentType","classification","custodian"],registration:false}
 });
 
