@@ -41,7 +41,7 @@ function harness({
     if (url.endsWith("/deployments")) {
       const selected = deploymentResponses[Math.min(deploymentIndex, deploymentResponses.length - 1)];
       deploymentIndex += 1;
-      return selected;
+      return selected.clone();
     }
     const selected = healthResponses[Math.min(healthIndex, healthResponses.length - 1)];
     healthIndex += 1;
