@@ -110,6 +110,9 @@ draft/renew-communication-and-media-portal-20261208
 
 - 2026-12-18T06:19:54.123Z — Signature Portal — RENEW Signature Portal I am authorizing the extension of 72 more hours for PR #1369 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832176351 — expires 2026-12-21T06:19:54.123Z
 
+
+- 2026-12-21T09:56:22.172Z — Signature Portal — RENEW Signature Portal Owner-authorized renewal for the owner-first and assigned-signer Gateway signing-session entry repair. Acceptance includes active Signature Profile holders opening their authenticated Gateway, loading their assigned document and profile, confirming their saved specimen, completing assigned fields and finalizing in configured order. Preserve ordinary external email-link signers and all signing, identity, invitation, PDF, certificate, hash, archive, Firestore and deployment protections; no unrelated Signature Portal changes. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1473#issuecomment-7908308703 — expires 2026-12-24T09:56:22.172Z
+
 - 2026-12-21T10:57:56.431Z — Signature Portal — RENEW Signature Portal narrow shared client helper scope for owner-controlled personal signing-portal deletion; preserve all existing signing and archive invariants and Signature Portal lock tests. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1477#issuecomment-7909755916 — expires 2026-12-24T10:57:56.431Z
 
 
