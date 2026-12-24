@@ -73,3 +73,13 @@ Required E2E order assertion: `verified signature completion < official issuance
 ### Merge accountability record
 
 GitHub's merged-PR record identifies `irpa2412-bit` as the actor who merged PR #1580 at 2026-12-24T14:51:45Z. The PR body records that the owner had explicitly authorised Gateway and web production deployment. The GitHub record does not explain why the merge proceeded without a prior report in this conversation; motive is not inferable from the merge metadata.
+
+
+## Follow-on repair progress — PR #1590 head `cb08d87063865b6043cff00d4a27c40cd939fc47` (2026-12-24)
+
+| Area | Change made | Verification / remaining work |
+|---|---|---|
+| D49-F10 canonical signature gate | The lifecycle now re-runs canonical verification on every completion/retry; requires a completed envelope, non-empty signed PDF storage reference, all signer records in Signed state with timestamps and unique IDs, one unique cryptographic evidence ID per signer, and identical verified/completion SHA-256. A previously persisted hash that differs from the canonical re-verification stops issuance. | New negative tests cover incomplete signer quorum, duplicate evidence IDs and changed hash on retry. CI has not yet reported a completed run for this head; no pass is claimed. |
+| Drive 404 diagnostics | The read-only migration script now performs a Drive metadata lookup before media download and includes document type, title, date, owner UID, stored Drive file ID, metadata/download HTTP status, trash state and a cautious likely-cause classification in each failure record. It does not delete files or write storage references in dry-run mode. | This improves the next dry-run evidence. It has not been executed; therefore it does not identify the actual cause for the 12 existing 404s. Existing records remain UNKNOWN pending read-only recheck. |
+| Gateway callback and production adapters | Still not wired. The current staff-form route does not create/link a canonical Signature Gateway envelope; the lifecycle orchestrator still has no production issuance, requester My Documents resolution/filing or requester notification adapters. | D49-F10–F12 remain incomplete. Do not treat the adapter-harness tests as proof of production end-to-end integration. |
+| PR state | #1590 remains open and draft. | No merge, deployment, manual dispatch, rules publication, external-delivery flag change, Drive migration or deletion was performed. |
