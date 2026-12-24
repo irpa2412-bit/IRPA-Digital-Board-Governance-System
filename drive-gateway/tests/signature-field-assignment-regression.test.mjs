@@ -115,6 +115,13 @@ test("No submission without completion: missing assigned signature, initials, te
   assert.throws(()=>validateFieldValues(fields,signer,{"TEXT-1":"Done"},{type:"drawn",value:application.value},[application]),/Complete the assigned checkbox field/);
 });
 
+test("Gateway Select fields accept only registered options before signing",()=>{
+  const signer={id:"S1",uid:"signer-uid",roleAssignments:[{role:"Signer"}]};
+  const fields=validateEnvelopeFields([{fieldId:"SELECT-1",type:"Select",signerId:"S1",required:true,page:1,x:0.1,y:0.1,width:0.4,height:0.1,options:["TZS","USD"]}],[signer]);
+  assert.deepEqual(validateFieldValues(fields,signer,{"SELECT-1":"TZS"},{type:"typed",value:"Signer"},[]),{"SELECT-1":"TZS"});
+  assert.throws(()=>validateFieldValues(fields,signer,{"SELECT-1":"EUR"},{type:"typed",value:"Signer"},[]),/listed options/);
+});
+
 test("Gateway Number fields reject negative and non-numeric values before signature submission",()=>{
   const signer={id:"S1",uid:"signer-uid",roleAssignments:[{role:"Signer"}]};
   const fields=validateEnvelopeFields([{fieldId:"NUMBER-1",type:"Number",signerId:"S1",required:true,page:1,x:0.1,y:0.1,width:0.2,height:0.1}],[signer]);

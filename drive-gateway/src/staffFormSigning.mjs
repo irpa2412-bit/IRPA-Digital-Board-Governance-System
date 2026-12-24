@@ -105,13 +105,13 @@ export async function buildStaffApplicationSigningPdf(record, signers) {
     if(assignedFields.length>3)throw new Error("A staff authorising officer may receive no more than three stage-owned fields.");
     for(let fieldIndex=0;fieldIndex<assignedFields.length;fieldIndex++){
       const field=assignedFields[fieldIndex],fieldY=470-fieldIndex*112,fieldHeight=34;
-      const gatewayType=field.type==="number"?"Number":field.type==="date"?"Date":field.type==="textarea"?"Remarks":"Text";
+      const gatewayType=field.type==="number"?"Number":field.type==="date"?"Date":field.type==="textarea"?"Remarks":field.type==="select"?"Select":"Text";
       const placeholder=field.type==="select"?(field.label+" — options: "+(field.options||[]).join(", ")):field.label;
       signerPage.drawText(field.label+" *",{x:54,y:fieldY+fieldHeight+7,size:9,font:bold,color:rgb(0.16,0.2,0.18)});
       signerPage.drawRectangle({x:54,y:fieldY,width:470,height:fieldHeight,borderWidth:1,borderColor:rgb(0.35,0.4,0.37)});
       signerPage.drawText("Complete this assigned field in the Gateway",{x:64,y:fieldY+12,size:8,font:regular,color:rgb(0.4,0.43,0.4)});
       const topFraction=(841.89-fieldY-fieldHeight)/841.89;
-      signatureFields.push({fieldId:"staff-field-"+(signer.stageSequence||index)+"-"+field.name,type:gatewayType,page:signaturePageStart+index,x:54/595.28,y:topFraction,width:470/595.28,height:fieldHeight/841.89,coordinateSpace:SIGNATURE_FIELD_COORDINATE_SPACE,signerId:"S"+(index+1),required:true,placeholder});
+      signatureFields.push({fieldId:"staff-field-"+(signer.stageSequence||index)+"-"+field.name,type:gatewayType,page:signaturePageStart+index,x:54/595.28,y:topFraction,width:470/595.28,height:fieldHeight/841.89,coordinateSpace:SIGNATURE_FIELD_COORDINATE_SPACE,signerId:"S"+(index+1),required:true,placeholder,...(field.type==="select"?{options:field.options||[]}: {})});
     }
     signerPage.drawRectangle({x:54,y:112,width:470,height:108,borderWidth:1,borderColor:rgb(0.35,0.4,0.37)});
     signerPage.drawText("Electronic signature field", {x:68,y:198,size:9,font:regular,color:rgb(0.35,0.4,0.37)});

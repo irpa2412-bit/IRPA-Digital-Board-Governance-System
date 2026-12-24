@@ -168,14 +168,16 @@ export function validateEnvelopeFields(fields,signers){
   if(fields==null)return[];
   if(!Array.isArray(fields)||fields.length>100)throw new HttpError(400,"Invalid signing fields.");
   const ids=new Set(),byId=new Map((signers||[]).map(x=>[x.id,x])),uids=new Set((signers||[]).map(x=>x.uid).filter(Boolean));
-  const allowed=new Set(["Signature","Initials","Date","Number","Text","Comment","Remarks","Checkbox","Name","Title"]);
+  const allowed=new Set(["Signature","Initials","Date","Number","Text","Comment","Remarks","Checkbox","Name","Title","Select"]);
   return fields.map(f=>{
     const fieldId=cleanSegment(f?.fieldId,100),type=String(f?.type||"");
     const normalized=normalizeSignatureField({page:f?.page||1,x:f?.x??10,y:f?.y??80,width:f?.width??24,height:f?.height??9,coordinateSpace:f?.coordinateSpace,fieldId}),page=Number(normalized.page),x=Number(normalized.x),y=Number(normalized.y),width=Number(normalized.width),height=Number(normalized.height),requestedSignerId=String(f?.signerId||""),signerUid=String(f?.signerUid||""),roleAssignmentIndex=f?.roleAssignmentIndex==null?0:Number(f.roleAssignmentIndex);
     const assigned=requestedSignerId?byId.get(requestedSignerId):(signerUid?(signers||[]).find(item=>item.uid===signerUid):null);
     if(!fieldId||ids.has(fieldId)||!allowed.has(type)||!assigned||!Number.isInteger(roleAssignmentIndex)||roleAssignmentIndex<0||roleAssignmentIndex>=Math.max(1,Array.isArray(assigned.roleAssignments)?assigned.roleAssignments.length:1)||(signerUid&&assigned.uid!==signerUid)||!Number.isInteger(page)||page<1||page>500||![x,y,width,height].every(Number.isFinite)||x<0||y<0||width<=0||height<=0||x+width>1||y+height>1)throw new HttpError(400,"A signing field is invalid or assigned to an unauthorized signer.");
     ids.add(fieldId);
-    return{fieldId,type,page,x,y,width,height,coordinateSpace:SIGNATURE_FIELD_COORDINATE_SPACE,signerId:assigned.id,signerUid:assigned.uid||null,roleAssignmentIndex,required:f?.required===true,placeholder:cleanText(f?.placeholder||"",160)};
+    const options=type==="Select"?[...new Set((Array.isArray(f?.options)?f.options:[]).map(value=>cleanText(value,160)).filter(Boolean))]:undefined;
+    if(type==="Select"&&(!options?.length||options.length>100))throw new HttpError(400,"A Select signing field requires between 1 and 100 valid options.");
+    return{fieldId,type,page,x,y,width,height,coordinateSpace:SIGNATURE_FIELD_COORDINATE_SPACE,signerId:assigned.id,signerUid:assigned.uid||null,roleAssignmentIndex,required:f?.required===true,placeholder:cleanText(f?.placeholder||"",160),...(type==="Select"?{options}:{})};
   });
 }
 export function validateFieldValues(fields,signer,values,signature,fieldApplications=[]){
@@ -207,6 +209,7 @@ export function validateFieldValues(fields,signer,values,signature,fieldApplicat
     }else{
       value=String(value??"").trim();
       if(!value)throw new HttpError(400,"Complete the assigned "+f.type.toLowerCase()+" field.");
+      if(f.type==="Select"&&(!Array.isArray(f.options)||!f.options.includes(value)))throw new HttpError(400,"Choose one of the listed options for the assigned select field.");
       if(f.type==="Date"){
         const dateOnly=/^\d{4}-\d{2}-\d{2}$/.test(value);
         const dateTime=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value);
