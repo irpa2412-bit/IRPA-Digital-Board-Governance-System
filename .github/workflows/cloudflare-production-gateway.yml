@@ -123,7 +123,15 @@ jobs:
         run: |
           set -euo pipefail
           echo "Deploying production Worker from commit ${GIT_SHA} (no --env override)."
-          npx wrangler deploy --config wrangler.toml --name irpa-google-drive-gateway --var "GIT_SHA:${GIT_SHA}" 2>&1 | tee /tmp/irpa-deploy.log
+          npx wrangler deploy \
+            --config wrangler.toml \
+            --name irpa-google-drive-gateway \
+            --keep-vars \
+            --var "GIT_SHA:${GIT_SHA}" \
+            --var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false" \
+            --var "IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:false" \
+            --var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:" \
+            2>&1 | tee /tmp/irpa-deploy.log
 
       - name: Verify production gateway health
         env:
@@ -142,7 +150,16 @@ jobs:
               const fs = require("node:fs");
               try {
                 const health = JSON.parse(fs.readFileSync("/tmp/health.json", "utf8"));
-                if (health.ok === true && health.environment !== "staging" && health.commit === process.env.GIT_SHA) process.exit(0);
+                if (
+                  health.ok === true &&
+                  health.environment === "production" &&
+                  health.commit === process.env.GIT_SHA &&
+                  health.documentPathwayV2Enabled === false &&
+                  health.documentPathwayV2Mode === "disabled" &&
+                  health.documentPathwayV2CanaryCount === 0 &&
+                  health.documentIssuanceModuleEnabled === true &&
+                  health.documentGovernanceEnforced === false
+                ) process.exit(0);
               } catch {}
               process.exit(1);
             '; then
@@ -157,6 +174,45 @@ jobs:
             node -e 'try { const h=require("/tmp/health.json"); console.log(JSON.stringify({ok:h.ok,environment:h.environment,commit:h.commit})); } catch {}'
           fi
           exit 1
+      - name: Verify and report active Gateway Worker version
+        if: success()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GIT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway/deployments"
+          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url" >/tmp/current-deployments.json
+          curl --fail --silent --show-error --max-time 15 https://irpa-google-drive-gateway.irpa-governance.workers.dev/health >/tmp/current-health.json
+          node <<'NODE'
+          const fs=require("node:fs");
+          const x=JSON.parse(fs.readFileSync("/tmp/current-deployments.json","utf8"));
+          const h=JSON.parse(fs.readFileSync("/tmp/current-health.json","utf8"));
+          const d=x.result?.deployments?.[0];
+          const active=(d?.versions||[]).filter(v=>Number(v?.percentage)===100);
+          if(x.success!==true||active.length!==1||!active[0]?.version_id) throw new Error("GATEWAY_ACTIVE_VERSION_NOT_UNAMBIGUOUS");
+          if(
+            h.ok!==true||
+            h.environment!=="production"||
+            h.commit!==process.env.GIT_SHA||
+            h.documentPathwayV2Enabled!==false||
+            h.documentPathwayV2Mode!=="disabled"||
+            h.documentPathwayV2CanaryCount!==0||
+            h.documentIssuanceModuleEnabled!==true||
+            h.documentGovernanceEnforced!==false
+          ) throw new Error("GATEWAY_LIVE_COMMIT_OR_RELEASE_STATE_MISMATCH");
+          console.log(JSON.stringify({commit:h.commit,workerVersionId:active[0].version_id,activePercentage:100}));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,[
+            "### Verified production Gateway",
+            "- Health commit: "+h.commit,
+            "- Worker version ID: "+active[0].version_id,
+            "- Active percentage: 100",
+            ""
+          ].join("\n"));
+          NODE
+
       - name: Report failure details for phone-friendly logs
         if: failure()
         shell: bash
