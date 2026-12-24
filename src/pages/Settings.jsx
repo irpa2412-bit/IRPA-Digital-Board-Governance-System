@@ -225,6 +225,41 @@ export default function Settings({ admin = false, section = "settings" }) {
 
   return (
     <div className="page">
+      {admin && section === "settings" && (
+        <section className="panel" aria-labelledby="application-distribution-title">
+          <div className="panel-header">
+            <div>
+              <span className="eyebrow">ADMINISTRATOR · APPLICATION DISTRIBUTION</span>
+              <h2 id="application-distribution-title">Application Downloads & Installation</h2>
+              <p className="panel-description">The former Downloads Portal is consolidated here inside the Administrator Settings profile. This is the central directory for the maintained release outlets; the public download catalogue remains available as the user-facing distribution page.</p>
+            </div>
+          </div>
+          <div className="dashboard-grid">
+            <article className="stat-card">
+              <strong>Windows · 64-bit</strong>
+              <small>Windows 10 or later. The current installer is not code-signed; verify the checksum before installation.</small>
+              <a className="secondary-button" href="https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/releases/download/offline-app-v1/IRPA-DBGS-Setup-1.0.0.exe" target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:12,textDecoration:"none"}}>Download Windows installer (.exe)</a>
+              <small style={{display:"block",marginTop:8}}>SHA-256: 927c26dd712a13f409339ef063141af08ca89b8dd376dabfaddd6f202a80f8a8</small>
+            </article>
+            <article className="stat-card">
+              <strong>Android · APK</strong>
+              <small>Debug-signed APK · minimum Android 7.0 (API 24). Review the Android install instructions in the official catalogue.</small>
+              <a className="secondary-button" href="https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/releases/download/offline-app-v1/IRPA-DBGS-Android-debug.apk" target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:12,textDecoration:"none"}}>Download Android APK</a>
+              <small style={{display:"block",marginTop:8}}>SHA-256: 0a24d9483cb37eaa2f9a442ec052868c0950e530d4201c91f91723304bac464a</small>
+            </article>
+            <article className="stat-card">
+              <strong>Apple · iPhone / iPad</strong>
+              <small>No native iOS IPA is published in this release. Install the web app using Safari → Share → Add to Home Screen.</small>
+              <a className="secondary-button" href="https://irpa-digital-board-governance.web.app/" target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:12,textDecoration:"none"}}>Open IRPA web app</a>
+            </article>
+          </div>
+          <div className="form-actions" style={{marginTop:16}}>
+            <a className="secondary-button" href="/downloads/" target="_blank" rel="noreferrer" style={{textDecoration:"none"}}>Open complete public download catalogue</a>
+          </div>
+          <p className="panel-description" style={{marginTop:12}}>Release catalogue, installation steps, checksum commands and platform notices are maintained at <code>/downloads/</code>. This Settings panel centralizes administrator access; it does not replace or silently change the published release artifacts.</p>
+        </section>
+      )}
+
       {admin && section === "settings" && <DepartmentArchiveRegistry/>}
       {admin && section === "administrators" && (
         <section className="panel">
