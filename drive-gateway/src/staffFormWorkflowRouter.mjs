@@ -96,7 +96,7 @@ export function createStaffFormWorkflowRouter(deps){
   if(isExternalSignatureDeclaration(record.signatureDeclaration?.type))return record;
   if(record.signatureEnvelopeId)return record;
   if(typeof createStaffFormSignatureEnvelope!=="function")fail(503,"STAFF_SIGNATURE_ENVELOPE_ADAPTER_UNAVAILABLE","The internal Signature Gateway envelope adapter is unavailable.");
-  const created=await createStaffFormSignatureEnvelope({env,request:{...record,actorEmail:String(actorProfile.email||actorProfile.emailAddress||""),actorName:String(actorProfile.fullName||actorProfile.name||"")},actorUid});
+  const created=await createStaffFormSignatureEnvelope({env,request:{...record,actorEmail:String(actorProfile.email||actorProfile.emailAddress||""),actorName:String(actorProfile.fullName||actorProfile.name||""),actorProfile},actorUid});
   if(!created?.envelopeId||!created?.externalReference)fail(503,"STAFF_SIGNATURE_ENVELOPE_CREATION_UNVERIFIED","The Signature Gateway did not confirm the staff-form envelope and durable request link.");
   const now=new Date().toISOString(),event={event:"STAFF_SIGNATURE_ENVELOPE_CREATED",actorUid,envelopeId:created.envelopeId,externalReference:created.externalReference,at:now};
   const next={...record,status:"SIGNATURE_PENDING",applicationStatus:"APPROVED",signatureEnvelopeId:created.envelopeId,signatureEnvelopeReference:created.externalReference,signatureStatus:"PENDING",signatureDispatchedAt:now,updatedAt:now,audit:[...(record.audit||[]),event]};
