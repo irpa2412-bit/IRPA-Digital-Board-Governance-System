@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const css = fs.readFileSync(new URL("../src/styles/portal-readability-standard.css", import.meta.url), "utf8");
+const tokens = fs.readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
+const bootstrap = fs.readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
 const entry = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 
 function luminance(hex) {
@@ -129,4 +131,69 @@ test("expanded COLLAPSE buttons retain WCAG AA contrast in portal and dashboard 
 test("tablet pane controls are not displaced by the desktop sidebar gutter", () => {
   assert.match(css, /@media screen and \(min-width: 761px\) and \(max-width: 1100px\)/);
   assert.match(css, /margin-left:\s*0 !important;/);
+});
+
+
+test("shared portal information architecture styles are loaded through the existing application bootstrap", () => {
+  assert.match(bootstrap, /import "\.\/styles\/tokens\.css";/);
+  assert.match(tokens, /IRPA-DBGS shared portal presentation architecture/);
+});
+
+test("portal identity and descriptive information stay visible while operational panes remain collapsible", () => {
+  for (const selector of [
+    ".welcome-panel", ".portal-header", ".portal-intro", ".portal-information",
+    ".portal-information-label", ".portal-info", ".portal-context", ".portal-summary",
+    ".portal-description", ".portal-identity", ".portal-metadata", ".portal-overview",
+    ".portal-label", "[data-irpa-portal-info]", "[data-irpa-keep-visible]"
+  ]) assert.ok(entry.includes(selector), "Missing persistent information selector: " + selector);
+  assert.match(entry, /pane\.closest\(NEVER_COLLAPSE_PANE_SELECTOR\)/);
+  assert.match(entry, /child\.matches\(KEEP_VISIBLE_CONTENT_SELECTOR\)/);
+  assert.match(entry, /child\.classList\.add\(KEEP_VISIBLE_CLASS\)/);
+});
+
+test("shared presentation covers portal content that has no nested page wrapper", () => {
+  assert.ok(tokens.includes(".active-portal-content :is("));
+  for (const fragment of [
+    "--irpa-ia-canvas", "--irpa-ia-surface", ".welcome-panel", ".panel",
+    "table th", "table td", "::placeholder", ":focus-visible"
+  ]) assert.ok(tokens.includes(fragment), "Missing shared portal presentation rule: " + fragment);
+});
+
+test("new shared text, form, table and action colour pairs meet WCAG AA", () => {
+  const pairs = [
+    ["#172b3b", "#edf2f6"],
+    ["#465d6d", "#ffffff"],
+    ["#17364d", "#ffffff"],
+    ["#586d7b", "#ffffff"],
+    ["#ffffff", "#075b9b"],
+    ["#203e53", "#e7eff5"],
+    ["#123d2c", "#ffffff"],
+    ["#ffffff", "#155b3b"]
+  ];
+  for (const [foreground, background] of pairs) {
+    assert.ok(contrast(foreground, background) >= 4.5, `${foreground} on ${background} must be at least 4.5:1`);
+  }
+});
+
+test("selected portal information cards remain visible within a collapsed operational pane", () => {
+  assert.match(entry, /KEEP_VISIBLE_CONTENT_SELECTOR/);
+  assert.match(tokens, /\.irpa-workspace-pane-collapsed > \.irpa-workspace-pane-keep-visible/);
+});
+
+test("the shared presentation layer does not change authorization, routing, storage or workflow behavior", () => {
+  const presentationLayer = tokens.slice(tokens.indexOf("/* IRPA-DBGS shared portal presentation architecture."));
+  assert.ok(presentationLayer.length > 0, "Shared presentation layer marker must exist.");
+  assert.doesNotMatch(presentationLayer, /firebase|firestore|localStorage|sessionStorage|onClick|onSubmit|pointer-events:\s*none/i);
+  assert.doesNotMatch(entry, /characterData:\\s*true/);
+});
+
+
+test("operational stat, identity, workflow-stage and record-detail cards are not exempted from parent collapse", () => {
+  const keepVisible = entry.slice(
+    entry.indexOf("const KEEP_VISIBLE_CONTENT_SELECTOR"),
+    entry.indexOf("const NEVER_COLLAPSE_PANE_SELECTOR")
+  );
+  for (const selector of [".stat-card", ".identity-card", ".workflow-stage", ".record-details"]) {
+    assert.ok(!keepVisible.includes(selector), "Operational card must collapse with its parent: " + selector);
+  }
 });

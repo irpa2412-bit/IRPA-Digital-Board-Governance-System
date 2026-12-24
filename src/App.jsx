@@ -861,6 +861,12 @@ const SKIP_SELECTOR = [
   "[data-irpa-no-collapse]", ".workflow-stage", ".stat-card", ".identity-card",
   ".record-details", ".table-wrapper", ".pdf-designer", ".signature-canvas",
   ".signature-pad", ".irpa-no-collapse-pane",
+  ".welcome-panel", ".page-header", ".portal-header", ".portal-intro",
+  ".portal-information", ".portal-information-label", ".portal-info",
+  ".portal-info-card", ".portal-context", ".portal-summary",
+  ".portal-description", ".portal-identity", ".portal-metadata",
+  ".portal-overview", ".portal-label", "[data-irpa-portal-info]",
+  "[data-irpa-keep-visible]",
 ].join(",");
 
 const COLLAPSED_CLASS = "irpa-workspace-pane-collapsed";
@@ -868,6 +874,23 @@ const BAR_CLASS = "irpa-workspace-pane-collapse-bar";
 const TITLE_CLASS = "irpa-workspace-pane-collapse-title";
 const TOGGLE_CLASS = "irpa-workspace-pane-collapse-toggle";
 const paneOriginalInertState = new WeakMap();
+const KEEP_VISIBLE_CLASS = "irpa-workspace-pane-keep-visible";
+const KEEP_VISIBLE_CONTENT_SELECTOR = [
+  ".welcome-panel", ".page-header", ".portal-header", ".portal-intro",
+  ".portal-information", ".portal-information-label", ".portal-info",
+  ".portal-context", ".portal-summary", ".portal-description",
+  ".portal-identity", ".portal-metadata", ".portal-overview", ".portal-label",
+  ".portal-info-card", ".portal-information-card", ".portal-context-card",
+  ".portal-summary-card", ".portal-identity-card", ".portal-metadata-card",
+  "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
+].join(",");
+const NEVER_COLLAPSE_PANE_SELECTOR = [
+  ".welcome-panel", ".page-header", ".portal-header", ".portal-intro",
+  ".portal-information", ".portal-information-label", ".portal-info",
+  ".portal-context", ".portal-summary", ".portal-description",
+  ".portal-identity", ".portal-metadata", ".portal-overview",
+  ".portal-label", "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
+].join(",");
 
 function getHeading(pane) {
   const labelledBy = (pane.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean);
@@ -902,6 +925,10 @@ function syncPaneInertState(pane, collapsed) {
     }
     [...pane.children].forEach((child) => {
       if (child.classList.contains(BAR_CLASS)) return;
+      if (child.matches(KEEP_VISIBLE_CONTENT_SELECTOR)) {
+        child.classList.add(KEEP_VISIBLE_CLASS);
+        return;
+      }
       if (!original.has(child)) {
         original.set(child, {
           inert: child.inert,
@@ -913,6 +940,9 @@ function syncPaneInertState(pane, collapsed) {
     });
     return;
   }
+  pane.querySelectorAll(":scope > ." + KEEP_VISIBLE_CLASS).forEach((child) => {
+    child.classList.remove(KEEP_VISIBLE_CLASS);
+  });
   if (!original) return;
   original.forEach((previous, child) => {
     child.inert = previous.inert;
@@ -946,7 +976,9 @@ function syncPaneControlState(pane, heading) {
 }
 
 function ensurePaneControl(pane, nextId) {
-  if (pane.matches(SKIP_SELECTOR) || pane.closest("[data-irpa-no-collapse]")) return;
+  if (pane.matches(SKIP_SELECTOR) ||
+      pane.closest("[data-irpa-no-collapse]") ||
+      pane.closest(NEVER_COLLAPSE_PANE_SELECTOR)) return;
   const heading = getHeading(pane);
   if (!heading) return;
   if (!pane.id) pane.id = nextId();
