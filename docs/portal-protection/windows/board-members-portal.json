@@ -33,9 +33,7 @@
     "tests/board-secretary-supervision-link.test.mjs",
     "src/components/FinanceAccountingEngine.jsx",
     "src/components/FinanceDonorControlCockpit.jsx",
-    "src/components/DonorFunderRelations.jsx",
-    "src/components/DepartmentArchiveRegistry.jsx",
-    "src/components/DepartmentArchiveRegistry.css"
+    "src/components/DonorFunderRelations.jsx"
   ],
   "activityLog": [
     {
