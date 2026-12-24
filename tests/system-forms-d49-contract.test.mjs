@@ -96,6 +96,8 @@ test("D49-F10 successful authorisation leads to applicant-first sequential signa
   assert.match(staffRouter, /issueStaffApplicationDocument/);
   assert.match(staffSigning, /signingMode:"Sequential"/);
   assert.match(staffSigning, /staff-field-/);
+  assert.match(staffSigning, /y:\\(841\\.89-112-108\\)\\/841\\.89/);
+  assert.match(staffSigning, /height:108\\/841\\.89/);
   assert.match(staffSigning, /type:gatewayType/);
   assert.match(staffRouter, /completedFields:Object.keys\\(stagePatch\\)/);
   assert.doesNotMatch(staffSigning, /slice\(0,\s*220\)/);
