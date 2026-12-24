@@ -197,7 +197,7 @@ function buildStaffFormEsignContext(env) {
       });
     },
     sendCompletionEmail:async({to,name,recipientRoles,title,fileName,completedAt,finalHash,bytes,onStage})=>{
-      const subject="Completed signed IRPA staff application: "+String(title||fileName||"Staff application").replace(/[\\r\\n]+/g," ").slice(0,160);
+      const subject="Completed signed IRPA staff application: "+String(title||fileName||"Staff application").replace(/[\r\n]+/g," ").slice(0,160);
       const text="Dear "+String(name||"IRPA participant")+",\n\nThe signed staff application is complete. The fully executed PDF is attached.\n\nDocument: "+String(title||fileName||"Staff application")+"\nCompleted: "+String(completedAt||"")+"\nSHA-256: "+String(finalHash||"")+"\n\nThe authoritative signature trail is retained in IRPA-DBGS.";
       const html="<p>Dear "+escapeMailHtml(name||"IRPA participant")+",</p><p>The signed staff application is complete. The fully executed PDF is attached.</p><p><strong>Document:</strong> "+escapeMailHtml(title||fileName||"Staff application")+"<br><strong>Completed:</strong> "+escapeMailHtml(completedAt||"")+"</p><p><strong>SHA-256:</strong> "+escapeMailHtml(finalHash||"")+"</p>";
       return smtpSend(env,{to,subject,text,html,attachments:[{filename:fileName,contentType:"application/pdf",bytes}],onStage,fromName:"IRPA Digital Signing"});

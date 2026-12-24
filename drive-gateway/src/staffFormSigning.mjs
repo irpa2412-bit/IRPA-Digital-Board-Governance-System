@@ -3,11 +3,11 @@ import { createEnvelope } from "./signing.mjs";
 import { SIGNATURE_FIELD_COORDINATE_SPACE } from "../../src/utils/signatureFieldCoordinates.mjs";
 
 const clean = value => String(value ?? "").trim();
-const safeText = value => clean(value).replace(/[\\r\\n]+/g, " ").slice(0, 220);
+const safeText = value => clean(value).replace(/[\r\n]+/g, " ").slice(0, 220);
 const safeFile = value => clean(value).replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 120) || "staff-application";
 
 function drawWrapped(page, text, font, {x=48,y=760,size=10,maxWidth=500,lineHeight=15,color=rgb(0.16,0.2,0.18)}={}) {
-  const words = safeText(text).split(/\\s+/);
+  const words = safeText(text).split(/\s+/);
   let line = "";
   for (const word of words) {
     const next = line ? line + " " + word : word;
@@ -102,7 +102,7 @@ export async function createStaffFormSignatureEnvelope(ctx, {record, requester, 
     name:safeText(signer.name || signer.email),
     role:safeText(signer.role || (index===0 ? "Applicant" : "Authorising officer"))
   }));
-  if (normalized.some(signer=>!/^\\S+@\\S+\\.\\S+$/.test(signer.email))) throw new Error("Every required applicant and authorising officer must have a valid registered email address.");
+  if (normalized.some(signer=>!/^\S+@\S+\.\S+$/.test(signer.email))) throw new Error("Every required applicant and authorising officer must have a valid registered email address.");
   if (normalized[0].uid !== requester.uid || normalized[0].kind !== "APPLICANT") throw new Error("The applicant must be the first signer in the staff application sequence.");
   for(const signer of normalized){const profileUid=await ctx.resolveEmailLinkProfileUid(signer.email);if(profileUid!==String(signer.uid||""))throw new Error("The signer email must resolve to exactly one active Employee Register profile matching the saved staff application route.");}
   const {bytes,signatureFields} = await buildStaffApplicationSigningPdf(record,normalized);
