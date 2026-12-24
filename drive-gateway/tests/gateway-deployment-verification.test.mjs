@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { verifyGatewayDeployment } from "../scripts/verify-gateway-deployment.mjs";
 
 const EXPECTED_COMMIT = "new-commit";
@@ -181,4 +182,48 @@ test("Cloudflare API failure is retried and each attempt is reported", async () 
   }), /Cloudflare deployment API before health returned HTTP 503/);
   assert.equal(calls, 1);
   assert.equal(attempts.length, 1);
+});
+
+
+test("production no-secret-sync workflow wires exact-version bounded verification", () => {
+  const workflow = readFileSync(new URL("../../.github/workflows/cloudflare-production-gateway-no-secret-sync.yml", import.meta.url), "utf8");
+  const verifier = readFileSync(new URL("../scripts/verify-gateway-deployment.mjs", import.meta.url), "utf8");
+  assert.ok(workflow.includes("Current Version ID:\\s*([0-9a-f-]{36})"));
+  assert.ok(workflow.includes("EXPECTED_WORKER_VERSION_ID:"));
+  assert.ok(workflow.includes("steps.deploy.outputs.version_id"));
+  assert.ok(workflow.includes("node scripts/verify-gateway-deployment.mjs"));
+  for (const required of [
+    "health.ok !== true",
+    'health.environment !== "production"',
+    "health.commit !== expectedCommit",
+    "health.documentPathwayV2Enabled !== false",
+    'health.documentPathwayV2Mode !== "disabled"',
+    "health.documentPathwayV2CanaryCount !== 0",
+    "activeVersionCount !== 1",
+    "activePercentage !== 100",
+    "activeVersionId !== expectedVersionId",
+    "before.deploymentId !== after.deploymentId",
+    "onAttempt(attempt, detail)"
+  ]) assert.ok(verifier.includes(required), "strict verifier must enforce " + required);
+});
+
+test("exhausted final verification fails the job and preserves strict automatic rollback", () => {
+  const workflow = readFileSync(new URL("../../.github/workflows/cloudflare-production-gateway-no-secret-sync.yml", import.meta.url), "utf8");
+  const verifyStart = workflow.indexOf("      - name: Verify and record active Gateway version and exact live commit");
+  const rollbackStart = workflow.indexOf("      - name: Roll back by promoting the captured Worker version");
+  const failureSummary = workflow.indexOf("      - name: Failure summary", rollbackStart);
+  assert.ok(verifyStart >= 0 && rollbackStart > verifyStart && failureSummary > rollbackStart);
+  const verify = workflow.slice(verifyStart, rollbackStart);
+  const rollback = workflow.slice(rollbackStart, failureSummary);
+  assert.ok(verify.includes("node scripts/verify-gateway-deployment.mjs"));
+  assert.ok(rollback.includes("if: failure() && steps.previous.outputs.version_id != ''"));
+  assert.ok(rollback.includes("PREVIOUS_VERSION"));
+  assert.ok(rollback.includes("restored=false"));
+  for (const required of [
+    "Number(active[0]?.percentage)===100",
+    "h.documentPathwayV2Enabled!==false",
+    'h.documentPathwayV2Mode!=="disabled"',
+    "h.documentPathwayV2CanaryCount!==0",
+    "GATEWAY_ROLLBACK_HEALTH_OR_COMMIT_MISMATCH"
+  ]) assert.ok(rollback.includes(required), "rollback must enforce " + required);
 });
