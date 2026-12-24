@@ -1,0 +1,42 @@
+# PR-A Change Record proposals — D30/D31
+
+Status: DRAFT — owner approval is required. No owner record, repair window, registry, or guard is changed in this PR.
+
+## Common effect / prohibitions
+
+Extract the existing shared workspace-pane observer and controls from `src/App.jsx` into `src/workspace/WorkspacePaneCollapseControls.jsx`. The app shell changes only to import and render the component. Initial pane state remains collapsed, identical to current `main` at `08f55b2aa4c4fd17572e45d9ea0e9aaa3da1035c`. The new component stylesheet owns pane presentation. No authentication, authority, routing, permissions, approvals, business rules, workflow, data, signature, audit, archive or persistence behaviour changes. The toggle changes only pane visibility and the existing inert/ARIA presentation state.
+
+Prohibited: portal-specific source, roles, permissions, routes, data, workflows or business rules; Firestore, Worker, signing, invitation, archive, retention, security, secrets, deployment and environment changes; changing guard logic, repair-window state, or portal registry.
+
+## Protected file: `src/App.jsx` — eight independent owner declarations
+
+Create a separate declaration for this exact path in each named owner record:
+
+- Board Members Portal — `docs/portal-protection/records/board-members-portal.json`; window expires `2026-12-21T06:15:28.749Z`.
+- Communication and Media Portal — `docs/portal-protection/records/communication-and-media-portal.json`; window expires `2026-12-21T06:16:57.158Z`.
+- GIS Mapping — `docs/portal-protection/records/gis-mapping.json`; window expires `2026-12-21T06:17:20.640Z`.
+- Grants Intelligence and Funding Opportunities Portal — `docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json`; window expires `2026-12-21T06:18:02.571Z`.
+- Invitation Portal — `docs/portal-protection/records/invitation-portal.json`; window expires `2026-12-21T06:18:30.498Z`.
+- Meeting Portal — `docs/portal-protection/records/meeting-portal.json`; window expires `2026-12-21T06:18:55.242Z`.
+- Members and Employees Portal — `docs/portal-protection/records/members-and-employees-portal.json`; window expires `2026-12-21T06:19:25.854Z`.
+- Signature Portal — `docs/portal-protection/records/signature-portal.json`; window expires `2026-12-21T06:19:54.123Z`.
+
+For each owner, exact path `src/App.jsx`; expected effect: “Presentation-only extraction of the existing workspace-pane observer/control into an independently mounted shared component. App.jsx changes only to import and use the extracted component. Initial pane state remains collapsed, identical to current main at `08f55b2aa4c4fd17572e45d9ea0e9aaa3da1035c`.” Prohibited changes: “No portal-specific source, role, permission, route, data, workflow or business-rule change; no Firestore, Worker, signing, invitation, archive, retention, security, secrets or deployment change.”
+
+Required validation: exact App.jsx diff proves only import/removal of the inline component while the existing mount remains; same-main baseline; `authenticated-governance-regression.spec.mjs` at 390, 768 and 1440 px; each owner’s lock tests and portal smoke; guard; no auth/business/data/route/workflow changes.
+
+## Protected file: `src/styles/portal-readability-standard.css` — seven independent owner declarations
+
+Owners: Board Members Portal, Communication and Media Portal, Grants Intelligence and Funding Opportunities Portal, Invitation Portal, Meeting Portal, Members and Employees Portal, and Signature Portal. Use each matching `docs/portal-protection/records/<owner>.json`; their repair windows expire at the respective UTC times listed above (GIS does not own this shared stylesheet).
+
+Exact path: `src/styles/portal-readability-standard.css`. Expected effect: “Remove only the superseded workspace-pane selectors; the pane presentation is owned by `src/workspace/WorkspacePaneCollapseControls.css`. All unrelated readability rules remain unchanged.” Prohibited changes: “No unrelated typography, contrast tokens, portal layout, shell/sidebar/main/content selectors, portal styles, or business, role, permission, route, data or workflow behaviour.”
+
+Required validation: exact removed-block diff; component stylesheet selector audit; contrast ratios >=4.8:1 in light and dark themes for default, hover, focus-visible, active and disabled; 390/768/1440 browser results; each of the seven owners’ lock tests and portal smoke; guard.
+
+## Unprotected component files
+
+`src/workspace/WorkspacePaneCollapseControls.jsx` and `.css` are newly added component-owned files outside the exact protected paths enumerated in `docs/portal-protection/portal-register.json`. The registry is not changed.
+
+## Deferred stage
+
+PR-B is limited to the tablet reach correction and authorization-review exclusion; the collapsed-by-default behaviour already exists on main from #1458 and is preserved by this extraction.
