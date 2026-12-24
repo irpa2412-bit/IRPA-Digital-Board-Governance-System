@@ -20,7 +20,7 @@ test("shared portal readability and information architecture styles load through
   assert.match(tokens, /IRPA-DBGS shared portal presentation architecture/);
 });
 test("portal information identity panels remain visible while operational workspace panels remain collapsible", () => {
-  for (const selector of [".welcome-panel", ".portal-information", ".portal-summary", "[data-irpa-portal-info]"]) {
+  for (const selector of [".welcome-panel", ".portal-information", ".portal-summary", ".portal-label", "[data-irpa-portal-info]"]) {
     assert.ok(entry.includes(selector), "Portal information selector missing: " + selector);
   }
   assert.match(entry, /const PANE_SELECTOR = "\.panel, \.module-panel, \.welcome-panel, section\[aria-labelledby\], section\[aria-label\]"/);
