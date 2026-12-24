@@ -7,7 +7,7 @@ const PROJECT_ID="irpa-digital-board-governance";
 const TYPES=new Set([
  "PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE",
  "PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","CASH_RECEIPT","INVOICE","EXPENSE_CLAIM_TRAVEL_AUTHORISATION",
- "PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT","DOCUMENT_REGISTER"
+ "PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT","STAFF_APPLICATION","DOCUMENT_REGISTER"
 ]);
 const dryRun=String(process.env.DRY_RUN||"true").toLowerCase()==="true";
 const approval=String(process.env.LETTERHEAD_APPROVED||"").trim();
@@ -21,10 +21,32 @@ const auth=new GoogleAuth({credentials:serviceAccount,scopes:["https://www.googl
 const sha=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
 const counts={migrated:0,skipped:0,failed:0,eligible:0};
 const failures=[];
+async function driveMetadata(fileId){
+ const client=await auth.getClient();
+ try{
+  const response=await client.request({url:"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fileId)+"?supportsAllDrives=true&fields=id,name,mimeType,trashed,parents,createdTime,modifiedTime",method:"GET",responseType:"json"});
+  return{status:Number(response.status||200),file:response.data||{}};
+ }catch(error){
+  return{status:Number(error?.response?.status||error?.status||0),error:String(error?.message||"DRIVE_METADATA_LOOKUP_FAILED").slice(0,160)};
+ }
+}
 async function driveBytes(fileId){
  const client=await auth.getClient();
- const response=await client.request({url:"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fileId)+"?alt=media",method:"GET",responseType:"arraybuffer"});
- return Buffer.from(response.data);
+ try{
+  const response=await client.request({url:"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fileId)+"?supportsAllDrives=true&alt=media",method:"GET",responseType:"arraybuffer"});
+  return Buffer.from(response.data);
+ }catch(error){
+  error.driveHttpStatus=Number(error?.response?.status||error?.status||0);
+  throw error;
+ }
+}
+function likelyDriveCause(metadata,downloadError){
+ const status=Number(metadata?.status||0),downloadStatus=Number(downloadError?.driveHttpStatus||0);
+ if(status===403||downloadStatus===403)return"PERMISSION_DENIED";
+ if(status===404)return"NOT_FOUND_OR_NOT_VISIBLE: deleted, wrong ID, or inaccessible; Drive 404 does not distinguish these causes";
+ if(metadata?.file?.trashed===true)return"TRASHED";
+ if(status>=200&&status<300&&downloadStatus===404)return"MEDIA_NOT_FOUND_OR_ACCESS_RESTRICTED";
+ return"UNKNOWN";
 }
 async function run(){
  const snapshot=await db.collection("documents").get();
@@ -44,7 +66,17 @@ async function run(){
    const fileId=String(d.fileId||"").trim(),expected=String(d.sha256||"").toLowerCase();
    if(!fileId||!/^[a-f0-9]{64}$/.test(expected)){counts.skipped++;continue;}
    const canonical={provider:"drive",fileId};
-   const source=await driveBytes(fileId),sourceHash=sha(source);
+   const metadata=await driveMetadata(fileId);
+   let source;
+   try{source=await driveBytes(fileId);}
+   catch(error){
+    error.driveMetadataStatus=metadata.status;
+    error.driveName=metadata.file?.name||"";
+    error.driveTrashed=metadata.file?.trashed===true;
+    error.likelyCause=likelyDriveCause(metadata,error);
+    throw error;
+   }
+   const sourceHash=sha(source);
    if(sourceHash!==expected)throw new Error("SOURCE_SHA256_MISMATCH");
    const readBack=await driveBytes(fileId),readBackHash=sha(readBack);
    if(readBackHash!==sourceHash)throw new Error("READ_BACK_SHA256_MISMATCH");
@@ -67,7 +99,22 @@ async function run(){
       !audit.exists||sha(finalBytes)!==expected)throw new Error("FIRESTORE_OR_DRIVE_READ_BACK_VERIFICATION_FAILED");
    counts.migrated++;
   }catch(error){
-   counts.failed++;failures.push({documentId:id,code:String(error?.message||"MIGRATION_FAILED").slice(0,120)});
+   counts.failed++;
+   const metadataStatus=Number(error?.driveMetadataStatus||0),downloadStatus=Number(error?.driveHttpStatus||0);
+   failures.push({
+    documentId:id,
+    documentType:String(d.documentType||""),
+    title:String(d.title||d.documentTitle||d.fileName||""),
+    date:String(d.issuedAt||d.createdAt||d.updatedAt||""),
+    ownerUid:String(d.ownerUid||""),
+    driveFileId:String(d.fileId||""),
+    driveMetadataStatus:metadataStatus||null,
+    driveDownloadStatus:downloadStatus||null,
+    driveName:String(error?.driveName||""),
+    driveTrashed:error?.driveTrashed===true,
+    likelyCause:String(error?.likelyCause||"UNKNOWN"),
+    code:String(error?.message||"MIGRATION_FAILED").slice(0,160)
+   });
   }
  }
  const summary={dry_run:dryRun,letterhead_approved:approval,counts,failures};

@@ -190,7 +190,7 @@ test("public QR verification returns IRPA identity, document reference/type and 
  assert.equal(Object.hasOwn(result,"registrationNumber"),false);
 });
 
-test("all 14 document types issue with their canonical type code and fixture-only canary ID",async()=>{
+test("all 15 document types issue with their canonical type code and fixture-only canary ID",async()=>{
  const {IRPA_DOCUMENT_TYPES}=await import("../../src/documents/irpaDocumentTypes.mjs");
  for(const [type,spec] of Object.entries(IRPA_DOCUMENT_TYPES)){
   let committed=null;

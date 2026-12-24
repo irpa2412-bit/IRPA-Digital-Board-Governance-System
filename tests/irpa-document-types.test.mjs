@@ -5,8 +5,11 @@ import {join} from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_BANK_PARTICULARS,IRPA_CASH_RECEIPT_ISSUER_ROLES,formatDocumentReference,amountInWords,documentPortalFor,documentIssueAllowed,documentAuthorizedRolesForType,documentReadRolesForType,purchaseOrderReleaseAllowed,documentGovernanceTier} from "../src/documents/irpaDocumentTypes.mjs";
-test("fourteen document types have valid type-specific codes and portal assignments",()=>{
- assert.equal(Object.keys(IRPA_DOCUMENT_TYPES).length,14);
+test("fifteen document types have valid type-specific codes and portal assignments",()=>{
+ assert.equal(Object.keys(IRPA_DOCUMENT_TYPES).length,15);
+ assert.equal(IRPA_DOCUMENT_TYPES.STAFF_APPLICATION.code,"SA");
+ assert.equal(IRPA_DOCUMENT_TYPES.STAFF_APPLICATION.issueScope,"CENTRAL_AUTHORIZATION_ONLY");
+ assert.equal(documentIssueAllowed({uid:"employee-1",actorType:"EMPLOYEE"},{authorityRole:"Executive Director"},"STAFF_APPLICATION"),false);
  assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.code,"INV");
  assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.label,"INVOICE");
  assert.deepEqual(IRPA_DOCUMENT_TYPES.INVOICE.fields,["date","funder","funderAddress","grantReference","fundingAgreementDate","project","fundingPeriod","fundingMilestone","amount","currency","paymentDueDate"]);

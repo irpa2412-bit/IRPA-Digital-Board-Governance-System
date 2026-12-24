@@ -35,7 +35,7 @@ async function api(path, method = "GET", body) {
 }
 const dateLabel = value => value ? new Date(value).toLocaleString() : "—";
 const documentEntries = Object.entries(IRPA_DOCUMENT_TYPES).filter(([key, spec]) =>
-  key !== "DOCUMENT_REGISTER" && !IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(key) && spec.registration !== false && Array.isArray(spec.fields) && spec.fields.length
+  key !== "DOCUMENT_REGISTER" && spec.issueScope !== "CENTRAL_AUTHORIZATION_ONLY" && !IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(key) && spec.registration !== false && Array.isArray(spec.fields) && spec.fields.length
 );
 const fieldLabel = value => String(value).replace(/([A-Z])/g, " $1").replace(/^./, letter => letter.toUpperCase());
 
