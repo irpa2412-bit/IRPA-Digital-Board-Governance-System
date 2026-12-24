@@ -207,16 +207,25 @@ test("exhausted Gateway final verification remains wired to the existing automat
 
 test("Gateway rollback only reports success after the captured 100% Worker version is restored", () => {
   const source = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
-  assert.match(source, /const activeVersions = \(deployment\?\.versions \|\| \[\]\)\.filter\(/);
-  assert.match(source, /activeVersions\.length !== 1/);
-  assert.match(source, /Number\(version\?\.percentage\) === 100/);
+  const captureStart = source.indexOf("- name: Capture previous production Worker version and health");
+  const captureEnd = source.indexOf("- name: Recheck deployment state immediately before deployment", captureStart);
+  const capture = source.slice(captureStart, captureEnd);
+  assert.match(capture, /activeVersions\.length !== 1/);
+  assert.match(capture, /Number\(activeVersions\[0\]\?\.percentage\) !== 100/);
   const rollbackStart = source.indexOf("      - name: Roll back by promoting the captured Worker version");
   const rollbackEnd = source.indexOf("      - name: Failure summary", rollbackStart);
   const rollback = source.slice(rollbackStart, rollbackEnd);
   assert.ok(rollbackStart >= 0 && rollbackEnd > rollbackStart);
   assert.match(rollback, /restored=false/);
   assert.match(rollback, /if \[\[ "\$restored" != "true" \]\]/);
-  assert.match(rollback, /active\.length===1&&active\[0\]\.version_id===process\.env\.PREVIOUS_VERSION/);
+  assert.match(rollback, /active\.length===1&&Number\(active\[0\]\?\.percentage\)===100&&active\[0\]\.version_id===process\.env\.PREVIOUS_VERSION/);
+  for (const required of [
+    'h.environment!=="production"',
+    'h.commit!==process.env.PREVIOUS_COMMIT',
+    "h.documentPathwayV2Enabled!==false",
+    'h.documentPathwayV2Mode!=="disabled"',
+    "h.documentPathwayV2CanaryCount!==0"
+  ]) assert.ok(rollback.includes(required), "rollback must verify " + required);
   assert.match(rollback, /did not reach a verified 100% deployment/);
   assert.doesNotMatch(rollback, /workers\/triggered_by/);
 });
