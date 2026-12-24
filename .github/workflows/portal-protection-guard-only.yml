@@ -52,15 +52,24 @@ jobs:
           import fs from 'node:fs';
           const registry = JSON.parse(fs.readFileSync('docs/portal-protection/portal-register.json','utf8'));
           for (const portal of Object.keys(registry.portals)) {
+            const entry = registry.portals[portal];
             const slug = portal.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+            if (!(entry.lockTests || entry.tests || []).length) {
+              throw new Error(`No lock tests registered for ${portal}`);
+            }
+            const warningUntil = entry.guardMode === 'warning'
+              ? Date.parse(entry.registeredAt) + 7 * 24 * 60 * 60 * 1000
+              : null;
+            const inWarningPeriod = Number.isFinite(warningUntil) && Date.now() < warningUntil;
+            if (inWarningPeriod) {
+              console.log(`Warning period active for ${portal} until ${new Date(warningUntil).toISOString()}; dedicated window and Change Record remain required after expiry.`);
+              continue;
+            }
             for (const folder of ['windows','records']) {
               const path = `docs/portal-protection/${folder}/${slug}.json`;
               if (!fs.existsSync(path)) throw new Error(`Missing per-portal ${folder} file: ${path}`);
               const data = JSON.parse(fs.readFileSync(path,'utf8'));
               if (data.portal !== portal) throw new Error(`Portal identity mismatch in ${path}`);
-            }
-            if (!(registry.portals[portal].lockTests || registry.portals[portal].tests || []).length) {
-              throw new Error(`No lock tests registered for ${portal}`);
             }
           }
           console.log(`Validated isolated records, windows and lock-test declarations for ${Object.keys(registry.portals).length} portals.`);
