@@ -10,7 +10,7 @@ test("Approval portal mounts the same Finance and Procurement origin components 
   source("src/pages/ProcurementPortal.jsx")
  ]);
  assert.match(app,/initiatorOnly=\{documentsInitiatorPortalAccess&&!sessionAdministrator&&!RESEARCH_AUTHORITY_ROLES\.includes\(selectedAuthority\)\}/);
- assert.match(app,/initiatorOnly=\{financeInitiatorPortalAccess&&!sessionAdministrator&&!isFinancePortalMember\(authorityProfile,authorityEmployee\)\}/);
+ assert.match(app,/initiatorOnly=\{financeInitiatorPortalAccess&&!sessionAdministrator&&!isFinancePortalMember\(authorityProfile,authorityEmployee\)&&!\["Executive Director","Director Internal Oversight","Internal Oversight Director"\]\.includes\(selectedAuthority\)\}/);
  assert.match(app,/initiatorOnly=\{initiatorPortals\.includes\("PROCUREMENT"\)&&!sessionAdministrator&&!isProcurementPortalMember\(authorityProfile,authorityEmployee\)\}/);
  assert.match(portal,/import FinancePortfolio from["']\.\/FinancePortfolio["']/);
  assert.match(portal,/FinancePortfolio[^>]+view="approvals"/);
