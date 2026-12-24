@@ -105,3 +105,26 @@ test("Gateway lifecycle and upload routes accept the dedicated policy archive ca
  assert.ok(lifecycle.includes('"Policies and Strategic Plans"'));
  assert.ok((gateway.match(/"Policies and Strategic Plans"/g)||[]).length>=3);
 });
+
+
+test("Mandatory Policies register keeps its summary visible and collapses only the policy detail cards",()=>{
+ assert.match(portal,/mandatoryExpanded/);
+ assert.match(portal,/aria-expanded=\{mandatoryExpanded\}/);
+ assert.match(portal,/aria-controls="mandatory-policy-items"/);
+ assert.match(portal,/mandatoryExpanded\?"COLLAPSE POLICIES":"EXPAND POLICIES"/);
+ assert.match(portal,/Mandatory Policies Register/);
+ assert.match(portal,/policyStatus\.filter\(item=>item\.record\)\.length/);
+ assert.match(portal,/\{mandatoryExpanded&&<div id="mandatory-policy-items"/);
+ assert.match(portal,/Retrieve Policy/);
+});
+
+test("Policies portal has a scoped high-contrast visual system without changing archive behavior",async()=>{
+ const css=await readFile(new URL("../src/pages/PoliciesStrategicPlanPortal.css",import.meta.url),"utf8");
+ for(const selector of [".policy-register-shell",".policy-register-heading",".policy-register-summary",".policy-register-controls",".policy-register-grid",".policy-register-card",".policy-register-toggle"]){assert.ok(css.includes(selector),"Missing scoped style "+selector);}
+ assert.match(css,/background:#e9efec/);
+ assert.match(css,/color:#17372f/);
+ assert.match(css,/focus-visible/);
+ assert.match(portal,/listLifecycleDocuments\(\)/);
+ assert.match(portal,/uploadLifecycleDocument\(/);
+ assert.match(portal,/downloadLifecycleDocument\(/);
+});
