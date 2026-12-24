@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-24T21:01:28.060Z",
-  "expiresAt": "2026-12-27T21:01:28.060Z",
-  "lastActivityAt": "2026-12-24T21:01:28.060Z",
+  "openedAt": "2026-12-21T18:51:00Z",
+  "expiresAt": "2026-12-24T18:51:00Z",
+  "lastActivityAt": "2026-12-21T18:51:00Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
@@ -32,9 +32,7 @@
     "src/components/DocumentRetrievalAccessPoint.jsx",
     "src/components/FinanceAccountingEngine.jsx",
     "src/components/FinanceDonorControlCockpit.jsx",
-    "src/components/DonorFunderRelations.jsx",
-    "src/components/DepartmentArchiveRegistry.jsx",
-    "src/components/DepartmentArchiveRegistry.css"
+    "src/components/DonorFunderRelations.jsx"
   ],
   "activityLog": [
     {
@@ -126,17 +124,6 @@
       "prNumber": 1494,
       "action": "owner-approved 72-hour renewal",
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922983943"
-    },
-    {
-      "at": "2026-12-24T21:01:28.060Z",
-      "expiresAt": "2026-12-27T21:01:28.060Z",
-      "actor": "irpa2412-bit",
-      "quotedApproval": "RENEW Invitation Portal — I authorise renewal of the expired 72-hour repair window for PR #1594 to amend the portal protection scope and Change Record for the shared Department and Archive Registry files. Preserve all existing protection gates, tests, ownership controls and validation. Do not weaken or bypass any control.\n\nRENEW Grants Intelligence and Funding Opportunities Portal — I authorise renewal of the expired 72-hour repair window for PR #1594 for the same narrowly defined scope. Preserve all existing protection gates, tests, ownership controls and validation. Do not weaken or bypass any control.\n\nRENEW Board Members Portal — I authorise renewal of the expired 72-hour repair window for PR #1594 for the same narrowly defined scope. Preserve all existing protection gates, tests, ownership controls and validation. Do not weaken or bypass any control.\n\nRENEW Communication and Media Portal — I authorise renewal of the expired 72-hour repair window for PR #1594 for the same narrowly defined scope. Preserve all existing protection gates, tests, ownership controls and validation. Do not weaken or bypass any control.\n\nFor all seven protected portals, I authorise recording these exact files in the respective protection scopes and Change Records:\n\n- \"src/components/DepartmentArchiveRegistry.jsx\"\n- \"src/components/DepartmentArchiveRegistry.css\"\n\nThe seven portals are Invitation Portal; Grants Intelligence and Funding Opportunities Portal; Signature Portal; Board Members Portal; Members and Employees Portal; Communication and Media Portal; and Meeting Portal.\n\nFor Signature Portal, Members and Employees Portal, and Meeting Portal, retain their existing valid repair windows and amend only the authorised scope records as necessary.\n\nThis authorisation is limited to the stated protection-scope and Change Record updates for PR #1594. Do not change unrelated functionality. No merge or production deployment is authorised.",
-      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1594#issuecomment-8046244291",
-      "command": "renew",
-      "reason": "— I authorise renewal of the expired 72-hour repair window for PR #1594 to amend the portal protection scope and Change Record for the shared Department and Archive Registry files. Preserve all existing protection gates, tests, ownership controls and validation. Do not weaken or bypass any control.\n\nRENEW Grants Intelligence and Funding Opportunities Portal — I authorise renewal of the expired 72-hour repair window for PR #1594 for the same narrowly defined scope. Preserve all existing protection gates, tests, ownership controls and validation. Do not weaken or bypass any control.\n\nRENEW Board Members Portal — I authorise renewal of the expired 72-hour repair window for PR #1594 for the same narrowly defined scope. Preserve all existing protection gates, tests, ownership controls and validation. Do not weaken or bypass any control.\n\nRENEW Communication and Media Portal — I authorise renewal of the expired 72-hour repair window for PR #1594 for the same narrowly defined scope. Preserve all existing protection gates, tests, ownership controls and validation. Do not weaken or bypass any control.\n\nFor all seven protected portals, I authorise recording these exact files in the respective protection scopes and Change Records:\n\n- \"src/components/DepartmentArchiveRegistry.jsx\"\n- \"src/components/DepartmentArchiveRegistry.css\"\n\nThe seven portals are Invitation Portal; Grants Intelligence and Funding Opportunities Portal; Signature Portal; Board Members Portal; Members and Employees Portal; Communication and Media Portal; and Meeting Portal.\n\nFor Signature Portal, Members and Employees Portal, and Meeting Portal, retain their existing valid repair windows and amend only the authorised scope records as necessary.\n\nThis authorisation is limited to the stated protection-scope and Change Record updates for PR #1594. Do not change unrelated functionality. No merge or production deployment is authorised.",
-      "prNumber": null,
-      "action": "owner-approved 72-hour renewal"
     }
   ],
   "emergencyExpiresAt": null,
