@@ -127,7 +127,8 @@ import {
   getCompletedDocumentForOwner,
   resendInvitation as resendGatewayInvitation,
   resendAllUnsignedInvitations as resendAllGatewayUnsignedInvitations,
-  updateSignerContact as updateGatewaySignerContact
+  updateSignerContact as updateGatewaySignerContact,
+  createEnvelope as createGatewayEnvelope
 } from "./signing.mjs";
 import { evaluateActualDataAccessPolicy, ACTUAL_DATA_ATTESTATION } from "./actualDataAccessPolicy.mjs";
 import { authorizeIdentityReconciliation, classifyRegisteredIdentityRecord, classifyStaffPaymentIdentity, summarizeIdentityReconciliation } from "./registeredIdentityReconciliation.mjs";
@@ -178,7 +179,102 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
 
 const approverAuthorisationRouter = createApproverAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
 const formTemplateAuthorisationRouter = createFormTemplateAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
-const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,json,corsHeaders});
+async function renderStaffApplicationSignaturePdf(request){
+  const pdf=await PDFDocument.create();
+  const regular=await pdf.embedFont(StandardFonts.Helvetica);
+  const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+  const page=pdf.addPage([595.28,841.89]);
+  const ink=rgb(0.12,0.18,0.16);
+  let y=790;
+  const write=(value,{font=regular,size=9,indent=0,gap=5}={})=>{
+    const raw=String(value??"").replace(/[\r\n]+/g," ").trim();
+    if(!raw)return;
+    const max=505-indent,words=raw.split(/\s+/),lines=[];let line="";
+    for(const word of words){const candidate=line?line+" "+word:word;if(line&&font.widthOfTextAtSize(candidate,size)>max){lines.push(line);line=word;}else line=candidate;}
+    if(line)lines.push(line);
+    for(const part of lines){if(y<70){const next=pdf.addPage([595.28,841.89]);y=790;next.drawText("IRPA STAFF APPLICATION — CONTINUED",{x:45,y,size:10,font:bold,color:ink});y-=24;page=next;}page.drawText(part,{x:45+indent,y,size,font,color:ink});y-=size+4;}
+    y-=gap;
+  };
+  page.drawText("IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)",{x:45,y,size:11,font:bold,color:ink});y-=30;
+  write("STAFF APPLICATION — AUTHORISED INTERNAL SIGNATURE",{font:bold,size:15,gap:12});
+  write("Request ID: "+request.id,{font:bold,size:10});
+  write("Form: "+request.formType,{font:bold,size:10});
+  write("Applicant: "+request.requesterName+" ("+request.requesterUid+")");
+  write("Appointment: "+request.requesterAppointment);
+  write("Submitted: "+request.createdAt);
+  write("Authorising office: "+request.authorisingOffice);
+  write("Final authorising officer: "+request.authorisingOfficerName);
+  write("Application particulars",{font:bold,size:11,gap:5});
+  for(const [key,value] of Object.entries(request.payload||{})){
+    if(value===null||value===undefined||value==="")continue;
+    write(key.replace(/([A-Z])/g," $1")+": "+(typeof value==="object"?JSON.stringify(value):String(value)),{indent:8});
+  }
+  if(request.paymentTransactionReference)write("Finance transaction reference: "+request.paymentTransactionReference);
+  if(request.financeStatus)write("Finance status: "+request.financeStatus);
+  write("Approval trail",{font:bold,size:11,gap:5});
+  for(const event of request.audit||[])write([event.event,event.stageName,event.actorUid,event.at].filter(Boolean).join(" — "),{indent:8,size:8});
+  const signaturePage=pdf.addPage([595.28,841.89]);
+  signaturePage.drawText("FINAL INTERNAL AUTHORISATION",{x:45,y:790,size:15,font:bold,color:ink});
+  signaturePage.drawText("Request: "+request.id,{x:45,y:755,size:10,font:regular,color:ink});
+  signaturePage.drawText("Final authorising office: "+request.authorisingOffice,{x:45,y:730,size:10,font:regular,color:ink});
+  signaturePage.drawText("Authorising officer: "+request.authorisingOfficerName,{x:45,y:705,size:10,font:regular,color:ink});
+  signaturePage.drawText("Signature must be completed through the IRPA Signature Gateway.",{x:45,y:650,size:10,font:regular,color:ink});
+  return new Uint8Array(await pdf.save());
+}
+async function createStaffFormSignatureEnvelope({env,request,actorUid}){
+  const token=await getFirestoreAdminAccessToken(env);
+  const routeStages=(request.routeSnapshot?.stages||[]).filter(stage=>stage.mandatory!==false);
+  const finalStage=routeStages.at(-1);
+  const signerUid=String(finalStage?.authorisingOfficerUid||finalStage?.assigneeUid||request.authorisingOfficerUid||"").trim();
+  if(!signerUid||signerUid===String(request.requesterUid||""))throw Object.assign(new Error("The final internal authorising officer is missing or is the requester."),{status:409,code:"STAFF_FINAL_SIGNER_INVALID"});
+  const rows=await getFirestoreDocumentsByField(env,"employees","uid",signerUid,token,5);
+  const signerProfile=(rows||[]).map(firestoreDocumentToPlain).find(profile=>String(profile?.uid||"")===signerUid);
+  const signerEmail=String(signerProfile?.email||signerProfile?.emailAddress||"").trim().toLowerCase();
+  const signerName=String(signerProfile?.fullName||signerProfile?.name||finalStage?.assigneeName||"").trim();
+  const active=["active","activated","registered"].includes(String(signerProfile?.status||signerProfile?.employmentStatus||signerProfile?.registrationStatus||"").toLowerCase());
+  if(!signerProfile||!active||!signerEmail||!signerName)throw Object.assign(new Error("The final authorising officer no longer has a current active Employee Register identity and verified delivery email."),{status:409,code:"STAFF_FINAL_SIGNER_PROFILE_UNVERIFIED"});
+  const externalReference="STAFFFORM-"+String(request.id).replace(/[^A-Za-z0-9_-]/g,"");
+  const sourceDocumentId="STAFFSRC-"+String(request.id).replace(/[^A-Za-z0-9]/g,"").slice(0,20).toUpperCase();
+  const bytes=await renderStaffApplicationSignaturePdf(request);
+  const digest=await hashCashReceiptBytes(bytes);
+  const existingDraftRaw=await getFirestoreDocument(env,"signatureEnvelopes/"+externalReference,token);
+  const existingDraft=existingDraftRaw?firestoreDocumentToPlain(existingDraftRaw):null;
+  const recordOrigin=String(request.recordOrigin|| (env.IRPA_ENVIRONMENT==="production"?"PRODUCTION":"TRIAL")).toUpperCase();
+  if(existingDraft&&(String(existingDraft.ownerUid||"")!==String(actorUid)||String(existingDraft.documentId||"")!==sourceDocumentId||String(existingDraft.recordOrigin||"").toUpperCase()!==recordOrigin))
+    throw Object.assign(new Error("An existing staff signature reference belongs to a different source request or actor."),{status:409,code:"STAFF_SIGNATURE_DRAFT_OWNERSHIP_MISMATCH"});
+  if(!existingDraft){
+    const draft={envelopeReference:externalReference,externalReference,documentId:sourceDocumentId,title:"Staff Application — "+request.formType,ownerUid:actorUid,senderUid:actorUid,ownerEmail:String(signerProfile?.email||"").trim().toLowerCase(),recordOrigin,trialData:recordOrigin==="TRIAL",status:"Draft",documentType:"STAFF_APPLICATION",requestId:request.id,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+    const response=await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents/signatureEnvelopes?documentId="+encodeURIComponent(externalReference),{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({fields:signatureDraftFirestoreValue(draft).mapValue.fields})});
+    if(!response.ok&&response.status!==409)throw new Error("Unable to persist the staff-form signature envelope reference.");
+    if(response.status===409){const latest=await getFirestoreDocument(env,"signatureEnvelopes/"+externalReference,token);if(!latest)throw new Error("The staff-form signature reference could not be reconciled.");}
+  }
+  const ctx=buildEsignContext({
+    env,verifyUser:async()=>({uid:actorUid,email:String(request.actorEmail||signerProfile?.email||""),name:String(request.actorName||signerName)}),
+    sendInvitation:async({to,name,link,title,ownerName,expiresAt,onStage})=>sendEmailSigningInvitation({email:to,name,link,title,ownerName,expiresAt,smtpSend:payload=>smtpSend(env,payload),logger:console,onStage}),
+    resolveEmailLinkProfileUid:async()=>null,logger:console,driveHelpers:{getDriveAccessToken,driveFetch},
+    resolveEnvelopeDataEnvironment:async(reference,owner)=>{
+      const raw=await getFirestoreDocument(env,"signatureEnvelopes/"+reference,token);
+      const draft=raw?firestoreDocumentToPlain(raw):null;
+      if(!draft||String(draft.ownerUid||"")!==String(typeof owner==="string"?owner:owner?.uid||""))throw Object.assign(new Error("The staff-form signature source draft could not be verified."),{status:403});
+      return String(draft.recordOrigin||"").toUpperCase()==="TRIAL"?"TRIAL":"ACTUAL";
+    }
+  });
+  const stored=await ctx.storage.put({path:"Staff Applications/Working/"+sourceDocumentId+".pdf",bytes,contentType:"application/pdf",metadata:{idempotencyKey:"staff-form:"+request.id+":source",stampedSha256:digest,requestId:request.id,ownerUid:actorUid,state:"Staff Application Signature Source"}});
+  const source={id:sourceDocumentId,status:"Stored",ownerUid:actorUid,ownerEmail:String(request.actorEmail||signerProfile?.email||"").toLowerCase(),primaryStorageId:stored.id,sha256:digest,fileSize:bytes.byteLength,fileName:sourceDocumentId+".pdf",title:"Staff Application — "+request.formType,classification:"Restricted",recordOrigin,createdAt:new Date().toISOString()};
+  const prior=await ctx.meta.get("documents",sourceDocumentId);
+  if(prior&&(String(prior.sha256||"")!==digest||String(prior.ownerUid||"")!==String(actorUid)))throw Object.assign(new Error("The staff-form signature source document conflicts with a prior source."),{status:409});
+  if(!prior)await ctx.meta.create("documents",sourceDocumentId,source);
+  const created=await createGatewayEnvelope(ctx,{uid:actorUid,email:String(request.actorEmail||signerProfile?.email||"").toLowerCase(),name:String(request.actorName||signerName),isAdmin:false},{
+    documentId:sourceDocumentId,title:source.title,classification:"Restricted",archives:["administrative-documents"],signingMode:"Sequential",
+    externalReference,signers:[{identityType:"email-link",email:signerEmail,name:signerName,role:"Final Authorising Officer",order:1}],
+    fields:[{fieldId:"STAFF-FINAL-SIGNATURE",type:"Signature",page:2,x:15,y:25,width:35,height:10,signerId:"S1",required:true}]
+  });
+  const updatedDraft={...(existingDraft||{}),envelopeReference:externalReference,externalReference,documentId:sourceDocumentId,gatewayEnvelopeId:created.envelopeId,status:created.status||"Sent",signers:[{signerId:"S1",uid:null,identityType:"email-link",email:signerEmail,name:signerName,role:"Final Authorising Officer",status:"Pending"}],recordOrigin,requestId:request.id,updatedAt:new Date().toISOString()};
+  await updateFirestoreDocument(env,"signatureEnvelopes/"+externalReference,token,signatureDraftFirestoreValue(updatedDraft).mapValue.fields,Object.keys(updatedDraft));
+  return{envelopeId:created.envelopeId,externalReference,signerUid,signerEmail,status:created.status};
+}
+
+const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,json,corsHeaderscreateStaffFormSignatureEnvelope,json,corsHeaders});
 const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
 const externalFormsRouter = createExternalFormsRouter({
   authenticateFirebaseRequest,
