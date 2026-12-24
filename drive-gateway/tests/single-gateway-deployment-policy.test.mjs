@@ -21,8 +21,10 @@ test("only the no-secret-sync workflow retains normal production Gateway deploym
  assert.match(canonical,/workflow_dispatch:/);
  for(const path of retired){
   const source=await read(path);
-  assert.match(source,/workflow_call:/,path+" must be callable only by another workflow");
-  assert.doesNotMatch(source,/workflow_dispatch:|wrangler deploy|wrangler rollback|workers\/scripts\/irpa-google-drive-gateway\/deployments/,path+" must not expose a Gateway deployment or rollback action");
+  const declaredJobs=source.split("\\n").filter(line=>/^  [A-Za-z0-9_-]+:\\s*$/.test(line)).length;
+  const disabledJobs=(source.match(/^    if: false # retired: canonical Gateway workflow owns production deployment$/gm)||[]).length;
+  assert.ok(declaredJobs>0,path+" must retain its validation/job structure");
+  assert.equal(disabledJobs,declaredJobs,path+" must hard-disable every duplicate production job");
  }
 });
 
