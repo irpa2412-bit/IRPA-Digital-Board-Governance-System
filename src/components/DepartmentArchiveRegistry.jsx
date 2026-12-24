@@ -2,6 +2,7 @@ import React,{useCallback,useEffect,useMemo,useState}from"react";
 import{addDoc,collection,getDocs,doc,updateDoc,serverTimestamp}from"firebase/firestore";
 import{auth,db}from"../firebase/config";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
+import "./DepartmentArchiveRegistry.css";
 
 const DEPARTMENTS="institutionalDepartments";
 const ARCHIVES="departmentArchives";

@@ -153,6 +153,16 @@
       "command": "renew",
       "reason": "I am authorizing the extension of 72 more hours for PR #1369",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-24T20:56:04.372Z",
+      "expiresAt": "2026-12-27T20:56:04.372Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal 72-hour renewal for PR #1593: authorize the existing Department and Archive Register ribbon readability verification only. Preserve the existing portal scope, protection policy, lock tests, security gates and prohibited-change boundaries. No Board Members Portal functionality, permissions, data, Firestore rules or deployment changes are authorized.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1593#issuecomment-8046123452",
+      "command": "renew",
+      "reason": "72-hour renewal for PR #1593: authorize the existing Department and Archive Register ribbon readability verification only. Preserve the existing portal scope, protection policy, lock tests, security gates and prohibited-change boundaries. No Board Members Portal functionality, permissions, data, Firestore rules or deployment changes are authorized.",
+      "prNumber": null
     }
   ],
   "activeAmendment": {
