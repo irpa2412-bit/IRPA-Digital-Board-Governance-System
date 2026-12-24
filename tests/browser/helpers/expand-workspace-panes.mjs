@@ -1,5 +1,15 @@
 import { expect } from "@playwright/test";
 
+ fix/workspace-panes-start-collapsed-expand-default-20261220
+/**
+ * Open the collapsed panes in the currently active portal for a test that
+ * needs to inspect or operate the portal content.
+ *
+ * Pane controls can be nested. Only the outermost currently reachable
+ * collapsed pane is clicked at each pass; expanding it exposes the next
+ * level. This exercises the actual EXPAND controls instead of bypassing
+ * inert/visibility behaviour with force clicks or direct DOM mutations.
+
 const PANE_SELECTOR = ".panel, .module-panel, .welcome-panel, section[aria-labelledby], section[aria-label]";
 const SKIP_SELECTOR = [
   "button", "input", "select", "textarea", "a",
@@ -14,13 +24,18 @@ const SKIP_SELECTOR = [
  * Hidden nested controls are accepted only when an ancestor explicitly makes
  * them inert/aria-hidden or removes them from layout. A reachable control
  * without an enhanced pane identity is a hard failure, never a silent pass.
+ main
  */
 export async function expandAllWorkspacePanes(page) {
   let expanded = 0;
   let idlePasses = 0;
 
   while (expanded < 200) {
+ fix/workspace-panes-start-collapsed-expand-default-20261220
+    const state = await page.evaluate(() => {
+
     const state = await page.evaluate(({ paneSelector, skipSelector }) => {
+ main
       const workspaces = [...document.querySelectorAll("[data-active-portal-content]")];
       const workspace = workspaces.find((element) => {
         const style = window.getComputedStyle(element);
@@ -28,6 +43,40 @@ export async function expandAllWorkspacePanes(page) {
         return rect.width > 0 && rect.height > 0
           && style.display !== "none" && style.visibility !== "hidden";
       });
+ fix/workspace-panes-start-collapsed-expand-default-20261220
+      if (!workspace) return { ready: false, collapsedCount: 0, targetId: null };
+
+      const toggles = [...workspace.querySelectorAll(
+        '[data-irpa-pane-collapse-toggle][aria-expanded="false"]'
+      )];
+      const reachable = toggles.find((toggle) => {
+        // A nested pane can sit inside a collapsed ancestor that is not itself
+        // eligible for enhancement (for example, a titled-less wrapper panel).
+        // The application marks hidden descendants inert and aria-hidden; use
+        // those browser states as the source of truth for reachability.
+        let node = toggle;
+        while (node && node !== workspace) {
+          if (node.hasAttribute("inert") || node.getAttribute("aria-hidden") === "true") return false;
+          const style = window.getComputedStyle(node);
+          if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") return false;
+          node = node.parentElement;
+        }
+        if (node !== workspace) return false;
+        const rect = toggle.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      });
+
+      return {
+        ready: true,
+        collapsedCount: toggles.length,
+        targetId: reachable?.closest('[data-irpa-pane-enhanced="true"]')?.id || null
+      };
+    });
+
+    if (!state.ready || state.collapsedCount === 0) {
+      // Workspace controls are installed by the app's mutation observer after
+      // route changes. Allow that scan to settle before declaring no work.
+
       if (!workspace) return { ready: false };
 
       const panes = [...workspace.querySelectorAll(paneSelector)];
@@ -87,11 +136,16 @@ export async function expandAllWorkspacePanes(page) {
     }, { paneSelector: PANE_SELECTOR, skipSelector: SKIP_SELECTOR });
 
     if (!state.ready) {
+ main
       if (idlePasses < 3) {
         idlePasses += 1;
         await page.waitForTimeout(100);
         continue;
       }
+ fix/workspace-panes-start-collapsed-expand-default-20261220
+      // EXPAND button clicks temporarily move keyboard focus. Restore the active
+      // portal container so callers retain the same navigation-focus contract.
+
       throw new Error("The active portal workspace did not become visible for pane expansion.");
     }
 
@@ -106,10 +160,19 @@ export async function expandAllWorkspacePanes(page) {
           `Found ${state.unenhancedPaneCount} eligible portal pane(s) without collapse controls.`
         );
       }
+ main
       const activeWorkspace = page.locator("[data-active-portal-content]:visible").first();
       if (await activeWorkspace.count()) await activeWorkspace.focus();
       return expanded;
     }
+
+ fix/workspace-panes-start-collapsed-expand-default-20261220
+    if (!state.targetId) {
+      // Remaining collapsed controls are descendants of another collapsed or
+      // inert non-enhanced wrapper. They are not exposed to users or the
+      // accessibility tree until that wrapper's own workflow control opens it.
+      // Every currently reachable EXPAND control has already been exercised;
+      // leave the intentionally hidden descendants untouched.
 
     if (state.reachableCount === 0) {
       if (state.unhiddenUnreachableCount > 0 || state.unenhancedPaneCount > 0) {
@@ -117,19 +180,25 @@ export async function expandAllWorkspacePanes(page) {
           `Found ${state.unhiddenUnreachableCount} collapsed control(s) without an explicit hidden/inert ancestor and ${state.unenhancedPaneCount} eligible pane(s) without controls.`
         );
       }
+ main
       const activeWorkspace = page.locator("[data-active-portal-content]:visible").first();
       if (await activeWorkspace.count()) await activeWorkspace.focus();
       return expanded;
     }
 
+ fix/workspace-panes-start-collapsed-expand-default-20261220
+
     if (!state.targetId) {
       throw new Error("A reachable EXPAND control has no enhanced pane identity.");
     }
 
+ main
     const toggle = page.locator(
       `#${state.targetId} > .irpa-workspace-pane-collapse-bar > [data-irpa-pane-collapse-toggle]`
     );
     await expect(toggle, "the next outermost pane must expose its real EXPAND control").toBeVisible();
+ fix/workspace-panes-start-collapsed-expand-default-20261220
+
     await toggle.evaluate((element) => {
       const scrollableAncestors = [];
       let ancestor = element.parentElement;
@@ -162,6 +231,7 @@ export async function expandAllWorkspacePanes(page) {
     });
     await toggle.scrollIntoViewIfNeeded();
     await expect(toggle, "the pane's real EXPAND control must be inside the viewport").toBeInViewport();
+ main
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     expanded += 1;
@@ -170,3 +240,7 @@ export async function expandAllWorkspacePanes(page) {
 
   throw new Error("Workspace pane expansion exceeded the 200-pane safety limit.");
 }
+ fix/workspace-panes-start-collapsed-expand-default-20261220
+
+
+ main

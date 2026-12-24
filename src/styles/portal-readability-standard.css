@@ -408,11 +408,15 @@
   text-align: center;
 }
 #root .app-shell :is(.content-area, .dashboard-content-area) button.irpa-workspace-pane-collapse-toggle:hover {
+ fix/workspace-panes-start-collapsed-expand-default-20261220
+  background: #0f4a30;
+
   background: #0f4a30 !important;
   background-color: #0f4a30 !important;
   background-image: none !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
+ main
   border-color: #0b3d28;
 }
 #root .app-shell :is(.content-area, .dashboard-content-area) button.irpa-workspace-pane-collapse-toggle:focus-visible {
@@ -457,11 +461,15 @@
   -webkit-text-fill-color: #123d2c !important;
 }
 #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle:hover {
+ fix/workspace-panes-start-collapsed-expand-default-20261220
+  background: #e8f3ed;
+
   background: #e8f3ed !important;
   background-color: #e8f3ed !important;
   background-image: none !important;
   color: #123d2c !important;
   -webkit-text-fill-color: #123d2c !important;
+ main
   border-color: #e8f3ed;
 }
 @media (max-width: 600px) {
