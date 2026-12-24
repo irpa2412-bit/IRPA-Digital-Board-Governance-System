@@ -8,7 +8,7 @@
 .policy-register-shell{margin:0 0 14px;padding:0;overflow:hidden;border:1px solid #829d91;border-radius:14px;background:var(--policy-canvas);box-shadow:0 3px 12px rgba(16,67,50,.09)}
 .policy-register-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:20px 22px;background:linear-gradient(115deg,#e1ebe5 0%,#f4f7f5 72%);border-bottom:1px solid #a5b9af}
 .policy-register-heading-copy{min-width:0}
-.policy-register-kicker{display:block;margin-bottom:5px;color:#155b45;font-size:11px;font-weight:850;letter-spacing:.1em}
+.policy-register-kicker{display:block;margin-bottom:5px;color:#155b45;font-size:12px;font-weight:850;letter-spacing:.1em}
 .policy-register-heading h3{margin:0 0 5px;color:#143d30;font-size:20px;line-height:1.25}
 .policy-register-heading-copy p{margin:0;max-width:680px;color:#425f57;font-size:14px}
 .policy-register-summary{flex:0 0 auto;min-width:112px;padding:10px 14px;border:1px solid #759486;border-radius:11px;background:#fff;text-align:center}
@@ -24,7 +24,7 @@
 .policy-register-card{min-width:0;padding:14px;border:1px solid #91a99e;border-left:4px solid #39765f;border-radius:10px;background:#fff;color:#17372f;box-shadow:0 1px 3px rgba(16,67,50,.06)}
 .policy-register-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .policy-register-card-top strong{flex:1 1 auto;color:#17372f;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
-.policy-register-card-top>span{flex:0 0 auto;padding:4px 7px;border-radius:5px;font-size:10px;font-weight:850;letter-spacing:.025em;white-space:nowrap}
+.policy-register-card-top>span{flex:0 0 auto;padding:4px 7px;border-radius:5px;font-size:12px;font-weight:850;letter-spacing:.025em;white-space:nowrap}
 .policy-status-uploaded{background:#dcefe4;color:#145638;border:1px solid #78a88a}
 .policy-status-missing{background:#f7e9d9;color:#704313;border:1px solid #c99b64}
 .policy-register-meta{margin-top:9px;color:#425f57;font-size:12px;line-height:1.55}
