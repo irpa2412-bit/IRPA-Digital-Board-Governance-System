@@ -63,7 +63,7 @@ export default function Settings({ admin = false, section = "settings" }) {
   }
 
   function downloadDesktopShortcut() {
-    const blob = new Blob(["[InternetShortcut]\\r\\nURL=" + window.location.origin + "\\r\\nIconIndex=0\\r\\n"], { type: "application/internet-shortcut" });
+    const blob = new Blob(["[InternetShortcut]\r\nURL=" + window.location.origin + "\r\nIconIndex=0\r\n"], { type: "application/internet-shortcut" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
