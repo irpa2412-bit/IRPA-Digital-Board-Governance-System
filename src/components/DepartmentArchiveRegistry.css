@@ -1,0 +1,87 @@
+/* Department and Archive Register labels and pane ribbons.
+   Presentation-only correction: preserve register data, actions and collapse state. */
+#root .app-shell .content-area .page.department-archive-registry .panel-header .eyebrow {
+  display: inline-block;
+  color: #155b3b !important;
+  -webkit-text-fill-color: #155b3b !important;
+  font-size: 14px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.075em !important;
+  line-height: 1.45 !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+#root .app-shell .content-area .page.department-archive-registry .panel-header :is(h2, h3) {
+  color: #12344d !important;
+  -webkit-text-fill-color: #12344d !important;
+  font-size: 21px !important;
+  font-weight: 850 !important;
+  line-height: 1.35 !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+#root .app-shell .content-area .page.department-archive-registry .irpa-workspace-pane-collapse-bar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 12px !important;
+  min-height: 68px !important;
+  padding: 12px 14px !important;
+  border: 2px solid #0d462c !important;
+  border-radius: 10px !important;
+  background: #123d2c !important;
+  box-shadow: 0 3px 10px rgba(9, 42, 27, 0.2) !important;
+}
+#root .app-shell .content-area .page.department-archive-registry .irpa-workspace-pane-collapse-title {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-size: 18px !important;
+  font-weight: 900 !important;
+  line-height: 1.4 !important;
+  letter-spacing: 0.015em !important;
+  text-shadow: none !important;
+}
+#root .app-shell .content-area .page.department-archive-registry .irpa-workspace-pane-collapsed .irpa-workspace-pane-collapse-title {
+  max-height: 24rem !important;
+  opacity: 1 !important;
+  overflow: visible !important;
+}
+#root .app-shell .content-area .page.department-archive-registry button.irpa-workspace-pane-collapse-toggle {
+  min-width: 132px !important;
+  min-height: 48px !important;
+  padding: 11px 17px !important;
+  border-width: 2px !important;
+  border-radius: 8px !important;
+  font-size: 16px !important;
+  font-weight: 900 !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0.055em !important;
+  white-space: nowrap !important;
+  text-shadow: none !important;
+}
+#root .app-shell .content-area .page.department-archive-registry button.irpa-workspace-pane-collapse-toggle:focus-visible {
+  outline: 4px solid #f2c14e !important;
+  outline-offset: 3px !important;
+}
+@media (max-width: 600px) {
+  #root .app-shell .content-area .page.department-archive-registry .irpa-workspace-pane-collapse-bar {
+    align-items: stretch !important;
+    gap: 10px !important;
+    min-height: 0 !important;
+    padding: 12px !important;
+  }
+  #root .app-shell .content-area .page.department-archive-registry .irpa-workspace-pane-collapse-title {
+    flex: 1 1 100% !important;
+    font-size: 18px !important;
+  }
+  #root .app-shell .content-area .page.department-archive-registry button.irpa-workspace-pane-collapse-toggle {
+    align-self: flex-start !important;
+    min-width: 144px !important;
+    min-height: 48px !important;
+    font-size: 16px !important;
+  }
+  #root .app-shell .content-area .page.department-archive-registry .panel-header :is(h2, h3) {
+    font-size: 20px !important;
+  }
+}
