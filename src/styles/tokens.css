@@ -1158,10 +1158,10 @@ table td{color:var(--text)}
 #root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content {
   color: var(--irpa-ia-ink) !important;
 }
-#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page {
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content {
   color: var(--irpa-ia-ink) !important;
 }
-#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page :is(.welcome-panel,.page-header,.portal-header,.portal-intro,.portal-information,.portal-info-card,.portal-context,.portal-summary,.portal-overview) {
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content :is(.welcome-panel,.active-portal-content-header,.portal-header,.portal-intro,.portal-information,.portal-info-card,.portal-context,.portal-summary,.portal-overview) {
   background: #ffffff !important;
   color: var(--irpa-ia-ink) !important;
   border: 1px solid var(--irpa-ia-line) !important;
@@ -1169,25 +1169,25 @@ table td{color:var(--text)}
   border-radius: 12px !important;
   box-shadow: 0 3px 10px rgba(18,52,77,.07) !important;
 }
-#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page :is(.panel,.module-panel,.record-panel,.form-panel,.register-panel,.section-card) {
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content :is(.panel,.module-panel,.record-panel,.form-panel,.register-panel,.section-card) {
   background: var(--irpa-ia-surface) !important;
   color: var(--irpa-ia-ink) !important;
   border: 1px solid var(--irpa-ia-line) !important;
   border-radius: 11px !important;
   box-shadow: 0 2px 8px rgba(18,52,77,.06) !important;
 }
-#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page :is(h1,h2,h3,h4,h5,h6,.eyebrow,label,.form-field>span) {
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content :is(h1,h2,h3,h4,h5,h6,.eyebrow,label,.form-field>span) {
   color: var(--irpa-ia-navy) !important;
   -webkit-text-fill-color: var(--irpa-ia-navy) !important;
   opacity: 1 !important;
 }
-#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page :is(p,li,small,.muted,.hint,.help-text,.field-help,.panel-description,.table-subtext) {
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content :is(p,li,small,.muted,.hint,.help-text,.field-help,.panel-description,.table-subtext) {
   color: var(--irpa-ia-muted) !important;
   -webkit-text-fill-color: var(--irpa-ia-muted) !important;
   opacity: 1 !important;
   line-height: 1.5;
 }
-#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page :is(input:not([type=checkbox]):not([type=radio]),select,textarea,.table-search) {
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content :is(input:not([type=checkbox]):not([type=radio]),select,textarea,.table-search) {
   min-height: 42px;
   background: #ffffff !important;
   color: #17364d !important;
@@ -1196,25 +1196,25 @@ table td{color:var(--text)}
   border-radius: 7px !important;
   opacity: 1 !important;
 }
-#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page :is(input,textarea)::placeholder {
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content :is(input,textarea)::placeholder {
   color: #586d7b !important;
   -webkit-text-fill-color: #586d7b !important;
   opacity: 1 !important;
 }
-#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page table th {
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content table th {
   background: #e7eff5 !important;
   color: #203e53 !important;
   -webkit-text-fill-color: #203e53 !important;
   font-weight: 800 !important;
   border-color: var(--irpa-ia-line) !important;
 }
-#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page table td {
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content table td {
   background: #ffffff;
   color: var(--irpa-ia-ink) !important;
   -webkit-text-fill-color: var(--irpa-ia-ink) !important;
   border-color: var(--irpa-ia-line) !important;
 }
-#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page :is(input,select,textarea,button,a,[tabindex]):focus-visible {
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content :is(input,select,textarea,button,a,[tabindex]):focus-visible {
   outline: 3px solid #075f3d !important;
   outline-offset: 2px !important;
 }
@@ -1239,7 +1239,7 @@ table td{color:var(--text)}
   #root .app-shell .main-area > .content-area:not(.dashboard-content-area) {
     padding: 12px !important;
   }
-  #root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page :is(input:not([type=checkbox]):not([type=radio]),select,textarea,button) {
+  #root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content :is(input:not([type=checkbox]):not([type=radio]),select,textarea,button) {
     font-size: 15px;
   }
 }
