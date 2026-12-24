@@ -206,7 +206,7 @@ export function validateFieldValues(fields,signer,values,signature,fieldApplicat
     }else if(f.type==="Checkbox"){
       value=value===true||value==="true"?"true":value===false||value==="false"?"false":"";
       if(value==="")throw new HttpError(400,"Complete the assigned checkbox field.");
-      if(value!=="true")throw new HttpError(400,"Complete the assigned checkbox field before signing.");
+      if(f.required&&value!=="true")throw new HttpError(400,"Complete the required checkbox field.");
     }else{
       value=String(value??"").trim();
       if(!value)throw new HttpError(400,"Complete the assigned "+f.type.toLowerCase()+" field.");
