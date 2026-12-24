@@ -51,7 +51,9 @@
       "drive-gateway/tests/e2e.test.mjs",
       "src/pages/EmailSigningReadOnlyPage.jsx",
       ".github/workflows/email-signing-contract.yml",
-      "src/firebase/meetingAttendanceSigning.js"
+      "src/firebase/meetingAttendanceSigning.js",
+      "src/components/DepartmentArchiveRegistry.jsx",
+      "src/components/DepartmentArchiveRegistry.css"
     ],
     "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\nThe shared daily-attendance owner-first signing handoff uses GatewaySigningPortal via gatewayToken for the authenticated owner; external invited signers continue through EmailSigningReadOnlyPage via emailSignToken.",
     "prohibitedChanges": [
@@ -671,7 +673,9 @@
       "drive-gateway/src/signing.mjs",
       "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
       "tests/signature-gateway-signing-pathway.test.mjs",
-      "src/firebase/signaturePlatform.js"
+      "src/firebase/signaturePlatform.js",
+      "src/components/DepartmentArchiveRegistry.jsx",
+      "src/components/DepartmentArchiveRegistry.css"
     ],
     "expectedEffect": "The Gateway keeps its existing authenticated session and signing workflow, displays a white interface with a visible leave-session control, constrains signature previews to assigned boxes, requires every assigned Signature/Initials/Text/Number/Comment/Remarks/Name/Title/Checkbox/Date field to be complete before submission, sends a date value that the Gateway replaces with its authoritative server timestamp, persists all completed signer field values for PDF finalization, and rejects incomplete submissions server-side.",
     "prohibitedChanges": [
@@ -836,6 +840,29 @@
         "drive-gateway/tests/emailSignerIsolation.test.mjs",
         "drive-gateway/tests/controlled-authenticated-signing-flow.test.mjs"
       ]
+    },
+    {
+      "id": "PR-1594-DEPARTMENT-ARCHIVE-RIBBON-READABILITY-2026-12-24",
+      "createdAt": "2026-12-24T20:45:00Z",
+      "affectedPortals": [
+        "Signature Portal"
+      ],
+      "reason": "Owner-authorised PR #1594 shared Department and Archive Registry ribbon-readability repair. This portal independently validates the shared component styling and import while preserving its own authority, records, data, workflows and governance boundaries.",
+      "files": [
+        "src/components/DepartmentArchiveRegistry.jsx",
+        "src/components/DepartmentArchiveRegistry.css"
+      ],
+      "expectedEffect": "Improve the readability and contrast of the shared Department and Archive Registry ribbon, portal labels, and EXPAND/COLLAPSE controls. The change is presentation-only; portal workflows, routing, authority, permissions, records, archive operations and data behavior remain unchanged.",
+      "prohibitedChanges": [
+        "Do not change this portal's internal workflows, authority, permissions, data model or records.",
+        "Do not change Firestore rules, authentication, signatures, invitations, archive lifecycle, audit history or deployment controls.",
+        "Do not weaken, bypass or remove portal lock tests, security gates, ownership controls or validation.",
+        "Do not change unrelated portal functionality or treat this shared-file record as a substitute for each portal's independent lock tests."
+      ],
+      "lockTests": [
+        "tests/signature-authority-matrix.test.mjs"
+      ],
+      "approvalCommentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1594#issuecomment-8045856081"
     }
   ],
   "pendingRenewalProposal": {
