@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useState} from "react";
+import "./PoliciesStrategicPlanPortal.css";
 // Access is provided through Documents; Research-role module visibility is configured in App.jsx.
 import {listLifecycleDocuments,uploadLifecycleDocument,downloadLifecycleDocument} from "../firebase/documentLifecycle";
 
@@ -45,6 +46,7 @@ function downloadFile(result,record){
 export default function PoliciesStrategicPlanPortal({profile,employee,admin=false}){
  const [documents,setDocuments]=useState([]);
  const [section,setSection]=useState("POLICIES");
+ const [mandatoryExpanded,setMandatoryExpanded]=useState(false);
  const [uploadOpen,setUploadOpen]=useState(false);
  const [kind,setKind]=useState("Policy");
  const [title,setTitle]=useState("");
@@ -154,16 +156,30 @@ export default function PoliciesStrategicPlanPortal({profile,employee,admin=fals
   </form>}
   {error&&<div className="error-message action-feedback" role="alert" style={{marginBottom:12}}>{error}</div>}
   {message&&<div className="success-message action-feedback" role="status" style={{marginBottom:12}}>{message}</div>}
-  {section==="POLICIES"&&<div className="panel" style={{marginBottom:14}}>
-   <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",alignItems:"center"}}><div><h3 style={{margin:"0 0 4px"}}>Mandatory Policies Register</h3><p className="panel-description" style={{margin:0}}>Required institutional documents and their upload status.</p></div><strong>{policyStatus.filter(item=>item.record).length} / {MANDATORY_POLICIES.length} uploaded</strong></div>
-   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,300px),1fr))",gap:8,marginTop:12}}>
-    {policyStatus.map((item,index)=><article key={item.name} style={{border:"1px solid var(--border-color, rgba(148,163,184,.35))",borderRadius:10,padding:12,minWidth:0}}>
-     <div style={{display:"flex",gap:8,alignItems:"flex-start"}}><strong style={{flex:"1 1 auto",overflowWrap:"anywhere"}}>{index+1}. {item.name}</strong><span style={{fontSize:12,whiteSpace:"nowrap",fontWeight:700}}>{item.record?"UPLOADED":"NOT UPLOADED"}</span></div>
-     {item.record&&<div style={{fontSize:13,marginTop:7}}>Version {item.record.version||"—"} · {String(item.record.status||"WORKING").replaceAll("_"," ")} · Updated {readableDate(item.record.updatedAt||item.record.uploadedAt)}</div>}
-     {item.record&&<button type="button" className="secondary-button" style={{marginTop:8}} onClick={()=>retrieve(item.record)} disabled={busy}>Retrieve Policy</button>}
-    </article>)}
+  {section==="POLICIES"&&<section className="policy-register-shell" aria-labelledby="mandatory-policies-heading">
+   <div className="policy-register-heading">
+    <div className="policy-register-heading-copy">
+     <span className="policy-register-kicker">INSTITUTIONAL COMPLIANCE REGISTER</span>
+     <h3 id="mandatory-policies-heading">Mandatory Policies Register</h3>
+     <p>Required institutional documents and their current controlled-archive status.</p>
+    </div>
+    <div className="policy-register-summary" aria-live="polite">
+     <strong>{policyStatus.filter(item=>item.record).length} <span>/ {MANDATORY_POLICIES.length}</span></strong>
+     <small>policies uploaded</small>
+    </div>
    </div>
-  </div>}
+   <div className="policy-register-controls">
+    <span>{mandatoryExpanded?"Policy details are expanded.":"Policy details are collapsed. The register summary remains visible."}</span>
+    <button type="button" className="policy-register-toggle" aria-expanded={mandatoryExpanded} aria-controls="mandatory-policy-items" onClick={()=>setMandatoryExpanded(value=>!value)}>{mandatoryExpanded?"COLLAPSE POLICIES":"EXPAND POLICIES"}</button>
+   </div>
+   {mandatoryExpanded&&<div id="mandatory-policy-items" className="policy-register-grid">
+    {policyStatus.map((item,index)=><article key={item.name} className="policy-register-card">
+     <div className="policy-register-card-top"><strong>{index+1}. {item.name}</strong><span className={item.record?"policy-status-uploaded":"policy-status-missing"}>{item.record?"UPLOADED":"NOT UPLOADED"}</span></div>
+     {item.record&&<div className="policy-register-meta">Version {item.record.version||"—"} · {String(item.record.status||"WORKING").replaceAll("_"," ")} · Updated {readableDate(item.record.updatedAt||item.record.uploadedAt)}</div>}
+     {item.record&&<button type="button" className="secondary-button policy-retrieve-button" onClick={()=>retrieve(item.record)} disabled={busy}>Retrieve Policy</button>}
+    </article>)}
+   </div>}
+  </section>}
   <div className="panel">
    <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",alignItems:"center",marginBottom:12}}>
     <div><h3 style={{margin:"0 0 4px"}}>{section==="POLICIES"?"Uploaded Policies":section==="PLANS"?"Strategic Plans":"Governance Documents"}</h3><p className="panel-description" style={{margin:0}}>Only records authorised for the signed-in profile are returned by the server.</p></div>
