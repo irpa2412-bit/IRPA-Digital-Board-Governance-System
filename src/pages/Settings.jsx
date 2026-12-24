@@ -36,44 +36,6 @@ export default function Settings({ admin = false, section = "settings" }) {
   const [liveCheckBusy, setLiveCheckBusy] = useState(false);
   const [liveCheckText, setLiveCheckText] = useState("");
   const [workerHealth, setWorkerHealth] = useState(null);
-  const [distributionInstallEvent, setDistributionInstallEvent] = useState(null);
-  const [distributionMessage, setDistributionMessage] = useState("");
-
-  useEffect(() => {
-    if (!admin || section !== "settings") return;
-    const handler = event => { event.preventDefault(); setDistributionInstallEvent(event); };
-    window.addEventListener("beforeinstallprompt", handler);
-    return () => window.removeEventListener("beforeinstallprompt", handler);
-  }, [admin, section]);
-
-  async function installApplication() {
-    if (!distributionInstallEvent) {
-      setDistributionMessage("Automatic installation is unavailable in this browser. Use its menu and choose Install this site as an app. On iPhone or iPad, open the app in Safari and choose Share → Add to Home Screen.");
-      return;
-    }
-    try {
-      await distributionInstallEvent.prompt();
-      const choice = await distributionInstallEvent.userChoice;
-      setDistributionMessage(choice?.outcome === "accepted" ? "IRPA Digital Governance installation accepted." : "Installation was not completed.");
-    } catch (error) {
-      setDistributionMessage(error?.message || "The browser could not start installation. Use the official installation instructions.");
-    } finally {
-      setDistributionInstallEvent(null);
-    }
-  }
-
-  function downloadDesktopShortcut() {
-    const blob = new Blob(["[InternetShortcut]\r\nURL=" + window.location.origin + "\r\nIconIndex=0\r\n"], { type: "application/internet-shortcut" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "IRPA-Digital-Governance.url";
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   useEffect(() => {
     if (!admin || section !== "settings") return;
     (async () => {
@@ -266,56 +228,27 @@ export default function Settings({ admin = false, section = "settings" }) {
         <section className="panel" aria-labelledby="application-distribution-title">
           <div className="panel-header">
             <div>
-              <span className="eyebrow">ADMINISTRATOR · APPLICATION DISTRIBUTION</span>
-              <h2 id="application-distribution-title">Application Downloads & Installation</h2>
-              <p className="panel-description">The former Downloads Portal is consolidated here inside the Administrator Settings profile. This is the central directory for the maintained release outlets; the public download catalogue remains available as the user-facing distribution page.</p>
+              <span className="eyebrow">ADMINISTRATOR · RELEASE DOWNLOADS</span>
+              <h2 id="application-distribution-title">Windows and Android Packages</h2>
+              <p className="panel-description">The only maintained package-download routes are listed here. Verify each published SHA-256 checksum before installation.</p>
             </div>
           </div>
           <div className="dashboard-grid">
             <article className="stat-card">
-              <strong>PC · Installable app</strong>
-              <small>Desktop-style installation where the browser supports the Progressive Web App install prompt.</small>
-              <button type="button" onClick={installApplication} style={{marginTop:12}}>{distributionInstallEvent ? "Install IRPA App" : "Install / Add to PC"}</button>
-            </article>
-            <article className="stat-card">
-              <strong>PC · Internet shortcut</strong>
-              <small>Download the original Windows Internet Shortcut for the live application.</small>
-              <button type="button" className="secondary-button" onClick={downloadDesktopShortcut} style={{marginTop:12}}>Download PC Shortcut (.url)</button>
-            </article>
-            <article className="stat-card">
               <strong>Windows · 64-bit installer</strong>
-              <small>Windows 10 or later. The current installer is not code-signed; verify the checksum before installation.</small>
+              <small>Windows 10 or later. This installer is not code-signed; verify its checksum before installation.</small>
               <a className="secondary-button" href="https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/releases/download/offline-app-v1/IRPA-DBGS-Setup-1.0.0.exe" target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:12,textDecoration:"none"}}>Download Windows installer (.exe)</a>
               <small style={{display:"block",marginTop:8}}>SHA-256: 927c26dd712a13f409339ef063141af08ca89b8dd376dabfaddd6f202a80f8a8</small>
             </article>
             <article className="stat-card">
               <strong>Android · APK</strong>
-              <small>Current published debug-signed APK · minimum Android 7.0 (API 24).</small>
-              <a className="secondary-button" href="https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/releases/download/offline-app-v1/IRPA-DBGS-Android-debug.apk" target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:12,textDecoration:"none"}}>Download released Android APK</a>
-              <a className="secondary-button" href="https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/35520435278" target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:8,textDecoration:"none"}}>Open Android build artifact</a>
+              <small>Published debug-signed package · minimum Android 7.0 (API 24).</small>
+              <a className="secondary-button" href="https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/releases/download/offline-app-v1/IRPA-DBGS-Android-debug.apk" target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:12,textDecoration:"none"}}>Download Android APK</a>
               <small style={{display:"block",marginTop:8}}>SHA-256: 0a24d9483cb37eaa2f9a442ec052868c0950e530d4201c91f91723304bac464a</small>
             </article>
-            <article className="stat-card">
-              <strong>Source package · ZIP</strong>
-              <small>Download the current public GitHub source archive.</small>
-              <a className="secondary-button" href="https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/archive/refs/heads/main.zip" target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:12,textDecoration:"none"}}>Download Source ZIP</a>
-            </article>
-            <article className="stat-card">
-              <strong>Apple · iPhone / iPad</strong>
-              <small>No native iOS IPA is published in this release. Install the web app using Safari → Share → Add to Home Screen.</small>
-              <a className="secondary-button" href="https://irpa-digital-board-governance.web.app/" target="_blank" rel="noreferrer" style={{display:"inline-block",marginTop:12,textDecoration:"none"}}>Open IRPA web app</a>
-            </article>
           </div>
-          {distributionMessage && <div className="auth-message" role="status" style={{marginTop:16}}>{distributionMessage}</div>}
-          <div className="form-actions" style={{marginTop:16}}>
-            <a className="secondary-button" href="https://irpa-digital-board-governance.web.app/" target="_blank" rel="noreferrer" style={{textDecoration:"none"}}>Open Live Application</a>
-            <a className="secondary-button" href="/" style={{textDecoration:"none"}}>Return to Application</a>
-            <a className="secondary-button" href="/downloads/" target="_blank" rel="noreferrer" style={{textDecoration:"none"}}>Open complete public download catalogue</a>
-          </div>
-          <p className="panel-description" style={{marginTop:12}}>Release catalogue, installation steps, checksum commands and platform notices are maintained at <code>/downloads/</code>. This Settings panel centralizes administrator access; it does not replace or silently change the published release artifacts.</p>
         </section>
       )}
-
       {admin && section === "settings" && <DepartmentArchiveRegistry/>}
       {admin && section === "administrators" && (
         <section className="panel">
