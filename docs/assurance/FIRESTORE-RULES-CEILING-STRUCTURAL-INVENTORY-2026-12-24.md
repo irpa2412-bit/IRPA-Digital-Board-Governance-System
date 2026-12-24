@@ -13,7 +13,7 @@ The three proposed portal changes are useful structural simplifications, but the
 |---|---|---|---:|
 | Move Risk Register into DIO profile | `src/pages/GovernanceWorkspaces.jsx` stores risk items in the shared `risks` collection. `src/App.jsx` exposes Risk Register through the global governance navigation and maps it into the Internal Oversight department. | The production `match /risks/{id}` is a single shared collection rule. Removing a portal entry point does not make the collection rule dead: other institutional units, reports, auditors and request classification still reference risk records. | **0 bytes** from the portal move alone. |
 | Retire standalone Downloads Portal; show download/install access from app entry | The actual installer/PWA information is static content at `public/downloads/index.html`. The app's `Downloads` component is in `src/App.jsx`. | No dedicated Firestore match block or download-specific Firestore predicate was identified in the inspected production rules. | **0 bytes** from this UI move. |
-| Give ED and DIO read-only Finance Portal visibility | Production `financePortfolioViewer()` already includes Executive Director and Director Internal Oversight role claims/institutional roles. Finance reads use this predicate; writes use narrower predicates such as `financePersonnel()`, `financeDataEntry()` and transition-specific checks. | The intended read-only scope is substantially present in the rules layer already. The remaining gap is principally navigation/client presentation and parity verification, not a need to widen finance write predicates. | **0 bytes** required for the proposed access change if the existing predicate is retained. |
+| Give ED and DIO read-only Finance Portal visibility | Production `financePortfolioViewer()` already includes Executive Director and Director Internal Oversight role claims/institutional roles. Finance reads use this predicate; writes use narrower predicates such as `financePersonnel()`, `financeDataEntry()` and transition-specific checks. | The existing `financePortfolioViewer()` already includes ED and DIO through authenticated institutional role claims / active Member or Employee profile roles. The implementation reuses that predicate for the legacy `staffPaymentRequests` read path and removes the duplicated ED role strings from that match expression. All create/update/delete operations remain denied. This changes the production source expression by **−15 bytes**; the compiled impact is not yet measured. | **0 bytes** required for the proposed access change if the existing predicate is retained. |
 
 ## Exact source measurements
 
@@ -33,10 +33,10 @@ This is a **source-file measurement**, not Firebase's compiled rules size. It mu
 | Remove Risk Register collection rule | Not safe: shared collection remains referenced and is read by institutional workflows | 0 | Excluded |
 | Remove Downloads Portal | Static page/entry-point consolidation only; no corresponding Firestore rules block | 0 | High |
 | Add ED/DIO to broad `financePersonnel()` | Not required and unsafe; would risk granting writes | 0 | Explicitly prohibited |
-| Reuse existing `financePortfolioViewer()` for read-only visibility | No rules change | 0 | High |
-| **Total defensible compiled-rules savings from the three proposals** | | **0 bytes** | High |
+| Reuse existing `financePortfolioViewer()` for read-only visibility | `staffPaymentRequests` read predicate replacement; writes remain `false` | −15 source bytes; compiled delta unknown | High for source; compiler required for compiled size |
+| **Total proven compiled-rules savings from the three proposals** | | **Not measured** | No compiled-size claim until same-compiler output is recorded |
 
-The ~15-byte navigation estimate is not a Firestore rules saving and is not counted toward the compiled ceiling.
+The rules source file decreased from 191,369 to 191,354 characters (−15 bytes; source is ASCII). This is not proof of a 15-byte compiled saving. The ~15-byte navigation-label estimate is separate UI source text and is also not a Firestore rules saving.
 
 ## Technical analysis scheme for the complete inventory
 
@@ -64,7 +64,7 @@ Every candidate deletion or condensation must be recorded with:
 
 1. Consolidate Risk Register navigation under the DIO/Internal Oversight workspace while retaining the shared register and its existing consumers.
 2. Retire the standalone Downloads navigation destination and move its administrator-facing distribution controls into the Administrator Profile → Settings Portal. Keep the maintained `/downloads/` page as the public release catalogue and retain its Windows installer, Android APK, Apple PWA instructions, checksums, verification commands and release provenance. Do not auto-open a download modal at app launch.
-3. Ensure ED and DIO can open the Finance Portal in a strictly read-only supervisory view; enforce this in both client controls and server rules. Retain the existing read predicate and prove that no write predicate is widened.
+3. Ensure ED and DIO can open the Finance Portal in a strictly read-only supervisory view. The existing `financePortfolioViewer()` predicate already includes their authenticated institutional roles; the implementation reuses it for staff payment reads, while the UI hides issuance/approval/operational controls. Verify server-side write denials remain intact.
 4. Separately inventory all production rules helpers/match blocks for true dead code, duplicates and semantically equivalent expressions. Each deletion requires a complete caller/environment check.
 5. Run the production Rules compiler and record the exact compiled byte count before and after every rules change.
 
