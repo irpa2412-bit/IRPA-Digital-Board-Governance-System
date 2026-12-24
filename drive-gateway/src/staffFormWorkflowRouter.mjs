@@ -203,10 +203,33 @@ export function createStaffFormWorkflowRouter(deps){
     }
     if(routeStages.some(s=>String(s.assigneeUid)===who.uid)||(FINANCIAL_FORM_TYPES.has(record.formType)&&String(config.financeAssigneeUid)===who.uid))fail(409,"WORKFLOW_NOT_CONFIGURED","A valid independent approval route is required before resubmission.");
     const firstStageIndex=nextRequiredStage(routeStages);if(firstStageIndex<0)fail(409,"WORKFLOW_NOT_CONFIGURED","At least one mandatory approval stage is required.");
+    const internalSigning=!isExternalSignatureDeclaration(signatureDeclaration.type);
+    const requesterEmail=clean(record.requesterEmail||who.claims.email||who.profile.email||who.profile.emailAddress||who.profile.workEmail||who.profile.officialEmail).toLowerCase();
+    const mandatoryStages=routeStages.filter(item=>item.mandatory!==false);
+    if(internalSigning&&!requesterEmail)fail(422,"REQUESTER_EMAIL_REQUIRED","A verified requester email is required before the applicant can sign.");
+    if(internalSigning&&mandatoryStages.some(item=>!clean(item.assigneeEmail)))fail(409,"APPROVER_EMAIL_REQUIRED","Every mandatory authorising officer must have a registered email address before sequential signing can begin.");
+    const attempt=Number(record.signatureAttempt||0)+1;
+    const externalReference="STAFFFORM-"+id+"-A"+attempt;
+    const signatureSigners=internalSigning?[{kind:"APPLICANT",uid:who.uid,email:requesterEmail,name:String(who.profile.fullName||who.profile.name||record.requesterName||who.uid),role:"Applicant"},...mandatoryStages.map(item=>({kind:"APPROVAL",uid:item.assigneeUid,email:clean(item.assigneeEmail).toLowerCase(),name:item.assigneeName,role:item.appointmentTitle,stageSequence:item.sequence,authorisingOffice:item.authorisingOffice,authorisedFields:item.fieldNames||[]}))]:[];
     const now=new Date().toISOString(),event={event:"RESUBMITTED",actorUid:who.uid,authorityRole:who.session.authorityRole,stage:1,at:now};
-    const finalAuthoriser=routeStages.filter(s=>s.mandatory!==false).at(-1);
-     const next={...record,signatureDeclaration,externalSignatureDeliveryStatus:isExternalSignatureDeclaration(signatureDeclaration.type)?"AWAITING_EXTERNAL_DELIVERY":"NOT_REQUIRED",payload,status:"PENDING_APPROVAL",applicationStatus:"SUBMITTED",currentStage:firstStageIndex+1,assignedUid:routeStages[firstStageIndex].assigneeUid,routeSnapshot:{version:config.version,stages:routeStages,edOriginIndependentApproval:norm(currentTitle(who.profile))==="executivedirector",financeAssigneeUid:config.financeAssigneeUid,financeAssigneeName:config.financeAssigneeName},authorisingOffice:finalAuthoriser?.authorisingOffice||"",authorisingOfficerUid:finalAuthoriser?.authorisingOfficerUid||"",authorisingOfficerName:finalAuthoriser?.assigneeName||"",updatedAt:now,audit:[...(record.audit||[]),event],returnReason:null,financeStatus:"NOT_READY"};
-    await put(env,who.token,"staffFormWorkflowRequests",id,next);await auditEvent(env,who.token,id,event);return json({ok:true,request:next},200,headers);
+    const finalAuthoriser=mandatoryStages.at(-1);
+    const next={...record,requesterEmail,signatureDeclaration,externalSignatureDeliveryStatus:internalSigning?"NOT_REQUIRED":"AWAITING_EXTERNAL_DELIVERY",payload,status:internalSigning?"AWAITING_APPLICANT_SIGNATURE":"PENDING_APPROVAL",applicationStatus:internalSigning?"AWAITING_APPLICANT_SIGNATURE":"SUBMITTED",currentStage:internalSigning?0:firstStageIndex+1,assignedUid:internalSigning?null:routeStages[firstStageIndex].assigneeUid,routeSnapshot:{version:config.version,stages:routeStages,edOriginIndependentApproval:norm(currentTitle(who.profile))==="executivedirector",financeAssigneeUid:config.financeAssigneeUid,financeAssigneeName:config.financeAssigneeName},authorisingOffice:finalAuthoriser?.authorisingOffice||"",authorisingOfficerUid:finalAuthoriser?.authorisingOfficerUid||"",authorisingOfficerName:finalAuthoriser?.assigneeName||"",signatureAttempt:attempt,signatureExternalReference:internalSigning?externalReference:null,signatureEnvelopeId:null,signatureSourceDocumentId:null,signatureSigners,signatureProgressCount:0,signatureStatus:internalSigning?"CREATING":"NOT_STARTED",signatureInvitationStatus:null,updatedAt:now,audit:[...(record.audit||[]),event],returnReason:null,financeStatus:"NOT_READY"};
+    await put(env,who.token,"staffFormWorkflowRequests",id,next);await auditEvent(env,who.token,id,event);
+    if(internalSigning){
+     try{
+      if(typeof deps.createStaffFormSignatureEnvelope!=="function")fail(503,"STAFF_SIGNATURE_GATEWAY_UNAVAILABLE","The Gateway signing service is not connected.");
+      const started=await deps.createStaffFormSignatureEnvelope({env,requester:{uid:who.uid,email:requesterEmail,name:next.requesterName},record:next,signers:signatureSigners,attempt});
+      const active=await get(env,who.token,"staffFormWorkflowRequests",id);
+      const updated={...active,signatureEnvelopeId:started.envelopeId,signatureSourceDocumentId:started.sourceDocumentId,signatureSigners:started.signatureSigners||signatureSigners,signatureStatus:"AWAITING_APPLICANT_SIGNATURE",signatureInvitationStatus:started.invitationStatus||"Pending",updatedAt:new Date().toISOString()};
+      await put(env,who.token,"staffFormWorkflowRequests",id,updated);
+      return json({ok:true,request:updated},200,headers);
+     }catch(error){
+      const active=await get(env,who.token,"staffFormWorkflowRequests",id);
+      if(active){const failed={...active,status:"SIGNATURE_SETUP_FAILED",applicationStatus:"SUBMITTED",signatureStatus:"FAILED",signatureSetupError:String(error?.message||error).slice(0,240),updatedAt:new Date().toISOString()};await put(env,who.token,"staffFormWorkflowRequests",id,failed);}
+      throw error;
+     }
+    }
+    return json({ok:true,request:next},200,headers);
    }
    const match=pathname.match(/^\/api\/staff-form-workflow\/requests\/([A-Za-z0-9_-]+)\/(decision|finance)$/);
    if(match&&request.method==="POST"){
