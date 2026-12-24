@@ -1488,7 +1488,119 @@ export default {
               Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,encode(v)])),
               Object.keys(fields)
             );
-            return persistSignatureMirror({envelope,completion,getDocument,updateDocument});
+            const mirrored=await persistSignatureMirror({envelope,completion,getDocument,updateDocument});
+            if(String(envelope?.externalReference||"").startsWith("STAFFFORM-")){
+              const requestId=String(envelope.externalReference).slice("STAFFFORM-".length);
+              const requestRaw=await getFirestoreDocument(env,"staffFormWorkflowRequests/"+requestId,token);
+              const requestData=requestRaw?firestoreDocumentToPlain(requestRaw):null;
+              if(!requestData)throw new Error("The staff-form request linked to this completed signature envelope was not found.");
+              const request={...requestData,id:requestId};
+              const staffCtx=buildEsignContext({env,verifyUser:async()=>null,sendInvitation:async()=>{},logger:console,driveHelpers:{getDriveAccessToken,driveFetch}});
+              const toFields=value=>signatureDraftFirestoreValue(value).mapValue.fields;
+              const persistRequest=async current=>updateFirestoreDocument(env,"staffFormWorkflowRequests/"+requestId,token,toFields(current),Object.keys(current).filter(key=>key!=="id"));
+              const appendAudit=async event=>{
+                const auditId="staff-form-completion-"+requestId+"-"+String(event.event||"EVENT").toLowerCase().replace(/[^a-z0-9_-]/g,"-");
+                const path="staffFormWorkflowAudit/"+auditId;
+                if(!(await getFirestoreDocument(env,path,token)))await updateFirestoreDocument(env,path,token,toFields({id:auditId,requestId,...event}),Object.keys({id:auditId,requestId,...event}));
+              };
+              const resolveRequesterMyDocumentsDestination=async requesterUid=>{
+                let profileRaw=await getFirestoreDocument(env,"employees/"+requesterUid,token);
+                if(!profileRaw&&request.requesterEmail){
+                  const matches=await getFirestoreDocumentsByField(env,"employees","email",String(request.requesterEmail).toLowerCase(),token,10);
+                  profileRaw=(matches||[]).find(row=>String(firestoreDocumentToPlain(row)?.uid||"")===String(requesterUid))||null;
+                }
+                const profile=profileRaw?firestoreDocumentToPlain(profileRaw):null;
+                const active=["active","activated","registered"].includes(String(profile?.status||profile?.employmentStatus||profile?.registrationStatus||"").toLowerCase());
+                if(!profileRaw||!profile||String(profile.uid||"")!==String(requesterUid)||!active)throw new Error("The requester's active Employee Register profile could not be verified.");
+                const ownerProfileId=String(profileRaw.name||"").split("/").pop()||String(profile.id||requesterUid);
+                const driveToken=await getDriveAccessToken(env);
+                const rootId=await findOrCreateFolder(env,driveToken,getDriveRootFolderName(env));
+                const myDocumentsId=await findOrCreateFolder(env,driveToken,"My Documents",rootId,{irpaGovernanceFolder:true,purpose:"Personal My Documents"});
+                const completedId=await findOrCreateFolder(env,driveToken,"Completed Signed Documents",myDocumentsId,{irpaGovernanceFolder:true,purpose:"Completed signed documents in personal My Documents"});
+                const profileFolderId=await findOrCreateFolder(env,driveToken,"IRPA-PROFILE-"+ownerProfileId,completedId,{irpaGovernanceFolder:true,purpose:"Requester completed staff applications",ownerUid:String(requesterUid),ownerProfileId});
+                const folder=await driveFetch(env,driveToken,"/drive/v3/files/"+encodeURIComponent(profileFolderId)+"?fields=id,name,mimeType,parents,description,trashed");
+                let folderMetadata={};try{folderMetadata=JSON.parse(String(folder.description||"{}"));}catch{}
+                if(folder.trashed===true||folder.mimeType!=="application/vnd.google-apps.folder"||!(folder.parents||[]).includes(completedId)||String(folderMetadata.ownerUid||"")!==String(requesterUid)||String(folderMetadata.ownerProfileId||"")!==ownerProfileId)
+                  throw new Error("The requester's My Documents folder ownership could not be verified.");
+                return{ownerProfileId,profileFolderId};
+              };
+              const issueStaffApplicationDocument=async(current,options)=>{
+                const gatewayEnvelope=await staffCtx.meta.get("envelopes",options.envelopeId);
+                if(!gatewayEnvelope||gatewayEnvelope.status!=="Completed"||gatewayEnvelope.completion?.finalHash!==options.finalHash)throw new Error("The canonical completed Gateway envelope changed before official staff-application issuance.");
+                const signedBytes=await staffCtx.storage.get(gatewayEnvelope.completion.primaryStorageId);
+                if(!(signedBytes instanceof Uint8Array)||!signedBytes.length||await hashCashReceiptBytes(signedBytes)!==options.finalHash)throw new Error("The canonical signed PDF failed SHA-256 verification before issuance.");
+                const documentId="IRPA-SA-"+String(current.id).replace(/[^A-Za-z0-9]/g,"").slice(0,16).toUpperCase();
+                let raw=await getFirestoreDocument(env,"documents/"+documentId,token);
+                let issued=raw?firestoreDocumentToPlain(raw):null;
+                if(issued&&(String(issued.requestId||"")!==String(current.id)||String(issued.signatureFinalHash||"").toLowerCase()!==String(options.finalHash).toLowerCase()))
+                  throw new Error("The deterministic STAFF_APPLICATION document ID is already bound to a different request or signature hash.");
+                if(!issued){
+                  issued=await issueIrpaDocumentTransaction(env,{
+                    type:"STAFF_APPLICATION",year:new Date().getUTCFullYear(),fixtureDocumentId:documentId,
+                    ownerUid:current.requesterUid,ownerEmail:current.requesterEmail,department:"Human Resources",portal:"Staff Applications",
+                    fields:{requestId:current.id,formType:current.formType,requesterName:current.requesterName,requesterEmployeeNumber:current.requesterEmployeeNumber||"",requesterAppointment:current.requesterAppointment||"",applicationPayload:current.payload||{},authorisingOffice:current.authorisingOffice||"",authorisingOfficerUid:current.authorisingOfficerUid||"",authorisingOfficerName:current.authorisingOfficerName||"",authorisedAt:(current.audit||[]).filter(item=>item.event==="APPROVE").at(-1)?.at||current.allAuthorisationsCompleteAt||null,financeStatus:current.financeStatus||"NOT_APPLICABLE",paymentTransactionReference:current.paymentTransactionReference||null,signatureEnvelopeId:options.envelopeId,signatureFinalHash:options.finalHash,signatureEvidenceIds:gatewayEnvelope.completion.cryptographicEvidenceIds||[],signatureCompletedAt:gatewayEnvelope.completion.completedAt}
+                  });
+                  raw=await getFirestoreDocument(env,"documents/"+documentId,token);
+                  issued=raw?firestoreDocumentToPlain(raw):issued;
+                }
+                let storageId=String(issued?.sourceFileId||issued?.primaryStorageId||"");
+                const fileName=String(issued?.fileName||gatewayEnvelope.completion.fileName||("IRPA-"+documentId+"-signed.pdf"));
+                if(!storageId){
+                  const stored=await staffCtx.storage.put({path:"Document Archives/Administrative Documents/Restricted/"+documentId+"/"+fileName,bytes:signedBytes,contentType:"application/pdf",metadata:{idempotencyKey:options.idempotencyKey,stampedSha256:options.finalHash,documentId,requestId:current.id,envelopeId:options.envelopeId,state:"Official Issued Staff Application"}});
+                  storageId=stored.id;
+                }
+                const issuedAt=String(issued?.issuedAt||new Date().toISOString());
+                await updateFirestoreDocument(env,"documents/"+documentId,token,toFields({status:"ISSUED",issuanceStatus:"ISSUED",approvalStatus:"APPROVED",sourceFileId:storageId,primaryStorageId:storageId,fileId:storageId,fileName,contentType:"application/pdf",sha256:options.finalHash,finalHash:options.finalHash,signatureEnvelopeId:options.envelopeId,signatureVerificationStatus:"VERIFIED",signatureCompletedAt:gatewayEnvelope.completion.completedAt,issuedAt,requestId:current.id}),["status","issuanceStatus","approvalStatus","sourceFileId","primaryStorageId","fileId","fileName","contentType","sha256","finalHash","signatureEnvelopeId","signatureVerificationStatus","signatureCompletedAt","issuedAt","requestId"]);
+                return{issued:true,documentId,reference:String(issued?.reference||""),sha256:options.finalHash,issuedAt,storageId};
+              };
+              const fileIssuedStaffFormInMyDocuments=async(issuedDocument,{requesterUid,destination,idempotencyKey})=>{
+                const raw=await getFirestoreDocument(env,"documents/"+issuedDocument.documentId,token);
+                const document=raw?firestoreDocumentToPlain(raw):null;
+                if(!document||document.status!=="ISSUED"||String(document.ownerUid||"")!==String(requesterUid)||String(document.sha256||"").toLowerCase()!==String(issuedDocument.sha256).toLowerCase())throw new Error("The issued STAFF_APPLICATION record is not owned by the requester or does not match the signed PDF hash.");
+                const sourceId=String(document.sourceFileId||document.primaryStorageId||"");
+                const bytes=sourceId?await staffCtx.storage.get(sourceId):null;
+                if(!(bytes instanceof Uint8Array)||await hashCashReceiptBytes(bytes)!==issuedDocument.sha256)throw new Error("The issued staff-application PDF failed integrity verification before My Documents filing.");
+                const fileName=String(document.fileName||("IRPA-"+issuedDocument.documentId+".pdf"));
+                const stored=await staffCtx.storage.put({path:fileName,parentFolderId:destination.profileFolderId,bytes,contentType:"application/pdf",metadata:{idempotencyKey,stampedSha256:issuedDocument.sha256,ownerUid:requesterUid,ownerProfileId:destination.ownerProfileId,documentId:issuedDocument.documentId,requestId:request.id,state:"Official Issued Staff Application — My Documents"}});
+                await updateFirestoreDocument(env,"documents/"+issuedDocument.documentId,token,toFields({myDocumentsFileId:stored.id,myDocumentsOwnerProfileId:destination.ownerProfileId,myDocumentsProfileFolderId:destination.profileFolderId,myDocumentsFiledAt:new Date().toISOString()}),["myDocumentsFileId","myDocumentsOwnerProfileId","myDocumentsProfileFolderId","myDocumentsFiledAt"]);
+                return{filed:true,fileId:stored.id,ownerProfileId:destination.ownerProfileId,profileFolderId:destination.profileFolderId,sha256:issuedDocument.sha256,filedAt:new Date().toISOString()};
+              };
+              const notifyStaffFormRequester=async(requesterUid,details)=>{
+                const email=String(request.requesterEmail||"").trim().toLowerCase();
+                if(!email||String(request.requesterUid)!==String(requesterUid))throw new Error("The requester's verified email is unavailable for completion notification.");
+                const notificationId="STAFFFORM-"+String(requestId);
+                const path="staffFormNotifications/"+notificationId;
+                const existingRaw=await getFirestoreDocument(env,path,token);
+                const existing=existingRaw?firestoreDocumentToPlain(existingRaw):null;
+                if(existing?.status==="SENT")return{sent:true,notificationId,sentAt:existing.sentAt};
+                if(existing?.status==="SENDING")throw new Error("The staff-form requester notification is already in progress and will not be duplicated.");
+                const startedAt=new Date().toISOString();
+                await updateFirestoreDocument(env,path,token,toFields({notificationId,requestId,requesterUid,email,documentId:details.documentId,reference:details.reference,fileId:details.fileId,status:"SENDING",idempotencyKey:details.idempotencyKey,startedAt}),["notificationId","requestId","requesterUid","email","documentId","reference","fileId","status","idempotencyKey","startedAt"]);
+                const subject="Your IRPA staff application is complete";
+                const textBody="Dear "+request.requesterName+",\n\nYour staff application has completed its final authorised internal signature, official issuance and filing in My Documents.\n\nDocument reference: "+details.reference+"\nOpen your completed document: https://drive.google.com/file/d/"+encodeURIComponent(details.fileId)+"/view\n\nIRPA Digital Board Governance System";
+                const htmlBody="<p>Dear "+escapeMailHtml(request.requesterName)+",</p><p>Your staff application has completed its final authorised internal signature, official issuance and filing in My Documents.</p><p><strong>Document reference:</strong> "+escapeMailHtml(details.reference)+"</p><p><a href=\"https://drive.google.com/file/d/"+encodeURIComponent(details.fileId)+"/view\">Open your completed document</a></p><p>IRPA Digital Board Governance System</p>";
+                try{
+                  const result=await smtpSend(env,{to:email,subject,text:textBody,html:htmlBody,fromName:"IRPA Staff Applications"});
+                  const sentAt=new Date().toISOString();
+                  await updateFirestoreDocument(env,path,token,toFields({status:"SENT",sentAt,providerMessageId:String(result?.messageId||result||"").slice(0,240)}),["status","sentAt","providerMessageId"]);
+                  return{sent:true,notificationId,sentAt};
+                }catch(error){
+                  await updateFirestoreDocument(env,path,token,toFields({status:"FAILED",failedAt:new Date().toISOString(),failureCode:"SMTP_DELIVERY_FAILED"}),["status","failedAt","failureCode"]);
+                  throw error;
+                }
+              };
+              await runStaffFormVerifiedCompletion({
+                request,envelopeId:envelope.id,
+                verifyCanonicalSignatureEnvelope:id=>verifyCanonicalSignatureEnvelopeRecord(staffCtx,id),
+                resolveRequesterMyDocumentsDestination,
+                issueStaffApplicationDocument,
+                fileIssuedStaffFormInMyDocuments,
+                notifyStaffFormRequester,
+                persistRequest,
+                appendAudit
+              });
+            }
+            return mirrored;
           };
           const persistSignerProgress = async ({envelope}) => {
             const token = await getFirestoreAdminAccessToken(env);
