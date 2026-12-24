@@ -80,13 +80,31 @@ test("D49-F09 initiator review pop-up remains required before submission", () =>
   assert.match(documentUi, /InitiatorFormReview/);
 });
 
-test("D49-F10-F12 staff-form route does not dispatch signing, issue a document, or notify while external delivery is disabled", () => {
-  assert.match(staffRouter, /AWAITING_EXTERNAL_DELIVERY/);
-  assert.match(staffRouter, /EXTERNAL_SIGNATURE_PENDING/);
-  assert.doesNotMatch(staffRouter, /createStaffFormSignatureEnvelope/);
-  assert.doesNotMatch(staffRouter, /issueStaffApplicationDocument/);
-  assert.doesNotMatch(staffRouter, /onStaffFormEnvelopeCompleted/);
-  assert.doesNotMatch(staffRouter, /STAFF_APPLICATION_ISSUED_AND_NOTIFICATION_SENT/);
+test("D49-F10 staff requests require canonical verified signature completion before official issuance", async () => {
+  const lifecycle = await read("drive-gateway/src/staffFormCompletionLifecycle.mjs");
+  assert.match(staffRouter, /completeStaffFormAfterVerifiedSignature/);
+  assert.match(lifecycle, /verifyCanonicalSignatureEnvelope/);
+  assert.match(lifecycle, /STAFF_SIGNATURE_NOT_VERIFIED/);
+  assert.match(lifecycle, /issueStaffApplicationDocument/);
+  assert.match(lifecycle, /signatureVerification\.finalHash/);
+});
+
+test("D49-F11 issued staff documents must be filed in the requester's verified My Documents folder", async () => {
+  const lifecycle = await read("drive-gateway/src/staffFormCompletionLifecycle.mjs");
+  assert.match(lifecycle, /resolveRequesterMyDocumentsDestination/);
+  assert.match(lifecycle, /fileIssuedStaffFormInMyDocuments/);
+  assert.match(lifecycle, /REQUESTER_MY_DOCUMENTS_FILING_UNVERIFIED/);
+  assert.match(lifecycle, /ownerProfileId/);
+  assert.match(lifecycle, /profileFolderId/);
+});
+
+test("D49-F12 requester completion notice is sent only after issuance and My Documents filing", async () => {
+  const lifecycle = await read("drive-gateway/src/staffFormCompletionLifecycle.mjs");
+  assert.match(lifecycle, /notifyStaffFormRequester/);
+  assert.match(lifecycle, /STAFF_APPLICATION_COMPLETION_NOTICE_SENT/);
+  assert.match(lifecycle, /REQUESTER_MY_DOCUMENTS_FILING_UNVERIFIED/);
+  assert.match(lifecycle, /STAFF_REQUESTER_NOTICE_UNVERIFIED/);
+  assert.match(lifecycle, /STAFF_APPLICATION_FILED_IN_MY_DOCUMENTS/);
 });
 
 test("D49-F13 undelivered external-signature requests expose audited requester cancellation", () => {
