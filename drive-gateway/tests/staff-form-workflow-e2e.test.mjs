@@ -164,6 +164,48 @@ test("external-signature staff requests cannot be marked completed while deliver
  assert.equal(stored.paymentTransactionReference,undefined);
 });
 
+test("requester can cancel an undelivered external-signature request; cancellation is audited and terminal",async()=>{
+ const h=harness(),formType="SALARY_ADVANCE_REQUEST";
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
+ assert.equal(result.response.status,200);
+ const signatureDeclaration={type:"Requires external signature",externalSignerName:"TRIAL External Reviewer",externalSignerRole:"TRIAL Partner",externalSignerEmail:"trial.reviewer@example.invalid"};
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration,payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"TRIAL cancellation lifecycle",recoveryMonths:5,monthlyRecovery:20000}});
+ assert.equal(result.response.status,201);
+ const id=result.data.request.id;
+ result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/cancel","POST",{reason:"Wrong signer details"});
+ assert.equal(result.response.status,403);
+ assert.equal(result.data.code,"CANCELLATION_FORBIDDEN");
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/cancel","POST",{});
+ assert.equal(result.response.status,422);
+ assert.equal(result.data.code,"CANCELLATION_REASON_REQUIRED");
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/cancel","POST",{reason:"TRIAL requester cancellation"});
+ assert.equal(result.response.status,200);
+ assert.equal(result.data.request.status,"CANCELLED");
+ assert.equal(result.data.request.applicationStatus,"CANCELLED");
+ assert.equal(result.data.request.externalSignatureDeliveryStatus,"CANCELLED");
+ assert.equal(result.data.request.assignedUid,null);
+ assert.ok(result.data.request.audit.some(event=>event.event==="CANCELLED"&&event.actorUid==="requester-1"));
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/resubmit","POST",{});
+ assert.equal(result.response.status,403);
+ assert.equal(result.data.code,"RESUBMISSION_FORBIDDEN");
+});
+test("external-signature cancellation is refused after delivery has started or signature is recorded",async()=>{
+ const h=harness(),formType="SALARY_ADVANCE_REQUEST";
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
+ assert.equal(result.response.status,200);
+ const declaration={type:"Requires external signature",externalSignerName:"TRIAL Signer",externalSignerRole:"TRIAL Partner",externalSignerEmail:"trial.signer@example.invalid"};
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:declaration,payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"TRIAL delivery boundary",recoveryMonths:5,monthlyRecovery:20000}});
+ assert.equal(result.response.status,201);
+ const id=result.data.request.id;
+ h.records.set(id,{...h.records.get(id),externalDeliveryDispatchedAt:"2026-12-24T00:00:00Z"});
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/cancel","POST",{reason:"Too late"});
+ assert.equal(result.response.status,409);
+ assert.equal(result.data.code,"EXTERNAL_DELIVERY_ALREADY_STARTED");
+ h.records.set(id,{...h.records.get(id),externalSignatureDeliveryStatus:"SIGNED",externalDeliveryDispatchedAt:null});
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/cancel","POST",{reason:"Already signed"});
+ assert.equal(result.response.status,409);
+ assert.equal(result.data.code,"EXTERNAL_SIGNATURE_ALREADY_COMPLETED");
+});
 test("returned external-signature request retains its declaration and validates corrected payload on resubmit",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
  let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
