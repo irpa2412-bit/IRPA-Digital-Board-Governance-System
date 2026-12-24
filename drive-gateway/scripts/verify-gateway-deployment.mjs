@@ -53,8 +53,12 @@ export async function verifyGatewayDeployment({
   const deploymentsUrl = "https://api.cloudflare.com/client/v4/accounts/" +
     encodeURIComponent(accountId) +
     "/workers/scripts/irpa-google-drive-gateway/deployments";
-  const apiOptions = { headers: { authorization: "Bearer " + apiToken, accept: "application/json" } };
   const deadline = now() + timeoutMs;
+  const requestOptions = (headers) => ({
+    headers,
+    signal: AbortSignal.timeout(Math.max(1, Math.min(15_000, deadline - now()))),
+  });
+  const apiHeaders = { authorization: "Bearer " + apiToken, accept: "application/json" };
   let attempt = 0;
   let lastError = "No verification response received.";
 
@@ -62,16 +66,16 @@ export async function verifyGatewayDeployment({
     attempt += 1;
     const observed = { deploymentBefore: null, health: null, deploymentAfter: null };
     try {
-      const beforeResponse = await fetchImpl(deploymentsUrl, apiOptions);
+      const beforeResponse = await fetchImpl(deploymentsUrl, requestOptions(apiHeaders));
       if (!beforeResponse.ok) throw new Error("Cloudflare deployment API before health returned HTTP " + beforeResponse.status + ".");
       observed.deploymentBefore = deploymentSnapshot(await beforeResponse.json());
 
-      const healthResponse = await fetchImpl(HEALTH_URL, { headers: { accept: "application/json" } });
+      const healthResponse = await fetchImpl(HEALTH_URL, requestOptions({ accept: "application/json" }));
       if (!healthResponse.ok) throw new Error("Gateway health endpoint returned HTTP " + healthResponse.status + ".");
       const health = await healthResponse.json();
       observed.health = healthSnapshot(health);
 
-      const afterResponse = await fetchImpl(deploymentsUrl, apiOptions);
+      const afterResponse = await fetchImpl(deploymentsUrl, requestOptions(apiHeaders));
       if (!afterResponse.ok) throw new Error("Cloudflare deployment API after health returned HTTP " + afterResponse.status + ".");
       observed.deploymentAfter = deploymentSnapshot(await afterResponse.json());
 
