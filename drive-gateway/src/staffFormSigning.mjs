@@ -3,25 +3,52 @@ import { createEnvelope } from "./signing.mjs";
 import { SIGNATURE_FIELD_COORDINATE_SPACE } from "../../src/utils/signatureFieldCoordinates.mjs";
 
 const clean = value => String(value ?? "").trim();
-const safeText = value => clean(value).replace(/[\r\n]+/g, " ").slice(0, 220);
+const safeText = value => String(value ?? "").normalize("NFC").replace(/[\u0000-\u001f\u007f-\u009f]+/g," ").replace(/[\r\n\t]+/g," ").trim();
 const safeFile = value => clean(value).replace(/[^A-Za-z0-9._-]+/g, "-").slice(0, 120) || "staff-application";
 
-function drawWrapped(page, text, font, {x=48,y=760,size=10,maxWidth=500,lineHeight=15,color=rgb(0.16,0.2,0.18)}={}) {
-  const words = safeText(text).split(/\s+/);
+function drawWrapped(pdf, page, text, font, {x=48,y=760,size=10,maxWidth=500,lineHeight=15,color=rgb(0.16,0.2,0.18)}={}) {
+  const words = safeText(text).split(/\s+/u).filter(Boolean);
   let line = "";
-  for (const word of words) {
-    const next = line ? line + " " + word : word;
-    if (line && font.widthOfTextAtSize(next, size) > maxWidth) {
-      page.drawText(line, {x,y,size,font,color});
-      y -= lineHeight;
-      line = word;
-    } else line = next;
-  }
-  if (line) {
+  const addPage = () => {
+    page = pdf.addPage([595.28, 841.89]);
+    page.drawText("STAFF APPLICATION — CONTINUED", {x:42,y:790,size:11,font,color:rgb(0.12,0.2,0.16)});
+    y = 760;
+  };
+  const emit = () => {
+    if (!line) return;
+    if (y < 48) addPage();
     page.drawText(line, {x,y,size,font,color});
     y -= lineHeight;
+    line = "";
+  };
+  for (const word of words) {
+    let remaining = word;
+    while (remaining) {
+      const candidate = line ? line + " " + remaining : remaining;
+      if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
+        line = candidate;
+        remaining = "";
+        continue;
+      }
+      if (line) {
+        emit();
+        continue;
+      }
+      let chunk = "";
+      let consumed = 0;
+      for (const character of Array.from(remaining)) {
+        if (chunk && font.widthOfTextAtSize(chunk + character, size) > maxWidth) break;
+        chunk += character;
+        consumed += character.length;
+      }
+      if (!chunk) throw new Error("A staff application text character could not be laid out in the PDF.");
+      line = chunk;
+      remaining = remaining.slice(consumed);
+      emit();
+    }
   }
-  return y;
+  emit();
+  return {page,y};
 }
 
 export async function buildStaffApplicationSigningPdf(record, signers) {
@@ -35,25 +62,30 @@ export async function buildStaffApplicationSigningPdf(record, signers) {
   y -= 28;
   page.drawText("STAFF APPLICATION", {x:42,y,size:17,font:bold,color:rgb(0.12,0.2,0.16)});
   y -= 28;
-  y = drawWrapped(page, "Form: " + record.formType, bold, {x:42,y,size:11,maxWidth:510});
-  y = drawWrapped(page, "Applicant: " + (record.requesterName || record.requesterUid), regular, {x:42,y,size:10,maxWidth:510});
-  y = drawWrapped(page, "Employee number: " + (record.employeeNumber || "Not recorded"), regular, {x:42,y,size:10,maxWidth:510});
-  y = drawWrapped(page, "Application reference: " + record.id, regular, {x:42,y,size:10,maxWidth:510});
-  y = drawWrapped(page, "Submitted: " + record.createdAt, regular, {x:42,y,size:9,maxWidth:510});
+  const write = (value,font,options={}) => {
+    const rendered=drawWrapped(pdf,page,value,font,{...options,y});
+    page=rendered.page;
+    y=rendered.y;
+  };
+  write("Form: " + record.formType, bold, {x:42,size:11,maxWidth:510});
+  write("Applicant: " + (record.requesterName || record.requesterUid), regular, {x:42,size:10,maxWidth:510});
+  write("Employee number: " + (record.employeeNumber || "Not recorded"), regular, {x:42,size:10,maxWidth:510});
+  write("Application reference: " + record.id, regular, {x:42,size:10,maxWidth:510});
+  write("Submitted: " + record.createdAt, regular, {x:42,size:9,maxWidth:510});
   y -= 8;
+  if(y < 48){
+    page=pdf.addPage([595.28,841.89]);
+    y=790;
+  }
   page.drawText("APPLICATION DETAILS", {x:42,y,size:11,font:bold,color:rgb(0.12,0.2,0.16)});
   y -= 20;
   for (const [key,value] of Object.entries(record.payload || {})) {
     if (value === null || value === undefined || String(value).trim() === "") continue;
     const label = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ");
-    y = drawWrapped(page, label + ": " + (typeof value === "object" ? JSON.stringify(value) : String(value)), regular, {x:48,y,size:9,maxWidth:495,lineHeight:13});
-    if (y < 48) {
-      page = pdf.addPage([595.28,841.89]);
-      y = drawWrapped(page, "STAFF APPLICATION — CONTINUED", bold, {x:42,y:790,size:11,maxWidth:510});
-    }
+    write(label + ": " + (typeof value === "object" ? JSON.stringify(value) : String(value)), regular, {x:48,size:9,maxWidth:495,lineHeight:13});
   }
   y -= 8;
-  drawWrapped(page, "This application is signed in the Gateway in the sequence shown below. Each required signature is cryptographically bound to the final completed PDF and its audit trail.", regular, {x:42,y,size:8,maxWidth:510,lineHeight:11,color:rgb(0.3,0.34,0.32)});
+  write("This application is signed in the Gateway in the sequence shown below. Each required signature is cryptographically bound to the final completed PDF and its audit trail.", regular, {x:42,size:8,maxWidth:510,lineHeight:11,color:rgb(0.3,0.34,0.32)});
 
   const signatureFields = [];
   const signaturePageStart = pdf.getPageCount() + 1;

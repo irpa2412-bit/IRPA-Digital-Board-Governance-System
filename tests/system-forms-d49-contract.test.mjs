@@ -95,6 +95,9 @@ test("D49-F10 successful authorisation leads to applicant-first sequential signa
   assert.match(staffRouter, /verifyCanonicalSignatureEnvelope/);
   assert.match(staffRouter, /issueStaffApplicationDocument/);
   assert.match(staffSigning, /signingMode:"Sequential"/);
+  assert.doesNotMatch(staffSigning, /slice\(0,\s*220\)/);
+  assert.match(staffSigning, /drawWrapped\(pdf,page/);
+  assert.match(staffSigning, /pdf\.addPage\(\[595\.28,841\.89\]\)/);
   assert.match(signatureLifecycle, /onStaffFormEnvelopeCompleted/);
   assert.match(canonicalSignature, /verifyCryptographicEvidence/);
   assert.match(canonicalSignature, /signerIdentityType==="email-link"/);
