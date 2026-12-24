@@ -4,11 +4,11 @@ import {createStaffFormWorkflowRouter} from "../src/staffFormWorkflowRouter.mjs"
 import {buildExecutableFormCatalog} from "../../src/authorization/formExecutionRegistry.mjs";
 const now=new Date(),today=now.toISOString().slice(0,10);
 const profiles=[
- {uid:"ed-1",fullName:"Executive Director",status:"Active",currentAppointment:{title:"Executive Director",effectiveFrom:"2025-01-01"}},
- {uid:"requester-1",fullName:"Programme Officer",status:"Active",currentAppointment:{title:"Programme Officer",effectiveFrom:"2025-01-01"}},
- {uid:"director-senior",fullName:"Senior Director",status:"Active",currentAppointment:{title:"Director Internal Oversight",effectiveFrom:"2025-01-01"}},
- {uid:"director-junior",fullName:"Junior Director",status:"Active",currentAppointment:{title:"Director Livestock",effectiveFrom:"2025-01-01"}},
- {uid:"finance-1",fullName:"Finance Officer",status:"Active",currentAppointment:{title:"Finance Officer",effectiveFrom:"2025-01-01"}}
+ {uid:"ed-1",fullName:"Executive Director",email:"ed@irpa.test",status:"Active",currentAppointment:{title:"Executive Director",effectiveFrom:"2025-01-01"}},
+ {uid:"requester-1",fullName:"Programme Officer",email:"requester@irpa.test",status:"Active",currentAppointment:{title:"Programme Officer",effectiveFrom:"2025-01-01"}},
+ {uid:"director-senior",fullName:"Senior Director",email:"dio@irpa.test",status:"Active",currentAppointment:{title:"Director Internal Oversight",effectiveFrom:"2025-01-01"}},
+ {uid:"director-junior",fullName:"Junior Director",email:"livestock@irpa.test",status:"Active",currentAppointment:{title:"Director Livestock",effectiveFrom:"2025-01-01"}},
+ {uid:"finance-1",fullName:"Finance Officer",email:"finance@irpa.test",status:"Active",currentAppointment:{title:"Finance Officer",effectiveFrom:"2025-01-01"}}
 ];
 const adminProfiles=[{subjectUid:"director-senior",seniorityRank:1},{subjectUid:"director-junior",seniorityRank:2}];
 const encode=v=>v===null||v===undefined?{nullValue:null}:typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(encode)}}:typeof v==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,encode(x)]))}}:{stringValue:String(v)};
@@ -16,7 +16,7 @@ const decodeFields=fields=>{const read=v=>{if(v.stringValue!==undefined)return v
 function harness(){
  const records=new Map(),audit=new Map();let actorUid="ed-1";
  const route=createStaffFormWorkflowRouter({
-  authenticateFirebaseRequest:async()=>({user_id:actorUid}),
+  authenticateFirebaseRequest:async()=>({user_id:actorUid,email:profiles.find(p=>p.uid===actorUid)?.email}),
   readAccessAuthoritySession:async(_env,uid)=>({authorityRole:profiles.find(p=>p.uid===uid)?.currentAppointment?.title}),
   getFirestoreAdminAccessToken:async()=>"test-token",
   getFirestoreDocumentsByField:async(_env,collection,field,value)=>{
@@ -26,6 +26,25 @@ function harness(){
   firestoreDocumentToPlain:doc=>doc?.data||null,
   json:(body,status=200,headers={})=>Response.json(body,{status,headers}),
   corsHeaders:()=>({}),
+  createStaffFormSignatureEnvelope:async({record,signers,attempt})=>({
+   envelopeId:"ENV-"+record.id.slice(0,12)+"-"+attempt,
+   sourceDocumentId:"STAFF-SOURCE-"+record.id.slice(0,12)+"-"+attempt,
+   signatureSigners:signers.map((signer,index)=>({...signer,signerId:"S"+(index+1),order:index+1})),
+   invitationStatus:"Sent"
+  }),
+  voidStaffFormSignatureEnvelope:async()=>true,
+  verifyCanonicalSignatureEnvelope:async(_env,envelopeId)=>({ok:true,finalHash:"a".repeat(64),envelopeId}),
+  issueStaffApplicationDocument:async({requestRecord,envelope,completion,myDocumentsEntry})=>({
+   documentId:"IRPA-STAFF-"+requestRecord.id.slice(0,8),
+   reference:"IRPA-STAFF-2026-000001",
+   fileId:"drive-signed-pdf",
+   archiveFolderId:"archive-signed-staff",
+   issuanceStatus:"ISSUED",
+   envelopeId:envelope.id,
+   finalHash:completion.finalHash,
+   myDocumentsEntryId:myDocumentsEntry.id
+  }),
+  sendStaffApplicationIssuedNotification:async()=>({accepted:true,messageId:"trial-notice"}),
   fetchFn:async(url,init={})=>{
    const parsed=new URL(url),match=parsed.pathname.match(/documents\/([^/]+)(?:\/([^/]+))?$/);
    assert.ok(match,"Expected Firestore document URL");
@@ -73,22 +92,55 @@ async function call(h,uid,path,method="GET",body){
  h.setActor(uid);const response=await h.route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-irpa-access-session":"test"},...(body?{body:JSON.stringify(body)}:{})}),env,path);
  return {response,data:await response.json()};
 }
-test("configured request moves through independent approval to Finance; requester cannot self-approve",async()=>{
+test("staff application signs applicant-first, records each authoriser, verifies, issues, files and notifies before Finance",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
  let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
  assert.equal(result.response.status,200);
- result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"Test request",recoveryMonths:5,monthlyRecovery:20000}});
- assert.equal(result.response.status,201);
- const id=result.data.request.id;
- assert.equal(result.data.request.assignedUid,"director-senior");
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"TRIAL request",recoveryMonths:5,monthlyRecovery:20000}});
+ assert.equal(result.response.status,201,JSON.stringify(result.data));
+ const id=result.data.request.id,created=result.data.request;
+ assert.equal(created.status,"AWAITING_APPLICANT_SIGNATURE");
+ assert.equal(created.assignedUid,null);
+ assert.equal(created.signatureSigners.length,2);
+ assert.equal(created.signatureSigners[0].kind,"APPLICANT");
+ assert.equal(created.signatureSigners[1].uid,"director-senior");
+ assert.equal(created.signatureAttempt,1);
  result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
  assert.equal(result.response.status,403);
- // Document verification/review remains available as an optional action, not a prerequisite to authorisation.
+ const applicantSigned={id:"S1",order:1,status:"Signed",email:"requester@irpa.test",profileUid:"requester-1",identityType:"email-link",emailHash:"1".repeat(64),signedAt:"2026-12-24T11:00:00.000Z"};
+ const approverPending={id:"S2",order:2,status:"Pending",email:"dio@irpa.test",identityType:"email-link",emailHash:"2".repeat(64)};
+ let envelope={id:created.signatureEnvelopeId,externalReference:created.signatureExternalReference,status:"InProgress",signers:[applicantSigned,approverPending]};
+ await h.route.onStaffFormSignerProgress({env,envelope});
+ let stored=h.records.get(id);
+ assert.equal(stored.status,"PENDING_APPROVAL");
+ assert.equal(stored.assignedUid,"director-senior");
+ assert.equal(stored.signatureProgressCount,1);
+ assert.equal(stored.audit.at(-1).event,"APPLICANT_SIGNED");
  result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
- assert.equal(result.response.status,200);assert.equal(result.data.request.status,"FINANCE_PENDING");assert.equal(result.data.request.assignedUid,"finance-1");
- result=await call(h,"finance-1","/api/staff-form-workflow/requests/"+id+"/finance","POST",{decision:"COMPLETE",transactionReference:"BANK-REF-001"});
- assert.equal(result.response.status,200);assert.equal(result.data.request.status,"COMPLETED");assert.equal(result.data.request.paymentTransactionReference,"BANK-REF-001");
- assert.equal(h.audit.size,3);
+ assert.equal(result.response.status,409);
+ assert.equal(result.data.code,"SIGNATURE_REQUIRED");
+ const approverSigned={...approverPending,status:"Signed",profileUid:"director-senior",signedAt:"2026-12-24T11:02:00.000Z"};
+ envelope={...envelope,status:"Completed",signers:[applicantSigned,approverSigned]};
+ await h.route.onStaffFormSignerProgress({env,envelope});
+ stored=h.records.get(id);
+ assert.equal(stored.status,"SIGNATURES_COMPLETED");
+ assert.equal(stored.assignedUid,null);
+ assert.equal(stored.signatureProgressCount,2);
+ assert.ok(stored.audit.some(event=>event.event==="AUTHORISATION_SIGNED"&&event.assignedOfficerUid==="director-senior"));
+ const completion={finalHash:"a".repeat(64),primaryStorageId:"completed-pdf",completedAt:"2026-12-24T11:02:00.000Z",cryptographicEvidenceIds:["e1","e2"],fileName:"signed-staff.pdf"};
+ const personalCopies={files:[{kind:"owner-copy",recipientUid:"requester-1",id:"my-docs-entry",path:"My Documents/signed-staff.pdf"}],stored:1,failed:0,pending:0};
+ await h.route.onStaffFormEnvelopeCompleted({env,envelope,completion,bytes:new Uint8Array([1,2,3]),personalCopies});
+ stored=h.records.get(id);
+ assert.equal(stored.status,"FINANCE_PENDING");
+ assert.equal(stored.signatureStatus,"SIGNED");
+ assert.equal(stored.issuedDocumentReference,"IRPA-STAFF-2026-000001");
+ assert.equal(stored.myDocumentsEntryId,"my-docs-entry");
+ assert.equal(stored.completionNotificationStatus,"SENT");
+ result=await call(h,"finance-1","/api/staff-form-workflow/requests/"+id+"/finance","POST",{decision:"COMPLETE",transactionReference:"TRIAL-BANK-REF-001"});
+ assert.equal(result.response.status,200);
+ assert.equal(result.data.request.status,"COMPLETED");
+ assert.equal(result.data.request.paymentTransactionReference,"TRIAL-BANK-REF-001");
+ assert.ok(h.audit.size>=5);
 });
 test("ED-originated request routes first to the highest-ranked independent director",async()=>{
  const h=harness(),formType="EMERGENCY_LOAN_REQUEST";
@@ -139,7 +191,7 @@ test("staff form declaration is mandatory when delivery flags are OFF",async()=>
  assert.equal(result.data.request.externalSignatureDeliveryStatus,"NOT_REQUIRED");
 });
 
-test("external-signature staff requests cannot be marked completed while delivery/signature is pending",async()=>{
+test("external-signature staff requests remain pending and cannot bypass the disabled delivery gate",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
  let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
  assert.equal(result.response.status,200);
@@ -148,21 +200,23 @@ test("external-signature staff requests cannot be marked completed while deliver
  result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration,payload});
  assert.equal(result.response.status,201);
  const id=result.data.request.id;
+ assert.equal(result.data.request.status,"PENDING_APPROVAL");
+ assert.equal(result.data.request.externalSignatureDeliveryStatus,"AWAITING_EXTERNAL_DELIVERY");
+ assert.equal(result.data.request.signatureEnvelopeId,undefined);
  result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/review","POST",{});
  assert.equal(result.response.status,200);
  result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
- assert.equal(result.response.status,200);
- assert.equal(result.data.request.status,"FINANCE_PENDING");
+ assert.equal(result.response.status,409);
+ assert.equal(result.data.code,"SIGNATURE_REQUIRED");
+ const stored=h.records.get(id);
+ assert.equal(stored.status,"PENDING_APPROVAL");
+ assert.equal(stored.externalSignatureDeliveryStatus,"AWAITING_EXTERNAL_DELIVERY");
+ assert.equal(stored.signatureEnvelopeId,undefined);
+ h.records.set(id,{...stored,status:"FINANCE_PENDING",assignedUid:"finance-1"});
  result=await call(h,"finance-1","/api/staff-form-workflow/requests/"+id+"/finance","POST",{decision:"COMPLETE",transactionReference:"TRIAL-BANK-001"});
  assert.equal(result.response.status,409);
  assert.equal(result.data.code,"EXTERNAL_SIGNATURE_PENDING");
- const stored=h.records.get(id);
- assert.equal(stored.status,"FINANCE_PENDING");
- assert.equal(stored.applicationStatus,"APPROVED");
- assert.equal(stored.externalSignatureDeliveryStatus,"AWAITING_EXTERNAL_DELIVERY");
- assert.equal(stored.paymentTransactionReference,undefined);
 });
-
 test("requester can cancel an undelivered external-signature request; cancellation is audited and terminal",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
  let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
