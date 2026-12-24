@@ -215,31 +215,49 @@ export async function issueSignedStaffApplicationDocument(deps,env,{requestRecor
   if(!documentId||!clean(issued.reference))throw Object.assign(new Error("Atomic staff application issuance did not return a document reference."),{status:503,code:"STAFF_APPLICATION_REGISTER_FAILED"});
   const accessToken=await deps.getDriveAccessToken(env);
   const category="Administrative Documents",classification="Confidential";
-  const archive=await ensureLifecycleArchive(deps,env,accessToken,{
+  const signedArchive=await ensureLifecycleArchive(deps,env,accessToken,{
     category,classification,stage:"SIGNED",documentId,title:"IRPA Staff Application — "+clean(requestRecord.formType),reference:issued.reference
   });
   const uploaded=await uploadToDrive(deps,env,accessToken,{
-    folderId:archive.folderId,fileName:clean(issued.reference)+".pdf",contentType:"application/pdf",bytes,
+    folderId:signedArchive.folderId,fileName:clean(issued.reference)+".pdf",contentType:"application/pdf",bytes,
     description:{irpaGovernance:true,irpaDocumentLifecycle:true,irpaIssuedDocument:true,staffApplication:true,staffFormRequestId:requestId,signatureEnvelopeId:envelope.id,documentId,reference:issued.reference,documentType:"STAFF_APPLICATION",stage:"SIGNED",ownerUid,classification,archiveCategory:category,sha256:hash}
   });
-  const patch={
-    fileId:uploaded.id,fileName:clean(issued.reference)+".pdf",contentType:"application/pdf",fileSize:bytes.length,
-    sha256:hash,archiveFolderId:archive.folderId,archivePath:archive.archivePath,
-    archiveFileWebViewLink:uploaded.webViewLink||null,webViewLink:uploaded.webViewLink||null,fileUrl:"drive://"+uploaded.id,
-    status:"WORKING",issuanceStatus:"ISSUED",pdfAttachedAt:nowIso(),signatureEnvelopeId:envelope.id,
-    signatureHash:hash,staffFormRequestId:requestId,myDocumentsEntryId:myDocumentsEntry.id,myDocumentsPath:myDocumentsEntry.path,
-    authorisationStatus:"APPROVED",approvalStatus:"APPROVED",approvedAt:completion.completedAt,updatedAt:nowIso()
-  };
+  let finalArchiveFileId="";
+  let finalArchive;
   try{
-    await commitDocumentAndAudit(deps,env,{user_id:ownerUid,email:ownerEmail},documentId,patch,"ISSUED_PDF_ATTACHED",{
-      reference:issued.reference,documentType:"STAFF_APPLICATION",staffFormRequestId:requestId,
-      signatureEnvelopeId:envelope.id,sha256:hash,myDocumentsEntryId:myDocumentsEntry.id
+    finalArchive=await ensureLifecycleArchive(deps,env,accessToken,{
+      category,classification,stage:"FINAL_ARCHIVE",documentId,title:"IRPA Staff Application — "+clean(requestRecord.formType),reference:issued.reference
     });
+    finalArchiveFileId=await copyToStage(deps,env,accessToken,uploaded.id,finalArchive.folderId,clean(issued.reference)+".pdf");
+    if(!finalArchiveFileId)throw new Error("The completed staff application could not be copied into the Document Lifecycle Final Archive.");
+    const finalAuthoriser=(requestRecord.routeSnapshot?.stages||[]).filter(stage=>stage.mandatory!==false).at(-1)||{};
+    const archivedAt=nowIso();
+    const patch={
+      fileId:finalArchiveFileId,fileName:clean(issued.reference)+".pdf",contentType:"application/pdf",fileSize:bytes.length,
+      sha256:hash,signedArchiveFileId:uploaded.id,signedArchiveFolderId:signedArchive.folderId,
+      signedArchivePath:signedArchive.archivePath,finalArchiveFileId,finalArchiveFolderId:finalArchive.folderId,
+      finalArchiveFileWebViewLink:"https://drive.google.com/file/d/"+encodeURIComponent(finalArchiveFileId)+"/view",
+      archiveFolderId:finalArchive.folderId,archivePath:finalArchive.archivePath,
+      archiveFileWebViewLink:"https://drive.google.com/file/d/"+encodeURIComponent(finalArchiveFileId)+"/view",
+      webViewLink:"https://drive.google.com/file/d/"+encodeURIComponent(finalArchiveFileId)+"/view",
+      fileUrl:"drive://"+finalArchiveFileId,status:"FINAL_ARCHIVE",finalArchiveStatus:"ARCHIVED",
+      finalArchivedAt:archivedAt,finalArchivedByUid:clean(finalAuthoriser.assigneeUid||requestRecord.authorisingOfficerUid),
+      issuanceStatus:"ISSUED",pdfAttachedAt:archivedAt,signatureEnvelopeId:envelope.id,
+      signatureHash:hash,staffFormRequestId:requestId,myDocumentsEntryId:myDocumentsEntry.id,
+      myDocumentsPath:myDocumentsEntry.path,authorisationStatus:"APPROVED",approvalStatus:"APPROVED",
+      approvedAt:completion.completedAt,updatedAt:archivedAt
+    };
+    await commitDocumentAndAudit(deps,env,{user_id:ownerUid,email:ownerEmail},documentId,patch,"FINAL_ARCHIVED",{
+      reference:issued.reference,documentType:"STAFF_APPLICATION",staffFormRequestId:requestId,
+      signatureEnvelopeId:envelope.id,sha256:hash,myDocumentsEntryId:myDocumentsEntry.id,
+      signedArchiveFileId:uploaded.id,finalArchiveFileId,finalArchiveFolderId:finalArchive.folderId
+    });
+    return {...issued,...patch,documentId,archiveFolderId:finalArchive.folderId,issuanceStatus:"ISSUED",registerRecordId:documentId};
   }catch(error){
+    try{if(finalArchiveFileId)await deleteDriveFile(deps,env,accessToken,finalArchiveFileId);}catch{}
     try{await deleteDriveFile(deps,env,accessToken,uploaded.id);}catch{}
     throw error;
   }
-  return {...issued,...patch,documentId,archiveFolderId:archive.folderId,issuanceStatus:"ISSUED",registerRecordId:documentId};
 }
 
 function fileIdFromUrl(value) {

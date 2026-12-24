@@ -94,13 +94,15 @@ test("staff leave forms do not require Finance handoff and Funds Availability is
 });
 
 
-test("staff applications expose seven ordered lifecycle states and review is a server-authorised audited transition",async()=>{
+test("staff applications expose applicant-first signature lifecycle states and review remains optional",async()=>{
  const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
  const ui=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
  for(const label of ["Draft","Submitted","Under Review","Approved","Rejected","Returned","Completed"])assert.ok(ui.includes(label));
  assert.match(source,/applicationStatus:"SUBMITTED"/);
  assert.match(source,/applicationStatus:"UNDER_REVIEW"/);
- assert.match(source,/status:"PENDING_APPROVAL",applicationStatus:"SUBMITTED",currentStage:followingIndex\+1,assignedUid:following\.assigneeUid/);
+ assert.match(source,/const count=signed\.length,complete=count===expected\.length,nextSigner=expected\[count\]\|\|null/);
+ assert.match(source,/status:complete\?"SIGNATURES_COMPLETED":"PENDING_APPROVAL"/);
+ assert.match(source,/assignedUid:nextSigner\?\.uid\|\|null/);
  assert.match(source,/SELF_REVIEW_FORBIDDEN/);
  assert.match(source,/event:"UNDER_REVIEW"/);
  assert.match(source,/applicationStatus:"APPROVED"/);

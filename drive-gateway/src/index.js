@@ -205,6 +205,20 @@ function buildStaffFormEsignContext(env) {
     logger:console,
     driveHelpers:{getDriveAccessToken,driveFetch}
   });
+  ctx.resolveEmailLinkProfileUid=async(email)=>{
+    const normalized=String(email||"").trim().toLowerCase();
+    if(!normalized)return null;
+    const token=await getFirestoreAdminAccessToken(env);
+    const fields=["email","emailAddress","workEmail","officialEmail"];
+    const groups=await Promise.all(fields.map(field=>getFirestoreDocumentsByField(env,"employees",field,normalized,token,20).catch(()=>[])));
+    const candidates=[...new Map(groups.flat().map(firestoreDocumentToPlain).filter(profile=>{
+      if(!profile?.uid)return false;
+      const addresses=[profile.email,profile.emailAddress,profile.workEmail,profile.officialEmail].map(value=>String(value||"").trim().toLowerCase());
+      const active=[profile.status,profile.employmentStatus,profile.registrationStatus].some(value=>["active","activated","registered"].includes(String(value||"").trim().toLowerCase()));
+      return addresses.includes(normalized)&&active;
+    }).map(profile=>[String(profile.uid),profile])).values()];
+    return candidates.length===1?String(candidates[0].uid):null;
+  };
   ctx.resolveEnvelopeDataEnvironment=async(externalReference,owner)=>{
     const parsed=parseStaffFormExternalReference(externalReference);
     if(!parsed)throw Object.assign(new Error("The staff application signing reference is invalid."),{status:409,code:"STAFF_FORM_REFERENCE_INVALID"});

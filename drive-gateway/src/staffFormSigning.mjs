@@ -95,6 +95,7 @@ export function parseStaffFormExternalReference(value) {
 export async function createStaffFormSignatureEnvelope(ctx, {record, requester, signers, attempt=1}={}) {
   if (!record?.id || !requester?.uid || !requester?.email) throw new Error("Staff application signing requires an identified requester with an email address.");
   if (!Array.isArray(signers) || signers.length < 2 || signers.length > 100) throw new Error("The applicant and every mandatory authorising officer must be included in the signing sequence.");
+  if(typeof ctx.resolveEmailLinkProfileUid!=="function")throw new Error("Employee Register email identity resolution is required for staff application signing.");
   const normalized = signers.map((signer,index)=>({
     ...signer,
     email:clean(signer.email).toLowerCase(),
@@ -103,6 +104,7 @@ export async function createStaffFormSignatureEnvelope(ctx, {record, requester, 
   }));
   if (normalized.some(signer=>!/^\\S+@\\S+\\.\\S+$/.test(signer.email))) throw new Error("Every required applicant and authorising officer must have a valid registered email address.");
   if (normalized[0].uid !== requester.uid || normalized[0].kind !== "APPLICANT") throw new Error("The applicant must be the first signer in the staff application sequence.");
+  for(const signer of normalized){const profileUid=await ctx.resolveEmailLinkProfileUid(signer.email);if(profileUid!==String(signer.uid||""))throw new Error("The signer email must resolve to exactly one active Employee Register profile matching the saved staff application route.");}
   const {bytes,signatureFields} = await buildStaffApplicationSigningPdf(record,normalized);
   const documentId = "STAFF-" + crypto.randomUUID().replace(/-/g,"").slice(0,24).toUpperCase();
   const fileName = safeFile(record.formType + "-" + record.id) + ".pdf";

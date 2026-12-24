@@ -107,6 +107,8 @@ test("D49-F11 completed signed staff application is copied into requester My Doc
   assert.match(staffRouter, /myDocumentsEntryId/);
   assert.match(signatureDistribution, /archive:"my-documents"/);
   assert.match(documentLifecycle, /myDocumentsEntryId/);
+  assert.match(documentLifecycle, /stage:"FINAL_ARCHIVE"/);
+  assert.match(documentLifecycle, /finalArchiveStatus:"ARCHIVED"/);
   assert.match(documentTypes, /STAFF_APPLICATION/);
 });
 
