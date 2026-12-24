@@ -391,7 +391,31 @@ jobs:
             --var "IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:false" --var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"
           curl --fail --silent --show-error --retry 5 --retry-delay 2 \
             https://irpa-google-drive-gateway.irpa-governance.workers.dev/health -o "$RUNNER_TEMP/gateway-rollback-health.json"
-          node -e 'const h=require(process.argv[1]);if(h.ok!==true||h.commit!==process.env.GIT_SHA||h.documentPathwayV2Enabled!==false||h.documentPathwayV2CanaryCount!==0)process.exit(1);console.log(JSON.stringify({gatewayRollback:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount}}));' "$RUNNER_TEMP/gateway-rollback-health.json"
+          node <<'NODE'
+          const fs = require("node:fs");
+          const h = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/gateway-rollback-health.json", "utf8"));
+          const observed = {
+            ok: h.ok,
+            commit: h.commit,
+            environment: h.environment,
+            documentPathwayV2Enabled: h.documentPathwayV2Enabled,
+            documentPathwayV2Mode: h.documentPathwayV2Mode,
+            documentPathwayV2CanaryCount: h.documentPathwayV2CanaryCount
+          };
+          console.log("Gateway rollback health observed: " + JSON.stringify(observed));
+          const failures = [];
+          if (h.ok !== true) failures.push("ok must be true");
+          if (h.commit !== process.env.GIT_SHA) failures.push("commit must equal deployed GIT_SHA");
+          if (h.environment !== "production") failures.push("environment must be production");
+          if (h.documentPathwayV2Enabled !== false) failures.push("documentPathwayV2Enabled must be false");
+          if (h.documentPathwayV2Mode !== "disabled") failures.push('documentPathwayV2Mode must be "disabled"');
+          if (h.documentPathwayV2CanaryCount !== 0) failures.push("documentPathwayV2CanaryCount must be 0");
+          if (failures.length) {
+            console.error("GATEWAY_ROLLBACK_HEALTH_CONTRACT_FAILED: " + failures.join("; "));
+            process.exit(1);
+          }
+          console.log(JSON.stringify({gatewayRollback: observed}));
+          NODE
       - name: Publish migration boundary
         run: |
           echo "Cloudflare Pages hosts the frontend. Firebase Authentication and Firestore remain the authoritative identity/data services during this safe migration."
