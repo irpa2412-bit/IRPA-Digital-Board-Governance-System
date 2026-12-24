@@ -75,3 +75,31 @@ test("mobile horizontal containment does not create a competing scroll container
   assert.match(mobileEnhancementCss, /html,\s*body,\s*#root\s*\{[^}]*overflow-x:\s*clip\s*;/);
   assert.doesNotMatch(mobileEnhancementCss, /html,\s*body,\s*#root\s*\{[^}]*overflow-x:\s*hidden\s*;/);
 });
+
+
+const settingsSource = readFileSync(new URL("../src/pages/Settings.jsx", import.meta.url), "utf8");
+const riskWorkspaceSource = readFileSync(new URL("../src/pages/GovernanceWorkspaces.jsx", import.meta.url), "utf8");
+
+test("Downloads portal is retired into Administrator Settings with every legacy distribution outlet retained", () => {
+  assert.ok(!source.includes('"Downloads":"Downloads Portal"'));
+  assert.ok(!source.includes("function Downloads()"));
+  assert.ok(!source.includes("function DownloadInstallPrompt"));
+  assert.ok(settingsSource.includes("APPLICATION DISTRIBUTION"));
+  assert.ok(settingsSource.includes("function installApplication()"));
+  assert.ok(settingsSource.includes("function downloadDesktopShortcut()"));
+  for (const outlet of ["Install / Add to PC","Download PC Shortcut (.url)","Download released Android APK","actions/runs/35520435278","archive/refs/heads/main.zip","Apple · iPhone / iPad","Open Live Application","Return to Application","/downloads/"]) {
+    assert.ok(settingsSource.includes(outlet), `missing Downloads outlet: ${outlet}`);
+  }
+});
+
+test("Risk Register analysis remains in Internal Oversight with shared workflow outlets", () => {
+  assert.ok(source.includes('"Internal Oversight":["Risk Register","Reports","Audit Trail","Decisions","Actions"]'));
+  assert.ok(riskWorkspaceSource.includes('"Risk Register":{collection:"risks"'));
+  assert.ok(riskWorkspaceSource.includes("riskAnalysis=useMemo"));
+  for (const outlet of ['["Reports"','["Decisions"','["Actions"','["Documents"','["Audit Trail"']) assert.ok(riskWorkspaceSource.includes(outlet), `missing risk outlet: ${outlet}`);
+});
+
+test("ED and DIO receive Finance navigation and explicit read-only presentation", () => {
+  assert.ok(source.includes('if(["Executive Director","Director Internal Oversight","Internal Oversight Director"].includes(selected))m.push("Finance Portfolio")'));
+  assert.ok(source.includes('readOnlyAccess={["Executive Director","Director Internal Oversight","Internal Oversight Director"].includes(selectedAuthority)}'));
+});
