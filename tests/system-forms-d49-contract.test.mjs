@@ -7,6 +7,7 @@ const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
 const staffUi = await read("src/pages/EmployeePayments.jsx");
 const documentUi = await read("src/documents/IrpaDocumentIssueWorkspace.jsx");
 const staffRouter = await read("drive-gateway/src/staffFormWorkflowRouter.mjs");
+const signaturePolicy = await read("src/authorization/signaturePrerequisiteDeclaration.mjs");
 const registrySource = await read("src/authorization/formExecutionRegistry.mjs");
 
 test("D67-F01 declaration scope excludes employee forms and covers organisational request forms", () => {
@@ -44,11 +45,11 @@ test("D49-F04 external declaration requires signer name, role and email", () => 
 });
 
 test("D49-F05 staff workflow rejects missing declaration server-side before persisting a request", () => {
-  assert.match(staffRouter, /SIGNATURE_DECLARATION_REQUIRED/);
-  assert.match(staffRouter, /signatureDeclaration/);
-  assert.match(staffRouter, /externalSignerName/);
-  assert.match(staffRouter, /externalSignerRole/);
-  assert.match(staffRouter, /externalSignerEmail/);
+  assert.match(signaturePolicy, /SIGNATURE_DECLARATION_REQUIRED/);
+  assert.match(staffRouter, /validateSignaturePrerequisiteDeclaration\(body\.signatureDeclaration\)/);
+  assert.match(signaturePolicy, /externalSignerName/);
+  assert.match(signaturePolicy, /externalSignerRole/);
+  assert.match(signaturePolicy, /externalSignerEmail/);
 });
 
 test("D49-F06 Finance-owned Funds Availability fields are not editable by the applicant", () => {
