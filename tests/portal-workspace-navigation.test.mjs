@@ -80,6 +80,9 @@ test("mobile horizontal containment does not create a competing scroll container
 const riskWorkspaceSource = readFileSync(new URL("../src/pages/GovernanceWorkspaces.jsx", import.meta.url), "utf8");
 
 test("Risk Register analysis remains in Internal Oversight with shared workflow outlets", () => {
+  const navDefinition = source.match(/const NAV=\\{([\\s\\S]*?)\\};const PORTAL_CHILDREN/);
+  assert.ok(navDefinition, "navigation group registry must be discoverable");
+  assert.doesNotMatch(navDefinition[1], /"Risk Register"/, "Risk Register is departmental/oversight navigation, not general Governance navigation");
   assert.ok(source.includes('"Internal Oversight":["Risk Register","Reports","Audit Trail","Decisions","Actions"]'));
   assert.ok(riskWorkspaceSource.includes('"Risk Register":{collection:"risks"'));
   assert.ok(riskWorkspaceSource.includes("riskAnalysis=useMemo"));
