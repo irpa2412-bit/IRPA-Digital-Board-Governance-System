@@ -73,7 +73,9 @@ test("staff leave forms do not require Finance handoff and Funds Availability is
  const payments=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
  const settings=await readFile(new URL("../../src/pages/StaffFormWorkflowSettings.jsx",import.meta.url),"utf8");
  assert.match(source,/FINANCIAL_FORM_TYPES\.has\(formType\)&&\(!finance/);
- assert.match(source,/status:"APPROVED",applicationStatus:"APPROVED",assignedUid:null,financeStatus:"NOT_APPLICABLE"/);
+ assert.match(source,/SIGNATURE_REQUIRED/);
+ assert.match(source,/status:complete\?"SIGNATURES_COMPLETED":"PENDING_APPROVAL"/);
+ assert.match(source,/FINANCIAL_FORM_TYPES\.has\(record\.formType\)\?"FINANCE_PENDING":"COMPLETED"/);
  assert.match(source,/const leavePeriodForm=/);
  assert.match(source,/LEAVE_FORM_FIELDS_REQUIRED/);
  assert.match(source,/RETURN_DATE_REQUIRED/);
@@ -116,7 +118,9 @@ test("pre-authorisation review is optional and approval decisions remain Gateway
  assert.match(source,/NOT_CURRENT_ASSIGNEE/);
  assert.match(source,/SELF_APPROVAL_FORBIDDEN/);
  assert.match(ui,/startReview\(r\)/);
- assert.match(ui,/onClick=\{\(\)=>decide\(r,"APPROVE"\)\}/);
+ assert.doesNotMatch(ui,/onClick=\{\(\)=>decide\(r,"APPROVE"\)\}/);
+ assert.match(ui,/Authorisation is completed by signing the Gateway link/);
+ assert.match(source,/SIGNATURE_REQUIRED/);
  assert.match(ui,/onClick=\{\(\)=>decide\(r,"RETURN"\)\}/);
 });
 

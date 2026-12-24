@@ -14,7 +14,7 @@ const adminProfiles=[{subjectUid:"director-senior",seniorityRank:1},{subjectUid:
 const encode=v=>v===null||v===undefined?{nullValue:null}:typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(encode)}}:typeof v==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,encode(x)]))}}:{stringValue:String(v)};
 const decodeFields=fields=>{const read=v=>{if(v.stringValue!==undefined)return v.stringValue;if(v.booleanValue!==undefined)return v.booleanValue;if(v.integerValue!==undefined)return Number(v.integerValue);if(v.nullValue!==undefined)return null;if(v.arrayValue)return(v.arrayValue.values||[]).map(read);if(v.mapValue)return Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,read(x)]));};return Object.fromEntries(Object.entries(fields||{}).map(([k,v])=>[k,read(v)]));};
 function harness(){
- const records=new Map(),audit=new Map();let actorUid="ed-1";
+ const records=new Map(),audit=new Map(),notifications=new Map();let actorUid="ed-1";
  const route=createStaffFormWorkflowRouter({
   authenticateFirebaseRequest:async()=>({user_id:actorUid,email:profiles.find(p=>p.uid===actorUid)?.email}),
   readAccessAuthoritySession:async(_env,uid)=>({authorityRole:profiles.find(p=>p.uid===uid)?.currentAppointment?.title}),
@@ -50,25 +50,25 @@ function harness(){
    assert.ok(match,"Expected Firestore document URL");
    const [,collection,pathId]=match;const id=pathId||decodeURIComponent(parsed.searchParams.get("documentId")||"");
    if((init.method||"GET")==="GET"){
-    const row=(collection==="staffFormWorkflowConfigs"?records.get("config:"+id):collection==="staffFormWorkflowRequests"?records.get(id):collection==="staffFormWorkflowAudit"?audit.get(id):null);
+    const row=(collection==="staffFormWorkflowConfigs"?records.get("config:"+id):collection==="staffFormWorkflowRequests"?records.get(id):collection==="staffFormWorkflowAudit"?audit.get(id):collection==="staffFormCompletionNotifications"?notifications.get(id):null);
     if(!row)return new Response("{}",{status:404});
     return Response.json({fields:Object.fromEntries(Object.entries(row).filter(([k])=>k!=="_updateTime").map(([k,v])=>[k,encode(v)])),updateTime:row._updateTime||"2026-12-19T00:00:00Z"});
    }
    const body=JSON.parse(init.body||"{}"),value=decodeFields(body.fields);
    if(parsed.searchParams.has("documentId")){
     const key=collection==="staffFormWorkflowConfigs"?"config:"+decodeURIComponent(parsed.searchParams.get("documentId")):id;
-    const target=collection==="staffFormWorkflowAudit"?audit:records;
+    const target=collection==="staffFormWorkflowAudit"?audit:collection==="staffFormCompletionNotifications"?notifications:records;
     if(target.has(key))return new Response("exists",{status:409});
     value._updateTime="2026-12-19T00:00:00Z";target.set(key,value);return Response.json({});
    }
-   const target=collection==="staffFormWorkflowAudit"?audit:records,current=target.get(id);
+   const target=collection==="staffFormWorkflowAudit"?audit:collection==="staffFormCompletionNotifications"?notifications:records,current=target.get(id);
    if(!current)return new Response("missing",{status:404});
    const expected=parsed.searchParams.get("currentDocument.updateTime");
    if(expected&&expected!==current._updateTime)return new Response("conflict",{status:409});
    value._updateTime="2026-12-19T00:00:01Z";target.set(id,{...current,...value});return Response.json({});
   }
  });
- return {route,records,audit,setActor(uid){actorUid=uid;}};
+ return {route,records,audit,notifications,setActor(uid){actorUid=uid;}};
 }
 
 const STAFF_WORKFLOW_TYPES=[...new Set(buildExecutableFormCatalog().filter(form=>form.group==="STAFF").map(form=>form.workflowType||form.formKey))];
