@@ -166,23 +166,42 @@ test("Gateway Cron triggers are explicitly cleared while external reminders are 
   assert.match(config, /^\s*crons\s*=\s*\[\s*\]\s*$/m);
   assert.doesNotMatch(config, /0 6 \* \* \*/);
 });
-test("Gateway deployment verifies exact live commit and reports the active Worker version", () => {
+test("Gateway deployment verifies the exact live commit and exact deployed Worker version with bounded retries", () => {
   const source = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
-  assert.match(source, /health\.commit\s*!==\s*process\.env\.GIT_SHA/);
-  assert.match(source, /workerVersionId:version/);
-  assert.match(source, /activePercentage:100/);
-  const rollbackStart = source.indexOf("      - name: Roll back by promoting the captured Worker version");
-  const rollbackEnd = source.indexOf("      - name: Failure summary", rollbackStart);
-  const rollback = source.slice(rollbackStart, rollbackEnd);
-  assert.ok(rollbackStart >= 0 && rollbackEnd > rollbackStart);
-  assert.match(rollback, /workers\/scripts\/irpa-google-drive-gateway\/deployments/);
-  assert.match(rollback, /PREVIOUS_VERSION/);
-  assert.doesNotMatch(rollback, /wrangler deploy/);
+  const verifier = readFileSync(resolve(ROOT, "drive-gateway/scripts/verify-gateway-deployment.mjs"), "utf8");
+  assert.match(source, /Current Version ID:\\s*\\(\\[0-9a-f-\\]\\{36\\}\\)/);
+  assert.match(source, /version_id=\\" \+ versionId/);
+  assert.match(source, /EXPECTED_WORKER_VERSION_ID: \\?\\$\\{\\{ steps\\.deploy\\.outputs\\.version_id \\}\\}/);
+  assert.match(source, /node scripts\\/verify-gateway-deployment\\.mjs/);
+  for (const required of [
+    "health.ok !== true",
+    'health.environment !== "production"',
+    "health.commit !== expectedCommit",
+    "health.documentPathwayV2Enabled !== false",
+    'health.documentPathwayV2Mode !== "disabled"',
+    "health.documentPathwayV2CanaryCount !== 0",
+    "activeVersionCount !== 1",
+    "activePercentage !== 100",
+    "activeVersionId !== expectedVersionId",
+    "before.deploymentId !== after.deploymentId",
+    "onAttempt(attempt, detail)"
+  ]) assert.ok(verifier.includes(required), "final Gateway verifier must enforce " + required);
+  assert.match(verifier, /failed after \" \+ attempt \+ \" attempts over \"/);
 });
-test("Gateway production deployment reports its active Worker version after exact-commit health verification", () => {
-  const source = readWorkflow(".github/workflows/cloudflare-production-gateway.yml");
-  assert.match(source, /h\.commit\s*!==\s*process\.env\.GIT_SHA/);
-  assert.match(source, /workerVersionId:active\[0\]\.version_id/);
+
+test("exhausted Gateway final verification remains wired to the existing automatic rollback", () => {
+  const source = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
+  const verifyStart = source.indexOf("      - name: Verify and record active Gateway version and exact live commit");
+  const rollbackStart = source.indexOf("      - name: Roll back by promoting the captured Worker version");
+  const failureSummary = source.indexOf("      - name: Failure summary", rollbackStart);
+  assert.ok(verifyStart >= 0 && rollbackStart > verifyStart && failureSummary > rollbackStart);
+  const verify = source.slice(verifyStart, rollbackStart);
+  const rollback = source.slice(rollbackStart, failureSummary);
+  assert.match(verify, /node scripts\\/verify-gateway-deployment\\.mjs/);
+  assert.match(rollback, /if: failure\\(\\) && steps\\.previous\\.outputs\\.version_id != ''/);
+  assert.match(rollback, /PREVIOUS_VERSION/);
+  assert.match(rollback, /restored=false/);
+  assert.match(rollback, /GATEWAY_ROLLBACK_HEALTH_OR_COMMIT_MISMATCH/);
 });
 
 test("Gateway rollback only reports success after the captured 100% Worker version is restored", () => {
