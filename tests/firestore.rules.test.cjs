@@ -1118,3 +1118,140 @@ test("legacy journal with only submittedByUid can be safely attributed to that s
  const unassigned=testEnv.authenticatedContext("unassigned-user",{email:"unassigned@example.test"}).firestore();
  await assertFails(unassigned.doc("financeJournalBatches/legacy-attribution").update({createdByUid:"unassigned-user",initiatorUid:"unassigned-user"}));
 });
+
+
+test("Firestore helper scoping preserves every rule function, allow statement and match path", () => {
+  const rulesFs = require("node:fs");
+  const baseline = require("./firestore-rules-scope-baseline.json");
+  const hash = value => {
+    let state = 14695981039346656037n;
+    for (let index = 0; index < value.length; index += 1) {
+      state ^= BigInt(value.charCodeAt(index));
+      state = (state * 1099511628211n) & ((1n << 64n) - 1n);
+    }
+    return state.toString(16).padStart(16, "0");
+  };
+  const extractFunctions = source => {
+    const found = [];
+    let cursor = 0;
+    while ((cursor = source.indexOf("function ", cursor)) >= 0) {
+      const match = source.slice(cursor).match(/^function\s+([A-Za-z0-9_]+)\s*\(/);
+      if (!match) { cursor += 9; continue; }
+      const open = source.indexOf("{", cursor);
+      let depth = 0;
+      let end = open;
+      for (; end < source.length; end += 1) {
+        if (source[end] === "{") depth += 1;
+        else if (source[end] === "}" && --depth === 0) break;
+      }
+      found.push({ name: match[1], body: source.slice(open + 1, end) });
+      cursor = end + 1;
+    }
+    return found;
+  };
+  const extractMatches = source => {
+    const found = [];
+    const pattern = /\bmatch\s+([^\n]+?)\s*\{(?=\s*(?:allow|match|function))/g;
+    let match;
+    while ((match = pattern.exec(source))) {
+      const open = pattern.lastIndex - 1;
+      let depth = 0;
+      let end = open;
+      for (; end < source.length; end += 1) {
+        if (source[end] === "{") depth += 1;
+        else if (source[end] === "}" && --depth === 0) break;
+      }
+      found.push(match[1].trim());
+      pattern.lastIndex = open + 1;
+    }
+    return found;
+  };
+
+  for (const [path, expected] of Object.entries(baseline)) {
+    const source = rulesFs.readFileSync(path, "utf8");
+    const functions = extractFunctions(source);
+    const functionInventory = functions
+      .map(item => item.name + "\n" + item.body.split("\n").map(line => line.trimStart()).join("\n"))
+      .sort()
+      .join("\n---\n");
+    const allowStatements = (source.match(/\ballow\s+[^;]+;/g) || [])
+      .map(item => item.replace(/\s+/g, " "))
+      .sort()
+      .join("\n");
+    const matchInventory = extractMatches(source).sort().join("\n");
+    assert.equal(functions.length, expected.functions, path + " function count");
+    assert.equal((source.match(/\ballow\s+[^;]+;/g) || []).length, expected.allowStatements, path + " allow statement count");
+    assert.equal(extractMatches(source).length, expected.matches, path + " match count");
+    assert.equal(hash(functionInventory), expected.functionInventory, path + " function bodies");
+    assert.equal(hash(allowStatements), expected.allowInventory, path + " allow matrix");
+    assert.equal(hash(matchInventory), expected.matchInventory, path + " match paths");
+  }
+});
+
+
+test("authenticated members can read only their own member record; trial profiles cannot read real members", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await db.doc("members/reader-user").set({
+      uid: "reader-user", status: "Active", email: "reader@example.test",
+      recordOrigin: "PRODUCTION", trialData: false, isTrial: false
+    });
+    await db.doc("members/other-user").set({
+      uid: "other-user", status: "Active", email: "other@example.test",
+      recordOrigin: "PRODUCTION", trialData: false, isTrial: false
+    });
+    await db.doc("members/trial-user").set({
+      uid: "trial-user", status: "Active", email: "trial@example.test",
+      recordOrigin: "TRIAL", trialData: true, isTrial: true
+    });
+    await db.doc("members/inactive-user").set({
+      uid: "inactive-user", status: "Suspended", email: "inactive@example.test",
+      recordOrigin: "PRODUCTION", trialData: false, isTrial: false
+    });
+  });
+
+  const active = testEnv.authenticatedContext("reader-user", { email: "reader@example.test" }).firestore();
+  const otherActive = testEnv.authenticatedContext("other-user", { email: "other@example.test" }).firestore();
+  const trial = testEnv.authenticatedContext("trial-user", { email: "trial@example.test" }).firestore();
+  const unauthorised = testEnv.authenticatedContext("unassigned-user", { email: "unassigned@example.test" }).firestore();
+  const unauthenticated = testEnv.unauthenticatedContext().firestore();
+
+  await assertSucceeds(active.doc("members/reader-user").get());
+  await assertFails(active.doc("members/other-user").get());
+  await assertFails(otherActive.doc("members/reader-user").get());
+  await assertFails(trial.doc("members/reader-user").get());
+  await assertSucceeds(trial.doc("members/trial-user").get());
+  const admin = testEnv.authenticatedContext("admin-user", { email: "admin@example.test" }).firestore();
+  await assertFails(admin.doc("members/trial-user").get());
+  await assertFails(trial.collection("members").get());
+  await assertFails(unauthorised.doc("members/reader-user").get());
+  await assertFails(unauthorised.collection("members").get());
+  await assertFails(unauthenticated.doc("members/reader-user").get());
+});
+
+
+
+
+
+test("member-read scope changes only the members read/list clauses and leaves every write clause unchanged", () => {
+  const fs = require("node:fs");
+  const fixture = JSON.parse(fs.readFileSync("tests/firestore-rules-scope-baseline.json", "utf8"));
+  const normalizeAllowStatements = source =>
+    (source.match(/\ballow\s+[^;]+;/g) || []).map(statement => statement.replace(/\s+/g, " ")).sort();
+  const isWriteClause = statement => {
+    const match = statement.match(/^allow\s+([^:]+):/);
+    return Boolean(match && match[1].split(",").some(action => ["create", "update", "delete", "write"].includes(action.trim())));
+  };
+  for (const path of ["firestore.rules"]) {
+    const current = normalizeAllowStatements(fs.readFileSync(path, "utf8"));
+    const expected = [...fixture[path].baselineAllowStatements];
+    for (const removed of fixture[path].memberReadDelta.remove) {
+      const index = expected.indexOf(removed);
+      assert.notEqual(index, -1, `${path} baseline is missing expected replaced member read clause`);
+      expected.splice(index, 1);
+    }
+    expected.push(...fixture[path].memberReadDelta.add);
+    assert.deepEqual(current, expected.sort(), `${path} changed an allow clause outside the approved member read/list scope`);
+    assert.deepEqual(current.filter(isWriteClause), fixture[path].baselineAllowStatements.filter(isWriteClause), `${path} changed a create/update/delete/write control`);
+  }
+});
