@@ -243,6 +243,23 @@ test("legacy production Gateway deployment preserves the disabled Document Pathw
   assert.ok(versionCheck.includes("h.documentPathwayV2CanaryCount!==0"));
 });
 
+test("frontend-release Gateway fallback prints observed health fields and fails closed on every disabled-pathway contract field", () => {
+  const source = readWorkflow(".github/workflows/cloudflare-pages-deploy.yml");
+  const start = source.indexOf("- name: Disable Gateway V2 if any frontend release gate fails");
+  const end = source.indexOf("- name: Publish migration boundary", start);
+  const fallback = source.slice(start, end);
+  assert.ok(start >= 0 && end > start, "Gateway fallback block must remain present");
+  for (const required of [
+    "Gateway rollback health observed:",
+    "GATEWAY_ROLLBACK_HEALTH_CONTRACT_FAILED:",
+    'h.environment !== "production"',
+    "h.commit !== process.env.GIT_SHA",
+    "h.documentPathwayV2Enabled !== false",
+    'h.documentPathwayV2Mode !== "disabled"',
+    "h.documentPathwayV2CanaryCount !== 0"
+  ]) assert.ok(fallback.includes(required), "Gateway fallback must diagnose and enforce " + required);
+});
+
 test("production Firestore publisher verifies PCU ED rules, source size and rollback baseline", () => {
   const source = readWorkflow(".github/workflows/firestore-production-no-billing.yml");
   assert.match(source, /rules_bytes=.*wc -c/);
