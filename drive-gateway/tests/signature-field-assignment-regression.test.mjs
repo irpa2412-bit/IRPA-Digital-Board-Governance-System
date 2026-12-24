@@ -115,6 +115,14 @@ test("No submission without completion: missing assigned signature, initials, te
   assert.throws(()=>validateFieldValues(fields,signer,{"TEXT-1":"Done"},{type:"drawn",value:application.value},[application]),/Complete the assigned checkbox field/);
 });
 
+test("Gateway Number fields reject negative and non-numeric values before signature submission",()=>{
+  const signer={id:"S1",uid:"signer-uid",roleAssignments:[{role:"Signer"}]};
+  const fields=validateEnvelopeFields([{fieldId:"NUMBER-1",type:"Number",signerId:"S1",required:true,page:1,x:0.1,y:0.1,width:0.2,height:0.1}],[signer]);
+  assert.deepEqual(validateFieldValues(fields,signer,{"NUMBER-1":"42"},{type:"typed",value:"Signer"},[]),{"NUMBER-1":"42"});
+  assert.throws(()=>validateFieldValues(fields,signer,{"NUMBER-1":"-3"},{type:"typed",value:"Signer"},[]),/non-negative number/);
+  assert.throws(()=>validateFieldValues(fields,signer,{"NUMBER-1":"not-a-number"},{type:"typed",value:"Signer"},[]),/non-negative number/);
+});
+
 test("Gateway accepts an explicitly selected calendar date and rejects an invalid date",()=>{
   const signer={id:"S1",uid:"signer-uid",roleAssignments:[{role:"Signer"}]};
   const fields=validateEnvelopeFields([{fieldId:"DATE-1",type:"Date",signerId:"S1",required:true,page:1,x:0.1,y:0.1,width:0.3,height:0.08}],[signer]);

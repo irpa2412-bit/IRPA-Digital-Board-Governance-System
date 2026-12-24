@@ -329,7 +329,7 @@ export function createStaffFormWorkflowRouter(deps){
         stagePatch[fieldName]=number;
       }else if(field.type==="date"){
         const dateValue=String(value).trim(),parsed=date(dateValue);
-        if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateValue)||!parsed||parsed.toISOString().slice(0,10)!==dateValue)
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)||!parsed||parsed.toISOString().slice(0,10)!==dateValue)
           fail(409,"STAFF_SIGNER_FIELD_INVALID","The field "+field.label+" must be a valid calendar date.");
         stagePatch[fieldName]=dateValue;
       }else{

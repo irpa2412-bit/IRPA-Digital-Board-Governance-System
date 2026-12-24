@@ -213,6 +213,11 @@ export function validateFieldValues(fields,signer,values,signature,fieldApplicat
         const parsed=Date.parse(value);
         if((!dateOnly&&!dateTime)||!Number.isFinite(parsed)||(dateOnly&&new Date(parsed).toISOString().slice(0,10)!==value))throw new HttpError(400,"Choose a valid date for the assigned date field.");
       }
+      if(f.type==="Number"){
+        const numeric=Number(value);
+        if(!Number.isFinite(numeric)||numeric<0)throw new HttpError(400,"Enter a valid non-negative number for the assigned number field.");
+        value=String(numeric);
+      }
       if(value.length>2000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value))throw new HttpError(400,"A signing field value is invalid.");
     }
     out[f.fieldId]=value;
