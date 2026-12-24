@@ -169,10 +169,11 @@ test("Gateway Cron triggers are explicitly cleared while external reminders are 
 test("Gateway deployment verifies the exact live commit and exact deployed Worker version with bounded retries", () => {
   const source = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
   const verifier = readFileSync(resolve(ROOT, "drive-gateway/scripts/verify-gateway-deployment.mjs"), "utf8");
-  assert.match(source, /Current Version ID:\\s*\\(\\[0-9a-f-\\]\\{36\\}\\)/);
-  assert.match(source, /version_id=\\" \+ versionId/);
-  assert.match(source, /EXPECTED_WORKER_VERSION_ID: \\?\\$\\{\\{ steps\\.deploy\\.outputs\\.version_id \\}\\}/);
-  assert.match(source, /node scripts\\/verify-gateway-deployment\\.mjs/);
+  assert.ok(source.includes("Current Version ID:\\s*([0-9a-f-]{36})"));
+  assert.ok(source.includes('version_id=" + versionId + "\\n"'));
+  assert.ok(source.includes("EXPECTED_WORKER_VERSION_ID:"));
+  assert.ok(source.includes("steps.deploy.outputs.version_id"));
+  assert.ok(source.includes("node scripts/verify-gateway-deployment.mjs"));
   for (const required of [
     "health.ok !== true",
     'health.environment !== "production"',
@@ -186,7 +187,7 @@ test("Gateway deployment verifies the exact live commit and exact deployed Worke
     "before.deploymentId !== after.deploymentId",
     "onAttempt(attempt, detail)"
   ]) assert.ok(verifier.includes(required), "final Gateway verifier must enforce " + required);
-  assert.match(verifier, /failed after \" \+ attempt \+ \" attempts over \"/);
+  assert.ok(verifier.includes('Gateway final deployment verification failed after " + attempt + " attempts over " + timeoutMs + "ms: " + lastError'));
 });
 
 test("exhausted Gateway final verification remains wired to the existing automatic rollback", () => {
@@ -197,11 +198,11 @@ test("exhausted Gateway final verification remains wired to the existing automat
   assert.ok(verifyStart >= 0 && rollbackStart > verifyStart && failureSummary > rollbackStart);
   const verify = source.slice(verifyStart, rollbackStart);
   const rollback = source.slice(rollbackStart, failureSummary);
-  assert.match(verify, /node scripts\\/verify-gateway-deployment\\.mjs/);
-  assert.match(rollback, /if: failure\\(\\) && steps\\.previous\\.outputs\\.version_id != ''/);
-  assert.match(rollback, /PREVIOUS_VERSION/);
-  assert.match(rollback, /restored=false/);
-  assert.match(rollback, /GATEWAY_ROLLBACK_HEALTH_OR_COMMIT_MISMATCH/);
+  assert.ok(verify.includes("node scripts/verify-gateway-deployment.mjs"));
+  assert.ok(rollback.includes("if: failure() && steps.previous.outputs.version_id != ''"));
+  assert.ok(rollback.includes("PREVIOUS_VERSION"));
+  assert.ok(rollback.includes("restored=false"));
+  assert.ok(rollback.includes("GATEWAY_ROLLBACK_HEALTH_OR_COMMIT_MISMATCH"));
 });
 
 test("Gateway rollback only reports success after the captured 100% Worker version is restored", () => {
