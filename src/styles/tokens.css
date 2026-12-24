@@ -1136,3 +1136,111 @@ table td{color:var(--text)}
  .signature-field-palette img{max-height:64px!important;}
  .signature-workflow-grid .panel{min-width:0;max-width:100%;}
 }
+
+
+/* IRPA-DBGS shared portal presentation architecture.
+   All portal identity/description panels remain visible; operational panes retain
+   their accessible EXPAND/COLLAPSE controls. This layer changes presentation only. */
+:root {
+  --irpa-ia-canvas: #edf2f6;
+  --irpa-ia-surface: #ffffff;
+  --irpa-ia-ink: #172b3b;
+  --irpa-ia-muted: #465d6d;
+  --irpa-ia-line: #c5d2dc;
+  --irpa-ia-navy: #12344d;
+  --irpa-ia-green: #176044;
+  --irpa-ia-blue: #075b9b;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) {
+  background: var(--irpa-ia-canvas) !important;
+  color: var(--irpa-ia-ink) !important;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content {
+  color: var(--irpa-ia-ink) !important;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page {
+  color: var(--irpa-ia-ink) !important;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page :is(.welcome-panel,.page-header,.portal-header,.portal-intro,.portal-information,.portal-info-card,.portal-context,.portal-summary,.portal-overview) {
+  background: #ffffff !important;
+  color: var(--irpa-ia-ink) !important;
+  border: 1px solid var(--irpa-ia-line) !important;
+  border-left: 5px solid var(--irpa-ia-green) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 3px 10px rgba(18,52,77,.07) !important;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page :is(.panel,.module-panel,.record-panel,.form-panel,.register-panel,.section-card) {
+  background: var(--irpa-ia-surface) !important;
+  color: var(--irpa-ia-ink) !important;
+  border: 1px solid var(--irpa-ia-line) !important;
+  border-radius: 11px !important;
+  box-shadow: 0 2px 8px rgba(18,52,77,.06) !important;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page :is(h1,h2,h3,h4,h5,h6,.eyebrow,label,.form-field>span) {
+  color: var(--irpa-ia-navy) !important;
+  -webkit-text-fill-color: var(--irpa-ia-navy) !important;
+  opacity: 1 !important;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page :is(p,li,small,.muted,.hint,.help-text,.field-help,.panel-description,.table-subtext) {
+  color: var(--irpa-ia-muted) !important;
+  -webkit-text-fill-color: var(--irpa-ia-muted) !important;
+  opacity: 1 !important;
+  line-height: 1.5;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page :is(input:not([type=checkbox]):not([type=radio]),select,textarea,.table-search) {
+  min-height: 42px;
+  background: #ffffff !important;
+  color: #17364d !important;
+  -webkit-text-fill-color: #17364d !important;
+  border: 1px solid #8296a5 !important;
+  border-radius: 7px !important;
+  opacity: 1 !important;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page :is(input,textarea)::placeholder {
+  color: #586d7b !important;
+  -webkit-text-fill-color: #586d7b !important;
+  opacity: 1 !important;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page table th {
+  background: #e7eff5 !important;
+  color: #203e53 !important;
+  -webkit-text-fill-color: #203e53 !important;
+  font-weight: 800 !important;
+  border-color: var(--irpa-ia-line) !important;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page table td {
+  background: #ffffff;
+  color: var(--irpa-ia-ink) !important;
+  -webkit-text-fill-color: var(--irpa-ia-ink) !important;
+  border-color: var(--irpa-ia-line) !important;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page :is(input,select,textarea,button,a,[tabindex]):focus-visible {
+  outline: 3px solid #075f3d !important;
+  outline-offset: 2px !important;
+}
+
+/* Portal information cards are not hidden with the operational section body. */
+#root .app-shell .main-area > .content-area .irpa-workspace-pane-collapsed > .irpa-workspace-pane-keep-visible {
+  display: revert !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: auto !important;
+  margin-block: revert !important;
+  padding-block: revert !important;
+  border-width: revert !important;
+  overflow: visible !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+#root .app-shell .main-area > .content-area :is(.stat-card,.identity-card,.workflow-stage,.record-details,.portal-info-card,.portal-information-card,.portal-context-card,.portal-summary-card,.portal-identity-card,.portal-metadata-card,[data-irpa-portal-info],[data-irpa-keep-visible]) {
+  color: var(--irpa-ia-ink) !important;
+  opacity: 1 !important;
+}
+@media (max-width: 760px) {
+  #root .app-shell .main-area > .content-area:not(.dashboard-content-area) {
+    padding: 12px !important;
+  }
+  #root .app-shell .main-area > .content-area:not(.dashboard-content-area) .page :is(input:not([type=checkbox]):not([type=radio]),select,textarea,button) {
+    font-size: 15px;
+  }
+}
