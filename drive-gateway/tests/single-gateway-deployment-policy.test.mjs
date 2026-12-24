@@ -21,7 +21,7 @@ test("only the no-secret-sync workflow retains normal production Gateway deploym
  assert.match(canonical,/workflow_dispatch:/);
  for(const path of retired){
   const source=await read(path);
-  const declaredJobs=source.split("\n").filter(line=>/^  [A-Za-z0-9_-]+:\\s*$/.test(line)).length;
+  const declaredJobs=source.split("\n").filter(line=>/^  [A-Za-z0-9_-]+:\s*$/.test(line)).length;
   const disabledJobs=(source.match(/^    if: false # retired: canonical Gateway workflow owns production deployment(?:;.*)?$/gm)||[]).length;
   assert.ok(declaredJobs>0,path+" must retain its validation/job structure");
   assert.equal(disabledJobs,declaredJobs,path+" must hard-disable every duplicate production job");
@@ -31,8 +31,9 @@ test("only the no-secret-sync workflow retains normal production Gateway deploym
 test("Gateway rollback is a separate owner-dispatched break-glass action only",()=>{
  assert.match(rollback,/workflow_dispatch:/);
  assert.doesNotMatch(rollback,/^  push:/m);
+ assert.doesNotMatch(rollback,/^  schedule:/m);
+ assert.doesNotMatch(rollback,/^  workflow_run:/m);
  assert.match(rollback,/percentage:100/);
- assert.doesNotMatch(rollback,/^  push:/m,"break-glass rollback must never be triggered by a merge");
 });
 
 test("canonical automatic rollback preserves the complete previous-version and health contract",()=>{
