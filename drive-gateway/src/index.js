@@ -268,10 +268,21 @@ async function createStaffFormSignatureEnvelope({env,request,actorUid}){
       return String(draft.recordOrigin||"").toUpperCase()==="TRIAL"?"TRIAL":"ACTUAL";
     }
   });
-  const stored=await ctx.storage.put({path:"Staff Applications/Working/"+sourceDocumentId+".pdf",bytes,contentType:"application/pdf",metadata:{idempotencyKey:"staff-form:"+request.id+":source",stampedSha256:digest,requestId:request.id,ownerUid:actorUid,state:"Staff Application Signature Source"}});
-  const source={id:sourceDocumentId,status:"Stored",ownerUid:actorUid,ownerEmail:actorEmail,primaryStorageId:stored.id,sha256:digest,fileSize:bytes.byteLength,fileName:sourceDocumentId+".pdf",title:"Staff Application — "+request.formType,classification:"Restricted",recordOrigin,createdAt:new Date().toISOString()};
+  if(existingDraft?.gatewayEnvelopeId){
+    const existingEnvelope=await ctx.meta.get("envelopes",String(existingDraft.gatewayEnvelopeId));
+    if(!existingEnvelope||String(existingEnvelope.externalReference||"")!==externalReference||String(existingEnvelope.documentId||"")!==sourceDocumentId)
+      throw Object.assign(new Error("The previously created staff-form Gateway envelope could not be verified; refusing to create a duplicate signing envelope."),{status:409,code:"STAFF_SIGNATURE_ENVELOPE_RECONCILIATION_FAILED"});
+    return{envelopeId:String(existingDraft.gatewayEnvelopeId),externalReference,signerUid,signerEmail,status:String(existingEnvelope.status||existingDraft.status||"Sent")};
+  }
   const prior=await ctx.meta.get("documents",sourceDocumentId);
   if(prior&&(String(prior.sha256||"")!==digest||String(prior.ownerUid||"")!==String(actorUid)))throw Object.assign(new Error("The staff-form signature source document conflicts with a prior source."),{status:409});
+  let sourceStorageId=String(prior?.primaryStorageId||"");
+  if(!sourceStorageId){
+    const stored=await ctx.storage.put({path:"Staff Applications/Working/"+sourceDocumentId+".pdf",bytes,contentType:"application/pdf",metadata:{idempotencyKey:"staff-form:"+request.id+":source",stampedSha256:digest,requestId:request.id,ownerUid:actorUid,state:"Staff Application Signature Source"}});
+    sourceStorageId=String(stored.id||"");
+    if(!sourceStorageId)throw new Error("The staff-form signature source PDF storage reference was not returned.");
+  }
+  const source={id:sourceDocumentId,status:"Stored",ownerUid:actorUid,ownerEmail:actorEmail,primaryStorageId:sourceStorageId,sha256:digest,fileSize:bytes.byteLength,fileName:sourceDocumentId+".pdf",title:"Staff Application — "+request.formType,classification:"Restricted",recordOrigin,createdAt:prior?.createdAt||new Date().toISOString()};
   if(!prior)await ctx.meta.create("documents",sourceDocumentId,source);
   const created=await createGatewayEnvelope(ctx,{uid:actorUid,email:actorEmail,name:actorName,isAdmin:false},{
     documentId:sourceDocumentId,title:source.title,classification:"Restricted",archives:["administrative-documents"],signingMode:"Sequential",
