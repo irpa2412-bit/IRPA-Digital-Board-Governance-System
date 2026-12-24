@@ -183,7 +183,7 @@ async function renderStaffApplicationSignaturePdf(request){
   const pdf=await PDFDocument.create();
   const regular=await pdf.embedFont(StandardFonts.Helvetica);
   const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
-  const page=pdf.addPage([595.28,841.89]);
+  let page=pdf.addPage([595.28,841.89]);
   const ink=rgb(0.12,0.18,0.16);
   let y=790;
   const write=(value,{font=regular,size=9,indent=0,gap=5}={})=>{
@@ -227,12 +227,20 @@ async function createStaffFormSignatureEnvelope({env,request,actorUid}){
   const finalStage=routeStages.at(-1);
   const signerUid=String(finalStage?.authorisingOfficerUid||finalStage?.assigneeUid||request.authorisingOfficerUid||"").trim();
   if(!signerUid||signerUid===String(request.requesterUid||""))throw Object.assign(new Error("The final internal authorising officer is missing or is the requester."),{status:409,code:"STAFF_FINAL_SIGNER_INVALID"});
-  const rows=await getFirestoreDocumentsByField(env,"employees","uid",signerUid,token,5);
-  const signerProfile=(rows||[]).map(firestoreDocumentToPlain).find(profile=>String(profile?.uid||"")===signerUid);
+  const [signerRows,actorRows]=await Promise.all([
+    getFirestoreDocumentsByField(env,"employees","uid",signerUid,token,5),
+    getFirestoreDocumentsByField(env,"employees","uid",String(actorUid||""),token,5)
+  ]);
+  const signerProfile=(signerRows||[]).map(firestoreDocumentToPlain).find(profile=>String(profile?.uid||"")===signerUid);
+  const actorProfile=(actorRows||[]).map(firestoreDocumentToPlain).find(profile=>String(profile?.uid||"")===String(actorUid||""));
   const signerEmail=String(signerProfile?.email||signerProfile?.emailAddress||"").trim().toLowerCase();
   const signerName=String(signerProfile?.fullName||signerProfile?.name||finalStage?.assigneeName||"").trim();
+  const actorEmail=String(actorProfile?.email||actorProfile?.emailAddress||"").trim().toLowerCase();
+  const actorName=String(actorProfile?.fullName||actorProfile?.name||"").trim();
   const active=["active","activated","registered"].includes(String(signerProfile?.status||signerProfile?.employmentStatus||signerProfile?.registrationStatus||"").toLowerCase());
+  const actorActive=["active","activated","registered"].includes(String(actorProfile?.status||actorProfile?.employmentStatus||actorProfile?.registrationStatus||"").toLowerCase());
   if(!signerProfile||!active||!signerEmail||!signerName)throw Object.assign(new Error("The final authorising officer no longer has a current active Employee Register identity and verified delivery email."),{status:409,code:"STAFF_FINAL_SIGNER_PROFILE_UNVERIFIED"});
+  if(!actorProfile||!actorActive||!actorEmail)throw Object.assign(new Error("The staff-form envelope creator no longer has a current active Employee Register identity and verified email."),{status:409,code:"STAFF_SIGNATURE_ACTOR_PROFILE_UNVERIFIED"});
   const externalReference="STAFFFORM-"+String(request.id).replace(/[^A-Za-z0-9_-]/g,"");
   const sourceDocumentId="STAFFSRC-"+String(request.id).replace(/[^A-Za-z0-9]/g,"").slice(0,20).toUpperCase();
   const bytes=await renderStaffApplicationSignaturePdf(request);
@@ -243,13 +251,13 @@ async function createStaffFormSignatureEnvelope({env,request,actorUid}){
   if(existingDraft&&(String(existingDraft.ownerUid||"")!==String(actorUid)||String(existingDraft.documentId||"")!==sourceDocumentId||String(existingDraft.recordOrigin||"").toUpperCase()!==recordOrigin))
     throw Object.assign(new Error("An existing staff signature reference belongs to a different source request or actor."),{status:409,code:"STAFF_SIGNATURE_DRAFT_OWNERSHIP_MISMATCH"});
   if(!existingDraft){
-    const draft={envelopeReference:externalReference,externalReference,documentId:sourceDocumentId,title:"Staff Application — "+request.formType,ownerUid:actorUid,senderUid:actorUid,ownerEmail:String(signerProfile?.email||"").trim().toLowerCase(),recordOrigin,trialData:recordOrigin==="TRIAL",status:"Draft",documentType:"STAFF_APPLICATION",requestId:request.id,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+    const draft={envelopeReference:externalReference,externalReference,documentId:sourceDocumentId,title:"Staff Application — "+request.formType,ownerUid:actorUid,senderUid:actorUid,ownerEmail:actorEmail,recordOrigin,trialData:recordOrigin==="TRIAL",status:"Draft",documentType:"STAFF_APPLICATION",requestId:request.id,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
     const response=await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents/signatureEnvelopes?documentId="+encodeURIComponent(externalReference),{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({fields:signatureDraftFirestoreValue(draft).mapValue.fields})});
     if(!response.ok&&response.status!==409)throw new Error("Unable to persist the staff-form signature envelope reference.");
     if(response.status===409){const latest=await getFirestoreDocument(env,"signatureEnvelopes/"+externalReference,token);if(!latest)throw new Error("The staff-form signature reference could not be reconciled.");}
   }
   const ctx=buildEsignContext({
-    env,verifyUser:async()=>({uid:actorUid,email:String(request.actorEmail||signerProfile?.email||""),name:String(request.actorName||signerName)}),
+    env,verifyUser:async()=>({uid:actorUid,email:actorEmail,name:actorName}),
     sendInvitation:async({to,name,link,title,ownerName,expiresAt,onStage})=>sendEmailSigningInvitation({email:to,name,link,title,ownerName,expiresAt,smtpSend:payload=>smtpSend(env,payload),logger:console,onStage}),
     resolveEmailLinkProfileUid:async()=>null,logger:console,driveHelpers:{getDriveAccessToken,driveFetch},
     resolveEnvelopeDataEnvironment:async(reference,owner)=>{
@@ -260,11 +268,11 @@ async function createStaffFormSignatureEnvelope({env,request,actorUid}){
     }
   });
   const stored=await ctx.storage.put({path:"Staff Applications/Working/"+sourceDocumentId+".pdf",bytes,contentType:"application/pdf",metadata:{idempotencyKey:"staff-form:"+request.id+":source",stampedSha256:digest,requestId:request.id,ownerUid:actorUid,state:"Staff Application Signature Source"}});
-  const source={id:sourceDocumentId,status:"Stored",ownerUid:actorUid,ownerEmail:String(request.actorEmail||signerProfile?.email||"").toLowerCase(),primaryStorageId:stored.id,sha256:digest,fileSize:bytes.byteLength,fileName:sourceDocumentId+".pdf",title:"Staff Application — "+request.formType,classification:"Restricted",recordOrigin,createdAt:new Date().toISOString()};
+  const source={id:sourceDocumentId,status:"Stored",ownerUid:actorUid,ownerEmail:actorEmail,primaryStorageId:stored.id,sha256:digest,fileSize:bytes.byteLength,fileName:sourceDocumentId+".pdf",title:"Staff Application — "+request.formType,classification:"Restricted",recordOrigin,createdAt:new Date().toISOString()};
   const prior=await ctx.meta.get("documents",sourceDocumentId);
   if(prior&&(String(prior.sha256||"")!==digest||String(prior.ownerUid||"")!==String(actorUid)))throw Object.assign(new Error("The staff-form signature source document conflicts with a prior source."),{status:409});
   if(!prior)await ctx.meta.create("documents",sourceDocumentId,source);
-  const created=await createGatewayEnvelope(ctx,{uid:actorUid,email:String(request.actorEmail||signerProfile?.email||"").toLowerCase(),name:String(request.actorName||signerName),isAdmin:false},{
+  const created=await createGatewayEnvelope(ctx,{uid:actorUid,email:actorEmail,name:actorName,isAdmin:false},{
     documentId:sourceDocumentId,title:source.title,classification:"Restricted",archives:["administrative-documents"],signingMode:"Sequential",
     externalReference,signers:[{identityType:"email-link",email:signerEmail,name:signerName,role:"Final Authorising Officer",order:1}],
     fields:[{fieldId:"STAFF-FINAL-SIGNATURE",type:"Signature",page:2,x:15,y:25,width:35,height:10,signerId:"S1",required:true}]
