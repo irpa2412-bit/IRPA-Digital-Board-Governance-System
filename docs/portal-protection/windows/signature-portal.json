@@ -67,9 +67,7 @@
     "drive-gateway/tests/e2e.test.mjs",
     "src/pages/EmailSigningReadOnlyPage.jsx",
     ".github/workflows/email-signing-contract.yml",
-    "src/firebase/meetingAttendanceSigning.js",
-    "src/components/DepartmentArchiveRegistry.jsx",
-    "src/components/DepartmentArchiveRegistry.css"
+    "src/firebase/meetingAttendanceSigning.js"
   ],
   "activityLog": [
     {
