@@ -242,3 +242,23 @@ test("legacy production Gateway deployment preserves the disabled Document Pathw
   assert.ok(versionCheck.includes('h.documentPathwayV2Mode!=="disabled"'));
   assert.ok(versionCheck.includes("h.documentPathwayV2CanaryCount!==0"));
 });
+
+test("production Firestore publisher verifies PCU ED rules, source size and rollback baseline", () => {
+  const source = readWorkflow(".github/workflows/firestore-production-no-billing.yml");
+  assert.match(source, /rules_bytes=.*wc -c/);
+  assert.match(source, /rules_bytes > 245000/);
+  assert.match(source, /PREVIOUS_FIRESTORE_RULESET/);
+  assert.match(source, /VERIFIED_ROLLBACK_BASELINE/);
+  assert.match(source, /previous_ruleset_body=.*rules_api_request GET/);
+  assert.match(source, /\.source\.files/);
+  for (const required of [
+    "function jobDescriptionExecutiveDirector()",
+    "match /pcuTenants/{tenantId}",
+    'collectionName in ["nodes","mandates","jobDescriptions"]&&jobDescriptionExecutiveDirector()',
+    '"PCU_JOB_DESCRIPTION_APPROVED","PCU_JOB_DESCRIPTION_RETURNED"',
+    'request.resource.data.get("executiveDirectorReview",{}).get("actorUid","")==request.auth.uid',
+    'request.resource.data.get("executiveDirectorReview",{}).get("actorCapacity","")=="Executive Director"',
+    'request.resource.data.get("executiveDirectorReview",{}).get("note","").size()>0',
+    'request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status","executiveDirectorReview","updatedAt"])'
+  ]) assert.ok(source.includes(required), "production publisher must read back " + required);
+});
