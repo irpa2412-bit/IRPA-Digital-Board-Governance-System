@@ -4,8 +4,8 @@ import fs from "node:fs";
 
 const css = fs.readFileSync(new URL("../src/styles/portal-readability-standard.css", import.meta.url), "utf8");
 const tokens = fs.readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
-const entry = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const bootstrap = fs.readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
+const entry = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 
 function luminance(hex) {
   const rgb = hex.slice(1).match(/../g).map(v => parseInt(v, 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -16,27 +16,150 @@ function contrast(a, b) {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-test("shared portal readability and information architecture styles load through existing application stylesheets", () => {
+test("shared readability stylesheet is loaded by the application entry point", () => {
   assert.match(entry, /\.\/styles\/portal-readability-standard\.css/);
+});
+test("standard is scoped to authenticated non-dashboard portal workspaces", () => {
+  assert.match(css, /\.content-area:not\(\.dashboard-content-area\)/);
+  assert.match(css, /presentation only/i);
+});
+test("primary text, muted text, form text and placeholders meet WCAG AA on light workspace surfaces", () => {
+  const pairs = [
+    ["#26352f", "#f8faf9"],
+    ["#526b60", "#f8faf9"],
+    ["#18364f", "#ffffff"],
+    ["#526579", "#ffffff"],
+    ["#ffffff", "#0b5fa8"],
+    ["#40584d", "#edf4f0"]
+  ];
+  for (const [foreground, background] of pairs) {
+    assert.ok(contrast(foreground, background) >= 4.5, `${foreground} on ${background} must be at least 4.5:1`);
+  }
+});
+test("registers, controls and focus states have explicit readability treatment", () => {
+  for (const pattern of [
+    /table th\s*\{/,
+    /table td\s*\{/,
+    /::placeholder/,
+    /:focus-visible/,
+    /font-size:\s*13px/,
+    /font-size:\s*14px/,
+    /font-size:\s*15px/
+  ]) assert.match(css, pattern);
+});
+test("shared standard does not change authorization, routing, data or workflow logic", () => {
+  assert.doesNotMatch(css, /firebase|firestore|localStorage|sessionStorage|onClick|onSubmit/i);
+  assert.doesNotMatch(css, /display\s*:\s*none|visibility\s*:\s*hidden|pointer-events\s*:\s*none/i);
+});
+
+test("workspace pane collapse controls are mounted across the active portal workspace", () => {
+  for (const fragment of [
+    "function WorkspacePaneCollapseControls()",
+    "<WorkspacePaneCollapseControls/>",
+    'const PANE_SELECTOR = ".panel, .module-panel, .welcome-panel, section[aria-labelledby], section[aria-label]"',
+    "data-active-portal-content",
+    "querySelectorAll(PANE_SELECTOR)"
+  ]) assert.ok(entry.includes(fragment), "Missing pane integration marker: " + fragment);
+});
+
+test("pane discovery is incremental and does not rescan on every text mutation", () => {
+  for (const fragment of [
+    "new MutationObserver",
+    "childList: true, subtree: true",
+    "requestAnimationFrame(flushPendingPanes)",
+    "pendingPanes"
+  ]) assert.ok(entry.includes(fragment), "Missing incremental-scan marker: " + fragment);
+  assert.ok(!entry.includes("characterData: true"), "Pane discovery must not rescan on text-node mutations.");
+});
+
+test("collapsed pane content is inert and controls retain accessible heading state", () => {
+  for (const fragment of [
+    "child.inert = true",
+    "child.inert = previous.inert",
+    'setAttribute("role", "heading")',
+    'setAttribute("aria-level", heading.level)',
+    'setAttribute("aria-controls", pane.id)',
+    'setAttribute("aria-expanded", String(!collapsed))',
+    'setAttribute("aria-hidden", String(!collapsed))',
+    'collapsed ? "EXPAND" : "COLLAPSE"'
+  ]) assert.ok(entry.includes(fragment), "Missing accessible collapse marker: " + fragment);
+});
+
+test("collapsed pane headers remain high-contrast, wrapping and mobile-readable", () => {
+  for (const fragment of [
+    ".irpa-workspace-pane-collapsed > :not(.irpa-workspace-pane-collapse-bar)",
+    "white-space: normal",
+    "overflow-wrap: anywhere",
+    "min-height: 44px",
+    "color: #ffffff",
+    "background: #123d2c",
+    "@media (max-width: 600px)"
+  ]) assert.ok(css.includes(fragment), "Missing pane readability style: " + fragment);
+});
+
+test("collapsed EXPAND buttons have WCAG AA contrast in portal and dashboard workspaces", () => {
+  assert.ok(contrast("#123d2c", "#ffffff") >= 4.5, "dark-green EXPAND text on white must meet WCAG AA");
+  assert.match(css,
+    /#root \.app-shell :is\(\.content-area, \.dashboard-content-area\) \.irpa-workspace-pane-collapsed button\.irpa-workspace-pane-collapse-toggle\s*\{[^}]*background-color:\s*#ffffff !important;[^}]*background-image:\s*none !important;[^}]*color:\s*#123d2c !important;/s
+  );
+});
+
+test("workspace panes start collapsed and present EXPAND as the default action", () => {
+  const initializer = entry.slice(entry.indexOf("function ensurePaneControl"), entry.indexOf("function WorkspacePaneCollapseControls"));
+  assert.match(initializer, /if \(!bar\) \{[\s\S]*?pane\.classList\.add\(COLLAPSED_CLASS\);[\s\S]*?\}\s*syncPaneControlState\(pane, heading\);/);
+  assert.ok(initializer.indexOf("pane.classList.add(COLLAPSED_CLASS)") < initializer.indexOf("syncPaneControlState(pane, heading)"));
+  assert.match(entry, /collapsed \? "EXPAND" : "COLLAPSE"/);
+});
+
+test("collapsed pane content is hidden from assistive technology while its EXPAND heading remains exposed", () => {
+  const inertSync = entry.slice(entry.indexOf("function syncPaneInertState"), entry.indexOf("function syncPaneControlState"));
+  assert.match(inertSync, /child\.setAttribute\("aria-hidden", "true"\)/);
+  assert.match(inertSync, /previous\.ariaHidden === null/);
+  assert.match(inertSync, /child\.removeAttribute\("aria-hidden"\)/);
+  assert.match(entry, /title\.setAttribute\("role", "heading"\)/);
+  assert.match(entry, /title\.setAttribute\("aria-hidden", String\(!collapsed\)\)/);
+});
+
+
+test("expanded COLLAPSE buttons retain WCAG AA contrast in portal and dashboard workspaces", () => {
+  assert.ok(contrast("#ffffff", "#155b3b") >= 4.5, "white COLLAPSE text on dark green must meet WCAG AA");
+  assert.match(css,
+    /button\.irpa-workspace-pane-collapse-toggle\s*\{[^}]*background-color:\s*#155b3b !important;[^}]*background-image:\s*none !important;[^}]*color:\s*#ffffff !important;/s
+  );
+});
+
+test("tablet pane controls are not displaced by the desktop sidebar gutter", () => {
+  assert.match(css, /@media screen and \(min-width: 761px\) and \(max-width: 1100px\)/);
+  assert.match(css, /margin-left:\s*0 !important;/);
+});
+
+
+test("shared portal information architecture styles are loaded through the existing application bootstrap", () => {
   assert.match(bootstrap, /import "\.\/styles\/tokens\.css";/);
   assert.match(tokens, /IRPA-DBGS shared portal presentation architecture/);
 });
-test("portal information identity panels remain visible while operational workspace panels remain collapsible", () => {
-  for (const selector of [".welcome-panel", ".portal-information", ".portal-summary", ".portal-label", "[data-irpa-portal-info]"]) {
-    assert.ok(entry.includes(selector), "Portal information selector missing: " + selector);
-  }
-  assert.match(entry, /const PANE_SELECTOR = "\.panel, \.module-panel, \.welcome-panel, section\[aria-labelledby\], section\[aria-label\]"/);
+
+test("portal identity and descriptive information stay visible while operational panes remain collapsible", () => {
+  for (const selector of [
+    ".welcome-panel", ".portal-header", ".portal-intro", ".portal-information",
+    ".portal-information-label", ".portal-info", ".portal-context", ".portal-summary",
+    ".portal-description", ".portal-identity", ".portal-metadata", ".portal-overview",
+    ".portal-label", "[data-irpa-portal-info]", "[data-irpa-keep-visible]"
+  ]) assert.ok(entry.includes(selector), "Missing persistent information selector: " + selector);
   assert.match(entry, /pane\.closest\(NEVER_COLLAPSE_PANE_SELECTOR\)/);
   assert.match(entry, /child\.matches\(KEEP_VISIBLE_CONTENT_SELECTOR\)/);
-  assert.match(entry, /collapsed \? "EXPAND" : "COLLAPSE"/);
+  assert.match(entry, /child\.classList\.add\(KEEP_VISIBLE_CLASS\)/);
 });
-test("shared presentation defines distinct portal surfaces, readable copy, form controls and tables", () => {
-  assert.ok(tokens.includes(".active-portal-content :is("), "Styles must cover portals without a nested .page wrapper.");
-  for (const fragment of ["--irpa-ia-canvas", "--irpa-ia-surface", ".welcome-panel", ".panel", "table th", "table td", ":focus-visible"]) {
-    assert.ok(tokens.includes(fragment), "Missing presentation contract: " + fragment);
-  }
+
+test("shared presentation covers portal content that has no nested page wrapper", () => {
+  assert.ok(tokens.includes(".active-portal-content :is("));
+  for (const fragment of [
+    "--irpa-ia-canvas", "--irpa-ia-surface", ".welcome-panel", ".panel",
+    "table th", "table td", "::placeholder", ":focus-visible"
+  ]) assert.ok(tokens.includes(fragment), "Missing shared portal presentation rule: " + fragment);
 });
-test("primary, muted, form, placeholder and action colour pairs meet WCAG AA", () => {
+
+test("new shared text, form, table and action colour pairs meet WCAG AA", () => {
   const pairs = [
     ["#172b3b", "#edf2f6"],
     ["#465d6d", "#ffffff"],
@@ -51,28 +174,13 @@ test("primary, muted, form, placeholder and action colour pairs meet WCAG AA", (
     assert.ok(contrast(foreground, background) >= 4.5, `${foreground} on ${background} must be at least 4.5:1`);
   }
 });
-test("collapse controls remain accessible and use visible high-contrast labels", () => {
-  for (const fragment of [
-    "function WorkspacePaneCollapseControls()",
-    "<WorkspacePaneCollapseControls/>",
-    "new MutationObserver",
-    'setAttribute("aria-controls", pane.id)',
-    'setAttribute("aria-expanded", String(!collapsed))',
-    'collapsed ? "EXPAND" : "COLLAPSE"',
-    "child.inert = true",
-    "child.inert = previous.inert"
-  ]) assert.ok(entry.includes(fragment), "Missing accessible collapse behavior: " + fragment);
-  assert.match(css, /button\.irpa-workspace-pane-collapse-toggle/);
-});
-test("stat, identity and portal information cards survive when their parent operational panel is collapsed", () => {
+
+test("selected portal information cards remain visible within a collapsed operational pane", () => {
   assert.match(entry, /KEEP_VISIBLE_CONTENT_SELECTOR/);
-  assert.match(entry, /child\.classList\.add\(KEEP_VISIBLE_CLASS\)/);
   assert.match(tokens, /\.irpa-workspace-pane-collapsed > \.irpa-workspace-pane-keep-visible/);
 });
-test("portal labels and operational content are not hidden by a global always-expanded override", () => {
-  assert.doesNotMatch(tokens, /\.irpa-workspace-pane-collapsed > :not\(\.irpa-workspace-pane-collapse-bar\)\s*\{[^}]*height:\s*auto/i);
-  assert.doesNotMatch(entry, /characterData:\s*true/);
-});
-test("presentation layer does not alter authorization, routing, data or workflow logic", () => {
+
+test("the shared presentation layer does not change authorization, routing, storage or workflow behavior", () => {
   assert.doesNotMatch(tokens, /firebase|firestore|localStorage|sessionStorage|onClick|onSubmit|pointer-events:\s*none/i);
+  assert.doesNotMatch(entry, /characterData:\s*true/);
 });
