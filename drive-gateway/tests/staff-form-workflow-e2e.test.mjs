@@ -14,7 +14,7 @@ const adminProfiles=[{subjectUid:"director-senior",seniorityRank:1},{subjectUid:
 const encode=v=>v===null||v===undefined?{nullValue:null}:typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(encode)}}:typeof v==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,encode(x)]))}}:{stringValue:String(v)};
 const decodeFields=fields=>{const read=v=>{if(v.stringValue!==undefined)return v.stringValue;if(v.booleanValue!==undefined)return v.booleanValue;if(v.integerValue!==undefined)return Number(v.integerValue);if(v.nullValue!==undefined)return null;if(v.arrayValue)return(v.arrayValue.values||[]).map(read);if(v.mapValue)return Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,read(x)]));};return Object.fromEntries(Object.entries(fields||{}).map(([k,v])=>[k,read(v)]));};
 function harness(){
- const records=new Map(),audit=new Map();let actorUid="ed-1";
+ const records=new Map(),audit=new Map(),envelopes=[];let actorUid="ed-1";
  const route=createStaffFormWorkflowRouter({
   authenticateFirebaseRequest:async()=>({user_id:actorUid}),
   readAccessAuthoritySession:async(_env,uid)=>({authorityRole:profiles.find(p=>p.uid===uid)?.currentAppointment?.title}),
@@ -24,6 +24,7 @@ function harness(){
    return source.filter(row=>String(row[field]??"")===String(value)).map(row=>({name:"projects/test/databases/(default)/documents/"+collection+"/"+(row.id||row.uid||row.subjectUid),data:row}));
   },
   firestoreDocumentToPlain:doc=>doc?.data||null,
+  createStaffFormSignatureEnvelope:async({request,actorUid})=>{const value={envelopeId:"TRIAL-ENVELOPE-"+request.id,externalReference:"STAFFFORM-"+request.id,status:"Sent"};envelopes.push({requestId:request.id,actorUid,...value});return value;},
   json:(body,status=200,headers={})=>Response.json(body,{status,headers}),
   corsHeaders:()=>({}),
   fetchFn:async(url,init={})=>{
@@ -49,7 +50,7 @@ function harness(){
    value._updateTime="2026-12-19T00:00:01Z";target.set(id,{...current,...value});return Response.json({});
   }
  });
- return {route,records,audit,setActor(uid){actorUid=uid;}};
+ return {route,records,audit,envelopes,setActor(uid){actorUid=uid;}};
 }
 
 const STAFF_WORKFLOW_TYPES=[...new Set(buildExecutableFormCatalog().filter(form=>form.group==="STAFF").map(form=>form.workflowType||form.formKey))];
@@ -86,10 +87,31 @@ test("configured request moves through independent approval to Finance; requeste
  // Document verification/review remains available as an optional action, not a prerequisite to authorisation.
  result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
  assert.equal(result.response.status,200);assert.equal(result.data.request.status,"FINANCE_PENDING");assert.equal(result.data.request.assignedUid,"finance-1");
+ assert.equal(h.envelopes.length,0,"final Gateway signature must wait for Finance completion");
  result=await call(h,"finance-1","/api/staff-form-workflow/requests/"+id+"/finance","POST",{decision:"COMPLETE",transactionReference:"BANK-REF-001"});
- assert.equal(result.response.status,200);assert.equal(result.data.request.status,"COMPLETED");assert.equal(result.data.request.paymentTransactionReference,"BANK-REF-001");
- assert.equal(h.audit.size,3);
+ assert.equal(result.response.status,200);assert.equal(result.data.request.status,"SIGNATURE_PENDING");assert.equal(result.data.request.paymentTransactionReference,"BANK-REF-001");
+ assert.equal(result.data.request.signatureEnvelopeId,"TRIAL-ENVELOPE-"+id);
+ assert.equal(result.data.request.signatureEnvelopeReference,"STAFFFORM-"+id);
+ assert.equal(h.envelopes.length,1,"Finance completion must create and link the final Gateway envelope");
+ assert.equal(h.audit.size,4);
 });
+
+test("non-financial staff application creates its final Gateway envelope only after the last approval",async()=>{
+ const h=harness(),formType="LEAVE_CANCELLATION_REQUEST";
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Final independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}]});
+ assert.equal(result.response.status,200);
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{leaveReference:"TRIAL-LEAVE-001",justification:"TRIAL cancellation request"}});
+ assert.equal(result.response.status,201);
+ const id=result.data.request.id;
+ assert.equal(h.envelopes.length,0);
+ result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
+ assert.equal(result.response.status,200);
+ assert.equal(result.data.request.status,"SIGNATURE_PENDING");
+ assert.equal(result.data.request.signatureEnvelopeId,"TRIAL-ENVELOPE-"+id);
+ assert.equal(h.envelopes.length,1);
+ assert.equal(h.envelopes[0].actorUid,"director-senior");
+});
+
 test("ED-originated request routes first to the highest-ranked independent director",async()=>{
  const h=harness(),formType="EMERGENCY_LOAN_REQUEST";
  let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Management review",assigneeUid:"director-junior",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
