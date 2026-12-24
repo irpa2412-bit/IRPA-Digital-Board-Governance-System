@@ -62,9 +62,7 @@
     "src/firebase/signaturePlatform.js",
     "src/firebase/meetingAttendanceSigning.js",
     "tests/meeting-daily-attendance-email-signing.test.mjs",
-    "tests/fixtures/meeting-portal-fixture.jsx",
-    "src/components/DepartmentArchiveRegistry.jsx",
-    "src/components/DepartmentArchiveRegistry.css"
+    "tests/fixtures/meeting-portal-fixture.jsx"
   ],
   "activityLog": [
     {
