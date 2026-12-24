@@ -1221,13 +1221,12 @@ table td{color:var(--text)}
 
 /* Portal information cards are not hidden with the operational section body. */
 #root .app-shell .main-area > .content-area .irpa-workspace-pane-collapsed > .irpa-workspace-pane-keep-visible {
-  display: revert !important;
   height: auto !important;
   max-height: none !important;
   min-height: auto !important;
-  margin-block: revert !important;
-  padding-block: revert !important;
-  border-width: revert !important;
+  margin-block: 0 !important;
+  padding: 12px !important;
+  border-width: 1px !important;
   overflow: visible !important;
   opacity: 1 !important;
   visibility: visible !important;
