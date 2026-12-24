@@ -80,21 +80,41 @@ test("D49-F09 initiator review pop-up remains required before submission", () =>
   assert.match(documentUi, /InitiatorFormReview/);
 });
 
-test("D49-F10 successful authorisation leads to signed document completion and issuance", () => {
-  assert.match(staffRouter, /signature/);
-  assert.match(staffRouter, /COMPLETED/);
-  assert.match(staffRouter, /ISSUED/);
+const staffSigning = await read("drive-gateway/src/staffFormSigning.mjs");
+const signatureLifecycle = await read("drive-gateway/src/signing.mjs");
+const canonicalSignature = await read("drive-gateway/src/canonicalSignatureVerification.mjs");
+const signatureDistribution = await read("drive-gateway/src/signatureDistribution.mjs");
+const documentLifecycle = await read("drive-gateway/src/documentLifecycle.mjs");
+const documentTypes = await read("src/documents/irpaDocumentTypes.mjs");
+const gatewayIndex = await read("drive-gateway/src/index.js");
+
+test("D49-F10 successful authorisation leads to applicant-first sequential signatures, canonical verification and issuance", () => {
+  assert.match(staffRouter, /createStaffFormSignatureEnvelope/);
+  assert.match(staffRouter, /signatureExternalReference/);
+  assert.match(staffRouter, /AUTHORISATION_SIGNED/);
+  assert.match(staffRouter, /verifyCanonicalSignatureEnvelope/);
+  assert.match(staffRouter, /issueStaffApplicationDocument/);
+  assert.match(staffSigning, /signingMode:"Sequential"/);
+  assert.match(signatureLifecycle, /onStaffFormEnvelopeCompleted/);
+  assert.match(canonicalSignature, /verifyCryptographicEvidence/);
+  assert.match(canonicalSignature, /signerIdentityType==="email-link"/);
+  assert.match(documentLifecycle, /issueSignedStaffApplicationDocument/);
+  assert.match(documentTypes, /STAFF_APPLICATION/);
 });
 
-test("D49-F11 completed issued form is filed in the requester's My Documents", () => {
-  assert.match(staffRouter, /myDocuments/);
-  assert.match(staffRouter, /requesterUid/);
-  assert.match(staffRouter, /filed/);
+test("D49-F11 completed signed staff application is copied into requester My Documents and the issued register", () => {
+  assert.match(staffRouter, /STAFF_MY_DOCUMENTS_COPY_REQUIRED/);
+  assert.match(staffRouter, /myDocumentsEntryId/);
+  assert.match(signatureDistribution, /archive:"my-documents"/);
+  assert.match(documentLifecycle, /myDocumentsEntryId/);
+  assert.match(documentTypes, /STAFF_APPLICATION/);
 });
 
-test("D49-F12 requester receives a completion notification after issuance", () => {
-  assert.match(staffRouter, /notification/);
-  assert.match(staffRouter, /requesterUid/);
+test("D49-F12 requester is notified only after the signed document is issued and filed", () => {
+  assert.match(staffRouter, /completionNotificationStatus/);
+  assert.match(staffRouter, /sendStaffApplicationIssuedNotification/);
+  assert.match(gatewayIndex, /sendStaffApplicationIssuedNotification/);
+  assert.match(gatewayIndex, /filed in your My Documents/);
 });
 
 test("D49-F13 undelivered external-signature requests expose audited requester cancellation", () => {

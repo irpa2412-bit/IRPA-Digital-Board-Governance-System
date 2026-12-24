@@ -148,8 +148,12 @@ test("ED-originated request routes first to the highest-ranked independent direc
  assert.equal(result.response.status,200);
  result=await call(h,"ed-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:250000,currency:"TZS",period:"December 2026",justification:"Urgent request",urgencyJustification:"Emergency",recoveryMonths:5,monthlyRecovery:50000}});
  assert.equal(result.response.status,201);
- assert.equal(result.data.request.assignedUid,"director-senior");
+ assert.equal(result.data.request.status,"AWAITING_APPLICANT_SIGNATURE");
+ assert.equal(result.data.request.assignedUid,null);
  assert.equal(result.data.request.routeSnapshot.edOriginIndependentApproval,true);
+ assert.equal(result.data.request.signatureSigners[0].kind,"APPLICANT");
+ assert.equal(result.data.request.signatureSigners[1].uid,"director-senior");
+ assert.equal(result.data.request.signatureSigners[2].uid,"director-junior");
 });
 
 
@@ -289,6 +293,27 @@ test("returned external-signature request retains its declaration and validates 
 });
 
 
+test("returned internal staff application receives a new applicant-first signature attempt",async()=>{
+ const h=harness(),formType="SALARY_ADVANCE_REQUEST";
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
+ assert.equal(result.response.status,200);
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"Initial request",recoveryMonths:5,monthlyRecovery:20000}});
+ assert.equal(result.response.status,201);
+ const id=result.data.request.id,firstEnvelope=result.data.request.signatureEnvelopeId;
+ const applicantSigned={id:"S1",order:1,status:"Signed",email:"requester@irpa.test",profileUid:"requester-1",identityType:"email-link",emailHash:"1".repeat(64),signedAt:"2026-12-24T10:00:00.000Z"};
+ const approverPending={id:"S2",order:2,status:"Pending",email:"dio@irpa.test",identityType:"email-link",emailHash:"2".repeat(64)};
+ await h.route.onStaffFormSignerProgress({env,envelope:{id:firstEnvelope,externalReference:result.data.request.signatureExternalReference,signers:[applicantSigned,approverPending]}});
+ result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"RETURN",reason:"TRIAL correction required"});
+ assert.equal(result.response.status,200);
+ assert.equal(result.data.request.status,"RETURNED_TO_REQUESTER");
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/resubmit","POST",{payload:{...result.data.request.payload,period:"January 2027",justification:"Corrected application"}});
+ assert.equal(result.response.status,200,JSON.stringify(result.data));
+ assert.equal(result.data.request.status,"AWAITING_APPLICANT_SIGNATURE");
+ assert.equal(result.data.request.signatureAttempt,2);
+ assert.notEqual(result.data.request.signatureEnvelopeId,firstEnvelope);
+ assert.match(result.data.request.signatureExternalReference,/-A2$/);
+ assert.equal(result.data.request.signatureSigners[0].kind,"APPLICANT");
+});
 test("same active employee may hold multiple route stages but no more than three assigned fields",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
  const base={stageName:"Review",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]};
