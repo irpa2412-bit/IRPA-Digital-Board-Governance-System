@@ -17,6 +17,8 @@ test("D67-F01 declaration scope excludes employee forms and covers organisationa
   assert.doesNotMatch(staffUi, /VITE_STAFF_FORM_SIGNATURE_DECLARATION_ENABLED/);
   assert.match(staffUi, /Prerequisite declaration/);
   assert.match(staffUi, /External signer name/);
+  assert.match(staffRouter, /validateSignaturePrerequisiteDeclaration\(body\.signatureDeclaration\)/);
+  assert.match(staffRouter, /AWAITING_EXTERNAL_DELIVERY/);
   assert.match(documentUi, /signatureDeclarationTypes/);
   assert.match(documentUi, /CONTRACT.*MOU.*AGREEMENT.*DECLARATION/);
 });
