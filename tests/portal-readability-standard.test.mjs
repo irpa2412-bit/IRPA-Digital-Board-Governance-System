@@ -203,7 +203,7 @@ test("Department and Archive Registry ribbons override broad muted-span and butt
     /\.page\.department-archive-registry \.irpa-workspace-pane-collapsed \.irpa-workspace-pane-collapse-title[\s\S]*?color: #ffffff !important;[\s\S]*?font-size: 16px !important;/s
   );
   assert.match(css,
-    /\.page\.department-archive-registry button\.irpa-workspace-pane-collapse-toggle[\s\S]*?font-size: 15px !important;[\s\S]*?min-height: 48px;/s
+    /\.page\.department-archive-registry button\.irpa-workspace-pane-collapse-toggle[\s\S]*?min-height: 48px;[\s\S]*?font-size: 15px !important;/s
   );
   assert.match(css, /\.page\.department-archive-registry \.panel-header \.eyebrow[\s\S]*?font-size: 12px !important;/s);
   assert.ok(contrast("#ffffff", "#123d2c") >= 4.5, "white ribbon heading on deep green must meet WCAG AA");
