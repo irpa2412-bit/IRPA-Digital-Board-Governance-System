@@ -9,7 +9,7 @@ function fixture(overrides={}){
  const adapters={
   request,
   envelopeId:"TRIAL-ENV-001",
-  verifyCanonicalSignatureEnvelope:async()=>({ok:true,finalHash:hash,envelope:{id:"TRIAL-ENV-001",status:"Completed",signers:[{id:"S1",status:"Signed"}]}}),
+  verifyCanonicalSignatureEnvelope:async()=>({ok:true,finalHash:hash,envelope:{id:"TRIAL-ENV-001",status:"Completed",signers:[{id:"S1",status:"Signed",signedAt:"2026-12-24T00:00:00.000Z"}],completion:{primaryStorageId:"TRIAL-SIGNED-PDF",finalHash:hash,cryptographicEvidenceIds:["TRIAL-EVIDENCE-1"]}}}),
   resolveRequesterMyDocumentsDestination:async()=>({ownerProfileId:"TRIAL-PROFILE",profileFolderId:"TRIAL-MY-DOCUMENTS"}),
   issueStaffApplicationDocument:async(_request,options)=>{events.push("ISSUED");assert.equal(options.finalHash,hash);return{issued:true,documentId:"TRIAL-DOC-001",reference:"IRPA-TRIAL-001",sha256:hash};},
   fileIssuedStaffFormInMyDocuments:async(_document,options)=>{events.push("FILED");assert.equal(options.destination.profileFolderId,"TRIAL-MY-DOCUMENTS");return{filed:true,fileId:"TRIAL-DRIVE-FILE",ownerProfileId:"TRIAL-PROFILE",profileFolderId:"TRIAL-MY-DOCUMENTS",sha256:hash};},
@@ -57,6 +57,26 @@ test("D49-F12 does not mark a request complete until requester notification is c
  f.adapters.notifyStaffFormRequester=async()=>({sent:false});
  await assert.rejects(()=>completeStaffFormAfterVerifiedSignature(f.adapters),e=>e.code==="STAFF_REQUESTER_NOTICE_UNVERIFIED");
  assert.notEqual(f.saved.at(-1).status,"COMPLETED");
+});
+
+test("D49-F10 rejects a completed envelope without every required signer",async()=>{
+ const f=fixture();
+ f.adapters.verifyCanonicalSignatureEnvelope=async()=>({ok:true,finalHash:hash,envelope:{id:"TRIAL-ENV-001",status:"Completed",signers:[{id:"S1",status:"Signed",signedAt:"2026-12-24T00:00:00.000Z"},{id:"S2",status:"Pending"}],completion:{primaryStorageId:"TRIAL-PDF",finalHash:hash,cryptographicEvidenceIds:["E1","E2"]}}});
+ await assert.rejects(()=>completeStaffFormAfterVerifiedSignature(f.adapters),e=>e.code==="STAFF_SIGNATURE_NOT_VERIFIED");
+ assert.equal(f.events.includes("ISSUED"),false);
+});
+
+test("D49-F10 rejects incomplete or duplicate cryptographic evidence coverage",async()=>{
+ const f=fixture();
+ f.adapters.verifyCanonicalSignatureEnvelope=async()=>({ok:true,finalHash:hash,envelope:{id:"TRIAL-ENV-001",status:"Completed",signers:[{id:"S1",status:"Signed",signedAt:"2026-12-24T00:00:00.000Z"},{id:"S2",status:"Signed",signedAt:"2026-12-24T00:01:00.000Z"}],completion:{primaryStorageId:"TRIAL-PDF",finalHash:hash,cryptographicEvidenceIds:["E1","E1"]}}});
+ await assert.rejects(()=>completeStaffFormAfterVerifiedSignature(f.adapters),e=>e.code==="STAFF_SIGNATURE_NOT_VERIFIED");
+ assert.equal(f.events.includes("ISSUED"),false);
+});
+
+test("D49-F10 re-verifies a previously persisted signature hash before resuming issuance",async()=>{
+ const f=fixture({signatureVerification:{envelopeId:"TRIAL-ENV-001",finalHash:"b".repeat(64)}});
+ await assert.rejects(()=>completeStaffFormAfterVerifiedSignature(f.adapters),e=>e.code==="STAFF_SIGNATURE_VERIFICATION_CHANGED");
+ assert.equal(f.events.includes("ISSUED"),false);
 });
 
 test("D49-F10–F12 rejects mismatched envelope IDs and never issues from an unverified envelope",async()=>{
