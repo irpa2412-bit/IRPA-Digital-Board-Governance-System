@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 
-const workflow=readFileSync(new URL("../.github/workflows/issued-drive-storage-readonly-diagnostics.yml",import.meta.url),"utf8");
-const script=readFileSync(new URL("../scripts/diagnose-issued-drive-storage-readonly.cjs",import.meta.url),"utf8");
+const workflow=readFileSync(new URL("../../.github/workflows/issued-drive-storage-readonly-diagnostics.yml",import.meta.url),"utf8");
+const script=readFileSync(new URL("../../scripts/diagnose-issued-drive-storage-readonly.cjs",import.meta.url),"utf8");
 
 test("issued Drive diagnostics are manual-only and do not auto-run on merge or deployment",()=>{
  assert.match(workflow,/^  workflow_dispatch:\s*$/m);
