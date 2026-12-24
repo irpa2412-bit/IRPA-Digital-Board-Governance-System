@@ -104,7 +104,10 @@ test("ED-originated request routes first to the highest-ranked independent direc
 
 test("all 14 distinct registered staff form workflows require the Gateway declaration",async()=>{
  const h=harness();
+ const staffTemplates=buildExecutableFormCatalog().filter(form=>form.group==="STAFF");
+ assert.equal(staffTemplates.length,15,"The visible staff catalogue contains 15 templates including the Special Leave alias");
  assert.equal(STAFF_WORKFLOW_TYPES.length,14,"Special Leave is an alias of LEAVE_APPLICATION, not a fifteenth workflow type");
+ assert.ok(staffTemplates.some(form=>form.formKey==="SPECIAL_LEAVE_FORM"&&form.workflowType==="LEAVE_APPLICATION"),"Special Leave must retain the existing Staff Leave workflow alias");
  for(const formType of STAFF_WORKFLOW_TYPES){
   const config=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"TRIAL independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:FINANCIAL_TYPES.has(formType)?"finance-1":""});
   assert.equal(config.response.status,200,formType+" route configuration: "+JSON.stringify(config.data));
