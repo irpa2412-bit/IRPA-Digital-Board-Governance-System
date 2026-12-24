@@ -291,6 +291,10 @@ export function createStaffFormWorkflowRouter(deps){
      const from=date(stage.effectiveFrom),to=stage.effectiveTo?endDate(stage.effectiveTo):null,nowDate=new Date();if(!from||from>nowDate||(to&&to<nowDate))fail(403,"APPROVAL_STAGE_OUTSIDE_EFFECTIVE_DATES","This approval stage is outside its configured effective period.");
      const decision=clean(body.decision).toUpperCase(),reason=clean(body.reason);
      if(!["APPROVE","RETURN","REJECT"].includes(decision)||(["RETURN","REJECT"].includes(decision)&&!reason))fail(422,"INVALID_DECISION","Choose Approve, Return or Reject; a reason is required for Return and Reject.");
+     if(decision==="APPROVE"){
+      const missing=(stage.fieldNames||[]).filter(name=>!clean(record.payload?.[name]));
+      if(missing.length)fail(409,"STAGE_FIELDS_REQUIRED","Complete all fields assigned to this stage before approval: "+missing.join(", "));
+     }
      const now=new Date().toISOString(),audit=[...(record.audit||[]),{event:decision,actorUid:who.uid,authorityRole:who.session.authorityRole,stage:record.currentStage,stageName:stage.stageName||("Approval stage "+record.currentStage),authorisedFields:decision==="APPROVE"?(stage.fieldNames||[]):[],reason,at:now}];
      let next={...record,audit,updatedAt:now};
      if(decision==="REJECT")next={...next,status:"REJECTED",applicationStatus:"REJECTED",assignedUid:null,financeStatus:"NOT_READY"};
