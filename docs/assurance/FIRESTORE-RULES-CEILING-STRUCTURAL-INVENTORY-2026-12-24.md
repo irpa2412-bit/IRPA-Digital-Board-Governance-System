@@ -52,6 +52,24 @@ Every candidate deletion or condensation must be recorded with:
 8. **Byte accounting:** source bytes removed/added, compiled bytes before/after from the same compiler/version/configuration, absolute and percentage reduction.
 9. **Release gate:** compiled result must be below the hard ceiling with an agreed safety margin; required checks must pass. A source diff or character count alone is not proof.
 
+## Additional production dead-helper candidates
+
+A static reference scan of the three rules sources was run against the current `main` revision. The scan counts direct function-call references in each file; each candidate was then checked against the staging and legacy rules files and repository search results. This is a candidate inventory, not permission to bypass the protected-rules repair window or owner approval gate.
+
+| Production helper | Definition bytes | Production callers | Staging callers | Legacy V2 callers | Finding |
+|---|---:|---:|---:|---:|---|
+| `role(r)` | 120 | 0 | 0 | 1 | Candidate to remove from production/staging only; retain legacy V2 implementation. |
+| `financeOversight()` | 140 | 0 | 0 | 1 | Candidate to remove from production/staging only; retain legacy V2 implementation. |
+| `workflowUpdateAllowed()` | 119 | 0 | 0 | 1 | Candidate to remove from production/staging only; retain legacy V2 implementation. |
+| `financeJournalApprovalOfficer()` | 55 | 0 | Not defined | Not defined | False-returning production stub with no production caller; candidate for removal. |
+| `financeJournalApprovalTransition()` | 58 | 0 | Not defined | Not defined | False-returning production stub with no production caller; candidate for removal. |
+| `authorizationApproverRole(uid)` | 728 | 0 | 0 | 3 | Candidate to remove from production only; retain staging/legacy definitions until their separate compatibility lifecycle is reviewed. |
+| `meetingVotingController(...)` | 1,074 | 0 | Not defined | Not defined | **Retain for now:** repository policy script `scripts/check-meeting-media-governance.mjs` explicitly asserts that this rules symbol remains present. Removing it would require a separately authorized coordinated test/policy change. |
+
+**Potential production source reduction from the first six candidates: 1,220 bytes.** This is the sum of the exact ASCII helper-definition lengths in the inspected production source. It is not a compiled-rules byte estimate. If the six candidates are removed, the production rules source would fall from 191,369 to approximately 190,149 bytes before accounting for any replacement code or formatting. The already implemented Finance read-expression consolidation independently saves 15 source bytes, so the implementation branch is currently at 191,354 bytes.
+
+No helper in this table has been removed in the implementation PR. The protected-file policy check currently reports the shared-file GIS Mapping repair window expired after 72 hours and requires an owner-approved renewal. The owner renewal/guard/registry files are outside this scope and are not modified here. Therefore these additional rule deletions remain documented candidates pending the required owner repair-window authorization.
+
 ## Implementation boundaries
 
 - Keep the `risks` collection and its production rule until every consumer is migrated and tested. The portal can be consolidated without deleting the register's data or authorization boundary. Preserve all existing risk-sharing outlets: risk register records and lifecycle, reports, decisions, action/treatment pathways, supporting documents, audit history, and external-auditor evidence/reporting. The DIO-owned design adds aggregate likelihood × impact analysis and carries record references into the existing outlets; it does not replace or narrow them.
