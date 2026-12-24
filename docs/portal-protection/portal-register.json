@@ -217,6 +217,25 @@
         "tests/gis-plot-extractor-files.test.mjs",
         "tests/gis-workspace-integration.test.mjs"
       ]
+    },
+    "Department and Archive Registry": {
+      "type": "independent administrative register within the shared IRPA-DBGS application",
+      "paths": [
+        "src/components/DepartmentArchiveRegistry.jsx",
+        "src/components/DepartmentArchiveRegistry.css"
+      ],
+      "exclusivePaths": [
+        "src/components/DepartmentArchiveRegistry.jsx",
+        "src/components/DepartmentArchiveRegistry.css"
+      ],
+      "tests": [
+        "tests/department-archive-registry-readability.test.mjs"
+      ],
+      "registeredAt": "2026-12-24T21:31:36.987Z",
+      "guardMode": "warning",
+      "lockTests": [
+        "tests/department-archive-registry-readability.test.mjs"
+      ]
     }
   },
   "shared": [
