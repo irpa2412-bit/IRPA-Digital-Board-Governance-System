@@ -42,15 +42,29 @@ export async function completeStaffFormAfterVerifiedSignature({
     await appendAudit({requestId:current.id,event,at,...details});
   };
 
+  const verified=await verifyCanonicalSignatureEnvelope(envelopeId);
+  const verifiedSigners=Array.isArray(verified?.envelope?.signers)?verified.envelope.signers:[];
+  const evidenceIds=Array.isArray(verified?.envelope?.completion?.cryptographicEvidenceIds)
+    ?verified.envelope.completion.cryptographicEvidenceIds:[];
+  const signerIds=verifiedSigners.map(s=>String(s?.id||"")).filter(Boolean);
+  const quorumVerified=verifiedSigners.length>0&&
+    verifiedSigners.every(s=>s?.status==="Signed"&&s?.signedAt&&s?.id)&&
+    signerIds.length===verifiedSigners.length&&new Set(signerIds).size===signerIds.length;
+  const evidenceVerified=evidenceIds.length===verifiedSigners.length&&
+    new Set(evidenceIds).size===evidenceIds.length&&evidenceIds.every(id=>clean(id));
+  if(!verified?.ok||verified.envelope?.id!==envelopeId||verified.envelope?.status!=="Completed"||
+     !verified.envelope?.completion?.primaryStorageId||!HASH.test(String(verified.finalHash||""))||
+     !quorumVerified||!evidenceVerified||
+     String(verified.envelope.completion.finalHash||"").toLowerCase()!==String(verified.finalHash||"").toLowerCase())
+    fail("STAFF_SIGNATURE_NOT_VERIFIED","The canonical Signature Gateway envelope, every required signer, cryptographic evidence, completed PDF reference and matching final PDF SHA-256 must verify before issuance.");
+  const verifiedHash=String(verified.finalHash).toLowerCase();
+  if(current.signatureVerification&&String(current.signatureVerification.finalHash||"").toLowerCase()!==verifiedHash)
+    fail("STAFF_SIGNATURE_VERIFICATION_CHANGED","The canonical completed envelope hash differs from the previously recorded verification; issuance is stopped.");
   if(!current.signatureVerification){
-    const verified=await verifyCanonicalSignatureEnvelope(envelopeId);
-    if(!verified?.ok||verified.envelope?.id!==envelopeId||verified.envelope?.status!=="Completed"||!HASH.test(String(verified.finalHash||"")))
-      fail("STAFF_SIGNATURE_NOT_VERIFIED","The canonical Signature Gateway envelope, signer quorum, cryptographic evidence and final PDF hash must all verify before issuance.");
     await save("STAFF_SIGNATURE_VERIFIED",{
-      signatureVerification:{envelopeId,finalHash:String(verified.finalHash).toLowerCase(),verifiedAt:now(),
-        signerIds:(verified.envelope.signers||[]).map(s=>String(s.id||"")).filter(Boolean)},
+      signatureVerification:{envelopeId,finalHash:verifiedHash,verifiedAt:now(),signerIds},
       signatureStatus:"VERIFIED"
-    },{envelopeId,finalHash:String(verified.finalHash).toLowerCase()});
+    },{envelopeId,finalHash:verifiedHash,evidenceCount:evidenceIds.length});
   }
 
   if(!current.issuedDocument){
