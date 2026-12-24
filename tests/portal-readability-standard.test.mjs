@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const css = fs.readFileSync(new URL("../src/styles/portal-readability-standard.css", import.meta.url), "utf8");
+const departmentArchiveCss = fs.readFileSync(new URL("../src/components/DepartmentArchiveRegistry.css", import.meta.url), "utf8");
 const tokens = fs.readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
 const bootstrap = fs.readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
 const entry = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
@@ -198,14 +199,16 @@ test("operational stat, identity, workflow-stage and record-detail cards are not
   }
 });
 
-test("Department and Archive Registry ribbons override broad muted-span and button styling", () => {
-  assert.match(css,
+test("Department and Archive Registry ribbons use portal-local readable styling", () => {
+  assert.match(departmentArchiveCss,
     /\.page\.department-archive-registry \.irpa-workspace-pane-collapsed \.irpa-workspace-pane-collapse-title[\s\S]*?color: #ffffff !important;[\s\S]*?font-size: 16px !important;/s
   );
-  assert.match(css,
+  assert.match(departmentArchiveCss,
     /\.page\.department-archive-registry button\.irpa-workspace-pane-collapse-toggle[\s\S]*?min-height: 48px;[\s\S]*?font-size: 15px !important;/s
   );
-  assert.match(css, /\.page\.department-archive-registry \.panel-header \.eyebrow[\s\S]*?font-size: 12px !important;/s);
+  assert.match(departmentArchiveCss, /\.page\.department-archive-registry \.panel-header \.eyebrow[\s\S]*?font-size: 12px !important;/s);
+  assert.match(component, /DepartmentArchiveRegistry\.css/);
+  assert.ok(!css.includes("Department and Archive Registry: keep generated pane ribbons"), "shared protected stylesheet must remain untouched");
   assert.ok(contrast("#ffffff", "#123d2c") >= 4.5, "white ribbon heading on deep green must meet WCAG AA");
   assert.ok(contrast("#123d2c", "#ffffff") >= 4.5, "deep-green EXPAND label on white must meet WCAG AA");
 });
