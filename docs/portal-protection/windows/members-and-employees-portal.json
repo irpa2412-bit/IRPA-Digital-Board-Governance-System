@@ -10,7 +10,7 @@
   "lastActivityAt": "2026-12-21T18:51:40.734Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-authorised 2026-12-24 Members and Employees Portal repair: enforce the mandatory Internal completion / Requires external signature declaration for every registered staff form at the shared Gateway; verify external-signature pending, return and cancellation lifecycle handling using TRIAL data. Preserve approval routes, authority checks, self-approval prevention and audit. External-delivery flags remain OFF. No Firestore rules or production rules deployment.",
   "scope": [
     "src/pages/Members.jsx",
     "src/pages/Employees.jsx",
@@ -35,7 +35,11 @@
     "src/components/DocumentRetrievalAccessPoint.jsx",
     "src/components/FinanceAccountingEngine.jsx",
     "src/components/FinanceDonorControlCockpit.jsx",
-    "src/components/DonorFunderRelations.jsx"
+    "src/components/DonorFunderRelations.jsx",
+    "drive-gateway/src/staffFormWorkflowRouter.mjs",
+    "drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
+    "drive-gateway/tests/staff-form-workflow-router.test.mjs",
+    "tests/system-forms-d49-contract.test.mjs"
   ],
   "activityLog": [
     {
@@ -133,6 +137,11 @@
       "reason": "I am authorizing the extension of 72 more hours for PR #1494",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-24T05:43:55Z",
+      "action": "owner-authorized-scope-amendment",
+      "description": "Owner instruction in ChatGPT: record the already-authorised 72-hour Members and Employees Portal repair window for mandatory staff-form completion/external-signature declaration enforcement. Added the Gateway router and its focused TRIAL/contract tests to the exact repair scope. No Firestore rules, rules deployment, or external-delivery flag changes."
     }
   ],
   "emergencyExpiresAt": null,
