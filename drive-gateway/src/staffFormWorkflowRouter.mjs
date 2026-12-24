@@ -94,7 +94,7 @@ export function createStaffFormWorkflowRouter(deps){
     const formType=clean(url.searchParams.get("formType")).toUpperCase();
     if(!FORM_TYPES.has(formType))fail(400,"INVALID_FORM_TYPE","Select a supported staff form.");
     const config=await get(env,who.token,"staffFormWorkflowConfigs",formType);
-    return json({ok:true,formType,config:config||null,fieldOptions:fieldsForForm(formType),employees:admin?(await staff(env,who.token)).map(p=>({uid:p.uid,name:p.fullName||p.name||p.uid,email:clean(p.email||p.emailAddress||p.workEmail||p.officialEmail).toLowerCase(),appointment:currentTitle(p),office:currentOffice(p)})):[]},200,headers);
+    return json({ok:true,formType,config:config||null,fieldOptions:fieldsForForm(formType),employees:admin?(await staff(env,who.token)).map(p=>({uid:p.uid,name:p.fullName||p.name||p.uid,appointment:currentTitle(p),office:currentOffice(p)})):[]},200,headers);
    }
    if(pathname==="/api/staff-form-workflow/config"&&request.method==="PUT"){
     if(!admin)fail(403,"ED_AUTHORITY_REQUIRED","Only the current Executive Director authority can configure these routes.");
@@ -108,7 +108,7 @@ export function createStaffFormWorkflowRouter(deps){
      if(!Array.isArray(stage.formTypes)||!stage.formTypes.includes(formType))fail(422,"INVALID_STAGE_SCOPE","Every stage must explicitly include this staff form.");
      const fieldNames=[...new Set((Array.isArray(stage.fieldNames)?stage.fieldNames:[]).map(clean).filter(Boolean))];
      for(const fieldName of fieldNames){const field=fieldsForForm(formType).find(item=>item.name===fieldName);if(!field)fail(422,"UNKNOWN_AUTHORISATION_FIELD","Unknown field "+fieldName+".");if(String(field.fieldOwner||"APPLICANT").toUpperCase()==="FINANCE")fail(422,"FINANCE_FIELD_STAGE_FORBIDDEN","Finance-owned fields remain in the separate Finance processing step.");if(fieldOwners.has(fieldName))fail(422,"DUPLICATE_FIELD_OWNER","Each authorisation field may be assigned to only one route stage.");fieldOwners.set(fieldName,uid);const total=(fieldAssignments.get(uid)||0)+1;if(total>MAX_FIELDS_PER_OFFICER)fail(422,"OFFICER_FIELD_LIMIT_EXCEEDED","An individual may be assigned no more than three fields across all stages.");fieldAssignments.set(uid,total);}
-     normalized.push({sequence:i+1,stageName:clean(stage.stageName)||("Approval stage "+(i+1)),assigneeUid:uid,authorisingOfficerUid:uid,authorisingOffice:currentOffice(person),assigneeName:String(person.fullName||person.name||uid),assigneeEmail:clean(person.email||person.emailAddress||person.workEmail||person.officialEmail).toLowerCase(),appointmentTitle:currentTitle(person),decisionType:clean(stage.decisionType)||"AUTHORISE",mandatory:stage.mandatory!==false,fieldNames,effectiveFrom:clean(stage.effectiveFrom),effectiveTo:clean(stage.effectiveTo)||null,formTypes:[formType]});
+     normalized.push({sequence:i+1,stageName:clean(stage.stageName)||("Approval stage "+(i+1)),assigneeUid:uid,authorisingOfficerUid:uid,authorisingOffice:currentOffice(person),assigneeName:String(person.fullName||person.name||uid),appointmentTitle:currentTitle(person),decisionType:clean(stage.decisionType)||"AUTHORISE",mandatory:stage.mandatory!==false,fieldNames,effectiveFrom:clean(stage.effectiveFrom),effectiveTo:clean(stage.effectiveTo)||null,formTypes:[formType]});
     }
     if(!normalized.some(stage=>stage.mandatory))fail(422,"MANDATORY_STAGE_REQUIRED","At least one mandatory approval stage is required for each staff form.");
     const finalStageIndex=normalized.map(stage=>stage.mandatory!==false).lastIndexOf(true);
@@ -131,28 +131,14 @@ export function createStaffFormWorkflowRouter(deps){
     let routeStages=[...config.stages];
     if(norm(currentTitle(who.profile))==="executivedirector"){
      const independent=await mostSeniorDirector(env,who.token,who.uid);if(!independent)fail(409,"INDEPENDENT_ED_APPROVER_UNAVAILABLE","An ED-originated request requires an active independent director; no eligible director is available.");
-     routeStages=[{sequence:1,stageName:"Independent authorisation for ED-originated request",assigneeUid:String(independent.uid),assigneeName:String(independent.fullName||independent.name||independent.uid),assigneeEmail:clean(independent.email||independent.emailAddress||independent.workEmail||independent.officialEmail).toLowerCase(),appointmentTitle:currentTitle(independent),decisionType:"AUTHORISE",mandatory:true,effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:null,formTypes:[formType]},...routeStages.filter(s=>String(s.assigneeUid)!==String(independent.uid))].map((s,i)=>({...s,sequence:i+1}));
+     routeStages=[{sequence:1,stageName:"Independent authorisation for ED-originated request",assigneeUid:String(independent.uid),assigneeName:String(independent.fullName||independent.name||independent.uid),appointmentTitle:currentTitle(independent),decisionType:"AUTHORISE",mandatory:true,effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:null,formTypes:[formType]},...routeStages.filter(s=>String(s.assigneeUid)!==String(independent.uid))].map((s,i)=>({...s,sequence:i+1}));
     }
     if(routeStages.some(s=>String(s.assigneeUid)===who.uid)||(FINANCIAL_FORM_TYPES.has(formType)&&String(config.financeAssigneeUid)===who.uid))fail(403,"SELF_APPROVAL_FORBIDDEN","A requester cannot be assigned to any approval or Finance stage in their own request.");
-    const id=crypto.randomUUID(),now=new Date().toISOString(),firstStageIndex=nextRequiredStage(routeStages),stage=routeStages[firstStageIndex],requesterEmail=clean(who.claims.email||who.profile.email||who.profile.emailAddress||who.profile.workEmail||who.profile.officialEmail).toLowerCase();
+    const id=crypto.randomUUID(),now=new Date().toISOString(),firstStageIndex=nextRequiredStage(routeStages),stage=routeStages[firstStageIndex];
      const payload=validateFormPayload(formType,body.payload);
-    const internalSigning=!isExternalSignatureDeclaration(signatureDeclaration.type);if(internalSigning&&!requesterEmail)fail(422,"REQUESTER_EMAIL_REQUIRED","A verified requester email is required before the applicant can sign.");const mandatoryStages=routeStages.filter(item=>item.mandatory!==false);if(internalSigning&&mandatoryStages.some(item=>!item.assigneeEmail))fail(409,"APPROVER_EMAIL_REQUIRED","Every mandatory authorising officer must have a registered email address before sequential signing can begin.");const attempt=1;const externalReference="STAFFFORM-"+id+"-A"+attempt;const signatureSigners=internalSigning?[{kind:"APPLICANT",uid:who.uid,email:requesterEmail,name:String(who.profile.fullName||who.profile.name||who.uid),role:"Applicant"},...mandatoryStages.map(item=>({kind:"APPROVAL",uid:item.assigneeUid,email:item.assigneeEmail,name:item.assigneeName,role:item.appointmentTitle,stageSequence:item.sequence,authorisingOffice:item.authorisingOffice,authorisedFields:item.fieldNames||[]}))]:[];const record={id,formType,requesterUid:who.uid,requesterEmail,requesterName:String(who.profile.fullName||who.profile.name||who.uid),employeeNumber:clean(who.profile.employeeNumber||who.profile.employeeNo),requesterAppointment:currentTitle(who.profile),signatureDeclaration,externalSignatureDeliveryStatus:isExternalSignatureDeclaration(signatureDeclaration.type)?"AWAITING_EXTERNAL_DELIVERY":"NOT_REQUIRED",payload,status:internalSigning?"AWAITING_APPLICANT_SIGNATURE":"PENDING_APPROVAL",applicationStatus:internalSigning?"AWAITING_APPLICANT_SIGNATURE":"SUBMITTED",currentStage:internalSigning?0:firstStageIndex+1,assignedUid:internalSigning?null:stage.assigneeUid,routeSnapshot:{version:config.version,stages:routeStages,edOriginIndependentApproval:norm(currentTitle(who.profile))==="executivedirector",financeAssigneeUid:config.financeAssigneeUid,financeAssigneeName:config.financeAssigneeName},authorisingOffice:config.authorisingOffice||routeStages.filter(s=>s.mandatory!==false).at(-1)?.authorisingOffice||"",authorisingOfficerUid:config.authorisingOfficerUid||routeStages.filter(s=>s.mandatory!==false).at(-1)?.authorisingOfficerUid||"",authorisingOfficerName:config.authorisingOfficerName||routeStages.filter(s=>s.mandatory!==false).at(-1)?.assigneeName||"",signatureAttempt:attempt,signatureExternalReference:internalSigning?externalReference:null,signatureSigners,signatureStatus:internalSigning?"CREATING":"NOT_STARTED",createdAt:now,updatedAt:now,audit:[{event:"SUBMITTED",actorUid:who.uid,authorityRole:who.session.authorityRole,at:now,stage:0}],financeStatus:"NOT_READY"};
+    const record={id,formType,requesterUid:who.uid,requesterName:String(who.profile.fullName||who.profile.name||who.uid),requesterAppointment:currentTitle(who.profile),signatureDeclaration,externalSignatureDeliveryStatus:isExternalSignatureDeclaration(signatureDeclaration.type)?"AWAITING_EXTERNAL_DELIVERY":"NOT_REQUIRED",payload,status:"PENDING_APPROVAL",applicationStatus:"SUBMITTED",currentStage:firstStageIndex+1,assignedUid:stage.assigneeUid,routeSnapshot:{version:config.version,stages:routeStages,edOriginIndependentApproval:norm(currentTitle(who.profile))==="executivedirector",financeAssigneeUid:config.financeAssigneeUid,financeAssigneeName:config.financeAssigneeName},authorisingOffice:config.authorisingOffice||routeStages.filter(s=>s.mandatory!==false).at(-1)?.authorisingOffice||"",authorisingOfficerUid:config.authorisingOfficerUid||routeStages.filter(s=>s.mandatory!==false).at(-1)?.authorisingOfficerUid||"",authorisingOfficerName:config.authorisingOfficerName||routeStages.filter(s=>s.mandatory!==false).at(-1)?.assigneeName||"",createdAt:now,updatedAt:now,audit:[{event:"SUBMITTED",actorUid:who.uid,authorityRole:who.session.authorityRole,at:now,stage:0}],financeStatus:"NOT_READY"};
     await put(env,who.token,"staffFormWorkflowRequests",id,record,true);
     await auditEvent(env,who.token,id,record.audit[0]);
-    if(internalSigning){
-     try{
-      if(typeof deps.createStaffFormSignatureEnvelope!=="function")fail(503,"STAFF_SIGNATURE_GATEWAY_UNAVAILABLE","The Gateway signing service is not connected.");
-      const started=await deps.createStaffFormSignatureEnvelope({env,requester:{uid:who.uid,email:requesterEmail,name:record.requesterName},record,signers:signatureSigners,attempt});
-      const active=await get(env,who.token,"staffFormWorkflowRequests",id);
-      const updated={...active,signatureEnvelopeId:started.envelopeId,signatureSourceDocumentId:started.sourceDocumentId,signatureSigners:started.signatureSigners||signatureSigners,signatureStatus:"AWAITING_APPLICANT_SIGNATURE",signatureInvitationStatus:started.invitationStatus||"Pending",updatedAt:new Date().toISOString()};
-      await put(env,who.token,"staffFormWorkflowRequests",id,updated);
-      return json({ok:true,request:updated},201,headers);
-     }catch(error){
-      const active=await get(env,who.token,"staffFormWorkflowRequests",id);
-      if(active){const failed={...active,status:"SIGNATURE_SETUP_FAILED",applicationStatus:"SUBMITTED",signatureStatus:"FAILED",signatureSetupError:String(error?.message||error).slice(0,240),updatedAt:new Date().toISOString()};await put(env,who.token,"staffFormWorkflowRequests",id,failed);}
-      throw error;
-     }
-    }
     return json({ok:true,request:record},201,headers);
    }
    if(pathname==="/api/staff-form-workflow/requests"&&request.method==="GET"){
@@ -199,37 +185,14 @@ export function createStaffFormWorkflowRouter(deps){
     let routeStages=[...config.stages];
     if(norm(currentTitle(who.profile))==="executivedirector"){
      const independent=await mostSeniorDirector(env,who.token,who.uid);if(!independent)fail(409,"INDEPENDENT_ED_APPROVER_UNAVAILABLE","An ED-originated request requires an active independent director; no eligible director is available.");
-     routeStages=[{sequence:1,stageName:"Independent authorisation for ED-originated request",assigneeUid:String(independent.uid),assigneeName:String(independent.fullName||independent.name||independent.uid),assigneeEmail:clean(independent.email||independent.emailAddress||independent.workEmail||independent.officialEmail).toLowerCase(),appointmentTitle:currentTitle(independent),decisionType:"AUTHORISE",mandatory:true,effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:null,formTypes:[record.formType]},...routeStages.filter(s=>String(s.assigneeUid)!==String(independent.uid))].map((s,i)=>({...s,sequence:i+1}));
+     routeStages=[{sequence:1,stageName:"Independent authorisation for ED-originated request",assigneeUid:String(independent.uid),assigneeName:String(independent.fullName||independent.name||independent.uid),appointmentTitle:currentTitle(independent),decisionType:"AUTHORISE",mandatory:true,effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:null,formTypes:[record.formType]},...routeStages.filter(s=>String(s.assigneeUid)!==String(independent.uid))].map((s,i)=>({...s,sequence:i+1}));
     }
     if(routeStages.some(s=>String(s.assigneeUid)===who.uid)||(FINANCIAL_FORM_TYPES.has(record.formType)&&String(config.financeAssigneeUid)===who.uid))fail(409,"WORKFLOW_NOT_CONFIGURED","A valid independent approval route is required before resubmission.");
     const firstStageIndex=nextRequiredStage(routeStages);if(firstStageIndex<0)fail(409,"WORKFLOW_NOT_CONFIGURED","At least one mandatory approval stage is required.");
-    const internalSigning=!isExternalSignatureDeclaration(signatureDeclaration.type);
-    const requesterEmail=clean(record.requesterEmail||who.claims.email||who.profile.email||who.profile.emailAddress||who.profile.workEmail||who.profile.officialEmail).toLowerCase();
-    const mandatoryStages=routeStages.filter(item=>item.mandatory!==false);
-    if(internalSigning&&!requesterEmail)fail(422,"REQUESTER_EMAIL_REQUIRED","A verified requester email is required before the applicant can sign.");
-    if(internalSigning&&mandatoryStages.some(item=>!clean(item.assigneeEmail)))fail(409,"APPROVER_EMAIL_REQUIRED","Every mandatory authorising officer must have a registered email address before sequential signing can begin.");
-    const attempt=Number(record.signatureAttempt||0)+1;
-    const externalReference="STAFFFORM-"+id+"-A"+attempt;
-    const signatureSigners=internalSigning?[{kind:"APPLICANT",uid:who.uid,email:requesterEmail,name:String(who.profile.fullName||who.profile.name||record.requesterName||who.uid),role:"Applicant"},...mandatoryStages.map(item=>({kind:"APPROVAL",uid:item.assigneeUid,email:clean(item.assigneeEmail).toLowerCase(),name:item.assigneeName,role:item.appointmentTitle,stageSequence:item.sequence,authorisingOffice:item.authorisingOffice,authorisedFields:item.fieldNames||[]}))]:[];
     const now=new Date().toISOString(),event={event:"RESUBMITTED",actorUid:who.uid,authorityRole:who.session.authorityRole,stage:1,at:now};
-    const finalAuthoriser=mandatoryStages.at(-1);
-    const next={...record,requesterEmail,signatureDeclaration,externalSignatureDeliveryStatus:internalSigning?"NOT_REQUIRED":"AWAITING_EXTERNAL_DELIVERY",payload,status:internalSigning?"AWAITING_APPLICANT_SIGNATURE":"PENDING_APPROVAL",applicationStatus:internalSigning?"AWAITING_APPLICANT_SIGNATURE":"SUBMITTED",currentStage:internalSigning?0:firstStageIndex+1,assignedUid:internalSigning?null:routeStages[firstStageIndex].assigneeUid,routeSnapshot:{version:config.version,stages:routeStages,edOriginIndependentApproval:norm(currentTitle(who.profile))==="executivedirector",financeAssigneeUid:config.financeAssigneeUid,financeAssigneeName:config.financeAssigneeName},authorisingOffice:finalAuthoriser?.authorisingOffice||"",authorisingOfficerUid:finalAuthoriser?.authorisingOfficerUid||"",authorisingOfficerName:finalAuthoriser?.assigneeName||"",signatureAttempt:attempt,signatureExternalReference:internalSigning?externalReference:null,signatureEnvelopeId:null,signatureSourceDocumentId:null,signatureSigners,signatureProgressCount:0,signatureStatus:internalSigning?"CREATING":"NOT_STARTED",signatureInvitationStatus:null,updatedAt:now,audit:[...(record.audit||[]),event],returnReason:null,financeStatus:"NOT_READY"};
-    await put(env,who.token,"staffFormWorkflowRequests",id,next);await auditEvent(env,who.token,id,event);
-    if(internalSigning){
-     try{
-      if(typeof deps.createStaffFormSignatureEnvelope!=="function")fail(503,"STAFF_SIGNATURE_GATEWAY_UNAVAILABLE","The Gateway signing service is not connected.");
-      const started=await deps.createStaffFormSignatureEnvelope({env,requester:{uid:who.uid,email:requesterEmail,name:next.requesterName},record:next,signers:signatureSigners,attempt});
-      const active=await get(env,who.token,"staffFormWorkflowRequests",id);
-      const updated={...active,signatureEnvelopeId:started.envelopeId,signatureSourceDocumentId:started.sourceDocumentId,signatureSigners:started.signatureSigners||signatureSigners,signatureStatus:"AWAITING_APPLICANT_SIGNATURE",signatureInvitationStatus:started.invitationStatus||"Pending",updatedAt:new Date().toISOString()};
-      await put(env,who.token,"staffFormWorkflowRequests",id,updated);
-      return json({ok:true,request:updated},200,headers);
-     }catch(error){
-      const active=await get(env,who.token,"staffFormWorkflowRequests",id);
-      if(active){const failed={...active,status:"SIGNATURE_SETUP_FAILED",applicationStatus:"SUBMITTED",signatureStatus:"FAILED",signatureSetupError:String(error?.message||error).slice(0,240),updatedAt:new Date().toISOString()};await put(env,who.token,"staffFormWorkflowRequests",id,failed);}
-      throw error;
-     }
-    }
-    return json({ok:true,request:next},200,headers);
+    const finalAuthoriser=routeStages.filter(s=>s.mandatory!==false).at(-1);
+     const next={...record,signatureDeclaration,externalSignatureDeliveryStatus:isExternalSignatureDeclaration(signatureDeclaration.type)?"AWAITING_EXTERNAL_DELIVERY":"NOT_REQUIRED",payload,status:"PENDING_APPROVAL",applicationStatus:"SUBMITTED",currentStage:firstStageIndex+1,assignedUid:routeStages[firstStageIndex].assigneeUid,routeSnapshot:{version:config.version,stages:routeStages,edOriginIndependentApproval:norm(currentTitle(who.profile))==="executivedirector",financeAssigneeUid:config.financeAssigneeUid,financeAssigneeName:config.financeAssigneeName},authorisingOffice:finalAuthoriser?.authorisingOffice||"",authorisingOfficerUid:finalAuthoriser?.authorisingOfficerUid||"",authorisingOfficerName:finalAuthoriser?.assigneeName||"",updatedAt:now,audit:[...(record.audit||[]),event],returnReason:null,financeStatus:"NOT_READY"};
+    await put(env,who.token,"staffFormWorkflowRequests",id,next);await auditEvent(env,who.token,id,event);return json({ok:true,request:next},200,headers);
    }
    const match=pathname.match(/^\/api\/staff-form-workflow\/requests\/([A-Za-z0-9_-]+)\/(decision|finance)$/);
    if(match&&request.method==="POST"){
@@ -245,16 +208,12 @@ export function createStaffFormWorkflowRouter(deps){
      if(norm(stage.appointmentTitle)!==norm(currentTitle(who.profile))||norm(currentTitle(who.profile))===BOARD)fail(403,"APPROVER_APPOINTMENT_CHANGED","The assigned approval appointment is no longer current; the route must be reassigned by an authorised administrator.");
      const from=date(stage.effectiveFrom),to=stage.effectiveTo?endDate(stage.effectiveTo):null,nowDate=new Date();if(!from||from>nowDate||(to&&to<nowDate))fail(403,"APPROVAL_STAGE_OUTSIDE_EFFECTIVE_DATES","This approval stage is outside its configured effective period.");
      const decision=clean(body.decision).toUpperCase(),reason=clean(body.reason);
-     if(decision==="APPROVE")fail(409,"SIGNATURE_REQUIRED","The authorising officer must complete the sequential Gateway signature link. A manual approval click cannot bypass the required signature.");
-     if(!["RETURN","REJECT"].includes(decision)||!reason)fail(422,"INVALID_DECISION","Choose Return or Reject; a reason is required.");
-     if(record.signatureEnvelopeId){
-      if(typeof deps.voidStaffFormSignatureEnvelope!=="function")fail(503,"STAFF_SIGNATURE_REVOCATION_UNAVAILABLE","The Gateway cannot revoke the pending staff application signature sequence safely.");
-      await deps.voidStaffFormSignatureEnvelope({env,requestRecord:record,actorUid:who.uid,reason});
-     }
+     if(!["APPROVE","RETURN","REJECT"].includes(decision)||(["RETURN","REJECT"].includes(decision)&&!reason))fail(422,"INVALID_DECISION","Choose Approve, Return or Reject; a reason is required for Return and Reject.");
      const now=new Date().toISOString(),audit=[...(record.audit||[]),{event:decision,actorUid:who.uid,authorityRole:who.session.authorityRole,stage:record.currentStage,stageName:stage.stageName||("Approval stage "+record.currentStage),authorisedFields:decision==="APPROVE"?(stage.fieldNames||[]):[],reason,at:now}];
      let next={...record,audit,updatedAt:now};
-     if(decision==="REJECT")next={...next,status:"REJECTED",applicationStatus:"REJECTED",signatureStatus:"REJECTED",assignedUid:null,financeStatus:"NOT_READY"};
-     else if(decision==="RETURN")next={...next,status:"RETURNED_TO_REQUESTER",applicationStatus:"RETURNED",signatureStatus:"RETURNED",assignedUid:record.requesterUid,returnReason:reason};
+     if(decision==="REJECT")next={...next,status:"REJECTED",applicationStatus:"REJECTED",assignedUid:null,financeStatus:"NOT_READY"};
+     else if(decision==="RETURN")next={...next,status:"RETURNED_TO_REQUESTER",applicationStatus:"RETURNED",assignedUid:record.requesterUid,returnReason:reason};
+     else {const followingIndex=nextRequiredStage(record.routeSnapshot.stages,Number(record.currentStage));if(followingIndex>=0){const following=record.routeSnapshot.stages[followingIndex];next={...next,status:"PENDING_APPROVAL",applicationStatus:"SUBMITTED",currentStage:followingIndex+1,assignedUid:following.assigneeUid};}else if(FINANCIAL_FORM_TYPES.has(record.formType))next={...next,status:"FINANCE_PENDING",applicationStatus:"APPROVED",currentStage:record.routeSnapshot.stages.length+1,assignedUid:record.routeSnapshot.financeAssigneeUid,financeStatus:"PENDING",allAuthorisationsCompleteAt:now};else next={...next,status:"APPROVED",applicationStatus:"APPROVED",assignedUid:null,financeStatus:"NOT_APPLICABLE",allAuthorisationsCompleteAt:now};}
      await put(env,who.token,"staffFormWorkflowRequests",id,next);
      await auditEvent(env,who.token,id,audit[audit.length-1]);
      return json({ok:true,request:next},200,headers);
@@ -275,121 +234,6 @@ export function createStaffFormWorkflowRouter(deps){
    }
    fail(404,"NOT_FOUND","Staff-form workflow endpoint not found.");
   }catch(error){return json({ok:false,error:String(error?.message||"Staff form workflow failed."),code:String(error?.code||"STAFF_FORM_WORKFLOW_FAILED")},Number(error?.status)||500,headers);}
- };
- route.onStaffFormSignerProgress = async ({env,envelope}={}) => {
-  const parsed=String(envelope?.externalReference||"").match(/^STAFFFORM-([A-Za-z0-9_-]{8,64})-A([1-9][0-9]{0,3})$/);
-  if(!parsed)return false;
-  const [,requestId,attemptText]=parsed;
-  const token=await getFirestoreAdminAccessToken(env);
-  const record=await get(env,token,"staffFormWorkflowRequests",requestId);
-  if(!record||record.signatureExternalReference!==envelope.externalReference||Number(record.signatureAttempt)!==Number(attemptText)||record.signatureEnvelopeId!==envelope.id)return false;
-  const expected=Array.isArray(record.signatureSigners)?record.signatureSigners:[];
-  const signed=(envelope.signers||[]).filter(item=>item?.status==="Signed").sort((a,b)=>Number(a.order)-Number(b.order));
-  if(signed.length>expected.length)fail(409,"STAFF_SIGNATURE_SEQUENCE_INVALID","The signing envelope contains more signer positions than the saved approval route.");
-  const progress=Number(record.signatureProgressCount||0);
-  if(signed.length<=progress)return true;
-  const events=[...(record.audit||[])];
-  let next={...record};
-  for(let index=progress;index<signed.length;index++){
-    const actual=signed[index],assignment=expected[index];
-    if(!assignment||actual.id!==assignment.signerId||clean(actual.email).toLowerCase()!==clean(assignment.email).toLowerCase()||!actual.signedAt)
-      fail(409,"STAFF_SIGNATURE_IDENTITY_MISMATCH","The signing identity or sequence does not match the saved Employee Register route.");
-    const expectedUid=String(assignment.uid||record.requesterUid);
-    if(!expectedUid||String(actual.profileUid||"")!==expectedUid)fail(409,"STAFF_SIGNATURE_PROFILE_MISMATCH","The signed email-link identity is not bound to the assigned Employee Register UID.");
-    const employeeRows=await getFirestoreDocumentsByField(env,"employees","uid",expectedUid,token,5);
-    const currentEmployee=employeeRows.map(firestoreDocumentToPlain).find(profile=>String(profile?.uid||"")===expectedUid);
-    const currentEmail=clean(currentEmployee?.email||currentEmployee?.emailAddress||currentEmployee?.workEmail||currentEmployee?.officialEmail).toLowerCase();
-    if(!currentEmployee||!isActive(currentEmployee)||!appointmentCurrent(currentEmployee)||currentEmail!==clean(assignment.email).toLowerCase())
-      fail(409,"STAFF_SIGNER_EMPLOYEE_PROFILE_CHANGED","The assigned staff signer is no longer an active Employee Register identity with the saved email address.");
-    const isApplicant=assignment.kind==="APPLICANT";
-    if(!isApplicant){
-      const stage=(record.routeSnapshot?.stages||[]).find(item=>Number(item.sequence)===Number(assignment.stageSequence));
-      const start=stage?date(stage.effectiveFrom):null,end=stage?.effectiveTo?endDate(stage.effectiveTo):null,at=new Date();
-      if(!stage||stage.mandatory===false||String(stage.assigneeUid)!==expectedUid||norm(stage.appointmentTitle)!==norm(currentTitle(currentEmployee))||!start||start>at||(end&&end<at))
-        fail(409,"STAFF_SIGNER_AUTHORITY_EXPIRED","The authorising officer's current appointment or route effective period no longer authorises this signature.");
-      if(norm(currentTitle(currentEmployee))===BOARD)
-        fail(403,"BOARD_SECRETARY_OPERATIONAL_AUTHORITY_FORBIDDEN","The Board Secretary cannot sign an operational staff application authorisation stage.");
-    }
-        const signerFieldValues=actual.fieldValues&&typeof actual.fieldValues==="object"&&!Array.isArray(actual.fieldValues)?actual.fieldValues:{};
-    const catalogue=new Map(fieldsForForm(record.formType).map(field=>[field.name,field]));
-    const stagePatch={};
-    for(const fieldName of assignment.authorisedFields||[]){
-      const field=catalogue.get(fieldName);
-      if(!field||field.fieldOwner==="FINANCE"||field.editableByStage==="FINANCE")
-        fail(409,"STAFF_SIGNER_FIELD_SCOPE_INVALID","The saved signer route contains a Finance-owned or unknown stage field.");
-      const fieldId="staff-field-"+Number(assignment.stageSequence||0)+"-"+fieldName;
-      const value=signerFieldValues[fieldId];
-      if(value===undefined||value===null||String(value).trim()===""){
-        if(field.required)fail(409,"STAFF_SIGNER_FIELD_REQUIRED","The assigned signer did not complete the required field "+field.label+".");
-        continue;
-      }
-      if(field.type==="number"){
-        const number=Number(value);
-        if(!Number.isFinite(number)||number<0)fail(409,"STAFF_SIGNER_FIELD_INVALID","The field "+field.label+" must be a non-negative number.");
-        stagePatch[fieldName]=number;
-      }else if(field.type==="date"){
-        const dateValue=String(value).trim(),parsed=date(dateValue);
-        if(!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)||!parsed||parsed.toISOString().slice(0,10)!==dateValue)
-          fail(409,"STAFF_SIGNER_FIELD_INVALID","The field "+field.label+" must be a valid calendar date.");
-        stagePatch[fieldName]=dateValue;
-      }else{
-        const textValue=String(value).trim();
-        if(textValue.length>2000)fail(409,"STAFF_SIGNER_FIELD_INVALID","The field "+field.label+" exceeds the Gateway limit.");
-        if(field.type==="select"&&Array.isArray(field.options)&&field.options.length&&!field.options.includes(textValue))
-          fail(409,"STAFF_SIGNER_FIELD_INVALID","The field "+field.label+" is not a registered option.");
-        stagePatch[fieldName]=textValue;
-      }
-    }
-    if(Object.keys(stagePatch).length){
-      next={...next,payload:validateFormPayload(record.formType,{...next.payload,...stagePatch}),stageFieldUpdates:[...(next.stageFieldUpdates||[]),{stage:Number(assignment.stageSequence||0),stageName:assignment.role,actorUid:actual.profileUid,fields:Object.keys(stagePatch),at:actual.signedAt}]};
-    }
-const event={event:isApplicant?"APPLICANT_SIGNED":"AUTHORISATION_SIGNED",actorUid:actual.profileUid||null,assignedOfficerUid:assignment.uid||record.requesterUid,actorIdentityType:actual.identityType||"email-link",actorEmailHash:actual.emailHash||null,actorUidVerified:Boolean(actual.profileUid),authorityRole:isApplicant?"Applicant":assignment.role,stage:assignment.stageSequence||0,stageName:isApplicant?"Applicant signature":assignment.role,authorisedFields:assignment.authorisedFields||[],signerId:actual.id,signatureEnvelopeId:envelope.id,completedFields:Object.keys(stagePatch),at:actual.signedAt};
-    events.push(event);
-    if(isApplicant)next.applicantSignedAt=actual.signedAt;
-    else next.lastAuthorisingSignatureAt=actual.signedAt;
-    await auditEvent(env,token,requestId,event);
-  }
-  const count=signed.length,complete=count===expected.length,nextSigner=expected[count]||null;
-  next={...next,audit:events,signatureProgressCount:count,signatureStatus:complete?"SIGNED":"IN_PROGRESS",status:complete?"SIGNATURES_COMPLETED":"PENDING_APPROVAL",applicationStatus:complete?"APPROVED":(count===1?"PENDING_APPROVAL":"SUBMITTED"),currentStage:nextSigner?.stageSequence||Math.max(0,count-1),assignedUid:nextSigner?.uid||null,allAuthorisationsCompleteAt:complete?new Date().toISOString():null,updatedAt:new Date().toISOString()};
-  await put(env,token,"staffFormWorkflowRequests",requestId,next);
-  return true;
- };
- route.onStaffFormEnvelopeCompleted = async ({env,envelope,completion,bytes,personalCopies}={}) => {
-  const parsed=String(envelope?.externalReference||"").match(/^STAFFFORM-([A-Za-z0-9_-]{8,64})-A([1-9][0-9]{0,3})$/);
-  if(!parsed)return false;
-  const [,requestId,attemptText]=parsed,token=await getFirestoreAdminAccessToken(env);
-  let record=await get(env,token,"staffFormWorkflowRequests",requestId);
-  if(!record||record.signatureExternalReference!==envelope.externalReference||Number(record.signatureAttempt)!==Number(attemptText)||record.signatureEnvelopeId!==envelope.id)return false;
-  if(["COMPLETED","FINANCE_PENDING"].includes(record.status)&&record.completionNotificationStatus==="SENT")return true;
-  await route.onStaffFormSignerProgress({env,envelope});
-  record=await get(env,token,"staffFormWorkflowRequests",requestId);
-  const verified=typeof deps.verifyCanonicalSignatureEnvelope==="function"?await deps.verifyCanonicalSignatureEnvelope(env,envelope.id):null;
-  if(!verified?.ok||verified.finalHash!==completion?.finalHash)fail(409,"STAFF_SIGNATURE_VERIFICATION_FAILED","The completed staff application failed canonical Gateway signature verification.");
-  const ownerCopy=(personalCopies?.files||[]).find(file=>file.kind==="owner-copy"&&file.recipientUid===record.requesterUid&&file.id&&file.path);
-  if(!ownerCopy)fail(409,"STAFF_MY_DOCUMENTS_COPY_REQUIRED","The completed signed application must be stored in the requester's My Documents before issuance.");
-  if(typeof deps.issueStaffApplicationDocument!=="function")fail(503,"STAFF_APPLICATION_ISSUER_UNAVAILABLE","The approved staff application document issuer is not connected.");
-  const issued=await deps.issueStaffApplicationDocument({env,requestRecord:record,envelope,completion,bytes,myDocumentsEntry:ownerCopy});
-  if(!issued?.documentId||!issued?.reference||!issued?.fileId||issued.issuanceStatus!=="ISSUED")fail(409,"STAFF_APPLICATION_ISSUANCE_NOT_VERIFIED","The staff application has not been fully issued and archived.");
-  const now=new Date().toISOString();
-  const pending={...record,status:"ISSUED_NOTIFICATION_PENDING",applicationStatus:"APPROVED",signatureStatus:"SIGNED",issuedDocumentId:issued.documentId,issuedDocumentReference:issued.reference,issuedDocumentFileId:issued.fileId,issuedDocumentArchiveFolderId:issued.archiveFolderId,myDocumentsEntryId:ownerCopy.id,myDocumentsPath:ownerCopy.path,documentRegisterRecordId:issued.documentId,issuedAt:now,financeStatus:FINANCIAL_FORM_TYPES.has(record.formType)?"PENDING":"NOT_APPLICABLE",assignedUid:null,updatedAt:now};
-  await put(env,token,"staffFormWorkflowRequests",requestId,pending);
-  const notificationRecord=await get(env,token,"staffFormCompletionNotifications",requestId).catch(()=>null);
-  if(notificationRecord?.status==="SENT"){
-    const done={...pending,status:FINANCIAL_FORM_TYPES.has(record.formType)?"FINANCE_PENDING":"COMPLETED",applicationStatus:FINANCIAL_FORM_TYPES.has(record.formType)?"APPROVED":"COMPLETED",assignedUid:FINANCIAL_FORM_TYPES.has(record.formType)?record.routeSnapshot?.financeAssigneeUid||null:null,completionNotificationStatus:"SENT",completedAt:now};
-    await put(env,token,"staffFormWorkflowRequests",requestId,done);
-    return true;
-  }
-  if(typeof deps.sendStaffApplicationIssuedNotification!=="function")fail(503,"STAFF_APPLICATION_NOTIFICATION_UNAVAILABLE","The post-issuance requester notification service is not connected.");
-  const notice={id:requestId,requestId,documentId:issued.documentId,reference:issued.reference,status:"SENDING",startedAt:now};
-  if(!notificationRecord)await put(env,token,"staffFormCompletionNotifications",requestId,notice,true);
-  else if(notificationRecord.status!=="SENT")await put(env,token,"staffFormCompletionNotifications",requestId,{...notificationRecord,...notice});
-  const sent=await deps.sendStaffApplicationIssuedNotification({env,to:record.requesterEmail,requesterName:record.requesterName,formType:record.formType,reference:issued.reference,documentId:issued.documentId,bytes,finalHash:completion.finalHash});
-  if(sent!==true&&sent?.accepted!==true)fail(502,"STAFF_APPLICATION_NOTIFICATION_FAILED","The issued document was saved, but requester notification was not accepted.");
-  await put(env,token,"staffFormCompletionNotifications",requestId,{...notice,status:"SENT",sentAt:new Date().toISOString()});
-  const done={...pending,status:FINANCIAL_FORM_TYPES.has(record.formType)?"FINANCE_PENDING":"COMPLETED",applicationStatus:FINANCIAL_FORM_TYPES.has(record.formType)?"APPROVED":"COMPLETED",assignedUid:FINANCIAL_FORM_TYPES.has(record.formType)?record.routeSnapshot?.financeAssigneeUid||null:null,completionNotificationStatus:"SENT",completedAt:new Date().toISOString()};
-  await put(env,token,"staffFormWorkflowRequests",requestId,done);
-  await auditEvent(env,token,requestId,{event:"STAFF_APPLICATION_ISSUED_AND_NOTIFICATION_SENT",actorUid:record.authorisingOfficerUid,reference:issued.reference,documentId:issued.documentId,myDocumentsEntryId:ownerCopy.id,at:done.completedAt});
-  return true;
  };
  return route;
 }

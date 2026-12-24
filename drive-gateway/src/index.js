@@ -98,7 +98,7 @@ import { assertActiveVerifiedFirebaseIdentity } from "./stampIdentityAuthorizati
 import { normalizeGatewayAuthority, gatewayAuthorityCandidates, resolveGatewayAuthorityLabel } from "./signatureAuthority.mjs";
 import { signatureDraftOwnershipAllowed, validateSignatureDraftRecipients } from "./signatureDraftPolicy.mjs";
 import { runCleanup } from "./upload.mjs";
-import { createDocumentLifecycleRouter, issueSignedStaffApplicationDocument } from "./documentLifecycle.mjs";
+import { createDocumentLifecycleRouter } from "./documentLifecycle.mjs";
 import { createSharedDocumentPathway } from "./sharedDocumentPathway.mjs";
 import { documentPathwayFlags } from "./documentPathwayFlags.mjs";
 import { resolveActivatedIdentity, isFirestoreCapacityFailure } from "./identityResolver.mjs";
@@ -127,8 +127,7 @@ import {
   getCompletedDocumentForOwner,
   resendInvitation as resendGatewayInvitation,
   resendAllUnsignedInvitations as resendAllGatewayUnsignedInvitations,
-  updateSignerContact as updateGatewaySignerContact,
-  voidEnvelope as voidGatewayEnvelope
+  updateSignerContact as updateGatewaySignerContact
 } from "./signing.mjs";
 import { evaluateActualDataAccessPolicy, ACTUAL_DATA_ATTESTATION } from "./actualDataAccessPolicy.mjs";
 import { authorizeIdentityReconciliation, classifyRegisteredIdentityRecord, classifyStaffPaymentIdentity, summarizeIdentityReconciliation } from "./registeredIdentityReconciliation.mjs";
@@ -149,8 +148,6 @@ import { createRequestAuthorisationRouter } from "./requestAuthorisationRouter.m
 import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes.mjs";
 import { createFormTemplateAuthorisationRouter } from "./formTemplateAuthorisationRoutes.mjs";
 import { createStaffFormWorkflowRouter } from "./staffFormWorkflowRouter.mjs";
-import { createStaffFormSignatureEnvelope, parseStaffFormExternalReference } from "./staffFormSigning.mjs";
-import { isExternalSignatureDeclaration } from "../../src/authorization/signaturePrerequisiteDeclaration.mjs";
 import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
@@ -179,107 +176,9 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
   return verifyCanonicalSignatureEnvelopeRecord(ctx,envelopeId);
 }
 
-function buildStaffFormEsignContext(env) {
-  const ctx=buildEsignContext({
-    env,
-    verifyUser:async()=>null,
-    sendInvitation:async({to,name,link,title,ownerName,expiresAt,emailLink,position,positionCount,onStage})=>{
-      const recipient=validateRecipient(to);
-      if(!recipient)throw Object.assign(new Error("Invalid staff application signer email address."),{stageCode:"BUILD_MESSAGE"});
-      const subject=buildSignerInvitationSubject({title,position,positionCount,name});
-      const messageId="<"+crypto.randomUUID()+"@irpa.or.tz>";
-      return sendEmailSigningInvitation({
-        email:recipient,name,link,title,ownerName,expiresAt,onStage,
-        smtpSend:async({to:target,subject:messageSubject,text,html})=>smtpSend(env,{
-          to:target||recipient,subject:messageSubject||subject,text,html,fromName:"IRPA Digital Signing",messageId,onStage
-        }),
-        logger:console
-      });
-    },
-    sendCompletionEmail:async({to,name,recipientRoles,title,fileName,completedAt,finalHash,bytes,onStage})=>{
-      const subject="Completed signed IRPA staff application: "+String(title||fileName||"Staff application").replace(/[\r\n]+/g," ").slice(0,160);
-      const text="Dear "+String(name||"IRPA participant")+",\n\nThe signed staff application is complete. The fully executed PDF is attached.\n\nDocument: "+String(title||fileName||"Staff application")+"\nCompleted: "+String(completedAt||"")+"\nSHA-256: "+String(finalHash||"")+"\n\nThe authoritative signature trail is retained in IRPA-DBGS.";
-      const html="<p>Dear "+escapeMailHtml(name||"IRPA participant")+",</p><p>The signed staff application is complete. The fully executed PDF is attached.</p><p><strong>Document:</strong> "+escapeMailHtml(title||fileName||"Staff application")+"<br><strong>Completed:</strong> "+escapeMailHtml(completedAt||"")+"</p><p><strong>SHA-256:</strong> "+escapeMailHtml(finalHash||"")+"</p>";
-      return smtpSend(env,{to,subject,text,html,attachments:[{filename:fileName,contentType:"application/pdf",bytes}],onStage,fromName:"IRPA Digital Signing"});
-    },
-    logger:console,
-    driveHelpers:{getDriveAccessToken,driveFetch}
-  });
-  ctx.resolveEmailLinkProfileUid=async(email)=>{
-    const normalized=String(email||"").trim().toLowerCase();
-    if(!normalized)return null;
-    const token=await getFirestoreAdminAccessToken(env);
-    const fields=["email","emailAddress","workEmail","officialEmail"];
-    const groups=await Promise.all(fields.map(field=>getFirestoreDocumentsByField(env,"employees",field,normalized,token,20).catch(()=>[])));
-    const candidates=[...new Map(groups.flat().map(firestoreDocumentToPlain).filter(profile=>{
-      if(!profile?.uid)return false;
-      const addresses=[profile.email,profile.emailAddress,profile.workEmail,profile.officialEmail].map(value=>String(value||"").trim().toLowerCase());
-      const active=[profile.status,profile.employmentStatus,profile.registrationStatus].some(value=>["active","activated","registered"].includes(String(value||"").trim().toLowerCase()));
-      return addresses.includes(normalized)&&active;
-    }).map(profile=>[String(profile.uid),profile])).values()];
-    return candidates.length===1?String(candidates[0].uid):null;
-  };
-  ctx.resolveEnvelopeDataEnvironment=async(externalReference,owner)=>{
-    const parsed=parseStaffFormExternalReference(externalReference);
-    if(!parsed)throw Object.assign(new Error("The staff application signing reference is invalid."),{status:409,code:"STAFF_FORM_REFERENCE_INVALID"});
-    const ownerUid=String(typeof owner==="string"?owner:owner?.uid||"").trim();
-    const token=await getFirestoreAdminAccessToken(env);
-    const raw=await getFirestoreDocument(env,"staffFormWorkflowRequests/"+parsed.requestId,token);
-    const record=raw?firestoreDocumentToPlain(raw):null;
-    if(!record||String(record.requesterUid||"")!==ownerUid||String(record.signatureExternalReference||"")!==String(externalReference)||Number(record.signatureAttempt)!==parsed.attempt)
-      throw Object.assign(new Error("The staff application signing request could not be verified for this requester."),{status:403,code:"STAFF_FORM_OWNER_MISMATCH"});
-    if(isExternalSignatureDeclaration(record.signatureDeclaration?.type))
-      throw Object.assign(new Error("External-signature staff applications cannot use the internal signature route."),{status:409,code:"EXTERNAL_SIGNATURE_REQUIRED"});
-    const worker=String(env.IRPA_ENVIRONMENT||"").toLowerCase();
-    if(env.DRIVE_MOCK==="true"||worker==="test")return "TEST";
-    if(worker==="staging")return "TRIAL";
-    if(worker==="production")return "ACTUAL";
-    throw Object.assign(new Error("The staff application data environment is not configured."),{status:409,code:"STAFF_FORM_ENVIRONMENT_UNAVAILABLE"});
-  };
-  return ctx;
-}
-
 const approverAuthorisationRouter = createApproverAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
 const formTemplateAuthorisationRouter = createFormTemplateAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
-const staffFormWorkflowRouter = createStaffFormWorkflowRouter({
-  authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,json,corsHeaders,
-  createStaffFormSignatureEnvelope:async({env,requester,record,signers,attempt})=>{
-    const signingContext=buildStaffFormEsignContext(env);
-    return createStaffFormSignatureEnvelope(signingContext,{record,requester,signers,attempt});
-  },
-  voidStaffFormSignatureEnvelope:async({env,requestRecord,reason})=>{
-    const signingContext=buildStaffFormEsignContext(env);
-    const envelope=await signingContext.meta.get("envelopes",requestRecord.signatureEnvelopeId);
-    if(!envelope||envelope.status==="Voided")return true;
-    if(envelope.status==="Completed")throw Object.assign(new Error("A completed signed application cannot be returned or rejected through the pre-signature route."),{status:409,code:"STAFF_SIGNATURE_ALREADY_COMPLETED"});
-    await voidGatewayEnvelope(signingContext,{uid:requestRecord.requesterUid,isAdmin:true},requestRecord.signatureEnvelopeId,reason);
-    return true;
-  },
-  verifyCanonicalSignatureEnvelope,
-  issueStaffApplicationDocument:({env,requestRecord,envelope,completion,bytes,myDocumentsEntry})=>issueSignedStaffApplicationDocument({
-    getFirebaseProjectId,
-    getFirestoreAdminAccessToken,
-    getFirestoreDocumentsByField,
-    firestoreDocumentToPlain,
-    issueIrpaDocument:(targetEnv,input)=>issueIrpaDocumentTransaction(targetEnv,input),
-    getDriveAccessToken,
-    findOrCreateFolder,
-    driveFetch,
-    commitDocumentAndAudit:commitFirestoreDocumentAndAudit,
-    fetch
-  },env,{requestRecord,envelope,completion,bytes,myDocumentsEntry}),
-  sendStaffApplicationIssuedNotification:async({env,to,requesterName,formType,reference,documentId,bytes,finalHash})=>{
-    const recipient=validateRecipient(to);
-    if(!recipient)throw Object.assign(new Error("Requester notification email is unavailable."),{status:422,code:"REQUESTER_EMAIL_REQUIRED"});
-    const subject="IRPA staff application issued: "+String(reference||"").slice(0,120);
-    const safeName=String(requesterName||"IRPA employee").replace(/[\\r\\n]+/g," ").slice(0,120);
-    const text="Dear "+safeName+",\n\nYour staff application has completed the required applicant-first and sequential authorisation signatures. The document has been issued and filed in your My Documents.\n\nForm: "+formType+"\nDocument reference: "+reference+"\nDocument ID: "+documentId+"\nSHA-256: "+finalHash+"\n\nThe signed PDF is attached. The authoritative signature and issuance records remain in IRPA-DBGS.";
-    const html="<p>Dear "+escapeMailHtml(safeName)+",</p><p>Your staff application has completed the required applicant-first and sequential authorisation signatures. The document has been issued and filed in your My Documents.</p><p><strong>Form:</strong> "+escapeMailHtml(formType)+"<br><strong>Document reference:</strong> "+escapeMailHtml(reference)+"<br><strong>Document ID:</strong> "+escapeMailHtml(documentId)+"</p><p><strong>SHA-256:</strong> "+escapeMailHtml(finalHash)+"</p><p>The signed PDF is attached. The authoritative signature and issuance records remain in IRPA-DBGS.</p>";
-    const messageId="<staff-form-issued-"+String(documentId).replace(/[^A-Za-z0-9_-]/g,"")+"@irpa.or.tz>";
-    const reply=await smtpSend(env,{to:recipient,subject,text,html,fromName:"IRPA Digital Board Governance System",messageId,attachments:[{filename:String(reference||"IRPA-Staff-Application")+".pdf",contentType:"application/pdf",bytes}]});
-    return {accepted:true,messageId,providerReply:String(reply||"").slice(0,180)};
-  }
-});
+const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,json,corsHeaders});
 const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
 const externalFormsRouter = createExternalFormsRouter({
   authenticateFirebaseRequest,
@@ -1517,20 +1416,6 @@ export default {
               const ownerUid=String(typeof owner==="string"?owner:owner?.uid||"").trim();
               if(!externalReference||!ownerUid)throw Object.assign(new Error("The source signing draft identity is incomplete."),{status:409});
               const adminToken=await getFirestoreAdminAccessToken(env);
-              const staffReference=parseStaffFormExternalReference(externalReference);
-              if(staffReference){
-                const rawStaff=await getFirestoreDocument(env,`staffFormWorkflowRequests/${staffReference.requestId}`,adminToken);
-                const staffRecord=rawStaff?firestoreDocumentToPlain(rawStaff):null;
-                if(!staffRecord||String(staffRecord.requesterUid||"")!==ownerUid||String(staffRecord.signatureExternalReference||"")!==String(externalReference)||Number(staffRecord.signatureAttempt)!==staffReference.attempt)
-                  throw Object.assign(new Error("The staff application signing request could not be verified for this owner."),{status:403,code:"STAFF_FORM_OWNER_MISMATCH"});
-                if(isExternalSignatureDeclaration(staffRecord.signatureDeclaration?.type))
-                  throw Object.assign(new Error("External-signature staff applications cannot use the internal signature route."),{status:409,code:"EXTERNAL_SIGNATURE_REQUIRED"});
-                const worker=String(env.IRPA_ENVIRONMENT||"").toLowerCase();
-                if(env.DRIVE_MOCK==="true"||worker==="test")return "TEST";
-                if(worker==="staging")return "TRIAL";
-                if(worker==="production")return "ACTUAL";
-                throw Object.assign(new Error("The staff application data environment is not configured."),{status:409,code:"STAFF_FORM_ENVIRONMENT_UNAVAILABLE"});
-              }
               const snapshot=await getFirestoreDocument(env,`signatureEnvelopes/${externalReference}`,adminToken);
               const draft=firestoreDocumentToPlain(snapshot)||null;
               if(!draft||String(draft.ownerUid||"")!==ownerUid)throw Object.assign(new Error("The source signing draft could not be verified for this owner."),{status:403});
@@ -1648,8 +1533,6 @@ export default {
             driveHelpers: {getDriveAccessToken,driveFetch}
           });
           // Stamp operations share the signing Drive adapter but use the issued-document Firestore register.
-          ctx.onStaffFormSignerProgress=async({envelope})=>staffFormWorkflowRouter.onStaffFormSignerProgress({env,envelope});
-          ctx.onStaffFormEnvelopeCompleted=async({envelope,completion,bytes,personalCopies})=>staffFormWorkflowRouter.onStaffFormEnvelopeCompleted({env,envelope,completion,bytes,personalCopies});
           ctx.documentMeta=createFirestoreDocumentMeta({
             env,
             getFirestoreAdminAccessToken,
@@ -5227,7 +5110,7 @@ export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUi
   const project=getProjectId(env),token=await getAdminToken(env);
   const specId=String(type||"").replace(/[^A-Z0-9_]/g,"");
   if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(specId)||!Number.isInteger(year)||year<2000||year>9999)throw new Error("Invalid IRPA document type or year.");
-  const code={PROCUREMENT_REQUEST:"PRQ",REQUEST_FOR_QUOTATION:"RFQ",PURCHASE_ORDER:"PO",GOODS_SERVICES_RECEIVED_NOTE:"GRN",DELIVERY_NOTE:"DN",PAYMENT_VOUCHER:"PV",DONOR_INVOICE_FUND_REQUEST:"DFR",DONOR_INVOICE:"INV",CASH_RECEIPT:"CR",INVOICE:"INV",EXPENSE_CLAIM_TRAVEL_AUTHORISATION:"ETA",PETTY_CASH_IMPREST_VOUCHER:"PCV",DONOR_FINANCIAL_REPORT:"DFRPT",STAFF_APPLICATION:"STAFF",DOCUMENT_REGISTER:"REG"}[specId];
+  const code={PROCUREMENT_REQUEST:"PRQ",REQUEST_FOR_QUOTATION:"RFQ",PURCHASE_ORDER:"PO",GOODS_SERVICES_RECEIVED_NOTE:"GRN",DELIVERY_NOTE:"DN",PAYMENT_VOUCHER:"PV",DONOR_INVOICE_FUND_REQUEST:"DFR",DONOR_INVOICE:"INV",CASH_RECEIPT:"CR",INVOICE:"INV",EXPENSE_CLAIM_TRAVEL_AUTHORISATION:"ETA",PETTY_CASH_IMPREST_VOUCHER:"PCV",DONOR_FINANCIAL_REPORT:"DFRPT",DOCUMENT_REGISTER:"REG"}[specId];
   if(!code)throw new Error("Unsupported IRPA document type.");
   // Applicable invoice records share the public IRPA-INV reference namespace.
   // Keep the legacy supplier counter document ID so existing sequence history is preserved.

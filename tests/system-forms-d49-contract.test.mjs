@@ -80,51 +80,13 @@ test("D49-F09 initiator review pop-up remains required before submission", () =>
   assert.match(documentUi, /InitiatorFormReview/);
 });
 
-const staffSigning = await read("drive-gateway/src/staffFormSigning.mjs");
-const signatureLifecycle = await read("drive-gateway/src/signing.mjs");
-const canonicalSignature = await read("drive-gateway/src/canonicalSignatureVerification.mjs");
-const signatureDistribution = await read("drive-gateway/src/signatureDistribution.mjs");
-const documentLifecycle = await read("drive-gateway/src/documentLifecycle.mjs");
-const documentTypes = await read("src/documents/irpaDocumentTypes.mjs");
-const gatewayIndex = await read("drive-gateway/src/index.js");
-
-test("D49-F10 successful authorisation leads to applicant-first sequential signatures, canonical verification and issuance", () => {
-  assert.match(staffRouter, /createStaffFormSignatureEnvelope/);
-  assert.match(staffRouter, /signatureExternalReference/);
-  assert.match(staffRouter, /AUTHORISATION_SIGNED/);
-  assert.match(staffRouter, /verifyCanonicalSignatureEnvelope/);
-  assert.match(staffRouter, /issueStaffApplicationDocument/);
-  assert.match(staffSigning, /signingMode:"Sequential"/);
-  assert.match(staffSigning, /staff-field-/);
-  assert.match(staffSigning, /y:\\(841\\.89-112-108\\)\\/841\\.89/);
-  assert.match(staffSigning, /height:108\\/841\\.89/);
-  assert.match(staffSigning, /type:gatewayType/);
-  assert.match(staffRouter, /completedFields:Object.keys\\(stagePatch\\)/);
-  assert.doesNotMatch(staffSigning, /slice\(0,\s*220\)/);
-  assert.match(staffSigning, /drawWrapped\(pdf,page/);
-  assert.match(staffSigning, /pdf\.addPage\(\[595\.28,841\.89\]\)/);
-  assert.match(signatureLifecycle, /onStaffFormEnvelopeCompleted/);
-  assert.match(canonicalSignature, /verifyCryptographicEvidence/);
-  assert.match(canonicalSignature, /signerIdentityType==="email-link"/);
-  assert.match(documentLifecycle, /issueSignedStaffApplicationDocument/);
-  assert.match(documentTypes, /STAFF_APPLICATION/);
-});
-
-test("D49-F11 completed signed staff application is copied into requester My Documents and the issued register", () => {
-  assert.match(staffRouter, /STAFF_MY_DOCUMENTS_COPY_REQUIRED/);
-  assert.match(staffRouter, /myDocumentsEntryId/);
-  assert.match(signatureDistribution, /archive:"my-documents"/);
-  assert.match(documentLifecycle, /myDocumentsEntryId/);
-  assert.match(documentLifecycle, /stage:"FINAL_ARCHIVE"/);
-  assert.match(documentLifecycle, /finalArchiveStatus:"ARCHIVED"/);
-  assert.match(documentTypes, /STAFF_APPLICATION/);
-});
-
-test("D49-F12 requester is notified only after the signed document is issued and filed", () => {
-  assert.match(staffRouter, /completionNotificationStatus/);
-  assert.match(staffRouter, /sendStaffApplicationIssuedNotification/);
-  assert.match(gatewayIndex, /sendStaffApplicationIssuedNotification/);
-  assert.match(gatewayIndex, /filed in your My Documents/);
+test("D49-F10-F12 staff-form route does not dispatch signing, issue a document, or notify while external delivery is disabled", () => {
+  assert.match(staffRouter, /AWAITING_EXTERNAL_DELIVERY/);
+  assert.match(staffRouter, /EXTERNAL_SIGNATURE_PENDING/);
+  assert.doesNotMatch(staffRouter, /createStaffFormSignatureEnvelope/);
+  assert.doesNotMatch(staffRouter, /issueStaffApplicationDocument/);
+  assert.doesNotMatch(staffRouter, /onStaffFormEnvelopeCompleted/);
+  assert.doesNotMatch(staffRouter, /STAFF_APPLICATION_ISSUED_AND_NOTIFICATION_SENT/);
 });
 
 test("D49-F13 undelivered external-signature requests expose audited requester cancellation", () => {
