@@ -7,6 +7,7 @@ const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
 const staffUi = await read("src/pages/EmployeePayments.jsx");
 const documentUi = await read("src/documents/IrpaDocumentIssueWorkspace.jsx");
 const staffRouter = await read("drive-gateway/src/staffFormWorkflowRouter.mjs");
+const signaturePolicy = await read("src/authorization/signaturePrerequisiteDeclaration.mjs");
 const registrySource = await read("src/authorization/formExecutionRegistry.mjs");
 
 test("D67-F01 declaration scope excludes employee forms and covers organisational request forms", () => {
@@ -14,7 +15,11 @@ test("D67-F01 declaration scope excludes employee forms and covers organisationa
   assert.ok(forms.length > 0);
   assert.ok(forms.some(form => form.group === "STAFF"));
   assert.ok(forms.some(form => form.group === "ORGANISATIONAL"));
-  assert.match(staffUi, /VITE_STAFF_FORM_SIGNATURE_DECLARATION_ENABLED/);
+  assert.doesNotMatch(staffUi, /VITE_STAFF_FORM_SIGNATURE_DECLARATION_ENABLED/);
+  assert.match(staffUi, /Prerequisite declaration/);
+  assert.match(staffUi, /External signer name/);
+  assert.match(staffRouter, /validateSignaturePrerequisiteDeclaration\(body\.signatureDeclaration\)/);
+  assert.match(staffRouter, /AWAITING_EXTERNAL_DELIVERY/);
   assert.match(documentUi, /signatureDeclarationTypes/);
   assert.match(documentUi, /CONTRACT.*MOU.*AGREEMENT.*DECLARATION/);
 });
@@ -40,11 +45,11 @@ test("D49-F04 external declaration requires signer name, role and email", () => 
 });
 
 test("D49-F05 staff workflow rejects missing declaration server-side before persisting a request", () => {
-  assert.match(staffRouter, /SIGNATURE_DECLARATION_REQUIRED/);
-  assert.match(staffRouter, /signatureDeclaration/);
-  assert.match(staffRouter, /externalSignerName/);
-  assert.match(staffRouter, /externalSignerRole/);
-  assert.match(staffRouter, /externalSignerEmail/);
+  assert.match(signaturePolicy, /SIGNATURE_DECLARATION_REQUIRED/);
+  assert.match(staffRouter, /validateSignaturePrerequisiteDeclaration\(body\.signatureDeclaration\)/);
+  assert.match(signaturePolicy, /externalSignerName/);
+  assert.match(signaturePolicy, /externalSignerRole/);
+  assert.match(signaturePolicy, /externalSignerEmail/);
 });
 
 test("D49-F06 Finance-owned Funds Availability fields are not editable by the applicant", () => {
@@ -90,4 +95,14 @@ test("D49-F11 completed issued form is filed in the requester's My Documents", (
 test("D49-F12 requester receives a completion notification after issuance", () => {
   assert.match(staffRouter, /notification/);
   assert.match(staffRouter, /requesterUid/);
+});
+
+test("D49-F13 undelivered external-signature requests expose audited requester cancellation", () => {
+  assert.match(staffRouter, /CANCELLATION_FORBIDDEN/);
+  assert.match(staffRouter, /EXTERNAL_DELIVERY_ALREADY_STARTED/);
+  assert.match(staffRouter, /EXTERNAL_SIGNATURE_ALREADY_COMPLETED/);
+  assert.match(staffRouter, /CANCELLATION_REASON_REQUIRED/);
+  assert.match(staffRouter, /externalSignatureDeliveryStatus:\s*"CANCELLED"/);
+  assert.match(staffUi, /cancelExternalSignature/);
+  assert.match(staffUi, /Cancel pending external signature/);
 });

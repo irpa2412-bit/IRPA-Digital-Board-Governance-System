@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createStaffFormWorkflowRouter} from "../src/staffFormWorkflowRouter.mjs";
+import {buildExecutableFormCatalog} from "../../src/authorization/formExecutionRegistry.mjs";
 const now=new Date(),today=now.toISOString().slice(0,10);
 const profiles=[
  {uid:"ed-1",fullName:"Executive Director",status:"Active",currentAppointment:{title:"Executive Director",effectiveFrom:"2025-01-01"}},
@@ -50,6 +51,23 @@ function harness(){
  });
  return {route,records,audit,setActor(uid){actorUid=uid;}};
 }
+
+const STAFF_WORKFLOW_TYPES=[...new Set(buildExecutableFormCatalog().filter(form=>form.group==="STAFF").map(form=>form.workflowType||form.formKey))];
+const FINANCIAL_TYPES=new Set(["SALARY_REQUEST","SALARY_ADVANCE_REQUEST","ALLOWANCE_REQUEST","PER_DIEM_REQUEST","REIMBURSEMENT_REQUEST","TRAVEL_EXPENSE_CLAIM","EMERGENCY_LOAN_REQUEST","SPECIAL_LOAN_REQUEST","OTHER_EMPLOYEE_PAYMENT","FUNDS_AVAILABILITY_CONFIRMATION"]);
+function validStaffPayload(formType){
+ const payload={amount:100,currency:"TZS",period:"December 2026",justification:"TRIAL form-path verification"};
+ if(formType==="LEAVE_APPLICATION"||formType==="LEAVE_EXTENSION_REQUEST")Object.assign(payload,{leaveType:"Annual leave",leaveStartDate:"2026-12-28",leaveEndDate:"2026-12-30",workingDays:3,handoverOfficer:"TRIAL Handover Officer"});
+ if(["LEAVE_CANCELLATION_REQUEST","LEAVE_EXTENSION_REQUEST","RETURN_FROM_LEAVE_NOTICE"].includes(formType))payload.leaveReference="TRIAL-LEAVE-001";
+ if(formType==="RETURN_FROM_LEAVE_NOTICE")payload.returnDate="2026-12-31";
+ if(formType==="FUNDS_AVAILABILITY_CONFIRMATION")Object.assign(payload,{requestedAmount:100,programme:"TRIAL Programme",budgetLine:"TRIAL-001",fundingSource:"TRIAL Funding",availableBalance:250,confirmationBasis:"TRIAL ledger reference",availabilityNotes:"TRIAL Finance verification"});
+ if(["EMERGENCY_LOAN_REQUEST","SPECIAL_LOAN_REQUEST","SALARY_ADVANCE_REQUEST"].includes(formType))Object.assign(payload,{urgencyJustification:"TRIAL urgency",recoveryMonths:2,monthlyRecovery:50});
+ if(formType==="SPECIAL_LOAN_REQUEST")Object.assign(payload,{loanPurpose:"TRIAL purpose",loanTerms:"TRIAL repayment terms"});
+ if(formType==="ALLOWANCE_REQUEST")Object.assign(payload,{allowanceType:"Field",paymentCategory:"TRIAL entitlement"});
+ if(formType==="PER_DIEM_REQUEST")Object.assign(payload,{dutyStation:"TRIAL station",travelDates:"2026-12-28 to 2026-12-30"});
+ if(["REIMBURSEMENT_REQUEST","TRAVEL_EXPENSE_CLAIM"].includes(formType))Object.assign(payload,{expenseCategory:"TRIAL expense",expenseDate:"2026-12-24",receiptReference:"TRIAL-RECEIPT-001"});
+ if(formType==="OTHER_EMPLOYEE_PAYMENT")Object.assign(payload,{paymentCategory:"TRIAL other payment",payee:"TRIAL beneficiary"});
+ return payload;
+}
 const env={FIREBASE_PROJECT_ID:"test"};
 async function call(h,uid,path,method="GET",body){
  h.setActor(uid);const response=await h.route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-irpa-access-session":"test"},...(body?{body:JSON.stringify(body)}:{})}),env,path);
@@ -83,16 +101,111 @@ test("ED-originated request routes first to the highest-ranked independent direc
  assert.equal(result.data.request.routeSnapshot.edOriginIndependentApproval,true);
 });
 
-test("staff form declaration is not required when the feature flag is OFF",async()=>{
+
+test("all 14 distinct registered staff form workflows require the Gateway declaration",async()=>{
+ const h=harness();
+ const staffTemplates=buildExecutableFormCatalog().filter(form=>form.group==="STAFF");
+ assert.equal(staffTemplates.length,15,"The visible staff catalogue contains 15 templates including the Special Leave alias");
+ assert.equal(STAFF_WORKFLOW_TYPES.length,14,"Special Leave is an alias of LEAVE_APPLICATION, not a fifteenth workflow type");
+ assert.ok(staffTemplates.some(form=>form.formKey==="SPECIAL_LEAVE_FORM"&&form.workflowType==="LEAVE_APPLICATION"),"Special Leave must retain the existing Staff Leave workflow alias");
+ for(const formType of STAFF_WORKFLOW_TYPES){
+  const config=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"TRIAL independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:FINANCIAL_TYPES.has(formType)?"finance-1":""});
+  assert.equal(config.response.status,200,formType+" route configuration: "+JSON.stringify(config.data));
+  const payload=validStaffPayload(formType);
+  let result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,payload});
+  assert.equal(result.response.status,422,formType+" must reject a missing declaration");
+  assert.equal(result.data.code,"SIGNATURE_DECLARATION_REQUIRED",formType+" missing declaration reason");
+  result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,payload,signatureDeclaration:{type:"Internal completion"}});
+  assert.equal(result.response.status,201,formType+" TRIAL submission: "+JSON.stringify(result.data));
+  assert.equal(result.data.request.signatureDeclaration.type,"Internal completion");
+  assert.equal(result.data.request.externalSignatureDeliveryStatus,"NOT_REQUIRED");
+  const externalDeclaration={type:"Requires external signature",externalSignerName:"TRIAL External Signer",externalSignerRole:"TRIAL Partner",externalSignerEmail:"trial.signer@example.invalid"};
+  result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,payload,signatureDeclaration:externalDeclaration});
+  assert.equal(result.response.status,201,formType+" external-signature TRIAL submission: "+JSON.stringify(result.data));
+  assert.deepEqual(result.data.request.signatureDeclaration,externalDeclaration);
+  assert.equal(result.data.request.externalSignatureDeliveryStatus,"AWAITING_EXTERNAL_DELIVERY");
+ }
+});
+
+test("staff form declaration is mandatory when delivery flags are OFF",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
  let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
  assert.equal(result.response.status,200);
  const payload={amount:100000,currency:"TZS",period:"December 2026",justification:"Test request",recoveryMonths:5,monthlyRecovery:20000};
  result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,payload});
+ assert.equal(result.response.status,422);assert.equal(result.data.code,"SIGNATURE_DECLARATION_REQUIRED");
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,payload,signatureDeclaration:{type:"Internal completion"}});
  assert.equal(result.response.status,201);
- assert.equal(result.data.request.signatureDeclaration,null);
+ assert.equal(result.data.request.signatureDeclaration.type,"Internal completion");
+ assert.equal(result.data.request.externalSignatureDeliveryStatus,"NOT_REQUIRED");
 });
 
+test("external-signature staff requests cannot be marked completed while delivery/signature is pending",async()=>{
+ const h=harness(),formType="SALARY_ADVANCE_REQUEST";
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
+ assert.equal(result.response.status,200);
+ const signatureDeclaration={type:"Requires external signature",externalSignerName:"External Reviewer",externalSignerRole:"Project Partner",externalSignerEmail:"reviewer@example.org"};
+ const payload={amount:100000,currency:"TZS",period:"December 2026",justification:"Trial request",recoveryMonths:5,monthlyRecovery:20000};
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration,payload});
+ assert.equal(result.response.status,201);
+ const id=result.data.request.id;
+ result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/review","POST",{});
+ assert.equal(result.response.status,200);
+ result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
+ assert.equal(result.response.status,200);
+ assert.equal(result.data.request.status,"FINANCE_PENDING");
+ result=await call(h,"finance-1","/api/staff-form-workflow/requests/"+id+"/finance","POST",{decision:"COMPLETE",transactionReference:"TRIAL-BANK-001"});
+ assert.equal(result.response.status,409);
+ assert.equal(result.data.code,"EXTERNAL_SIGNATURE_PENDING");
+ const stored=h.records.get(id);
+ assert.equal(stored.status,"FINANCE_PENDING");
+ assert.equal(stored.applicationStatus,"APPROVED");
+ assert.equal(stored.externalSignatureDeliveryStatus,"AWAITING_EXTERNAL_DELIVERY");
+ assert.equal(stored.paymentTransactionReference,undefined);
+});
+
+test("requester can cancel an undelivered external-signature request; cancellation is audited and terminal",async()=>{
+ const h=harness(),formType="SALARY_ADVANCE_REQUEST";
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
+ assert.equal(result.response.status,200);
+ const signatureDeclaration={type:"Requires external signature",externalSignerName:"TRIAL External Reviewer",externalSignerRole:"TRIAL Partner",externalSignerEmail:"trial.reviewer@example.invalid"};
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration,payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"TRIAL cancellation lifecycle",recoveryMonths:5,monthlyRecovery:20000}});
+ assert.equal(result.response.status,201);
+ const id=result.data.request.id;
+ result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/cancel","POST",{reason:"Wrong signer details"});
+ assert.equal(result.response.status,403);
+ assert.equal(result.data.code,"CANCELLATION_FORBIDDEN");
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/cancel","POST",{});
+ assert.equal(result.response.status,422);
+ assert.equal(result.data.code,"CANCELLATION_REASON_REQUIRED");
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/cancel","POST",{reason:"TRIAL requester cancellation"});
+ assert.equal(result.response.status,200);
+ assert.equal(result.data.request.status,"CANCELLED");
+ assert.equal(result.data.request.applicationStatus,"CANCELLED");
+ assert.equal(result.data.request.externalSignatureDeliveryStatus,"CANCELLED");
+ assert.equal(result.data.request.assignedUid,null);
+ assert.ok(result.data.request.audit.some(event=>event.event==="CANCELLED"&&event.actorUid==="requester-1"));
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/resubmit","POST",{});
+ assert.equal(result.response.status,403);
+ assert.equal(result.data.code,"RESUBMISSION_FORBIDDEN");
+});
+test("external-signature cancellation is refused after delivery has started or signature is recorded",async()=>{
+ const h=harness(),formType="SALARY_ADVANCE_REQUEST";
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
+ assert.equal(result.response.status,200);
+ const declaration={type:"Requires external signature",externalSignerName:"TRIAL Signer",externalSignerRole:"TRIAL Partner",externalSignerEmail:"trial.signer@example.invalid"};
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:declaration,payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"TRIAL delivery boundary",recoveryMonths:5,monthlyRecovery:20000}});
+ assert.equal(result.response.status,201);
+ const id=result.data.request.id;
+ h.records.set(id,{...h.records.get(id),externalDeliveryDispatchedAt:"2026-12-24T00:00:00Z"});
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/cancel","POST",{reason:"Too late"});
+ assert.equal(result.response.status,409);
+ assert.equal(result.data.code,"EXTERNAL_DELIVERY_ALREADY_STARTED");
+ h.records.set(id,{...h.records.get(id),externalSignatureDeliveryStatus:"SIGNED",externalDeliveryDispatchedAt:null});
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/cancel","POST",{reason:"Already signed"});
+ assert.equal(result.response.status,409);
+ assert.equal(result.data.code,"EXTERNAL_SIGNATURE_ALREADY_COMPLETED");
+});
 test("returned external-signature request retains its declaration and validates corrected payload on resubmit",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
  let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
@@ -101,6 +214,7 @@ test("returned external-signature request retains its declaration and validates 
  const originalPayload={amount:100000,currency:"TZS",period:"December 2026",justification:"Initial request",recoveryMonths:5,monthlyRecovery:20000};
  result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration,payload:originalPayload});
  assert.equal(result.response.status,201);
+ assert.equal(result.data.request.externalSignatureDeliveryStatus,"AWAITING_EXTERNAL_DELIVERY");
  const id=result.data.request.id;
  const historicalDeclaration={type:"Requires external signature",externalSignerName:"Historical Signer",externalSignerRole:"Partner",externalSignerEmail:"historical@example.org"};
  h.records.set(id,{...h.records.get(id),signatureDeclaration:historicalDeclaration});
@@ -113,6 +227,7 @@ test("returned external-signature request retains its declaration and validates 
  result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/resubmit","POST",{payload:correctedPayload});
  assert.equal(result.response.status,200);
  assert.deepEqual(result.data.request.signatureDeclaration,historicalDeclaration);
+ assert.equal(result.data.request.externalSignatureDeliveryStatus,"AWAITING_EXTERNAL_DELIVERY");
  assert.deepEqual(result.data.request.payload,correctedPayload);
  assert.equal(result.data.request.status,"PENDING_APPROVAL");
  assert.equal(result.data.request.applicationStatus,"SUBMITTED");

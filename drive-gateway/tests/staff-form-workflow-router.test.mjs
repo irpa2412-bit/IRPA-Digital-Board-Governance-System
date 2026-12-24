@@ -31,6 +31,9 @@ test("staff-form implementation keeps self-approval, profile, stage and finance 
  assert.match(source,/Independent authorisation for ED-originated request/);
  assert.match(source,/administrativeProfiles/);
  assert.match(source,/mostSeniorDirector/);
+ assert.match(source,/validateSignaturePrerequisiteDeclaration\(body\.signatureDeclaration\)/);
+ assert.match(source,/EXTERNAL_SIGNATURE_PENDING/);
+ assert.match(source,/AWAITING_EXTERNAL_DELIVERY/);
  assert.match(source,/nextRequiredStage/);
  assert.match(source,/EMERGENCY_LOAN_TERMS_REQUIRED/);
  assert.match(source,/FUNDS_CONFIRMATION_FIELDS_REQUIRED/);
@@ -54,6 +57,10 @@ test("ED profile exposes the staff-form route editor while Employee Payments rem
  assert.match(editor,/Save authorisation route/);
  assert.match(editor,/Add approval stage/);
  assert.match(payments,/Review complete form/);
+ assert.doesNotMatch(payments,/VITE_STAFF_FORM_SIGNATURE_DECLARATION_ENABLED/);
+ assert.match(payments,/Prerequisite declaration/);
+ assert.match(payments,/External signer name/);
+ assert.match(payments,/Awaiting external delivery/);
  assert.match(payments,/My pending authorisation tasks/);
 });
 
