@@ -317,7 +317,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       record.ownerCollectionLinkIssuedAt=now().toISOString();
       const base=String(appUrl||"").replace(/\/$/,"");
       if(!/^https:\/\//i.test(base))throw fail("A secure application URL is required for payment-sheet links.",503,"PAYMENT_SHEET_APP_URL_UNAVAILABLE");
-      const ownerLink=base+"/?paymentOwnerSheet="+encodeURIComponent(id);
+      const ownerLink=base+"/?portal=Signature%20Platform&paymentOwnerSheet="+encodeURIComponent(id);
       for(const row of record.signers){row.invitationStatus="QUEUED";row.emailLinkTokenHistory=[];row.emailLinkSessions=[];}
       record.status="DISPATCHING";
       await appendAudit(record,{event:"PAYMENT_SHEET_DISPATCH_STARTED",actorUid:String(actor.uid),at:now().toISOString(),signerCount:record.signers.length});
@@ -328,7 +328,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         const issued=await issueEmailSigningLink({envelopeId:id,signerId:row.signerId,email:row.email,now:now(),secret:tokenSecret});
         row.tokenHash=issued.record.tokenHash;row.emailHash=issued.record.emailHash;row.emailLinkStatus="issued";
         const token=id+"."+row.signerId+"."+issued.token;
-        const link=base+"/?paymentSignerToken="+encodeURIComponent(token);
+        const link=base+"/?portal=Signature%20Platform&paymentSignerToken="+encodeURIComponent(token);
         try{const sent=await sendLink({email:row.email,link,kind:"signer"});if(sent?.accepted!==true)throw new Error("Payment-sheet signer email was not accepted by SMTP.");row.invitationStatus="SENT";deliveries.push({signerId:row.signerId,status:"SENT"});}
         catch(error){row.invitationStatus="FAILED";deliveries.push({signerId:row.signerId,status:"FAILED",code:String(error?.code||"MAIL_DELIVERY_FAILED")});}
         await saveRecord(record);
@@ -403,7 +403,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await saveRecord(record);
       let notificationStatus="NOT_CONFIGURED";
       if(typeof sendOwnerNotice==="function"){
-        const link=String(appUrl||"").replace(/\/$/,"")+"/?paymentOwnerSheet="+encodeURIComponent(id);
+        const link=String(appUrl||"").replace(/\/$/,"")+"/?portal=Signature%20Platform&paymentOwnerSheet="+encodeURIComponent(id);
         try{const sent=await sendOwnerNotice({email:record.requesterEmail||record.ownerCollectionEmail,link,kind:"requester-notice"});if(sent?.accepted!==true)throw new Error("Requester notification was not accepted by SMTP.");notificationStatus="SENT";await appendAudit(record,{event:"PAYMENT_REQUESTER_NOTIFIED",actorUid:String(user.uid),signerId:row.signerId,at:now().toISOString()});}
         catch(error){notificationStatus="FAILED";await appendAudit(record,{event:"PAYMENT_REQUESTER_NOTIFICATION_FAILED",actorUid:String(user.uid),signerId:row.signerId,at:now().toISOString(),code:String(error?.code||"MAIL_DELIVERY_FAILED")});}
       }
