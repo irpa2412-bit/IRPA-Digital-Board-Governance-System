@@ -36,7 +36,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
  const [category,setCategory]=useState("title"),[signerUid,setSignerUid]=useState(""),[drag,setDrag]=useState(null);
  const [copies,setCopies]=useState([]),[reviewed,setReviewed]=useState({}),[copyUrls,setCopyUrls]=useState({}),[previewLoaded,setPreviewLoaded]=useState({}),[serverPreviewUrls,setServerPreviewUrls]=useState({});
  const [signerPayment,setSignerPayment]=useState({}),[termsAccepted,setTermsAccepted]=useState(false),[termsPersisted,setTermsPersisted]=useState(false),[termsBusy,setTermsBusy]=useState(false);
- const [payerRows,setPayerRows]=useState([]),[manageBusy,setManageBusy]=useState(false),[manageError,setManageError]=useState(""),[mobileChecks,setMobileChecks]=useState({}),[compiledSheetUrl,setCompiledSheetUrl]=useState("");
+ const [payerRows,setPayerRows]=useState([]),[manageBusy,setManageBusy]=useState(false),[manageError,setManageError]=useState(""),[mobileChecks,setMobileChecks]=useState({}),[sourceSheetUrl,setSourceSheetUrl]=useState(""),[compiledSheetUrl,setCompiledSheetUrl]=useState("");
  const signers=useMemo(()=>recipients.filter(r=>r?.uid).map(r=>({uid:String(r.uid),name:r.name||r.email||"Signer",email:r.email||""})),[recipients]);
  const updateSignerPayment=(uid,key,value)=>{setSignerPayment(prev=>({...prev,[uid]:{...prev[uid],[key]:value}}));setTermsAccepted(false);setTermsPersisted(false);};
  useEffect(()=>{if(!signers.some(s=>s.uid===signerUid))setSignerUid(signers[0]?.uid||"");setCopies([]);setReviewed({});setGatewayResult(null);setPreviewLoaded({});onCopiesReady([]);},[signers]);
@@ -148,6 +148,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
   }catch(e){setError(e?.message||"Payer terms could not be recorded.");}
   finally{setTermsBusy(false);}
  };
+ useEffect(()=>()=>{if(sourceSheetUrl)URL.revokeObjectURL(sourceSheetUrl);if(compiledSheetUrl)URL.revokeObjectURL(compiledSheetUrl);},[sourceSheetUrl,compiledSheetUrl]);
  const loadPayerOverview=async()=>{
   if(!gatewayResult?.id||!auth.currentUser)return;
   setManageBusy(true);setManageError("");
@@ -155,13 +156,20 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
    const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/manage",{headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store"});
    const result=await response.json().catch(()=>({}));if(!response.ok||result.ok!==true)throw new Error(result.error||"Payer management is unavailable.");
-   const compiled=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/compiled.pdf",{headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store"});
-   if(!compiled.ok)throw new Error("The requester compiled payment sheet is unavailable.");
-   const bytes=new Uint8Array(await compiled.arrayBuffer());if(bytes.length<5||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("Gateway did not return a valid compiled payment sheet.");
-   const digest=await crypto.subtle.digest("SHA-256",bytes),hash=[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");
-   if(compiled.headers.get("x-document-sha256")!==hash)throw new Error("The compiled payment-sheet hash check failed.");
-   const nextUrl=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
-   setCompiledSheetUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return nextUrl;});
+   const [source,compiled]=await Promise.all([
+    fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/source.pdf",{headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store"}),
+    fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/compiled.pdf",{headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store"})
+   ]);
+   const readPdf=async response=>{
+    if(!response.ok)throw new Error("An authorised requester payment-sheet PDF is unavailable.");
+    const bytes=new Uint8Array(await response.arrayBuffer());if(bytes.length<5||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("Gateway did not return a valid payment-sheet PDF.");
+    const digest=await crypto.subtle.digest("SHA-256",bytes),hash=[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");
+    if(response.headers.get("x-document-sha256")!==hash)throw new Error("A requester payment-sheet PDF hash check failed.");
+    return URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+   };
+   const nextSource=await readPdf(source),nextCompiled=await readPdf(compiled);
+   setSourceSheetUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return nextSource;});
+   setCompiledSheetUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return nextCompiled;});
    setPayerRows(result.rows||[]);
   }catch(e){setManageError(e?.message||"Payment rows could not be loaded.");}
   finally{setManageBusy(false);}
@@ -253,7 +261,8 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
    {!dispatchResult&&<button type="button" disabled={dispatchBusy||!termsPersisted} onClick={sendInvitations} style={{marginTop:12}}>{dispatchBusy?"Sending secure links…":"Send signer invitations and owner collection link"}</button>}{dispatchResult&&<div style={{marginTop:14,borderTop:"1px solid var(--border)",paddingTop:12}}>
     <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}><h4 style={{margin:0}}>Payment progress and payer controls</h4><button type="button" className="secondary-button" disabled={manageBusy} onClick={loadPayerOverview}>{manageBusy?"Refreshing…":"Refresh rows"}</button><button type="button" className="secondary-button" onClick={downloadFinancePdf}>Download Finance PDF (authorised Finance role)</button></div>
     {manageError&&<p role="alert" style={{color:"var(--danger,#b91c1c)"}}>{manageError}</p>}
-    <h4 style={{marginTop:14}}>Compiled requester-layout sheet — signed and pending rows</h4>{compiledSheetUrl&&<iframe title="Compiled requester-layout payment sheet" src={compiledSheetUrl} style={{width:"100%",height:"min(60vh,680px)",border:"1px solid var(--border)",background:"#fff"}}/>}
+    <h4 style={{marginTop:14}}>Original source sheet — requester access</h4>{sourceSheetUrl&&<iframe title="Original source payment sheet" src={sourceSheetUrl} style={{width:"100%",height:"min(50vh,600px)",border:"1px solid var(--border)",background:"#fff"}}/>}
+    <h4>Compiled requester-layout sheet — signed and pending rows</h4>{compiledSheetUrl&&<iframe title="Compiled requester-layout payment sheet" src={compiledSheetUrl} style={{width:"100%",height:"min(60vh,680px)",border:"1px solid var(--border)",background:"#fff"}}/>}
     <div style={{overflowX:"auto",marginTop:10}}><table style={{width:"100%",minWidth:640,borderCollapse:"collapse"}}><thead><tr><th>Signer</th><th>Signature</th><th>Payment</th><th>Paid at</th></tr></thead><tbody>{payerRows.map(row=><tr key={row.signerId}><td>{row.signerName}<div className="table-subtext">{row.amount} {row.currency}</div></td><td>{row.status==="PAID"?"SIGNED":row.status}</td><td>{row.status==="PAID"?"PAID":row.paymentMethod==="mobile_money"&&!row.mobileNumberVerified?"Mobile verification pending":"Pending payment"}</td><td>{row.paidAt||"—"}</td></tr>)}</tbody></table></div>
     {payerRows.map(row=><article key={row.signerId} style={{marginTop:12,padding:12,border:"1px solid var(--border)",borderRadius:8}}>
      <strong>{row.signerName} — {row.status}</strong>
