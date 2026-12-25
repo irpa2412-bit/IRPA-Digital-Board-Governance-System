@@ -51,3 +51,7 @@ No payment copies are written to generic documents, My Documents or shared Drive
 - No live signer invitation, real document, production record, rules publication, feature flag, merge or deployment is part of this PR.
 - Before release, require the three-signer real-route acceptance test, the owner/signer phone-size browser tests, measured signing duration below 60 seconds, the web build and non-payment signing regressions to pass. Cloudflare Free CPU compliance remains unproven until a representative Workerd/Cloudflare runtime measurement is available; do not infer it from Node timing alone.
 - One consolidated test-failure register remains authoritative.
+
+## Signature Portal-only route integration (2026-12-25)
+
+Payment signer and owner collection links use the existing authenticated portal deep-link: `?portal=Signature%20Platform` with exactly one of `paymentSignerToken` or `paymentOwnerSheet`. The existing `SignaturePlatformWithUpload` component resolves that payment-only route and mounts `PaymentSheetSigningPage`; ordinary Signature Portal navigation continues to render the existing workspace. Ambiguous links containing both payment route parameters fail closed. The shared `src/App.jsx` route dispatcher and the shared Gateway/Meeting signing entrypoint are unchanged. Invitation tokens remain link credentials; short-lived session credentials continue to be sent in request headers.
