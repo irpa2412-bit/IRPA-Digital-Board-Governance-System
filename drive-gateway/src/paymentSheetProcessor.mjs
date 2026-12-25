@@ -302,6 +302,7 @@ export class PaymentSheetProcessingDurableObject {
       const cleanupMatch = url.pathname.match(/^\/upload\/([0-9a-f-]{36})$/i);
       if (request.method === "DELETE" && cleanupMatch) {
         this.state.storage.sql.exec("DELETE FROM payment_artifact_chunks WHERE upload_id = ?", cleanupMatch[1]);
+        await this.state.storage.deleteAlarm();
         return json({ ok: true, deleted: true });
       }
       return json({ ok: false, error: "Not found." }, 404);
