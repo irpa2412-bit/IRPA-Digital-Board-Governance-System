@@ -94,7 +94,7 @@ function makePng(width,height,pixelAt=()=>[0,0,0,255]){
 function region(category,x,y,page=1){return {category,page,x,y,width:10,height:8};}
 function preparedManifest(requesterUid="owner-1",pageCount=3){
  return {
-  documentType:"PAYMENT_SHEET",title:"Synthetic payment sheet",period:"December 2026",
+  documentType:"PAYMENT_SHEET",title:"Synthetic payment sheet",period:"December 2026",ownerCollectionEmail:"owner@example.org",
   requesterUid,documentOwnerUid:requesterUid,
   sharedRegions:["title","period","currency","headings","declaration"].map((category,index)=>region(category,index*10,0,1)),
   signers:[
