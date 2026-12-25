@@ -18,7 +18,7 @@ export default function SignaturePlatformWithUpload({signerOnly=false,signingEnv
     <label>Signer email<input type="email" value={signerEmail} onChange={e=>setSignerEmail(e.target.value)} placeholder="name@example.org"/></label>
     <div style={{display:"flex",alignItems:"end"}}><button type="button" onClick={addPaymentSigner} disabled={!signerName.trim()||!/^\S+@\S+\.\S+$/.test(signerEmail.trim())}>Add signer</button></div>
    </div>
-   {paymentSigners.length>0&&<div style={{display:"grid",gap:6,marginTop:10}}>{paymentSigners.map(s=><div key={s.uid} style={{display:"flex",justifyContent:"space-between",gap:8}}><span>{s.name} · {s.email}</span><button type="button" className="text-button" onClick={()=>{setPaymentSigners(prev=>prev.filter(x=>x.uid!==s.uid));setReviewedCopies([]);}}>Remove</button></div>)}</div>}
+   {paymentSigners.length>0&&<div style={{display:"grid",gap:6,marginTop:10}}>{paymentSigners.map(s=><div key={s.uid} style={{display:"flex",justifyContent:"space-between",gap:8}}><span>{s.name} · {s.email}</span><button type="button" className="text-button" onClick={()=>{setPaymentSigners(prev=>prev.filter(x=>x.uid!==s.uid));}}>Remove</button></div>)}</div>}
    <ConfidentialPaymentSheetPalette sourceUrl={sourceUrl} documentId={doc.id} recipients={paymentSigners} />
    <p className="muted">Stage 1 ends after every copy is previewed, independently validated, stored and hash-bound. Invitations and signer access are Stage 2; this workspace does not send them.</p>
   </>}
