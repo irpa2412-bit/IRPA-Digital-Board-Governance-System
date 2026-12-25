@@ -215,7 +215,7 @@ export class PaymentSheetProcessingDurableObject {
     }
     const sourceInfo = metadataFor(sourceBytes);
     return {
-      ok: true, uploadId,
+      ok: true, uploadId, input,
       source: { byteLength: sourceInfo.byteLength, chunkCount: sourceInfo.chunkCount },
       signers: signerArtifacts,
       totalPixels,
