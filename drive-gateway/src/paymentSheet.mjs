@@ -114,7 +114,7 @@ function validatePreparedPaymentInput(input) {
   if(input?.documentType!=="PAYMENT_SHEET")throw fail("Payment-sheet workflow must be explicitly selected.");
   if(!clean(input.title)||!clean(input.period))throw fail("Payment sheet title and period are required.");
   const ownerEmail=clean(input.ownerCollectionEmail).toLowerCase();
-  if(!/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+$/.test(ownerEmail)||ownerEmail.length>254)throw fail("A valid document-owner collection email is required.",422,"PAYMENT_SHEET_OWNER_EMAIL_REQUIRED");
+  if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(ownerEmail)||ownerEmail.length>254)throw fail("A valid document-owner collection email is required.",422,"PAYMENT_SHEET_OWNER_EMAIL_REQUIRED");
   const required=["title","period","currency","headings","declaration"];
   const categories=new Set((input.sharedRegions||[]).map(region=>region?.category));
   for(const category of required)if(!categories.has(category))throw fail("Mark the shared "+category+" region before preparing signer copies.",422,"PAYMENT_SHEET_MASKING_REQUIRED");
@@ -123,7 +123,7 @@ function validatePreparedPaymentInput(input) {
   const signerIds=new Set(),emails=new Set();
   const signers=input.signers.map((signer,index)=>{
     const signerId=clean(signer.signerId),email=clean(signer.email).toLowerCase();
-    if(!signerId||signerIds.has(signerId)||!/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+$/.test(email)||emails.has(email))throw fail("Each signer requires a unique ID and email address.");
+    if(!signerId||signerIds.has(signerId)||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)||emails.has(email))throw fail("Each signer requires a unique ID and email address.");
     signerIds.add(signerId);emails.add(email);
     if(!validRect(signer.rowRegion)||!validRect(signer.signatureField))throw fail("Every signer requires a marked row and signature field.",422,"PAYMENT_SHEET_MASKING_REQUIRED");
     if(email===ownerEmail)throw fail("The owner collection email must be distinct from every signer email.",422,"PAYMENT_SHEET_OWNER_EMAIL_MUST_BE_DISTINCT");
