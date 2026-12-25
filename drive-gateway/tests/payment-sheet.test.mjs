@@ -99,7 +99,7 @@ function preparedManifest(requesterUid="owner-1",pageCount=3){
   sharedRegions:["title","period","currency","headings","declaration"].map((category,index)=>region(category,index*10,0,1)),
   signers:[
    {signerId:"preview-one",signerName:"Synthetic One",email:"one@example.org",rowRegion:region("row",10,30,1),signatureField:region("signature",10,45,1),amount:125000,currency:"TZS",paymentMethod:"mobile_money",signerFillsOwnParticulars:true},
-   {signerId:"preview-two",signerName:"Synthetic Two",email:"two@example.org",rowRegion:region("row",50,30,1),signatureField:region("signature",50,45,1),amount:85000,currency:"TZS",paymentMethod:"mobile_money",signerFillsOwnParticulars:true}
+   {signerId:"preview-two",signerName:"Synthetic Two",email:"two@example.org",rowRegion:region("row",50,30,1),signatureField:region("signature",50,45,1),amount:85000,currency:"TZS",paymentMethod:"mobile_money",signerFillsOwnParticulars:false}
   ],
   expectedPageCount:pageCount
  };
@@ -317,7 +317,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
   const token=new URL(invite.link).searchParams.get("paymentSignerToken");
   let opened=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:uid,body:{token}});
   assert.equal(opened.status,200);let openedBody=await opened.json(),sessionToken=openedBody.signer.sessionToken,oldParticularsVersion=openedBody.signer.particularsVersion;
-  const particulars=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/particulars",{method:"POST",user:uid,body:{particulars:{provider:"Synthetic Mobile",mobileNumber:"+25570000000"+(index+1),registeredName:"Synthetic Signer "+(index+1)}}});assert.equal(particulars.status,200);
+  const particulars=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/particulars",{method:"POST",user:signerId==="preview-two"?"owner-1":uid,body:{particulars:{provider:"Synthetic Mobile",mobileNumber:"+25570000000"+(index+1),registeredName:"Synthetic Signer "+(index+1)}}});assert.equal(particulars.status,200);
   const staleSign=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/sign",{method:"POST",user:uid,body:{sessionToken,signature:{type:"typed",value:"Synthetic Signer "+(index+1)},consent:true,confirmParticulars:true,particularsVersion:oldParticularsVersion}});
   assert.equal(staleSign.status,409,"a signer cannot confirm stale payment particulars");
   assert.equal((await staleSign.json()).code,"PAYMENT_PARTICULARS_CHANGED");
