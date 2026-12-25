@@ -64,7 +64,7 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
    const idToken=await current.getIdToken(true);
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(signer.sheetId)+"/signers/"+encodeURIComponent(signer.signerId)+"/particulars",{method:"POST",headers:{Authorization:"Bearer "+idToken,"content-type":"application/json"},body:JSON.stringify({particulars}),credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));if(!response.ok||data.ok!==true)throw new Error(data.error||"Payment particulars could not be saved.");
-   setParticularsReady(true);setConfirmParticulars(false);setSigner(value=>({...value,particularsReady:true}));
+   setParticularsReady(true);setConfirmParticulars(false);setSigner(value=>({...value,particularsReady:true,particularsVersion:Number(data.particularsVersion||value.particularsVersion||0)}));
   }catch(e){setError(e?.message||"Payment particulars could not be saved.");}
  };
  const submitSignature=async()=>{
@@ -75,9 +75,9 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
    if(!particularsReady||!confirmParticulars)throw new Error("Confirm your payment particulars before signing.");
    const current=auth.currentUser;await current?.reload();if(current?.emailVerified!==true)throw new Error("Verify your email again before signing.");
    const idToken=await current.getIdToken(true);
-   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(signer.sheetId)+"/signers/"+encodeURIComponent(signer.signerId)+"/sign",{method:"POST",headers:{Authorization:"Bearer "+idToken,"content-type":"application/json"},body:JSON.stringify({sessionToken,signature:{type:"drawn",value:signature},consent:true,confirmParticulars:true}),credentials:"omit",cache:"no-store"});
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(signer.sheetId)+"/signers/"+encodeURIComponent(signer.signerId)+"/sign",{method:"POST",headers:{Authorization:"Bearer "+idToken,"content-type":"application/json"},body:JSON.stringify({sessionToken,signature:{type:"drawn",value:signature},consent:true,confirmParticulars:true,particularsVersion:signer.particularsVersion}),credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));
-   if(!response.ok||data.ok!==true)throw new Error(data.error||"The signature was not accepted.");
+   if(!response.ok||data.ok!==true){if(data.code==="PAYMENT_PARTICULARS_CHANGED"){await refresh({silent:true});setConfirmParticulars(false);}throw new Error(data.error||"The signature was not accepted.");}
    setSigned(true);setSigner(value=>({...value,status:"SIGNED",signedAt:data.signedAt}));setError(data.notificationStatus==="FAILED"?"The signature was saved, but the owner notification failed. The owner collection page remains available.":"");
   }catch(e){setError(e?.message||"The payment-sheet signature could not be submitted.");}
   finally{setSubmitting(false);}
