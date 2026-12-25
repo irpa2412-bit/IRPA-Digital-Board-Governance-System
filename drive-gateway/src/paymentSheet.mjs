@@ -625,8 +625,14 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(String(actor?.uid||"")!==record.requesterUid&&financeAuthorized!==true)throw fail("Only the payer or an authorised Finance officer may mark payment.",403,"PAYMENT_MARK_PAID_FORBIDDEN");
       const index=record.signers.findIndex(row=>row.signerId===String(signerId));
       if(index<0)throw fail("Signer row not found.",404);
-      record.signers[index]=markPaymentRowPaid(record.signers[index],{actorUid:actor.uid,idempotencyKey,now:now()});
-      record.audit.push({event:"PAYMENT_MARKED_PAID",actorUid:actor.uid,signerId:String(signerId),at:record.signers[index].paidAt});
+      const existing=record.signers[index],key=clean(idempotencyKey);
+      if(existing.status==="PAID"){
+        if(key&&key===String(existing.paymentIdempotencyKey||""))return {ok:true,idempotent:true,status:"PAID",paidAt:existing.paidAt};
+        throw fail("This signer payment has already been marked paid.",409,"PAYMENT_ALREADY_MARKED_PAID");
+      }
+      record.signers[index]=markPaymentRowPaid(existing,{actorUid:actor.uid,idempotencyKey:key,now:now()});
+      record.status=record.signers.every(row=>row.status==="PAID")?"PAID":record.signers.every(row=>["SIGNED","PAID"].includes(row.status))?"SIGNED":"IN_PROGRESS";
+      await appendAudit(record,{event:"PAYMENT_MARKED_PAID",actorUid:String(actor.uid),signerId:String(signerId),at:record.signers[index].paidAt,idempotencyKey:key});
       await saveRecord(record);
       return {ok:true,status:"PAID",paidAt:record.signers[index].paidAt};
     },
