@@ -283,7 +283,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
   verifyFreshEmail:async user=>{if(user?.emailVerified!==true)throw Object.assign(new Error("email verification required"),{status:403});return user;},
   firestore:{get:(c,id)=>{firestoreCollections.push(c);return meta.get(c,id);},create:(c,id,v)=>{firestoreCollections.push(c);return meta.create(c,id,v);},update:(c,id,v)=>{firestoreCollections.push(c);return meta.update(c,id,v);}},
   storage:{put:item=>{storagePaths.push(item.path);return storage.put(item);},get:(path,id)=>{storagePaths.push(path);return storage.get(id);},delete:(path,id)=>{storagePaths.push(path);return storage.delete(id);}},
-  audit:{write:async(id,event)=>{auditEvents.push(event);return{ok:true};}},
+  audit:{write:async(id,event)=>{firestoreCollections.push("paymentSheets_audit");auditEvents.push(event);return{ok:true};}},
   mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}},
   paymentSheetEncryptionKey:secret,
   resolvePaymentFinanceAuthority:async user=>user?.uid==="finance-uid",
@@ -301,7 +301,6 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  assert.equal(mail.length,4,"three signer links and one owner collection link are dispatched");
  assert.ok(mail.every(message=>Object.keys(message).sort().join(",")==="email,kind,link"),"payment emails carry only recipient, link and non-sensitive kind");
  assert.ok(mail.every(message=>!JSON.stringify(message).includes("125000")&&!JSON.stringify(message).includes("registeredName")),"payment amounts and particulars never enter email payloads");
- assert.ok(mail.every(message=>Object.keys(message).sort().join(",")==="email,kind,link"),"mail payloads contain only recipient, kind and link");
  const ownerLink=mail.find(message=>message.kind==="owner").link;
  assert.match(ownerLink,/paymentOwnerSheet=/);
  let ownerSessionToken="";
@@ -363,7 +362,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  assert.equal(record.audit.filter(event=>event.event==="PAYMENT_SIGNER_SIGNED").length,3);
  assert.equal(auditEvents.filter(event=>event.event==="PAYMENT_REQUESTER_NOTIFIED").length,3);
  assert.ok(auditEvents.every(event=>event.paymentSheetId===id),"lifecycle audit stays in the payment-sheet audit boundary");
- assert.ok(firestoreCollections.length>0&&firestoreCollections.every(name=>name==="paymentSheets"),"Gateway lifecycle never creates or reads generic documents or envelopes");
+ assert.ok(firestoreCollections.length>0&&firestoreCollections.every(name=>["paymentSheets","paymentSheets_audit"].includes(name)),"Gateway lifecycle uses only paymentSheets and paymentSheets_audit, never generic documents or envelopes");
  assert.ok(storagePaths.length>0&&storagePaths.every(path=>String(path).startsWith("payment-sheets/")),"all stored copies remain under payment-sheets/");
  assert.equal(storage.objs.size,7,"only payment-sheet source, three masked copies and three signed copies are stored");
 });
