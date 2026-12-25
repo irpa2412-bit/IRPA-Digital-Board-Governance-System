@@ -327,28 +327,47 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await saveRecord(record);
       return {id,status:record.status,signers:record.signers.map(row=>({signerId:row.signerId,status:row.status,invitationStatus:row.invitationStatus}))};
     },
-    async prepareFromRequesterCopies({input,sourceBytes,requester,preparedCopies}) {
+    async prepareFromRequesterPngPages({input,sourceBytes,requester,preparedPages}) {
       if(!requester?.uid||String(requester.uid)!==String(input?.requesterUid))throw fail("Requester identity mismatch.",403);
       if(String(input?.documentOwnerUid||"")!==String(requester.uid))throw fail("Only the authenticated document owner may prepare this payment sheet.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
-      const config=validatePreparedPaymentInput(input);
-      const original=new Uint8Array(sourceBytes||[]);
+      const config=validatePreparedPaymentInput(input),original=new Uint8Array(sourceBytes||[]);
       if(!original.length)throw fail("The original source PDF is unavailable.",422);
       if(original.length>10*1024*1024)throw fail("The original source PDF exceeds the 10 MB limit.",413,"PAYMENT_SHEET_SOURCE_TOO_LARGE");
       let sourcePdf;
       try{sourcePdf=await PDFDocument.load(original,{updateMetadata:false});}catch{throw fail("The original source is not a valid PDF.",422,"PAYMENT_SHEET_SOURCE_INVALID");}
-      const originalHash=await sha256Hex(original),pageCount=sourcePdf.getPageCount();
-      if(!Array.isArray(preparedCopies)||preparedCopies.length!==config.signers.length)throw fail("A separate masked copy is required for every signer.",422,"PAYMENT_SHEET_SIGNER_COPY_MISSING");
-      const bySigner=new Map(preparedCopies.map(copy=>[String(copy.signerId),copy]));
-      if(bySigner.size!==config.signers.length)throw fail("Duplicate signer copy identities are not allowed.",422,"PAYMENT_SHEET_SIGNER_COPY_DUPLICATE");
+      const originalHash=await sha256Hex(original),sourcePages=sourcePdf.getPages(),pageCount=sourcePages.length;
+      if(pageCount<1||pageCount>100)throw fail("Source PDF page count is outside the supported range.",422,"PAYMENT_SHEET_SOURCE_PAGE_COUNT");
+      if(!Array.isArray(preparedPages)||preparedPages.length!==config.signers.length*pageCount)throw fail("Every signer must supply one PNG image for every source page.",422,"PAYMENT_SHEET_SIGNER_PAGE_MISSING");
+      const byPage=new Map();
+      for(const item of preparedPages){
+        const signerId=String(item?.signerId||""),pageNumber=Number(item?.pageNumber),key=signerId+":"+pageNumber;
+        if(!signerId||!Number.isInteger(pageNumber)||pageNumber<1||pageNumber>pageCount||byPage.has(key))throw fail("Duplicate or invalid signer page identity.",422,"PAYMENT_SHEET_SIGNER_PAGE_DUPLICATE");
+        const bytes=item?.bytes instanceof Uint8Array?item.bytes:new Uint8Array(item?.bytes||[]);
+        if(!bytes.length||bytes.length>8*1024*1024)throw fail("Each signer PNG page must be no larger than 8 MB.",413,"PAYMENT_SHEET_PNG_TOO_LARGE");
+        byPage.set(key,{signerId,pageNumber,bytes});
+      }
+      const expectedKeys=new Set(config.signers.flatMap(signer=>Array.from({length:pageCount},(_,index)=>String(signer.signerId)+":"+(index+1))));
+      if(byPage.size!==expectedKeys.size||[...byPage.keys()].some(key=>!expectedKeys.has(key)))throw fail("Signer PNG page set does not exactly match the declared signers and source pages.",422,"PAYMENT_SHEET_SIGNER_PAGE_MISSING");
+      let totalPixels=0;
       const validated=[];
       for(const signer of config.signers){
-        const supplied=bySigner.get(String(signer.signerId));
-        if(!supplied?.bytes)throw fail("A masked copy is missing for signer "+signer.signerId+".",422,"PAYMENT_SHEET_SIGNER_COPY_MISSING");
-        const allowedRegions=[...config.sharedRegions,signer.rowRegion,signer.signatureField];
-        const checked=await validateImageOnlyPaymentCopy(supplied.bytes,{expectedPages:pageCount,allowedRegions});
-        if(clean(supplied.copyHash).toLowerCase()!==checked.copyHash)throw fail("The browser copy hash does not match the Gateway-calculated hash.",409,"PAYMENT_SHEET_COPY_HASH_MISMATCH");
-        if(checked.copyHash===originalHash)throw fail("Signer copy is identical to the original source.",422,"PAYMENT_SHEET_COPY_EQUALS_ORIGINAL");
-        validated.push({signer,bytes:new Uint8Array(supplied.bytes),copyHash:checked.copyHash,pageCount:checked.pageCount});
+        const pngPages=[];
+        const pageSizes=[];
+        for(let pageNumber=1;pageNumber<=pageCount;pageNumber++){
+          const supplied=byPage.get(String(signer.signerId)+":"+pageNumber),size=expectedPaymentPagePixels(sourcePages[pageNumber-1]);
+          const allowedRegions=[...config.sharedRegions,signer.rowRegion,signer.signatureField];
+          const checked=await decodeAndValidateMaskedPaymentPng(supplied.bytes,{expectedWidth:size.width,expectedHeight:size.height,pageNumber,allowedRegions});
+          totalPixels+=checked.width*checked.height;
+          if(totalPixels>30000000)throw fail("All signer PNG pages exceed the aggregate decoded-pixel limit.",413,"PAYMENT_SHEET_TOTAL_PIXELS_TOO_LARGE");
+          pngPages.push({bytes:supplied.bytes});
+          pageSizes.push(size);
+          checked.rgba=null;
+        }
+        const copyBytes=await createPaymentPdfFromPngPages(pngPages,pageSizes);
+        if(copyBytes.length>15*1024*1024)throw fail("Gateway-generated signer PDF exceeds the 15 MB limit.",413,"PAYMENT_SHEET_COPY_TOO_LARGE");
+        const copyHash=await sha256Hex(copyBytes);
+        if(copyHash===originalHash)throw fail("Signer copy is identical to the original source.",422,"PAYMENT_SHEET_COPY_EQUALS_ORIGINAL");
+        validated.push({signer,bytes:copyBytes,copyHash,pageCount});
       }
       const id="PAY-"+crypto.randomUUID(),stored=[];
       try{
@@ -364,7 +383,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           id,documentType:"PAYMENT_SHEET",title:config.title,period:config.period,
           requesterUid:String(requester.uid),documentOwnerUid:String(input.documentOwnerUid),
           originalHash,originalStorageId,sharedRegions:config.sharedRegions,
-          totalsRevealed:false,signingMode:"PARALLEL",status:"PREPARED",
+          totalsRevealed:config.sharedRegions.some(region=>region.category==="totals"),signingMode:"PARALLEL",status:"PREPARED",
           createdAt:now().toISOString(),
           signers:config.signers.map(signer=>({
             signerId:String(signer.signerId),signerName:String(signer.signerName||"").slice(0,120),
@@ -373,7 +392,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
             status:"PENDING",invitationStatus:"NOT_SENT",confirmed:false,flagged:false
           })),
           signerCopies,
-          audit:[{event:"PAYMENT_SHEET_PREPARED",actorUid:String(requester.uid),at:now().toISOString(),originalHash,copyHashes:signerCopies.map(copy=>({signerId:copy.signerId,copyHash:copy.copyHash}))}]
+          audit:[{event:"PAYMENT_SHEET_PREPARED_FROM_GATEWAY_VALIDATED_PNG",actorUid:String(requester.uid),at:now().toISOString(),originalHash,copyHashes:signerCopies.map(copy=>({signerId:copy.signerId,copyHash:copy.copyHash,pageCount:copy.pageCount}))}]
         };
         await meta.create("paymentSheets",id,record);
         return {id,status:"PREPARED",originalHash,signers:signerCopies.map(copy=>({signerId:copy.signerId,copyHash:copy.copyHash,pageCount:copy.pageCount}))};
@@ -381,6 +400,16 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         for(const storageId of stored)await storage.delete?.(storageId).catch?.(()=>{});
         throw error;
       }
+    },
+    async getRequesterPreview({id,signerId,user}) {
+      const record=await getRecord(id);
+      if(String(user?.uid||"")!==String(record.requesterUid)||record.status!=="PREPARED")throw fail("Requester preview is restricted to the authenticated requester before invitation.",403,"PAYMENT_SHEET_PREVIEW_FORBIDDEN");
+      const row=record.signers.find(item=>item.signerId===String(signerId));
+      const asset=record.signerCopies.find(item=>item.signerId===String(signerId));
+      if(!row||!asset||row.invitationStatus!=="NOT_SENT"||asset.originalHash!==record.originalHash)throw fail("Prepared signer preview is unavailable.",403,"PAYMENT_SHEET_PREVIEW_FORBIDDEN");
+      const bytes=await privateGet(asset.storageId);
+      if(await sha256Hex(bytes)!==asset.copyHash)throw fail("Prepared signer PDF integrity check failed.",409,"PAYMENT_SHEET_COPY_HASH_MISMATCH");
+      return {bytes,hash:asset.copyHash,originalHash:asset.originalHash};
     },
     async getSignerCopy({id,signerId,user}) {
       const record=await getRecord(id);
