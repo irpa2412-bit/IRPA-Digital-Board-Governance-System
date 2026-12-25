@@ -50,7 +50,7 @@ export async function handlePaymentSheetRoute(request,ctx){
     const uploadId=crypto.randomUUID(),stub=ctx.paymentSheetProcessor.get(ctx.paymentSheetProcessor.idFromName(uploadId));
     const processorHeaders=new Headers({"content-type":request.headers.get("content-type")||"","X-IRPA-Payment-Upload-Id":uploadId,"X-IRPA-Payment-Owner-Uid":String(user.uid)});
     const contentLength=request.headers.get("content-length");if(contentLength)processorHeaders.set("content-length",contentLength);
-    const processed=await stub.fetch(new Request("https://payment-sheet-processor/prepare",{method:"POST",headers:processorHeaders,body:request.body}));
+    const processed=await stub.fetch(new Request("https://payment-sheet-processor/prepare",{method:"POST",headers:processorHeaders,body:request.body,duplex:"half"}));
     if(!processed.ok){const error=await processed.json().catch(()=>({}));throw fail(String(error.error||"Payment image processing failed."),processed.status,String(error.code||"PAYMENT_SHEET_PROCESSOR_FAILURE"));}
     const artifacts=await processed.json();
     try{
