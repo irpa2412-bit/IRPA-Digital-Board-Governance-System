@@ -137,21 +137,41 @@ async function readWorkerdSnapshot() {
   const processes = new Map();
   await Promise.all(names.map(async pid => {
     try {
-      const [stat, comm, status] = await Promise.all([readFile("/proc/"+pid+"/stat","utf8"),readFile("/proc/"+pid+"/comm","utf8"),readFile("/proc/"+pid+"/status","utf8")]);
+      const [stat, comm, status, cmdline] = await Promise.all([
+        readFile("/proc/"+pid+"/stat","utf8"),
+        readFile("/proc/"+pid+"/comm","utf8"),
+        readFile("/proc/"+pid+"/status","utf8"),
+        readFile("/proc/"+pid+"/cmdline","utf8").catch(() => "")
+      ]);
       const fields=stat.slice(stat.lastIndexOf(")")+2).trim().split(/\\s+/),rss=status.match(/^VmRSS:\\s+(\\d+)\\s+kB/m);
-      processes.set(Number(pid),{ppid:Number(fields[1]),cpuTicks:Number(fields[11])+Number(fields[12]),comm:comm.trim(),rssBytes:Number(rss?.[1]||0)*1024});
+      processes.set(Number(pid),{ppid:Number(fields[1]),cpuTicks:Number(fields[11])+Number(fields[12]),comm:comm.trim(),cmdline,rssBytes:Number(rss?.[1]||0)*1024});
     } catch {}
   }));
   const descendants=new Set([process.pid]);let changed=true;
   while(changed){changed=false;for(const [pid,item] of processes)if(!descendants.has(pid)&&descendants.has(item.ppid)){descendants.add(pid);changed=true;}}
-  const children=[...descendants].filter(pid=>pid!==process.pid),workerd=children.filter(pid=>/workerd/i.test(processes.get(pid)?.comm||"")),selected=workerd.length?workerd:children;
-  return {cpuTicks:selected.reduce((n,pid)=>n+(processes.get(pid)?.cpuTicks||0),0),rssBytes:selected.reduce((n,pid)=>n+(processes.get(pid)?.rssBytes||0),0),names:selected.map(pid=>processes.get(pid)?.comm||"unknown")};
+  const children=[...descendants].filter(pid=>pid!==process.pid);
+  const workerProcesses=[...processes.keys()].filter(pid=>/workerd/i.test((processes.get(pid)?.comm||"")+" "+(processes.get(pid)?.cmdline||"")));
+  const selected=workerProcesses.length?workerProcesses:children;
+  return {pids:selected,cpuTicks:selected.reduce((n,pid)=>n+(processes.get(pid)?.cpuTicks||0),0),rssBytes:selected.reduce((n,pid)=>n+(processes.get(pid)?.rssBytes||0),0),names:selected.map(pid=>processes.get(pid)?.comm||"unknown")};
 }
 function startWorkerdResourceSampler(){
-  let baseline=null,latest=null,peak=0,sampling;
-  const sample=async()=>{const v=await readWorkerdSnapshot();if(v){baseline??=v;latest=v;peak=Math.max(peak,v.rssBytes);}};
+  let workerBaseline=null,workerLatest=null,workerPeak=0,harnessPeak=process.memoryUsage().rss,sampling;
+  const harnessCpuBaseline=process.cpuUsage();
+  const sample=async()=>{
+    const v=await readWorkerdSnapshot();
+    harnessPeak=Math.max(harnessPeak,process.memoryUsage().rss);
+    if(v&&v.pids.length){workerBaseline??=v;workerLatest=v;workerPeak=Math.max(workerPeak,v.rssBytes);}
+  };
   sampling=sample();const timer=setInterval(()=>{sampling=sampling.then(sample).catch(()=>{});},25);timer.unref?.();
-  return {async stop(){clearInterval(timer);await sampling;await sample();const ticks=baseline&&latest?Math.max(0,latest.cpuTicks-baseline.cpuTicks):null;return {cpuMs:ticks===null?null:ticks*10,peakRssBytes:peak||null,names:latest?.names||[]};}};
+  return {async stop(){
+    clearInterval(timer);await sampling;await sample();
+    if(workerBaseline&&workerLatest){
+      const ticks=Math.max(0,workerLatest.cpuTicks-workerBaseline.cpuTicks);
+      return {cpuMs:ticks*10,peakRssBytes:workerPeak,cpuSource:"Workerd process tree (/proc)",memorySource:"Workerd process RSS",names:workerLatest.names};
+    }
+    const cpu=process.cpuUsage(harnessCpuBaseline);
+    return {cpuMs:(cpu.user+cpu.system)/1000,peakRssBytes:harnessPeak,cpuSource:"Node test harness fallback (Workerd process not visible)",memorySource:"Node test harness RSS fallback (not Worker-only)",names:[]};
+  }};
 }
 
 async function getArtifact(stub, uploadId, key, metadata) {
@@ -185,7 +205,7 @@ test("Workerd SQLite Durable Object validates three signers × two realistic Let
   assert.ok(PAGE_PIXELS < 2_000_000);
   assert.equal(result.signers.length, 3);
   assert.ok(elapsedMs < 30_000, "the Workerd Durable Object completes within its 30-second default CPU allowance");
-  console.log("[PAYMENT_SHEET_WORKERD_METRICS] signers=3 pagesPerSigner=2 pagePixels=" + PAGE_PIXELS + " totalPixels=" + result.totalPixels + " requestBytes=" + multipart.requestBytes + " bundleBytes=" + bundleBytes + " wallMs=" + elapsedMs.toFixed(1) + " cpuMs=" + (resourceMetrics.cpuMs ?? "unavailable") + " peakWorkerdRssBytes=" + (resourceMetrics.peakRssBytes ?? "unavailable") + " processes=" + resourceMetrics.names.join(","));
+  console.log("[PAYMENT_SHEET_WORKERD_METRICS] signers=3 pagesPerSigner=2 pagePixels=" + PAGE_PIXELS + " totalPixels=" + result.totalPixels + " requestBytes=" + multipart.requestBytes + " bundleBytes=" + bundleBytes + " wallMs=" + elapsedMs.toFixed(1) + " cpuMs=" + (resourceMetrics.cpuMs ?? "unavailable") + " cpuSource=" + resourceMetrics.cpuSource + " peakRssBytes=" + (resourceMetrics.peakRssBytes ?? "unavailable") + " memorySource=" + resourceMetrics.memorySource + " processes=" + resourceMetrics.names.join(","));
 
   const source = await getArtifact(stub, uploadId, "source", result.source);
   assert.ok(source.byteLength > 0);
@@ -253,7 +273,8 @@ test("Gateway prepare route delegates three-signer PNG checking and PDF creation
   const gatewayRequest = new Request("https://gateway.test/api/payment-sheets/prepare", {
     method: "POST",
     headers: { "content-type": multipart.request.headers.get("content-type"), "content-length": String(multipart.requestBytes) },
-    body: multipart.request.clone().body
+    body: multipart.request.clone().body,
+    duplex: "half"
   });
   const response = await handlePaymentSheetRoute(gatewayRequest, ctx);
   const result = await response.json();
