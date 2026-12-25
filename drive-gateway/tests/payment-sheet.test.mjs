@@ -251,7 +251,7 @@ test("real Gateway signer-copy route serves only the invited signer's own hash-b
 });
 
 test("real Gateway routes complete payment-only send, three verified signer signatures, owner notices and row isolation",async()=>{
- const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3);
+ const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),firestoreCollections=[],storagePaths=[],auditEvents=[];
  input.signers.push({signerId:"preview-three",signerName:"Synthetic Three",email:"three@example.org",rowRegion:region("row",50,30,1),signatureField:region("signature",50,45,1)});
  const pages=preparedPngPages(input,3),form=appendPngUploads(new FormData(),input,pages,source),mail=[];
  const identities={
@@ -265,8 +265,9 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const ctx={
   authenticate:async request=>identities[request.headers.get("x-test-user")]||null,
   verifyFreshEmail:async user=>{if(user?.emailVerified!==true)throw Object.assign(new Error("email verification required"),{status:403});return user;},
-  firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
-  storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  firestore:{get:(c,id)=>{firestoreCollections.push(c);return meta.get(c,id);},create:(c,id,v)=>{firestoreCollections.push(c);return meta.create(c,id,v);},update:(c,id,v)=>{firestoreCollections.push(c);return meta.update(c,id,v);}},
+  storage:{put:item=>{storagePaths.push(item.path);return storage.put(item);},get:(path,id)=>{storagePaths.push(path);return storage.get(id);},delete:(path,id)=>{storagePaths.push(path);return storage.delete(id);}},
+  audit:{write:async(id,event)=>{auditEvents.push(event);return{ok:true};}},
   mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}},
   appUrl:"https://irpa.example.org",clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
  };
@@ -300,7 +301,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
   const crossOpen=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/open",{method:"POST",user:uid,body:{token:new URL(otherInvite.link).searchParams.get("paymentSignerToken")}});
   assert.equal(crossOpen.status,403,"a signer cannot redeem another signer's invitation");
   const signed=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/sign",{method:"POST",user:uid,body:{sessionToken,signature:{type:"typed",value:"Synthetic Signer "+(index+1)},consent:true}});
-  assert.equal(signed.status,200);assert.equal((await signed.json()).status,"SIGNED");
+  assert.equal(signed.status,200);const signedResult=await signed.json();assert.equal(signedResult.status,"SIGNED");assert.equal(signedResult.notificationStatus,"SENT");
   assert.equal(mail.filter(message=>message.kind==="owner-notice").length,index+1,"requester receives an immediate notice after each signature");
   assert.ok(mail.filter(message=>message.kind==="owner-notice").every(message=>message.link===ownerLink),"each requester notice reuses the single owner collection link");
   const collection=await ownerRows();
@@ -318,5 +319,9 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const record=await meta.get("paymentSheets",id);
  assert.equal(record.signers.every(row=>row.signedStorageId&&row.signedHash),true);
  assert.equal(record.audit.filter(event=>event.event==="PAYMENT_SIGNER_SIGNED").length,3);
+ assert.equal(auditEvents.filter(event=>event.event==="PAYMENT_REQUESTER_NOTIFIED").length,3);
+ assert.ok(auditEvents.every(event=>event.paymentSheetId===id),"lifecycle audit stays in the payment-sheet audit boundary");
+ assert.ok(firestoreCollections.length>0&&firestoreCollections.every(name=>name==="paymentSheets"),"Gateway lifecycle never creates or reads generic documents or envelopes");
+ assert.ok(storagePaths.length>0&&storagePaths.every(path=>String(path).startsWith("payment-sheets/")),"all stored copies remain under payment-sheets/");
  assert.equal(storage.objs.size,7,"only payment-sheet source, three masked copies and three signed copies are stored");
 });
