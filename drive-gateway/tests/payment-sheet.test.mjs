@@ -301,6 +301,19 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const ownerRows=async user=>{const response=await call("/api/payment-sheets/"+id+"/collection",{user,sessionToken:ownerSessionToken});const data=await response.json();if(data.sessionToken)ownerSessionToken=data.sessionToken;return data;};
  const unverifiedOwner=await call("/api/payment-sheets/"+id+"/collection",{user:"owner-unverified"});assert.equal(unverifiedOwner.status,403,"owner collection requires verified email");
  const initial=await ownerRows();assert.deepEqual(initial.rows.map(row=>row.status),["PENDING","PENDING","PENDING"]);
+ const ownerSource=await call("/api/payment-sheets/"+id+"/source.pdf",{user:"owner-1",sessionToken:ownerSessionToken});assert.equal(ownerSource.status,200);assert.equal(ownerSource.headers.get("content-type"),"application/pdf");
+ const ownerCompiled=await call("/api/payment-sheets/"+id+"/compiled.pdf",{user:"owner-1",sessionToken:ownerSessionToken});assert.equal(ownerCompiled.status,200);assert.equal(ownerCompiled.headers.get("content-type"),"application/pdf");
+ const dioOverview=await call("/api/payment-sheets/"+id+"/oversight",{user:"dio-uid"});assert.equal(dioOverview.status,200);assert.equal((await dioOverview.json()).role,"Director Internal Oversight");
+ const dioSource=await call("/api/payment-sheets/"+id+"/source.pdf",{user:"dio-uid"});assert.equal(dioSource.status,200);
+ const dioCompiled=await call("/api/payment-sheets/"+id+"/compiled.pdf",{user:"dio-uid"});assert.equal(dioCompiled.status,200);
+ const dioComment=await call("/api/payment-sheets/"+id+"/oversight/comments",{method:"POST",user:"dio-uid",body:{comment:"Synthetic DIO oversight observation."}});assert.equal(dioComment.status,201);assert.equal((await dioComment.json()).appendOnly,true);
+ const dioComments=await call("/api/payment-sheets/"+id+"/oversight",{user:"dio-uid"});assert.equal((await dioComments.json()).comments.length,1);
+ const edSource=await call("/api/payment-sheets/"+id+"/source.pdf",{user:"ed-uid"});assert.equal(edSource.status,200);
+ const edComment=await call("/api/payment-sheets/"+id+"/oversight/comments",{method:"POST",user:"ed-uid",body:{comment:"Not permitted."}});assert.equal(edComment.status,403);
+ const financeSource=await call("/api/payment-sheets/"+id+"/source.pdf",{user:"finance-uid"});assert.equal(financeSource.status,403,"Finance officers cannot read full source sheets");
+ const financeOversight=await call("/api/payment-sheets/"+id+"/oversight",{user:"finance-uid"});assert.equal(financeOversight.status,403);
+ const dioFinance=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"dio-uid"});assert.equal(dioFinance.status,403,"DIO cannot access Finance-only reports");
+ const edFinance=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"ed-uid"});assert.equal(edFinance.status,403,"Executive Director full-sheet access does not grant Finance report access");
  for(const uid of ["one-uid","member-uid","stranger-uid"]){
   const forbiddenCollection=await call("/api/payment-sheets/"+id+"/collection",{user:uid});assert.equal(forbiddenCollection.status,403,uid+" cannot read the owner collection");
  }
@@ -351,6 +364,17 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const memberManage=await call("/api/payment-sheets/"+id+"/manage",{user:"member-uid"});assert.equal(memberManage.status,403);
  const mobile=await call("/api/payment-sheets/"+id+"/signers/preview-one/mobile-verification",{method:"POST",user:"owner-1",body:{numberMatched:true,registeredNameMatched:true}});assert.equal(mobile.status,200);
  const mobileTwo=await call("/api/payment-sheets/"+id+"/signers/preview-two/mobile-verification",{method:"POST",user:"owner-1",body:{numberMatched:true,registeredNameMatched:true}});assert.equal(mobileTwo.status,200);
+ const changedParticulars=await call("/api/payment-sheets/"+id+"/signers/preview-one/particulars",{method:"POST",user:"owner-1",body:{particulars:{provider:"Synthetic Mobile",mobileNumber:"+255700000099",registeredName:"Synthetic Signer One Updated"}}});
+ assert.equal(changedParticulars.status,200);const changedData=await changedParticulars.json();assert.equal(changedData.requiresResigning,true);assert.equal(changedData.status,"RESIGN_REQUIRED");assert.equal(changedData.notificationStatus,"SENT");
+ const afterChange=await call("/api/payment-sheets/"+id+"/manage",{user:"owner-1"});const afterChangeData=await afterChange.json();assert.equal(afterChangeData.rows[0].mobileNumberVerified,false,"changing particulars invalidates prior mobile verification");
+ const reissue=mail.filter(message=>message.kind==="signer"&&message.email==="one@example.org").at(-1);assert.ok(reissue,"changed signed particulars trigger a fresh signer invitation");
+ const reissueToken=new URL(reissue.link).searchParams.get("paymentSignerToken");
+ const reopen=await call("/api/payment-sheets/"+id+"/signers/preview-one/open",{method:"POST",user:"one-uid",body:{token:reissueToken}});
+ assert.equal(reopen.status,200);const reopenData=await reopen.json();assert.equal(reopenData.signer.status,"RESIGN_REQUIRED");
+ const resigned=await call("/api/payment-sheets/"+id+"/signers/preview-one/sign",{method:"POST",user:"one-uid",body:{sessionToken:reopenData.signer.sessionToken,signature:{type:"typed",value:"Synthetic Signer One Re-signed"},consent:true,confirmParticulars:true,particularsVersion:reopenData.signer.particularsVersion}});
+ assert.equal(resigned.status,200);assert.equal((await resigned.json()).status,"SIGNED");
+ const mobileAfterResign=await call("/api/payment-sheets/"+id+"/signers/preview-one/mobile-verification",{method:"POST",user:"owner-1",body:{numberMatched:true,registeredNameMatched:true}});assert.equal(mobileAfterResign.status,200);
+ const compiledAfterResign=await call("/api/payment-sheets/"+id+"/compiled.pdf",{user:"owner-1"});assert.equal(compiledAfterResign.status,200);assert.ok(compiledAfterResign.headers.get("x-document-sha256"));
  const financeDenied=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"member-uid"});assert.equal(financeDenied.status,403);
  const financePdf=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"finance-uid"});assert.equal(financePdf.status,200);assert.equal(financePdf.headers.get("content-type"),"application/pdf");
  const paid=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1"}});assert.equal(paid.status,200);assert.equal((await paid.json()).status,"PAID");
