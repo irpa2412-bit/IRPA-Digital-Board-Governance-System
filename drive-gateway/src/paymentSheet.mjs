@@ -96,11 +96,11 @@ export async function decodeAndValidateMaskedPaymentPng(bytes,{expectedWidth,exp
  }
  return {width,height,rgba,bytes:input};
 }
-function expectedPaymentPagePixels(page){
+export function expectedPaymentPagePixels(page){
  const crop=page.getCropBox(),angle=((Number(page.getRotation?.().angle)||0)%360+360)%360,rotated=angle===90||angle===270;
  return {width:Math.ceil((rotated?crop.height:crop.width)*2),height:Math.ceil((rotated?crop.width:crop.height)*2),pageWidth:rotated?crop.height:crop.width,pageHeight:rotated?crop.width:crop.height};
 }
-async function createPaymentPdfFromPngPages(pages,pageSizes){
+export async function createPaymentPdfFromPngPages(pages,pageSizes){
  const pdf=await PDFDocument.create();pdf.setTitle("");pdf.setAuthor("");pdf.setSubject("");pdf.setCreator("");pdf.setProducer("");pdf.setKeywords([]);
  for(let index=0;index<pages.length;index++){
   const image=await pdf.embedPng(pages[index].bytes),size=pageSizes[index],page=pdf.addPage([size.pageWidth,size.pageHeight]);
@@ -110,7 +110,7 @@ async function createPaymentPdfFromPngPages(pages,pageSizes){
  return new Uint8Array(await pdf.save({useObjectStreams:false,addDefaultPage:false}));
 }
 
-function validatePreparedPaymentInput(input) {
+export function validatePreparedPaymentInput(input) {
   if(input?.documentType!=="PAYMENT_SHEET")throw fail("Payment-sheet workflow must be explicitly selected.");
   if(!clean(input.title)||!clean(input.period))throw fail("Payment sheet title and period are required.");
   const ownerEmail=clean(input.ownerCollectionEmail).toLowerCase();
@@ -554,6 +554,63 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           })),
           signerCopies,
           audit:[{event:"PAYMENT_SHEET_PREPARED_FROM_GATEWAY_VALIDATED_PNG",actorUid:String(requester.uid),at:now().toISOString(),originalHash,copyHashes:signerCopies.map(copy=>({signerId:copy.signerId,copyHash:copy.copyHash,pageCount:copy.pageCount}))}]
+        };
+        await meta.create("paymentSheets",id,record);
+        return {id,status:"PREPARED",originalHash,signers:signerCopies.map(copy=>({signerId:copy.signerId,copyHash:copy.copyHash,pageCount:copy.pageCount}))};
+      }catch(error){
+        for(const storageId of stored)await storage.delete?.(storageId).catch?.(()=>{});
+        throw error;
+      }
+    },
+    async prepareFromRequesterPngArtifacts({input,sourceBytes,requester,preparedCopies,loadCopy}) {
+      if(!requester?.uid||String(requester.uid)!==String(input?.requesterUid))throw fail("Requester identity mismatch.",403);
+      if(String(input?.documentOwnerUid||"")!==String(requester.uid))throw fail("Only the authenticated document owner may prepare this payment sheet.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
+      const config=validatePreparedPaymentInput(input),original=new Uint8Array(sourceBytes||[]);
+      if(!original.length)throw fail("The original source PDF is unavailable.",422,"PAYMENT_SHEET_SOURCE_INVALID");
+      if(original.length>10*1024*1024)throw fail("The original source PDF exceeds the 10 MB limit.",413,"PAYMENT_SHEET_SOURCE_TOO_LARGE");
+      let sourcePdf;
+      try{sourcePdf=await PDFDocument.load(original,{updateMetadata:false});}catch{throw fail("The original source is not a valid PDF.",422,"PAYMENT_SHEET_SOURCE_INVALID");}
+      const pageCount=sourcePdf.getPageCount();
+      if(pageCount<1||pageCount>20)throw fail("Source PDF page count exceeds the 20-page preparation limit.",422,"PAYMENT_SHEET_SOURCE_PAGE_COUNT");
+      if(!Array.isArray(preparedCopies)||preparedCopies.length!==config.signers.length||typeof loadCopy!=="function")throw fail("The isolated payment processor did not return one prepared PDF per signer.",503,"PAYMENT_SHEET_PROCESSOR_INVALID");
+      const bySigner=new Map();
+      for(const item of preparedCopies){
+        const signerId=String(item?.signerId||"");
+        if(!signerId||bySigner.has(signerId)||! /^[a-f0-9]{64}$/i.test(String(item?.copyHash||""))||Number(item?.pageCount)!==pageCount||!Number.isInteger(Number(item?.byteLength))||Number(item.byteLength)<1||Number(item.byteLength)>15*1024*1024||!Number.isInteger(Number(item?.chunkCount))||Number(item.chunkCount)<1)throw fail("The isolated payment processor returned invalid signer-copy metadata.",503,"PAYMENT_SHEET_PROCESSOR_INVALID");
+        bySigner.set(signerId,item);
+      }
+      if(config.signers.some(signer=>!bySigner.has(String(signer.signerId))))throw fail("The isolated payment processor omitted a signer copy.",503,"PAYMENT_SHEET_PROCESSOR_INVALID");
+      const originalHash=await sha256Hex(original),id="PAY-"+crypto.randomUUID(),stored=[];
+      try{
+        const originalStorageId=await privatePut("payment-sheets/"+id+"/requester-original.pdf",original);
+        stored.push(originalStorageId);
+        const signerCopies=[];
+        for(const signer of config.signers){
+          const artifact=bySigner.get(String(signer.signerId));
+          const bytes=new Uint8Array(await loadCopy(String(signer.signerId),artifact));
+          if(bytes.length!==Number(artifact.byteLength)||await sha256Hex(bytes)!==String(artifact.copyHash).toLowerCase()||String(artifact.copyHash).toLowerCase()===originalHash)throw fail("Gateway-generated signer PDF integrity verification failed.",409,"PAYMENT_SHEET_COPY_HASH_MISMATCH");
+          let pdf;
+          try{pdf=await PDFDocument.load(bytes,{updateMetadata:false});}catch{throw fail("Gateway-generated signer PDF is invalid.",422,"PAYMENT_SHEET_COPY_INVALID");}
+          if(pdf.getPageCount()!==pageCount)throw fail("Gateway-generated signer PDF page count does not match the original.",422,"PAYMENT_SHEET_COPY_PAGE_COUNT");
+          const storageId=await privatePut("payment-sheets/"+id+"/signers/"+signer.signerId+"/masked.pdf",bytes);
+          stored.push(storageId);
+          signerCopies.push({signerId:String(signer.signerId),storageId,copyHash:String(artifact.copyHash).toLowerCase(),originalHash,pageCount});
+        }
+        const record={
+          id,documentType:"PAYMENT_SHEET",title:config.title,period:config.period,ownerCollectionEmail:config.ownerCollectionEmail,
+          requesterUid:String(requester.uid),documentOwnerUid:String(input.documentOwnerUid),
+          originalHash,originalStorageId,sharedRegions:config.sharedRegions,
+          totalsRevealed:config.sharedRegions.some(region=>region.category==="totals"),signingMode:"PARALLEL",status:"PREPARED",
+          termsVersion:null,termsAcceptedAt:null,termsAcceptedByUid:null,createdAt:now().toISOString(),
+          signers:config.signers.map(signer=>({
+            signerId:String(signer.signerId),signerName:String(signer.signerName||"").slice(0,120),
+            email:String(signer.email).trim().toLowerCase(),uid:null,rowRegion:signer.rowRegion,signatureField:signer.signatureField,
+            amount:signer.amount,currency:signer.currency,paymentMethod:signer.paymentMethod,particularsMode:signer.particularsMode,
+            mobileNumberVerified:false,mobileVerifiedByUid:null,mobileVerifiedAt:null,particularsCiphertext:null,particularsVersion:0,
+            status:"PENDING",invitationStatus:"NOT_SENT",confirmed:false,flagged:false,paidAt:null,paidByUid:null,paymentIdempotencyKey:null
+          })),
+          signerCopies,
+          audit:[{event:"PAYMENT_SHEET_PREPARED_FROM_WORKERD_VALIDATED_PNG",actorUid:String(requester.uid),at:now().toISOString(),originalHash,copyHashes:signerCopies.map(copy=>({signerId:copy.signerId,copyHash:copy.copyHash,pageCount:copy.pageCount}))}]
         };
         await meta.create("paymentSheets",id,record);
         return {id,status:"PREPARED",originalHash,signers:signerCopies.map(copy=>({signerId:copy.signerId,copyHash:copy.copyHash,pageCount:copy.pageCount}))};
