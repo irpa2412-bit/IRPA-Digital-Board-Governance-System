@@ -1203,8 +1203,20 @@ async function createFeatureModuleContext(moduleName, env) {
         meetingAccess: message?.meetingAccess || null,
         smtpSend: payload => smtpSend(env, payload),
         logger: console
-      })
+      }),
+      sendPaymentSheetLink: async message => {
+        const recipient=validateRecipient(message?.email);
+        const link=String(message?.link||"");
+        const expectedOrigin=new URL(String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app")).origin;
+        let parsed;
+        try{parsed=new URL(link);}catch{throw new Error("Payment-sheet email link is invalid.");}
+        if(!recipient||parsed.protocol!=="https:"||parsed.origin!==expectedOrigin||/[\\r\\n]/.test(link))throw new Error("Payment-sheet email recipient or secure link is invalid.");
+        const html="<p><a href=\\""+escapeMailHtml(link)+"\\">Open your secure IRPA link</a></p>";
+        const result=await smtpSend(env,{to:recipient,subject:"Secure IRPA link",text:"Open your secure IRPA link: "+link,html,fromName:"IRPA Digital Signing"});
+        return {accepted:true,result:String(result||"").slice(0,120)};
+      }
     }),
+    appUrl:String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\\/$/,""),
     clock: () => new Date(),
     id: () => crypto.randomUUID(),
     verifyExecutiveDirector,
