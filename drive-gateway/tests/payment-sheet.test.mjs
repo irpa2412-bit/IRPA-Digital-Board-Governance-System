@@ -168,7 +168,7 @@ test("Gateway builds metadata-free image-only multi-page PDFs from PNG pages and
   assert.equal(pdf.catalog.get(PDFName.of("Names")),undefined);assert.equal(pdf.catalog.get(PDFName.of("Metadata")),undefined);assert.equal(pdf.catalog.get(PDFName.of("AcroForm")),undefined);
   for(const page of pdf.getPages()){
    const resources=page.node.Resources(),xObjects=pdf.context.lookup(resources.get(PDFName.of("XObject")));
-   assert.equal(xObjects.entries().length,1);assert.equal(resources.get(PDFName.of("Font")),undefined);
+   assert.equal(xObjects.entries().length,1);const fonts=resources.get(PDFName.of("Font"));assert.equal(fonts?pdf.context.lookup(fonts).entries().length:0,0);
    assert.equal(page.node.Contents()!==undefined,true);
   }
  }
