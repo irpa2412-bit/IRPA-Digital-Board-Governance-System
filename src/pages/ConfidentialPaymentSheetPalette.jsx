@@ -15,6 +15,7 @@ const categories=[
  {value:"currency",label:"Shared — currency"},
  {value:"headings",label:"Shared — column headings"},
  {value:"declaration",label:"Shared — declaration"},
+ {value:"totals",label:"Shared — totals (explicit opt-in only)"},
  {value:"row",label:"Signer — own payment row"},
  {value:"signature",label:"Signer — own signature field"}
 ];
