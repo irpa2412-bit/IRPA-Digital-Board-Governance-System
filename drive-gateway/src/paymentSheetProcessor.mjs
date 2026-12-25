@@ -116,7 +116,7 @@ export class PaymentSheetProcessingDurableObject {
       throw failure("Only the authenticated document owner may prepare this payment sheet.", 403, "PAYMENT_SHEET_OWNER_REQUIRED");
     }
     const config = validatePreparedPaymentInput(input);
-    const source = form.get("source");
+    let source = form.get("source");
     if (!isFile(source) || !/\.pdf$/i.test(source.name) || (source.type && source.type !== "application/pdf")) {
       throw failure("The requester source must be a PDF.", 422, "PAYMENT_SHEET_SOURCE_INVALID");
     }
@@ -152,6 +152,8 @@ export class PaymentSheetProcessingDurableObject {
     }
     if (!preparedPages.length) throw failure("No signer PNG pages were uploaded.", 422, "PAYMENT_SHEET_SIGNER_PAGE_MISSING");
     if (sourceBytes.byteLength + pngBytes > MAX_UPLOAD_BYTES) throw failure("Payment-sheet upload exceeds the 30 MB limit.", 413, "PAYMENT_SHEET_UPLOAD_TOO_LARGE");
+    form = null;
+    source = null;
 
     const expectedKeys = new Set(config.signers.flatMap(signer =>
       Array.from({ length: pageCount }, (_, index) => String(signer.signerId) + ":" + (index + 1))
@@ -170,9 +172,13 @@ export class PaymentSheetProcessingDurableObject {
     if (Number(existing[0]?.count || 0) > 0) throw failure("Payment preparation upload ID already exists.", 409, "PAYMENT_SHEET_PROCESSOR_UPLOAD_EXISTS");
 
     this.writeArtifact(uploadId, "source", sourceBytes);
-    for (const item of preparedPages) this.writeArtifact(uploadId, "png:" + item.signerId + ":" + item.pageNumber, item.bytes);
+    for (const item of preparedPages) {
+      item.artifactInfo = this.writeArtifact(uploadId, "png:" + item.signerId + ":" + item.pageNumber, item.bytes);
+      item.bytes = null;
+    }
 
     let totalPixels = 0;
+    const originalHash = await sha256Hex(sourceBytes);
     const signerArtifacts = [];
     for (const signer of config.signers) {
       const pngPages = [];
@@ -180,8 +186,7 @@ export class PaymentSheetProcessingDurableObject {
       for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
         const artifactKey = "png:" + signer.signerId + ":" + pageNumber;
         const item = byPage.get(String(signer.signerId) + ":" + pageNumber);
-        const storedInfo = metadataFor(item.bytes);
-        const pngBytesForPage = this.readArtifact(uploadId, artifactKey, storedInfo);
+        const pngBytesForPage = this.readArtifact(uploadId, artifactKey, item.artifactInfo);
         const size = expectedPaymentPagePixels(sourcePages[pageNumber - 1]);
         const pagePixels = size.width * size.height;
         if (pagePixels > MAX_PIXELS_PER_PAGE) throw failure("A signer page exceeds the 2M-pixel page limit.", 413, "PAYMENT_SHEET_PAGE_PIXELS_TOO_LARGE");
@@ -198,7 +203,6 @@ export class PaymentSheetProcessingDurableObject {
       const copyBytes = await createPaymentPdfFromPngPages(pngPages, pageSizes);
       if (copyBytes.byteLength > MAX_COPY_BYTES) throw failure("Gateway-generated signer PDF exceeds the 15 MB limit.", 413, "PAYMENT_SHEET_COPY_TOO_LARGE");
       const copyHash = await sha256Hex(copyBytes);
-      const originalHash = await sha256Hex(sourceBytes);
       if (copyHash === originalHash) throw failure("Signer copy is identical to the original source.", 422, "PAYMENT_SHEET_COPY_EQUALS_ORIGINAL");
       const artifactInfo = this.writeArtifact(uploadId, "copy:" + signer.signerId, copyBytes);
       signerArtifacts.push({
