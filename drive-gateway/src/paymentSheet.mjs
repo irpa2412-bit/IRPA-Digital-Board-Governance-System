@@ -248,7 +248,7 @@ export function assertSignerCannotAccessOriginal({requestedAsset,signerId,record
 }
 
 export function createFinancePaymentPdf({record,rows}) {
-  const eligible=rows.filter(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true&&
+  const eligible=rows.filter(row=>["SIGNED","PAID"].includes(row.status)&&row.confirmed===true&&row.flagged!==true&&
     (row.paymentMethod!=="mobile_money"||row.mobileNumberVerified===true));
   return (async()=>{
     const pdf=await PDFDocument.create();
@@ -299,7 +299,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(String(actor?.uid||"")!==String(record.requesterUid)||String(actor?.uid||"")!==String(record.documentOwnerUid))throw fail("Only the authenticated payer may accept payment terms.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
       if(record.status!=="PREPARED")throw fail("Payer terms must be accepted before invitations are sent.",409,"PAYMENT_TERMS_STATE");
       const version=String(termsVersion||"");
-      if(version!=="IRPA-PAYMENT-TERMS-2026-01")throw fail("The payment terms version is not recognised.",422,"PAYMENT_TERMS_VERSION_INVALID");
+      if(version!=="IRPA-PAYMENT-TERMS-2026-12-v1")throw fail("The payment terms version is not recognised.",422,"PAYMENT_TERMS_VERSION_INVALID");
       record.termsVersion=version;record.termsAcceptedAt=now().toISOString();record.termsAcceptedByUid=String(actor.uid);
       await appendAudit(record,{event:"PAYMENT_TERMS_ACCEPTED",actorUid:String(actor.uid),at:record.termsAcceptedAt,version});
       await saveRecord(record);
@@ -310,7 +310,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(String(actor?.uid||"")!==String(record.requesterUid)||String(actor?.uid||"")!==String(record.documentOwnerUid))throw fail("Only the authenticated document owner may send this payment sheet.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
       record.requesterEmail=clean(actor?.email).toLowerCase();
       if(record.status!=="PREPARED")throw fail("This payment sheet is not ready for first dispatch.",409,"PAYMENT_SHEET_DISPATCH_STATE");
-      if(record.termsAcceptedByUid!==String(actor.uid)||record.termsVersion!=="IRPA-PAYMENT-TERMS-2026-01"||!record.termsAcceptedAt)throw fail("The payer must accept the current payment terms before dispatch.",409,"PAYMENT_TERMS_REQUIRED");
+      if(record.termsAcceptedByUid!==String(actor.uid)||record.termsVersion!=="IRPA-PAYMENT-TERMS-2026-12-v1"||!record.termsAcceptedAt)throw fail("The payer must accept the current payment terms before dispatch.",409,"PAYMENT_TERMS_REQUIRED");
       if(typeof sendLink!=="function")throw fail("Payment-sheet mail transport is unavailable.",503,"PAYMENT_SHEET_MAIL_UNAVAILABLE");
       record.ownerCollectionLinkId=id;
       record.ownerCollectionLinkIssuedAt=now().toISOString();
@@ -608,7 +608,11 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(String(actor?.uid||"")!==record.requesterUid)throw fail("Only the payer may verify mobile details.",403);
       const index=record.signers.findIndex(row=>row.signerId===String(signerId));
       if(index<0)throw fail("Signer row not found.",404);
-      const row=verifyMobileNumber(record.signers[index],{actorUid:actor.uid,numberMatched,registeredNameMatched,now:now()});
+      const existing=record.signers[index];
+      if(!existing.particularsCiphertext)throw fail("Encrypted mobile particulars must be saved before verification.",409,"MOBILE_PARTICULARS_REQUIRED");
+      const details=await decryptPaymentParticulars(existing.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:existing.signerId});
+      if(!clean(details.mobileNumber)||!clean(details.registeredName))throw fail("A mobile number and registered name are required before verification.",409,"MOBILE_PARTICULARS_REQUIRED");
+      const row=verifyMobileNumber(existing,{actorUid:actor.uid,numberMatched,registeredNameMatched,now:now()});
       record.signers[index]=row;
       record.audit.push({event:"MOBILE_NUMBER_MANUALLY_VERIFIED",actorUid:actor.uid,signerId:row.signerId,at:row.mobileVerifiedAt});
       await saveRecord(record);
@@ -629,7 +633,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(financeAuthorized!==true)throw fail("Finance payment PDF access is restricted to authorised Finance officers.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       const rows=[];
       for(const row of record.signers) {
-        if(row.status!=="SIGNED"||row.confirmed!==true||row.flagged===true||(row.paymentMethod==="mobile_money"&&row.mobileNumberVerified!==true))continue;
+        if(!["SIGNED","PAID"].includes(row.status)||row.confirmed!==true||row.flagged===true||(row.paymentMethod==="mobile_money"&&row.mobileNumberVerified!==true))continue;
         const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):{};
         rows.push({...row,particulars});
       }
