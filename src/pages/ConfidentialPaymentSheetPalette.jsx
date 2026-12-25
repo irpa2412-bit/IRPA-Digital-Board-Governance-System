@@ -113,7 +113,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
     form.append("page:"+copy.signerUid+":"+page.pageNumber,new Blob([page.bytes],{type:"image/png"}),copy.signerUid+"-"+page.pageNumber+".png");
    }
    const token=await auth.currentUser.getIdToken();
-   const gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
+   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
    if(!gateway)throw new Error("The Gateway URL is not configured.");
    const response=await fetch(gateway+"/api/payment-sheets/prepare",{method:"POST",headers:{Authorization:"Bearer "+token},body:form,credentials:"omit",cache:"no-store"});
    const result=await response.json().catch(()=>({}));
