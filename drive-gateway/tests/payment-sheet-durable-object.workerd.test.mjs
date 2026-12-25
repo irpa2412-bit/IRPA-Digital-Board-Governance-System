@@ -149,10 +149,15 @@ async function readWorkerdSnapshot() {
   }));
   const descendants=new Set([process.pid]);let changed=true;
   while(changed){changed=false;for(const [pid,item] of processes)if(!descendants.has(pid)&&descendants.has(item.ppid)){descendants.add(pid);changed=true;}}
-  const children=[...descendants].filter(pid=>pid!==process.pid);
-  const workerProcesses=[...processes.keys()].filter(pid=>/workerd/i.test((processes.get(pid)?.comm||"")+" "+(processes.get(pid)?.cmdline||"")));
-  const selected=workerProcesses.length?workerProcesses:children;
-  return {pids:selected,cpuTicks:selected.reduce((n,pid)=>n+(processes.get(pid)?.cpuTicks||0),0),rssBytes:selected.reduce((n,pid)=>n+(processes.get(pid)?.rssBytes||0),0),names:selected.map(pid=>processes.get(pid)?.comm||"unknown")};
+  const workerRoots=[...processes.keys()].filter(pid=>{
+    const item=processes.get(pid);
+    const executable=String(item?.cmdline||"").split("\0")[0].split("/").pop();
+    return String(item?.comm||"").trim()==="workerd" || executable==="workerd";
+  });
+  const selected=new Set(workerRoots);let workerTreeChanged=true;
+  while(workerTreeChanged){workerTreeChanged=false;for(const [pid,item] of processes)if(!selected.has(pid)&&selected.has(item.ppid)){selected.add(pid);workerTreeChanged=true;}}
+  const workerPids=[...selected];
+  return {pids:workerPids,cpuTicks:workerPids.reduce((n,pid)=>n+(processes.get(pid)?.cpuTicks||0),0),rssBytes:workerPids.reduce((n,pid)=>n+(processes.get(pid)?.rssBytes||0),0),names:workerPids.map(pid=>processes.get(pid)?.comm||"unknown")};
 }
 function startWorkerdResourceSampler(){
   let workerBaseline=null,workerLatest=null,workerPeak=0,harnessPeak=process.memoryUsage().rss,sampling;
@@ -197,11 +202,11 @@ test("Workerd SQLite Durable Object validates three signers × two realistic Let
   const sampler = startWorkerdResourceSampler();
   const response = await stub.fetch(multipart.request);
   const elapsedMs = performance.now() - started;
+  const result = await response.json();
   const resourceMetrics = await sampler.stop();
   assert.equal(resourceMetrics.cpuSource, "Workerd process tree (/proc)", "resource metrics must come from the Workerd process, not the Node test harness");
   assert.equal(resourceMetrics.memorySource, "Workerd process RSS", "memory metrics must come from the Workerd process, not the Node test harness");
   assert.ok(resourceMetrics.peakRssBytes > 0, "Workerd process RSS must be measurable");
-  const result = await response.json();
   assert.equal(response.status, 201, JSON.stringify(result));
   assert.equal(result.totalPixels, TOTAL_PIXELS);
   assert.ok(result.totalPixels < 12_000_000);
