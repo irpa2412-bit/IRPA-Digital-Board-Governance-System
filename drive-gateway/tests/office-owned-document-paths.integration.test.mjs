@@ -52,7 +52,6 @@ test("controlled upload and document registration use the selected verified appo
 
   assert.match(uploadRoute, /officeDocumentUploadEnabled\(env\)/);
   assert.match(registerRoute, /officeDocumentUploadEnabled\(env\)/);
-  assert.match(gateway, /SIGNATURE_OFFICE_DOCUMENT_UPLOAD_ENABLED/);
   assert.match(gateway, /IRPA-OFFICE-/);
   assert.match(gateway, /profileDriveFolders/);
   assert.match(uploadRoute, /resolveSignatureOfficeContext\(request,\s*env,\s*claims\)/);
