@@ -7,7 +7,7 @@ test("owner collection page fits a phone viewport and keeps rows readable",async
  await page.setViewportSize({width:360,height:800});
  const ownerSessionHeaders=[];
  await page.route(/\/api\/payment-sheets\/PAY-test1234\/(?:collection|source\.pdf|compiled\.pdf)(?:\?.*)?$/,async route=>{
-  const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET, OPTIONS","access-control-allow-headers":"authorization, x-payment-session, content-type"};
+  const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET, OPTIONS","access-control-allow-headers":"authorization, x-payment-session, content-type","access-control-expose-headers":"x-document-sha256"};
   if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers:cors});
   const url=new URL(route.request().url());
   if(url.pathname.endsWith("/collection")){
