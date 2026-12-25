@@ -269,7 +269,9 @@ test("real Gateway routes complete payment-only send, three verified signer sign
   "three-uid":{uid:"three-uid",email:"three@example.org",emailVerified:true},
   "member-uid":{uid:"member-uid",email:"member@example.org",emailVerified:true},
   "stranger-uid":{uid:"stranger-uid",email:"stranger@example.org",emailVerified:true},
-  "finance-uid":{uid:"finance-uid",email:"finance@example.org",emailVerified:true}
+  "finance-uid":{uid:"finance-uid",email:"finance@example.org",emailVerified:true},
+  "dio-uid":{uid:"dio-uid",email:"dio@example.org",emailVerified:true},
+  "ed-uid":{uid:"ed-uid",email:"ed@example.org",emailVerified:true}
  };
  const ctx={
   authenticate:async request=>identities[request.headers.get("x-test-user")]||null,
@@ -280,6 +282,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
   mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}},
   paymentSheetEncryptionKey:secret,
   resolvePaymentFinanceAuthority:async user=>user?.uid==="finance-uid",
+  resolvePaymentOversightAuthority:async user=>user?.uid==="dio-uid"?"Director Internal Oversight":user?.uid==="ed-uid"?"Executive Director":null,
   appUrl:"https://irpa.example.org",clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
  };
  const call=async(path,{method="GET",user="owner-1",body,formData,sessionToken}={})=>{
