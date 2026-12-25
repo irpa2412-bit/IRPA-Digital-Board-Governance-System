@@ -185,11 +185,11 @@ test("real Gateway signer-copy route serves only the invited signer's own hash-b
  const source=await sourcePdf(),copy=await imageOnlyPdf(),hash=await sha256Hex(copy),form=new FormData();
  form.append("manifest",JSON.stringify(input));form.append("source",new Blob([source],{type:"application/pdf"}),"source.pdf");
  for(const signer of input.signers){form.append("copy:"+signer.signerId,new Blob([copy],{type:"application/pdf"}),signer.signerId+".pdf");form.append("hash:"+signer.signerId,hash);}
- const prepared=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",headers:{"x-test-user":"owner-1"},body:form}),ctx);
+ const prepared=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",headers:{"x-test-user":"owner-1"},body:form}),{ESIGN_MODULE_ENABLED:"true"},undefined,async()=>ctx);
  assert.equal(prepared.status,201);const result=await prepared.json();
  const record=await meta.get("paymentSheets",result.id);record.signers.forEach(signer=>signer.invitationStatus="SENT");await meta.update("paymentSheets",result.id,record);
- const own=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+result.id+"/signer-copy/preview-one.pdf",{headers:{"x-test-user":"one-uid"}}),ctx);
+ const own=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/"+result.id+"/signer-copy/preview-one.pdf",{headers:{"x-test-user":"one-uid"}}),{ESIGN_MODULE_ENABLED:"true"},undefined,async()=>ctx);
  assert.equal(own.status,200);assert.equal(own.headers.get("content-type"),"application/pdf");assert.equal(own.headers.get("x-document-sha256"),hash);
- const other=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+result.id+"/signer-copy/preview-one.pdf",{headers:{"x-test-user":"two-uid"}}),ctx);
+ const other=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/"+result.id+"/signer-copy/preview-one.pdf",{headers:{"x-test-user":"two-uid"}}),{ESIGN_MODULE_ENABLED:"true"},undefined,async()=>ctx);
  assert.equal(other.status,403);
 });
