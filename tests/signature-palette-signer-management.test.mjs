@@ -55,3 +55,16 @@ test("signature field palette keeps text and disabled controls readable against 
   assert.match(styles,/button:disabled\s*\{[^}]*text-decoration:\s*none;/s);
   assert.match(styles,/signature-palette-person-actions button:disabled\s*\{[^}]*opacity:\s*1;/s);
 });
+
+
+test("confidential payment documents open the dedicated masking palette only after declaration",()=>{
+  assert.ok(source.includes('import ConfidentialPaymentSheetPalette from "./ConfidentialPaymentSheetPalette";'));
+  assert.ok(source.includes("function isConfidentialPaymentDocument(document)"));
+  assert.ok(source.includes('classification==="CONFIDENTIAL"'));
+  assert.ok(source.includes('type.includes("PAYMENT")&&type.includes("SHEET")'));
+  assert.ok(source.includes('data-testid="confidential-payment-document-palette"'));
+  assert.ok(source.includes("Confidentiality declaration:"));
+  assert.ok(source.includes("{declared?<ConfidentialPaymentSheetPalette"));
+  assert.ok(source.includes("recipients={workflowRecipients}"));
+  assert.ok(source.includes("ownerCollectionEmail={auth.currentUser?.email||\"\\"}"));
+});
