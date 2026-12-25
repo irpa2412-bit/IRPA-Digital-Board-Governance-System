@@ -296,6 +296,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
   return Object.freeze({
     async acceptPayerTerms({id,actor,termsVersion}) {
       const record=await getRecord(id);
+      if(!secret())throw fail("The existing payment-particulars encryption key is not configured; invitations are blocked.",503,"PAYMENT_SHEET_ENCRYPTION_UNAVAILABLE");
       if(String(actor?.uid||"")!==String(record.requesterUid)||String(actor?.uid||"")!==String(record.documentOwnerUid))throw fail("Only the authenticated payer may accept payment terms.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
       if(record.status!=="PREPARED")throw fail("Payer terms must be accepted before invitations are sent.",409,"PAYMENT_TERMS_STATE");
       const version=String(termsVersion||"");
