@@ -297,7 +297,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
   assert.equal(crossOpen.status,403,"a signer cannot redeem another signer's invitation");
   const signed=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/sign",{method:"POST",user:uid,body:{sessionToken,signature:{type:"typed",value:"Synthetic Signer "+(index+1)},consent:true}});
   assert.equal(signed.status,200);const signedResult=await signed.json();assert.equal(signedResult.status,"SIGNED");assert.equal(signedResult.notificationStatus,"SENT");
-  assert.equal(mail.filter(message=>message.kind==="owner-notice").length,index+1,"requester receives an immediate notice after each signature");
+  assert.equal(mail.filter(message=>message.kind==="requester-notice").length,index+1,"requester receives an immediate notice after each signature");
   assert.ok(mail.filter(message=>message.kind==="owner-notice").every(message=>message.link===ownerLink),"each requester notice reuses the single owner collection link");
   const collection=await ownerRows();
   assert.deepEqual(collection.rows.map(row=>row.status),signerOrder.map((_,rowIndex)=>rowIndex<=index?"SIGNED":"PENDING"));
