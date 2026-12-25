@@ -5,6 +5,7 @@ import {
   officeDocumentReadAllowed,
   officeProfileMappingKey,
   officeDocumentAttributionEnabled,
+  officeDocumentUploadEnabled,
   resolveOfficeProfileId,
   officeDelegationScopeAllowsDocument,
   resolveOfficeConfidentialityLevel
@@ -117,6 +118,13 @@ test("document classifications map conservatively to L1/L2/L3 and unknown values
   assert.equal(resolveOfficeConfidentialityLevel({classification:"Confidential"}),"L3");
   assert.equal(resolveOfficeConfidentialityLevel({confidentialityLevel:"L2",classification:"Public"}),"L2");
   assert.equal(resolveOfficeConfidentialityLevel({classification:"Unknown"}),null);
+});
+
+test("office document upload activation is independently controlled from wider office signing attribution",()=>{
+  assert.equal(officeDocumentUploadEnabled({}),false);
+  assert.equal(officeDocumentUploadEnabled({SIGNATURE_OFFICE_DOCUMENT_UPLOAD_ENABLED:"false"}),false);
+  assert.equal(officeDocumentUploadEnabled({SIGNATURE_OFFICE_DOCUMENT_UPLOAD_ENABLED:"true"}),true);
+  assert.equal(officeDocumentAttributionEnabled({SIGNATURE_OFFICE_DOCUMENT_UPLOAD_ENABLED:"true"}),false);
 });
 
 test("the feature flag is OFF by default and OFF preserves legacy login ownership", () => {
