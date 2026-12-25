@@ -7,7 +7,7 @@ on:
       - 'drive-gateway/**/*.mjs'
       - '.github/workflows/gateway-syntax-literal-newline-guard.yml'
   push:
-    branches: [main]
+    branches: [main, "feat/confidential-payment-sheet-signing-20261225"]
     paths:
       - 'drive-gateway/**/*.js'
       - 'drive-gateway/**/*.mjs'
