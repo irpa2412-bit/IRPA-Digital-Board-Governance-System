@@ -38,6 +38,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
  const [signerPayment,setSignerPayment]=useState({}),[termsAccepted,setTermsAccepted]=useState(false),[termsPersisted,setTermsPersisted]=useState(false),[termsBusy,setTermsBusy]=useState(false);
  const [payerRows,setPayerRows]=useState([]),[manageBusy,setManageBusy]=useState(false),[manageError,setManageError]=useState(""),[mobileChecks,setMobileChecks]=useState({});
  const signers=useMemo(()=>recipients.filter(r=>r?.uid).map(r=>({uid:String(r.uid),name:r.name||r.email||"Signer",email:r.email||""})),[recipients]);
+ const updateSignerPayment=(uid,key,value)=>{setSignerPayment(prev=>({...prev,[uid]:{...prev[uid],[key]:value}}));setTermsAccepted(false);setTermsPersisted(false);};
  useEffect(()=>{if(!signers.some(s=>s.uid===signerUid))setSignerUid(signers[0]?.uid||"");setCopies([]);setReviewed({});setGatewayResult(null);setPreviewLoaded({});onCopiesReady([]);},[signers]);
  useEffect(()=>{const urls={};for(const copy of copies)urls[copy.signerUid]=copy.pages.map(page=>URL.createObjectURL(new Blob([page.bytes],{type:"image/png"})));setCopyUrls(urls);return()=>Object.values(urls).flat().forEach(url=>URL.revokeObjectURL(url));},[copies]);
  useEffect(()=>()=>Object.values(serverPreviewUrls).forEach(url=>URL.revokeObjectURL(url)),[serverPreviewUrls]);
@@ -221,10 +222,10 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
    <div style={{display:"grid",gap:10}}>
     {signers.map(signer=>{const value=signerPayment[signer.uid]||{};return <article key={signer.uid} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:8,padding:10,border:"1px solid var(--border)",borderRadius:8}}>
      <strong style={{gridColumn:"1/-1"}}>{signer.name}</strong>
-     <label>Amount<input type="number" min="0.01" step="0.01" value={value.amount||""} onChange={e=>setSignerPayment(prev=>({...prev,[signer.uid]:{...prev[signer.uid],amount:e.target.value}}))}/></label>
-     <label>Currency<input maxLength="3" value={value.currency||"TZS"} onChange={e=>setSignerPayment(prev=>({...prev,[signer.uid]:{...prev[signer.uid],currency:e.target.value.toUpperCase()}}))}/></label>
-     <label>Payment method<select value={value.paymentMethod||"mobile_money"} onChange={e=>setSignerPayment(prev=>({...prev,[signer.uid]:{...prev[signer.uid],paymentMethod:e.target.value}}))}><option value="mobile_money">Mobile money</option><option value="bank_account">Bank account</option></select></label>
-     <label>Who enters particulars?<select value={value.particularsMode||"assigner"} onChange={e=>setSignerPayment(prev=>({...prev,[signer.uid]:{...prev[signer.uid],particularsMode:e.target.value}}))}><option value="assigner">Payer enters</option><option value="signer">Signer enters</option></select></label>
+     <label>Amount<input type="number" min="0.01" step="0.01" disabled={!!gatewayResult} value={value.amount||""} onChange={e=>updateSignerPayment(signer.uid,"amount",e.target.value)}/></label>
+     <label>Currency<input maxLength="3" disabled={!!gatewayResult} value={value.currency||"TZS"} onChange={e=>updateSignerPayment(signer.uid,"currency",e.target.value.toUpperCase())}/></label>
+     <label>Payment method<select disabled={!!gatewayResult} value={value.paymentMethod||"mobile_money"} onChange={e=>updateSignerPayment(signer.uid,"paymentMethod",e.target.value)}><option value="mobile_money">Mobile money</option><option value="bank_account">Bank account</option></select></label>
+     <label>Who enters particulars?<select disabled={!!gatewayResult} value={value.particularsMode||"assigner"} onChange={e=>updateSignerPayment(signer.uid,"particularsMode",e.target.value)}><option value="assigner">Payer enters</option><option value="signer">Signer enters</option></select></label>
     </article>})}
    </div>
   </section>
