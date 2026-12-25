@@ -141,7 +141,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
    if(!termsAccepted)throw new Error("Confirm the payer terms before continuing.");
    const current=auth.currentUser;if(!current)throw new Error("Sign in again before accepting payer terms.");
    const token=await current.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\\/+$/,"");
-   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/terms",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({termsVersion:"IRPA-PAYMENT-TERMS-2026-01"}),credentials:"omit",cache:"no-store"});
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/terms",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}),credentials:"omit",cache:"no-store"});
    const result=await response.json().catch(()=>({}));if(!response.ok||result.ok!==true)throw new Error(result.error||"Payer terms were not recorded.");
    setTermsPersisted(true);
   }catch(e){setError(e?.message||"Payer terms could not be recorded.");}
