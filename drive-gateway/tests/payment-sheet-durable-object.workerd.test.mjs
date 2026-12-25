@@ -114,7 +114,6 @@ test("Workerd SQLite Durable Object validates three signers × two realistic Let
     compatibilityDate: "2026-09-29",
     durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
     cpuLimit: 30_000,
-    log: { level: "warn" },
     cf: false
   }));
   t.after(() => mf.dispose());
@@ -174,7 +173,6 @@ test("Workerd Durable Object rejects a non-black pixel outside the assigned sign
     compatibilityDate: "2026-09-29",
     durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
     cpuLimit: 30_000,
-    log: { level: "warn" },
     cf: false
   }));
   t.after(() => mf.dispose());
@@ -199,7 +197,6 @@ test("Gateway prepare route delegates three-signer PNG checking and PDF creation
     compatibilityDate: "2026-09-29",
     durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
     cpuLimit: 30_000,
-    log: { level: "warn" },
     cf: false
   }));
   t.after(() => mf.dispose());
