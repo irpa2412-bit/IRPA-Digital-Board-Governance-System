@@ -9,7 +9,7 @@ async function requireFreshUser(ctx,request){const user=await ctx.authenticate(r
 function serviceFor(ctx){
  const meta={get:(collection,id)=>ctx.firestore.get(collection,id),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record)};
  const storage={put:item=>ctx.storage.put(item),get:id=>ctx.storage.get("payment-sheets/",String(id)),delete:id=>ctx.storage.delete?.("payment-sheets/",String(id))};
- return createPaymentSheetService({meta,storage,env:{},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},now:()=>ctx.clock?.()||new Date()});
+ return createPaymentSheetService({meta,storage,env:{PAYMENT_SHEET_ENCRYPTION_KEY:ctx.paymentSheetEncryptionKey},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},now:()=>ctx.clock?.()||new Date()});
 }
 function isFile(value){return value&&typeof value.arrayBuffer==="function"&&typeof value.name==="string";}
 export async function handlePaymentSheetRoute(request,ctx){
@@ -22,6 +22,12 @@ export async function handlePaymentSheetRoute(request,ctx){
  const signMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/sign$/);
  const collectionMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/collection$/);
  const previewMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-preview\/([A-Za-z0-9_-]{1,100})\.pdf$/);
+ const termsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/terms$/);
+ const manageMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/manage$/);
+ const particularsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/particulars$/);
+ const mobileMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/mobile-verification$/);
+ const paidMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/paid$/);
+ const financeMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance\.pdf$/);
  try{
   const service=serviceFor(ctx);
   if(method==="POST"&&preparePath){
@@ -46,6 +52,38 @@ export async function handlePaymentSheetRoute(request,ctx){
    return json({ok:true,...result},201,{"cache-control":"no-store",...headers});
   }
   if(method==="GET"&&legacyCopyMatch)throw fail("Signer-copy access requires the verified invitation session.",403,"PAYMENT_SHEET_SIGN_SESSION_REQUIRED");
+  if(method==="POST"&&termsMatch){
+   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Payer terms acceptance is required.");}
+   const result=await service.acceptPayerTerms({id:termsMatch[1],actor:user,termsVersion:body.termsVersion});
+   return json(result,200,{"cache-control":"no-store",...headers});
+  }
+  if(method==="GET"&&manageMatch){
+   const user=await requireFreshUser(ctx,request);
+   const result=await service.requesterOverview({id:manageMatch[1],actor:user});
+   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+  }
+  if(method==="POST"&&particularsMatch){
+   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Payment particulars are required.");}
+   const result=await service.saveParticulars({id:particularsMatch[1],signerId:particularsMatch[2],particulars:body.particulars,actor:user});
+   return json(result,200,{"cache-control":"no-store",...headers});
+  }
+  if(method==="POST"&&mobileMatch){
+   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Mobile verification result is required.");}
+   const result=await service.verifyMobile({id:mobileMatch[1],signerId:mobileMatch[2],actor:user,numberMatched:body.numberMatched===true,registeredNameMatched:body.registeredNameMatched===true});
+   return json(result,200,{"cache-control":"no-store",...headers});
+  }
+  if(method==="POST"&&paidMatch){
+   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{body={};}
+   const financeAuthorized=typeof ctx.resolvePaymentFinanceAuthority==="function"&&await ctx.resolvePaymentFinanceAuthority(user)===true;
+   const result=await service.markPaid({id:paidMatch[1],signerId:paidMatch[2],actor:user,idempotencyKey:String(request.headers.get("Idempotency-Key")||body.idempotencyKey||""),financeAuthorized});
+   return json(result,200,{"cache-control":"no-store",...headers});
+  }
+  if(method==="GET"&&financeMatch){
+   const user=await requireFreshUser(ctx,request);
+   const financeAuthorized=typeof ctx.resolvePaymentFinanceAuthority==="function"&&await ctx.resolvePaymentFinanceAuthority(user)===true;
+   const bytes=await service.financePdf({id:financeMatch[1],actor:user,financeAuthorized});
+   return new Response(bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-payment-finance-report.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox",...headers}});
+  }
   if(method==="POST"&&sendMatch){
    const user=await requireFreshUser(ctx,request);
    const sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
