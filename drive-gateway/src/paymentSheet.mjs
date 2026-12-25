@@ -25,7 +25,7 @@ const PNG_SIGNATURE=Uint8Array.from([137,80,78,71,13,10,26,10]);
 const PNG_CRC_TABLE=(()=>{const table=new Uint32Array(256);for(let n=0;n<256;n++){let value=n;for(let k=0;k<8;k++)value=(value&1)?(0xedb88320^(value>>>1)):(value>>>1);table[n]=value>>>0;}return table;})();
 function pngCrc32(type,data){let crc=0xffffffff;for(const value of type)crc=PNG_CRC_TABLE[(crc^value)&255]^(crc>>>8);for(const value of data)crc=PNG_CRC_TABLE[(crc^value)&255]^(crc>>>8);return (crc^0xffffffff)>>>0;}
 function paethPredictor(a,b,c){const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);return pa<=pb&&pa<=pc?a:pb<=pc?b:c;}
-export async function decodeAndValidateMaskedPaymentPng(bytes,{expectedWidth,expectedHeight,pageNumber,allowedRegions=[],maxBytes=8*1024*1024,maxPixels=3000000}={}){
+export async function decodeAndValidateMaskedPaymentPng(bytes,{expectedWidth,expectedHeight,pageNumber,allowedRegions=[],maxBytes=8*1024*1024,maxPixels=2000000}={}){
  const input=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes||[]);
  if(input.length<57||input.length>maxBytes||!PNG_SIGNATURE.every((v,i)=>input[i]===v))throw fail("Signer page must be a PNG image within the upload limit.",422,"PAYMENT_SHEET_PAGE_NOT_PNG");
  const view=new DataView(input.buffer,input.byteOffset,input.byteLength);
@@ -114,7 +114,7 @@ function validatePreparedPaymentInput(input) {
   const categories=new Set((input.sharedRegions||[]).map(region=>region?.category));
   for(const category of required)if(!categories.has(category))throw fail("Mark the shared "+category+" region before preparing signer copies.",422,"PAYMENT_SHEET_MASKING_REQUIRED");
   if(!Array.isArray(input.sharedRegions)||input.sharedRegions.some(region=>!validRect(region)))throw fail("Shared payment-sheet regions are invalid.",422,"PAYMENT_SHEET_MASKING_REQUIRED");
-  if(!Array.isArray(input.signers)||!input.signers.length)throw fail("At least one signer is required.");
+  if(!Array.isArray(input.signers)||!input.signers.length||input.signers.length>10)throw fail("Payment sheets require between one and ten signers.");
   const signerIds=new Set(),emails=new Set();
   for(const signer of input.signers){
     const id=clean(signer.signerId),email=clean(signer.email).toLowerCase();
@@ -336,7 +336,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       let sourcePdf;
       try{sourcePdf=await PDFDocument.load(original,{updateMetadata:false});}catch{throw fail("The original source is not a valid PDF.",422,"PAYMENT_SHEET_SOURCE_INVALID");}
       const originalHash=await sha256Hex(original),sourcePages=sourcePdf.getPages(),pageCount=sourcePages.length;
-      if(pageCount<1||pageCount>100)throw fail("Source PDF page count is outside the supported range.",422,"PAYMENT_SHEET_SOURCE_PAGE_COUNT");
+      if(pageCount<1||pageCount>20)throw fail("Source PDF page count exceeds the 20-page preparation limit.",422,"PAYMENT_SHEET_SOURCE_PAGE_COUNT");
       if(!Array.isArray(preparedPages)||preparedPages.length!==config.signers.length*pageCount)throw fail("Every signer must supply one PNG image for every source page.",422,"PAYMENT_SHEET_SIGNER_PAGE_MISSING");
       const byPage=new Map();
       for(const item of preparedPages){
@@ -358,7 +358,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           const allowedRegions=[...config.sharedRegions,signer.rowRegion,signer.signatureField];
           const checked=await decodeAndValidateMaskedPaymentPng(supplied.bytes,{expectedWidth:size.width,expectedHeight:size.height,pageNumber,allowedRegions});
           totalPixels+=checked.width*checked.height;
-          if(totalPixels>30000000)throw fail("All signer PNG pages exceed the aggregate decoded-pixel limit.",413,"PAYMENT_SHEET_TOTAL_PIXELS_TOO_LARGE");
+          if(totalPixels>12000000)throw fail("All signer PNG pages exceed the aggregate decoded-pixel limit.",413,"PAYMENT_SHEET_TOTAL_PIXELS_TOO_LARGE");
           pngPages.push({bytes:supplied.bytes});
           pageSizes.push(size);
           checked.rgba=null;
