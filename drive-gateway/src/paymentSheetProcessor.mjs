@@ -2,7 +2,6 @@ import { PDFDocument } from "pdf-lib";
 import {
   decodeAndValidateMaskedPaymentPng,
   expectedPaymentPagePixels,
-  createPaymentPdfFromPngPages,
   validatePreparedPaymentInput,
   sha256Hex
 } from "./paymentSheet.mjs";
@@ -74,6 +73,49 @@ export class PaymentSheetProcessingDurableObject {
     return info;
   }
 
+  async writeStreamArtifact(uploadId, artifactKey, stream, expectedLength) {
+    const reader = stream.getReader();
+    const buffer = new Uint8Array(SQLITE_CHUNK_BYTES);
+    let filled = 0, total = 0, chunkIndex = 0;
+    const flush = () => {
+      if (!filled) return;
+      const chunk = buffer.slice(0, filled);
+      if (chunk.byteLength >= 2 * 1024 * 1024) throw failure("SQLite artifact chunk exceeds the 2 MB safety ceiling.", 413, "PAYMENT_SHEET_SQLITE_CHUNK_TOO_LARGE");
+      this.state.storage.sql.exec(
+        "INSERT INTO payment_artifact_chunks(upload_id, artifact_key, chunk_index, chunk_count, byte_length, data) VALUES(?, ?, ?, ?, ?, ?)",
+        uploadId, artifactKey, chunkIndex, -1, expectedLength, chunk
+      );
+      chunkIndex += 1;
+      filled = 0;
+    };
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        const part = asBytes(value);
+        total += part.byteLength;
+        if (total > expectedLength || total > MAX_UPLOAD_BYTES) throw failure("Payment upload stream exceeded its declared size.", 413, "PAYMENT_SHEET_UPLOAD_TOO_LARGE");
+        let offset = 0;
+        while (offset < part.byteLength) {
+          const take = Math.min(buffer.byteLength - filled, part.byteLength - offset);
+          buffer.set(part.subarray(offset, offset + take), filled);
+          filled += take;
+          offset += take;
+          if (filled === buffer.byteLength) flush();
+        }
+      }
+      flush();
+    } finally {
+      reader.releaseLock();
+    }
+    if (total !== expectedLength || chunkIndex < 1) throw failure("Payment upload stream length did not match its declared file size.", 422, "PAYMENT_SHEET_UPLOAD_LENGTH_INVALID");
+    this.state.storage.sql.exec(
+      "UPDATE payment_artifact_chunks SET chunk_count = ? WHERE upload_id = ? AND artifact_key = ?",
+      chunkIndex, uploadId, artifactKey
+    );
+    return { byteLength: total, chunkCount: chunkIndex };
+  }
+
   readChunk(uploadId, artifactKey, index) {
     const rows = this.state.storage.sql.exec(
       "SELECT data, chunk_count, byte_length FROM payment_artifact_chunks WHERE upload_id = ? AND artifact_key = ? AND chunk_index = ?",
@@ -120,10 +162,12 @@ export class PaymentSheetProcessingDurableObject {
     if (!isFile(source) || !/\.pdf$/i.test(source.name) || (source.type && source.type !== "application/pdf")) {
       throw failure("The requester source must be a PDF.", 422, "PAYMENT_SHEET_SOURCE_INVALID");
     }
-    const sourceBytes = new Uint8Array(await source.arrayBuffer());
-    if (!sourceBytes.byteLength || sourceBytes.byteLength > MAX_SOURCE_BYTES) {
+    const sourceLength = Number(source.size || 0);
+    if (!sourceLength || sourceLength > MAX_SOURCE_BYTES) {
       throw failure("The original source PDF exceeds the 10 MB limit.", 413, "PAYMENT_SHEET_SOURCE_TOO_LARGE");
     }
+    const sourceInfo = await this.writeStreamArtifact(uploadId, "source", source.stream(), sourceLength);
+    const sourceBytes = this.readArtifact(uploadId, "source", sourceInfo);
     let sourcePdf;
     try { sourcePdf = await PDFDocument.load(sourceBytes, { updateMetadata: false }); }
     catch { throw failure("The original source is not a valid PDF.", 422, "PAYMENT_SHEET_SOURCE_INVALID"); }
@@ -142,16 +186,20 @@ export class PaymentSheetProcessingDurableObject {
       if (!match || value.type !== "image/png" || !/\.png$/i.test(value.name)) {
         throw failure("Every signer page upload must be a PNG file with its signer and page identity.", 422, "PAYMENT_SHEET_PAGE_NOT_PNG");
       }
-      const bytes = new Uint8Array(await value.arrayBuffer());
-      if (!bytes.byteLength || bytes.byteLength > MAX_PNG_BYTES) throw failure("Each signer PNG page must be no larger than 8 MB.", 413, "PAYMENT_SHEET_PNG_TOO_LARGE");
-      pngBytes += bytes.byteLength;
+      const byteLength = Number(value.size || 0);
+      if (!byteLength || byteLength > MAX_PNG_BYTES) throw failure("Each signer PNG page must be no larger than 8 MB.", 413, "PAYMENT_SHEET_PNG_TOO_LARGE");
+      pngBytes += byteLength;
       if (pngBytes > MAX_PNG_TOTAL_BYTES || sourceBytes.byteLength + pngBytes > MAX_UPLOAD_BYTES) {
         throw failure("Payment-sheet PNG uploads exceed the aggregate upload limit.", 413, "PAYMENT_SHEET_UPLOAD_TOO_LARGE");
       }
-      preparedPages.push({ signerId: match[1], pageNumber: Number(match[2]), bytes });
+      preparedPages.push({ signerId: match[1], pageNumber: Number(match[2]), file: value, byteLength });
     }
     if (!preparedPages.length) throw failure("No signer PNG pages were uploaded.", 422, "PAYMENT_SHEET_SIGNER_PAGE_MISSING");
     if (sourceBytes.byteLength + pngBytes > MAX_UPLOAD_BYTES) throw failure("Payment-sheet upload exceeds the 30 MB limit.", 413, "PAYMENT_SHEET_UPLOAD_TOO_LARGE");
+    for (const item of preparedPages) {
+      item.artifactInfo = await this.writeStreamArtifact(uploadId, "png:" + item.signerId + ":" + item.pageNumber, item.file.stream(), item.byteLength);
+      item.file = null;
+    }
     form = null;
     source = null;
 
@@ -171,18 +219,12 @@ export class PaymentSheetProcessingDurableObject {
     ).toArray();
     if (Number(existing[0]?.count || 0) > 0) throw failure("Payment preparation upload ID already exists.", 409, "PAYMENT_SHEET_PROCESSOR_UPLOAD_EXISTS");
 
-    this.writeArtifact(uploadId, "source", sourceBytes);
-    for (const item of preparedPages) {
-      item.artifactInfo = this.writeArtifact(uploadId, "png:" + item.signerId + ":" + item.pageNumber, item.bytes);
-      item.bytes = null;
-    }
-
     let totalPixels = 0;
     const originalHash = await sha256Hex(sourceBytes);
     const signerArtifacts = [];
     for (const signer of config.signers) {
-      const pngPages = [];
-      const pageSizes = [];
+      const pdf = await PDFDocument.create();
+      pdf.setTitle(""); pdf.setAuthor(""); pdf.setSubject(""); pdf.setCreator(""); pdf.setProducer(""); pdf.setKeywords([]);
       for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
         const artifactKey = "png:" + signer.signerId + ":" + pageNumber;
         const item = byPage.get(String(signer.signerId) + ":" + pageNumber);
@@ -197,10 +239,12 @@ export class PaymentSheetProcessingDurableObject {
           expectedWidth: size.width, expectedHeight: size.height, pageNumber, allowedRegions
         });
         checked.rgba = null;
-        pngPages.push({ bytes: pngBytesForPage });
-        pageSizes.push(size);
+        const image = await pdf.embedPng(pngBytesForPage);
+        const page = pdf.addPage([size.pageWidth, size.pageHeight]);
+        page.drawImage(image, { x: 0, y: 0, width: size.pageWidth, height: size.pageHeight });
       }
-      const copyBytes = await createPaymentPdfFromPngPages(pngPages, pageSizes);
+      pdf.context.trailerInfo.Info = undefined;
+      const copyBytes = new Uint8Array(await pdf.save({ useObjectStreams: false, addDefaultPage: false }));
       if (copyBytes.byteLength > MAX_COPY_BYTES) throw failure("Gateway-generated signer PDF exceeds the 15 MB limit.", 413, "PAYMENT_SHEET_COPY_TOO_LARGE");
       const copyHash = await sha256Hex(copyBytes);
       if (copyHash === originalHash) throw failure("Signer copy is identical to the original source.", 422, "PAYMENT_SHEET_COPY_EQUALS_ORIGINAL");
@@ -217,7 +261,7 @@ export class PaymentSheetProcessingDurableObject {
         uploadId, "png:" + item.signerId + ":" + item.pageNumber
       );
     }
-    const sourceInfo = metadataFor(sourceBytes);
+    await this.state.storage.setAlarm(Date.now() + 15 * 60 * 1000);
     return {
       ok: true, uploadId, input,
       source: { byteLength: sourceInfo.byteLength, chunkCount: sourceInfo.chunkCount },
@@ -225,6 +269,11 @@ export class PaymentSheetProcessingDurableObject {
       totalPixels,
       limits: { chunkBytes: SQLITE_CHUNK_BYTES, pagePixels: MAX_PIXELS_PER_PAGE, totalPixels: MAX_TOTAL_PIXELS }
     };
+  }
+
+  async alarm() {
+    await this.ensureSchema();
+    this.state.storage.sql.exec("DELETE FROM payment_artifact_chunks");
   }
 
   async fetch(request) {
@@ -257,6 +306,10 @@ export class PaymentSheetProcessingDurableObject {
       }
       return json({ ok: false, error: "Not found." }, 404);
     } catch (error) {
+      if (request.method === "POST" && url.pathname === "/prepare") {
+        const failedUploadId = String(request.headers.get("X-IRPA-Payment-Upload-Id") || "");
+        if (uuidPattern.test(failedUploadId)) this.state.storage.sql.exec("DELETE FROM payment_artifact_chunks WHERE upload_id = ?", failedUploadId);
+      }
       return json({
         ok: false,
         error: String(error?.message || "Payment processing failed."),
