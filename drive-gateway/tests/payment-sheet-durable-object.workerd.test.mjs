@@ -234,7 +234,7 @@ test("Workerd SQLite Durable Object validates three signers × two realistic Let
   const elapsedMs = performance.now() - started;
   const result = await response.json();
   const resourceMetrics = await sampler.stop();
-  assert.equal(resourceMetrics.cpuSource, "Workerd process tree (/proc)", "resource metrics must come from the Workerd process, not the Node test harness");
+  assert.equal(resourceMetrics.cpuSource, "Workerd process (/proc)", "resource metrics must come from the Workerd process, not the Node test harness");
   assert.equal(resourceMetrics.memorySource, "Workerd process RSS", "memory metrics must come from the Workerd process, not the Node test harness");
   assert.ok(resourceMetrics.peakRssBytes > 0, "Workerd process RSS must be measurable");
   assert.equal(response.status, 201, JSON.stringify(result));
