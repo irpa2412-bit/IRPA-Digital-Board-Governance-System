@@ -73,16 +73,18 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
       }
       return base.storage.put(item);
     },
-    async delete(path, id) {
-      const value = String(path || "");
-      if (!module.readStoragePaths.some(prefix => value.startsWith(prefix)) || !String(id || "").trim() || typeof base.storage.delete !== "function") {
-        const error = new Error("Feature module storage delete path is not declared.");
-        error.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
-        error.status = 403;
-        throw error;
+    ...(module.name === "payment-sheet" ? {
+      async delete(path, id) {
+        const value = String(path || "");
+        if (!module.readStoragePaths.some(prefix => value.startsWith(prefix)) || !String(id || "").trim() || typeof base.storage.delete !== "function") {
+          const error = new Error("Feature module storage delete path is not declared.");
+          error.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
+          error.status = 403;
+          throw error;
+        }
+        return base.storage.delete(value, id);
       }
-      return base.storage.delete(value, id);
-    }
+    } : {})
   });
   return Object.freeze({
     authenticate: base.authenticate,
