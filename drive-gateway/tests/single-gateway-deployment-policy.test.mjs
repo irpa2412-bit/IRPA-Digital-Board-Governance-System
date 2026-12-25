@@ -21,10 +21,20 @@ test("only the no-secret-sync workflow retains normal production Gateway deploym
  assert.match(canonical,/workflow_dispatch:/);
  for(const path of retired){
   const source=await read(path);
-  const declaredJobs=source.split("\n").filter(line=>/^  [A-Za-z0-9_-]+:\s*$/.test(line)).length;
-  const disabledJobs=(source.match(/^    if: false # retired: canonical Gateway workflow owns production deployment(?:;.*)?$/gm)||[]).length;
-  assert.ok(declaredJobs>0,path+" must retain its validation/job structure");
-  assert.equal(disabledJobs,declaredJobs,path+" must hard-disable every duplicate production job");
+  const jobsStart=source.search(/^jobs:\s*$/m);
+  assert.notEqual(jobsStart,-1,path+" must retain an auditable jobs section");
+  const afterJobs=source.slice(jobsStart).replace(/^jobs:\s*\n/,"");
+  const nextRootSection=afterJobs.search(/^[A-Za-z][A-Za-z0-9_-]*:\s*$/m);
+  const jobsBlock=nextRootSection<0?afterJobs:afterJobs.slice(0,nextRootSection);
+  const starts=[...jobsBlock.matchAll(/^  ([A-Za-z0-9_-]+):\s*$/gm)];
+  assert.ok(starts.length>0,path+" must retain its validation/job structure");
+  for(let index=0;index<starts.length;index++){
+   const start=starts[index].index;
+   const end=starts[index+1]?.index??jobsBlock.length;
+   const job=jobsBlock.slice(start,end);
+   assert.match(job,/^    if: false # retired: canonical Gateway workflow owns production deployment(?:;.*)?$/m,
+    path+" job "+starts[index][1]+" must be hard-disabled");
+  }
  }
 });
 
