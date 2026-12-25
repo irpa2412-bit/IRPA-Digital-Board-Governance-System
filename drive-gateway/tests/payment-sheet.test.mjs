@@ -107,7 +107,10 @@ function preparedManifest(requesterUid="owner-1"){
 test("Gateway accepts only image-only masked PDFs without text, metadata, attachments or font resources",async()=>{
  const safe=await imageOnlyPdf();
  const checked=await validateImageOnlyPaymentCopy(safe,{expectedPages:1,allowedRegions:[]});
- assert.equal(checked.pageCount,1);assert.match(checked.copyHash,/^[a-f0-9]{64}$/);\n const red=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==","base64");\n const redPdf=await imageOnlyPdf(red);\n await assert.rejects(()=>validateImageOnlyPaymentCopy(redPdf,{expectedPages:1,allowedRegions:[]}),error=>error.code==="PAYMENT_SHEET_COPY_UNMASKED_PIXELS");
+ assert.equal(checked.pageCount,1);assert.match(checked.copyHash,/^[a-f0-9]{64}$/);
+ const red=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==","base64");
+ const redPdf=await imageOnlyPdf(red);
+ await assert.rejects(()=>validateImageOnlyPaymentCopy(redPdf,{expectedPages:1,allowedRegions:[]}),error=>error.code==="PAYMENT_SHEET_COPY_UNMASKED_PIXELS");
  const textPdf=await PDFDocument.create(),font=await textPdf.embedFont(StandardFonts.Helvetica),page=textPdf.addPage([100,100]);
  page.drawText("hidden source text",{x:5,y:50,font,size:10});
  const textBytes=await textPdf.save({useObjectStreams:false});
