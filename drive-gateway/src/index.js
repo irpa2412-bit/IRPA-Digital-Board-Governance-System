@@ -858,7 +858,9 @@ async function createFeatureModuleContext(moduleName, env) {
     ? new Set(["wordSigning_envelopes", "wordSigning_versions", "wordSigning_audit"])
     : moduleName === "electronic-stamp"
       ? new Set(["stampVersions_envelopes", "stampVersions_versions", "stampVersions_audit"])
-      : new Set();
+      : moduleName === "payment-sheet"
+        ? new Set(["paymentSheets", "paymentSheets_audit"])
+        : new Set();
   const requireCollection = collection => {
     if (!moduleCollections.has(String(collection || ""))) {
       const failure = new Error("Feature module Firestore collection is not declared.");
@@ -879,9 +881,11 @@ async function createFeatureModuleContext(moduleName, env) {
   const storageContext = esignContext.storage;
   const readableStoragePrefixes = moduleName === "electronic-stamp"
     ? ["electronic-stamp/versions/"]
-    : moduleName === "word-signing" ? ["word-signing/versions/"] : [];
+    : moduleName === "word-signing" ? ["word-signing/versions/"]
+    : moduleName === "payment-sheet" ? ["payment-sheets/"] : [];
   const writableStoragePrefix = moduleName === "electronic-stamp" ? "electronic-stamp/versions/"
-    : moduleName === "word-signing" ? "word-signing/versions/" : null;
+    : moduleName === "word-signing" ? "word-signing/versions/"
+    : moduleName === "payment-sheet" ? "payment-sheets/" : null;
   const verifyExecutiveDirector = async user => {
     const identity = await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
     const authority = await verifyGatewaySigningAuthority(env, user, "Executive Director");
@@ -913,6 +917,13 @@ async function createFeatureModuleContext(moduleName, env) {
         throw failure;
       }
       return storageContext.put(item);
+    },
+    async delete(path, id) {
+      if (!readableStoragePrefixes.some(prefix => String(path || "").startsWith(prefix)) || !String(id || "").trim() || typeof storageContext.delete !== "function") {
+        const failure = new Error("Feature module storage delete is not declared.");
+        failure.code = "FEATURE_MODULE_STORAGE_FORBIDDEN"; failure.status = 403; throw failure;
+      }
+      return storageContext.delete(String(id));
     }
   });
   const signedDocuments = moduleName === "electronic-stamp" ? Object.freeze({
@@ -1179,7 +1190,7 @@ async function createFeatureModuleContext(moduleName, env) {
         const safeId = cleanId(id);
         if (!safeId) throw new Error("A valid audit event ID is required.");
         const token = await getAdminToken();
-        const auditCollection = moduleName === "word-signing" ? "wordSigning_audit" : "stampVersions_audit";
+        const auditCollection = moduleName === "word-signing" ? "wordSigning_audit" : moduleName === "payment-sheet" ? "paymentSheets_audit" : "stampVersions_audit";
         return createFeatureFirestoreDocument(env, auditCollection, safeId, token, fields);
       }
     }),
@@ -1197,6 +1208,7 @@ async function createFeatureModuleContext(moduleName, env) {
     clock: () => new Date(),
     id: () => crypto.randomUUID(),
     verifyExecutiveDirector,
+    corsHeaders: request => corsHeaders(request),
     verifyStampSessionAuthority: async (user, sessionId) => {
       try {
         return await readAccessAuthoritySession(env, user?.uid, sessionId);

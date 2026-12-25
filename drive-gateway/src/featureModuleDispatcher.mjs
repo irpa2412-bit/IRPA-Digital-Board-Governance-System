@@ -1,5 +1,6 @@
 import { handleWordSigningRoute } from "./word-signing/router.mjs";
 import { handleElectronicStampRoute } from "./electronic-stamp/router.mjs";
+import { handlePaymentSheetRoute } from "./paymentSheetRouter.mjs";
 
 const MODULES = [
   {
@@ -10,6 +11,15 @@ const MODULES = [
     readStoragePaths: ["word-signing/versions/"],
     writeStoragePaths: ["word-signing/versions/"],
     handle: handleWordSigningRoute
+  },
+  {
+    name: "payment-sheet",
+    prefix: "/api/payment-sheets",
+    flag: "ESIGN_MODULE_ENABLED",
+    collections: ["paymentSheets", "paymentSheets_audit"],
+    readStoragePaths: ["payment-sheets/"],
+    writeStoragePaths: ["payment-sheets/"],
+    handle: handlePaymentSheetRoute
   },
   {
     name: "electronic-stamp",
@@ -78,7 +88,8 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
       stampImages: base.stampImages,
       myDocuments: base.myDocuments
     } : {}),
-    verifyStampSessionAuthority: base.verifyStampSessionAuthority
+    verifyStampSessionAuthority: base.verifyStampSessionAuthority,
+    corsHeaders: base.corsHeaders
   });
 }
 
