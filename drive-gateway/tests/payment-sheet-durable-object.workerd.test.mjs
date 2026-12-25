@@ -97,7 +97,7 @@ async function getArtifact(stub, uploadId, key, metadata) {
   const result = new Uint8Array(metadata.byteLength);
   let offset = 0;
   for (let index = 0; index < metadata.chunkCount; index += 1) {
-    const response = await stub.fetch("https://processor.test/artifact/" + uploadId + "/" + encodeURIComponent(key) + "/" + index);
+    const response = await stub.fetch("https://processor.test/artifact/" + uploadId + "/" + key + "/" + index);
     assert.equal(response.status, 200);
     const chunk = new Uint8Array(await response.arrayBuffer());
     assert.ok(chunk.byteLength < 2 * 1024 * 1024, "each SQLite value is kept below 2 MB");
