@@ -249,3 +249,73 @@ test("real Gateway signer-copy route serves only the invited signer's own hash-b
  const requesterPreview=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/"+result.id+"/requester-preview/preview-one.pdf",{headers:{"x-test-user":"owner-1"}}),{ESIGN_MODULE_ENABLED:"true"},undefined,async()=>ctx);
  assert.equal(requesterPreview.status,403,"requester preview closes once invitations are sent");
 });
+
+test("real Gateway routes complete payment-only send, three verified signer signatures, owner notices and row isolation",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3);
+ input.signers.push({signerId:"preview-three",signerName:"Synthetic Three",email:"three@example.org",rowRegion:region("row",50,30,1),signatureField:region("signature",50,45,1)});
+ const pages=preparedPngPages(input,3),form=appendPngUploads(new FormData(),input,pages,source),mail=[];
+ const identities={
+  "owner-1":{uid:"owner-1",email:"owner@example.org",emailVerified:true},
+  "one-uid":{uid:"one-uid",email:"one@example.org",emailVerified:true},
+  "two-uid":{uid:"two-uid",email:"two@example.org",emailVerified:true},
+  "three-uid":{uid:"three-uid",email:"three@example.org",emailVerified:true},
+  "member-uid":{uid:"member-uid",email:"member@example.org",emailVerified:true},
+  "stranger-uid":{uid:"stranger-uid",email:"stranger@example.org",emailVerified:true}
+ };
+ const ctx={
+  authenticate:async request=>identities[request.headers.get("x-test-user")]||null,
+  firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
+  storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}},
+  appUrl:"https://irpa.example.org",clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
+ };
+ const call=async(path,{method="GET",user="owner-1",body,formData}={})=>{
+  const headers={"x-test-user":user};if(body)headers["content-type"]="application/json";
+  return dispatchFeatureModule(new Request("https://gateway.test"+path,{method,headers,body:formData|| (body?JSON.stringify(body):undefined)}),{ESIGN_MODULE_ENABLED:"true"},undefined,async moduleName=>{assert.equal(moduleName,"payment-sheet");return ctx;});
+ };
+ const prepared=await call("/api/payment-sheets/prepare",{method:"POST",formData:form});
+ assert.equal(prepared.status,201);const preparedResult=await prepared.json(),id=preparedResult.id;
+ const dispatched=await call("/api/payment-sheets/"+id+"/send",{method:"POST"});
+ assert.equal(dispatched.status,200);assert.equal((await dispatched.json()).status,"INVITATIONS_SENT");
+ assert.equal(mail.length,4,"three signer links and one owner collection link are dispatched");
+ assert.ok(mail.every(message=>Object.keys(message).sort().join(",")==="email,kind,link"),"mail payloads contain only recipient, kind and link");
+ const ownerLink=mail.find(message=>message.kind==="owner").link;
+ assert.match(ownerLink,/paymentOwnerSheet=/);
+ const ownerRows=async user=>(await call("/api/payment-sheets/"+id+"/collection",{user})).json();
+ const initial=await ownerRows();assert.deepEqual(initial.rows.map(row=>row.status),["PENDING","PENDING","PENDING"]);
+ const signerOrder=[["preview-one","one-uid","one@example.org"],["preview-two","two-uid","two@example.org"],["preview-three","three-uid","three@example.org"]];
+ for(let index=0;index<signerOrder.length;index++){
+  const [signerId,uid,email]=signerOrder[index],invite=mail.find(message=>message.kind==="signer"&&message.email===email);
+  assert.ok(invite,"the assigned signer received an invitation");
+  const token=new URL(invite.link).searchParams.get("paymentSignerToken");
+  const opened=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:uid,body:{token}});
+  assert.equal(opened.status,200);const openedBody=await opened.json(),sessionToken=openedBody.signer.sessionToken;
+  const ownCopy=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/copy.pdf?session="+encodeURIComponent(sessionToken),{user:uid});
+  assert.equal(ownCopy.status,200);assert.equal(ownCopy.headers.get("content-type"),"application/pdf");
+  const otherSigner=signerOrder[(index+1)%signerOrder.length][0];
+  const crossCopy=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/copy.pdf?session="+encodeURIComponent(sessionToken),{user:uid});
+  assert.equal(crossCopy.status,403,"a signer cannot read another signer's masked copy");
+  const otherInvite=mail.find(message=>message.kind==="signer"&&message.email===signerOrder[(index+1)%signerOrder.length][2]);
+  const crossOpen=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/open",{method:"POST",user:uid,body:{token:new URL(otherInvite.link).searchParams.get("paymentSignerToken")}});
+  assert.equal(crossOpen.status,403,"a signer cannot redeem another signer's invitation");
+  const signed=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/sign",{method:"POST",user:uid,body:{sessionToken,signature:{type:"typed",value:"Synthetic Signer "+(index+1)},consent:true}});
+  assert.equal(signed.status,200);assert.equal((await signed.json()).status,"SIGNED");
+  assert.equal(mail.filter(message=>message.kind==="owner-notice").length,index+1,"requester receives an immediate notice after each signature");
+  assert.ok(mail.filter(message=>message.kind==="owner-notice").every(message=>message.link===ownerLink),"each requester notice reuses the single owner collection link");
+  const collection=await ownerRows();
+  assert.deepEqual(collection.rows.map(row=>row.status),signerOrder.map((_,rowIndex)=>rowIndex<=index?"SIGNED":"PENDING"));
+  assert.equal(collection.rows.filter(row=>row.status==="SIGNED").length,index+1);
+  assert.equal(collection.rows.filter(row=>row.status==="PENDING").length,2-index);
+  const signerCannotReadCollection=await call("/api/payment-sheets/"+id+"/collection",{user:uid});
+  assert.equal(signerCannotReadCollection.status,403);
+ }
+ for(const user of ["member-uid","stranger-uid"]){
+  const denied=await call("/api/payment-sheets/"+id+"/collection",{user});
+  assert.equal(denied.status,403,"members and strangers cannot read owner collection rows");
+ }
+ const final=await ownerRows();assert.deepEqual(final.rows.map(row=>row.status),["SIGNED","SIGNED","SIGNED"]);assert.equal(final.status,"SIGNED");
+ const record=await meta.get("paymentSheets",id);
+ assert.equal(record.signers.every(row=>row.signedStorageId&&row.signedHash),true);
+ assert.equal(record.audit.filter(event=>event.event==="PAYMENT_SIGNER_SIGNED").length,3);
+ assert.equal(storage.objs.size,7,"only payment-sheet source, three masked copies and three signed copies are stored");
+});
