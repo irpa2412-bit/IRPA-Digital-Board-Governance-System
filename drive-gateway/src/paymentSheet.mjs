@@ -1,4 +1,4 @@
-import { PDFDocument, PDFName, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
 const METHODS = new Set(["mobile_money", "bank_account"]);
 const CURRENCIES = /^[A-Z]{3}$/;
@@ -21,86 +21,90 @@ function decodeKey(value) {
 }
 
 
-export async function validateImageOnlyPaymentCopy(bytes,{expectedPages=null,allowedRegions=[]}={}) {
-  const input=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes||[]);
-  if(input.length<100||input.length>15*1024*1024||new TextDecoder().decode(input.subarray(0,5))!=="%PDF-")throw fail("Signer copy is not a valid PDF.",422,"PAYMENT_SHEET_COPY_NOT_PDF");
-  let pdf;
-  try{pdf=await PDFDocument.load(input,{updateMetadata:false});}catch{throw fail("Signer copy PDF could not be parsed.",422,"PAYMENT_SHEET_COPY_INVALID");}
-  const pageCount=pdf.getPageCount();
-  if(pageCount<1||pageCount>100||(expectedPages!==null&&pageCount!==Number(expectedPages)))throw fail("Signer copy page count does not match the source.",422,"PAYMENT_SHEET_COPY_PAGE_COUNT");
-  if([pdf.getTitle(),pdf.getAuthor(),pdf.getSubject(),pdf.getCreator(),pdf.getProducer()].some(value=>String(value||"").trim())||String(pdf.getKeywords()||"").trim().length)throw fail("Signer copy contains document metadata.",422,"PAYMENT_SHEET_COPY_METADATA_PRESENT");
-  if(pdf.catalog.get(PDFName.of("Names"))||pdf.catalog.get(PDFName.of("Metadata"))||pdf.catalog.get(PDFName.of("AcroForm")))throw fail("Signer copy contains attachments, metadata streams or interactive form content.",422,"PAYMENT_SHEET_COPY_ACTIVE_CONTENT");
-  let totalRasterPixels=0;
-  for(const page of pdf.getPages()){
-    const resources=page.node.Resources();
-    const xObjects=resources?.get(PDFName.of("XObject"));
-    const xObjectDict=xObjects?pdf.context.lookup(xObjects):null;
-    const imageEntries=xObjectDict&&typeof xObjectDict.entries==="function"?xObjectDict.entries():null;
-    if(!Array.isArray(imageEntries)||imageEntries.length!==1)throw fail("Every signer-copy page must contain exactly one flattened image.",422,"PAYMENT_SHEET_COPY_NOT_IMAGE_ONLY");
-    for(const [,reference] of imageEntries){
-      const image=pdf.context.lookup(reference);
-      const subtype=image?.dict?.get(PDFName.of("Subtype"));
-      if(String(subtype||"")!=="/Image")throw fail("Signer copy contains a non-image page resource.",422,"PAYMENT_SHEET_COPY_NOT_IMAGE_ONLY");
-    }
-    const fontResources=resources.get(PDFName.of("Font"));
-    if(fontResources){
-      const fontDict=pdf.context.lookup(fontResources);
-      if(!fontDict||typeof fontDict.entries!=="function"||fontDict.entries().length)throw fail("Signer copy contains a font or text layer.",422,"PAYMENT_SHEET_COPY_TEXT_LAYER");
-    }
-    if(!page.node.Contents())throw fail("Signer copy page has no image content stream.",422,"PAYMENT_SHEET_COPY_NOT_IMAGE_ONLY");
+const PNG_SIGNATURE=Uint8Array.from([137,80,78,71,13,10,26,10]);
+const PNG_CRC_TABLE=(()=>{const table=new Uint32Array(256);for(let n=0;n<256;n++){let value=n;for(let k=0;k<8;k++)value=(value&1)?(0xedb88320^(value>>>1)):(value>>>1);table[n]=value>>>0;}return table;})();
+function pngCrc32(type,data){let crc=0xffffffff;for(const value of type)crc=PNG_CRC_TABLE[(crc^value)&255]^(crc>>>8);for(const value of data)crc=PNG_CRC_TABLE[(crc^value)&255]^(crc>>>8);return (crc^0xffffffff)>>>0;}
+function paethPredictor(a,b,c){const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);return pa<=pb&&pa<=pc?a:pb<=pc?b:c;}
+async function decodeAndValidateMaskedPaymentPng(bytes,{expectedWidth,expectedHeight,pageNumber,allowedRegions=[],maxBytes=8*1024*1024,maxPixels=3000000}={}){
+ const input=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes||[]);
+ if(input.length<57||input.length>maxBytes||!PNG_SIGNATURE.every((v,i)=>input[i]===v))throw fail("Signer page must be a PNG image within the upload limit.",422,"PAYMENT_SHEET_PAGE_NOT_PNG");
+ const view=new DataView(input.buffer,input.byteOffset,input.byteLength);
+ let offset=8,width=0,height=0,bitDepth=0,colorType=0,interlace=0,seenHeader=false,seenData=false,ended=false;
+ const compressed=[];
+ while(offset+12<=input.length){
+  const length=view.getUint32(offset,false);offset+=4;
+  if(length>maxBytes||offset+4+length+4>input.length)throw fail("PNG chunk length is invalid or exceeds the upload limit.",422,"PAYMENT_SHEET_PNG_INVALID");
+  const type=input.subarray(offset,offset+4);offset+=4;
+  const data=input.subarray(offset,offset+length);offset+=length;
+  const expectedCrc=view.getUint32(offset,false);offset+=4;
+  if(pngCrc32(type,data)!==expectedCrc)throw fail("PNG chunk checksum validation failed.",422,"PAYMENT_SHEET_PNG_CRC");
+  const name=String.fromCharCode(...type);
+  if(!seenHeader&&name!=="IHDR")throw fail("PNG header must be the first chunk.",422,"PAYMENT_SHEET_PNG_INVALID");
+  if(name==="IHDR"){
+   if(seenHeader||length!==13)throw fail("PNG header is duplicated or malformed.",422,"PAYMENT_SHEET_PNG_INVALID");
+   const header=new DataView(data.buffer,data.byteOffset,data.byteLength);
+   width=header.getUint32(0,false);height=header.getUint32(4,false);bitDepth=data[8];colorType=data[9];interlace=data[12];
+   if(!width||!height||bitDepth!==8||colorType!==6||data[10]!==0||data[11]!==0||interlace!==0)throw fail("PNG must be a non-interlaced 8-bit RGBA image.",422,"PAYMENT_SHEET_PNG_FORMAT");
+   if(width*height>maxPixels)throw fail("PNG page exceeds the decoded-pixel limit.",413,"PAYMENT_SHEET_PNG_TOO_LARGE");
+   if(width!==Number(expectedWidth)||height!==Number(expectedHeight))throw fail("PNG page dimensions do not match the original PDF page.",422,"PAYMENT_SHEET_PAGE_DIMENSIONS");
+   seenHeader=true;
+  }else if(name==="IDAT"){
+   if(ended||!seenHeader)throw fail("PNG image data is not contiguous or is out of order.",422,"PAYMENT_SHEET_PNG_INVALID");
+   seenData=true;compressed.push(data);
+  }else if(name==="IEND"){
+   if(length!==0||!seenData)throw fail("PNG end marker is invalid.",422,"PAYMENT_SHEET_PNG_INVALID");
+   ended=true;break;
+  }else{
+   if(seenData)throw fail("PNG contains unsupported chunks after image data.",422,"PAYMENT_SHEET_PNG_INVALID");
+   if((type[0]&32)===0)throw fail("PNG contains an unsupported critical chunk.",422,"PAYMENT_SHEET_PNG_INVALID");
+   if(name==="acTL"||name==="fcTL"||name==="fdAT")throw fail("Animated PNG pages are not accepted.",422,"PAYMENT_SHEET_PNG_ANIMATED");
   }
-  const {extractText,extractImages,getDocumentProxy,getResolvedPDFJS}=await import("unpdf");
-  let rasterDocument;
-  try{
-    rasterDocument=await getDocumentProxy(input,{maxImageSize:12000000,isOffscreenCanvasSupported:false,isImageDecoderSupported:false});
-    const {OPS}=await getResolvedPDFJS();
-    if(!OPS)throw fail("PDF operator validation is unavailable.",422,"PAYMENT_SHEET_COPY_RASTER_INVALID");
-    const allowedOperatorNames=["dependency","save","restore","transform","setGState","beginGroup","endGroup","beginMarkedContent","beginMarkedContentProps","endMarkedContent","paintImageXObject","paintInlineImageXObject","paintImageMaskXObject"];
-    const allowedOperators=new Set(allowedOperatorNames.map(name=>OPS[name]).filter(Number.isInteger));
-    const imageOperators=new Set(["paintImageXObject","paintInlineImageXObject","paintImageMaskXObject"].map(name=>OPS[name]).filter(Number.isInteger));
-    const extracted=await extractText(rasterDocument);
-    const text=Array.isArray(extracted?.text)?extracted.text.join("\n"):String(extracted?.text||"");
-    if(text.replace(/[\s\f]+/g,"").length)throw fail("Signer copy contains extractable text.",422,"PAYMENT_SHEET_COPY_TEXT_LAYER");
-    for(let pageNumber=1;pageNumber<=pageCount;pageNumber++){
-      const pageProxy=await rasterDocument.getPage(pageNumber);
-      const operatorList=await pageProxy.getOperatorList();
-      const operatorCodes=operatorList?.fnArray;
-      const imagePaintCount=Array.isArray(operatorCodes)?operatorCodes.filter(code=>imageOperators.has(code)).length:0;
-      if(!Array.isArray(operatorCodes)||imagePaintCount!==1||operatorCodes.some(code=>!allowedOperators.has(code)))throw fail("Signer copy contains drawing or text operators beyond a single image placement.",422,"PAYMENT_SHEET_COPY_NOT_IMAGE_ONLY");
-      let images;
-      try{images=await extractImages(rasterDocument,pageNumber,{format:"rgba"});}catch{throw fail("Signer-copy raster could not be independently decoded for privacy validation.",422,"PAYMENT_SHEET_COPY_RASTER_INVALID");}
-      if(!Array.isArray(images)||images.length!==1)throw fail("Every signer-copy page must decode to exactly one flattened raster image.",422,"PAYMENT_SHEET_COPY_NOT_IMAGE_ONLY");
-      const image=images[0],width=Number(image?.width),height=Number(image?.height),rawData=image?.data,bounds=image?.bounds;
-      const data=rawData instanceof ArrayBuffer?new Uint8Array(rawData):ArrayBuffer.isView(rawData)?new Uint8Array(rawData.buffer,rawData.byteOffset,rawData.byteLength):null;
-      const pixels=width*height;
-      totalRasterPixels+=pixels;
-      if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1)throw fail("Signer-copy raster has invalid decoded pixel dimensions.",422,"PAYMENT_SHEET_COPY_RASTER_INVALID");
-      if(pixels>12000000||totalRasterPixels>30000000)throw fail("Signer-copy raster exceeds the privacy-validation pixel limit.",422,"PAYMENT_SHEET_COPY_RASTER_INVALID");
-      if(!data||data.length!==pixels*4)throw fail("Signer-copy raster decoder did not return complete RGBA pixel data.",422,"PAYMENT_SHEET_COPY_RASTER_INVALID");
-      const page=pdf.getPages()[pageNumber-1],pageWidth=page.getWidth(),pageHeight=page.getHeight();
-      if(!bounds||Math.abs(Number(bounds.x))>0.5||Math.abs(Number(bounds.y))>0.5||Math.abs(Number(bounds.width)-pageWidth)>0.5||Math.abs(Number(bounds.height)-pageHeight)>0.5)throw fail("The signer-copy raster must cover the complete page without clipping or overlays.",422,"PAYMENT_SHEET_COPY_RASTER_BOUNDS");
-      const permittedPixels=new Uint8Array(pixels);
-      for(const region of (Array.isArray(allowedRegions)?allowedRegions:[])){
-        if(Number(region?.page)!==pageNumber)continue;
-        const left=Math.max(0,Math.floor(Number(region.x)*width/100));
-        const top=Math.max(0,Math.floor(Number(region.y)*height/100));
-        const right=Math.min(width,Math.ceil((Number(region.x)+Number(region.width))*width/100));
-        const bottom=Math.min(height,Math.ceil((Number(region.y)+Number(region.height))*height/100));
-        for(let y=top;y<bottom;y++)permittedPixels.fill(1,y*width+left,y*width+right);
-      }
-      for(let pixel=0;pixel<pixels;pixel++){
-        if(permittedPixels[pixel])continue;
-        const offset=pixel*4;
-        if(data[offset]!==0||data[offset+1]!==0||data[offset+2]!==0||data[offset+3]!==255)throw fail("Signer copy contains unmasked pixels outside the explicitly permitted regions.",422,"PAYMENT_SHEET_COPY_UNMASKED_PIXELS");
-      }
-    }
-  }catch(error){
-    if(error?.code)throw error;
-    throw fail("Signer-copy raster could not be independently decoded for privacy validation.",422,"PAYMENT_SHEET_COPY_RASTER_INVALID");
-  }finally{
-    try{await rasterDocument?.loadingTask?.destroy?.();}catch{}
+ }
+ if(!seenHeader||!seenData||!ended||offset!==input.length)throw fail("PNG is incomplete or contains trailing data.",422,"PAYMENT_SHEET_PNG_INVALID");
+ const compressedLength=compressed.reduce((sum,part)=>sum+part.length,0);
+ if(!compressedLength||compressedLength>maxBytes)throw fail("PNG compressed data exceeds the upload limit.",413,"PAYMENT_SHEET_PNG_TOO_LARGE");
+ const zlibBytes=new Uint8Array(compressedLength);let cursor=0;for(const part of compressed){zlibBytes.set(part,cursor);cursor+=part.length;}
+ let decoded;
+ try{const stream=new Blob([zlibBytes]).stream().pipeThrough(new DecompressionStream("deflate"));decoded=new Uint8Array(await new Response(stream).arrayBuffer());}
+ catch{throw fail("PNG image data could not be decompressed.",422,"PAYMENT_SHEET_PNG_DECODE");}
+ const stride=width*4,expectedLength=(stride+1)*height;
+ if(decoded.length!==expectedLength)throw fail("PNG decoded data length does not match its dimensions.",422,"PAYMENT_SHEET_PNG_DECODE");
+ const rgba=new Uint8Array(stride*height);
+ for(let y=0;y<height;y++){
+  const filter=decoded[y*(stride+1)],sourceStart=y*(stride+1)+1,targetStart=y*stride;
+  if(filter>4)throw fail("PNG uses an unsupported row filter.",422,"PAYMENT_SHEET_PNG_FILTER");
+  for(let i=0;i<stride;i++){
+   const raw=decoded[sourceStart+i],left=i>=4?rgba[targetStart+i-4]:0,above=y?rgba[targetStart-stride+i]:0,upperLeft=y&&i>=4?rgba[targetStart-stride+i-4]:0;
+   const predictor=filter===0?0:filter===1?left:filter===2?above:filter===3?Math.floor((left+above)/2):paethPredictor(left,above,upperLeft);
+   rgba[targetStart+i]=(raw+predictor)&255;
   }
-  return {pageCount,copyHash:await sha256Hex(input)};
+ }
+ const permittedByPage=(Array.isArray(allowedRegions)?allowedRegions:[]).filter(region=>Number(region?.page)===Number(pageNumber));
+ const rects=permittedByPage.map(region=>({left:Math.max(0,Math.floor(Number(region.x)*width/100)),right:Math.min(width,Math.ceil((Number(region.x)+Number(region.width))*width/100)),top:Math.max(0,Math.floor(Number(region.y)*height/100)),bottom:Math.min(height,Math.ceil((Number(region.y)+Number(region.height))*height/100))}));
+ for(let y=0;y<height;y++){
+  const intervals=rects.filter(rect=>y>=rect.top&&y<rect.bottom).sort((a,b)=>a.left-b.left);
+  let intervalIndex=0,allowedEnd=0;
+  for(let x=0;x<width;x++){
+   while(intervalIndex<intervals.length&&x>=intervals[intervalIndex].right){intervalIndex++;allowedEnd=0;}
+   if(intervalIndex<intervals.length&&x>=intervals[intervalIndex].left){allowedEnd=Math.max(allowedEnd,intervals[intervalIndex].right);if(x<allowedEnd)continue;}
+   const at=(y*width+x)*4;
+   if(rgba[at]!==0||rgba[at+1]!==0||rgba[at+2]!==0||rgba[at+3]!==255)throw fail("Signer PNG contains non-black pixels outside the explicitly permitted regions.",422,"PAYMENT_SHEET_COPY_UNMASKED_PIXELS");
+  }
+ }
+ return {width,height,rgba,bytes:input};
+}
+function expectedPaymentPagePixels(page){
+ const crop=page.getCropBox(),angle=((Number(page.getRotation?.().angle)||0)%360+360)%360,rotated=angle===90||angle===270;
+ return {width:Math.ceil((rotated?crop.height:crop.width)*2),height:Math.ceil((rotated?crop.width:crop.height)*2),pageWidth:rotated?crop.height:crop.width,pageHeight:rotated?crop.width:crop.height};
+}
+async function createPaymentPdfFromPngPages(pages,pageSizes){
+ const pdf=await PDFDocument.create();pdf.setTitle("");pdf.setAuthor("");pdf.setSubject("");pdf.setCreator("");pdf.setProducer("");pdf.setKeywords([]);
+ for(let index=0;index<pages.length;index++){
+  const image=await pdf.embedPng(pages[index].bytes),size=pageSizes[index],page=pdf.addPage([size.pageWidth,size.pageHeight]);
+  page.drawImage(image,{x:0,y:0,width:size.pageWidth,height:size.pageHeight});
+ }
+ pdf.context.trailerInfo.Info=undefined;
+ return new Uint8Array(await pdf.save({useObjectStreams:false,addDefaultPage:false}));
 }
 
 function validatePreparedPaymentInput(input) {
