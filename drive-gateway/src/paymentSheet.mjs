@@ -47,27 +47,26 @@ export async function validateImageOnlyPaymentCopy(bytes,{expectedPages=null,all
       const fontDict=pdf.context.lookup(fontResources);
       if(!fontDict||typeof fontDict.entries!=="function"||fontDict.entries().length)throw fail("Signer copy contains a font or text layer.",422,"PAYMENT_SHEET_COPY_TEXT_LAYER");
     }
-    const contentObject=page.node.Contents();
-    const resolved=contentObject?pdf.context.lookup(contentObject):null;
-    const streams=resolved?.asArray?resolved.asArray().map(item=>pdf.context.lookup(item)):[resolved];
-    if(!streams.length||streams.some(stream=>typeof stream?.getContents!=="function"))throw fail("Signer copy page content is not a flattened image stream.",422,"PAYMENT_SHEET_COPY_NOT_IMAGE_ONLY");
-    for(const stream of streams){
-      const operators=new TextDecoder().decode(stream.getContents())
-        .replace(/\/[A-Za-z0-9_.-]+\s+Do/g," ")
-        .replace(/\b(?:q|Q|cm)\b/g," ")
-        .replace(/[-+]?(?:\d*\.)?\d+/g," ")
-        .trim();
-      if(operators)throw fail("Signer copy contains drawing or text operators beyond a single image placement.",422,"PAYMENT_SHEET_COPY_NOT_IMAGE_ONLY");
-    }
+    if(!page.node.Contents())throw fail("Signer copy page has no image content stream.",422,"PAYMENT_SHEET_COPY_NOT_IMAGE_ONLY");
   }
-  const {extractText,extractImages,getDocumentProxy}=await import("unpdf");
+  const {extractText,extractImages,getDocumentProxy,getResolvedPDFJS}=await import("unpdf");
   let rasterDocument;
   try{
     rasterDocument=await getDocumentProxy(input,{maxImageSize:12000000});
+    const {OPS}=await getResolvedPDFJS();
+    if(!OPS)throw fail("PDF operator validation is unavailable.",422,"PAYMENT_SHEET_COPY_RASTER_INVALID");
+    const allowedOperatorNames=["dependency","save","restore","transform","setGState","beginGroup","endGroup","beginMarkedContent","beginMarkedContentProps","endMarkedContent","paintImageXObject","paintInlineImageXObject","paintImageMaskXObject"];
+    const allowedOperators=new Set(allowedOperatorNames.map(name=>OPS[name]).filter(Number.isInteger));
+    const imageOperators=new Set(["paintImageXObject","paintInlineImageXObject","paintImageMaskXObject"].map(name=>OPS[name]).filter(Number.isInteger));
     const extracted=await extractText(rasterDocument);
     const text=Array.isArray(extracted?.text)?extracted.text.join("\n"):String(extracted?.text||"");
     if(text.replace(/[\s\f]+/g,"").length)throw fail("Signer copy contains extractable text.",422,"PAYMENT_SHEET_COPY_TEXT_LAYER");
     for(let pageNumber=1;pageNumber<=pageCount;pageNumber++){
+      const pageProxy=await rasterDocument.getPage(pageNumber);
+      const operatorList=await pageProxy.getOperatorList();
+      const operatorCodes=operatorList?.fnArray;
+      const imagePaintCount=Array.isArray(operatorCodes)?operatorCodes.filter(code=>imageOperators.has(code)).length:0;
+      if(!Array.isArray(operatorCodes)||imagePaintCount!==1||operatorCodes.some(code=>!allowedOperators.has(code)))throw fail("Signer copy contains drawing or text operators beyond a single image placement.",422,"PAYMENT_SHEET_COPY_NOT_IMAGE_ONLY");
       let images;
       try{images=await extractImages(rasterDocument,pageNumber,{format:"rgba"});}catch{throw fail("Signer-copy raster could not be independently decoded for privacy validation.",422,"PAYMENT_SHEET_COPY_RASTER_INVALID");}
       if(!Array.isArray(images)||images.length!==1)throw fail("Every signer-copy page must decode to exactly one flattened raster image.",422,"PAYMENT_SHEET_COPY_NOT_IMAGE_ONLY");
