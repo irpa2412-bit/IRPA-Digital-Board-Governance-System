@@ -266,6 +266,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const pages=preparedPngPages(input,1),form=appendPngUploads(new FormData(),input,pages,source),mail=[];
  const identities={
   "owner-1":{uid:"owner-1",email:"owner@example.org",emailVerified:true},
+  "owner-unverified":{uid:"owner-unverified",email:"owner@example.org",emailVerified:false},
   "one-uid":{uid:"one-uid",email:"one@example.org",emailVerified:true},
   "two-uid":{uid:"two-uid",email:"two@example.org",emailVerified:true},
   "three-uid":{uid:"three-uid",email:"three@example.org",emailVerified:true},
