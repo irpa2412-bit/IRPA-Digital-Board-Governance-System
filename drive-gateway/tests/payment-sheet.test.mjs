@@ -296,7 +296,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  assert.ok(mail.every(message=>Object.keys(message).sort().join(",")==="email,kind,link"),"payment emails carry only recipient, link and non-sensitive kind");
  assert.ok(mail.every(message=>!JSON.stringify(message).includes("125000")&&!JSON.stringify(message).includes("registeredName")),"payment amounts and particulars never enter email payloads");
  const ownerLink=mail.find(message=>message.kind==="owner").link;
- assert.match(ownerLink,/paymentOwnerSheet=/);
+ assert.match(ownerLink,/paymentOwnerSheet=/);assert.equal(new URL(ownerLink).searchParams.get("portal"),"Signature Platform","owner collection links open the Signature Portal route");
  let ownerSessionToken="";
  const ownerRows=async user=>{const response=await call("/api/payment-sheets/"+id+"/collection",{user,sessionToken:ownerSessionToken});const data=await response.json();if(data.sessionToken)ownerSessionToken=data.sessionToken;return data;};
  const unverifiedOwner=await call("/api/payment-sheets/"+id+"/collection",{user:"owner-unverified"});assert.equal(unverifiedOwner.status,403,"owner collection requires verified email");
@@ -307,7 +307,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const signerOrder=[["preview-one","one-uid","one@example.org"],["preview-two","two-uid","two@example.org"],["preview-three","three-uid","three@example.org"]];
  for(let index=0;index<signerOrder.length;index++){
   const [signerId,uid,email]=signerOrder[index],invite=mail.find(message=>message.kind==="signer"&&message.email===email);
-  assert.ok(invite,"the assigned signer received an invitation");
+  assert.ok(invite,"the assigned signer received an invitation");assert.equal(new URL(invite.link).searchParams.get("portal"),"Signature Platform","signer invitations open the Signature Portal route");
   const token=new URL(invite.link).searchParams.get("paymentSignerToken");
   let opened=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:uid,body:{token}});
   assert.equal(opened.status,200);let openedBody=await opened.json(),sessionToken=openedBody.signer.sessionToken,oldParticularsVersion=openedBody.signer.particularsVersion;
