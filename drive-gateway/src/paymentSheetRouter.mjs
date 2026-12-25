@@ -5,6 +5,7 @@ const MAX_SOURCE_BYTES=10*1024*1024;
 const MAX_PNG_TOTAL_BYTES=20*1024*1024;
 const fail=(message,status=400,code="PAYMENT_SHEET_REQUEST_INVALID")=>Object.assign(new Error(message),{status,code});
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers});
+async function requireFreshUser(ctx,request){const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");if(typeof ctx.verifyFreshEmail!=="function")throw fail("Fresh Firebase email verification is unavailable.",503,"PAYMENT_SHEET_EMAIL_VERIFICATION_UNAVAILABLE");return ctx.verifyFreshEmail(user);}
 function serviceFor(ctx){
  const meta={get:(collection,id)=>ctx.firestore.get(collection,id),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record)};
  const storage={put:item=>ctx.storage.put(item),get:id=>ctx.storage.get("payment-sheets/",String(id)),delete:id=>ctx.storage.delete?.("payment-sheets/",String(id))};
@@ -44,36 +45,36 @@ export async function handlePaymentSheetRoute(request,ctx){
    return json({ok:true,...result},201,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&sendMatch){
-   const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");
+   const user=await requireFreshUser(ctx,request);
    const sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
    const result=await service.dispatchInvitations({id:sendMatch[1],actor:user,appUrl:ctx.appUrl,sendLink});
    return json({ok:true,...result},200,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&openMatch){
-   const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");
+   const user=await requireFreshUser(ctx,request);
    let body;try{body=await request.json();}catch{throw fail("Signer invitation token is required.");}
    const result=await service.openSigner({id:openMatch[1],signerId:openMatch[2],token:String(body.token||""),user});
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="GET"&&copyMatch){
-   const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");
+   const user=await requireFreshUser(ctx,request);
    const result=await service.signerCopyForSession({id:copyMatch[1],signerId:copyMatch[2],sessionToken:url.searchParams.get("session")||"",user});
    return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'inline; filename="payment-sheet-signer-copy.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,"x-original-document-sha256":result.originalHash,...headers}});
   }
   if(method==="POST"&&signMatch){
-   const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");
+   const user=await requireFreshUser(ctx,request);
    let body;try{body=await request.json();}catch{throw fail("Payment-sheet signature payload is invalid.");}
    const sendOwnerNotice=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
    const result=await service.signPaymentRow({id:signMatch[1],signerId:signMatch[2],sessionToken:String(body.sessionToken||""),signature:body.signature,consent:body.consent,user,sendOwnerNotice,appUrl:ctx.appUrl});
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="GET"&&collectionMatch){
-   const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");
+   const user=await requireFreshUser(ctx,request);
    const result=await service.ownerCollection({id:collectionMatch[1],user});
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="GET"&&previewMatch){
-   const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");
+   const user=await requireFreshUser(ctx,request);
    const result=await service.getRequesterPreview({id:previewMatch[1],signerId:previewMatch[2],user});
    return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'inline; filename="payment-sheet-preview.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,"x-original-document-sha256":result.originalHash,...headers}});
   }
