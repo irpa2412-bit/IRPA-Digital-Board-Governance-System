@@ -1149,7 +1149,7 @@ async function createFeatureModuleContext(moduleName, env) {
         verifyExecutiveDirector: async () => verifyExecutiveDirector(user)
       });
     },
-    paymentSheetEncryptionKey: String(env.PAYMENT_SHEET_ENCRYPTION_KEY||""),
+    paymentSheetEncryptionKey: String(env.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||""),
     resolvePaymentFinanceAuthority: async user => {
       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
       const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
