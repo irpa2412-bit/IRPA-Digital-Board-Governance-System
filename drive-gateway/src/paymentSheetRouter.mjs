@@ -1,0 +1,158 @@
+import { createPaymentSheetService } from "./paymentSheet.mjs";
+
+const MAX_UPLOAD_BYTES=30*1024*1024;
+const MAX_SOURCE_BYTES=10*1024*1024;
+const MAX_PNG_TOTAL_BYTES=20*1024*1024;
+const fail=(message,status=400,code="PAYMENT_SHEET_REQUEST_INVALID")=>Object.assign(new Error(message),{status,code});
+const json=(data,status=200,headers={})=>Response.json(data,{status,headers});
+async function requireFreshUser(ctx,request){const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");if(typeof ctx.verifyFreshEmail!=="function")throw fail("Fresh Firebase email verification is unavailable.",503,"PAYMENT_SHEET_EMAIL_VERIFICATION_UNAVAILABLE");return ctx.verifyFreshEmail(user);}
+function serviceFor(ctx){
+ const meta={get:(collection,id)=>ctx.firestore.get(collection,id),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record)};
+ const storage={put:item=>ctx.storage.put(item),get:id=>ctx.storage.get("payment-sheets/",String(id)),delete:id=>ctx.storage.delete?.("payment-sheets/",String(id))};
+ return createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:ctx.paymentSheetEncryptionKey},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},now:()=>ctx.clock?.()||new Date()});
+}
+function isFile(value){return value&&typeof value.arrayBuffer==="function"&&typeof value.name==="string";}
+
+async function readProcessorArtifact(stub,uploadId,artifactKey,metadata){
+ const output=new Uint8Array(Number(metadata.byteLength));let offset=0;
+ for(let index=0;index<Number(metadata.chunkCount);index++){
+  const response=await stub.fetch("https://payment-sheet-processor/artifact/"+uploadId+"/"+artifactKey+"/"+index);
+  if(!response.ok)throw fail("The isolated payment processor artifact could not be retrieved.",503,"PAYMENT_SHEET_PROCESSOR_ARTIFACT_MISSING");
+  const bytes=new Uint8Array(await response.arrayBuffer());
+  if(Number(response.headers.get("x-payment-chunk-count"))!==Number(metadata.chunkCount)||Number(response.headers.get("x-payment-artifact-length"))!==Number(metadata.byteLength)||offset+bytes.byteLength>output.byteLength)throw fail("The isolated payment processor returned inconsistent artifact chunks.",503,"PAYMENT_SHEET_PROCESSOR_ARTIFACT_INVALID");
+  output.set(bytes,offset);offset+=bytes.byteLength;
+ }
+ if(offset!==output.byteLength)throw fail("The isolated payment processor returned a truncated artifact.",503,"PAYMENT_SHEET_PROCESSOR_ARTIFACT_INVALID");
+ return output;
+}
+export async function handlePaymentSheetRoute(request,ctx){
+ const url=new URL(request.url),method=request.method,headers=ctx.corsHeaders?.(request)||{},path=url.pathname;
+ const preparePath=path==="/api/payment-sheets/prepare";
+ const sendMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/send$/);
+ const legacyCopyMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signer-copy\/([A-Za-z0-9_-]{1,100})\.pdf$/);
+ const openMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/open$/);
+ const copyMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/copy\.pdf$/);
+ const signMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/sign$/);
+ const collectionMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/collection$/);
+ const previewMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-preview\/([A-Za-z0-9_-]{1,100})\.pdf$/);
+ const termsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/terms$/);
+ const manageMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/manage$/);
+ const particularsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/particulars$/);
+ const mobileMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/mobile-verification$/);
+ const paidMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/paid$/);
+ const financeMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance\.pdf$/);
+ try{
+  const service=serviceFor(ctx);
+  if(method==="POST"&&preparePath){
+   const length=Number(request.headers.get("content-length")||0);if(length>MAX_UPLOAD_BYTES)throw fail("Payment-sheet upload exceeds the 30 MB limit.",413,"PAYMENT_SHEET_UPLOAD_TOO_LARGE");
+   const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");
+   if(ctx.paymentSheetProcessor?.idFromName){
+    const uploadId=crypto.randomUUID(),stub=ctx.paymentSheetProcessor.get(ctx.paymentSheetProcessor.idFromName(uploadId));
+    const processorHeaders=new Headers({"content-type":request.headers.get("content-type")||"","X-IRPA-Payment-Upload-Id":uploadId,"X-IRPA-Payment-Owner-Uid":String(user.uid)});
+    const contentLength=request.headers.get("content-length");if(contentLength)processorHeaders.set("content-length",contentLength);
+    const processed=await stub.fetch(new Request("https://payment-sheet-processor/prepare",{method:"POST",headers:processorHeaders,body:request.body,duplex:"half"}));
+    if(!processed.ok){const error=await processed.json().catch(()=>({}));throw fail(String(error.error||"Payment image processing failed."),processed.status,String(error.code||"PAYMENT_SHEET_PROCESSOR_FAILURE"));}
+    const artifacts=await processed.json();
+    try{
+     const sourceBytes=await readProcessorArtifact(stub,uploadId,"source",artifacts.source);
+     const result=await service.prepareFromRequesterPngArtifacts({
+      input:artifacts.input,sourceBytes,requester:user,preparedCopies:artifacts.signers,
+      loadCopy:(signerId,metadata)=>readProcessorArtifact(stub,uploadId,"copy:"+signerId,metadata)
+     });
+     return json({ok:true,...result},201,{"cache-control":"no-store",...headers});
+    }finally{
+     await stub.fetch("https://payment-sheet-processor/upload/"+uploadId,{method:"DELETE"}).catch(()=>{});
+    }
+   }
+   // In-process path is retained only for direct Node unit tests without a Workerd binding.
+   let form;try{form=await request.formData();}catch{throw fail("Payment-sheet upload must use multipart form data.");}
+   let input;try{input=JSON.parse(String(form.get("manifest")||""));}catch{throw fail("Payment-sheet manifest is invalid.");}
+   const source=form.get("source");if(!isFile(source)||!/\.pdf$/i.test(source.name)||source.type&&source.type!=="application/pdf")throw fail("The requester source must be a PDF.",422,"PAYMENT_SHEET_SOURCE_INVALID");
+   const sourceBytes=new Uint8Array(await source.arrayBuffer());if(sourceBytes.length>MAX_SOURCE_BYTES)throw fail("The original source PDF exceeds the 10 MB limit.",413,"PAYMENT_SHEET_SOURCE_TOO_LARGE");
+   const preparedPages=[];let pngBytes=0;
+   for(const [name,value] of form.entries()){
+    if(name==="manifest"||name==="source"||!isFile(value))continue;
+    if(name.startsWith("copy:")||/\.pdf$/i.test(value.name)||value.type==="application/pdf")throw fail("Signer PDF uploads are prohibited. Upload one masked PNG per signer per page.",422,"PAYMENT_SHEET_SIGNER_PDF_FORBIDDEN");
+    const match=name.match(/^page:([A-Za-z0-9_-]{1,100}):([1-9][0-9]{0,2})$/);
+    if(!match||value.type!=="image/png"||!/\.png$/i.test(value.name))throw fail("Every signer page upload must be a PNG file with its signer and page identity.",422,"PAYMENT_SHEET_PAGE_NOT_PNG");
+    const bytes=new Uint8Array(await value.arrayBuffer());if(!bytes.length||bytes.length>8*1024*1024)throw fail("Each signer PNG page must be no larger than 8 MB.",413,"PAYMENT_SHEET_PNG_TOO_LARGE");
+    pngBytes+=bytes.length;if(pngBytes>MAX_PNG_TOTAL_BYTES||sourceBytes.length+pngBytes>MAX_UPLOAD_BYTES)throw fail("Payment-sheet PNG uploads exceed the aggregate upload limit.",413,"PAYMENT_SHEET_UPLOAD_TOO_LARGE");
+    preparedPages.push({signerId:match[1],pageNumber:Number(match[2]),bytes});
+   }
+   if(!preparedPages.length)throw fail("No signer PNG pages were uploaded.",422,"PAYMENT_SHEET_SIGNER_PAGE_MISSING");
+   const result=await service.prepareFromRequesterPngPages({input,sourceBytes,requester:user,preparedPages});
+   return json({ok:true,...result},201,{"cache-control":"no-store",...headers});
+  }
+  if(method==="GET"&&legacyCopyMatch)throw fail("Signer-copy access requires the verified invitation session.",403,"PAYMENT_SHEET_SIGN_SESSION_REQUIRED");
+  if(method==="POST"&&termsMatch){
+   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Payer terms acceptance is required.");}
+   const result=await service.acceptPayerTerms({id:termsMatch[1],actor:user,termsVersion:body.termsVersion});
+   return json(result,200,{"cache-control":"no-store",...headers});
+  }
+  if(method==="GET"&&manageMatch){
+   const user=await requireFreshUser(ctx,request);
+   const result=await service.requesterOverview({id:manageMatch[1],actor:user});
+   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+  }
+  if(method==="POST"&&particularsMatch){
+   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Payment particulars are required.");}
+   const result=await service.saveParticulars({id:particularsMatch[1],signerId:particularsMatch[2],particulars:body.particulars,actor:user});
+   return json(result,200,{"cache-control":"no-store",...headers});
+  }
+  if(method==="POST"&&mobileMatch){
+   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Mobile verification result is required.");}
+   const result=await service.verifyMobile({id:mobileMatch[1],signerId:mobileMatch[2],actor:user,numberMatched:body.numberMatched===true,registeredNameMatched:body.registeredNameMatched===true});
+   return json(result,200,{"cache-control":"no-store",...headers});
+  }
+  if(method==="POST"&&paidMatch){
+   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{body={};}
+   const financeAuthorized=typeof ctx.resolvePaymentFinanceAuthority==="function"&&await ctx.resolvePaymentFinanceAuthority(user)===true;
+   const result=await service.markPaid({id:paidMatch[1],signerId:paidMatch[2],actor:user,idempotencyKey:String(request.headers.get("Idempotency-Key")||body.idempotencyKey||""),financeAuthorized});
+   return json(result,200,{"cache-control":"no-store",...headers});
+  }
+  if(method==="GET"&&financeMatch){
+   const user=await requireFreshUser(ctx,request);
+   const financeAuthorized=typeof ctx.resolvePaymentFinanceAuthority==="function"&&await ctx.resolvePaymentFinanceAuthority(user)===true;
+   const bytes=await service.financePdf({id:financeMatch[1],actor:user,financeAuthorized});
+   return new Response(bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-payment-finance-report.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox",...headers}});
+  }
+  if(method==="POST"&&sendMatch){
+   const user=await requireFreshUser(ctx,request);
+   const sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
+   const result=await service.dispatchInvitations({id:sendMatch[1],actor:user,appUrl:ctx.appUrl,sendLink});
+   return json({ok:true,...result},200,{"cache-control":"no-store",...headers});
+  }
+  if(method==="POST"&&openMatch){
+   const user=await requireFreshUser(ctx,request);
+   let body;try{body=await request.json();}catch{throw fail("Signer invitation token is required.");}
+   const result=await service.openSigner({id:openMatch[1],signerId:openMatch[2],token:String(body.token||""),user});
+   return json(result,200,{"cache-control":"no-store",...headers});
+  }
+  if(method==="GET"&&copyMatch){
+   const user=await requireFreshUser(ctx,request);
+   const result=await service.signerCopyForSession({id:copyMatch[1],signerId:copyMatch[2],sessionToken:request.headers.get("X-Payment-Session")||"",user});
+   return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'inline; filename="payment-sheet-signer-copy.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,"x-original-document-sha256":result.originalHash,...headers}});
+  }
+  if(method==="POST"&&signMatch){
+   const user=await requireFreshUser(ctx,request);
+   let body;try{body=await request.json();}catch{throw fail("Payment-sheet signature payload is invalid.");}
+   const sendOwnerNotice=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
+   const result=await service.signPaymentRow({id:signMatch[1],signerId:signMatch[2],sessionToken:String(body.sessionToken||""),signature:body.signature,consent:body.consent,confirmParticulars:body.confirmParticulars===true,particularsVersion:body.particularsVersion,user,sendOwnerNotice,appUrl:ctx.appUrl});
+   return json(result,200,{"cache-control":"no-store",...headers});
+  }
+  if(method==="GET"&&collectionMatch){
+   const user=await requireFreshUser(ctx,request);
+   const result=await service.ownerCollection({id:collectionMatch[1],token:request.headers.get("X-Payment-Session")||"",user});
+   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+  }
+  if(method==="GET"&&previewMatch){
+   const user=await requireFreshUser(ctx,request);
+   const result=await service.getRequesterPreview({id:previewMatch[1],signerId:previewMatch[2],user});
+   return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'inline; filename="payment-sheet-preview.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,"x-original-document-sha256":result.originalHash,...headers}});
+  }
+  return null;
+ }catch(error){
+  const status=Number(error?.status)>=400&&Number(error.status)<600?Number(error.status):500;
+  return json({ok:false,error:String(error?.message||"Payment Sheet request failed."),code:String(error?.code||"PAYMENT_SHEET_FAILURE")},status,{"cache-control":"no-store",...headers});
+ }
+}

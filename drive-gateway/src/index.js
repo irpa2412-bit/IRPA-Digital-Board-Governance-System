@@ -152,6 +152,7 @@ import { createStaffFormWorkflowRouter, runStaffFormVerifiedCompletion } from ".
 import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
+import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -858,7 +859,9 @@ async function createFeatureModuleContext(moduleName, env) {
     ? new Set(["wordSigning_envelopes", "wordSigning_versions", "wordSigning_audit"])
     : moduleName === "electronic-stamp"
       ? new Set(["stampVersions_envelopes", "stampVersions_versions", "stampVersions_audit"])
-      : new Set();
+      : moduleName === "payment-sheet"
+        ? new Set(["paymentSheets", "paymentSheets_audit"])
+        : new Set();
   const requireCollection = collection => {
     if (!moduleCollections.has(String(collection || ""))) {
       const failure = new Error("Feature module Firestore collection is not declared.");
@@ -879,9 +882,11 @@ async function createFeatureModuleContext(moduleName, env) {
   const storageContext = esignContext.storage;
   const readableStoragePrefixes = moduleName === "electronic-stamp"
     ? ["electronic-stamp/versions/"]
-    : moduleName === "word-signing" ? ["word-signing/versions/"] : [];
+    : moduleName === "word-signing" ? ["word-signing/versions/"]
+    : moduleName === "payment-sheet" ? ["payment-sheets/"] : [];
   const writableStoragePrefix = moduleName === "electronic-stamp" ? "electronic-stamp/versions/"
-    : moduleName === "word-signing" ? "word-signing/versions/" : null;
+    : moduleName === "word-signing" ? "word-signing/versions/"
+    : moduleName === "payment-sheet" ? "payment-sheets/" : null;
   const verifyExecutiveDirector = async user => {
     const identity = await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
     const authority = await verifyGatewaySigningAuthority(env, user, "Executive Director");
@@ -913,6 +918,13 @@ async function createFeatureModuleContext(moduleName, env) {
         throw failure;
       }
       return storageContext.put(item);
+    },
+    async delete(path, id) {
+      if (!readableStoragePrefixes.some(prefix => String(path || "").startsWith(prefix)) || !String(id || "").trim() || typeof storageContext.delete !== "function") {
+        const failure = new Error("Feature module storage delete is not declared.");
+        failure.code = "FEATURE_MODULE_STORAGE_FORBIDDEN"; failure.status = 403; throw failure;
+      }
+      return storageContext.delete(String(id));
     }
   });
   const signedDocuments = moduleName === "electronic-stamp" ? Object.freeze({
@@ -1138,6 +1150,43 @@ async function createFeatureModuleContext(moduleName, env) {
         verifyExecutiveDirector: async () => verifyExecutiveDirector(user)
       });
     },
+    ...(moduleName === "payment-sheet" ? { paymentSheetProcessor: env.PAYMENT_SHEET_PROCESSOR } : {}),
+    paymentSheetEncryptionKey: String(env.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||""),
+    resolvePaymentFinanceAuthority: async user => {
+      const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
+      const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
+      const memberActive=identity?.memberActivated===true,employeeActive=identity?.employeeActive===true;
+      if(!memberActive&&!employeeActive)return false;
+      const unwrap=value=>{
+        if(!value||typeof value!=="object")return value;
+        if(Object.prototype.hasOwnProperty.call(value,"stringValue"))return value.stringValue;
+        if(Object.prototype.hasOwnProperty.call(value,"booleanValue"))return value.booleanValue;
+        if(Object.prototype.hasOwnProperty.call(value,"integerValue"))return Number(value.integerValue);
+        if(Object.prototype.hasOwnProperty.call(value,"doubleValue"))return Number(value.doubleValue);
+        if(Object.prototype.hasOwnProperty.call(value,"timestampValue"))return value.timestampValue;
+        if(Object.prototype.hasOwnProperty.call(value,"nullValue"))return null;
+        if(value.arrayValue)return (value.arrayValue.values||[]).map(unwrap);
+        if(value.mapValue)return unwrapRecord({fields:value.mapValue.fields||{}});
+        return value;
+      };
+      const unwrapRecord=record=>Object.fromEntries(Object.entries(record?.fields||record||{}).map(([key,value])=>[key,unwrap(value)]));
+      const member=memberActive?unwrapRecord(identity.memberRecord)||{}:{},employee=employeeActive?unwrapRecord(identity.employeeRecord)||{}:{};
+      const roles=[member.role,member.title,member.position,member.jobTitle,member.departmentalRole,member.currentAppointment?.title,member.currentAppointment?.position,member.currentAppointment?.designation,...(Array.isArray(member.roles)?member.roles:[]),...(Array.isArray(member.assignedRoles)?member.assignedRoles:[]),...(Array.isArray(member.selectedRoles)?member.selectedRoles:[]),employee.role,employee.title,employee.position,employee.jobTitle,employee.departmentalRole,employee.currentAppointment?.title,employee.currentAppointment?.position,employee.currentAppointment?.designation,...(Array.isArray(employee.roles)?employee.roles:[]),...(Array.isArray(employee.assignedRoles)?employee.assignedRoles:[]),...(Array.isArray(employee.selectedRoles)?employee.selectedRoles:[])].filter(Boolean);
+      const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
+      const financeRoleKeys=new Set(["executivedirector","accountingofficer","directorfinanceadministration","directorfinanceandadministration","directoroffinanceadministration","directoroffinanceandadministration","dfa","financemanager","financeadministrator","accountant","accountingofficer","financeofficer","financepersonnel","chieffinancialofficer","financialcontroller","financedirector"]);
+      const financeDepartments=new Set(["finance","financeadministration","financeandadministration","financedepartment","accountingandfinance","administrationfinance"]);
+      const financeUnits=new Set(["finance","financeunit","financeadministrationunit","financeandadministrationunit","accountingunit","financeadministration","financeandadministration","financedepartment","accounting"]);
+      const financeStaff=employeeActive&&financeDepartments.has(normalise(employee.department||employee.departmentName))&&financeUnits.has(normalise(employee.unit||employee.unitName));
+      return roles.some(role=>financeRoleKeys.has(normalise(role)))||financeStaff;
+    },
+    verifyFreshEmail: async user => {
+      const uid=String(user?.uid||"").trim();
+      if(!uid)throw Object.assign(new Error("A verified Firebase account is required."),{status:401,code:"AUTH_REQUIRED"});
+      const fresh=await getFirebaseAuthUserByUid(env,uid);
+      const actualEmail=String(fresh?.email||"").trim().toLowerCase();
+      if(fresh?.disabled===true||fresh?.emailVerified!==true||!actualEmail||actualEmail!==String(user?.email||"").trim().toLowerCase())throw Object.assign(new Error("Refresh and verify the exact email address before continuing."),{status:403,code:"FRESH_EMAIL_VERIFICATION_REQUIRED"});
+      return {...user,email:actualEmail,emailVerified:true};
+    },
     firestore: Object.freeze({
       async get(collection, id) {
         const name = requireCollection(collection);
@@ -1179,7 +1228,7 @@ async function createFeatureModuleContext(moduleName, env) {
         const safeId = cleanId(id);
         if (!safeId) throw new Error("A valid audit event ID is required.");
         const token = await getAdminToken();
-        const auditCollection = moduleName === "word-signing" ? "wordSigning_audit" : "stampVersions_audit";
+        const auditCollection = moduleName === "word-signing" ? "wordSigning_audit" : moduleName === "payment-sheet" ? "paymentSheets_audit" : "stampVersions_audit";
         return createFeatureFirestoreDocument(env, auditCollection, safeId, token, fields);
       }
     }),
@@ -1192,11 +1241,25 @@ async function createFeatureModuleContext(moduleName, env) {
         meetingAccess: message?.meetingAccess || null,
         smtpSend: payload => smtpSend(env, payload),
         logger: console
-      })
-    }),
+      }),
+      ...(moduleName === "payment-sheet" ? {sendPaymentSheetLink: async message => {
+        const recipient=validateRecipient(message?.email);
+        const link=String(message?.link||"");
+        const expectedOrigin=new URL(String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app")).origin;
+        let parsed;
+        try{parsed=new URL(link);}catch{throw new Error("Payment-sheet email link is invalid.");}
+        if(!recipient||parsed.protocol!=="https:"||parsed.origin!==expectedOrigin||/[\r\n]/.test(link))throw new Error("Payment-sheet email recipient or secure link is invalid.");
+        const html='<p><a href="'+escapeMailHtml(link)+'">Open your secure IRPA link</a></p>';
+        const kind=String(message?.kind||"");
+        const subject=kind==="signer"?"Secure signature invitation":kind==="owner"?"Payment sheet collection link":"Payment sheet signature update";
+        const result=await smtpSend(env,{to:recipient,subject,text:"Open your secure IRPA link: "+link,html,fromName:"IRPA Digital Signing"});
+        return {accepted:true,result:String(result||"").slice(0,120)};
+      }} : {})    }),
+    appUrl:String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\/$/,""),
     clock: () => new Date(),
     id: () => crypto.randomUUID(),
     verifyExecutiveDirector,
+    corsHeaders: request => corsHeaders(request),
     verifyStampSessionAuthority: async (user, sessionId) => {
       try {
         return await readAccessAuthoritySession(env, user?.uid, sessionId);
@@ -2159,6 +2222,7 @@ async function getFirebaseAuthUserByUid(env, uid) {
   if (!account) return null;
   return {
     uid: String(account.localId),
+    email: String(account.email || "").trim().toLowerCase(),
     disabled: account.disabled === true,
     emailVerified: account.emailVerified === true
   };
@@ -5641,11 +5705,11 @@ function corsHeaders(request) {
   const allowed = origin === "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev" || origin === "https://irpa.or.tz" || origin === "https://www.irpa.or.tz" || origin === "https://irpa-digital-board-governance.web.app" || origin === "https://irpa-digital-board-governance.firebaseapp.com";
   return {
     "Access-Control-Allow-Origin": allowed ? origin : "https://irpa.or.tz",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-IRPA-Invitation-Version, x-signing-token, x-irpa-stamp-ink-mode, x-irpa-stamp-ink-color, x-irpa-access-session",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-IRPA-Invitation-Version, x-signing-token, x-irpa-stamp-ink-mode, x-irpa-stamp-ink-color, x-irpa-access-session, X-Payment-Session",
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Expose-Headers": "x-irpa-stamp-enabled, x-irpa-stamp-sha256",
     "Vary": "Origin"
   };
 }
 
-export { EsignRecordDurableObject, ExternalFormDeliveryDurableObject };
+export { EsignRecordDurableObject, ExternalFormDeliveryDurableObject, PaymentSheetProcessingDurableObject };

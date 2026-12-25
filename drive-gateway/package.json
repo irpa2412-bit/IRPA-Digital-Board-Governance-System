@@ -9,6 +9,7 @@
     "test:request-authorisation-firestore-emulator": "node --test --test-name-pattern=\"approved request document issuance writes requester-owned record to the Firestore emulator\" tests/document-lifecycle-router.test.mjs"
   },
   "devDependencies": {
+    "esbuild": "0.28.1",
     "wrangler": "^4.0.0",
     "miniflare": "5.20260917.0-alpha",
     "mammoth": "^1.11.0"

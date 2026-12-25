@@ -43,7 +43,7 @@
     "test:signature-firestore-diagnostics": "node --test tests/signature-firestore-diagnostics.test.mjs",
     "test:controlled-upload-auth": "node --test drive-gateway/tests/controlled-document-upload-auth.test.mjs",
     "test:signature-coordinate-system": "node --test tests/signature-field-coordinate-system.test.mjs drive-gateway/tests/signature-image-fit.test.mjs",
-    "test:signature-coordinate-browser": "npx playwright test --config=playwright.signature-coordinate.config.mjs tests/browser/signature-coordinate-leave.spec.mjs",
+    "test:signature-coordinate-browser": "npx playwright test --config=playwright.signature-coordinate.config.mjs tests/browser/signature-coordinate-leave.spec.mjs tests/browser/payment-sheet-signing-mobile.spec.mjs",
     "test:signature-field-assignment": "node --test tests/signature-field-assignment-setup.test.mjs drive-gateway/tests/signature-field-assignment-regression.test.mjs",
     "test:protected-portals": "node scripts/portal-protection-smoke.mjs",
     "test:organisational-relationships": "node --test tests/organisational-working-relationships.test.mjs tests/organisational-working-relationships-rules.test.mjs",
@@ -69,7 +69,9 @@
     "test:selection-roller": "node --test tests/selection-roller.test.mjs",
     "test:system-forms-baseline": "node --test tests/form-execution-registry.test.mjs tests/initiator-form-review.test.mjs tests/organizational-application-registry.test.mjs tests/irpa-document-types.test.mjs tests/initiator-document-access.test.mjs tests/irpa-unified-document-form-standard.test.mjs drive-gateway/tests/staff-form-workflow-router.test.mjs drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
     "contract:system-forms-d49": "node --test tests/system-forms-d49-contract.test.mjs",
-    "test:staff-form-contract": "node --test drive-gateway/tests/staff-form-workflow-*.test.mjs tests/system-forms-d49-contract.test.mjs"
+    "test:staff-form-contract": "node --test drive-gateway/tests/staff-form-workflow-*.test.mjs tests/system-forms-d49-contract.test.mjs",
+    "test:payment-sheet-mobile-browser": "npx playwright test --config=playwright.signature-coordinate.config.mjs tests/browser/payment-sheet-signing-mobile.spec.mjs",
+    "test:payment-sheet-route": "node --test tests/payment-sheet-route.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",

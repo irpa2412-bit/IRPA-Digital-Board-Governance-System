@@ -1,5 +1,6 @@
 import { handleWordSigningRoute } from "./word-signing/router.mjs";
 import { handleElectronicStampRoute } from "./electronic-stamp/router.mjs";
+import { handlePaymentSheetRoute } from "./paymentSheetRouter.mjs";
 
 const MODULES = [
   {
@@ -10,6 +11,15 @@ const MODULES = [
     readStoragePaths: ["word-signing/versions/"],
     writeStoragePaths: ["word-signing/versions/"],
     handle: handleWordSigningRoute
+  },
+  {
+    name: "payment-sheet",
+    prefix: "/api/payment-sheets",
+    flag: "ESIGN_MODULE_ENABLED",
+    collections: ["paymentSheets", "paymentSheets_audit"],
+    readStoragePaths: ["payment-sheets/"],
+    writeStoragePaths: ["payment-sheets/"],
+    handle: handlePaymentSheetRoute
   },
   {
     name: "electronic-stamp",
@@ -62,14 +72,30 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
         throw error;
       }
       return base.storage.put(item);
-    }
+    },
+    ...(module.name === "payment-sheet" ? {
+      async delete(path, id) {
+        const value = String(path || "");
+        if (!module.readStoragePaths.some(prefix => value.startsWith(prefix)) || !String(id || "").trim() || typeof base.storage.delete !== "function") {
+          const error = new Error("Feature module storage delete path is not declared.");
+          error.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
+          error.status = 403;
+          throw error;
+        }
+        return base.storage.delete(value, id);
+      }
+    } : {})
   });
   return Object.freeze({
     authenticate: base.authenticate,
+    ...(module.name === "payment-sheet" ? {verifyFreshEmail: base.verifyFreshEmail} : {}),
+    ...(module.name === "payment-sheet" ? {paymentSheetEncryptionKey:base.paymentSheetEncryptionKey,resolvePaymentFinanceAuthority:base.resolvePaymentFinanceAuthority} : {}),
+    ...(module.name === "payment-sheet" ? {paymentSheetProcessor:base.paymentSheetProcessor} : {}),
     firestore,
     storage,
     audit: base.audit,
-    mailer: base.mailer,
+    mailer: module.name === "payment-sheet" ? Object.freeze({sendInvitation: message => base.mailer?.sendPaymentSheetLink?.({email:message?.email,link:message?.link,kind:"signer"}),sendPaymentSheetLink: base.mailer?.sendPaymentSheetLink}) : base.mailer,
+    appUrl: module.name === "payment-sheet" ? base.appUrl : undefined,
     clock: base.clock,
     id: base.id,
     verifyExecutiveDirector: base.verifyExecutiveDirector,
@@ -78,7 +104,8 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
       stampImages: base.stampImages,
       myDocuments: base.myDocuments
     } : {}),
-    verifyStampSessionAuthority: base.verifyStampSessionAuthority
+    verifyStampSessionAuthority: base.verifyStampSessionAuthority,
+    corsHeaders: base.corsHeaders
   });
 }
 

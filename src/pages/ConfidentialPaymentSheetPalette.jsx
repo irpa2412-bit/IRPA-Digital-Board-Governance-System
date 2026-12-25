@@ -1,0 +1,262 @@
+import React,{useCallback,useEffect,useMemo,useRef,useState} from "react";
+import * as pdfjsLib from "pdfjs-dist";
+import PdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker&inline";
+import { downloadControlledDocumentBytes } from "../firebase/signatureStorage";
+import { auth } from "../firebase/config";
+import { getGoogleDriveGatewayUrl } from "../firebase/gatewayUrl";
+import { copyAllowedPaymentRegions, validatePaymentMaskPlan } from "../utils/paymentSheetRaster.mjs";
+
+pdfjsLib.GlobalWorkerOptions.workerPort=new PdfWorker();
+const clean=value=>String(value??"").trim();
+const categories=[
+ {value:"title",label:"Shared — document title"},
+ {value:"period",label:"Shared — payment period"},
+ {value:"currency",label:"Shared — currency"},
+ {value:"headings",label:"Shared — column headings"},
+ {value:"declaration",label:"Shared — declaration"},
+ {value:"totals",label:"Shared — totals (explicit opt-in only)"},
+ {value:"row",label:"Signer — own payment row"},
+ {value:"signature",label:"Signer — own signature field"}
+];
+async function loadSource(url,documentId){
+ if(!url)throw new Error("Select a controlled PDF before marking payment-sheet regions.");
+ if(String(url).startsWith("drive://"))return await downloadControlledDocumentBytes(String(url).slice(7),documentId);
+ const response=await fetch(url,{credentials:"same-origin",cache:"no-store"});
+ if(!response.ok)throw new Error("The authorised requester could not retrieve the selected source PDF.");
+ return new Uint8Array(await response.arrayBuffer());
+}
+async function digest(bytes){
+ const hash=await crypto.subtle.digest("SHA-256",bytes);
+ return [...new Uint8Array(hash)].map(v=>v.toString(16).padStart(2,"0")).join("");
+}
+export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],ownerCollectionEmail="",onCopiesReady=()=>{}}){
+ const canvasRef=useRef(null),pageRef=useRef(null),pdfRef=useRef(null),sourceBytesRef=useRef(null);
+ const [pageCount,setPageCount]=useState(0),[pageNumber,setPageNumber]=useState(1),[scale,setScale]=useState(1.5);
+ const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[gatewayBusy,setGatewayBusy]=useState(false),[dispatchBusy,setDispatchBusy]=useState(false),[gatewayResult,setGatewayResult]=useState(null),[dispatchResult,setDispatchResult]=useState(null),[error,setError]=useState(""),[regions,setRegions]=useState([]),[sheetTitle,setSheetTitle]=useState("Confidential payment sheet"),[period,setPeriod]=useState("");
+ const [category,setCategory]=useState("title"),[signerUid,setSignerUid]=useState(""),[drag,setDrag]=useState(null);
+ const [copies,setCopies]=useState([]),[reviewed,setReviewed]=useState({}),[copyUrls,setCopyUrls]=useState({}),[previewLoaded,setPreviewLoaded]=useState({}),[serverPreviewUrls,setServerPreviewUrls]=useState({});
+ const [signerPayment,setSignerPayment]=useState({}),[termsAccepted,setTermsAccepted]=useState(false),[termsPersisted,setTermsPersisted]=useState(false),[termsBusy,setTermsBusy]=useState(false);
+ const [payerRows,setPayerRows]=useState([]),[manageBusy,setManageBusy]=useState(false),[manageError,setManageError]=useState(""),[mobileChecks,setMobileChecks]=useState({});
+ const signers=useMemo(()=>recipients.filter(r=>r?.uid).map(r=>({uid:String(r.uid),name:r.name||r.email||"Signer",email:r.email||""})),[recipients]);
+ const updateSignerPayment=(uid,key,value)=>{setSignerPayment(prev=>({...prev,[uid]:{...prev[uid],[key]:value}}));setTermsAccepted(false);setTermsPersisted(false);};
+ useEffect(()=>{if(!signers.some(s=>s.uid===signerUid))setSignerUid(signers[0]?.uid||"");setCopies([]);setReviewed({});setGatewayResult(null);setPreviewLoaded({});onCopiesReady([]);},[signers]);
+ useEffect(()=>{const urls={};for(const copy of copies)urls[copy.signerUid]=copy.pages.map(page=>URL.createObjectURL(new Blob([page.bytes],{type:"image/png"})));setCopyUrls(urls);return()=>Object.values(urls).flat().forEach(url=>URL.revokeObjectURL(url));},[copies]);
+ useEffect(()=>()=>Object.values(serverPreviewUrls).forEach(url=>URL.revokeObjectURL(url)),[serverPreviewUrls]);
+ useEffect(()=>{let alive=true;setLoading(true);setError("");setCopies([]);setRegions([]);setGatewayResult(null);setDispatchResult(null);setPreviewLoaded({});onCopiesReady([]);(async()=>{
+  try{
+   const bytes=await loadSource(sourceUrl,documentId);
+   const task=pdfjsLib.getDocument({data:bytes});
+   const pdf=await task.promise;
+   if(!alive){await pdf.destroy();return;}
+   pdfRef.current=pdf;sourceBytesRef.current=bytes;setPageCount(pdf.numPages);setPageNumber(1);
+   await renderPage(pdf,1,scale);
+  }catch(e){if(alive)setError(e?.message||"Unable to open the source PDF.");}
+  finally{if(alive)setLoading(false);}
+ })();return()=>{alive=false;try{pdfRef.current?.destroy()}catch{};pdfRef.current=null;sourceBytesRef.current=null;};},[sourceUrl,documentId]);
+ const renderPage=useCallback(async(pdf,n,zoom)=>{
+  const page=await pdf.getPage(n),viewport=page.getViewport({scale:zoom});
+  const canvas=canvasRef.current;if(!canvas)return;
+  canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+  canvas.style.width="100%";canvas.style.height="auto";
+  await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
+  pageRef.current={width:canvas.width,height:canvas.height,viewportWidth:viewport.width,viewportHeight:viewport.height};
+ },[]);
+ const changePage=async(n)=>{if(!pdfRef.current||n<1||n>pageCount)return;setPageNumber(n);try{await renderPage(pdfRef.current,n,scale)}catch(e){setError(e.message||"Page rendering failed.")}};
+ const start=e=>{if(!canvasRef.current)return;const rect=canvasRef.current.getBoundingClientRect();const x=(e.clientX-rect.left)*canvasRef.current.width/rect.width;const y=(e.clientY-rect.top)*canvasRef.current.height/rect.height;setDrag({x,y,rect});e.currentTarget.setPointerCapture?.(e.pointerId)};
+ const finish=e=>{if(!drag||!canvasRef.current)return;const rect=canvasRef.current.getBoundingClientRect();const x=(e.clientX-rect.left)*canvasRef.current.width/rect.width;const y=(e.clientY-rect.top)*canvasRef.current.height/rect.height;const left=Math.min(drag.x,x),top=Math.min(drag.y,y),width=Math.abs(x-drag.x),height=Math.abs(y-drag.y);setDrag(null);if(width<8||height<8)return;const isShared=["title","period","currency","headings","declaration","totals"].includes(category);if(!isShared&&!signerUid){setError("Select a signer before marking that signer's row or signature field.");return;}setRegions(prev=>[...prev,{id:crypto.randomUUID(),page:pageNumber,category,signerUid:isShared?null:signerUid,x:left/canvasRef.current.width,y:top/canvasRef.current.height,width:width/canvasRef.current.width,height:height/canvasRef.current.height}]);setCopies([]);setReviewed({});setGatewayResult(null);setPreviewLoaded({});onCopiesReady([])};
+ const removeRegion=id=>{setRegions(prev=>prev.filter(r=>r.id!==id));setCopies([]);setReviewed({});setGatewayResult(null);onCopiesReady([])};
+ const generate=async()=>{
+  setError("");setBusy(true);
+  try{
+   const plan=validatePaymentMaskPlan(regions,signers);
+   if(!plan.ok)throw new Error(plan.errors.join(" "));
+   const source=sourceBytesRef.current;if(!source)throw new Error("Source PDF bytes are unavailable.");
+   const pdf=pdfRef.current;if(!pdf)throw new Error("Source PDF is not loaded.");
+   const output=[];
+   for(const signer of signers){
+    const pages=[];
+    for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
+     const sourcePage=await pdf.getPage(pageNo),viewport=sourcePage.getViewport({scale:2});
+     const sourceCanvas=document.createElement("canvas");sourceCanvas.width=Math.ceil(viewport.width);sourceCanvas.height=Math.ceil(viewport.height);
+     const sourceContext=sourceCanvas.getContext("2d",{willReadFrequently:true});
+     sourceContext.fillStyle="#fff";sourceContext.fillRect(0,0,sourceCanvas.width,sourceCanvas.height);
+     await sourcePage.render({canvasContext:sourceContext,viewport}).promise;
+     const masked=document.createElement("canvas");masked.width=sourceCanvas.width;masked.height=sourceCanvas.height;
+     copyAllowedPaymentRegions(sourceCanvas,masked,regions,signer.uid,pageNo);
+     const png=await new Promise((resolve,reject)=>masked.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not encode the masked page.")),"image/png"));
+     const bytes=new Uint8Array(await png.arrayBuffer());
+     pages.push({pageNumber:pageNo,width:masked.width,height:masked.height,bytes});
+     sourceCanvas.width=sourceCanvas.height=1;masked.width=masked.height=1;
+    }
+    output.push({signerUid:signer.uid,signerName:signer.name,signerEmail:signer.email,pages,reviewed:false});
+   }
+   setCopies(output);setReviewed({});setGatewayResult(null);setDispatchResult(null);setPreviewLoaded({});setServerPreviewUrls({});setTermsAccepted(false);setTermsPersisted(false);setPayerRows([]);onCopiesReady([]);
+  }catch(e){setError(e?.message||"Could not generate isolated signer PNG pages.");}
+  finally{setBusy(false);}
+ };
+ const submitPreparedCopies=async()=>{
+  setError("");setGatewayBusy(true);
+  try{
+   if(!copies.length||!copies.every(copy=>copy.reviewed))throw new Error("Every signer's complete PNG page set must be individually previewed and approved first.");
+   if(!auth.currentUser)throw new Error("Sign in again before sending PNG pages to the Gateway.");
+   if(!sheetTitle.trim()||!period.trim())throw new Error("Enter the payment sheet title and period.");
+   const ownerEmail=String(ownerCollectionEmail||"").trim().toLowerCase();if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(ownerEmail)||ownerEmail.length>254)throw new Error("Enter a valid document-owner email for collecting signatures.");
+   const sharedRegions=regions.filter(r=>!r.signerUid).map(r=>({...r,x:r.x*100,y:r.y*100,width:r.width*100,height:r.height*100}));
+   const signerManifest=signers.map(signer=>{
+    const row=regions.find(r=>r.signerUid===signer.uid&&r.category==="row");
+    const signature=regions.find(r=>r.signerUid===signer.uid&&r.category==="signature");
+    const rect=r=>({...r,x:r.x*100,y:r.y*100,width:r.width*100,height:r.height*100});
+    if(!row||!signature)throw new Error("Mark both the row and signature field for "+signer.name+".");
+    const terms=signerPayment[signer.uid]||{};
+    return {signerId:signer.uid,signerName:signer.name,email:signer.email,rowRegion:rect(row),signatureField:rect(signature),amount:Number(terms.amount||0),currency:String(terms.currency||"TZS").toUpperCase(),paymentMethod:terms.paymentMethod||"mobile_money",signerFillsOwnParticulars:terms.particularsMode==="signer"};
+   });
+   const manifest={documentType:"PAYMENT_SHEET",title:sheetTitle.trim(),period:period.trim(),requesterUid:auth.currentUser.uid,documentOwnerUid:auth.currentUser.uid,ownerCollectionEmail:ownerEmail,sharedRegions,signers:signerManifest};
+   const form=new FormData();form.append("manifest",JSON.stringify(manifest));
+   form.append("source",new Blob([sourceBytesRef.current],{type:"application/pdf"}),"requester-source.pdf");
+   for(const copy of copies)for(const page of copy.pages){
+    form.append("page:"+copy.signerUid+":"+page.pageNumber,new Blob([page.bytes],{type:"image/png"}),copy.signerUid+"-"+page.pageNumber+".png");
+   }
+   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
+   if(!gateway)throw new Error("The Gateway URL is not configured.");
+   const response=await fetch(gateway+"/api/payment-sheets/prepare",{method:"POST",headers:{Authorization:"Bearer "+token},body:form,credentials:"omit",cache:"no-store"});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok||result.ok!==true)throw new Error(result.error||"Gateway did not accept the masked PNG pages.");
+   const previewUrls={};
+   for(const signer of signers){
+    const asset=result.signers?.find(item=>String(item.signerId)===signer.uid);
+    if(!asset?.copyHash)throw new Error("Gateway did not return a hash-bound PDF for "+signer.name+".");
+    const preview=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(result.id)+"/requester-preview/"+encodeURIComponent(signer.uid)+".pdf",{headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store"});
+    if(!preview.ok)throw new Error("Gateway requester preview failed for "+signer.name+".");
+    const bytes=new Uint8Array(await preview.arrayBuffer()),actual=await digest(bytes);
+    if(actual!==asset.copyHash||preview.headers.get("x-document-sha256")!==asset.copyHash)throw new Error("Gateway PDF hash verification failed for "+signer.name+".");
+    previewUrls[signer.uid]=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+   }
+   setServerPreviewUrls(previewUrls);setGatewayResult(result);
+  }catch(e){setError(e?.message||"Gateway PNG validation failed.");}
+  finally{setGatewayBusy(false);}
+ };
+ const acceptPayerTerms=async()=>{
+  setError("");setTermsBusy(true);
+  try{
+   if(!gatewayResult?.id)throw new Error("Prepare and review the payment sheet before accepting payer terms.");
+   if(!termsAccepted)throw new Error("Confirm the payer terms before continuing.");
+   const current=auth.currentUser;if(!current)throw new Error("Sign in again before accepting payer terms.");
+   const token=await current.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/terms",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}),credentials:"omit",cache:"no-store"});
+   const result=await response.json().catch(()=>({}));if(!response.ok||result.ok!==true)throw new Error(result.error||"Payer terms were not recorded.");
+   setTermsPersisted(true);
+  }catch(e){setError(e?.message||"Payer terms could not be recorded.");}
+  finally{setTermsBusy(false);}
+ };
+ const loadPayerOverview=async()=>{
+  if(!gatewayResult?.id||!auth.currentUser)return;
+  setManageBusy(true);setManageError("");
+  try{
+   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/manage",{headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store"});
+   const result=await response.json().catch(()=>({}));if(!response.ok||result.ok!==true)throw new Error(result.error||"Payer management is unavailable.");
+   setPayerRows(result.rows||[]);
+  }catch(e){setManageError(e?.message||"Payment rows could not be loaded.");}
+  finally{setManageBusy(false);}
+ };
+ const updatePayerParticular=(signerId,key,value)=>setPayerRows(rows=>rows.map(row=>row.signerId===signerId?{...row,particulars:{...(row.particulars||{}),[key]:value}}:row));
+ const savePayerParticulars=async row=>{
+  setManageError("");
+  try{
+   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/signers/"+encodeURIComponent(row.signerId)+"/particulars",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({particulars:row.particulars||{}}),credentials:"omit",cache:"no-store"});
+   const result=await response.json().catch(()=>({}));if(!response.ok||result.ok!==true)throw new Error(result.error||"Payment particulars were not saved.");
+   await loadPayerOverview();
+  }catch(e){setManageError(e?.message||"Payment particulars could not be saved.");}
+ };
+ const verifyPayerMobile=async row=>{
+  const checks=mobileChecks[row.signerId]||{};
+  if(!checks.number||!checks.name){setManageError("Confirm both the mobile number and registered name before verification.");return;}
+  try{
+   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/signers/"+encodeURIComponent(row.signerId)+"/mobile-verification",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({numberMatched:true,registeredNameMatched:true}),credentials:"omit",cache:"no-store"});
+   const result=await response.json().catch(()=>({}));if(!response.ok||result.ok!==true)throw new Error(result.error||"Mobile verification was not recorded.");
+   await loadPayerOverview();
+  }catch(e){setManageError(e?.message||"Mobile verification failed.");}
+ };
+ const markPayerRowPaid=async row=>{
+  try{
+   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/signers/"+encodeURIComponent(row.signerId)+"/paid",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json","Idempotency-Key":crypto.randomUUID()},body:"{}",credentials:"omit",cache:"no-store"});
+   const result=await response.json().catch(()=>({}));if(!response.ok||result.ok!==true)throw new Error(result.error||"Payment status was not updated.");
+   await loadPayerOverview();
+  }catch(e){setManageError(e?.message||"Payment status could not be updated.");}
+ };
+ const downloadFinancePdf=async()=>{
+  try{
+   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/finance.pdf",{headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store"});
+   if(!response.ok){const result=await response.json().catch(()=>({}));throw new Error(result.error||"Finance PDF access was denied.");}
+   const url=URL.createObjectURL(await response.blob()),link=document.createElement("a");link.href=url;link.download="IRPA-payment-finance-report.pdf";link.click();URL.revokeObjectURL(url);
+  }catch(e){setManageError(e?.message||"Finance PDF could not be downloaded.");}
+ };
+ const sendInvitations=async()=>{
+  setError("");setDispatchBusy(true);
+  try{
+   if(!gatewayResult?.id)throw new Error("Prepare and review the signer copies before dispatch.");
+   if(!auth.currentUser)throw new Error("Sign in again before dispatching invitations.");
+   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/send",{method:"POST",headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store"});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok||result.ok!==true)throw new Error(result.error||"Payment-sheet invitations were not accepted.");
+   setDispatchResult(result);
+  }catch(e){setError(e?.message||"Payment-sheet invitations could not be sent.");}
+  finally{setDispatchBusy(false);}
+ };
+ const markReviewed=(uid,value)=>{const next=copies.map(copy=>copy.signerUid===uid?{...copy,reviewed:value}:copy);setReviewed(prev=>({...prev,[uid]:value}));setCopies(next);onCopiesReady(next.length>0&&next.every(copy=>copy.reviewed)?next:[]);};
+ return <section className="panel" data-payment-sheet-palette="true" style={{margin:"16px 0",border:"2px solid var(--border)"}}>
+  <div className="panel-heading"><div><span className="eyebrow">PAYMENT-ONLY REDACTION WORKSPACE</span><h3>Mark shared regions and each signer’s own row</h3><p className="muted">Only marked shared content and the selected signer’s row/signature pixels are copied into that signer’s PNG pages. Every other pixel is replaced with solid black before Gateway PDF creation. Totals remain hidden unless explicitly marked as a shared region.</p></div></div>
+  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10}}><label>Payment sheet title<input value={sheetTitle} onChange={e=>{setSheetTitle(e.target.value);setGatewayResult(null)}}/></label><label>Payment period<input value={period} onChange={e=>{setPeriod(e.target.value);setGatewayResult(null)}} placeholder="e.g. December 2026"/></label>
+   <label>Region type<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
+   <label>Signer<select value={signerUid} onChange={e=>setSignerUid(e.target.value)}>{signers.map(s=><option key={s.uid} value={s.uid}>{s.name}</option>)}</select></label>
+   <div style={{display:"flex",gap:8,alignItems:"end"}}><button type="button" className="secondary-button" disabled={pageNumber<=1} onClick={()=>changePage(pageNumber-1)}>Previous page</button><span>Page {pageNumber}/{pageCount||"—"}</span><button type="button" className="secondary-button" disabled={pageNumber>=pageCount} onClick={()=>changePage(pageNumber+1)}>Next page</button></div>
+  </div>
+  <section style={{marginTop:16,border:"1px solid var(--border)",borderRadius:8,padding:12}}>
+   <h4>Payment allocation and entry responsibility</h4>
+   <p className="muted">Set the payer-authorised amount, currency and payment method for each signer. Particulars are encrypted in Gateway storage; they are not placed in invitation or notification emails.</p>
+   <div style={{display:"grid",gap:10}}>
+    {signers.map(signer=>{const value=signerPayment[signer.uid]||{};return <article key={signer.uid} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:8,padding:10,border:"1px solid var(--border)",borderRadius:8}}>
+     <strong style={{gridColumn:"1/-1"}}>{signer.name}</strong>
+     <label>Amount<input type="number" min="0.01" step="0.01" disabled={!!gatewayResult} value={value.amount||""} onChange={e=>updateSignerPayment(signer.uid,"amount",e.target.value)}/></label>
+     <label>Currency<input maxLength="3" disabled={!!gatewayResult} value={value.currency||"TZS"} onChange={e=>updateSignerPayment(signer.uid,"currency",e.target.value.toUpperCase())}/></label>
+     <label>Payment method<select disabled={!!gatewayResult} value={value.paymentMethod||"mobile_money"} onChange={e=>updateSignerPayment(signer.uid,"paymentMethod",e.target.value)}><option value="mobile_money">Mobile money</option><option value="bank_account">Bank account</option></select></label>
+     <label>Who enters particulars?<select disabled={!!gatewayResult} value={value.particularsMode||"assigner"} onChange={e=>updateSignerPayment(signer.uid,"particularsMode",e.target.value)}><option value="assigner">Payer enters</option><option value="signer">Signer enters</option></select></label>
+    </article>})}
+   </div>
+  </section>
+  {loading&&<p role="status">Loading source PDF…</p>}{error&&<p role="alert" style={{color:"var(--danger,#b91c1c)"}}>{error}</p>}
+  <div style={{position:"relative",maxWidth:900,margin:"14px auto",touchAction:"none",border:"1px solid var(--border)"}}>
+   <canvas ref={canvasRef} onPointerDown={start} onPointerUp={finish} style={{display:"block",width:"100%",height:"auto",touchAction:"none",cursor:"crosshair"}}/>
+   {regions.filter(r=>r.page===pageNumber).map(r=><div key={r.id} style={{position:"absolute",left:(r.x*100)+"%",top:(r.y*100)+"%",width:(r.width*100)+"%",height:(r.height*100)+"%",border:"2px solid #0f766e",background:"rgba(15,118,110,.12)",pointerEvents:"none"}}><small style={{background:"#0f766e",color:"white",padding:2}}>{r.category}{r.signerUid?" · "+(signers.find(s=>s.uid===r.signerUid)?.name||"Signer"):""}</small></div>)}
+  </div>
+  <div style={{display:"grid",gap:6}}><strong>Marked regions</strong>{regions.length===0?<small className="muted">No regions marked. Mark every shared header/declaration and each signer's row and signature field.</small>:regions.map(r=><div key={r.id} style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"}}><small>Page {r.page} · {r.category} · {r.signerUid?signers.find(s=>s.uid===r.signerUid)?.name:"Shared"}</small><button type="button" className="text-button" onClick={()=>removeRegion(r.id)}>Remove</button></div>)}</div>
+  <div style={{display:"flex",gap:8,marginTop:14,flexWrap:"wrap"}}><button type="button" disabled={busy||loading||!signers.length||!regions.length} onClick={generate}>{busy?"Generating isolated copies…":"Generate signer-specific copies"}</button><span className="muted" style={{alignSelf:"center"}}>Masked PNG pages are generated in this browser; the Gateway validates them and creates each final PDF. No invitation is sent here.</span></div>
+  {copies.length>0&&<div style={{marginTop:16,display:"grid",gap:14}}><h4>Preview every signer copy before dispatch</h4>{copies.map(copy=><article key={copy.signerUid} style={{border:"1px solid var(--border)",borderRadius:8,padding:12}}><strong>{copy.signerName}</strong><div style={{display:"grid",gap:8,marginTop:8}}>{copy.pages.map((page,index)=><div key={page.pageNumber}><small>Page {page.pageNumber} · {page.width} × {page.height} PNG</small><img alt={"Masked page "+page.pageNumber+" for "+copy.signerName} src={copyUrls[copy.signerUid]?.[index]||""} onLoad={()=>setPreviewLoaded(prev=>({...prev,[copy.signerUid]:{...(prev[copy.signerUid]||{}),[page.pageNumber]:true}}))} style={{display:"block",width:"100%",maxHeight:420,objectFit:"contain",border:"1px solid var(--border)",marginTop:4}}/></div>)}</div><label style={{display:"flex",gap:8,marginTop:8}}><input type="checkbox" disabled={copy.pages.some(page=>!previewLoaded[copy.signerUid]?.[page.pageNumber])||!!gatewayResult} checked={!!reviewed[copy.signerUid]} onChange={e=>markReviewed(copy.signerUid,e.target.checked)}/>I reviewed every masked PNG page for this signer and approve submission to Gateway.</label></article>)}</div>}
+  {copies.length>0&&<p role="status">{copies.filter(c=>reviewed[c.signerUid]).length} of {copies.length} signer copies reviewed. All copies must be reviewed before Gateway validation.</p>}{copies.length>0&&<button type="button" disabled={gatewayBusy||copies.some(copy=>!copy.reviewed)||!!gatewayResult} onClick={submitPreparedCopies}>{gatewayBusy?"Validating and storing copies…":"Submit reviewed copies for Gateway validation"}</button>}{gatewayResult&&<div role="status"><p>Gateway created and stored the masked PDFs: <strong>{gatewayResult.id}</strong>. Status: {gatewayResult.status}.</p>{signers.map(signer=><article key={signer.uid} style={{marginTop:10}}><strong>Gateway PDF — {signer.name}</strong><small style={{display:"block"}}>SHA-256: {gatewayResult.signers.find(item=>item.signerId===signer.uid)?.copyHash}</small><iframe title={"Gateway-generated PDF preview for "+signer.name} src={serverPreviewUrls[signer.uid]||""} style={{width:"100%",height:420,border:"1px solid var(--border)",marginTop:6}}/></article>)}{!dispatchResult&&<section style={{marginTop:14,padding:12,border:"1px solid var(--border)",borderRadius:8}}>
+    <h4>Payer terms</h4>
+    <p>I confirm that the payment allocations and recipients are authorised, that I have reviewed the source sheet and signer-specific copies, and that payment particulars will be verified before any mobile-money payment is marked paid. I understand that sending invitations does not itself release funds, and that Finance access and payment status are controlled by Gateway authorization.</p>
+    <label style={{display:"flex",gap:8,alignItems:"flex-start"}}><input type="checkbox" checked={termsAccepted} onChange={e=>{setTermsAccepted(e.target.checked);setTermsPersisted(false);}}/>I accept these payer terms for this payment sheet.</label>
+    <button type="button" disabled={!termsAccepted||termsBusy||termsPersisted} onClick={acceptPayerTerms}>{termsBusy?"Recording acceptance…":termsPersisted?"Payer terms accepted":"Accept payer terms"}</button>
+   </section>}
+   {!dispatchResult&&<button type="button" disabled={dispatchBusy||!termsPersisted} onClick={sendInvitations} style={{marginTop:12}}>{dispatchBusy?"Sending secure links…":"Send signer invitations and owner collection link"}</button>}{dispatchResult&&<div style={{marginTop:14,borderTop:"1px solid var(--border)",paddingTop:12}}>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}><h4 style={{margin:0}}>Payment progress and payer controls</h4><button type="button" className="secondary-button" disabled={manageBusy} onClick={loadPayerOverview}>{manageBusy?"Refreshing…":"Refresh rows"}</button><button type="button" className="secondary-button" onClick={downloadFinancePdf}>Download Finance PDF (authorised Finance role)</button></div>
+    {manageError&&<p role="alert" style={{color:"var(--danger,#b91c1c)"}}>{manageError}</p>}
+    <div style={{overflowX:"auto",marginTop:10}}><table style={{width:"100%",minWidth:640,borderCollapse:"collapse"}}><thead><tr><th>Signer</th><th>Signature</th><th>Payment</th><th>Paid at</th></tr></thead><tbody>{payerRows.map(row=><tr key={row.signerId}><td>{row.signerName}<div className="table-subtext">{row.amount} {row.currency}</div></td><td>{row.status==="PAID"?"SIGNED":row.status}</td><td>{row.status==="PAID"?"PAID":row.paymentMethod==="mobile_money"&&!row.mobileNumberVerified?"Mobile verification pending":"Pending payment"}</td><td>{row.paidAt||"—"}</td></tr>)}</tbody></table></div>
+    {payerRows.map(row=><article key={row.signerId} style={{marginTop:12,padding:12,border:"1px solid var(--border)",borderRadius:8}}>
+     <strong>{row.signerName} — {row.status}</strong>
+     {row.particularsMode==="signer"&&row.particulars&&<p style={{margin:"8px 0"}}>{row.paymentMethod==="mobile_money"?[row.particulars.provider,row.particulars.mobileNumber,row.particulars.registeredName].filter(Boolean).join(" · "):[row.particulars.bankName,row.particulars.accountName,row.particulars.accountNumber,row.particulars.branchOrSwift].filter(Boolean).join(" · ")}</p>}
+     {row.particularsMode==="assigner"&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:8,marginTop:8}}>
+      {row.paymentMethod==="mobile_money"?<><label>Mobile provider<input value={row.particulars?.provider||""} onChange={e=>updatePayerParticular(row.signerId,"provider",e.target.value)}/></label><label>Mobile number<input value={row.particulars?.mobileNumber||""} onChange={e=>updatePayerParticular(row.signerId,"mobileNumber",e.target.value)}/></label><label>Registered name<input value={row.particulars?.registeredName||""} onChange={e=>updatePayerParticular(row.signerId,"registeredName",e.target.value)}/></label></>:<><label>Bank name<input value={row.particulars?.bankName||""} onChange={e=>updatePayerParticular(row.signerId,"bankName",e.target.value)}/></label><label>Account name<input value={row.particulars?.accountName||""} onChange={e=>updatePayerParticular(row.signerId,"accountName",e.target.value)}/></label><label>Account number<input value={row.particulars?.accountNumber||""} onChange={e=>updatePayerParticular(row.signerId,"accountNumber",e.target.value)}/></label><label>Branch / SWIFT<input value={row.particulars?.branchOrSwift||""} onChange={e=>updatePayerParticular(row.signerId,"branchOrSwift",e.target.value)}/></label></>}
+      <button type="button" onClick={()=>savePayerParticulars(row)}>Save encrypted particulars</button>
+     </div>}
+     {row.paymentMethod==="mobile_money"&&<div style={{display:"grid",gap:6,marginTop:8}}><label><input type="checkbox" checked={!!mobileChecks[row.signerId]?.number} onChange={e=>setMobileChecks(prev=>({...prev,[row.signerId]:{...prev[row.signerId],number:e.target.checked}}))}/> I checked the mobile number against the registered account.</label><label><input type="checkbox" checked={!!mobileChecks[row.signerId]?.name} onChange={e=>setMobileChecks(prev=>({...prev,[row.signerId]:{...prev[row.signerId],name:e.target.checked}}))}/> I checked the registered account name.</label><button type="button" disabled={row.mobileNumberVerified||!mobileChecks[row.signerId]?.number||!mobileChecks[row.signerId]?.name} onClick={()=>verifyPayerMobile(row)}>{row.mobileNumberVerified?"Mobile details verified":"Confirm mobile details"}</button></div>}
+     <button type="button" disabled={row.status!=="SIGNED"||row.flagged||row.status==="PAID"||(row.paymentMethod==="mobile_money"&&!row.mobileNumberVerified)} onClick={()=>markPayerRowPaid(row)} style={{marginTop:8}}>Mark payment paid</button>
+    </article>)}
+   </div>}</div>}
+ </section>;
+}
