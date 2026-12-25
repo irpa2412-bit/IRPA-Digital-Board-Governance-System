@@ -12,6 +12,23 @@ function serviceFor(ctx){
  return createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:ctx.paymentSheetEncryptionKey},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},now:()=>ctx.clock?.()||new Date()});
 }
 function isFile(value){return value&&typeof value.arrayBuffer==="function"&&typeof value.name==="string";}
+const localPaymentLocks=new Map();
+async function withLocalPaymentLock(id,operation){
+ const key=String(id),previous=localPaymentLocks.get(key)||Promise.resolve();
+ let release;const gate=new Promise(resolve=>{release=resolve;}),tail=previous.then(()=>gate);
+ localPaymentLocks.set(key,tail);await previous;
+ try{return await operation();}finally{release();if(localPaymentLocks.get(key)===tail)localPaymentLocks.delete(key);}
+}
+async function withPaymentSheetLock(ctx,id,operation){
+ const namespace=ctx.paymentSheetProcessor;
+ if(!namespace?.idFromName)return withLocalPaymentLock(id,operation);
+ const stub=namespace.get(namespace.idFromName("payment-sheet-lock:"+String(id)));
+ const acquired=await stub.fetch(new Request("https://payment-sheet-processor/lock",{method:"POST"}));
+ const payload=await acquired.json().catch(()=>({}));
+ if(!acquired.ok||payload.ok!==true||!payload.token)throw fail(String(payload.error||"A concurrent payment-sheet operation is in progress."),acquired.status||409,String(payload.code||"PAYMENT_SHEET_CONCURRENT_UPDATE"));
+ try{return await operation();}
+ finally{await stub.fetch(new Request("https://payment-sheet-processor/unlock",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:payload.token})})).catch(()=>{});}
+}
 
 async function readProcessorArtifact(stub,uploadId,artifactKey,metadata){
  const output=new Uint8Array(Number(metadata.byteLength));let offset=0;
@@ -89,7 +106,7 @@ export async function handlePaymentSheetRoute(request,ctx){
   if(method==="GET"&&legacyCopyMatch)throw fail("Signer-copy access requires the verified invitation session.",403,"PAYMENT_SHEET_SIGN_SESSION_REQUIRED");
   if(method==="POST"&&termsMatch){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Payer terms acceptance is required.");}
-   const result=await service.acceptPayerTerms({id:termsMatch[1],actor:user,termsVersion:body.termsVersion});
+   const result=await withPaymentSheetLock(ctx,termsMatch[1],()=>service.acceptPayerTerms({id:termsMatch[1],actor:user,termsVersion:body.termsVersion}));
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="GET"&&manageMatch){
@@ -113,24 +130,24 @@ export async function handlePaymentSheetRoute(request,ctx){
   if(method==="POST"&&oversightCommentMatch){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Oversight comment is required.");}
    const oversightRole=typeof ctx.resolvePaymentOversightAuthority==="function"?await ctx.resolvePaymentOversightAuthority(user):null;
-   const result=await service.appendOversightComment({id:oversightCommentMatch[1],actor:user,oversightRole,comment:body.comment});
+   const result=await withPaymentSheetLock(ctx,oversightCommentMatch[1],()=>service.appendOversightComment({id:oversightCommentMatch[1],actor:user,oversightRole,comment:body.comment}));
    return json(result,201,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&particularsMatch){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Payment particulars are required.");}
    const sendSignerNotice=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
-   const result=await service.saveParticulars({id:particularsMatch[1],signerId:particularsMatch[2],particulars:body.particulars,actor:user,sendSignerNotice,appUrl:ctx.appUrl});
+   const result=await withPaymentSheetLock(ctx,particularsMatch[1],()=>service.saveParticulars({id:particularsMatch[1],signerId:particularsMatch[2],particulars:body.particulars,actor:user,sendSignerNotice,appUrl:ctx.appUrl}));
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&mobileMatch){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Mobile verification result is required.");}
-   const result=await service.verifyMobile({id:mobileMatch[1],signerId:mobileMatch[2],actor:user,numberMatched:body.numberMatched===true,registeredNameMatched:body.registeredNameMatched===true});
+   const result=await withPaymentSheetLock(ctx,mobileMatch[1],()=>service.verifyMobile({id:mobileMatch[1],signerId:mobileMatch[2],actor:user,numberMatched:body.numberMatched===true,registeredNameMatched:body.registeredNameMatched===true}));
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&paidMatch){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{body={};}
    const financeAuthorized=typeof ctx.resolvePaymentFinanceAuthority==="function"&&await ctx.resolvePaymentFinanceAuthority(user)===true;
-   const result=await service.markPaid({id:paidMatch[1],signerId:paidMatch[2],actor:user,idempotencyKey:String(request.headers.get("Idempotency-Key")||body.idempotencyKey||""),financeAuthorized});
+   const result=await withPaymentSheetLock(ctx,paidMatch[1],()=>service.markPaid({id:paidMatch[1],signerId:paidMatch[2],actor:user,idempotencyKey:String(request.headers.get("Idempotency-Key")||body.idempotencyKey||""),financeAuthorized}));
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="GET"&&financeMatch){
@@ -142,7 +159,7 @@ export async function handlePaymentSheetRoute(request,ctx){
   if(method==="POST"&&sendMatch){
    const user=await requireFreshUser(ctx,request);
    const sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
-   const result=await service.dispatchInvitations({id:sendMatch[1],actor:user,appUrl:ctx.appUrl,sendLink});
+   const result=await withPaymentSheetLock(ctx,sendMatch[1],()=>service.dispatchInvitations({id:sendMatch[1],actor:user,appUrl:ctx.appUrl,sendLink}));
    return json({ok:true,...result},200,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&openMatch){
@@ -160,7 +177,7 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);
    let body;try{body=await request.json();}catch{throw fail("Payment-sheet signature payload is invalid.");}
    const sendOwnerNotice=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
-   const result=await service.signPaymentRow({id:signMatch[1],signerId:signMatch[2],sessionToken:String(body.sessionToken||""),signature:body.signature,consent:body.consent,confirmParticulars:body.confirmParticulars===true,particularsVersion:body.particularsVersion,user,sendOwnerNotice,appUrl:ctx.appUrl});
+   const result=await withPaymentSheetLock(ctx,signMatch[1],()=>service.signPaymentRow({id:signMatch[1],signerId:signMatch[2],sessionToken:String(body.sessionToken||""),signature:body.signature,consent:body.consent,confirmParticulars:body.confirmParticulars===true,particularsVersion:body.particularsVersion,user,sendOwnerNotice,appUrl:ctx.appUrl}));
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="GET"&&collectionMatch){
