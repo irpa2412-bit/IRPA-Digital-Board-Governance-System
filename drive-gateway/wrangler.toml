@@ -56,6 +56,10 @@ class_name = "EsignRecordDurableObject"
 name = "EXTERNAL_FORM_DO"
 class_name = "ExternalFormDeliveryDurableObject"
 
+[[durable_objects.bindings]]
+name = "PAYMENT_SHEET_PROCESSOR"
+class_name = "PaymentSheetProcessingDurableObject"
+
 [[migrations]]
 tag = "esign-do-v1"
 new_sqlite_classes = ["EsignRecordDurableObject"]
@@ -63,6 +67,10 @@ new_sqlite_classes = ["EsignRecordDurableObject"]
 [[migrations]]
 tag = "external-forms-do-v1"
 new_sqlite_classes = ["ExternalFormDeliveryDurableObject"]
+
+[[migrations]]
+tag = "payment-sheet-processor-v1"
+new_sqlite_classes = ["PaymentSheetProcessingDurableObject"]
 
 [env.staging]
 name = "irpa-google-drive-gateway-staging"
@@ -106,6 +114,10 @@ class_name = "EsignRecordDurableObject"
 name = "EXTERNAL_FORM_DO"
 class_name = "ExternalFormDeliveryDurableObject"
 
+[[env.staging.durable_objects.bindings]]
+name = "PAYMENT_SHEET_PROCESSOR"
+class_name = "PaymentSheetProcessingDurableObject"
+
 [[env.staging.migrations]]
 tag = "esign-do-staging-v1"
 new_sqlite_classes = ["EsignRecordDurableObject"]
@@ -113,3 +125,7 @@ new_sqlite_classes = ["EsignRecordDurableObject"]
 [[env.staging.migrations]]
 tag = "external-forms-do-staging-v1"
 new_sqlite_classes = ["ExternalFormDeliveryDurableObject"]
+
+[[env.staging.migrations]]
+tag = "payment-sheet-processor-staging-v1"
+new_sqlite_classes = ["PaymentSheetProcessingDurableObject"]
