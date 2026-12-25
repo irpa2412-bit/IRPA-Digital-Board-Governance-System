@@ -16,6 +16,7 @@ export async function handlePaymentSheetRoute(request,ctx){
  const url=new URL(request.url),method=request.method,headers=ctx.corsHeaders?.(request)||{},path=url.pathname;
  const preparePath=path==="/api/payment-sheets/prepare";
  const sendMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/send$/);
+ const legacyCopyMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signer-copy\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const openMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/open$/);
  const copyMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/copy\.pdf$/);
  const signMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/sign$/);
@@ -44,6 +45,7 @@ export async function handlePaymentSheetRoute(request,ctx){
    const result=await service.prepareFromRequesterPngPages({input,sourceBytes,requester:user,preparedPages});
    return json({ok:true,...result},201,{"cache-control":"no-store",...headers});
   }
+  if(method==="GET"&&legacyCopyMatch)throw fail("Signer-copy access requires the verified invitation session.",403,"PAYMENT_SHEET_SIGN_SESSION_REQUIRED");
   if(method==="POST"&&sendMatch){
    const user=await requireFreshUser(ctx,request);
    const sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
