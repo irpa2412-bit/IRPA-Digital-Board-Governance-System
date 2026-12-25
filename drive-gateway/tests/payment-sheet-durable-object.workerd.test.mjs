@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import { PDFDocument, PDFName } from "pdf-lib";
-import { Miniflare } from "miniflare";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { handlePaymentSheetRoute } from "../src/paymentSheetRouter.mjs";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
 
@@ -108,17 +108,15 @@ async function getArtifact(stub, uploadId, key, metadata) {
 }
 
 test("Workerd SQLite Durable Object validates three signers × two realistic Letter pages and builds isolated PDFs", async t => {
-  const mf = new Miniflare({
-    workers: [{
-      name: "payment-sheet-worker",
-      scriptPath: new URL("../src/index.js", import.meta.url).pathname,
-      modules: true,
-      compatibilityDate: "2026-09-29",
-      durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
-      cpuLimit: 30_000
-    }],
-    log: { level: "warn" }
-  });
+  const mf = new Miniflare(convertV4MiniflareOptions({
+    scriptPath: new URL("../src/index.js", import.meta.url).pathname,
+    modules: true,
+    compatibilityDate: "2026-09-29",
+    durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
+    cpuLimit: 30_000,
+    log: { level: "warn" },
+    cf: false
+  }));
   t.after(() => mf.dispose());
   const namespace = await mf.getDurableObjectNamespace("PAYMENT_SHEET_PROCESSOR");
   const uploadId = "123e4567-e89b-42d3-a456-426614174000";
@@ -170,17 +168,15 @@ test("Workerd SQLite Durable Object validates three signers × two realistic Let
 });
 
 test("Workerd Durable Object rejects a non-black pixel outside the assigned signer's allowed regions", async t => {
-  const mf = new Miniflare({
-    workers: [{
-      name: "payment-sheet-worker",
-      scriptPath: new URL("../src/index.js", import.meta.url).pathname,
-      modules: true,
-      compatibilityDate: "2026-09-29",
-      durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
-      cpuLimit: 30_000
-    }],
-    log: { level: "warn" }
-  });
+  const mf = new Miniflare(convertV4MiniflareOptions({
+    scriptPath: new URL("../src/index.js", import.meta.url).pathname,
+    modules: true,
+    compatibilityDate: "2026-09-29",
+    durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
+    cpuLimit: 30_000,
+    log: { level: "warn" },
+    cf: false
+  }));
   t.after(() => mf.dispose());
   const namespace = await mf.getDurableObjectNamespace("PAYMENT_SHEET_PROCESSOR");
   const uploadId = "123e4567-e89b-42d3-a456-426614174001";
@@ -197,17 +193,15 @@ test("Workerd Durable Object rejects a non-black pixel outside the assigned sign
 
 
 test("Gateway prepare route delegates three-signer PNG checking and PDF creation to Workerd", async t => {
-  const mf = new Miniflare({
-    workers: [{
-      name: "payment-sheet-worker",
-      scriptPath: new URL("../src/index.js", import.meta.url).pathname,
-      modules: true,
-      compatibilityDate: "2026-09-29",
-      durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
-      cpuLimit: 30_000
-    }],
-    log: { level: "warn" }
-  });
+  const mf = new Miniflare(convertV4MiniflareOptions({
+    scriptPath: new URL("../src/index.js", import.meta.url).pathname,
+    modules: true,
+    compatibilityDate: "2026-09-29",
+    durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
+    cpuLimit: 30_000,
+    log: { level: "warn" },
+    cf: false
+  }));
   t.after(() => mf.dispose());
   const namespace = await mf.getDurableObjectNamespace("PAYMENT_SHEET_PROCESSOR");
   const meta = memoryMeta(), storage = memoryStorage(), collectionCalls = [];
