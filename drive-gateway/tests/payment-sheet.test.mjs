@@ -230,26 +230,20 @@ test("real Gateway dispatcher keeps PNG preparation behind the existing e-sign m
  const result=await response.json(),record=await meta.get("paymentSheets",result.id);
  assert.equal(record.signerCopies.length,2);assert.equal(record.signers.every(signer=>signer.invitationStatus==="NOT_SENT"),true);
 });
-test("real Gateway signer-copy route serves only the invited signer's own hash-bound multi-page PDF",async()=>{
+test("legacy unbound payment signer-copy URLs are denied after invitation-session migration",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),pages=preparedPngPages(input,3),form=appendPngUploads(new FormData(),input,pages,source);
  const ctx={
-  authenticate:async request=>{const uid=request.headers.get("x-test-user")||"";return uid==="owner-1"?{uid,email:"owner@example.org",emailVerified:true}:uid==="one-uid"?{uid,email:"one@example.org",emailVerified:true}:{uid,email:"two@example.org",emailVerified:true};},
+  authenticate:async()=>({uid:"one-uid",email:"one@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
   firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
  };
  const prepared=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",headers:{"x-test-user":"owner-1"},body:form}),{ESIGN_MODULE_ENABLED:"true"},undefined,async()=>ctx);
  assert.equal(prepared.status,201);const result=await prepared.json();
- const record=await meta.get("paymentSheets",result.id);record.signers.forEach(row=>row.invitationStatus="SENT");await meta.update("paymentSheets",result.id,record);
- const own=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/"+result.id+"/signer-copy/preview-one.pdf",{headers:{"x-test-user":"one-uid"}}),{ESIGN_MODULE_ENABLED:"true"},undefined,async()=>ctx);
- assert.equal(own.status,200);assert.equal(own.headers.get("content-type"),"application/pdf");assert.equal(own.headers.get("x-document-sha256"),result.signers[0].copyHash);
- const ownPdf=await PDFDocument.load(new Uint8Array(await own.arrayBuffer()));assert.equal(ownPdf.getPageCount(),3);
- const other=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/"+result.id+"/signer-copy/preview-one.pdf",{headers:{"x-test-user":"two-uid"}}),{ESIGN_MODULE_ENABLED:"true"},undefined,async()=>ctx);
- assert.equal(other.status,403);
- const requesterPreview=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/"+result.id+"/requester-preview/preview-one.pdf",{headers:{"x-test-user":"owner-1"}}),{ESIGN_MODULE_ENABLED:"true"},undefined,async()=>ctx);
- assert.equal(requesterPreview.status,403,"requester preview closes once invitations are sent");
+ const legacy=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/"+result.id+"/signer-copy/preview-one.pdf",{headers:{"x-test-user":"one-uid"}}),{ESIGN_MODULE_ENABLED:"true"},undefined,async()=>ctx);
+ assert.equal(legacy.status,403);assert.equal((await legacy.json()).code,"PAYMENT_SHEET_SIGN_SESSION_REQUIRED");
 });
-
 test("real Gateway routes complete payment-only send, three verified signer signatures, owner notices and row isolation",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),firestoreCollections=[],storagePaths=[],auditEvents=[];
  input.signers.push({signerId:"preview-three",signerName:"Synthetic Three",email:"three@example.org",rowRegion:region("row",50,30,1),signatureField:region("signature",50,45,1)});
