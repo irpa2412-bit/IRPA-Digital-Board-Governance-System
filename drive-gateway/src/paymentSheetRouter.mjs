@@ -30,13 +30,13 @@ export async function handlePaymentSheetRoute(request,ctx){
    let input;try{input=JSON.parse(String(form.get("manifest")||""));}catch{throw fail("Payment-sheet manifest is invalid.");}
    const source=form.get("source");
    if(!source||typeof source.arrayBuffer!=="function")throw fail("The requester source PDF is required.");
-   const sourceBytes=new Uint8Array(await source.arrayBuffer()),preparedCopies=[];
+   const sourceBytes=new Uint8Array(await source.arrayBuffer()),preparedCopies=[];\n   if(sourceBytes.length>10*1024*1024)throw fail("The original source PDF exceeds the 10 MB limit.",413,"PAYMENT_SHEET_SOURCE_TOO_LARGE");
    for(const signer of input.signers||[]){
     const file=form.get("copy:"+String(signer.signerId));
     if(!file||typeof file.arrayBuffer!=="function")throw fail("A masked PDF is missing for signer "+String(signer.signerId)+".");
-    preparedCopies.push({signerId:String(signer.signerId),copyHash:String(form.get("hash:"+String(signer.signerId))||""),bytes:new Uint8Array(await file.arrayBuffer())});
+    const bytes=new Uint8Array(await file.arrayBuffer());\n    preparedCopies.push({signerId:String(signer.signerId),copyHash:String(form.get("hash:"+String(signer.signerId))||""),bytes});
    }
-   const result=await serviceFor(ctx).prepareFromRequesterCopies({input,sourceBytes,requester:user,preparedCopies});
+   if(sourceBytes.length+preparedCopies.reduce((sum,copy)=>sum+copy.bytes.length,0)>MAX_UPLOAD_BYTES)throw fail("Payment-sheet upload exceeds the 45 MB limit.",413,"PAYMENT_SHEET_UPLOAD_TOO_LARGE");\n   const result=await serviceFor(ctx).prepareFromRequesterCopies({input,sourceBytes,requester:user,preparedCopies});
    return json({ok:true,...result},201,{"cache-control":"no-store",...headers});
   }
   if(method==="GET"&&copyMatch){

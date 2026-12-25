@@ -23,7 +23,7 @@ function decodeKey(value) {
 
 export async function validateImageOnlyPaymentCopy(bytes,{expectedPages=null}={}) {
   const input=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes||[]);
-  if(input.length<100||new TextDecoder().decode(input.subarray(0,5))!=="%PDF-")throw fail("Signer copy is not a valid PDF.",422,"PAYMENT_SHEET_COPY_NOT_PDF");
+  if(input.length<100||input.length>15*1024*1024||new TextDecoder().decode(input.subarray(0,5))!=="%PDF-")throw fail("Signer copy is not a valid PDF.",422,"PAYMENT_SHEET_COPY_NOT_PDF");
   let pdf;
   try{pdf=await PDFDocument.load(input,{updateMetadata:false});}catch{throw fail("Signer copy PDF could not be parsed.",422,"PAYMENT_SHEET_COPY_INVALID");}
   const pageCount=pdf.getPageCount();
@@ -286,7 +286,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(String(input?.documentOwnerUid||"")!==String(requester.uid))throw fail("Only the authenticated document owner may prepare this payment sheet.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
       const config=validatePreparedPaymentInput(input);
       const original=new Uint8Array(sourceBytes||[]);
-      if(!original.length)throw fail("The original source PDF is unavailable.",422);
+      if(!original.length)throw fail("The original source PDF is unavailable.",422);\n      if(original.length>10*1024*1024)throw fail("The original source PDF exceeds the 10 MB limit.",413,"PAYMENT_SHEET_SOURCE_TOO_LARGE");
       let sourcePdf;
       try{sourcePdf=await PDFDocument.load(original,{updateMetadata:false});}catch{throw fail("The original source is not a valid PDF.",422,"PAYMENT_SHEET_SOURCE_INVALID");}
       const originalHash=await sha256Hex(original),pageCount=sourcePdf.getPageCount();

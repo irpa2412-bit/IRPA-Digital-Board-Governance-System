@@ -81,7 +81,7 @@ test("masking failure blocks dispatch; no source-PDF fallback",async()=>{
  await assert.rejects(()=>createIrreversibleSignerCopy({sourceBytes:source,originalHash:"a".repeat(64),signer:config().signers[0],sharedRegions:config().sharedRegions,renderMaskedPdf:async()=>({bytes:source,irreversible:false,sourceContentRemoved:false,maskedAllUnmarked:false})}),e=>e.code==="PAYMENT_SHEET_MASKING_NOT_VERIFIED");
 });
 
-const onePixelPng=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/eS8AAAAASUVORK5CYII=","base64");
+const onePixelPng=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC","base64");
 async function imageOnlyPdf(){
  const pdf=await PDFDocument.create();const image=await pdf.embedPng(onePixelPng);const page=pdf.addPage([100,100]);
  page.drawImage(image,{x:0,y:0,width:100,height:100});pdf.context.trailerInfo.Info=undefined;
@@ -133,7 +133,7 @@ test("Gateway prepares, stores and hash-binds every signer copy; verified signer
 test("real Gateway prepare route accepts synthetic multipart data and stores it privately",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest();
  const ctx={
-  authenticate:async()=>({uid:"owner-1",email:"owner@example.org",emailVerified:true}),
+  authenticate:async request=>{const uid=request.headers.get("x-test-user")||"owner-1";return uid==="owner-1"?{uid,email:"owner@example.org",emailVerified:true}:uid==="one-uid"?{uid,email:"one@example.org",emailVerified:true}:{uid,email:"two@example.org",emailVerified:true};},
   firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
@@ -141,7 +141,7 @@ test("real Gateway prepare route accepts synthetic multipart data and stores it 
  const source=await sourcePdf(),copy=await imageOnlyPdf(),hash=await sha256Hex(copy),form=new FormData();
  form.append("manifest",JSON.stringify(input));form.append("source",new Blob([source],{type:"application/pdf"}),"source.pdf");
  for(const signer of input.signers){form.append("copy:"+signer.signerId,new Blob([copy],{type:"application/pdf"}),signer.signerId+".pdf");form.append("hash:"+signer.signerId,hash);}
- const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",body:form}),ctx);
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",headers:{"x-test-user":"owner-1"},body:form}),ctx);
  assert.equal(response.status,201);
  const result=await response.json();assert.equal(result.ok,true);assert.equal(result.status,"PREPARED");
  assert.equal(storage.objs.size,3);

@@ -36,7 +36,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
  const [category,setCategory]=useState("title"),[signerUid,setSignerUid]=useState(""),[drag,setDrag]=useState(null);
  const [copies,setCopies]=useState([]),[reviewed,setReviewed]=useState({}),[copyUrls,setCopyUrls]=useState({}),[previewLoaded,setPreviewLoaded]=useState({});
  const signers=useMemo(()=>recipients.filter(r=>r?.uid).map(r=>({uid:String(r.uid),name:r.name||r.email||"Signer",email:r.email||""})),[recipients]);
- useEffect(()=>{if(!signerUid&&signers[0])setSignerUid(signers[0].uid);},[signers,signerUid]);
+ useEffect(()=>{if(!signers.some(s=>s.uid===signerUid))setSignerUid(signers[0]?.uid||"");setCopies([]);setReviewed({});setGatewayResult(null);setPreviewLoaded({});onCopiesReady([]);},[signers]);
  useEffect(()=>{const urls={};for(const copy of copies)urls[copy.signerUid]=URL.createObjectURL(new Blob([copy.bytes],{type:"application/pdf"}));setCopyUrls(urls);return()=>Object.values(urls).forEach(url=>URL.revokeObjectURL(url));},[copies]);
  useEffect(()=>{let alive=true;setLoading(true);setError("");setCopies([]);setRegions([]);setGatewayResult(null);setPreviewLoaded({});onCopiesReady([]);(async()=>{
   try{
