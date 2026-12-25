@@ -63,6 +63,9 @@ jobs:
       - name: Run Signature Portal routing and pathway contract tests
         run: node --test tests/signature-workflow-policy.test.mjs tests/signature-pathway-contract.test.mjs tests/signature-email-link-unification.test.mjs
 
+      - name: Test payment-sheet route dispatch isolation
+        run: npm run test:payment-sheet-route
+
       - name: Install isolated Playwright Chromium for payment-sheet mobile acceptance
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
