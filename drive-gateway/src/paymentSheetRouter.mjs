@@ -16,7 +16,7 @@ function isFile(value){return value&&typeof value.arrayBuffer==="function"&&type
 async function readProcessorArtifact(stub,uploadId,artifactKey,metadata){
  const output=new Uint8Array(Number(metadata.byteLength));let offset=0;
  for(let index=0;index<Number(metadata.chunkCount);index++){
-  const response=await stub.fetch("https://payment-sheet-processor/artifact/"+encodeURIComponent(uploadId)+"/"+encodeURIComponent(artifactKey)+"/"+index);
+  const response=await stub.fetch("https://payment-sheet-processor/artifact/"+uploadId+"/"+artifactKey+"/"+index);
   if(!response.ok)throw fail("The isolated payment processor artifact could not be retrieved.",503,"PAYMENT_SHEET_PROCESSOR_ARTIFACT_MISSING");
   const bytes=new Uint8Array(await response.arrayBuffer());
   if(Number(response.headers.get("x-payment-chunk-count"))!==Number(metadata.chunkCount)||Number(response.headers.get("x-payment-artifact-length"))!==Number(metadata.byteLength)||offset+bytes.byteLength>output.byteLength)throw fail("The isolated payment processor returned inconsistent artifact chunks.",503,"PAYMENT_SHEET_PROCESSOR_ARTIFACT_INVALID");
