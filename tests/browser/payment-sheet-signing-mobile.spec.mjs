@@ -6,9 +6,15 @@ const pdfHash=createHash("sha256").update(pdf).digest("hex");
 test("owner collection page fits a phone viewport and keeps rows readable",async({page})=>{
  await page.setViewportSize({width:360,height:800});
  const ownerSessionHeaders=[];
- await page.route(gateway+"/collection**",route=>{ownerSessionHeaders.push(route.request().headers()["x-payment-session"]||"");expect(new URL(route.request().url()).searchParams.has("session")).toBe(false);return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"IN_PROGRESS",sessionToken:"owner-session",rows:[{signerId:"s1",signerName:"Signer One",status:"SIGNED",signedAt:"2026-12-25T10:00:00Z"},{signerId:"s2",signerName:"Signer Two",status:"PENDING",signedAt:null},{signerId:"s3",signerName:"Signer Three",status:"PENDING",signedAt:null}]})});});
- await page.route(gateway+"/source.pdf",route=>route.fulfill({status:200,contentType:"application/pdf",headers:{"x-document-sha256":pdfHash},body:pdf}));
- await page.route(gateway+"/compiled.pdf",route=>route.fulfill({status:200,contentType:"application/pdf",headers:{"x-document-sha256":pdfHash},body:pdf}));
+ await page.route(/\\/api\\/payment-sheets\\/PAY-test1234\\/(?:collection|source\\.pdf|compiled\\.pdf)(?:\\?.*)?$/,async route=>{
+  const url=new URL(route.request().url());
+  if(url.pathname.endsWith("/collection")){
+   ownerSessionHeaders.push(route.request().headers()["x-payment-session"]||"");
+   expect(url.searchParams.has("session")).toBe(false);
+   return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"IN_PROGRESS",sessionToken:"owner-session",rows:[{signerId:"s1",signerName:"Signer One",status:"SIGNED",signedAt:"2026-12-25T10:00:00Z"},{signerId:"s2",signerName:"Signer Two",status:"PENDING",signedAt:null},{signerId:"s3",signerName:"Signer Three",status:"PENDING",signedAt:null}]})});
+  }
+  return route.fulfill({status:200,contentType:"application/pdf",headers:{"x-document-sha256":pdfHash},body:pdf});
+ });
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=owner");
  await expect(page.getByText("Signer One")).toBeVisible();
  await expect(page.getByText("Signer Three")).toBeVisible();
