@@ -277,7 +277,8 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  assert.ok(mail.every(message=>Object.keys(message).sort().join(",")==="email,kind,link"),"mail payloads contain only recipient, kind and link");
  const ownerLink=mail.find(message=>message.kind==="owner").link;
  assert.match(ownerLink,/paymentOwnerSheet=/);
- const ownerRows=async user=>(await call("/api/payment-sheets/"+id+"/collection",{user})).json();
+ let ownerSessionToken="";
+ const ownerRows=async user=>{const response=await call("/api/payment-sheets/"+id+"/collection"+(ownerSessionToken?"?session="+encodeURIComponent(ownerSessionToken):""),{user});const data=await response.json();if(data.sessionToken)ownerSessionToken=data.sessionToken;return data;};
  const initial=await ownerRows();assert.deepEqual(initial.rows.map(row=>row.status),["PENDING","PENDING","PENDING"]);
  const signerOrder=[["preview-one","one-uid","one@example.org"],["preview-two","two-uid","two@example.org"],["preview-three","three-uid","three@example.org"]];
  for(let index=0;index<signerOrder.length;index++){
