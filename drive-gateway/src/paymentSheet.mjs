@@ -401,8 +401,10 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         record.ownerCollectionSessionUid=String(user.uid);
         record.ownerCollectionSessionExpiresAt=new Date(now().getTime()+15*60*1000).toISOString();
       }
-      if(startingSession)await appendAudit(record,{event:"PAYMENT_OWNER_COLLECTION_SESSION_STARTED",actorUid:String(user.uid),at:now().toISOString()});
-      await saveRecord(record);
+      if(startingSession){
+        await appendAudit(record,{event:"PAYMENT_OWNER_COLLECTION_SESSION_STARTED",actorUid:String(user.uid),at:now().toISOString()});
+        await saveRecord(record);
+      }
       return {ok:true,id,title:record.title,period:record.period,status:record.status,sessionToken,sessionExpiresAt:record.ownerCollectionSessionExpiresAt,rows:record.signers.map(row=>({signerId:row.signerId,signerName:row.signerName,status:row.status,signedAt:row.signedAt||null}))};
     },
     async create({input,sourceBytes,requester,documentOwnerUid}) {
