@@ -122,6 +122,22 @@ async function createPaymentWorkerRuntime(t) {
   t.after(() => mf.dispose());
   return { namespace: await mf.getDurableObjectNamespace("PAYMENT_SHEET_PROCESSOR"), bundleBytes: bundle.bytes };
 }
+test("Workerd Durable Object serializes concurrent mutations for the same payment sheet",async t=>{
+  const {namespace}=await createPaymentWorkerRuntime(t);
+  const id=namespace.idFromName("payment-sheet-lock:PAY-lock-test-12345678"),stub=namespace.get(id);
+  const firstResponse=await stub.fetch(new Request("https://processor.test/lock",{method:"POST"}));
+  assert.equal(firstResponse.status,200);
+  const first=await firstResponse.json();assert.equal(first.ok,true);assert.ok(first.token);
+  let secondResolved=false;
+  const secondPromise=stub.fetch(new Request("https://processor.test/lock",{method:"POST"})).then(async response=>{secondResolved=true;return {response,data:await response.json()};});
+  await new Promise(resolve=>setTimeout(resolve,100));
+  assert.equal(secondResolved,false,"a second operation must wait while the first sheet mutation holds the lock");
+  const released=await stub.fetch(new Request("https://processor.test/unlock",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:first.token})}));
+  assert.equal(released.status,200);
+  const second=await secondPromise;
+  assert.equal(second.response.status,200);assert.equal(second.data.ok,true);assert.notEqual(second.data.token,first.token);
+  await stub.fetch(new Request("https://processor.test/unlock",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:second.data.token})}));
+});
 async function createMultipartRequest(uploadId, ownerUid, options = {}) {
   const serialized = new Response(await uploadForm(options));
   const body = new Uint8Array(await serialized.arrayBuffer());
