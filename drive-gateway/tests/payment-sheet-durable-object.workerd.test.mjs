@@ -109,11 +109,14 @@ async function getArtifact(stub, uploadId, key, metadata) {
 
 test("Workerd SQLite Durable Object validates three signers × two realistic Letter pages and builds isolated PDFs", async t => {
   const mf = new Miniflare({
-    scriptPath: new URL("../src/index.js", import.meta.url).pathname,
-    modules: true,
-    compatibilityDate: "2026-09-29",
-    durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
-    cpuLimit: 30_000,
+    workers: [{
+      name: "payment-sheet-worker",
+      scriptPath: new URL("../src/index.js", import.meta.url).pathname,
+      modules: true,
+      compatibilityDate: "2026-09-29",
+      durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
+      cpuLimit: 30_000
+    }],
     log: { level: "warn" }
   });
   t.after(() => mf.dispose());
@@ -168,11 +171,14 @@ test("Workerd SQLite Durable Object validates three signers × two realistic Let
 
 test("Workerd Durable Object rejects a non-black pixel outside the assigned signer's allowed regions", async t => {
   const mf = new Miniflare({
-    scriptPath: new URL("../src/index.js", import.meta.url).pathname,
-    modules: true,
-    compatibilityDate: "2026-09-29",
-    durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
-    cpuLimit: 30_000,
+    workers: [{
+      name: "payment-sheet-worker",
+      scriptPath: new URL("../src/index.js", import.meta.url).pathname,
+      modules: true,
+      compatibilityDate: "2026-09-29",
+      durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
+      cpuLimit: 30_000
+    }],
     log: { level: "warn" }
   });
   t.after(() => mf.dispose());
@@ -192,11 +198,14 @@ test("Workerd Durable Object rejects a non-black pixel outside the assigned sign
 
 test("Gateway prepare route delegates three-signer PNG checking and PDF creation to Workerd", async t => {
   const mf = new Miniflare({
-    scriptPath: new URL("../src/index.js", import.meta.url).pathname,
-    modules: true,
-    compatibilityDate: "2026-09-29",
-    durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
-    cpuLimit: 30_000,
+    workers: [{
+      name: "payment-sheet-worker",
+      scriptPath: new URL("../src/index.js", import.meta.url).pathname,
+      modules: true,
+      compatibilityDate: "2026-09-29",
+      durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
+      cpuLimit: 30_000
+    }],
     log: { level: "warn" }
   });
   t.after(() => mf.dispose());
