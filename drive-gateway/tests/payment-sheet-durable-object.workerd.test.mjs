@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import { PDFDocument, PDFName } from "pdf-lib";
 import { Miniflare } from "miniflare";
+import { handlePaymentSheetRoute } from "../src/paymentSheetRouter.mjs";
+import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
 
 const PAGE_WIDTH = 1224;
 const PAGE_HEIGHT = 1584;
@@ -182,4 +184,51 @@ test("Workerd Durable Object rejects a non-black pixel outside the assigned sign
   const result = await response.json();
   assert.equal(response.status, 422);
   assert.equal(result.code, "PAYMENT_SHEET_COPY_UNMASKED_PIXELS");
+});
+
+
+test("Gateway prepare route delegates three-signer PNG checking and PDF creation to Workerd", async t => {
+  const mf = new Miniflare({
+    scriptPath: new URL("../src/paymentSheetProcessor.mjs", import.meta.url).pathname,
+    modules: true,
+    compatibilityDate: "2026-09-29",
+    durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
+    cpuLimit: 30_000,
+    log: { level: "warn" }
+  });
+  t.after(() => mf.dispose());
+  const namespace = await mf.getDurableObjectNamespace("PAYMENT_SHEET_PROCESSOR");
+  const meta = memoryMeta(), storage = memoryStorage(), collectionCalls = [];
+  const ctx = {
+    authenticate: async () => ({ uid: "owner-workerd", email: "owner@example.org", emailVerified: true }),
+    verifyFreshEmail: async user => user,
+    paymentSheetProcessor: namespace,
+    firestore: {
+      get: (collection, id) => { collectionCalls.push(collection); return meta.get(collection, id); },
+      create: (collection, id, value) => { collectionCalls.push(collection); return meta.create(collection, id, value); },
+      update: (collection, id, value) => { collectionCalls.push(collection); return meta.update(collection, id, value); }
+    },
+    storage: {
+      put: item => storage.put(item),
+      get: (path, id) => storage.get(id),
+      delete: (path, id) => storage.delete(id)
+    },
+    clock: () => new Date("2026-12-25T09:00:00Z"),
+    corsHeaders: () => ({})
+  };
+  const response = await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/prepare", {
+    method: "POST", body: await uploadForm()
+  }), ctx);
+  const result = await response.json();
+  assert.equal(response.status, 201, JSON.stringify(result));
+  assert.equal(result.status, "PREPARED");
+  assert.equal(result.signers.length, 3);
+  assert.deepEqual(collectionCalls, ["paymentSheets"]);
+  assert.equal(storage.objs.size, 4, "only original source and three signer PDFs are copied into payment-sheets storage");
+  assert.ok([...storage.objs.values()].every(item => String(item.path).startsWith("payment-sheets/")));
+  const record = await meta.get("paymentSheets", result.id);
+  assert.equal(record.ownerCollectionEmail, "owner@example.org");
+  assert.equal(record.signers.length, 3);
+  assert.equal(record.signerCopies.length, 3);
+  assert.ok(record.signerCopies.every(copy => /^[a-f0-9]{64}$/.test(copy.copyHash)));
 });
