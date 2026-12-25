@@ -98,7 +98,7 @@ export async function handlePaymentSheetRoute(request,ctx){
   }
   if(method==="GET"&&copyMatch){
    const user=await requireFreshUser(ctx,request);
-   const result=await service.signerCopyForSession({id:copyMatch[1],signerId:copyMatch[2],sessionToken:url.searchParams.get("session")||"",user});
+   const result=await service.signerCopyForSession({id:copyMatch[1],signerId:copyMatch[2],sessionToken:request.headers.get("X-Payment-Session")||"",user});
    return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'inline; filename="payment-sheet-signer-copy.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,"x-original-document-sha256":result.originalHash,...headers}});
   }
   if(method==="POST"&&signMatch){
@@ -110,7 +110,7 @@ export async function handlePaymentSheetRoute(request,ctx){
   }
   if(method==="GET"&&collectionMatch){
    const user=await requireFreshUser(ctx,request);
-   const result=await service.ownerCollection({id:collectionMatch[1],token:url.searchParams.get("session")||"",user});
+   const result=await service.ownerCollection({id:collectionMatch[1],token:request.headers.get("X-Payment-Session")||"",user});
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="GET"&&previewMatch){
