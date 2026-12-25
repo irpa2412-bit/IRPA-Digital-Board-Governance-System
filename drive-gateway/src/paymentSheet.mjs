@@ -34,8 +34,9 @@ export async function validateImageOnlyPaymentCopy(bytes,{expectedPages=null,all
     const resources=page.node.Resources();
     const xObjects=resources?.get(PDFName.of("XObject"));
     const xObjectDict=xObjects?pdf.context.lookup(xObjects):null;
-    if(!xObjectDict||typeof xObjectDict.entries!=="function"||xObjectDict.size()!==1)throw fail("Every signer-copy page must contain exactly one flattened image.",422,"PAYMENT_SHEET_COPY_NOT_IMAGE_ONLY");
-    for(const [,reference] of xObjectDict.entries()){
+    const imageEntries=xObjectDict&&typeof xObjectDict.entries==="function"?xObjectDict.entries():null;
+    if(!Array.isArray(imageEntries)||imageEntries.length!==1)throw fail("Every signer-copy page must contain exactly one flattened image.",422,"PAYMENT_SHEET_COPY_NOT_IMAGE_ONLY");
+    for(const [,reference] of imageEntries){
       const image=pdf.context.lookup(reference);
       const subtype=image?.dict?.get(PDFName.of("Subtype"));
       if(String(subtype||"")!=="/Image")throw fail("Signer copy contains a non-image page resource.",422,"PAYMENT_SHEET_COPY_NOT_IMAGE_ONLY");
