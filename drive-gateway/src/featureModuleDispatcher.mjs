@@ -92,7 +92,7 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
     firestore,
     storage,
     audit: base.audit,
-    mailer: module.name === "payment-sheet" ? Object.freeze({sendPaymentSheetLink: base.mailer?.sendPaymentSheetLink}) : base.mailer,
+    mailer: module.name === "payment-sheet" ? Object.freeze({sendInvitation: message => base.mailer?.sendPaymentSheetLink?.({email:message?.email,link:message?.link,kind:"signer"}),sendPaymentSheetLink: base.mailer?.sendPaymentSheetLink}) : base.mailer,
     appUrl: module.name === "payment-sheet" ? base.appUrl : undefined,
     clock: base.clock,
     id: base.id,
