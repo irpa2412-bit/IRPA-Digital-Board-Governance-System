@@ -131,52 +131,84 @@ async function createMultipartRequest(uploadId, ownerUid, options = {}) {
     body
   }), requestBytes: body.byteLength };
 }
-async function readWorkerdSnapshot() {
+async function readWorkerdSnapshot(candidatePids = null) {
   if (process.platform !== "linux") return null;
-  const names = (await readdir("/proc").catch(() => [])).filter(name => /^\d+$/.test(name));
+  const names = candidatePids || (await readdir("/proc").catch(() => [])).filter(name => /^\d+$/.test(name));
   const processes = new Map();
   await Promise.all(names.map(async pid => {
     try {
-      const [stat, comm, status, cmdline] = await Promise.all([
-        readFile("/proc/"+pid+"/stat","utf8"),
-        readFile("/proc/"+pid+"/comm","utf8"),
-        readFile("/proc/"+pid+"/status","utf8"),
-        readFile("/proc/"+pid+"/cmdline","utf8").catch(() => "")
+      let comm = "workerd";
+      if (!candidatePids) {
+        comm = await readFile("/proc/" + pid + "/comm", "utf8");
+        if (comm.trim() !== "workerd") return;
+      }
+      const [stat, status] = await Promise.all([
+        readFile("/proc/" + pid + "/stat", "utf8"),
+        readFile("/proc/" + pid + "/status", "utf8")
       ]);
-      const fields=stat.slice(stat.lastIndexOf(")")+2).trim().split(/\s+/),rss=status.match(/^VmRSS:\s+(\d+)\s+kB/m);
-      processes.set(Number(pid),{ppid:Number(fields[1]),cpuTicks:Number(fields[11])+Number(fields[12]),comm:comm.trim(),cmdline,rssBytes:Number(rss?.[1]||0)*1024});
+      const fields = stat.slice(stat.lastIndexOf(")") + 2).trim().split(/\s+/);
+      const rss = status.match(/^VmRSS:\s+(\d+)\s+kB/m);
+      processes.set(Number(pid), {
+        cpuTicks: Number(fields[11]) + Number(fields[12]),
+        comm: comm.trim(),
+        rssBytes: Number(rss?.[1] || 0) * 1024
+      });
     } catch {}
   }));
-  const workerRoots=[...processes.keys()].filter(pid=>{
-    const item=processes.get(pid);
-    const executable=String(item?.cmdline||"").split("\0")[0].split("/").pop();
-    return String(item?.comm||"").trim()==="workerd" || executable==="workerd";
-  });
-  const selected=new Set(workerRoots);let workerTreeChanged=true;
-  while(workerTreeChanged){workerTreeChanged=false;for(const [pid,item] of processes)if(!selected.has(pid)&&selected.has(item.ppid)){selected.add(pid);workerTreeChanged=true;}}
-  const workerPids=[...selected];
-  return {pids:workerPids,cpuTicks:workerPids.reduce((n,pid)=>n+(processes.get(pid)?.cpuTicks||0),0),rssBytes:workerPids.reduce((n,pid)=>n+(processes.get(pid)?.rssBytes||0),0),names:workerPids.map(pid=>processes.get(pid)?.comm||"unknown")};
-}
-function startWorkerdResourceSampler(){
-  let workerBaseline=null,workerLatest=null,workerPeak=0,harnessPeak=process.memoryUsage().rss,sampling;
-  const harnessCpuBaseline=process.cpuUsage();
-  const sample=async()=>{
-    const v=await readWorkerdSnapshot();
-    harnessPeak=Math.max(harnessPeak,process.memoryUsage().rss);
-    if(v&&v.pids.length){workerBaseline??=v;workerLatest=v;workerPeak=Math.max(workerPeak,v.rssBytes);}
+  const pids = [...processes.keys()];
+  return {
+    pids,
+    cpuTicks: pids.reduce((total, pid) => total + (processes.get(pid)?.cpuTicks || 0), 0),
+    rssBytes: pids.reduce((total, pid) => total + (processes.get(pid)?.rssBytes || 0), 0),
+    names: pids.map(pid => processes.get(pid)?.comm || "unknown")
   };
-  sampling=sample();const timer=setInterval(()=>{sampling=sampling.then(sample).catch(()=>{});},25);timer.unref?.();
-  return {async stop(){
-    clearInterval(timer);await sampling;await sample();
-    if(workerBaseline&&workerLatest){
-      const ticks=Math.max(0,workerLatest.cpuTicks-workerBaseline.cpuTicks);
-      return {cpuMs:ticks*10,peakRssBytes:workerPeak,cpuSource:"Workerd process tree (/proc)",memorySource:"Workerd process RSS",names:workerLatest.names};
-    }
-    const cpu=process.cpuUsage(harnessCpuBaseline);
-    return {cpuMs:(cpu.user+cpu.system)/1000,peakRssBytes:harnessPeak,cpuSource:"Node test harness fallback (Workerd process not visible)",memorySource:"Node test harness RSS fallback (not Worker-only)",names:[]};
-  }};
 }
-
+async function startWorkerdResourceSampler() {
+  const initial = await readWorkerdSnapshot();
+  let workerBaseline = initial?.pids.length ? initial : null;
+  let workerLatest = workerBaseline;
+  let workerPeak = workerBaseline?.rssBytes || 0;
+  let harnessPeak = process.memoryUsage().rss;
+  const harnessCpuBaseline = process.cpuUsage();
+  let sampling;
+  const sample = async () => {
+    const snapshot = await readWorkerdSnapshot(workerBaseline?.pids || null);
+    harnessPeak = Math.max(harnessPeak, process.memoryUsage().rss);
+    if (snapshot?.pids.length) {
+      workerBaseline ??= snapshot;
+      workerLatest = snapshot;
+      workerPeak = Math.max(workerPeak, snapshot.rssBytes);
+    }
+  };
+  sampling = sample();
+  const timer = setInterval(() => { sampling = sampling.then(sample).catch(() => {}); }, 25);
+  timer.unref?.();
+  return {
+    async stop() {
+      clearInterval(timer);
+      await sampling;
+      await sample();
+      if (workerBaseline && workerLatest) {
+        const ticks = Math.max(0, workerLatest.cpuTicks - workerBaseline.cpuTicks);
+        return {
+          cpuMs: ticks * 10,
+          peakRssBytes: workerPeak,
+          cpuSource: "Workerd process (/proc)",
+          memorySource: "Workerd process RSS",
+          names: workerLatest.names
+        };
+      }
+      const cpu = process.cpuUsage(harnessCpuBaseline);
+      return {
+        cpuMs: (cpu.user + cpu.system) / 1000,
+        peakRssBytes: harnessPeak,
+        cpuSource: "Node test harness fallback (Workerd process not visible)",
+        memorySource: "Node test harness RSS fallback (not Worker-only)",
+        names: []
+      };
+    }
+  };
+}
 async function getArtifact(stub, uploadId, key, metadata) {
   const result = new Uint8Array(metadata.byteLength);
   let offset = 0;
@@ -197,7 +229,7 @@ test("Workerd SQLite Durable Object validates three signers × two realistic Let
   const stub = namespace.get(namespace.idFromName(uploadId));
   const multipart = await createMultipartRequest(uploadId, "owner-workerd");
   const started = performance.now();
-  const sampler = startWorkerdResourceSampler();
+  const sampler = await startWorkerdResourceSampler();
   const response = await stub.fetch(multipart.request);
   const elapsedMs = performance.now() - started;
   const result = await response.json();
