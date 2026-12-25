@@ -42,7 +42,11 @@ export async function validateImageOnlyPaymentCopy(bytes,{expectedPages=null,all
       const subtype=image?.dict?.get(PDFName.of("Subtype"));
       if(String(subtype||"")!=="/Image")throw fail("Signer copy contains a non-image page resource.",422,"PAYMENT_SHEET_COPY_NOT_IMAGE_ONLY");
     }
-    if(resources.get(PDFName.of("Font")))throw fail("Signer copy contains a font or text layer.",422,"PAYMENT_SHEET_COPY_TEXT_LAYER");
+    const fontResources=resources.get(PDFName.of("Font"));
+    if(fontResources){
+      const fontDict=pdf.context.lookup(fontResources);
+      if(!fontDict||typeof fontDict.entries!=="function"||fontDict.entries().length)throw fail("Signer copy contains a font or text layer.",422,"PAYMENT_SHEET_COPY_TEXT_LAYER");
+    }
     const contentObject=page.node.Contents();
     const resolved=contentObject?pdf.context.lookup(contentObject):null;
     const streams=resolved?.asArray?resolved.asArray().map(item=>pdf.context.lookup(item)):[resolved];
