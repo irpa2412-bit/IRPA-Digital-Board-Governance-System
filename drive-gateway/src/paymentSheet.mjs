@@ -1,4 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { issueEmailSigningLink, inspectEmailSigningLink, createFreshSigningSession, markEmailSignerSigned } from "./emailSigning/index.mjs";
+import { validateSignatureInput } from "./pdf.mjs";
+import { randomHex } from "./util.mjs";
 
 const METHODS = new Set(["mobile_money", "bank_account"]);
 const CURRENCIES = /^[A-Z]{3}$/;
@@ -283,6 +286,122 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     return new Uint8Array(bytes);
   };
   return Object.freeze({
+    async dispatchInvitations({id,actor,appUrl,sendLink}) {
+      const record=await getRecord(id);
+      if(String(actor?.uid||"")!==String(record.requesterUid)||String(actor?.uid||"")!==String(record.documentOwnerUid))throw fail("Only the authenticated document owner may send this payment sheet.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
+      if(record.status!=="PREPARED")throw fail("This payment sheet is not ready for first dispatch.",409,"PAYMENT_SHEET_DISPATCH_STATE");
+      if(typeof sendLink!=="function")throw fail("Payment-sheet mail transport is unavailable.",503,"PAYMENT_SHEET_MAIL_UNAVAILABLE");
+      const ownerSecret=randomHex(32),ownerHash=await sha256Hex(ownerSecret);
+      record.ownerCollectionTokenHash=ownerHash;
+      record.ownerCollectionTokenIssuedAt=now().toISOString();
+      record.ownerCollectionTokenStatus="ISSUED";
+      const base=String(appUrl||"").replace(/\/$/,"");
+      if(!/^https:\/\//i.test(base))throw fail("A secure application URL is required for payment-sheet links.",503,"PAYMENT_SHEET_APP_URL_UNAVAILABLE");
+      const ownerLink=base+"/?paymentOwnerToken="+encodeURIComponent(id+"."+ownerSecret);
+      for(const row of record.signers){
+        const issued=await issueEmailSigningLink({envelopeId:id,signerId:row.signerId,email:row.email,now:now()});
+        row.tokenHash=issued.record.tokenHash;
+        row.emailHash=issued.record.emailHash;
+        row.emailLinkStatus="issued";
+        row.emailLinkTokenHistory=[];
+        row.emailLinkSessions=[];
+        row.invitationStatus="QUEUED";
+      }
+      record.status="DISPATCHING";
+      record.audit.push({event:"PAYMENT_SHEET_DISPATCH_STARTED",actorUid:String(actor.uid),at:now().toISOString(),signerCount:record.signers.length});
+      await saveRecord(record);
+      const deliveries=[];
+      for(const row of record.signers){
+        const tokenSecret=randomHex(32);
+        const issued=await issueEmailSigningLink({envelopeId:id,signerId:row.signerId,email:row.email,now:now(),secret:tokenSecret});
+        row.tokenHash=issued.record.tokenHash;row.emailHash=issued.record.emailHash;
+        const token=id+"."+row.signerId+"."+issued.token;
+        const link=base+"/?paymentSignerToken="+encodeURIComponent(token);
+        try{await sendLink({email:row.email,link,kind:"signer"});row.invitationStatus="SENT";deliveries.push({signerId:row.signerId,status:"SENT"});}
+        catch(error){row.invitationStatus="FAILED";deliveries.push({signerId:row.signerId,status:"FAILED",code:String(error?.code||"MAIL_DELIVERY_FAILED")});}
+        await saveRecord(record);
+      }
+      if(record.signers.every(row=>row.invitationStatus==="SENT")){
+        try{await sendLink({email:record.ownerCollectionEmail,link:ownerLink,kind:"owner"});record.ownerCollectionLinkSentAt=now().toISOString();record.ownerCollectionLinkStatus="SENT";}
+        catch(error){record.ownerCollectionLinkStatus="FAILED";record.audit.push({event:"PAYMENT_OWNER_COLLECTION_LINK_FAILED",at:now().toISOString(),code:String(error?.code||"MAIL_DELIVERY_FAILED")});}
+      }
+      record.status=record.signers.every(row=>row.invitationStatus==="SENT")&&record.ownerCollectionLinkStatus==="SENT"?"INVITATIONS_SENT":"INVITATION_FAILURE";
+      record.audit.push({event:"PAYMENT_SHEET_INVITATIONS_DISPATCHED",actorUid:String(actor.uid),at:now().toISOString(),deliveries:deliveries.map(({signerId,status})=>({signerId,status})),ownerLinkStatus:record.ownerCollectionLinkStatus||"NOT_SENT"});
+      await saveRecord(record);
+      return {id,status:record.status,signers:deliveries,ownerCollectionLinkStatus:record.ownerCollectionLinkStatus};
+    },
+    async openSigner({id,signerId,token,user}) {
+      const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
+      if(!row||row.invitationStatus!=="SENT"||user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(row.email||"").toLowerCase())throw fail("This signer invitation is unavailable to this account.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+      const inspected=await inspectEmailSigningLink({token,envelope:{id,status:"InProgress"},signer:{id:row.signerId,status:row.status,identityType:"email-link",tokenHash:row.tokenHash,emailLinkStatus:row.emailLinkStatus,emailLinkTokenHistory:row.emailLinkTokenHistory||[]},now:now()});
+      if(!inspected.ok)throw fail("This signer invitation is unavailable.",401,"PAYMENT_SHEET_SIGNER_LINK_INVALID");
+      if(row.uid&&String(row.uid)!==String(user.uid))throw fail("This signer invitation is bound to another account.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+      row.uid=String(user.uid);
+      const session=createFreshSigningSession({envelopeId:id,signerId:row.signerId});
+      const sessionHash=await sha256Hex(session.secret),expiresAt=new Date(now().getTime()+15*60*1000).toISOString();
+      row.emailLinkStatus="opened";
+      row.emailLinkSessions=[...(row.emailLinkSessions||[]).filter(item=>item.status==="active"),{tokenHash:sessionHash,status:"active",createdAt:now().toISOString(),expiresAt}];
+      row.sessionTokenHash=sessionHash;row.sessionExpiresAt=expiresAt;
+      record.audit.push({event:"PAYMENT_SIGNER_EMAIL_VERIFIED",actorUid:String(user.uid),signerId:row.signerId,at:now().toISOString()});
+      await saveRecord(record);
+      return {ok:true,id,signer:{signerId:row.signerId,name:row.signerName,status:row.status,sessionToken:session.token,sessionExpiresAt:expiresAt}};
+    },
+    async signerCopyForSession({id,signerId,sessionToken,user}) {
+      const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
+      const parts=String(sessionToken||"").split(".");
+      const valid=parts.length===3&&parts[0]===id&&parts[1]===String(signerId)&&await sha256Hex(parts[2])===String(row?.sessionTokenHash||"");
+      if(!row||!valid||Date.parse(String(row.sessionExpiresAt||""))<=now().getTime()||row.sessionTokenHash===null||String(row.uid||"")!==String(user?.uid||"")||user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(row.email||"").toLowerCase())throw fail("This signer copy is unavailable to this verified session.",403,"PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
+      const asset=record.signerCopies.find(item=>item.signerId===row.signerId);
+      if(!asset||asset.originalHash!==record.originalHash)throw fail("Signer-copy source hash binding failed.",409,"PAYMENT_SHEET_HASH_BINDING_FAILED");
+      const bytes=await privateGet(asset.storageId);
+      if(await sha256Hex(bytes)!==asset.copyHash)throw fail("Signer-copy integrity check failed.",409,"PAYMENT_SHEET_COPY_HASH_MISMATCH");
+      return {bytes,hash:asset.copyHash,originalHash:asset.originalHash};
+    },
+    async signPaymentRow({id,signerId,sessionToken,signature,consent,user,sendOwnerNotice,appUrl}) {
+      if(consent!==true)throw fail("Consent to sign electronically is required.",400,"PAYMENT_SHEET_SIGN_CONSENT_REQUIRED");
+      const record=await getRecord(id),index=record.signers.findIndex(item=>item.signerId===String(signerId));
+      if(index<0)throw fail("Signer assignment not found.",404,"PAYMENT_SHEET_SIGNER_NOT_FOUND");
+      const row=record.signers[index],parts=String(sessionToken||"").split(".");
+      const valid=parts.length===3&&parts[0]===id&&parts[1]===String(signerId)&&await sha256Hex(parts[2])===String(row.sessionTokenHash||"");
+      if(!valid||Date.parse(String(row.sessionExpiresAt||""))<=now().getTime()||String(row.uid||"")!==String(user?.uid||"")||user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(row.email||"").toLowerCase())throw fail("An active verified signer session is required.",403,"PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN");
+      if(row.status==="SIGNED")return {ok:true,idempotent:true,status:"SIGNED"};
+      if(row.status!=="PENDING")throw fail("This signer row is not pending.",409,"PAYMENT_SHEET_SIGN_STATE");
+      const checked=await validateSignatureInput(signature),asset=record.signerCopies.find(item=>item.signerId===row.signerId);
+      if(!asset)throw fail("The signer's masked PDF is unavailable.",404,"PAYMENT_SHEET_ASSET_NOT_FOUND");
+      const source=await privateGet(asset.storageId);
+      if(await sha256Hex(source)!==asset.copyHash)throw fail("Signer-copy integrity check failed.",409,"PAYMENT_SHEET_COPY_HASH_MISMATCH");
+      const pdf=await PDFDocument.load(source),field=row.signatureField,page=pdf.getPages()[Number(field?.page||1)-1];
+      if(!page)throw fail("The signature field references a missing page.",422,"PAYMENT_SHEET_SIGNATURE_FIELD_INVALID");
+      const crop=page.getCropBox(),x=Number(field.x)*crop.width/100+crop.x,y=crop.y+crop.height-(Number(field.y)+Number(field.height))*crop.height/100,w=Number(field.width)*crop.width/100,h=Number(field.height)*crop.height/100;
+      if(checked.type==="drawn"){
+        const raw=checked.value.slice("data:image/png;base64,".length),bytes=Uint8Array.from(atob(raw),char=>char.charCodeAt(0)),image=await pdf.embedPng(bytes),scale=Math.min(w/image.width,h/image.height),width=image.width*scale,height=image.height*scale;
+        page.drawImage(image,{x:x+(w-width)/2,y:y+(h-height)/2,width,height});
+      }else{
+        const font=await pdf.embedFont(StandardFonts.HelveticaOblique),size=Math.max(7,Math.min(18,h*0.6));
+        page.drawText(checked.value,{x,y:y+Math.max(1,(h-size)/2),size,font,maxWidth:w,color:rgb(0,0,0)});
+      }
+      const signedBytes=new Uint8Array(await pdf.save({useObjectStreams:false}));
+      if(signedBytes.length>15*1024*1024)throw fail("Signed payment-sheet copy exceeds the 15 MB limit.",413,"PAYMENT_SHEET_SIGNED_COPY_TOO_LARGE");
+      const signedHash=await sha256Hex(signedBytes),signedStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/signed.pdf",signedBytes),at=now().toISOString();
+      Object.assign(row,markEmailSignerSigned(row,at),{signedAt:at,signatureType:checked.type,signatureHash:await sha256Hex(checked.value),signedHash,signedStorageId,sessionTokenHash:null,sessionExpiresAt:null});
+      record.status=record.signers.every(item=>item.status==="SIGNED")?"SIGNED":"IN_PROGRESS";
+      record.audit.push({event:"PAYMENT_SIGNER_SIGNED",actorUid:String(user.uid),signerId:row.signerId,at,signedHash});
+      await saveRecord(record);
+      if(typeof sendOwnerNotice==="function"){
+        const ownerToken=record.ownerCollectionTokenPlain||"";
+        const link=String(appUrl||"").replace(/\/$/,"")+"/?paymentOwnerToken="+encodeURIComponent(id+"."+ownerToken);
+        await sendOwnerNotice({email:record.ownerCollectionEmail,link,kind:"owner-notice"}).catch(()=>{});
+      }
+      return {ok:true,status:row.status,allSigned:record.status==="SIGNED",signedAt:at};
+    },
+    async ownerCollection({id,token,user}) {
+      const record=await getRecord(id),parts=String(token||"").split(".");
+      const valid=parts.length===2&&parts[0]===id&&await sha256Hex(parts[1])===String(record.ownerCollectionTokenHash||"");
+      if(!valid||record.ownerCollectionTokenStatus!=="ISSUED"||user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(record.ownerCollectionEmail||"").toLowerCase()||String(user?.uid||"")!==String(record.documentOwnerUid||""))throw fail("The owner collection link is unavailable to this verified account.",403,"PAYMENT_SHEET_OWNER_COLLECTION_FORBIDDEN");
+      record.audit.push({event:"PAYMENT_OWNER_COLLECTION_VIEWED",actorUid:String(user.uid),at:now().toISOString()});
+      await saveRecord(record);
+      return {ok:true,id,title:record.title,period:record.period,status:record.status,rows:record.signers.map(row=>({signerId:row.signerId,signerName:row.signerName,status:row.status,signedAt:row.signedAt||null}))};
+    },
     async create({input,sourceBytes,requester,documentOwnerUid}) {
       if(!requester?.uid||String(requester.uid)!==String(input?.requesterUid))throw fail("Requester identity mismatch.",403);
       if(String(documentOwnerUid||"")!==String(requester.uid))throw fail("Only the document owner may prepare this payment sheet.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
