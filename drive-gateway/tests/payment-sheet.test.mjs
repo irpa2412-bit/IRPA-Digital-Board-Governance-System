@@ -306,6 +306,9 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const ownerRows=async user=>{const response=await call("/api/payment-sheets/"+id+"/collection"+(ownerSessionToken?"?session="+encodeURIComponent(ownerSessionToken):""),{user});const data=await response.json();if(data.sessionToken)ownerSessionToken=data.sessionToken;return data;};
  const unverifiedOwner=await call("/api/payment-sheets/"+id+"/collection",{user:"owner-unverified"});assert.equal(unverifiedOwner.status,403,"owner collection requires verified email");
  const initial=await ownerRows();assert.deepEqual(initial.rows.map(row=>row.status),["PENDING","PENDING","PENDING"]);
+ for(const uid of ["one-uid","member-uid","stranger-uid"]){
+  const forbiddenCollection=await call("/api/payment-sheets/"+id+"/collection",{user:uid});assert.equal(forbiddenCollection.status,403,uid+" cannot read the owner collection");
+ }
  const signerOrder=[["preview-one","one-uid","one@example.org"],["preview-two","two-uid","two@example.org"],["preview-three","three-uid","three@example.org"]];
  for(let index=0;index<signerOrder.length;index++){
   const [signerId,uid,email]=signerOrder[index],invite=mail.find(message=>message.kind==="signer"&&message.email===email);
@@ -319,6 +322,9 @@ test("real Gateway routes complete payment-only send, three verified signer sign
   const otherSigner=signerOrder[(index+1)%signerOrder.length][0];
   const crossCopy=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/copy.pdf?session="+encodeURIComponent(sessionToken),{user:uid});
   assert.equal(crossCopy.status,403,"a signer cannot read another signer's masked copy");
+  for(const forbiddenUid of ["member-uid","stranger-uid"]){
+   const forbiddenCopy=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/copy.pdf?session="+encodeURIComponent(sessionToken),{user:forbiddenUid});assert.equal(forbiddenCopy.status,403,forbiddenUid+" cannot read a signer copy");
+  }
   const otherInvite=mail.find(message=>message.kind==="signer"&&message.email===signerOrder[(index+1)%signerOrder.length][2]);
   const crossOpen=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/open",{method:"POST",user:uid,body:{token:new URL(otherInvite.link).searchParams.get("paymentSignerToken")}});
   assert.equal(crossOpen.status,403,"a signer cannot redeem another signer's invitation");
