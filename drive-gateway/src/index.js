@@ -1153,8 +1153,22 @@ async function createFeatureModuleContext(moduleName, env) {
     resolvePaymentFinanceAuthority: async user => {
       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
       const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
-      const member=firestoreDocumentToPlain(identity.memberRecord)||{},employee=firestoreDocumentToPlain(identity.employeeRecord)||{};
-      const roles=[member.role,member.title,member.position,member.departmentalRole,member.currentAppointment?.title,member.currentAppointment?.position,member.currentAppointment?.designation,...(Array.isArray(member.roles)?member.roles:[]),...(Array.isArray(member.assignedRoles)?member.assignedRoles:[]),...(Array.isArray(member.selectedRoles)?member.selectedRoles:[]),employee.role,employee.title,employee.position,employee.departmentalRole,employee.currentAppointment?.title,employee.currentAppointment?.position,employee.currentAppointment?.designation,...(Array.isArray(employee.roles)?employee.roles:[]),...(Array.isArray(employee.assignedRoles)?employee.assignedRoles:[]),...(Array.isArray(employee.selectedRoles)?employee.selectedRoles:[])].filter(Boolean);
+      if(identity?.activated!==true)return false;
+      const unwrap=value=>{
+        if(!value||typeof value!=="object")return value;
+        if(Object.prototype.hasOwnProperty.call(value,"stringValue"))return value.stringValue;
+        if(Object.prototype.hasOwnProperty.call(value,"booleanValue"))return value.booleanValue;
+        if(Object.prototype.hasOwnProperty.call(value,"integerValue"))return Number(value.integerValue);
+        if(Object.prototype.hasOwnProperty.call(value,"doubleValue"))return Number(value.doubleValue);
+        if(Object.prototype.hasOwnProperty.call(value,"timestampValue"))return value.timestampValue;
+        if(Object.prototype.hasOwnProperty.call(value,"nullValue"))return null;
+        if(value.arrayValue)return (value.arrayValue.values||[]).map(unwrap);
+        if(value.mapValue)return unwrapRecord({fields:value.mapValue.fields||{}});
+        return value;
+      };
+      const unwrapRecord=record=>Object.fromEntries(Object.entries(record?.fields||record||{}).map(([key,value])=>[key,unwrap(value)]));
+      const member=unwrapRecord(identity.memberRecord)||{},employee=unwrapRecord(identity.employeeRecord)||{};
+      const roles=[member.role,member.title,member.position,member.jobTitle,member.departmentalRole,member.currentAppointment?.title,member.currentAppointment?.position,member.currentAppointment?.designation,...(Array.isArray(member.roles)?member.roles:[]),...(Array.isArray(member.assignedRoles)?member.assignedRoles:[]),...(Array.isArray(member.selectedRoles)?member.selectedRoles:[]),employee.role,employee.title,employee.position,employee.jobTitle,employee.departmentalRole,employee.currentAppointment?.title,employee.currentAppointment?.position,employee.currentAppointment?.designation,...(Array.isArray(employee.roles)?employee.roles:[]),...(Array.isArray(employee.assignedRoles)?employee.assignedRoles:[]),...(Array.isArray(employee.selectedRoles)?employee.selectedRoles:[])].filter(Boolean);
       const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
       const financeRoleKeys=new Set(["executivedirector","directorfinanceadministration","directorfinanceandadministration","directoroffinanceadministration","directoroffinanceandadministration","dfa","financemanager","accountant","financeofficer","financepersonnel"]);
       const financeStaff=String(employee.department||member.department||"")==="Finance & Administration"&&["Finance Unit","Accounting Unit","Finance & Administration","Finance Department","Accounting"].includes(String(employee.unit||employee.unitName||member.unit||member.unitName||""));
