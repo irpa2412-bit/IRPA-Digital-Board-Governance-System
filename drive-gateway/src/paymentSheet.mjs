@@ -391,6 +391,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const record=await getRecord(id);
       if(record.ownerCollectionLinkStatus!=="SENT"||user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(record.ownerCollectionEmail||"").toLowerCase())throw fail("The owner collection link is unavailable to this verified account.",403,"PAYMENT_SHEET_OWNER_COLLECTION_FORBIDDEN");
       let sessionToken=String(token||"");
+      const startingSession=!sessionToken;
       if(sessionToken){
         const valid=await sha256Hex(sessionToken)===String(record.ownerCollectionSessionHash||"")&&String(record.ownerCollectionSessionUid||"")===String(user.uid||"")&&Date.parse(String(record.ownerCollectionSessionExpiresAt||""))>now().getTime();
         if(!valid)throw fail("The owner collection session has expired. Reopen the emailed link and verify your email again.",401,"PAYMENT_SHEET_OWNER_SESSION_EXPIRED");
@@ -400,7 +401,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         record.ownerCollectionSessionUid=String(user.uid);
         record.ownerCollectionSessionExpiresAt=new Date(now().getTime()+15*60*1000).toISOString();
       }
-      await appendAudit(record,{event:"PAYMENT_OWNER_COLLECTION_VIEWED",actorUid:String(user.uid),at:now().toISOString()});
+      if(startingSession)await appendAudit(record,{event:"PAYMENT_OWNER_COLLECTION_SESSION_STARTED",actorUid:String(user.uid),at:now().toISOString()});
       await saveRecord(record);
       return {ok:true,id,title:record.title,period:record.period,status:record.status,sessionToken,sessionExpiresAt:record.ownerCollectionSessionExpiresAt,rows:record.signers.map(row=>({signerId:row.signerId,signerName:row.signerName,status:row.status,signedAt:row.signedAt||null}))};
     },
