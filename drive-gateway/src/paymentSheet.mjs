@@ -424,6 +424,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const signedBytes=new Uint8Array(await pdf.save({useObjectStreams:false}));
       if(signedBytes.length>15*1024*1024)throw fail("Signed payment-sheet copy exceeds the 15 MB limit.",413,"PAYMENT_SHEET_SIGNED_COPY_TOO_LARGE");
       const signedHash=await sha256Hex(signedBytes),at=now().toISOString(),signaturePayload=new TextEncoder().encode(JSON.stringify({type:checked.type,value:checked.value}));
+      const previousCompiledStorageId=record.compiledSheetStorageId||null;
       let signedStorageId=null,signatureStorageId=null,compiled=null;
       try{
         signedStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/signed.pdf",signedBytes);
@@ -438,6 +439,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         record.compiledSheetStorageId=compiled.storageId;record.compiledSheetHash=compiled.hash;record.compiledSheetUpdatedAt=at;
         await appendAudit(record,{event:"PAYMENT_SIGNER_SIGNED",actorUid:String(user.uid),signerId:row.signerId,at,signedHash,compiledSheetHash:compiled.hash});
         await saveRecord(record);
+        if(previousCompiledStorageId&&previousCompiledStorageId!==compiled.storageId){try{await storage.delete?.(previousCompiledStorageId);}catch{/* A committed signing operation must not be rolled back by best-effort stale-snapshot cleanup. */}}
       }catch(error){
         for(const storageId of [signedStorageId,signatureStorageId,compiled?.storageId].filter(Boolean))await storage.delete?.(storageId).catch?.(()=>{});
         throw error;
