@@ -125,6 +125,7 @@ function validatePreparedPaymentInput(input) {
     if(!id||signerIds.has(id)||!/^\S+@\S+\.\S+$/.test(email)||emails.has(email))throw fail("Each payment signer requires a unique ID and email address.");
     signerIds.add(id);emails.add(email);
     if(!validRect(signer.rowRegion)||!validRect(signer.signatureField))throw fail("Every signer requires a marked row and signature field.",422,"PAYMENT_SHEET_MASKING_REQUIRED");
+    if(email===ownerEmail)throw fail("The owner collection email must be distinct from every signer email.",422,"PAYMENT_SHEET_OWNER_EMAIL_MUST_BE_DISTINCT");
   }
   return {title:clean(input.title),period:clean(input.period),ownerCollectionEmail:ownerEmail,sharedRegions:input.sharedRegions,signers:input.signers};
 }
@@ -291,7 +292,6 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(String(actor?.uid||"")!==String(record.requesterUid)||String(actor?.uid||"")!==String(record.documentOwnerUid))throw fail("Only the authenticated document owner may send this payment sheet.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
       if(record.status!=="PREPARED")throw fail("This payment sheet is not ready for first dispatch.",409,"PAYMENT_SHEET_DISPATCH_STATE");
       if(typeof sendLink!=="function")throw fail("Payment-sheet mail transport is unavailable.",503,"PAYMENT_SHEET_MAIL_UNAVAILABLE");
-      const ownerSecret=randomHex(32);
       record.ownerCollectionLinkId=id;
       record.ownerCollectionLinkIssuedAt=now().toISOString();
       const base=String(appUrl||"").replace(/\/$/,"");
@@ -305,17 +305,15 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       for(const row of record.signers){
         const tokenSecret=randomHex(32);
         const issued=await issueEmailSigningLink({envelopeId:id,signerId:row.signerId,email:row.email,now:now(),secret:tokenSecret});
-        row.tokenHash=issued.record.tokenHash;row.emailHash=issued.record.emailHash;
+        row.tokenHash=issued.record.tokenHash;row.emailHash=issued.record.emailHash;row.emailLinkStatus="issued";
         const token=id+"."+row.signerId+"."+issued.token;
         const link=base+"/?paymentSignerToken="+encodeURIComponent(token);
         try{await sendLink({email:row.email,link,kind:"signer"});row.invitationStatus="SENT";deliveries.push({signerId:row.signerId,status:"SENT"});}
         catch(error){row.invitationStatus="FAILED";deliveries.push({signerId:row.signerId,status:"FAILED",code:String(error?.code||"MAIL_DELIVERY_FAILED")});}
         await saveRecord(record);
       }
-      if(record.signers.every(row=>row.invitationStatus==="SENT")){
-        try{await sendLink({email:record.ownerCollectionEmail,link:ownerLink,kind:"owner"});record.ownerCollectionLinkSentAt=now().toISOString();record.ownerCollectionLinkStatus="SENT";}
-        catch(error){record.ownerCollectionLinkStatus="FAILED";record.audit.push({event:"PAYMENT_OWNER_COLLECTION_LINK_FAILED",at:now().toISOString(),code:String(error?.code||"MAIL_DELIVERY_FAILED")});}
-      }
+      try{await sendLink({email:record.ownerCollectionEmail,link:ownerLink,kind:"owner"});record.ownerCollectionLinkSentAt=now().toISOString();record.ownerCollectionLinkStatus="SENT";}
+      catch(error){record.ownerCollectionLinkStatus="FAILED";record.audit.push({event:"PAYMENT_OWNER_COLLECTION_LINK_FAILED",at:now().toISOString(),code:String(error?.code||"MAIL_DELIVERY_FAILED")});}
       record.status=record.signers.every(row=>row.invitationStatus==="SENT")&&record.ownerCollectionLinkStatus==="SENT"?"INVITATIONS_SENT":"INVITATION_FAILURE";
       record.audit.push({event:"PAYMENT_SHEET_INVITATIONS_DISPATCHED",actorUid:String(actor.uid),at:now().toISOString(),deliveries:deliveries.map(({signerId,status})=>({signerId,status})),ownerLinkStatus:record.ownerCollectionLinkStatus||"NOT_SENT"});
       await saveRecord(record);
@@ -386,7 +384,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     },
     async ownerCollection({id,token,user}) {
       const record=await getRecord(id);
-      if(user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(record.ownerCollectionEmail||"").toLowerCase()||String(user?.uid||"")!==String(record.documentOwnerUid||""))throw fail("The owner collection link is unavailable to this verified account.",403,"PAYMENT_SHEET_OWNER_COLLECTION_FORBIDDEN");
+      if(user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(record.ownerCollectionEmail||"").toLowerCase())throw fail("The owner collection link is unavailable to this verified account.",403,"PAYMENT_SHEET_OWNER_COLLECTION_FORBIDDEN");
       record.audit.push({event:"PAYMENT_OWNER_COLLECTION_VIEWED",actorUid:String(user.uid),at:now().toISOString()});
       await saveRecord(record);
       return {ok:true,id,title:record.title,period:record.period,status:record.status,rows:record.signers.map(row=>({signerId:row.signerId,signerName:row.signerName,status:row.status,signedAt:row.signedAt||null}))};
