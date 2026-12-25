@@ -152,6 +152,7 @@ import { createStaffFormWorkflowRouter, runStaffFormVerifiedCompletion } from ".
 import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
+import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -1149,6 +1150,7 @@ async function createFeatureModuleContext(moduleName, env) {
         verifyExecutiveDirector: async () => verifyExecutiveDirector(user)
       });
     },
+    ...(moduleName === "payment-sheet" ? { paymentSheetProcessor: env.PAYMENT_SHEET_PROCESSOR } : {}),
     paymentSheetEncryptionKey: String(env.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||""),
     resolvePaymentFinanceAuthority: async user => {
       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
@@ -5710,4 +5712,4 @@ function corsHeaders(request) {
   };
 }
 
-export { EsignRecordDurableObject, ExternalFormDeliveryDurableObject };
+export { EsignRecordDurableObject, ExternalFormDeliveryDurableObject, PaymentSheetProcessingDurableObject };
