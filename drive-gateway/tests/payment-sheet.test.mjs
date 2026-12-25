@@ -112,6 +112,8 @@ test("Gateway accepts only image-only masked PDFs without text, metadata, attach
  const red=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==","base64");
  const redPdf=await imageOnlyPdf(red);
  await assert.rejects(()=>validateImageOnlyPaymentCopy(redPdf,{expectedPages:1,allowedRegions:[]}),error=>error.code==="PAYMENT_SHEET_COPY_UNMASKED_PIXELS");
+ const explicitlyRevealed=await validateImageOnlyPaymentCopy(redPdf,{expectedPages:1,allowedRegions:[rect(0,0,100,100)]});
+ assert.equal(explicitlyRevealed.pageCount,1);
  const textPdf=await PDFDocument.create(),font=await textPdf.embedFont(StandardFonts.Helvetica),page=textPdf.addPage([100,100]);
  page.drawText("hidden source text",{x:5,y:50,font,size:10});
  const textBytes=await textPdf.save({useObjectStreams:false});
