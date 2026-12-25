@@ -6,7 +6,7 @@ const panel={maxWidth:900,margin:"24px auto",padding:18,border:"1px solid var(--
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
 export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}){
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[needsVerification,setNeedsVerification]=useState(false),[sendingVerification,setSendingVerification]=useState(false);
- const [signer,setSigner]=useState(null),[sessionToken,setSessionToken]=useState(""),[pdfUrl,setPdfUrl]=useState(""),[signature,setSignature]=useState(""),[consent,setConsent]=useState(false),[submitting,setSubmitting]=useState(false),[signed,setSigned]=useState(false),[collection,setCollection]=useState(null);
+ const [signer,setSigner]=useState(null),[sessionToken,setSessionToken]=useState(""),[pdfUrl,setPdfUrl]=useState(""),[signature,setSignature]=useState(""),[consent,setConsent]=useState(false),[submitting,setSubmitting]=useState(false),[signed,setSigned]=useState(false),[collection,setCollection]=useState(null),[ownerSessionToken,setOwnerSessionToken]=useState("");
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
  const refresh=useCallback(async()=>{
   setLoading(true);setError("");setNeedsVerification(false);setCollection(null);setSigner(null);setSessionToken("");setSigned(false);
@@ -17,10 +17,11 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
    if(current.emailVerified!==true){setNeedsVerification(true);return;}
    const idToken=await current.getIdToken(true),headers={Authorization:"Bearer "+idToken,Accept:"application/json"};
    if(ownerSheetId){
-    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/collection",{headers,credentials:"omit",cache:"no-store"});
+    const collectionUrl=gateway+"/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/collection"+(ownerSessionToken?"?session="+encodeURIComponent(ownerSessionToken):"");
+    const response=await fetch(collectionUrl,{headers,credentials:"omit",cache:"no-store"});
     const data=await response.json().catch(()=>({}));
     if(!response.ok||data.ok!==true)throw new Error(data.error||"The owner collection is unavailable to this verified account.");
-    setCollection(data);return;
+    if(data.sessionToken)setOwnerSessionToken(data.sessionToken);setCollection(data);return;
    }
    const parts=String(signerToken||"").split(".");
    if(parts.length!==3)throw new Error("The signer invitation link is invalid.");
