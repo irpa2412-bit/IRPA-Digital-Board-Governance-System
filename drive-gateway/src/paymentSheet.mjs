@@ -21,7 +21,7 @@ function decodeKey(value) {
 }
 
 
-export async function validateImageOnlyPaymentCopy(bytes,{expectedPages=null}={}) {
+export async function validateImageOnlyPaymentCopy(bytes,{expectedPages=null,allowedRegions=[]}={}) {
   const input=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes||[]);
   if(input.length<100||input.length>15*1024*1024||new TextDecoder().decode(input.subarray(0,5))!=="%PDF-")throw fail("Signer copy is not a valid PDF.",422,"PAYMENT_SHEET_COPY_NOT_PDF");
   let pdf;
@@ -297,7 +297,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       for(const signer of config.signers){
         const supplied=bySigner.get(String(signer.signerId));
         if(!supplied?.bytes)throw fail("A masked copy is missing for signer "+signer.signerId+".",422,"PAYMENT_SHEET_SIGNER_COPY_MISSING");
-        const checked=await validateImageOnlyPaymentCopy(supplied.bytes,{expectedPages:pageCount});
+        const allowedRegions=[...config.sharedRegions,signer.rowRegion,signer.signatureField];\n        const checked=await validateImageOnlyPaymentCopy(supplied.bytes,{expectedPages:pageCount,allowedRegions});
         if(clean(supplied.copyHash).toLowerCase()!==checked.copyHash)throw fail("The browser copy hash does not match the Gateway-calculated hash.",409,"PAYMENT_SHEET_COPY_HASH_MISMATCH");
         if(checked.copyHash===originalHash)throw fail("Signer copy is identical to the original source.",422,"PAYMENT_SHEET_COPY_EQUALS_ORIGINAL");
         validated.push({signer,bytes:new Uint8Array(supplied.bytes),copyHash:checked.copyHash,pageCount:checked.pageCount});

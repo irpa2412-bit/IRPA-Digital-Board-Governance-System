@@ -81,9 +81,9 @@ test("masking failure blocks dispatch; no source-PDF fallback",async()=>{
  await assert.rejects(()=>createIrreversibleSignerCopy({sourceBytes:source,originalHash:"a".repeat(64),signer:config().signers[0],sharedRegions:config().sharedRegions,renderMaskedPdf:async()=>({bytes:source,irreversible:false,sourceContentRemoved:false,maskedAllUnmarked:false})}),e=>e.code==="PAYMENT_SHEET_MASKING_NOT_VERIFIED");
 });
 
-const onePixelPng=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC","base64");
-async function imageOnlyPdf(){
- const pdf=await PDFDocument.create();const image=await pdf.embedPng(onePixelPng);const page=pdf.addPage([100,100]);
+const onePixelPng=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==","base64");
+async function imageOnlyPdf(png=onePixelPng){
+ const pdf=await PDFDocument.create();const image=await pdf.embedPng(png);const page=pdf.addPage([100,100]);
  page.drawImage(image,{x:0,y:0,width:100,height:100});pdf.context.trailerInfo.Info=undefined;
  return new Uint8Array(await pdf.save({useObjectStreams:false}));
 }
@@ -106,8 +106,8 @@ function preparedManifest(requesterUid="owner-1"){
 }
 test("Gateway accepts only image-only masked PDFs without text, metadata, attachments or font resources",async()=>{
  const safe=await imageOnlyPdf();
- const checked=await validateImageOnlyPaymentCopy(safe,{expectedPages:1});
- assert.equal(checked.pageCount,1);assert.match(checked.copyHash,/^[a-f0-9]{64}$/);
+ const checked=await validateImageOnlyPaymentCopy(safe,{expectedPages:1,allowedRegions:[]});
+ assert.equal(checked.pageCount,1);assert.match(checked.copyHash,/^[a-f0-9]{64}$/);\n const red=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==","base64");\n await assert.rejects(()=>validateImageOnlyPaymentCopy(await imageOnlyPdf(red),{expectedPages:1,allowedRegions:[]}),error=>error.code==="PAYMENT_SHEET_COPY_UNMASKED_PIXELS");
  const textPdf=await PDFDocument.create(),font=await textPdf.embedFont(StandardFonts.Helvetica),page=textPdf.addPage([100,100]);
  page.drawText("hidden source text",{x:5,y:50,font,size:10});
  const textBytes=await textPdf.save({useObjectStreams:false});
