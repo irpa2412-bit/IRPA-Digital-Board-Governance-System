@@ -1171,7 +1171,9 @@ async function createFeatureModuleContext(moduleName, env) {
       const roles=[member.role,member.title,member.position,member.jobTitle,member.departmentalRole,member.currentAppointment?.title,member.currentAppointment?.position,member.currentAppointment?.designation,...(Array.isArray(member.roles)?member.roles:[]),...(Array.isArray(member.assignedRoles)?member.assignedRoles:[]),...(Array.isArray(member.selectedRoles)?member.selectedRoles:[]),employee.role,employee.title,employee.position,employee.jobTitle,employee.departmentalRole,employee.currentAppointment?.title,employee.currentAppointment?.position,employee.currentAppointment?.designation,...(Array.isArray(employee.roles)?employee.roles:[]),...(Array.isArray(employee.assignedRoles)?employee.assignedRoles:[]),...(Array.isArray(employee.selectedRoles)?employee.selectedRoles:[])].filter(Boolean);
       const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
       const financeRoleKeys=new Set(["executivedirector","directorfinanceadministration","directorfinanceandadministration","directoroffinanceadministration","directoroffinanceandadministration","dfa","financemanager","accountant","financeofficer","financepersonnel"]);
-      const financeStaff=String(employee.department||member.department||"")==="Finance & Administration"&&["Finance Unit","Accounting Unit","Finance & Administration","Finance Department","Accounting"].includes(String(employee.unit||employee.unitName||member.unit||member.unitName||""));
+      const financeDepartments=new Set(["financeadministration","financeandadministration","financedepartment","accountingandfinance"]);
+      const financeUnits=new Set(["financeunit","accountingunit","financeadministration","financeandadministration","financedepartment","accounting"]);
+      const financeStaff=financeDepartments.has(normalise(employee.department||member.department))&&financeUnits.has(normalise(employee.unit||employee.unitName||member.unit||member.unitName));
       return roles.some(role=>financeRoleKeys.has(normalise(role)))||financeStaff;
     },
     verifyFreshEmail: async user => {
