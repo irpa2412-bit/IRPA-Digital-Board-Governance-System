@@ -50,6 +50,10 @@ test("controlled upload and document registration use the selected verified appo
   assert.equal(attribution.ownerUid, fixture.actorUid);
   assert.notEqual(attribution.ownerProfileId, fixture.administratorUid);
 
+  assert.match(uploadRoute, /officeDocumentUploadEnabled\(env\)/);
+  assert.match(registerRoute, /officeDocumentUploadEnabled\(env\)/);
+  assert.match(gateway, /IRPA-OFFICE-/);
+  assert.match(gateway, /profileDriveFolders/);
   assert.match(uploadRoute, /resolveSignatureOfficeContext\(request,\s*env,\s*claims\)/);
   assert.doesNotMatch(uploadRoute, /\badminToken\b/);
   assert.doesNotMatch(uploadRoute, /getFirestoreAdminAccessToken/);
