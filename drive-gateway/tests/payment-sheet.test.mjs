@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  encryptPaymentParticulars,decryptPaymentParticulars,validatePaymentSheetConfiguration,
+  assertPayerControlledTermsUnchanged,assertPaymentCanBeMarkedPaid,updatePaymentParticulars,
+  verifyMobileNumber,markPaymentRowPaid,createIrreversibleSignerCopy,assertSignerCannotAccessOriginal
+} from "../src/paymentSheet.mjs";
+
+const secret=Buffer.alloc(32,7).toString("base64url");
+const rect=(x,y,width,height)=>({page:1,x,y,width,height});
+const config=()=>validatePaymentSheetConfiguration({
+  documentType:"PAYMENT_SHEET",title:"Synthetic field payments",period:"Dec 2026",
+  sharedRegions:[rect(0,0,100,10),rect(0,10,100,8)],
+  signers:[{signerId:"synthetic-1",rowRegion:rect(0,30,100,20),signatureField:rect(70,35,20,10),amount:125000,currency:"TZS",paymentMethod:"mobile_money",signerFillsOwnParticulars:true}]
+});
+
+test("particulars are AES-256-GCM encrypted and bound to envelope and signer",async()=>{
+ const payload={mobileNumber:"+255700000001",registeredName:"Synthetic One"};
+ const encrypted=await encryptPaymentParticulars(payload,{secret,envelopeId:"env-1",signerId:"s-1"});
+ assert.equal(encrypted.algorithm,"AES-256-GCM");
+ assert.deepEqual(await decryptPaymentParticulars(encrypted,{secret,envelopeId:"env-1",signerId:"s-1"}),payload);
+ await assert.rejects(()=>decryptPaymentParticulars(encrypted,{secret,envelopeId:"env-2",signerId:"s-1"}));
+});
+
+test("missing encryption key fails closed",async()=>{
+ await assert.rejects(()=>encryptPaymentParticulars({account:"x"},{secret:"",envelopeId:"e",signerId:"s"}),e=>e.code==="PAYMENT_SHEET_ENCRYPTION_UNAVAILABLE");
+});
+
+test("payment configuration requires shared masks and per-signer row and signature masks",()=>{
+ assert.equal(config().signingMode,"PARALLEL");
+ assert.equal(config().signers[0].amount,125000);
+ assert.throws(()=>validatePaymentSheetConfiguration({documentType:"PAYMENT_SHEET",signers:[]}),e=>e.code==="PAYMENT_SHEET_MASKING_REQUIRED"||e.status===400);
+});
+
+test("payer-controlled amount, currency and method cannot be changed by signer",()=>{
+ const row=config().signers[0];
+ assert.throws(()=>assertPayerControlledTermsUnchanged(row,{amount:1}),e=>e.code==="PAYMENT_TERMS_LOCKED");
+ assert.throws(()=>assertPayerControlledTermsUnchanged(row,{paymentMethod:"bank_account"}),e=>e.code==="PAYMENT_TERMS_LOCKED");
+ assert.equal(assertPayerControlledTermsUnchanged(row,{particulars:{mobileNumber:"x"}}),true);
+});
+
+test("mobile rows require manual number and registered-name verification before payment",()=>{
+ const row={...config().signers[0],status:"SIGNED",confirmed:true};
+ assert.throws(()=>assertPaymentCanBeMarkedPaid(row),e=>e.code==="MOBILE_NUMBER_NOT_VERIFIED");
+ const verified=verifyMobileNumber(row,{actorUid:"payer-1",numberMatched:true,registeredNameMatched:true,now:new Date("2026-12-25T08:00:00Z")});
+ assert.equal(verified.mobileNumberVerified,true);
+ assert.equal(verified.mobileVerifiedByUid,"payer-1");
+ assert.equal(verified.mobileVerifiedAt,"2026-12-25T08:00:00.000Z");
+});
+
+test("changed particulars clear verification and require re-signing after signature",()=>{
+ const row={...config().signers[0],particulars:{mobileNumber:"+255700000001"},mobileNumberVerified:true,status:"SIGNED",confirmed:true};
+ const next=updatePaymentParticulars(row,{particulars:{mobileNumber:"+255700000002"},actorUid:"payer-1",afterSignature:true});
+ assert.equal(next.mobileNumberVerified,false);
+ assert.equal(next.status,"RESIGN_REQUIRED");
+ assert.equal(next.audit.at(-1).requiresResigning,true);
+});
+
+test("paid rows are idempotent and only signed confirmed unflagged rows can be paid",()=>{
+ const base={...config().signers[0],status:"SIGNED",confirmed:true,paymentMethod:"bank_account"};
+ const paid=markPaymentRowPaid(base,{actorUid:"finance-1",idempotencyKey:"payment-1"});
+ assert.equal(paid.status,"PAID");
+ assert.throws(()=>markPaymentRowPaid(paid,{actorUid:"finance-1",idempotencyKey:"payment-2"}),e=>e.code==="PAYMENT_ROW_NOT_PAYABLE"||e.code==="PAYMENT_DUPLICATE_BLOCKED");
+ assert.throws(()=>assertPaymentCanBeMarkedPaid({...base,flagged:true}),e=>e.code==="PAYMENT_ROW_NOT_PAYABLE");
+ assert.throws(()=>assertPaymentCanBeMarkedPaid({...base,status:"PENDING"}),e=>e.code==="PAYMENT_ROW_NOT_PAYABLE");
+});
+
+test("signer cannot access the original source under any asset alias",()=>{
+ const record={signers:[{signerId:"synthetic-1",copyStorageId:"copy-1"}]};
+ for(const requestedAsset of ["original","source","requester-full"]) assert.throws(()=>assertSignerCannotAccessOriginal({requestedAsset,signerId:"synthetic-1",record}),e=>e.code==="PAYMENT_SHEET_ORIGINAL_FORBIDDEN");
+ assert.equal(assertSignerCannotAccessOriginal({requestedAsset:"signer-copy",signerId:"synthetic-1",record}).copyStorageId,"copy-1");
+});
+
+test("masking failure blocks dispatch; no source-PDF fallback",async()=>{
+ const source=Buffer.from("%PDF-synthetic");
+ await assert.rejects(()=>createIrreversibleSignerCopy({sourceBytes:source,originalHash:"a".repeat(64),signer:config().signers[0],sharedRegions:config().sharedRegions}),e=>e.code==="PAYMENT_SHEET_MASKING_ENGINE_UNAVAILABLE");
+ await assert.rejects(()=>createIrreversibleSignerCopy({sourceBytes:source,originalHash:"a".repeat(64),signer:config().signers[0],sharedRegions:config().sharedRegions,renderMaskedPdf:async()=>({bytes:source,irreversible:false,sourceContentRemoved:false,maskedAllUnmarked:false})}),e=>e.code==="PAYMENT_SHEET_MASKING_NOT_VERIFIED");
+});
