@@ -166,6 +166,11 @@ export class PaymentSheetProcessingDurableObject {
     if (!sourceLength || sourceLength > MAX_SOURCE_BYTES) {
       throw failure("The original source PDF exceeds the 10 MB limit.", 413, "PAYMENT_SHEET_SOURCE_TOO_LARGE");
     }
+    const existing = this.state.storage.sql.exec(
+      "SELECT COUNT(*) AS count FROM payment_artifact_chunks WHERE upload_id = ?", uploadId
+    ).toArray();
+    if (Number(existing[0]?.count || 0) > 0) throw failure("Payment preparation upload ID already exists.", 409, "PAYMENT_SHEET_PROCESSOR_UPLOAD_EXISTS");
+
     const sourceInfo = await this.writeStreamArtifact(uploadId, "source", source.stream(), sourceLength);
     const sourceBytes = this.readArtifact(uploadId, "source", sourceInfo);
     let sourcePdf;
@@ -189,7 +194,7 @@ export class PaymentSheetProcessingDurableObject {
       const byteLength = Number(value.size || 0);
       if (!byteLength || byteLength > MAX_PNG_BYTES) throw failure("Each signer PNG page must be no larger than 8 MB.", 413, "PAYMENT_SHEET_PNG_TOO_LARGE");
       pngBytes += byteLength;
-      if (pngBytes > MAX_PNG_TOTAL_BYTES || sourceBytes.byteLength + pngBytes > MAX_UPLOAD_BYTES) {
+      if (pngBytes > MAX_PNG_TOTAL_BYTES || sourceLength + pngBytes > MAX_UPLOAD_BYTES) {
         throw failure("Payment-sheet PNG uploads exceed the aggregate upload limit.", 413, "PAYMENT_SHEET_UPLOAD_TOO_LARGE");
       }
       preparedPages.push({ signerId: match[1], pageNumber: Number(match[2]), file: value, byteLength });
@@ -213,11 +218,6 @@ export class PaymentSheetProcessingDurableObject {
       byPage.set(key, item);
     }
     if (byPage.size !== expectedKeys.size) throw failure("Every signer must supply one PNG image for every source page.", 422, "PAYMENT_SHEET_SIGNER_PAGE_MISSING");
-
-    const existing = this.state.storage.sql.exec(
-      "SELECT COUNT(*) AS count FROM payment_artifact_chunks WHERE upload_id = ?", uploadId
-    ).toArray();
-    if (Number(existing[0]?.count || 0) > 0) throw failure("Payment preparation upload ID already exists.", 409, "PAYMENT_SHEET_PROCESSOR_UPLOAD_EXISTS");
 
     let totalPixels = 0;
     const originalHash = await sha256Hex(sourceBytes);
