@@ -147,8 +147,6 @@ async function readWorkerdSnapshot() {
       processes.set(Number(pid),{ppid:Number(fields[1]),cpuTicks:Number(fields[11])+Number(fields[12]),comm:comm.trim(),cmdline,rssBytes:Number(rss?.[1]||0)*1024});
     } catch {}
   }));
-  const descendants=new Set([process.pid]);let changed=true;
-  while(changed){changed=false;for(const [pid,item] of processes)if(!descendants.has(pid)&&descendants.has(item.ppid)){descendants.add(pid);changed=true;}}
   const workerRoots=[...processes.keys()].filter(pid=>{
     const item=processes.get(pid);
     const executable=String(item?.cmdline||"").split("\0")[0].split("/").pop();
