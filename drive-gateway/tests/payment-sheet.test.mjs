@@ -194,6 +194,10 @@ test("real Gateway prepare route accepts multi-page PNG uploads and stores Gatew
  assert.equal(response.status,201);const result=await response.json();
  assert.equal(result.ok,true);assert.equal(result.status,"PREPARED");assert.equal(result.signers.length,2);
  assert.equal(storage.objs.size,3);
+ const preview=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/"+result.id+"/requester-preview/preview-one.pdf",{headers:{"x-test-user":"owner-1"}}),{ESIGN_MODULE_ENABLED:"true"},undefined,async()=>ctx);
+ assert.equal(preview.status,200);assert.equal(preview.headers.get("content-type"),"application/pdf");
+ assert.equal(preview.headers.get("x-document-sha256"),result.signers[0].copyHash);
+ assert.equal((await PDFDocument.load(new Uint8Array(await preview.arrayBuffer()))).getPageCount(),3);
 });
 test("real Gateway prepare route rejects every signer PDF upload",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),form=new FormData();
