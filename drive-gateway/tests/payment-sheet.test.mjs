@@ -146,3 +146,23 @@ test("real Gateway prepare route accepts synthetic multipart data and stores it 
  const result=await response.json();assert.equal(result.ok,true);assert.equal(result.status,"PREPARED");
  assert.equal(storage.objs.size,3);
 });
+
+test("real Gateway signer-copy route serves only the invited signer's own hash-bound PDF",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest();
+ const ctx={
+  authenticate:async request=>{const uid=request.headers.get("x-test-user")||"";return uid==="owner-1"?{uid,email:"owner@example.org",emailVerified:true}:uid==="one-uid"?{uid,email:"one@example.org",emailVerified:true}:{uid,email:"two@example.org",emailVerified:true};},
+  firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
+  storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
+ };
+ const source=await sourcePdf(),copy=await imageOnlyPdf(),hash=await sha256Hex(copy),form=new FormData();
+ form.append("manifest",JSON.stringify(input));form.append("source",new Blob([source],{type:"application/pdf"}),"source.pdf");
+ for(const signer of input.signers){form.append("copy:"+signer.signerId,new Blob([copy],{type:"application/pdf"}),signer.signerId+".pdf");form.append("hash:"+signer.signerId,hash);}
+ const prepared=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",headers:{"x-test-user":"owner-1"},body:form}),ctx);
+ assert.equal(prepared.status,201);const result=await prepared.json();
+ const record=await meta.get("paymentSheets",result.id);record.signers.forEach(signer=>signer.invitationStatus="SENT");await meta.update("paymentSheets",result.id,record);
+ const own=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+result.id+"/signer-copy/preview-one.pdf",{headers:{"x-test-user":"one-uid"}}),ctx);
+ assert.equal(own.status,200);assert.equal(own.headers.get("content-type"),"application/pdf");assert.equal(own.headers.get("x-document-sha256"),hash);
+ const other=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+result.id+"/signer-copy/preview-one.pdf",{headers:{"x-test-user":"two-uid"}}),ctx);
+ assert.equal(other.status,403);
+});
