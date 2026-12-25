@@ -53,6 +53,10 @@ export class PaymentSheetProcessingDurableObject {
         this.state.storage.sql.exec(
           "CREATE INDEX IF NOT EXISTS payment_artifact_upload_idx ON payment_artifact_chunks(upload_id)"
         );
+        this.state.storage.sql.exec(
+          "CREATE TABLE IF NOT EXISTS payment_sheet_lock (" +
+          "lock_id TEXT PRIMARY KEY, lock_token TEXT NOT NULL, expires_at INTEGER NOT NULL)"
+        );
       });
     }
     await this.schemaReady;
@@ -138,6 +142,23 @@ export class PaymentSheetProcessingDurableObject {
     }
     if (offset !== result.byteLength) throw failure("A temporary payment artifact has an invalid length.", 409, "PAYMENT_SHEET_PROCESSOR_ARTIFACT_INVALID");
     return result;
+  }
+
+  async acquirePaymentSheetLock() {
+    const token=crypto.randomUUID(),deadline=Date.now()+20000,leaseMs=120000;
+    while(Date.now()<deadline){
+      const now=Date.now();
+      this.state.storage.sql.exec(
+        "INSERT INTO payment_sheet_lock(lock_id,lock_token,expires_at) VALUES('record',?,?) " +
+        "ON CONFLICT(lock_id) DO UPDATE SET lock_token=excluded.lock_token,expires_at=excluded.expires_at " +
+        "WHERE payment_sheet_lock.expires_at <= ?",
+        token,now+leaseMs,now
+      );
+      const rows=this.state.storage.sql.exec("SELECT lock_token FROM payment_sheet_lock WHERE lock_id='record'").toArray();
+      if(String(rows[0]?.lock_token||"")===token)return token;
+      await new Promise(resolve=>setTimeout(resolve,40));
+    }
+    throw failure("Another payment-sheet operation is still being committed. Refresh and retry.",409,"PAYMENT_SHEET_CONCURRENT_UPDATE");
   }
 
   async prepare(request) {
@@ -280,6 +301,15 @@ export class PaymentSheetProcessingDurableObject {
     await this.ensureSchema();
     const url = new URL(request.url);
     try {
+      if (request.method === "POST" && url.pathname === "/lock") {
+        return json({ok:true,token:await this.acquirePaymentSheetLock()});
+      }
+      if (request.method === "POST" && url.pathname === "/unlock") {
+        let body={};try{body=await request.json();}catch{}
+        const token=String(body.token||"");
+        if(token)this.state.storage.sql.exec("DELETE FROM payment_sheet_lock WHERE lock_id='record' AND lock_token=?",token);
+        return json({ok:true,released:Boolean(token)});
+      }
       if (request.method === "POST" && url.pathname === "/prepare") {
         return json(await this.prepare(request), 201);
       }

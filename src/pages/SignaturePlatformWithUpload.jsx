@@ -4,6 +4,7 @@ import ControlledDocumentUpload from"../components/ControlledDocumentUpload";
 import SignatureRecoveryOwnerEnvelopes from"./SignatureRecoveryOwnerEnvelopes";
 import ConfidentialPaymentSheetPalette from "./ConfidentialPaymentSheetPalette";
 import PaymentSheetSigningPage from "./PaymentSheetSigningPage";
+import PaymentSheetOversightPage from "./PaymentSheetOversightPage";
 import { resolvePaymentSheetRoute } from "../utils/signature/paymentSheetRoute.mjs";
 function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeId=null}){
  const[doc,setDoc]=useState(null),[paymentMode,setPaymentMode]=useState(false),[paymentSigners,setPaymentSigners]=useState([]),[signerName,setSignerName]=useState(""),[signerEmail,setSignerEmail]=useState(""),[ownerCollectionEmail,setOwnerCollectionEmail]=useState("");
@@ -23,7 +24,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
    </div>
    {paymentSigners.length>0&&<div style={{display:"grid",gap:6,marginTop:10}}>{paymentSigners.map(s=><div key={s.uid} style={{display:"flex",justifyContent:"space-between",gap:8}}><span>{s.name} · {s.email}</span><button type="button" className="text-button" onClick={()=>{setPaymentSigners(prev=>prev.filter(x=>x.uid!==s.uid));}}>Remove</button></div>)}</div>}
    <ConfidentialPaymentSheetPalette sourceUrl={sourceUrl} documentId={doc.id} recipients={paymentSigners} ownerCollectionEmail={ownerCollectionEmail} />
-   <p className="muted">Stage 1 ends after every copy is previewed, independently validated, stored and hash-bound. Invitations and signer access are Stage 2; this workspace does not send them.</p>
+   <p className="muted">After every signer copy is reviewed and Gateway-validated, accept payer terms and dispatch the parallel signer invitations and owner collection link. Payment status, requester compilation and authorised oversight remain within this payment-only workflow.</p>
   </>}
  </section>}
  </>}
@@ -35,8 +36,9 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
 
 export default function SignaturePlatformWithUpload(props={}) {
  const route=resolvePaymentSheetRoute(window.location.search);
- if(route?.mode==="invalid")return <main role="alert" className="panel">Open either a signer invitation or an owner collection link, not both.</main>;
+ if(route?.mode==="invalid")return <main role="alert" className="panel">Open only one payment signer, owner collection or oversight link at a time.</main>;
  if(route?.mode==="signer")return <PaymentSheetSigningPage signerToken={route.signerToken}/>;
  if(route?.mode==="owner")return <PaymentSheetSigningPage ownerSheetId={route.ownerSheetId}/>;
+ if(route?.mode==="oversight")return <PaymentSheetOversightPage sheetId={route.sheetId}/>;
  return <SignaturePlatformWithUploadWorkspace {...props}/>;
 }

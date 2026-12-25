@@ -7,7 +7,7 @@ const panel={width:"calc(100% - 24px)",maxWidth:900,boxSizing:"border-box",margi
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
 export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}){
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[needsVerification,setNeedsVerification]=useState(false),[sendingVerification,setSendingVerification]=useState(false);
- const [signer,setSigner]=useState(null),[sessionToken,setSessionToken]=useState(""),[pdfUrl,setPdfUrl]=useState(""),[signature,setSignature]=useState(""),[showSignaturePad,setShowSignaturePad]=useState(false),[consent,setConsent]=useState(false),[submitting,setSubmitting]=useState(false),[signed,setSigned]=useState(false),[collection,setCollection]=useState(null),[ownerSessionToken,setOwnerSessionToken]=useState(""),[particulars,setParticulars]=useState({}),[particularsReady,setParticularsReady]=useState(false),[confirmParticulars,setConfirmParticulars]=useState(false);
+ const [signer,setSigner]=useState(null),[sessionToken,setSessionToken]=useState(""),[pdfUrl,setPdfUrl]=useState(""),[signature,setSignature]=useState(""),[showSignaturePad,setShowSignaturePad]=useState(false),[consent,setConsent]=useState(false),[submitting,setSubmitting]=useState(false),[signed,setSigned]=useState(false),[collection,setCollection]=useState(null),[ownerSessionToken,setOwnerSessionToken]=useState(""),[ownerSourceUrl,setOwnerSourceUrl]=useState(""),[ownerCompiledUrl,setOwnerCompiledUrl]=useState(""),[particulars,setParticulars]=useState({}),[particularsReady,setParticularsReady]=useState(false),[confirmParticulars,setConfirmParticulars]=useState(false);
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
  const refresh=useCallback(async({silent=false}={})=>{
   if(!silent)setLoading(true);setError("");setNeedsVerification(false);if(!silent){setCollection(null);setSigner(null);setSessionToken("");setSigned(false);}
@@ -28,7 +28,25 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
      data=await response.json().catch(()=>({}));
     }
     if(!response.ok||data.ok!==true)throw new Error(data.error||"The owner collection is unavailable to this verified account.");
-    if(data.sessionToken)setOwnerSessionToken(data.sessionToken);setCollection(data);return;
+    const activeOwnerSession=String(data.sessionToken||ownerSessionToken||"");
+    if(data.sessionToken)setOwnerSessionToken(data.sessionToken);
+    const fullHeaders={...headers,"X-Payment-Session":activeOwnerSession};
+    const [sourceResponse,compiledResponse]=await Promise.all([
+     fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/source.pdf",{headers:fullHeaders,credentials:"omit",cache:"no-store"}),
+     fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/compiled.pdf",{headers:fullHeaders,credentials:"omit",cache:"no-store"})
+    ]);
+    const readPdf=async response=>{
+     if(!response.ok)throw new Error("The authorised full payment-sheet PDF is unavailable.");
+     const bytes=new Uint8Array(await response.arrayBuffer());
+     if(bytes.length<5||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("Gateway did not return a valid full payment-sheet PDF.");
+     const digest=await crypto.subtle.digest("SHA-256",bytes),hash=[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");
+     if(response.headers.get("x-document-sha256")!==hash)throw new Error("The payment-sheet PDF hash check failed.");
+     return URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+    };
+    const nextSource=await readPdf(sourceResponse),nextCompiled=await readPdf(compiledResponse);
+    setOwnerSourceUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return nextSource;});
+    setOwnerCompiledUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return nextCompiled;});
+    setCollection(data);return;
    }
    const parts=String(signerToken||"").split(".");
    if(parts.length!==3)throw new Error("The signer invitation link is invalid.");
@@ -50,7 +68,7 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
  useEffect(()=>{refresh();},[refresh]);
  useEffect(()=>{if(!signerToken||!signer||particularsReady)return;const timer=setInterval(()=>refresh({silent:true}),10000);return()=>clearInterval(timer);},[signerToken,signer?.signerId,particularsReady,refresh]);
  useEffect(()=>{if(!ownerSheetId)return;const timer=setInterval(()=>refresh({silent:true}),10000);return()=>clearInterval(timer);},[ownerSheetId,refresh]);
- useEffect(()=>()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl)},[pdfUrl]);
+ useEffect(()=>()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl);if(ownerSourceUrl)URL.revokeObjectURL(ownerSourceUrl);if(ownerCompiledUrl)URL.revokeObjectURL(ownerCompiledUrl)},[pdfUrl,ownerSourceUrl,ownerCompiledUrl]);
  const sendVerification=async()=>{
   setSendingVerification(true);setError("");
   try{const current=auth.currentUser;if(!current)throw new Error("Sign in before verifying your email.");await current.sendEmailVerification();setError("A Firebase verification email was sent. Open it, then return here and refresh.");}
@@ -87,7 +105,7 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
   {loading&&<p role="status">Verifying email and loading the secure payment-sheet workflow…</p>}
   {needsVerification&&<section><p>Verify the email address on your signed-in account before viewing this payment sheet.</p><button style={button} type="button" disabled={sendingVerification} onClick={sendVerification}>{sendingVerification?"Sending verification…":"Send email verification"}</button><button style={{...button,marginLeft:8}} type="button" onClick={refresh}>I have verified — refresh</button></section>}
   {error&&<p role="alert" style={{color:"var(--danger,#b91c1c)"}}>{error}</p>}
-  {collection&&<section><h3>{collection.title||"Payment sheet"} · {collection.period||""}</h3><p>Status: <strong>{collection.status}</strong></p><div style={{overflowX:"auto"}}><table style={{width:"100%",minWidth:520,borderCollapse:"collapse"}}><thead><tr><th style={{textAlign:"left",padding:8}}>Signer</th><th style={{textAlign:"left",padding:8}}>Signature</th><th style={{textAlign:"left",padding:8}}>Payment</th><th style={{textAlign:"left",padding:8}}>Signed at</th></tr></thead><tbody>{collection.rows.map(row=><tr key={row.signerId}><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signerName}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="SIGNED"||row.status==="PAID"?"Signed":"Pending"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="PAID"?"Paid":"Pending"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signedAt||"—"}</td></tr>)}</tbody></table></div><button style={{...button,marginTop:12}} type="button" onClick={refresh}>Refresh signing progress</button></section>}
+  {collection&&<section><h3>{collection.title||"Payment sheet"} · {collection.period||""}</h3><p>Status: <strong>{collection.status}</strong></p><h4>Full source payment sheet</h4>{ownerSourceUrl&&<iframe title="Full source payment sheet" src={ownerSourceUrl} style={{width:"100%",height:"min(55vh,620px)",border:"1px solid var(--border)",background:"#fff"}}/>}<h4>Compiled requester-layout sheet</h4>{ownerCompiledUrl&&<iframe title="Compiled requester-layout payment sheet" src={ownerCompiledUrl} style={{width:"100%",height:"min(55vh,620px)",border:"1px solid var(--border)",background:"#fff"}}/>}<div style={{overflowX:"auto"}}><table style={{width:"100%",minWidth:520,borderCollapse:"collapse"}}><thead><tr><th style={{textAlign:"left",padding:8}}>Signer</th><th style={{textAlign:"left",padding:8}}>Signature</th><th style={{textAlign:"left",padding:8}}>Payment</th><th style={{textAlign:"left",padding:8}}>Signed at</th></tr></thead><tbody>{collection.rows.map(row=><tr key={row.signerId}><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signerName}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="SIGNED"||row.status==="PAID"?"Signed":"Pending"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="PAID"?"Paid":"Pending"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signedAt||"—"}</td></tr>)}</tbody></table></div><button style={{...button,marginTop:12}} type="button" onClick={refresh}>Refresh signing progress</button></section>}
   {showSignaturePad&&signer&&<SignatureFieldConfirmationPad field={{...(signer.signatureField||{}),type:"Signature",fieldId:"payment-sheet-signature"}} onConfirm={dataUrl=>{setSignature(dataUrl);setShowSignaturePad(false);}} onCancel={()=>setShowSignaturePad(false)} allowTyped={true}/>}
   {signer&&<section><h3>Your assigned copy</h3><p>Signer: <strong>{signer.name}</strong> · Status: <strong>{signer.status==="SIGNED"?"Signed":"Pending"}</strong></p><iframe title="Your masked payment-sheet copy" src={pdfUrl} style={{width:"100%",height:"min(70vh,760px)",border:"1px solid var(--border)",background:"#fff"}}/>{!signed&&signer.status!=="SIGNED"&&<div style={{display:"grid",gap:10,marginTop:14}}>
    {signer.particularsMode==="signer"&&!particularsReady&&<section style={{display:"grid",gap:8,border:"1px solid var(--border)",borderRadius:8,padding:12}}>

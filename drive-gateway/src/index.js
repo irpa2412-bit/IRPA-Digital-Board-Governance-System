@@ -1152,6 +1152,18 @@ async function createFeatureModuleContext(moduleName, env) {
     },
     ...(moduleName === "payment-sheet" ? { paymentSheetProcessor: env.PAYMENT_SHEET_PROCESSOR } : {}),
     paymentSheetEncryptionKey: String(env.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||""),
+    resolvePaymentOversightAuthority: async user => {
+      for(const role of ["Director Internal Oversight","Executive Director"]){
+        try{
+          const authority=await verifyGatewaySigningAuthority(env,user,role);
+          if(authority?.verified===true)return role;
+        }catch(error){
+          if([401,403].includes(Number(error?.status)))continue;
+          throw error;
+        }
+      }
+      return null;
+    },
     resolvePaymentFinanceAuthority: async user => {
       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
       const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
