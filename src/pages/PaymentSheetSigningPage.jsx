@@ -39,7 +39,7 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
    setSigner({...openData.signer,sheetId,signerId});setSessionToken(activeSession);
   }catch(e){setError(e?.message||"The payment-sheet link could not be opened.");}
   finally{setLoading(false);}
- },[gateway,ownerSheetId,signerToken]);
+ },[gateway,ownerSheetId,signerToken,ownerSessionToken]);
  useEffect(()=>{refresh();},[refresh]);
  useEffect(()=>()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl)},[pdfUrl]);
  const sendVerification=async()=>{
