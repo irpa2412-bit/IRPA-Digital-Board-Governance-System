@@ -61,6 +61,14 @@ jobs:
       - name: Run Signature Portal routing and pathway contract tests
         run: node --test tests/signature-workflow-policy.test.mjs tests/signature-pathway-contract.test.mjs tests/signature-email-link-unification.test.mjs
 
+      - name: Install isolated Playwright Chromium for payment-sheet mobile acceptance
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium
+
+      - name: Test payment-sheet signer and owner pages at phone width
+        run: npm run test:payment-sheet-mobile-browser
+
       - name: Build web application
         env:
           VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
