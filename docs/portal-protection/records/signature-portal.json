@@ -23,7 +23,6 @@
       "drive-gateway/tests/signature-finalisation-recovery.test.mjs",
       "tests/signature-recovery-owner-panel-finalisation.test.mjs",
       "docs/signature-recovery/finalisation-recovery-change-record-2026-11-22.md",
-      "src/pages/SignaturePlatform.jsx",
       "src/firebase/signatureStorage.js",
       "drive-gateway/src/router.mjs",
       "drive-gateway/src/signatureDistribution.mjs",
@@ -54,10 +53,10 @@
       "src/firebase/meetingAttendanceSigning.js",
       "drive-gateway/src/paymentSheet.mjs",
       "drive-gateway/tests/payment-sheet.test.mjs",
-      "src/components/PaymentSheetPalette.jsx",
       "docs/signature-recovery/confidential-payment-sheet-signing-change-record-2026-12-25.md",
       "src/utils/paymentSheetRaster.mjs",
-      "tests/payment-sheet-raster.test.mjs"
+      "tests/payment-sheet-raster.test.mjs",
+      "src/pages/ConfidentialPaymentSheetPalette.jsx"
     ],
     "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\nThe shared daily-attendance owner-first signing handoff uses GatewaySigningPortal via gatewayToken for the authenticated owner; external invited signers continue through EmailSigningReadOnlyPage via emailSignToken.\nPayment-only workflows use separate signer copies and payment-specific rules. No source-PDF disclosure to signers; non-payment envelopes retain the existing pathway.",
     "prohibitedChanges": [
