@@ -115,3 +115,32 @@
   .signature-field-palette button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
   .signature-field-palette .signature-field-tool{user-select:none;-webkit-user-select:none;}
 }
+
+
+/* Palette contrast correction: keep all labels and controls legible on its dark surface. */
+.signature-field-palette .field-help,
+.signature-field-palette .signature-palette-add-person small,
+.signature-field-palette .signature-palette-person-details small,
+.signature-field-palette .signature-palette-field-list small {
+  color: #cbd5e1;
+  opacity: 1;
+}
+.signature-field-palette input::placeholder {
+  color: #cbd5e1;
+  opacity: 1;
+}
+.signature-field-palette select option {
+  color: #f8fafc;
+  background: #0f172a;
+}
+.signature-field-palette .signature-palette-add-button:disabled,
+.signature-field-palette .signature-palette-person-actions button:disabled {
+  opacity: 1;
+  color: #e2e8f0;
+  background: #334155;
+  border-color: #64748b;
+  cursor: not-allowed;
+}
+.signature-field-palette button:disabled {
+  text-decoration: none;
+}
