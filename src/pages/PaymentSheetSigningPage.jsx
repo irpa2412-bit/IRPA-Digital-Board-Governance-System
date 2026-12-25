@@ -39,7 +39,8 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
   }catch(e){setError(e?.message||"The payment-sheet link could not be opened.");}
   finally{setLoading(false);}
  },[gateway,ownerSheetId,signerToken]);
- useEffect(()=>{refresh();return()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl)};},[refresh]);
+ useEffect(()=>{refresh();},[refresh]);
+ useEffect(()=>()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl)},[pdfUrl]);
  const sendVerification=async()=>{
   setSendingVerification(true);setError("");
   try{const current=auth.currentUser;if(!current)throw new Error("Sign in before verifying your email.");await current.sendEmailVerification();setError("A Firebase verification email was sent. Open it, then return here and refresh.");}
