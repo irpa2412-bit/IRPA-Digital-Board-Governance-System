@@ -1,0 +1,36 @@
+import {test,expect} from "playwright/test";
+const gateway="**/api/payment-sheets/PAY-test1234";
+const pdf="%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF";
+test("owner collection page fits a phone viewport and keeps rows readable",async({page})=>{
+ await page.setViewportSize({width:360,height:800});
+ await page.route(gateway+"/collection**",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"IN_PROGRESS",sessionToken:"owner-session",rows:[{signerId:"s1",signerName:"Signer One",status:"SIGNED",signedAt:"2026-12-25T10:00:00Z"},{signerId:"s2",signerName:"Signer Two",status:"PENDING",signedAt:null},{signerId:"s3",signerName:"Signer Three",status:"PENDING",signedAt:null}]})}));
+ await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=owner");
+ await expect(page.getByText("Signer One")).toBeVisible();
+ await expect(page.getByText("Signer Three")).toBeVisible();
+ await expect(page.getByText("Signed",{exact:true})).toBeVisible();
+ await expect(page.getByText("Pending",{exact:true})).toHaveCount(2);
+ const dimensions=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));
+ expect(dimensions.document,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
+ expect(dimensions.body,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
+});
+test("signer page fits a phone viewport and completes a signing interaction in under 60 seconds",async({page})=>{
+ await page.setViewportSize({width:360,height:800});
+ await page.route(gateway+"/signers/signer-one/open",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,signer:{signerId:"signer-one",name:"Signer One",status:"PENDING",signatureField:{page:1,x:70,y:45,width:20,height:10},amount:125000,currency:"TZS",paymentMethod:"mobile_money",particularsMode:"assigner",particulars:{provider:"Test Mobile",mobileNumber:"+255700000001",registeredName:"Signer One"},particularsReady:true,sessionToken:"PAY-test1234.signer-one.session-secret"}})}));
+ await page.route(gateway+"/signers/signer-one/copy.pdf**",route=>route.fulfill({status:200,contentType:"application/pdf",body:pdf}));
+ await page.route(gateway+"/signers/signer-one/sign",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,status:"SIGNED",signedAt:new Date().toISOString(),notificationStatus:"SENT"})}));
+ const started=Date.now();
+ await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=signer");
+ await expect(page.getByText("Your assigned copy")).toBeVisible();
+ await page.getByRole("button",{name:"Draw or type signature"}).click();
+ await page.getByRole("button",{name:"Type",exact:true}).click();
+ await page.getByLabel("Type your signature").fill("Synthetic Signer");
+ await page.getByRole("button",{name:"Confirm Signature"}).click();
+ await page.getByLabel("I confirm that these payment particulars are correct.").check();
+ await page.getByLabel("I consent to sign this payment sheet electronically.").check();
+ await page.getByRole("button",{name:"Sign this payment sheet"}).click();
+ await expect(page.getByText("Your signature has been recorded.")).toBeVisible({timeout:15000});
+ expect(Date.now()-started).toBeLessThan(60000);
+ const dimensions=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));
+ expect(dimensions.document,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
+ expect(dimensions.body,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
+});
