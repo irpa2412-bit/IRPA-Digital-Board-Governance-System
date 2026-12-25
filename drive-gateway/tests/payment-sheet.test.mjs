@@ -98,8 +98,8 @@ function preparedManifest(requesterUid="owner-1",pageCount=3){
   requesterUid,documentOwnerUid:requesterUid,
   sharedRegions:["title","period","currency","headings","declaration"].map((category,index)=>region(category,index*10,0,1)),
   signers:[
-   {signerId:"preview-one",signerName:"Synthetic One",email:"one@example.org",rowRegion:region("row",10,30,1),signatureField:region("signature",10,45,1)},
-   {signerId:"preview-two",signerName:"Synthetic Two",email:"two@example.org",rowRegion:region("row",50,30,1),signatureField:region("signature",50,45,1)}
+   {signerId:"preview-one",signerName:"Synthetic One",email:"one@example.org",rowRegion:region("row",10,30,1),signatureField:region("signature",10,45,1),amount:125000,currency:"TZS",paymentMethod:"mobile_money",signerFillsOwnParticulars:true},
+   {signerId:"preview-two",signerName:"Synthetic Two",email:"two@example.org",rowRegion:region("row",50,30,1),signatureField:region("signature",50,45,1),amount:85000,currency:"TZS",paymentMethod:"mobile_money",signerFillsOwnParticulars:true}
   ],
   expectedPageCount:pageCount
  };
@@ -247,7 +247,7 @@ test("legacy unbound payment signer-copy URLs are denied after invitation-sessio
 });
 test("real Gateway routes complete payment-only send, three verified signer signatures, owner notices and row isolation",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),firestoreCollections=[],storagePaths=[],auditEvents=[];
- input.signers.push({signerId:"preview-three",signerName:"Synthetic Three",email:"three@example.org",rowRegion:region("row",50,30,1),signatureField:region("signature",50,45,1)});
+ input.signers.push({signerId:"preview-three",signerName:"Synthetic Three",email:"three@example.org",rowRegion:region("row",50,30,1),signatureField:region("signature",50,45,1),amount:64000,currency:"TZS",paymentMethod:"mobile_money",signerFillsOwnParticulars:true});
  const pages=preparedPngPages(input,3),form=appendPngUploads(new FormData(),input,pages,source),mail=[];
  const identities={
   "owner-1":{uid:"owner-1",email:"owner@example.org",emailVerified:true},
@@ -255,7 +255,8 @@ test("real Gateway routes complete payment-only send, three verified signer sign
   "two-uid":{uid:"two-uid",email:"two@example.org",emailVerified:true},
   "three-uid":{uid:"three-uid",email:"three@example.org",emailVerified:true},
   "member-uid":{uid:"member-uid",email:"member@example.org",emailVerified:true},
-  "stranger-uid":{uid:"stranger-uid",email:"stranger@example.org",emailVerified:true}
+  "stranger-uid":{uid:"stranger-uid",email:"stranger@example.org",emailVerified:true},
+  "finance-uid":{uid:"finance-uid",email:"finance@example.org",emailVerified:true}
  };
  const ctx={
   authenticate:async request=>identities[request.headers.get("x-test-user")]||null,
@@ -264,6 +265,8 @@ test("real Gateway routes complete payment-only send, three verified signer sign
   storage:{put:item=>{storagePaths.push(item.path);return storage.put(item);},get:(path,id)=>{storagePaths.push(path);return storage.get(id);},delete:(path,id)=>{storagePaths.push(path);return storage.delete(id);}},
   audit:{write:async(id,event)=>{auditEvents.push(event);return{ok:true};}},
   mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}},
+  paymentSheetEncryptionKey:secret,
+  resolvePaymentFinanceAuthority:async user=>user?.uid==="finance-uid",
   appUrl:"https://irpa.example.org",clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
  };
  const call=async(path,{method="GET",user="owner-1",body,formData}={})=>{
@@ -272,6 +275,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  };
  const prepared=await call("/api/payment-sheets/prepare",{method:"POST",formData:form});
  assert.equal(prepared.status,201);const preparedResult=await prepared.json(),id=preparedResult.id;
+ const terms=await call("/api/payment-sheets/"+id+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-01"}});assert.equal(terms.status,200);
  const dispatched=await call("/api/payment-sheets/"+id+"/send",{method:"POST"});
  assert.equal(dispatched.status,200);assert.equal((await dispatched.json()).status,"INVITATIONS_SENT");
  assert.equal(mail.length,4,"three signer links and one owner collection link are dispatched");
@@ -288,6 +292,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
   const token=new URL(invite.link).searchParams.get("paymentSignerToken");
   const opened=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:uid,body:{token}});
   assert.equal(opened.status,200);const openedBody=await opened.json(),sessionToken=openedBody.signer.sessionToken;
+  const particulars=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/particulars",{method:"POST",user:uid,body:{particulars:{provider:"Synthetic Mobile",mobileNumber:"+25570000000"+(index+1),registeredName:"Synthetic Signer "+(index+1)}}});assert.equal(particulars.status,200);
   const ownCopy=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/copy.pdf?session="+encodeURIComponent(sessionToken),{user:uid});
   assert.equal(ownCopy.status,200);assert.equal(ownCopy.headers.get("content-type"),"application/pdf");
   const otherSigner=signerOrder[(index+1)%signerOrder.length][0];
@@ -296,10 +301,10 @@ test("real Gateway routes complete payment-only send, three verified signer sign
   const otherInvite=mail.find(message=>message.kind==="signer"&&message.email===signerOrder[(index+1)%signerOrder.length][2]);
   const crossOpen=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/open",{method:"POST",user:uid,body:{token:new URL(otherInvite.link).searchParams.get("paymentSignerToken")}});
   assert.equal(crossOpen.status,403,"a signer cannot redeem another signer's invitation");
-  const signed=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/sign",{method:"POST",user:uid,body:{sessionToken,signature:{type:"typed",value:"Synthetic Signer "+(index+1)},consent:true}});
+  const signed=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/sign",{method:"POST",user:uid,body:{sessionToken,signature:{type:"typed",value:"Synthetic Signer "+(index+1)},consent:true,confirmParticulars:true}});
   assert.equal(signed.status,200);const signedResult=await signed.json();assert.equal(signedResult.status,"SIGNED");assert.equal(signedResult.notificationStatus,"SENT");
   assert.equal(mail.filter(message=>message.kind==="requester-notice").length,index+1,"requester receives an immediate notice after each signature");
-  assert.ok(mail.filter(message=>message.kind==="owner-notice").every(message=>message.link===ownerLink),"each requester notice reuses the single owner collection link");
+  assert.ok(mail.filter(message=>message.kind==="requester-notice").every(message=>message.link===ownerLink),"each requester notice reuses the single owner collection link");
   const collection=await ownerRows();
   assert.deepEqual(collection.rows.map(row=>row.status),signerOrder.map((_,rowIndex)=>rowIndex<=index?"SIGNED":"PENDING"));
   assert.equal(collection.rows.filter(row=>row.status==="SIGNED").length,index+1);
@@ -312,6 +317,16 @@ test("real Gateway routes complete payment-only send, three verified signer sign
   assert.equal(denied.status,403,"members and strangers cannot read owner collection rows");
  }
  const final=await ownerRows();assert.deepEqual(final.rows.map(row=>row.status),["SIGNED","SIGNED","SIGNED"]);assert.equal(final.status,"SIGNED");
+ const requesterView=await call("/api/payment-sheets/"+id+"/manage",{user:"owner-1"});
+ assert.equal(requesterView.status,200);const manageData=await requesterView.json();assert.equal(manageData.rows.length,3);assert.equal(manageData.rows.every(row=>row.particulars?.registeredName),true);
+ const strangerManage=await call("/api/payment-sheets/"+id+"/manage",{user:"stranger-uid"});assert.equal(strangerManage.status,403);
+ const mobile=await call("/api/payment-sheets/"+id+"/signers/preview-one/mobile-verification",{method:"POST",user:"owner-1",body:{numberMatched:true,registeredNameMatched:true}});assert.equal(mobile.status,200);
+ const financeDenied=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"member-uid"});assert.equal(financeDenied.status,403);
+ const financePdf=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"finance-uid"});assert.equal(financePdf.status,200);assert.equal(financePdf.headers.get("content-type"),"application/pdf");
+ const paid=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1"}});assert.equal(paid.status,200);assert.equal((await paid.json()).status,"PAID");
+ const payerPaid=await call("/api/payment-sheets/"+id+"/signers/preview-two/paid",{method:"POST",user:"owner-1",body:{idempotencyKey:"payment-2"}});assert.equal(payerPaid.status,200);
+ const refreshedManage=await call("/api/payment-sheets/"+id+"/manage",{user:"owner-1"});assert.equal((await refreshedManage.json()).rows[0].status,"PAID");
+
  const record=await meta.get("paymentSheets",id);
  assert.equal(record.signers.every(row=>row.signedStorageId&&row.signedHash),true);
  assert.equal(record.audit.filter(event=>event.event==="PAYMENT_SIGNER_SIGNED").length,3);
