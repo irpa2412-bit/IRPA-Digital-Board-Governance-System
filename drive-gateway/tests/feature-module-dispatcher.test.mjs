@@ -17,7 +17,10 @@ const baseContext = () => ({
     delete: async (path, id) => ({ deleted: true, path, id })
   },
   audit: { write: async () => ({ ok: true }) },
-  mailer: { sendInvitation: async () => ({ ok: true }) },
+  mailer: { sendInvitation: async () => ({ ok: true }), sendPaymentSheetLink: async () => ({ accepted: true }) },
+  verifyFreshEmail: async user => user,
+  paymentSheetEncryptionKey: "payment-test-key",
+  resolvePaymentFinanceAuthority: async user => user?.uid === "finance-user",
   clock: () => new Date("2026-12-14T00:00:00.000Z"),
   id: () => "test-id",
   verifyExecutiveDirector: async () => ({ verified: true, authorityRole: "Executive Director" }),
@@ -105,6 +108,21 @@ test("feature-module route registration contains only the three declared isolate
 });
 
 
+test("payment-sheet receives only payment-specific verification, encryption and Finance capabilities",async()=>{
+ const payment=createRestrictedFeatureModuleContext("payment-sheet",baseContext());
+ const word=createRestrictedFeatureModuleContext("word-signing",baseContext());
+ assert.equal(typeof payment.verifyFreshEmail,"function");
+ assert.equal(payment.paymentSheetEncryptionKey,"payment-test-key");
+ assert.equal(typeof payment.resolvePaymentFinanceAuthority,"function");
+ assert.equal(typeof payment.mailer.sendPaymentSheetLink,"function");
+ assert.equal(typeof payment.mailer.sendInvitation,"function");
+ assert.equal("verifyFreshEmail" in word,false);
+ assert.equal("paymentSheetEncryptionKey" in word,false);
+ assert.equal("resolvePaymentFinanceAuthority" in word,false);
+ await assert.rejects(()=>payment.firestore.get("documents","doc-1"),error=>error.code==="FEATURE_MODULE_COLLECTION_FORBIDDEN");
+ await assert.rejects(()=>payment.firestore.get("envelopes","env-1"),error=>error.code==="FEATURE_MODULE_COLLECTION_FORBIDDEN");
+ assert.deepEqual(await payment.firestore.get("paymentSheets","sheet-1"),{collection:"paymentSheets",id:"sheet-1"});
+});
 test("payment-sheet cleanup deletion is available only within its declared storage prefix", async () => {
   const payment = createRestrictedFeatureModuleContext("payment-sheet", baseContext());
   const word = createRestrictedFeatureModuleContext("word-signing", baseContext());
