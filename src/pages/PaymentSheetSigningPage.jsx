@@ -9,8 +9,8 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[needsVerification,setNeedsVerification]=useState(false),[sendingVerification,setSendingVerification]=useState(false);
  const [signer,setSigner]=useState(null),[sessionToken,setSessionToken]=useState(""),[pdfUrl,setPdfUrl]=useState(""),[signature,setSignature]=useState(""),[showSignaturePad,setShowSignaturePad]=useState(false),[consent,setConsent]=useState(false),[submitting,setSubmitting]=useState(false),[signed,setSigned]=useState(false),[collection,setCollection]=useState(null),[ownerSessionToken,setOwnerSessionToken]=useState("");
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
- const refresh=useCallback(async()=>{
-  setLoading(true);setError("");setNeedsVerification(false);setCollection(null);setSigner(null);setSessionToken("");setSigned(false);
+ const refresh=useCallback(async({silent=false}={})=>{
+  if(!silent)setLoading(true);setError("");setNeedsVerification(false);if(!silent){setCollection(null);setSigner(null);setSessionToken("");setSigned(false);}
   try{
    if(!gateway)throw new Error("The secure Gateway URL is unavailable.");
    const current=auth.currentUser;if(!current)throw new Error("Sign in with the email address that received this link.");
@@ -19,8 +19,13 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
    const idToken=await current.getIdToken(true),headers={Authorization:"Bearer "+idToken,Accept:"application/json"};
    if(ownerSheetId){
     const collectionUrl=gateway+"/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/collection"+(ownerSessionToken?"?session="+encodeURIComponent(ownerSessionToken):"");
-    const response=await fetch(collectionUrl,{headers,credentials:"omit",cache:"no-store"});
-    const data=await response.json().catch(()=>({}));
+    let response=await fetch(collectionUrl,{headers,credentials:"omit",cache:"no-store"});
+    let data=await response.json().catch(()=>({}));
+    if(response.status===401&&data.code==="PAYMENT_SHEET_OWNER_SESSION_EXPIRED"){
+     setOwnerSessionToken("");
+     response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/collection",{headers,credentials:"omit",cache:"no-store"});
+     data=await response.json().catch(()=>({}));
+    }
     if(!response.ok||data.ok!==true)throw new Error(data.error||"The owner collection is unavailable to this verified account.");
     if(data.sessionToken)setOwnerSessionToken(data.sessionToken);setCollection(data);return;
    }
@@ -42,6 +47,7 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
   finally{setLoading(false);}
  },[gateway,ownerSheetId,signerToken,ownerSessionToken]);
  useEffect(()=>{refresh();},[refresh]);
+ useEffect(()=>{if(!ownerSheetId)return;const timer=setInterval(()=>refresh({silent:true}),10000);return()=>clearInterval(timer);},[ownerSheetId,refresh]);
  useEffect(()=>()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl)},[pdfUrl]);
  const sendVerification=async()=>{
   setSendingVerification(true);setError("");
