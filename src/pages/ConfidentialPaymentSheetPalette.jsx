@@ -39,7 +39,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
  useEffect(()=>{if(!signers.some(s=>s.uid===signerUid))setSignerUid(signers[0]?.uid||"");setCopies([]);setReviewed({});setGatewayResult(null);setPreviewLoaded({});onCopiesReady([]);},[signers]);
  useEffect(()=>{const urls={};for(const copy of copies)urls[copy.signerUid]=copy.pages.map(page=>URL.createObjectURL(new Blob([page.bytes],{type:"image/png"})));setCopyUrls(urls);return()=>Object.values(urls).flat().forEach(url=>URL.revokeObjectURL(url));},[copies]);
  useEffect(()=>()=>Object.values(serverPreviewUrls).forEach(url=>URL.revokeObjectURL(url)),[serverPreviewUrls]);
- useEffect(()=>{let alive=true;setLoading(true);setError("");setCopies([]);setRegions([]);setGatewayResult(null);setPreviewLoaded({});onCopiesReady([]);(async()=>{
+ useEffect(()=>{let alive=true;setLoading(true);setError("");setCopies([]);setRegions([]);setGatewayResult(null);setDispatchResult(null);setPreviewLoaded({});onCopiesReady([]);(async()=>{
   try{
    const bytes=await loadSource(sourceUrl,documentId);
    const task=pdfjsLib.getDocument({data:bytes});
@@ -87,7 +87,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
     }
     output.push({signerUid:signer.uid,signerName:signer.name,signerEmail:signer.email,pages,reviewed:false});
    }
-   setCopies(output);setReviewed({});setGatewayResult(null);setPreviewLoaded({});setServerPreviewUrls({});onCopiesReady([]);
+   setCopies(output);setReviewed({});setGatewayResult(null);setDispatchResult(null);setPreviewLoaded({});setServerPreviewUrls({});onCopiesReady([]);
   }catch(e){setError(e?.message||"Could not generate isolated signer PNG pages.");}
   finally{setBusy(false);}
  };
