@@ -153,6 +153,7 @@ test("Gateway accepts only masked RGBA PNG pages and rejects exposed pixels, wro
 test("Gateway builds metadata-free image-only multi-page PDFs from PNG pages and hash-binds isolated signer copies",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2026-12-25T09:00:00Z")});
  const input=preparedManifest(),source=await sourcePdf(3),pages=preparedPngPages(input,3);
+ await assert.rejects(()=>service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1"},preparedPages:pages.slice(0,-1)}),error=>error.code==="PAYMENT_SHEET_SIGNER_PAGE_MISSING");
  const result=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1"},preparedPages:pages});
  assert.equal(result.status,"PREPARED");assert.equal(result.signers.length,2);assert.equal(result.signers.every(item=>item.pageCount===3),true);
  const record=await meta.get("paymentSheets",result.id);
@@ -162,10 +163,12 @@ test("Gateway builds metadata-free image-only multi-page PDFs from PNG pages and
  assert.equal(await sha256Hex(first.bytes),record.signerCopies[0].copyHash);assert.notEqual(record.signerCopies[0].copyHash,record.originalHash);
  for(const bytes of [first.bytes,second.bytes]){
   const pdf=await PDFDocument.load(bytes,{updateMetadata:false});
-  assert.equal(pdf.getPageCount(),3);assert.equal(pdf.getTitle(),"");assert.equal(pdf.getAuthor(),"");
+  assert.equal(pdf.getPageCount(),3);assert.equal(pdf.getTitle()||"","");assert.equal(pdf.getAuthor()||"","");
+  assert.equal(pdf.getSubject()||"","");assert.equal(pdf.getCreator()||"","");assert.equal(pdf.getProducer()||"","");
+  assert.equal(pdf.catalog.get(PDFName.of("Names")),undefined);assert.equal(pdf.catalog.get(PDFName.of("Metadata")),undefined);assert.equal(pdf.catalog.get(PDFName.of("AcroForm")),undefined);
   for(const page of pdf.getPages()){
    const resources=page.node.Resources(),xObjects=pdf.context.lookup(resources.get(PDFName.of("XObject")));
-   assert.equal(xObjects.entries().length,1);
+   assert.equal(xObjects.entries().length,1);assert.equal(resources.get(PDFName.of("Font")),undefined);
    assert.equal(page.node.Contents()!==undefined,true);
   }
  }
