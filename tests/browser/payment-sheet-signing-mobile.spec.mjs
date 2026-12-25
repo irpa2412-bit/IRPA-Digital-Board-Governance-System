@@ -34,7 +34,8 @@ test("signer page fits a phone viewport and completes a signing interaction in u
  await page.getByLabel("I consent to sign this payment sheet electronically.").check();
  await page.getByRole("button",{name:"Sign this payment sheet"}).click();
  await expect(page.getByText("Your signature has been recorded.")).toBeVisible({timeout:15000});
- expect(Date.now()-started).toBeLessThan(60000);
+ const signingMs=Date.now()-started;console.log("[PAYMENT_SHEET_SIGNING_TIME_MS] "+signingMs);
+ expect(signingMs).toBeLessThan(60000);
  const dimensions=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));
  expect(dimensions.document,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
  expect(dimensions.body,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
