@@ -2191,6 +2191,7 @@ async function getFirebaseAuthUserByUid(env, uid) {
   if (!account) return null;
   return {
     uid: String(account.localId),
+    email: String(account.email || "").trim().toLowerCase(),
     disabled: account.disabled === true,
     emailVerified: account.emailVerified === true
   };
