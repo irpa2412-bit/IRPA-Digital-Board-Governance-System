@@ -113,21 +113,27 @@ async function createPaymentPdfFromPngPages(pages,pageSizes){
 function validatePreparedPaymentInput(input) {
   if(input?.documentType!=="PAYMENT_SHEET")throw fail("Payment-sheet workflow must be explicitly selected.");
   if(!clean(input.title)||!clean(input.period))throw fail("Payment sheet title and period are required.");
-  const ownerEmail=clean(input.ownerCollectionEmail).toLowerCase();if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(ownerEmail)||ownerEmail.length>254)throw fail("A valid document-owner collection email is required.",422,"PAYMENT_SHEET_OWNER_EMAIL_REQUIRED");
+  const ownerEmail=clean(input.ownerCollectionEmail).toLowerCase();
+  if(!/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+$/.test(ownerEmail)||ownerEmail.length>254)throw fail("A valid document-owner collection email is required.",422,"PAYMENT_SHEET_OWNER_EMAIL_REQUIRED");
   const required=["title","period","currency","headings","declaration"];
   const categories=new Set((input.sharedRegions||[]).map(region=>region?.category));
   for(const category of required)if(!categories.has(category))throw fail("Mark the shared "+category+" region before preparing signer copies.",422,"PAYMENT_SHEET_MASKING_REQUIRED");
   if(!Array.isArray(input.sharedRegions)||input.sharedRegions.some(region=>!validRect(region)))throw fail("Shared payment-sheet regions are invalid.",422,"PAYMENT_SHEET_MASKING_REQUIRED");
   if(!Array.isArray(input.signers)||!input.signers.length||input.signers.length>10)throw fail("Payment sheets require between one and ten signers.");
   const signerIds=new Set(),emails=new Set();
-  for(const signer of input.signers){
-    const id=clean(signer.signerId),email=clean(signer.email).toLowerCase();
-    if(!id||signerIds.has(id)||!/^\S+@\S+\.\S+$/.test(email)||emails.has(email))throw fail("Each payment signer requires a unique ID and email address.");
-    signerIds.add(id);emails.add(email);
+  const signers=input.signers.map((signer,index)=>{
+    const signerId=clean(signer.signerId),email=clean(signer.email).toLowerCase();
+    if(!signerId||signerIds.has(signerId)||!/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+$/.test(email)||emails.has(email))throw fail("Each signer requires a unique ID and email address.");
+    signerIds.add(signerId);emails.add(email);
     if(!validRect(signer.rowRegion)||!validRect(signer.signatureField))throw fail("Every signer requires a marked row and signature field.",422,"PAYMENT_SHEET_MASKING_REQUIRED");
     if(email===ownerEmail)throw fail("The owner collection email must be distinct from every signer email.",422,"PAYMENT_SHEET_OWNER_EMAIL_MUST_BE_DISTINCT");
-  }
-  return {title:clean(input.title),period:clean(input.period),ownerCollectionEmail:ownerEmail,sharedRegions:input.sharedRegions,signers:input.signers};
+    const amount=Number(signer.amount),currency=clean(signer.currency).toUpperCase(),paymentMethod=clean(signer.paymentMethod);
+    if(!Number.isFinite(amount)||amount<=0||amount>1e12)throw fail("Enter a positive payer-authorised amount for every signer.",422,"PAYMENT_SHEET_AMOUNT_INVALID");
+    if(!CURRENCIES.test(currency))throw fail("Use a three-letter ISO currency code.",422,"PAYMENT_SHEET_CURRENCY_INVALID");
+    if(!METHODS.has(paymentMethod))throw fail("Payment method must be mobile money or bank account.",422,"PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
+    return {signerId,signerName:clean(signer.signerName),email,rowIndex:index,rowRegion:signer.rowRegion,signatureField:signer.signatureField,amount,currency,paymentMethod,particularsMode:signer.signerFillsOwnParticulars===true?"signer":"assigner"};
+  });
+  return {title:clean(input.title),period:clean(input.period),ownerCollectionEmail:ownerEmail,sharedRegions:input.sharedRegions,signers};
 }
 
 export async function encryptPaymentParticulars(value, {secret,envelopeId,signerId,version=1}) {
@@ -288,11 +294,23 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     return new Uint8Array(bytes);
   };
   return Object.freeze({
+    async acceptPayerTerms({id,actor,termsVersion}) {
+      const record=await getRecord(id);
+      if(String(actor?.uid||"")!==String(record.requesterUid)||String(actor?.uid||"")!==String(record.documentOwnerUid))throw fail("Only the authenticated payer may accept payment terms.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
+      if(record.status!=="PREPARED")throw fail("Payer terms must be accepted before invitations are sent.",409,"PAYMENT_TERMS_STATE");
+      const version=String(termsVersion||"");
+      if(version!=="IRPA-PAYMENT-TERMS-2026-01")throw fail("The payment terms version is not recognised.",422,"PAYMENT_TERMS_VERSION_INVALID");
+      record.termsVersion=version;record.termsAcceptedAt=now().toISOString();record.termsAcceptedByUid=String(actor.uid);
+      await appendAudit(record,{event:"PAYMENT_TERMS_ACCEPTED",actorUid:String(actor.uid),at:record.termsAcceptedAt,version});
+      await saveRecord(record);
+      return {ok:true,termsVersion:version,acceptedAt:record.termsAcceptedAt};
+    },
     async dispatchInvitations({id,actor,appUrl,sendLink}) {
       const record=await getRecord(id);
       if(String(actor?.uid||"")!==String(record.requesterUid)||String(actor?.uid||"")!==String(record.documentOwnerUid))throw fail("Only the authenticated document owner may send this payment sheet.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
       record.requesterEmail=clean(actor?.email).toLowerCase();
       if(record.status!=="PREPARED")throw fail("This payment sheet is not ready for first dispatch.",409,"PAYMENT_SHEET_DISPATCH_STATE");
+      if(record.termsAcceptedByUid!==String(actor.uid)||record.termsVersion!=="IRPA-PAYMENT-TERMS-2026-01"||!record.termsAcceptedAt)throw fail("The payer must accept the current payment terms before dispatch.",409,"PAYMENT_TERMS_REQUIRED");
       if(typeof sendLink!=="function")throw fail("Payment-sheet mail transport is unavailable.",503,"PAYMENT_SHEET_MAIL_UNAVAILABLE");
       record.ownerCollectionLinkId=id;
       record.ownerCollectionLinkIssuedAt=now().toISOString();
@@ -386,6 +404,16 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       }
       if(notificationStatus!=="NOT_CONFIGURED")await saveRecord(record);
       return {ok:true,status:row.status,allSigned:record.status==="SIGNED",signedAt:at,notificationStatus};
+    },
+    async requesterOverview({id,actor}) {
+      const record=await getRecord(id);
+      if(String(actor?.uid||"")!==String(record.requesterUid))throw fail("Only the authenticated payer may manage payment rows.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
+      const rows=[];
+      for(const row of record.signers){
+        const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):{};
+        rows.push({signerId:row.signerId,signerName:row.signerName,status:row.status,amount:row.amount,currency:row.currency,paymentMethod:row.paymentMethod,particularsMode:row.particularsMode,particulars,mobileNumberVerified:row.mobileNumberVerified===true,mobileVerifiedAt:row.mobileVerifiedAt||null,paidAt:row.paidAt||null,paidByUid:row.paidByUid||null,flagged:row.flagged===true,confirmed:row.confirmed===true});
+      }
+      return {ok:true,id:record.id,title:record.title,period:record.period,status:record.status,termsAcceptedAt:record.termsAcceptedAt||null,rows};
     },
     async ownerCollection({id,token,user}) {
       const record=await getRecord(id);
@@ -509,12 +537,15 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           requesterUid:String(requester.uid),documentOwnerUid:String(input.documentOwnerUid),
           originalHash,originalStorageId,sharedRegions:config.sharedRegions,
           totalsRevealed:config.sharedRegions.some(region=>region.category==="totals"),signingMode:"PARALLEL",status:"PREPARED",
+          termsVersion:null,termsAcceptedAt:null,termsAcceptedByUid:null,
           createdAt:now().toISOString(),
           signers:config.signers.map(signer=>({
             signerId:String(signer.signerId),signerName:String(signer.signerName||"").slice(0,120),
             email:String(signer.email).trim().toLowerCase(),uid:null,
             rowRegion:signer.rowRegion,signatureField:signer.signatureField,
-            status:"PENDING",invitationStatus:"NOT_SENT",confirmed:false,flagged:false
+            amount:signer.amount,currency:signer.currency,paymentMethod:signer.paymentMethod,particularsMode:signer.particularsMode,
+            mobileNumberVerified:false,mobileVerifiedByUid:null,mobileVerifiedAt:null,particularsCiphertext:null,particularsVersion:0,
+            status:"PENDING",invitationStatus:"NOT_SENT",confirmed:false,flagged:false,paidAt:null,paidByUid:null,paymentIdempotencyKey:null
           })),
           signerCopies,
           audit:[{event:"PAYMENT_SHEET_PREPARED_FROM_GATEWAY_VALIDATED_PNG",actorUid:String(requester.uid),at:now().toISOString(),originalHash,copyHashes:signerCopies.map(copy=>({signerId:copy.signerId,copyHash:copy.copyHash,pageCount:copy.pageCount}))}]
@@ -555,7 +586,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const isSigner=String(actor?.uid||"")===String(row.uid||"");
       if(isSigner&&row.particularsMode!=="signer")throw fail("The payer assigned entry of payment particulars.",403,"PAYMENT_PARTICULARS_ENTRY_FORBIDDEN");
       if(!isSigner&&String(actor?.uid||"")!==record.requesterUid)throw fail("Only the payer or assigned signer may enter payment particulars.",403);
-      const updated=updatePaymentParticulars({...row,particulars:row._transientParticulars||null},{particulars,actorUid:actor.uid,now:now(),afterSignature:afterSignature||row.status==="SIGNED"});
+      const existingParticulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):null;
+      const updated=updatePaymentParticulars({...row,particulars:existingParticulars},{particulars,actorUid:actor.uid,now:now(),afterSignature:afterSignature||row.status==="SIGNED"});
+      if(updated.particularsChanged===false)return {ok:true,status:row.status,particularsVersion:Number(row.particularsVersion||0),unchanged:true};
       const encrypted=await encryptPaymentParticulars(particulars,{secret:secret(),envelopeId:id,signerId:row.signerId,version:updated.particularsVersion});
       const {particulars:discard,_transientParticulars,...safeRow}=updated;
       record.signers[index]={...safeRow,particularsCiphertext:encrypted};
@@ -574,9 +607,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await saveRecord(record);
       return {ok:true,mobileNumberVerified:true,mobileVerifiedByUid:row.mobileVerifiedByUid,mobileVerifiedAt:row.mobileVerifiedAt};
     },
-    async markPaid({id,signerId,actor,idempotencyKey}) {
+    async markPaid({id,signerId,actor,idempotencyKey,financeAuthorized=false}) {
       const record=await getRecord(id);
-      if(!record.authorisedFinanceUids.includes(String(actor?.uid||""))&&String(actor?.uid||"")!==record.requesterUid)throw fail("Only the payer or an authorised Finance officer may mark payment.",403);
+      if(String(actor?.uid||"")!==record.requesterUid&&financeAuthorized!==true)throw fail("Only the payer or an authorised Finance officer may mark payment.",403,"PAYMENT_MARK_PAID_FORBIDDEN");
       const index=record.signers.findIndex(row=>row.signerId===String(signerId));
       if(index<0)throw fail("Signer row not found.",404);
       record.signers[index]=markPaymentRowPaid(record.signers[index],{actorUid:actor.uid,idempotencyKey,now:now()});
@@ -584,9 +617,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await saveRecord(record);
       return {ok:true,status:"PAID",paidAt:record.signers[index].paidAt};
     },
-    async financePdf({id,actor}) {
+    async financePdf({id,actor,financeAuthorized=false}) {
       const record=await getRecord(id);
-      if(!record.authorisedFinanceUids.includes(String(actor?.uid||"")))throw fail("Finance payment PDF access is restricted to authorised Finance officers.",403);
+      if(financeAuthorized!==true)throw fail("Finance payment PDF access is restricted to authorised Finance officers.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       const rows=[];
       for(const row of record.signers) {
         if(row.status!=="SIGNED"||row.confirmed!==true||row.flagged===true||(row.paymentMethod==="mobile_money"&&row.mobileNumberVerified!==true))continue;
