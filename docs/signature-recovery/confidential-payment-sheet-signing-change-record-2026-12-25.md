@@ -8,7 +8,7 @@ Approved scope: payment-only PDF workflow; preserve all existing non-payment sig
 
 - Payment sheet is an explicit document type; payment-specific masking is not applied to other documents.
 - The payer sets amount, currency and payment method. Signer input is restricted to particulars only where the payer selects signer entry.
-- Signer copies must be irreversibly flattened and contain only marked shared regions plus that signer's row/signature region. No source-PDF fallback is allowed.
+- The requester browser uploads one masked PNG per signer per source page; it never uploads a signer PDF. The Gateway decodes each PNG, validates its CRC, dimensions and RGBA data, rejects every non-black opaque pixel outside the explicitly allowed shared regions and that signer's row/signature region, and creates the final image-only signer PDF with pdf-lib. No source-PDF fallback is allowed.
 - Original and signer-copy SHA-256 values are bound in the workflow record.
 - Payment particulars are AES-256-GCM encrypted with envelope/signer/version associated data. Plaintext is never persisted to metadata.
 - Mobile verification records the payer/actor and timestamp; mobile rows are not payable without verification.
@@ -19,11 +19,19 @@ Approved scope: payment-only PDF workflow; preserve all existing non-payment sig
 
 ## Implementation status
 
-This PR introduces the isolated payment-sheet security domain and encryption/payment policy primitives. It now includes an isolated browser-side raster-copy component and tested pixel-isolation helper. The component is not mounted into the shared SignaturePlatform page: the portal-protection gate found that changing that page affects seven portal owners, and the Board Members Portal's existing repair window is expired. I removed the shared-page integration rather than expanding scope or bypassing another portal's approval gate. However, this is still not a complete Stage 1 workflow: the copies are not uploaded to Gateway, validated there, durably stored, hash-bound to authenticated signer identities, or served through signer-only routes. Stage 1 remains NOT COMPLETE. Synthetic tests cover required region completeness and per-signer pixel isolation.
+Stage 1 implementation is present in the Signature Portal's payment-only workspace. The requester selects the source PDF, marks shared regions and each signer's row/signature field, and previews every masked PNG page before submission. The browser submits only PNG page files plus the original requester PDF.
 
-**Current integration gates:** the isolated raster-copy component is not mounted in a real Signature Portal route. Gateway validation, durable hash binding/storage, authenticated create/invite/view/sign routes, requester notifications, and the final payment-specific signing lifecycle are not integrated. The current stage does not dispatch invitations. No PDF overlay rectangles or source-PDF fallback are used.
+The Gateway accepts no signer PDF upload. It validates the PNG signature/chunks/CRC, non-interlaced 8-bit RGBA format, decoded dimensions against the original PDF page at the fixed 2× render scale, per-page and aggregate pixel/byte limits, and black opaque pixels outside the allowed regions. It then creates each signer's multi-page image-only PDF using pdf-lib, calculates the authoritative SHA-256 hash, stores the original and signer PDFs privately, and binds each signer PDF hash to the original hash. A requester-only preview route serves the exact Gateway-generated PDF before invitation. The signer-copy route remains authenticated, invitation-gated and signer-isolated.
 
-**Encryption secret required:** Cloudflare secret IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY, base64url encoding of exactly 32 random bytes. The value must be created in the Cloudflare secret store and must never be committed, logged or pasted into chat. Without it, particulars writes fail closed.
+Synthetic coverage now includes two signers × three pages, a page-dimension mismatch, malformed PNG and CRC rejection, exposed-pixel rejection, image-only PDF output, Gateway PDF hash verification, requester-only preview, signer isolation, and explicit rejection of signer PDF uploads. No invitation is sent in Stage 1.
+
+**Cloudflare Free-plan limitation:** the documented Workers Free limit is 10 ms CPU time per HTTP request and 128 MB memory. The synthetic multi-page/multi-signer test validates behavior, not representative full-resolution CPU time on Cloudflare's production runtime. No deployment or remote Worker execution is authorised in this scope, so Free-plan CPU compliance is not yet established. The present implementation processes the upload, PNG decoding and PDF construction in one request; a measured full-resolution workload may exceed the Free CPU limit. Do not claim Free-plan suitability until a representative runtime measurement confirms it.
+
+## Integration gates
+
+Stage 2 invitation and signing routes, requester notifications, payer particulars workflow, Finance PDF and role access remain outside Stage 1. No invitation is sent by this workspace. Preserve all non-payment signing behavior.
+
+**Encryption secret required later:** Cloudflare secret IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY, base64url encoding of exactly 32 random bytes. Do not create or set it until the implementation is release-ready; then provide a non-printing generation/set procedure that preserves any existing value, includes backup and rotation guidance, and seek owner approval first.
 
 ## Validation and limitations
 
