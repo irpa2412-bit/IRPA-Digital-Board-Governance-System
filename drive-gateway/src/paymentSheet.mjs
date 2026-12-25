@@ -31,7 +31,7 @@ export async function validateImageOnlyPaymentCopy(bytes,{expectedPages=null,all
   if([pdf.getTitle(),pdf.getAuthor(),pdf.getSubject(),pdf.getCreator(),pdf.getProducer()].some(value=>String(value||"").trim())||String(pdf.getKeywords()||"").trim().length)throw fail("Signer copy contains document metadata.",422,"PAYMENT_SHEET_COPY_METADATA_PRESENT");
   if(pdf.catalog.get(PDFName.of("Names"))||pdf.catalog.get(PDFName.of("Metadata"))||pdf.catalog.get(PDFName.of("AcroForm")))throw fail("Signer copy contains attachments, metadata streams or interactive form content.",422,"PAYMENT_SHEET_COPY_ACTIVE_CONTENT");
   let totalRasterPixels=0;
-  for(const [pageIndex,page] of pdf.getPages().entries()){
+  for(const page of pdf.getPages()){
     const resources=page.node.Resources();
     const xObjects=resources?.get(PDFName.of("XObject"));
     const xObjectDict=xObjects?pdf.context.lookup(xObjects):null;
@@ -70,18 +70,19 @@ export async function validateImageOnlyPaymentCopy(bytes,{expectedPages=null,all
     if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||pixels>12000000||totalRasterPixels>30000000||!data||data.length!==pixels*4)throw fail("Signer-copy raster dimensions or decoded data are invalid or exceed the privacy-validation limit.",422,"PAYMENT_SHEET_COPY_RASTER_INVALID");
     const page=pdf.getPages()[pageNumber-1],pageWidth=page.getWidth(),pageHeight=page.getHeight();
     if(!bounds||Math.abs(Number(bounds.x))>0.5||Math.abs(Number(bounds.y))>0.5||Math.abs(Number(bounds.width)-pageWidth)>0.5||Math.abs(Number(bounds.height)-pageHeight)>0.5)throw fail("The signer-copy raster must cover the complete page without clipping or overlays.",422,"PAYMENT_SHEET_COPY_RASTER_BOUNDS");
-    const permitted=(Array.isArray(allowedRegions)?allowedRegions:[]).filter(region=>Number(region?.page)===pageNumber).map(region=>({
-      left:Math.max(0,Math.floor(Number(region.x)*width/100)),
-      top:Math.max(0,Math.floor(Number(region.y)*height/100)),
-      right:Math.min(width,Math.ceil((Number(region.x)+Number(region.width))*width/100)),
-      bottom:Math.min(height,Math.ceil((Number(region.y)+Number(region.height))*height/100))
-    }));
-    for(let y=0;y<height;y++){
-      for(let x=0;x<width;x++){
-        if(permitted.some(region=>x>=region.left&&x<region.right&&y>=region.top&&y<region.bottom))continue;
-        const offset=(y*width+x)*4;
-        if(data[offset]!==0||data[offset+1]!==0||data[offset+2]!==0||data[offset+3]!==255)throw fail("Signer copy contains unmasked pixels outside the explicitly permitted regions.",422,"PAYMENT_SHEET_COPY_UNMASKED_PIXELS");
-      }
+    const permittedPixels=new Uint8Array(pixels);
+    for(const region of (Array.isArray(allowedRegions)?allowedRegions:[])){
+      if(Number(region?.page)!==pageNumber)continue;
+      const left=Math.max(0,Math.floor(Number(region.x)*width/100));
+      const top=Math.max(0,Math.floor(Number(region.y)*height/100));
+      const right=Math.min(width,Math.ceil((Number(region.x)+Number(region.width))*width/100));
+      const bottom=Math.min(height,Math.ceil((Number(region.y)+Number(region.height))*height/100));
+      for(let y=top;y<bottom;y++)permittedPixels.fill(1,y*width+left,y*width+right);
+    }
+    for(let pixel=0;pixel<pixels;pixel++){
+      if(permittedPixels[pixel])continue;
+      const offset=pixel*4;
+      if(data[offset]!==0||data[offset+1]!==0||data[offset+2]!==0||data[offset+3]!==255)throw fail("Signer copy contains unmasked pixels outside the explicitly permitted regions.",422,"PAYMENT_SHEET_COPY_UNMASKED_PIXELS");
     }
   }
   return {pageCount,copyHash:await sha256Hex(input)};
