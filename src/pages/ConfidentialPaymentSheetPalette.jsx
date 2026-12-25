@@ -140,7 +140,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
    if(!gatewayResult?.id)throw new Error("Prepare and review the payment sheet before accepting payer terms.");
    if(!termsAccepted)throw new Error("Confirm the payer terms before continuing.");
    const current=auth.currentUser;if(!current)throw new Error("Sign in again before accepting payer terms.");
-   const token=await current.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\\/+$/,"");
+   const token=await current.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/terms",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}),credentials:"omit",cache:"no-store"});
    const result=await response.json().catch(()=>({}));if(!response.ok||result.ok!==true)throw new Error(result.error||"Payer terms were not recorded.");
    setTermsPersisted(true);
@@ -151,7 +151,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
   if(!gatewayResult?.id||!auth.currentUser)return;
   setManageBusy(true);setManageError("");
   try{
-   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\\/+$/,"");
+   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/manage",{headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store"});
    const result=await response.json().catch(()=>({}));if(!response.ok||result.ok!==true)throw new Error(result.error||"Payer management is unavailable.");
    setPayerRows(result.rows||[]);
@@ -162,7 +162,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
  const savePayerParticulars=async row=>{
   setManageError("");
   try{
-   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\\/+$/,"");
+   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/signers/"+encodeURIComponent(row.signerId)+"/particulars",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({particulars:row.particulars||{}}),credentials:"omit",cache:"no-store"});
    const result=await response.json().catch(()=>({}));if(!response.ok||result.ok!==true)throw new Error(result.error||"Payment particulars were not saved.");
    await loadPayerOverview();
@@ -172,7 +172,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
   const checks=mobileChecks[row.signerId]||{};
   if(!checks.number||!checks.name){setManageError("Confirm both the mobile number and registered name before verification.");return;}
   try{
-   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\\/+$/,"");
+   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/signers/"+encodeURIComponent(row.signerId)+"/mobile-verification",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({numberMatched:true,registeredNameMatched:true}),credentials:"omit",cache:"no-store"});
    const result=await response.json().catch(()=>({}));if(!response.ok||result.ok!==true)throw new Error(result.error||"Mobile verification was not recorded.");
    await loadPayerOverview();
@@ -180,7 +180,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
  };
  const markPayerRowPaid=async row=>{
   try{
-   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\\/+$/,"");
+   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/signers/"+encodeURIComponent(row.signerId)+"/paid",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json","Idempotency-Key":crypto.randomUUID()},body:"{}",credentials:"omit",cache:"no-store"});
    const result=await response.json().catch(()=>({}));if(!response.ok||result.ok!==true)throw new Error(result.error||"Payment status was not updated.");
    await loadPayerOverview();
@@ -188,7 +188,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
  };
  const downloadFinancePdf=async()=>{
   try{
-   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\\/+$/,"");
+   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/finance.pdf",{headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store"});
    if(!response.ok){const result=await response.json().catch(()=>({}));throw new Error(result.error||"Finance PDF access was denied.");}
    const url=URL.createObjectURL(await response.blob()),link=document.createElement("a");link.href=url;link.download="IRPA-payment-finance-report.pdf";link.click();URL.revokeObjectURL(url);
@@ -199,7 +199,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
   try{
    if(!gatewayResult?.id)throw new Error("Prepare and review the signer copies before dispatch.");
    if(!auth.currentUser)throw new Error("Sign in again before dispatching invitations.");
-   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\\/$/,"");
+   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/send",{method:"POST",headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store"});
    const result=await response.json().catch(()=>({}));
    if(!response.ok||result.ok!==true)throw new Error(result.error||"Payment-sheet invitations were not accepted.");
