@@ -359,6 +359,9 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const financeDenied=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"member-uid"});assert.equal(financeDenied.status,403);
  const financePdf=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"finance-uid"});assert.equal(financePdf.status,200);assert.equal(financePdf.headers.get("content-type"),"application/pdf");
  const paid=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1"}});assert.equal(paid.status,200);assert.equal((await paid.json()).status,"PAID");
+ const paidReplay=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1"}});assert.equal(paidReplay.status,200);assert.equal((await paidReplay.json()).idempotent,true);
+ const paidConflict=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1-retry"}});assert.equal(paidConflict.status,409);
+
  const payerPaid=await call("/api/payment-sheets/"+id+"/signers/preview-two/paid",{method:"POST",user:"owner-1",body:{idempotencyKey:"payment-2"}});assert.equal(payerPaid.status,200);
  const refreshedManage=await call("/api/payment-sheets/"+id+"/manage",{user:"owner-1"});assert.equal((await refreshedManage.json()).rows[0].status,"PAID");
  const paidFinancePdf=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"finance-uid"});assert.equal(paidFinancePdf.status,200,"paid rows remain in Finance reports");
@@ -367,6 +370,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  assert.equal(record.signers.every(row=>row.signedStorageId&&row.signedHash),true);
  assert.equal(record.audit.filter(event=>event.event==="PAYMENT_SIGNER_SIGNED").length,3);
  assert.equal(auditEvents.filter(event=>event.event==="PAYMENT_REQUESTER_NOTIFIED").length,3);
+ assert.equal(auditEvents.filter(event=>event.event==="PAYMENT_MARKED_PAID").length,2,"paid status transitions are audited");
  assert.ok(auditEvents.every(event=>event.paymentSheetId===id),"lifecycle audit stays in the payment-sheet audit boundary");
  assert.ok(firestoreCollections.length>0&&firestoreCollections.every(name=>["paymentSheets","paymentSheets_audit"].includes(name)),"Gateway lifecycle uses only paymentSheets and paymentSheets_audit, never generic documents or envelopes");
  assert.ok(storagePaths.length>0&&storagePaths.every(path=>String(path).startsWith("payment-sheets/")),"all stored copies remain under payment-sheets/");
