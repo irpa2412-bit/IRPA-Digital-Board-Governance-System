@@ -1,0 +1,110 @@
+import React,{useCallback,useEffect,useMemo,useRef,useState} from "react";
+import { PDFDocument } from "pdf-lib";
+import * as pdfjsLib from "pdfjs-dist";
+import PdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker&inline";
+import { downloadControlledDocumentBytes } from "../firebase/signatureStorage";
+import { auth } from "../firebase/config";
+import { copyAllowedPaymentRegions, validatePaymentMaskPlan } from "../utils/paymentSheetRaster.mjs";
+
+pdfjsLib.GlobalWorkerOptions.workerPort=new PdfWorker();
+const clean=value=>String(value??"").trim();
+const categories=[
+ {value:"title",label:"Shared — document title"},
+ {value:"period",label:"Shared — payment period"},
+ {value:"currency",label:"Shared — currency"},
+ {value:"headings",label:"Shared — column headings"},
+ {value:"declaration",label:"Shared — declaration"},
+ {value:"row",label:"Signer — own payment row"},
+ {value:"signature",label:"Signer — own signature field"}
+];
+async function loadSource(url,documentId){
+ if(!url)throw new Error("Select a controlled PDF before marking payment-sheet regions.");
+ if(String(url).startsWith("drive://"))return await downloadControlledDocumentBytes(String(url).slice(7),documentId);
+ const response=await fetch(url,{credentials:"same-origin",cache:"no-store"});
+ if(!response.ok)throw new Error("The authorised requester could not retrieve the selected source PDF.");
+ return new Uint8Array(await response.arrayBuffer());
+}
+async function digest(bytes){
+ const hash=await crypto.subtle.digest("SHA-256",bytes);
+ return [...new Uint8Array(hash)].map(v=>v.toString(16).padStart(2,"0")).join("");
+}
+export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],onCopiesReady=()=>{}}){
+ const canvasRef=useRef(null),pageRef=useRef(null),pdfRef=useRef(null),sourceBytesRef=useRef(null);
+ const [pageCount,setPageCount]=useState(0),[pageNumber,setPageNumber]=useState(1),[scale,setScale]=useState(1.5);
+ const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[regions,setRegions]=useState([]);
+ const [category,setCategory]=useState("title"),[signerUid,setSignerUid]=useState(""),[drag,setDrag]=useState(null);
+ const [copies,setCopies]=useState([]),[reviewed,setReviewed]=useState({});
+ const signers=useMemo(()=>recipients.filter(r=>r?.uid).map(r=>({uid:String(r.uid),name:r.name||r.email||"Signer",email:r.email||""})),[recipients]);
+ useEffect(()=>{if(!signerUid&&signers[0])setSignerUid(signers[0].uid);},[signers,signerUid]);
+ useEffect(()=>{let alive=true;setLoading(true);setError("");setCopies([]);setRegions([]);onCopiesReady([]);(async()=>{
+  try{
+   const bytes=await loadSource(sourceUrl,documentId);
+   const task=pdfjsLib.getDocument({data:bytes});
+   const pdf=await task.promise;
+   if(!alive){await pdf.destroy();return;}
+   pdfRef.current=pdf;sourceBytesRef.current=bytes;setPageCount(pdf.numPages);setPageNumber(1);
+   await renderPage(pdf,1,scale);
+  }catch(e){if(alive)setError(e?.message||"Unable to open the source PDF.");}
+  finally{if(alive)setLoading(false);}
+ })();return()=>{alive=false;try{pdfRef.current?.destroy()}catch{};pdfRef.current=null;sourceBytesRef.current=null;};},[sourceUrl,documentId]);
+ const renderPage=useCallback(async(pdf,n,zoom)=>{
+  const page=await pdf.getPage(n),viewport=page.getViewport({scale:zoom});
+  const canvas=canvasRef.current;if(!canvas)return;
+  canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+  canvas.style.width="100%";canvas.style.height="auto";
+  await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
+  pageRef.current={width:canvas.width,height:canvas.height,viewportWidth:viewport.width,viewportHeight:viewport.height};
+ },[]);
+ const changePage=async(n)=>{if(!pdfRef.current||n<1||n>pageCount)return;setPageNumber(n);try{await renderPage(pdfRef.current,n,scale)}catch(e){setError(e.message||"Page rendering failed.")}};
+ const start=e=>{if(!canvasRef.current)return;const rect=canvasRef.current.getBoundingClientRect();const x=(e.clientX-rect.left)*canvasRef.current.width/rect.width;const y=(e.clientY-rect.top)*canvasRef.current.height/rect.height;setDrag({x,y,rect});e.currentTarget.setPointerCapture?.(e.pointerId)};
+ const finish=e=>{if(!drag||!canvasRef.current)return;const rect=canvasRef.current.getBoundingClientRect();const x=(e.clientX-rect.left)*canvasRef.current.width/rect.width;const y=(e.clientY-rect.top)*canvasRef.current.height/rect.height;const left=Math.min(drag.x,x),top=Math.min(drag.y,y),width=Math.abs(x-drag.x),height=Math.abs(y-drag.y);setDrag(null);if(width<8||height<8)return;const isShared=["title","period","currency","headings","declaration"].includes(category);if(!isShared&&!signerUid){setError("Select a signer before marking that signer's row or signature field.");return;}setRegions(prev=>[...prev,{id:crypto.randomUUID(),page:pageNumber,category,signerUid:isShared?null:signerUid,x:left/canvasRef.current.width,y:top/canvasRef.current.height,width:width/canvasRef.current.width,height:height/canvasRef.current.height}]);setCopies([]);setReviewed({});onCopiesReady([])};
+ const removeRegion=id=>{setRegions(prev=>prev.filter(r=>r.id!==id));setCopies([]);setReviewed({});onCopiesReady([])};
+ const generate=async()=>{
+  setError("");setBusy(true);
+  try{
+   const plan=validatePaymentMaskPlan(regions,signers);
+   if(!plan.ok)throw new Error(plan.errors.join(" "));
+   const source=sourceBytesRef.current;if(!source)throw new Error("Source PDF bytes are unavailable.");
+   const pdf=pdfRef.current;if(!pdf)throw new Error("Source PDF is not loaded.");
+   const output=[];
+   for(const signer of signers){
+    const out=await PDFDocument.create();
+    out.setTitle("");out.setAuthor("");out.setSubject("");out.setCreator("");out.setProducer("");out.setKeywords([]);
+    for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
+     const sourcePage=await pdf.getPage(pageNo),viewport=sourcePage.getViewport({scale:2});
+     const sourceCanvas=document.createElement("canvas");sourceCanvas.width=Math.ceil(viewport.width);sourceCanvas.height=Math.ceil(viewport.height);
+     await sourcePage.render({canvasContext:sourceCanvas.getContext("2d"),viewport}).promise;
+     const masked=document.createElement("canvas");masked.width=sourceCanvas.width;masked.height=sourceCanvas.height;
+     copyAllowedPaymentRegions(sourceCanvas,masked,regions,signer.uid,pageNo);
+     const png=await new Promise((resolve,reject)=>masked.toBlob(blob=>blob?resolve(blob):reject(new Error("Could not encode the masked page.")),"image/png"));
+     const bytes=new Uint8Array(await png.arrayBuffer()),image=await out.embedPng(bytes);
+     const page=out.addPage([viewport.width/2,viewport.height/2]);
+     page.drawImage(image,{x:0,y:0,width:viewport.width/2,height:viewport.height/2});
+     sourceCanvas.width=sourceCanvas.height=1;masked.width=masked.height=1;
+    }
+    const bytes=await out.save({useObjectStreams:false,addDefaultPage:false});
+    output.push({signerUid:signer.uid,signerName:signer.name,signerEmail:signer.email,bytes,sha256:await digest(bytes),pageCount:pdf.numPages,reviewed:false});
+   }
+   setCopies(output);setReviewed({});onCopiesReady(output);
+  }catch(e){setError(e?.message||"Could not generate isolated signer copies.");}
+  finally{setBusy(false);}
+ };
+ const markReviewed=(uid,value)=>{setReviewed(prev=>({...prev,[uid]:value}));setCopies(prev=>prev.map(c=>c.signerUid===uid?{...c,reviewed:value}:c));};
+ return <section className="panel" data-payment-sheet-palette="true" style={{margin:"16px 0",border:"2px solid var(--border)"}}>
+  <div className="panel-heading"><div><span className="eyebrow">PAYMENT-ONLY REDACTION WORKSPACE</span><h3>Mark shared regions and each signer’s own row</h3><p className="muted">Only marked shared content and the selected signer’s row/signature pixels are copied into that signer’s PDF. Every other pixel is replaced with solid black before PDF creation. Totals remain hidden unless explicitly marked as a shared region.</p></div></div>
+  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10}}>
+   <label>Region type<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
+   <label>Signer<select value={signerUid} onChange={e=>setSignerUid(e.target.value)}>{signers.map(s=><option key={s.uid} value={s.uid}>{s.name}</option>)}</select></label>
+   <div style={{display:"flex",gap:8,alignItems:"end"}}><button type="button" className="secondary-button" disabled={pageNumber<=1} onClick={()=>changePage(pageNumber-1)}>Previous page</button><span>Page {pageNumber}/{pageCount||"—"}</span><button type="button" className="secondary-button" disabled={pageNumber>=pageCount} onClick={()=>changePage(pageNumber+1)}>Next page</button></div>
+  </div>
+  {loading&&<p role="status">Loading source PDF…</p>}{error&&<p role="alert" style={{color:"var(--danger,#b91c1c)"}}>{error}</p>}
+  <div style={{position:"relative",maxWidth:900,margin:"14px auto",touchAction:"none",border:"1px solid var(--border)"}}>
+   <canvas ref={canvasRef} onPointerDown={start} onPointerUp={finish} style={{display:"block",width:"100%",height:"auto",touchAction:"none",cursor:"crosshair"}}/>
+   {regions.filter(r=>r.page===pageNumber).map(r=><div key={r.id} style={{position:"absolute",left:(r.x*100)+"%",top:(r.y*100)+"%",width:(r.width*100)+"%",height:(r.height*100)+"%",border:"2px solid #0f766e",background:"rgba(15,118,110,.12)",pointerEvents:"none"}}><small style={{background:"#0f766e",color:"white",padding:2}}>{r.category}{r.signerUid?" · "+(signers.find(s=>s.uid===r.signerUid)?.name||"Signer"):""}</small></div>)}
+  </div>
+  <div style={{display:"grid",gap:6}}><strong>Marked regions</strong>{regions.length===0?<small className="muted">No regions marked. Mark every shared header/declaration and each signer's row and signature field.</small>:regions.map(r=><div key={r.id} style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"}}><small>Page {r.page} · {r.category} · {r.signerUid?signers.find(s=>s.uid===r.signerUid)?.name:"Shared"}</small><button type="button" className="text-button" onClick={()=>removeRegion(r.id)}>Remove</button></div>)}</div>
+  <div style={{display:"flex",gap:8,marginTop:14,flexWrap:"wrap"}}><button type="button" disabled={busy||loading||!signers.length||!regions.length} onClick={generate}>{busy?"Generating isolated copies…":"Generate signer-specific copies"}</button><span className="muted" style={{alignSelf:"center"}}>Generation is local to this authorised browser. No invitation is sent here.</span></div>
+  {copies.length>0&&<div style={{marginTop:16,display:"grid",gap:14}}><h4>Preview every signer copy before dispatch</h4>{copies.map(copy=><article key={copy.signerUid} style={{border:"1px solid var(--border)",borderRadius:8,padding:12}}><strong>{copy.signerName}</strong><small style={{display:"block",overflowWrap:"anywhere"}}>SHA-256: {copy.sha256}</small><iframe title={"Preview of masked copy for "+copy.signerName} src={URL.createObjectURL(new Blob([copy.bytes],{type:"application/pdf"}))} style={{width:"100%",height:420,border:"1px solid var(--border)",marginTop:8}}/><label style={{display:"flex",gap:8,marginTop:8}}><input type="checkbox" checked={!!reviewed[copy.signerUid]} onChange={e=>markReviewed(copy.signerUid,e.target.checked)}/>I reviewed this exact masked copy and approve it for Gateway validation.</label></article>)}</div>}
+  {copies.length>0&&<p role="status">{copies.filter(c=>reviewed[c.signerUid]).length} of {copies.length} signer copies reviewed. All copies must be reviewed before any dispatch step.</p>}
+ </section>;
+}
