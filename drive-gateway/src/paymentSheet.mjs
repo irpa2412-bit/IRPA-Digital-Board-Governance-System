@@ -334,7 +334,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       row.sessionTokenHash=sessionHash;row.sessionExpiresAt=expiresAt;
       await appendAudit(record,{event:"PAYMENT_SIGNER_EMAIL_VERIFIED",actorUid:String(user.uid),signerId:row.signerId,at:now().toISOString()});
       await saveRecord(record);
-      return {ok:true,id,signer:{signerId:row.signerId,name:row.signerName,status:row.status,sessionToken:session.token,sessionExpiresAt:expiresAt}};
+      return {ok:true,id,signer:{signerId:row.signerId,name:row.signerName,status:row.status,signatureField:row.signatureField,sessionToken:session.token,sessionExpiresAt:expiresAt}};
     },
     async signerCopyForSession({id,signerId,sessionToken,user}) {
       const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
