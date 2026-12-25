@@ -23,5 +23,13 @@ test("signer copy starts fully black and copies only shared plus that signer's p
  assert.deepEqual(calls[1],["fillRect",0,0,100,100]);
  const draws=calls.filter(c=>c[0]==="drawImage");
  assert.equal(draws.length,7);
- assert.equal(draws.some(c=>c[4]===50),false);
+ assert.equal(draws.some(c=>c[2]===50),false);
+ const totalsPlan=[...fullPlan,{category:"totals",signerUid:null,page:1,x:.8,y:.8,width:.1,height:.1}];
+ const totalsDest={...dest};
+ const totalsCalls=[];
+ totalsDest.getContext=()=>({set fillStyle(v){totalsCalls.push(["fillStyle",v])},fillRect(...a){totalsCalls.push(["fillRect",...a])},drawImage(...a){totalsCalls.push(["drawImage",...a])}});
+ copyAllowedPaymentRegions(source,totalsDest,totalsPlan,"a",1);
+ const totalsDraws=totalsCalls.filter(c=>c[0]==="drawImage");
+ assert.equal(totalsDraws.length,8);
+ assert.equal(totalsDraws.some(c=>c[2]===80),true);
 });
