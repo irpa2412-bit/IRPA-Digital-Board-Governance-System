@@ -70,10 +70,13 @@ export async function validateImageOnlyPaymentCopy(bytes,{expectedPages=null,all
       let images;
       try{images=await extractImages(rasterDocument,pageNumber,{format:"rgba"});}catch{throw fail("Signer-copy raster could not be independently decoded for privacy validation.",422,"PAYMENT_SHEET_COPY_RASTER_INVALID");}
       if(!Array.isArray(images)||images.length!==1)throw fail("Every signer-copy page must decode to exactly one flattened raster image.",422,"PAYMENT_SHEET_COPY_NOT_IMAGE_ONLY");
-      const image=images[0],width=Number(image?.width),height=Number(image?.height),data=image?.data,bounds=image?.bounds;
+      const image=images[0],width=Number(image?.width),height=Number(image?.height),rawData=image?.data,bounds=image?.bounds;
+      const data=rawData instanceof ArrayBuffer?new Uint8Array(rawData):ArrayBuffer.isView(rawData)?new Uint8Array(rawData.buffer,rawData.byteOffset,rawData.byteLength):null;
       const pixels=width*height;
       totalRasterPixels+=pixels;
-      if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||pixels>12000000||totalRasterPixels>30000000||!data||data.length!==pixels*4)throw fail("Signer-copy raster dimensions or decoded data are invalid or exceed the privacy-validation limit.",422,"PAYMENT_SHEET_COPY_RASTER_INVALID");
+      if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1)throw fail("Signer-copy raster has invalid decoded pixel dimensions.",422,"PAYMENT_SHEET_COPY_RASTER_INVALID");
+      if(pixels>12000000||totalRasterPixels>30000000)throw fail("Signer-copy raster exceeds the privacy-validation pixel limit.",422,"PAYMENT_SHEET_COPY_RASTER_INVALID");
+      if(!data||data.length!==pixels*4)throw fail("Signer-copy raster decoder did not return complete RGBA pixel data.",422,"PAYMENT_SHEET_COPY_RASTER_INVALID");
       const page=pdf.getPages()[pageNumber-1],pageWidth=page.getWidth(),pageHeight=page.getHeight();
       if(!bounds||Math.abs(Number(bounds.x))>0.5||Math.abs(Number(bounds.y))>0.5||Math.abs(Number(bounds.width)-pageWidth)>0.5||Math.abs(Number(bounds.height)-pageHeight)>0.5)throw fail("The signer-copy raster must cover the complete page without clipping or overlays.",422,"PAYMENT_SHEET_COPY_RASTER_BOUNDS");
       const permittedPixels=new Uint8Array(pixels);
