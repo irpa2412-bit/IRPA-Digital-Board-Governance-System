@@ -1149,6 +1149,17 @@ async function createFeatureModuleContext(moduleName, env) {
         verifyExecutiveDirector: async () => verifyExecutiveDirector(user)
       });
     },
+    paymentSheetEncryptionKey: String(env.PAYMENT_SHEET_ENCRYPTION_KEY||""),
+    resolvePaymentFinanceAuthority: async user => {
+      const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
+      const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
+      const member=firestoreDocumentToPlain(identity.memberRecord)||{},employee=firestoreDocumentToPlain(identity.employeeRecord)||{};
+      const roles=[member.role,member.title,member.position,member.departmentalRole,member.currentAppointment?.title,member.currentAppointment?.position,member.currentAppointment?.designation,...(Array.isArray(member.roles)?member.roles:[]),...(Array.isArray(member.assignedRoles)?member.assignedRoles:[]),...(Array.isArray(member.selectedRoles)?member.selectedRoles:[]),employee.role,employee.title,employee.position,employee.departmentalRole,employee.currentAppointment?.title,employee.currentAppointment?.position,employee.currentAppointment?.designation,...(Array.isArray(employee.roles)?employee.roles:[]),...(Array.isArray(employee.assignedRoles)?employee.assignedRoles:[]),...(Array.isArray(employee.selectedRoles)?employee.selectedRoles:[])].filter(Boolean);
+      const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
+      const financeRoleKeys=new Set(["executivedirector","directorfinanceadministration","directorfinanceandadministration","directoroffinanceadministration","directoroffinanceandadministration","dfa","financemanager","accountant","financeofficer","financepersonnel"]);
+      const financeStaff=String(employee.department||member.department||"")==="Finance & Administration"&&["Finance Unit","Accounting Unit","Finance & Administration","Finance Department","Accounting"].includes(String(employee.unit||employee.unitName||member.unit||member.unitName||""));
+      return roles.some(role=>financeRoleKeys.has(normalise(role)))||financeStaff;
+    },
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
       if(!uid)throw Object.assign(new Error("A verified Firebase account is required."),{status:401,code:"AUTH_REQUIRED"});
