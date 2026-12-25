@@ -4,6 +4,7 @@ import { PDFDocument, StandardFonts } from "pdf-lib";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
 import { createPaymentSheetService, validateImageOnlyPaymentCopy, sha256Hex } from "../src/paymentSheet.mjs";
 import { handlePaymentSheetRoute } from "../src/paymentSheetRouter.mjs";
+import { dispatchFeatureModule } from "../src/featureModuleDispatcher.mjs";
 import {
   encryptPaymentParticulars,decryptPaymentParticulars,validatePaymentSheetConfiguration,
   assertPayerControlledTermsUnchanged,assertPaymentCanBeMarkedPaid,updatePaymentParticulars,
@@ -148,6 +149,29 @@ test("real Gateway prepare route accepts synthetic multipart data and stores it 
  assert.equal(response.status,201);
  const result=await response.json();assert.equal(result.ok,true);assert.equal(result.status,"PREPARED");
  assert.equal(storage.objs.size,3);
+});
+
+test("real Gateway dispatcher mounts the authenticated payment-sheet prepare route behind the existing e-sign module gate",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest();
+ const ctx={
+  authenticate:async()=>({uid:"owner-1",email:"owner@example.org",emailVerified:true}),
+  firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
+  storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
+ };
+ const source=await sourcePdf(),copy=await imageOnlyPdf(),hash=await sha256Hex(copy),form=new FormData();
+ form.append("manifest",JSON.stringify(input));form.append("source",new Blob([source],{type:"application/pdf"}),"source.pdf");
+ for(const signer of input.signers){form.append("copy:"+signer.signerId,new Blob([copy],{type:"application/pdf"}),signer.signerId+".pdf");form.append("hash:"+signer.signerId,hash);}
+ const request=new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",headers:{"x-test-user":"owner-1"},body:form});
+ const disabled=await dispatchFeatureModule(request,{ESIGN_MODULE_ENABLED:"false"},undefined,async()=>ctx);
+ assert.equal(disabled.status,404);
+ const response=await dispatchFeatureModule(request,{ESIGN_MODULE_ENABLED:"true"},undefined,async moduleName=>{assert.equal(moduleName,"payment-sheet");return ctx;});
+ assert.equal(response.status,201);
+ const result=await response.json();assert.equal(result.ok,true);assert.equal(result.status,"PREPARED");
+ assert.equal(storage.objs.size,3);
+ const record=await meta.get("paymentSheets",result.id);
+ assert.equal(record.signerCopies.length,2);
+ assert.equal(record.signers.every(signer=>signer.invitationStatus==="NOT_SENT"),true);
 });
 
 test("real Gateway signer-copy route serves only the invited signer's own hash-bound PDF",async()=>{
