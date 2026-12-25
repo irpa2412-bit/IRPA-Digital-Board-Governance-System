@@ -13,7 +13,8 @@ const baseContext = () => ({
   },
   storage: {
     get: async (path, id) => ({ path, id }),
-    put: async item => ({ id: "stored", path: item.path })
+    put: async item => ({ id: "stored", path: item.path }),
+    delete: async (path, id) => ({ deleted: true, path, id })
   },
   audit: { write: async () => ({ ok: true }) },
   mailer: { sendInvitation: async () => ({ ok: true }) },
@@ -28,7 +29,7 @@ const baseContext = () => ({
 
 test("flag-off modules return 404 before context construction", async () => {
   let constructions = 0;
-  for (const path of ["/api/word-signing", "/api/word-signing/envelopes", "/api/electronic-stamp", "/api/electronic-stamp/upload"]) {
+  for (const path of ["/api/word-signing", "/api/word-signing/envelopes", "/api/payment-sheets", "/api/payment-sheets/prepare", "/api/electronic-stamp", "/api/electronic-stamp/upload"]) {
     for (const env of [{}, { WORD_SIGNING_MODULE_ENABLED: "false", ELECTRONIC_STAMP_MODULE_ENABLED: "false" }]) {
       const response = await dispatchFeatureModule(request(path), env, undefined, async () => { constructions++; return baseContext(); });
       assert.equal(response.status, 404, path);
@@ -99,8 +100,20 @@ test("module exceptions are scoped and do not intercept existing routes", async 
   assert.equal(await dispatchFeatureModule(request("/api/signature-workflow/draft"), {}), null);
 });
 
-test("feature-module route registration remains limited to the two existing prefixes", () => {
-  assert.deepEqual(featureModuleRoutePrefixes(), ["/api/word-signing", "/api/electronic-stamp"]);
+test("feature-module route registration contains only the three declared isolated prefixes", () => {
+  assert.deepEqual(featureModuleRoutePrefixes(), ["/api/word-signing", "/api/payment-sheets", "/api/electronic-stamp"]);
+});
+
+
+test("payment-sheet cleanup deletion is available only within its declared storage prefix", async () => {
+  const payment = createRestrictedFeatureModuleContext("payment-sheet", baseContext());
+  const word = createRestrictedFeatureModuleContext("word-signing", baseContext());
+  const stamp = createRestrictedFeatureModuleContext("electronic-stamp", baseContext());
+  assert.equal(typeof payment.storage.delete, "function");
+  assert.deepEqual(await payment.storage.delete("payment-sheets/", "copy-1"), { deleted: true, path: "payment-sheets/", id: "copy-1" });
+  await assert.rejects(() => payment.storage.delete("documents/private/", "copy-1"), error => error.code === "FEATURE_MODULE_STORAGE_FORBIDDEN");
+  assert.equal("delete" in word.storage, false);
+  assert.equal("delete" in stamp.storage, false);
 });
 
 test("electronic-stamp capabilities are module-scoped and absent from word-signing", () => {
