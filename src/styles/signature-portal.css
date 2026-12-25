@@ -144,3 +144,50 @@
 .signature-field-palette button:disabled {
   text-decoration: none;
 }
+
+
+/* Confidential payment palette: explicit declaration and clear separation from the general signing palette. */
+.signature-confidential-payment-workspace {
+  margin: 14px 0 18px;
+  padding: 16px;
+  border: 2px solid #b45309;
+  border-radius: 12px;
+  background: #fff7ed;
+  color: #431407;
+}
+.signature-confidential-payment-heading h3 {
+  margin: 5px 0 8px;
+  color: #431407;
+}
+.signature-confidential-payment-workspace p {
+  color: #7c2d12;
+  line-height: 1.55;
+}
+.signature-confidential-payment-declaration {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #c2410c;
+  border-radius: 8px;
+  background: #ffedd5;
+  color: #431407;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.signature-confidential-payment-declaration input {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  margin-top: 2px;
+  accent-color: #9a3412;
+}
+.signature-confidential-payment-locked {
+  padding: 10px 12px;
+  border-left: 4px solid #c2410c;
+  background: #ffedd5;
+  color: #7c2d12;
+  font-weight: 700;
+}
