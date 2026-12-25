@@ -2,6 +2,7 @@ import {test,expect} from "playwright/test";
 import {createHash} from "node:crypto";
 const gateway="**/api/payment-sheets/PAY-test1234";
 const pdf="%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF";
+const pdfHash=createHash("sha256").update(pdf).digest("hex");
 test("owner collection page fits a phone viewport and keeps rows readable",async({page})=>{
  await page.setViewportSize({width:360,height:800});
  const ownerSessionHeaders=[];
