@@ -133,7 +133,7 @@ async function createMultipartRequest(uploadId, ownerUid, options = {}) {
 }
 async function readWorkerdSnapshot() {
   if (process.platform !== "linux") return null;
-  const names = (await readdir("/proc").catch(() => [])).filter(name => /^\\d+$/.test(name));
+  const names = (await readdir("/proc").catch(() => [])).filter(name => /^\d+$/.test(name));
   const processes = new Map();
   await Promise.all(names.map(async pid => {
     try {
@@ -143,7 +143,7 @@ async function readWorkerdSnapshot() {
         readFile("/proc/"+pid+"/status","utf8"),
         readFile("/proc/"+pid+"/cmdline","utf8").catch(() => "")
       ]);
-      const fields=stat.slice(stat.lastIndexOf(")")+2).trim().split(/\\s+/),rss=status.match(/^VmRSS:\\s+(\\d+)\\s+kB/m);
+      const fields=stat.slice(stat.lastIndexOf(")")+2).trim().split(/\s+/),rss=status.match(/^VmRSS:\s+(\d+)\s+kB/m);
       processes.set(Number(pid),{ppid:Number(fields[1]),cpuTicks:Number(fields[11])+Number(fields[12]),comm:comm.trim(),cmdline,rssBytes:Number(rss?.[1]||0)*1024});
     } catch {}
   }));
@@ -198,6 +198,9 @@ test("Workerd SQLite Durable Object validates three signers × two realistic Let
   const response = await stub.fetch(multipart.request);
   const elapsedMs = performance.now() - started;
   const resourceMetrics = await sampler.stop();
+  assert.equal(resourceMetrics.cpuSource, "Workerd process tree (/proc)", "resource metrics must come from the Workerd process, not the Node test harness");
+  assert.equal(resourceMetrics.memorySource, "Workerd process RSS", "memory metrics must come from the Workerd process, not the Node test harness");
+  assert.ok(resourceMetrics.peakRssBytes > 0, "Workerd process RSS must be measurable");
   const result = await response.json();
   assert.equal(response.status, 201, JSON.stringify(result));
   assert.equal(result.totalPixels, TOTAL_PIXELS);
