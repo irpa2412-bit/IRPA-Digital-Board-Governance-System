@@ -286,7 +286,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(String(input?.documentOwnerUid||"")!==String(requester.uid))throw fail("Only the authenticated document owner may prepare this payment sheet.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
       const config=validatePreparedPaymentInput(input);
       const original=new Uint8Array(sourceBytes||[]);
-      if(!original.length)throw fail("The original source PDF is unavailable.",422);\n      if(original.length>10*1024*1024)throw fail("The original source PDF exceeds the 10 MB limit.",413,"PAYMENT_SHEET_SOURCE_TOO_LARGE");
+      if(!original.length)throw fail("The original source PDF is unavailable.",422);
+      if(original.length>10*1024*1024)throw fail("The original source PDF exceeds the 10 MB limit.",413,"PAYMENT_SHEET_SOURCE_TOO_LARGE");
       let sourcePdf;
       try{sourcePdf=await PDFDocument.load(original,{updateMetadata:false});}catch{throw fail("The original source is not a valid PDF.",422,"PAYMENT_SHEET_SOURCE_INVALID");}
       const originalHash=await sha256Hex(original),pageCount=sourcePdf.getPageCount();
@@ -297,7 +298,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       for(const signer of config.signers){
         const supplied=bySigner.get(String(signer.signerId));
         if(!supplied?.bytes)throw fail("A masked copy is missing for signer "+signer.signerId+".",422,"PAYMENT_SHEET_SIGNER_COPY_MISSING");
-        const allowedRegions=[...config.sharedRegions,signer.rowRegion,signer.signatureField];\n        const checked=await validateImageOnlyPaymentCopy(supplied.bytes,{expectedPages:pageCount,allowedRegions});
+        const allowedRegions=[...config.sharedRegions,signer.rowRegion,signer.signatureField];
+        const checked=await validateImageOnlyPaymentCopy(supplied.bytes,{expectedPages:pageCount,allowedRegions});
         if(clean(supplied.copyHash).toLowerCase()!==checked.copyHash)throw fail("The browser copy hash does not match the Gateway-calculated hash.",409,"PAYMENT_SHEET_COPY_HASH_MISMATCH");
         if(checked.copyHash===originalHash)throw fail("Signer copy is identical to the original source.",422,"PAYMENT_SHEET_COPY_EQUALS_ORIGINAL");
         validated.push({signer,bytes:new Uint8Array(supplied.bytes),copyHash:checked.copyHash,pageCount:checked.pageCount});
