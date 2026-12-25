@@ -105,7 +105,7 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);
    let body;try{body=await request.json();}catch{throw fail("Payment-sheet signature payload is invalid.");}
    const sendOwnerNotice=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
-   const result=await service.signPaymentRow({id:signMatch[1],signerId:signMatch[2],sessionToken:String(body.sessionToken||""),signature:body.signature,consent:body.consent,user,sendOwnerNotice,appUrl:ctx.appUrl});
+   const result=await service.signPaymentRow({id:signMatch[1],signerId:signMatch[2],sessionToken:String(body.sessionToken||""),signature:body.signature,consent:body.consent,confirmParticulars:body.confirmParticulars===true,user,sendOwnerNotice,appUrl:ctx.appUrl});
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="GET"&&collectionMatch){
