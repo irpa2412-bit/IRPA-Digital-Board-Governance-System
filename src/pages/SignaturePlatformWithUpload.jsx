@@ -24,7 +24,7 @@ export default function SignaturePlatformWithUpload({signerOnly=false,signingEnv
   </>}
  </section>}
  </>}
- <SignaturePlatform signerOnly={signerOnly} signingEnvelopeId={signingEnvelopeId} initialDocument={doc}/>
+ {!paymentMode&&<SignaturePlatform signerOnly={signerOnly} signingEnvelopeId={signingEnvelopeId} initialDocument={doc}/>}
  {!signerOnly&&<SignatureRecoveryOwnerEnvelopes/>}
  </div>;
 }
