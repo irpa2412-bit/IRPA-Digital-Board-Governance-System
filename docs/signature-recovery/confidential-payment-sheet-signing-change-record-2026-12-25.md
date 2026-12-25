@@ -27,15 +27,27 @@ Synthetic coverage now includes two signers × three pages, a page-dimension mis
 
 **Cloudflare Free-plan limitation:** the documented Workers Free limit is 10 ms CPU time per HTTP request and 128 MB memory. The synthetic multi-page/multi-signer test validates behavior, not representative full-resolution CPU time on Cloudflare's production runtime. No deployment or remote Worker execution is authorised in this scope, so Free-plan CPU compliance is not yet established. The present implementation processes the upload, PNG decoding and PDF construction in one request; a measured full-resolution workload may exceed the Free CPU limit. Do not claim Free-plan suitability until a representative runtime measurement confirms it.
 
-## Integration gates
+## Stage 2 approval and implementation (2026-12-25)
 
-Stage 2 invitation and signing routes, requester notifications, payer particulars workflow, Finance PDF and role access remain outside Stage 1. No invitation is sent by this workspace. Preserve all non-payment signing behavior.
+The owner explicitly approved a payment-only bridge: reuse existing email-link verification, mail transport and signing helpers where they can operate without generic document records; otherwise use payment-specific code. Do not create generic `documents` or `envelopes` records. All payment workflow state is stored only in `paymentSheets`, `paymentSheets_audit` and `payment-sheets/` storage.
 
-**Encryption secret required later:** Cloudflare secret IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY, base64url encoding of exactly 32 random bytes. Do not create or set it until the implementation is release-ready; then provide a non-printing generation/set procedure that preserves any existing value, includes backup and rotation guidance, and seek owner approval first.
+The approved Stage 2 scope is implemented in the draft branch:
+- Three-signer invitation dispatch, signer email verification, isolated signer copies and signing.
+- One owner collection link with verified-email access and a short-lived Gateway session.
+- Immediate requester notifications after each signature; emails contain links only.
+- Payer terms acceptance, payer- or signer-entered encrypted particulars, and manual mobile-number/name verification.
+- Finance-only PDF generation, paid-state transitions and payer/Finance access controls.
+- Session credentials are sent in headers rather than URL query strings; stale particulars versions are rejected at signing.
+
+No payment copies are written to generic documents, My Documents or shared Drive folders. No generic completion emails are sent. Non-payment signing behavior remains unchanged and is covered by the existing regression suite.
+
+**Validation status:** the three-signer Gateway route test and phone-size owner/signer browser tests are present. The relevant GitHub Actions jobs are queued, so this record does not claim that the acceptance tests or web build have passed.
+
+**Encryption secret:** the code reads the existing Cloudflare secret `IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY` and fails closed before terms acceptance if it is absent. No secret was created, changed or printed. Do not create or rotate it without separate owner approval.
 
 ## Validation and limitations
 
 - Unit tests use synthetic names, amounts, account details and PDF byte fixtures only. `tests/payment-sheet-raster.test.mjs` verifies that every shared region and each signer row/signature are required, and that a signer's output canvas is black-filled before only shared plus that signer's own regions are copied.
 - No live signer invitation, real document, production record, rules publication, feature flag, merge or deployment is part of this PR.
-- Before release, complete Gateway-side image-only PDF validation and hash binding/storage; authenticated create/invite/view/sign routes; immediate requester notifications; payer terms and encrypted particulars; row-level concurrency; requester compilation; separate Finance PDF; role/access checks; signature stamping; payment idempotency; phone-screen and 60-second tests; and all relevant portal lock tests.
+- Before release, require the three-signer real-route acceptance test, the owner/signer phone-size browser tests, measured signing duration below 60 seconds, the web build and non-payment signing regressions to pass. Cloudflare Free CPU compliance remains unproven until a representative Workerd/Cloudflare runtime measurement is available; do not infer it from Node timing alone.
 - One consolidated test-failure register remains authoritative.
