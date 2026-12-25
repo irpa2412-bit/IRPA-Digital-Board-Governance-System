@@ -18,8 +18,9 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
    if(current.emailVerified!==true){setNeedsVerification(true);return;}
    const idToken=await current.getIdToken(true),headers={Authorization:"Bearer "+idToken,Accept:"application/json"};
    if(ownerSheetId){
-    const collectionUrl=gateway+"/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/collection"+(ownerSessionToken?"?session="+encodeURIComponent(ownerSessionToken):"");
-    let response=await fetch(collectionUrl,{headers,credentials:"omit",cache:"no-store"});
+    const collectionUrl=gateway+"/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/collection";
+    const collectionHeaders=ownerSessionToken?{...headers,"X-Payment-Session":ownerSessionToken}:headers;
+    let response=await fetch(collectionUrl,{headers:collectionHeaders,credentials:"omit",cache:"no-store"});
     let data=await response.json().catch(()=>({}));
     if(response.status===401&&data.code==="PAYMENT_SHEET_OWNER_SESSION_EXPIRED"){
      setOwnerSessionToken("");
@@ -37,7 +38,7 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
    if(!opened.ok||openData.ok!==true)throw new Error(openData.error||"This signer invitation is unavailable.");
    const activeSession=String(openData.signer?.sessionToken||"");
    if(!activeSession)throw new Error("The verified signing session was not created.");
-   const copy=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/signers/"+encodeURIComponent(signerId)+"/copy.pdf?session="+encodeURIComponent(activeSession),{headers,credentials:"omit",cache:"no-store"});
+   const copy=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/signers/"+encodeURIComponent(signerId)+"/copy.pdf",{headers:{...headers,"X-Payment-Session":activeSession},credentials:"omit",cache:"no-store"});
    if(!copy.ok)throw new Error("The signer-specific PDF is unavailable.");
    const bytes=new Uint8Array(await copy.arrayBuffer());
    if(bytes.length<5||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("The Gateway did not return a valid signer PDF.");
