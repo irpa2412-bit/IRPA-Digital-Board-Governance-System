@@ -207,7 +207,7 @@ async function main() {
   const md = [
     "# Test Failure Register", "",
     "- Run: [" + runId + "](" + runUrl + ")",
-    "- Commit: " + (process.env.GITHUB_SHA || "unknown"),
+    "- Commit: " + ((process.env.REGISTER_HEAD_SHA || process.env.GITHUB_SHA) || "unknown"),
     "- Base SHA: " + (baseSha || "not supplied"),
     "- Suites executed: **" + results.length + "**",
     "- Passed suites: **" + results.filter(x => x.status === 0).length + "**",
@@ -231,7 +231,7 @@ async function main() {
   fs.mkdirSync(path.join(ROOT, "reports"), { recursive: true });
   fs.writeFileSync(path.join(ROOT, "reports/test-failure-register.md"), report);
   fs.writeFileSync(path.join(ROOT, "reports/test-failure-register.json"), JSON.stringify({
-    runId, runUrl, headSha: process.env.GITHUB_SHA || "unknown", baseSha,
+    runId, runUrl, headSha: (process.env.REGISTER_HEAD_SHA || process.env.GITHUB_SHA) || "unknown", baseSha,
     suiteCount: results.length, passedSuites: results.filter(x => x.status === 0).length,
     failedSuites: results.filter(x => x.status !== 0).length, failureCount: failures.length,
     causeCounts: counts, failures, suites: results.map(({ output, ...x }) => x)
