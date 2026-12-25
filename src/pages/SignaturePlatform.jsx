@@ -349,7 +349,7 @@ function FieldBox({field,selected,onSelect,onMove,onResize,onDelete,zoom,recipie
 
 function isConfidentialPaymentDocument(document){
  const classification=String(document?.classification||document?.accessLevel||"").trim().toUpperCase();
- const type=String(document?.documentType||document?.type||"").trim().toUpperCase().replace(/[\\s-]+/g,"_");
+ const type=String(document?.documentType||document?.type||"").trim().toUpperCase().replace(/[\s-]+/g,"_");
  return classification==="CONFIDENTIAL"&&(type==="PAYMENT_SHEET"||(type.includes("PAYMENT")&&type.includes("SHEET")));
 }
 function ConfidentialPaymentDocumentWorkspace({sourceUrl,documentId,recipients=[]}){
