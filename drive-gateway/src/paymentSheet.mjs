@@ -28,7 +28,7 @@ export async function validateImageOnlyPaymentCopy(bytes,{expectedPages=null,all
   try{pdf=await PDFDocument.load(input,{updateMetadata:false});}catch{throw fail("Signer copy PDF could not be parsed.",422,"PAYMENT_SHEET_COPY_INVALID");}
   const pageCount=pdf.getPageCount();
   if(pageCount<1||pageCount>100||(expectedPages!==null&&pageCount!==Number(expectedPages)))throw fail("Signer copy page count does not match the source.",422,"PAYMENT_SHEET_COPY_PAGE_COUNT");
-  if([pdf.getTitle(),pdf.getAuthor(),pdf.getSubject(),pdf.getCreator(),pdf.getProducer()].some(value=>String(value||"").trim())||pdf.getKeywords().length)throw fail("Signer copy contains document metadata.",422,"PAYMENT_SHEET_COPY_METADATA_PRESENT");
+  if([pdf.getTitle(),pdf.getAuthor(),pdf.getSubject(),pdf.getCreator(),pdf.getProducer()].some(value=>String(value||"").trim())||String(pdf.getKeywords()||"").trim().length)throw fail("Signer copy contains document metadata.",422,"PAYMENT_SHEET_COPY_METADATA_PRESENT");
   if(pdf.catalog.get(PDFName.of("Names"))||pdf.catalog.get(PDFName.of("Metadata"))||pdf.catalog.get(PDFName.of("AcroForm")))throw fail("Signer copy contains attachments, metadata streams or interactive form content.",422,"PAYMENT_SHEET_COPY_ACTIVE_CONTENT");
   for(const page of pdf.getPages()){
     const resources=page.node.Resources();
