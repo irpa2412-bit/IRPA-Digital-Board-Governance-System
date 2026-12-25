@@ -52,7 +52,7 @@ export async function validateImageOnlyPaymentCopy(bytes,{expectedPages=null,all
   const {extractText,extractImages,getDocumentProxy,getResolvedPDFJS}=await import("unpdf");
   let rasterDocument;
   try{
-    rasterDocument=await getDocumentProxy(input,{maxImageSize:12000000});
+    rasterDocument=await getDocumentProxy(input,{maxImageSize:12000000,isOffscreenCanvasSupported:false,isImageDecoderSupported:false});
     const {OPS}=await getResolvedPDFJS();
     if(!OPS)throw fail("PDF operator validation is unavailable.",422,"PAYMENT_SHEET_COPY_RASTER_INVALID");
     const allowedOperatorNames=["dependency","save","restore","transform","setGState","beginGroup","endGroup","beginMarkedContent","beginMarkedContentProps","endMarkedContent","paintImageXObject","paintInlineImageXObject","paintImageMaskXObject"];
