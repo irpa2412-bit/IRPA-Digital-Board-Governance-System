@@ -390,7 +390,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
 
  const record=await meta.get("paymentSheets",id);
  assert.equal(record.signers.every(row=>row.signedStorageId&&row.signedHash),true);
- assert.equal(record.audit.filter(event=>event.event==="PAYMENT_SIGNER_SIGNED").length,3);
+ const signerSignedEvents=record.audit.filter(event=>event.event==="PAYMENT_SIGNER_SIGNED");assert.equal(signerSignedEvents.length,4,"three initial signatures plus the required re-sign after particulars changed");assert.equal(new Set(signerSignedEvents.map(event=>event.signerId)).size,3,"the re-sign is a second signing event for the same signer, not a fourth signer");
  assert.equal(auditEvents.filter(event=>event.event==="PAYMENT_REQUESTER_NOTIFIED").length,4,"three initial signer notices plus the required requester notice after the re-sign");
  assert.equal(auditEvents.filter(event=>event.event==="PAYMENT_MARKED_PAID").length,2,"paid status transitions are audited");
  assert.ok(auditEvents.every(event=>event.paymentSheetId===id),"lifecycle audit stays in the payment-sheet audit boundary");
