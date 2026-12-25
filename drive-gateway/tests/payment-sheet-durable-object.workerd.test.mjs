@@ -111,7 +111,7 @@ test("Workerd SQLite Durable Object validates three signers × two realistic Let
   const mf = new Miniflare(convertV4MiniflareOptions({
     scriptPath: new URL("../src/index.js", import.meta.url).pathname,
     modules: true,
-    compatibilityDate: "2026-09-29",
+    compatibilityDate: "2026-09-24",
     durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
     cpuLimit: 30_000,
     cf: false
@@ -170,7 +170,7 @@ test("Workerd Durable Object rejects a non-black pixel outside the assigned sign
   const mf = new Miniflare(convertV4MiniflareOptions({
     scriptPath: new URL("../src/index.js", import.meta.url).pathname,
     modules: true,
-    compatibilityDate: "2026-09-29",
+    compatibilityDate: "2026-09-24",
     durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
     cpuLimit: 30_000,
     cf: false
@@ -194,7 +194,7 @@ test("Gateway prepare route delegates three-signer PNG checking and PDF creation
   const mf = new Miniflare(convertV4MiniflareOptions({
     scriptPath: new URL("../src/index.js", import.meta.url).pathname,
     modules: true,
-    compatibilityDate: "2026-09-29",
+    compatibilityDate: "2026-09-24",
     durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
     cpuLimit: 30_000,
     cf: false
