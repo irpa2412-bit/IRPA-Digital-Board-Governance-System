@@ -275,7 +275,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  };
  const prepared=await call("/api/payment-sheets/prepare",{method:"POST",formData:form});
  assert.equal(prepared.status,201);const preparedResult=await prepared.json(),id=preparedResult.id;
- const terms=await call("/api/payment-sheets/"+id+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-01"}});assert.equal(terms.status,200);
+ const terms=await call("/api/payment-sheets/"+id+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}});assert.equal(terms.status,200);
  const dispatched=await call("/api/payment-sheets/"+id+"/send",{method:"POST"});
  assert.equal(dispatched.status,200);assert.equal((await dispatched.json()).status,"INVITATIONS_SENT");
  assert.equal(mail.length,4,"three signer links and one owner collection link are dispatched");
