@@ -7,8 +7,10 @@ test("owner collection page fits a phone viewport and keeps rows readable",async
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=owner");
  await expect(page.getByText("Signer One")).toBeVisible();
  await expect(page.getByText("Signer Three")).toBeVisible();
- await expect(page.getByText("Signed",{exact:true})).toBeVisible();
- await expect(page.getByText("Pending",{exact:true})).toHaveCount(2);
+ await expect(page.locator("tbody tr")).toHaveCount(3);
+ await expect(page.locator("tbody tr").nth(0).locator("td").nth(1)).toHaveText("Signed");
+ await expect(page.locator("tbody tr").nth(1).locator("td").nth(1)).toHaveText("Pending");
+ await expect(page.locator("tbody tr").nth(2).locator("td").nth(1)).toHaveText("Pending");
  const dimensions=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));
  expect(dimensions.document,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
  expect(dimensions.body,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
