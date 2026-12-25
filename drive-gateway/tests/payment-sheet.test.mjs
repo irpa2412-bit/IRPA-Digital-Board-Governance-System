@@ -289,8 +289,8 @@ test("real Gateway routes complete payment-only send, three verified signer sign
   resolvePaymentFinanceAuthority:async user=>user?.uid==="finance-uid",
   appUrl:"https://irpa.example.org",clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
  };
- const call=async(path,{method="GET",user="owner-1",body,formData}={})=>{
-  const headers={"x-test-user":user};if(body)headers["content-type"]="application/json";
+ const call=async(path,{method="GET",user="owner-1",body,formData,sessionToken}={})=>{
+  const headers={"x-test-user":user};if(body)headers["content-type"]="application/json";if(sessionToken)headers["X-Payment-Session"]=sessionToken;
   return dispatchFeatureModule(new Request("https://gateway.test"+path,{method,headers,body:formData|| (body?JSON.stringify(body):undefined)}),{ESIGN_MODULE_ENABLED:"true"},undefined,async moduleName=>{assert.equal(moduleName,"payment-sheet");return ctx;});
  };
  const prepared=await call("/api/payment-sheets/prepare",{method:"POST",formData:form});
@@ -305,7 +305,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const ownerLink=mail.find(message=>message.kind==="owner").link;
  assert.match(ownerLink,/paymentOwnerSheet=/);
  let ownerSessionToken="";
- const ownerRows=async user=>{const response=await call("/api/payment-sheets/"+id+"/collection"+(ownerSessionToken?"?session="+encodeURIComponent(ownerSessionToken):""),{user});const data=await response.json();if(data.sessionToken)ownerSessionToken=data.sessionToken;return data;};
+ const ownerRows=async user=>{const response=await call("/api/payment-sheets/"+id+"/collection",{user,sessionToken:ownerSessionToken});const data=await response.json();if(data.sessionToken)ownerSessionToken=data.sessionToken;return data;};
  const unverifiedOwner=await call("/api/payment-sheets/"+id+"/collection",{user:"owner-unverified"});assert.equal(unverifiedOwner.status,403,"owner collection requires verified email");
  const initial=await ownerRows();assert.deepEqual(initial.rows.map(row=>row.status),["PENDING","PENDING","PENDING"]);
  for(const uid of ["one-uid","member-uid","stranger-uid"]){
@@ -319,13 +319,13 @@ test("real Gateway routes complete payment-only send, three verified signer sign
   const opened=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:uid,body:{token}});
   assert.equal(opened.status,200);const openedBody=await opened.json(),sessionToken=openedBody.signer.sessionToken;
   const particulars=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/particulars",{method:"POST",user:uid,body:{particulars:{provider:"Synthetic Mobile",mobileNumber:"+25570000000"+(index+1),registeredName:"Synthetic Signer "+(index+1)}}});assert.equal(particulars.status,200);
-  const ownCopy=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/copy.pdf?session="+encodeURIComponent(sessionToken),{user:uid});
+  const ownCopy=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/copy.pdf",{user:uid,sessionToken});
   assert.equal(ownCopy.status,200);assert.equal(ownCopy.headers.get("content-type"),"application/pdf");
   const otherSigner=signerOrder[(index+1)%signerOrder.length][0];
-  const crossCopy=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/copy.pdf?session="+encodeURIComponent(sessionToken),{user:uid});
+  const crossCopy=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/copy.pdf",{user:uid,sessionToken});
   assert.equal(crossCopy.status,403,"a signer cannot read another signer's masked copy");
   for(const forbiddenUid of ["member-uid","stranger-uid"]){
-   const forbiddenCopy=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/copy.pdf?session="+encodeURIComponent(sessionToken),{user:forbiddenUid});assert.equal(forbiddenCopy.status,403,forbiddenUid+" cannot read a signer copy");
+   const forbiddenCopy=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/copy.pdf",{user:forbiddenUid,sessionToken});assert.equal(forbiddenCopy.status,403,forbiddenUid+" cannot read a signer copy");
   }
   const otherInvite=mail.find(message=>message.kind==="signer"&&message.email===signerOrder[(index+1)%signerOrder.length][2]);
   const crossOpen=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/open",{method:"POST",user:uid,body:{token:new URL(otherInvite.link).searchParams.get("paymentSignerToken")}});
