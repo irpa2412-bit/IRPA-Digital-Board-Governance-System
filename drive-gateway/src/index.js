@@ -1158,7 +1158,7 @@ async function createFeatureModuleContext(moduleName, env) {
           const authority=await verifyGatewaySigningAuthority(env,user,role);
           if(authority?.verified===true)return role;
         }catch(error){
-          if(Number(error?.status)===403)continue;
+          if([401,403].includes(Number(error?.status)))continue;
           throw error;
         }
       }
