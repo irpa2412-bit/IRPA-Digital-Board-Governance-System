@@ -1149,6 +1149,14 @@ async function createFeatureModuleContext(moduleName, env) {
         verifyExecutiveDirector: async () => verifyExecutiveDirector(user)
       });
     },
+    verifyFreshEmail: async user => {
+      const uid=String(user?.uid||"").trim();
+      if(!uid)throw Object.assign(new Error("A verified Firebase account is required."),{status:401,code:"AUTH_REQUIRED"});
+      const fresh=await getFirebaseAuthUserByUid(env,uid);
+      const actualEmail=String(fresh?.email||"").trim().toLowerCase();
+      if(fresh?.emailVerified!==true||!actualEmail||actualEmail!==String(user?.email||"").trim().toLowerCase())throw Object.assign(new Error("Refresh and verify the exact email address before continuing."),{status:403,code:"FRESH_EMAIL_VERIFICATION_REQUIRED"});
+      return {...user,email:actualEmail,emailVerified:true};
+    },
     firestore: Object.freeze({
       async get(collection, id) {
         const name = requireCollection(collection);
