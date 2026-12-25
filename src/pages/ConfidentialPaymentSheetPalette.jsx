@@ -29,7 +29,7 @@ async function digest(bytes){
  const hash=await crypto.subtle.digest("SHA-256",bytes);
  return [...new Uint8Array(hash)].map(v=>v.toString(16).padStart(2,"0")).join("");
 }
-export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],onCopiesReady=()=>{}}){
+export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],ownerCollectionEmail="",onCopiesReady=()=>{}}){
  const canvasRef=useRef(null),pageRef=useRef(null),pdfRef=useRef(null),sourceBytesRef=useRef(null);
  const [pageCount,setPageCount]=useState(0),[pageNumber,setPageNumber]=useState(1),[scale,setScale]=useState(1.5);
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[gatewayBusy,setGatewayBusy]=useState(false),[gatewayResult,setGatewayResult]=useState(null),[error,setError]=useState(""),[regions,setRegions]=useState([]),[sheetTitle,setSheetTitle]=useState("Confidential payment sheet"),[period,setPeriod]=useState("");
@@ -97,6 +97,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
    if(!copies.length||!copies.every(copy=>copy.reviewed))throw new Error("Every signer's complete PNG page set must be individually previewed and approved first.");
    if(!auth.currentUser)throw new Error("Sign in again before sending PNG pages to the Gateway.");
    if(!sheetTitle.trim()||!period.trim())throw new Error("Enter the payment sheet title and period.");
+   const ownerEmail=String(ownerCollectionEmail||"").trim().toLowerCase();if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(ownerEmail)||ownerEmail.length>254)throw new Error("Enter a valid document-owner email for collecting signatures.");
    const sharedRegions=regions.filter(r=>!r.signerUid).map(r=>({...r,x:r.x*100,y:r.y*100,width:r.width*100,height:r.height*100}));
    const signerManifest=signers.map(signer=>{
     const row=regions.find(r=>r.signerUid===signer.uid&&r.category==="row");
@@ -105,7 +106,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
     if(!row||!signature)throw new Error("Mark both the row and signature field for "+signer.name+".");
     return {signerId:signer.uid,signerName:signer.name,email:signer.email,rowRegion:rect(row),signatureField:rect(signature)};
    });
-   const manifest={documentType:"PAYMENT_SHEET",title:sheetTitle.trim(),period:period.trim(),requesterUid:auth.currentUser.uid,documentOwnerUid:auth.currentUser.uid,sharedRegions,signers:signerManifest};
+   const manifest={documentType:"PAYMENT_SHEET",title:sheetTitle.trim(),period:period.trim(),requesterUid:auth.currentUser.uid,documentOwnerUid:auth.currentUser.uid,ownerCollectionEmail:ownerEmail,sharedRegions,signers:signerManifest};
    const form=new FormData();form.append("manifest",JSON.stringify(manifest));
    form.append("source",new Blob([sourceBytesRef.current],{type:"application/pdf"}),"requester-source.pdf");
    for(const copy of copies)for(const page of copy.pages){
