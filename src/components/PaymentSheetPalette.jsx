@@ -3,7 +3,6 @@ import { PDFDocument } from "pdf-lib";
 import * as pdfjsLib from "pdfjs-dist";
 import PdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker&inline";
 import { downloadControlledDocumentBytes } from "../firebase/signatureStorage";
-import { auth } from "../firebase/config";
 import { copyAllowedPaymentRegions, validatePaymentMaskPlan } from "../utils/paymentSheetRaster.mjs";
 
 pdfjsLib.GlobalWorkerOptions.workerPort=new PdfWorker();
@@ -33,9 +32,10 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
  const [pageCount,setPageCount]=useState(0),[pageNumber,setPageNumber]=useState(1),[scale,setScale]=useState(1.5);
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[regions,setRegions]=useState([]);
  const [category,setCategory]=useState("title"),[signerUid,setSignerUid]=useState(""),[drag,setDrag]=useState(null);
- const [copies,setCopies]=useState([]),[reviewed,setReviewed]=useState({});
+ const [copies,setCopies]=useState([]),[reviewed,setReviewed]=useState({}),[copyUrls,setCopyUrls]=useState({});
  const signers=useMemo(()=>recipients.filter(r=>r?.uid).map(r=>({uid:String(r.uid),name:r.name||r.email||"Signer",email:r.email||""})),[recipients]);
  useEffect(()=>{if(!signerUid&&signers[0])setSignerUid(signers[0].uid);},[signers,signerUid]);
+ useEffect(()=>{const urls={};for(const copy of copies)urls[copy.signerUid]=URL.createObjectURL(new Blob([copy.bytes],{type:"application/pdf"}));setCopyUrls(urls);return()=>Object.values(urls).forEach(url=>URL.revokeObjectURL(url));},[copies]);
  useEffect(()=>{let alive=true;setLoading(true);setError("");setCopies([]);setRegions([]);onCopiesReady([]);(async()=>{
   try{
    const bytes=await loadSource(sourceUrl,documentId);
@@ -89,7 +89,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
   }catch(e){setError(e?.message||"Could not generate isolated signer copies.");}
   finally{setBusy(false);}
  };
- const markReviewed=(uid,value)=>{setReviewed(prev=>({...prev,[uid]:value}));setCopies(prev=>prev.map(c=>c.signerUid===uid?{...c,reviewed:value}:c));};
+ const markReviewed=(uid,value)=>{const next=copies.map(copy=>copy.signerUid===uid?{...copy,reviewed:value}:copy);setReviewed(prev=>({...prev,[uid]:value}));setCopies(next);onCopiesReady(next.length>0&&next.every(copy=>copy.reviewed)?next:[]);};
  return <section className="panel" data-payment-sheet-palette="true" style={{margin:"16px 0",border:"2px solid var(--border)"}}>
   <div className="panel-heading"><div><span className="eyebrow">PAYMENT-ONLY REDACTION WORKSPACE</span><h3>Mark shared regions and each signer’s own row</h3><p className="muted">Only marked shared content and the selected signer’s row/signature pixels are copied into that signer’s PDF. Every other pixel is replaced with solid black before PDF creation. Totals remain hidden unless explicitly marked as a shared region.</p></div></div>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10}}>
@@ -104,7 +104,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
   </div>
   <div style={{display:"grid",gap:6}}><strong>Marked regions</strong>{regions.length===0?<small className="muted">No regions marked. Mark every shared header/declaration and each signer's row and signature field.</small>:regions.map(r=><div key={r.id} style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center"}}><small>Page {r.page} · {r.category} · {r.signerUid?signers.find(s=>s.uid===r.signerUid)?.name:"Shared"}</small><button type="button" className="text-button" onClick={()=>removeRegion(r.id)}>Remove</button></div>)}</div>
   <div style={{display:"flex",gap:8,marginTop:14,flexWrap:"wrap"}}><button type="button" disabled={busy||loading||!signers.length||!regions.length} onClick={generate}>{busy?"Generating isolated copies…":"Generate signer-specific copies"}</button><span className="muted" style={{alignSelf:"center"}}>Generation is local to this authorised browser. No invitation is sent here.</span></div>
-  {copies.length>0&&<div style={{marginTop:16,display:"grid",gap:14}}><h4>Preview every signer copy before dispatch</h4>{copies.map(copy=><article key={copy.signerUid} style={{border:"1px solid var(--border)",borderRadius:8,padding:12}}><strong>{copy.signerName}</strong><small style={{display:"block",overflowWrap:"anywhere"}}>SHA-256: {copy.sha256}</small><iframe title={"Preview of masked copy for "+copy.signerName} src={URL.createObjectURL(new Blob([copy.bytes],{type:"application/pdf"}))} style={{width:"100%",height:420,border:"1px solid var(--border)",marginTop:8}}/><label style={{display:"flex",gap:8,marginTop:8}}><input type="checkbox" checked={!!reviewed[copy.signerUid]} onChange={e=>markReviewed(copy.signerUid,e.target.checked)}/>I reviewed this exact masked copy and approve it for Gateway validation.</label></article>)}</div>}
+  {copies.length>0&&<div style={{marginTop:16,display:"grid",gap:14}}><h4>Preview every signer copy before dispatch</h4>{copies.map(copy=><article key={copy.signerUid} style={{border:"1px solid var(--border)",borderRadius:8,padding:12}}><strong>{copy.signerName}</strong><small style={{display:"block",overflowWrap:"anywhere"}}>SHA-256: {copy.sha256}</small><iframe title={"Preview of masked copy for "+copy.signerName} src={copyUrls[copy.signerUid]||""} style={{width:"100%",height:420,border:"1px solid var(--border)",marginTop:8}}/><label style={{display:"flex",gap:8,marginTop:8}}><input type="checkbox" checked={!!reviewed[copy.signerUid]} onChange={e=>markReviewed(copy.signerUid,e.target.checked)}/>I reviewed this exact masked copy and approve it for Gateway validation.</label></article>)}</div>}
   {copies.length>0&&<p role="status">{copies.filter(c=>reviewed[c.signerUid]).length} of {copies.length} signer copies reviewed. All copies must be reviewed before any dispatch step.</p>}
  </section>;
 }

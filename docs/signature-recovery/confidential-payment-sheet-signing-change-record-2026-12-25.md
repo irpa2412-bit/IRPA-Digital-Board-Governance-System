@@ -19,15 +19,15 @@ Approved scope: payment-only PDF workflow; preserve all existing non-payment sig
 
 ## Implementation status
 
-This PR introduces the isolated payment-sheet security domain, encryption primitives, payer-term immutability checks, mobile verification rules, payment eligibility/idempotency checks, signer-copy hash checks, and fail-closed masking contract with synthetic tests.
+This PR introduces the isolated payment-sheet security domain and encryption/payment policy primitives. It now includes a requester-browser mask palette: the requester marks the five required shared regions plus each signer's own row and signature field. For each signer, the browser builds a new PDF from a black canvas and copies only allowed pixel rectangles; the source PDF is never embedded. The result is PNG-image-only PDF pages with no text layer, attachments or populated document metadata. SHA-256 is calculated for each copy. Dispatch readiness is withheld until every signer copy is previewed and individually approved by the requester. Synthetic tests cover required region completeness and per-signer pixel isolation.
 
-**Critical integration gate:** the repository does not currently expose a proven raster-level PDF redaction/flattening adapter. The new copy builder refuses to dispatch unless an adapter proves irreversible, sourceContentRemoved and maskedAllUnmarked. It must not be replaced with PDF overlay rectangles or a source-PDF fallback.
+**Remaining integration gate:** the browser-side rasterisation and requester preview are implemented in the palette, but Gateway validation, durable hash binding/storage, authenticated create/invite/view/sign routes, requester notifications, and the final payment-specific signing lifecycle are not yet integrated. The current stage does not dispatch invitations. No PDF overlay rectangles or source-PDF fallback are used.
 
 **Encryption secret required:** Cloudflare secret IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY, base64url encoding of exactly 32 random bytes. The value must be created in the Cloudflare secret store and must never be committed, logged or pasted into chat. Without it, particulars writes fail closed.
 
 ## Validation and limitations
 
-- Unit tests use synthetic names, amounts, account details and PDF byte fixtures only.
+- Unit tests use synthetic names, amounts, account details and PDF byte fixtures only. `tests/payment-sheet-raster.test.mjs` verifies that every shared region and each signer row/signature are required, and that a signer's output canvas is black-filled before only shared plus that signer's own regions are copied.
 - No live signer invitation, real document, production record, rules publication, feature flag, merge or deployment is part of this PR.
-- Before release, complete the rasterizer integration, authenticated route integration, requester/owner/ED/DIO/Finance authorization, signature stamping and final PDF compilation, invitation delivery, per-row concurrency, payment ledger idempotency, UI palette integration, and all relevant portal lock tests.
+- Before release, complete Gateway-side image-only PDF validation and hash binding/storage; authenticated create/invite/view/sign routes; immediate requester notifications; payer terms and encrypted particulars; row-level concurrency; requester compilation; separate Finance PDF; role/access checks; signature stamping; payment idempotency; phone-screen and 60-second tests; and all relevant portal lock tests.
 - One consolidated test-failure register remains authoritative.
