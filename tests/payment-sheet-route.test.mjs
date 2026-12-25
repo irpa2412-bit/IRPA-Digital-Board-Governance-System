@@ -20,8 +20,13 @@ test("payment owner collection link selects only the owner collection page",()=>
  });
 });
 
-test("ambiguous signer and owner links fail closed",()=>{
+test("authority oversight link selects only the verified oversight page",()=>{
+ assert.deepEqual(resolvePaymentSheetRoute("?portal=Signature%20Platform&paymentOversightSheet=sheet_12345678"),{mode:"oversight",sheetId:"sheet_12345678"});
+});
+test("ambiguous signer, owner and oversight links fail closed",()=>{
  assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=token&paymentOwnerSheet=sheet_12345678"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentOwnerSheet=sheet_12345678&paymentOversightSheet=sheet_12345678"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=token&paymentOversightSheet=sheet_12345678"),{mode:"invalid"});
 });
 
 
