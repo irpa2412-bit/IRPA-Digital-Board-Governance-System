@@ -299,6 +299,8 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const dispatched=await call("/api/payment-sheets/"+id+"/send",{method:"POST"});
  assert.equal(dispatched.status,200);assert.equal((await dispatched.json()).status,"INVITATIONS_SENT");
  assert.equal(mail.length,4,"three signer links and one owner collection link are dispatched");
+ assert.ok(mail.every(message=>Object.keys(message).sort().join(",")==="email,kind,link"),"payment emails carry only recipient, link and non-sensitive kind");
+ assert.ok(mail.every(message=>!JSON.stringify(message).includes("125000")&&!JSON.stringify(message).includes("registeredName")),"payment amounts and particulars never enter email payloads");
  assert.ok(mail.every(message=>Object.keys(message).sort().join(",")==="email,kind,link"),"mail payloads contain only recipient, kind and link");
  const ownerLink=mail.find(message=>message.kind==="owner").link;
  assert.match(ownerLink,/paymentOwnerSheet=/);
