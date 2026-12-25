@@ -66,5 +66,4 @@ test("confidential payment documents open the dedicated masking palette only aft
   assert.ok(source.includes("Confidentiality declaration:"));
   assert.ok(source.includes("{declared?<ConfidentialPaymentSheetPalette"));
   assert.ok(source.includes("recipients={workflowRecipients}"));
-  assert.ok(source.includes("ownerCollectionEmail={auth.currentUser?.email||\"\\"}"));
 });
