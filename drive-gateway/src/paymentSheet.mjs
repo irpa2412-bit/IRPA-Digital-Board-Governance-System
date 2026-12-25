@@ -25,7 +25,7 @@ const PNG_SIGNATURE=Uint8Array.from([137,80,78,71,13,10,26,10]);
 const PNG_CRC_TABLE=(()=>{const table=new Uint32Array(256);for(let n=0;n<256;n++){let value=n;for(let k=0;k<8;k++)value=(value&1)?(0xedb88320^(value>>>1)):(value>>>1);table[n]=value>>>0;}return table;})();
 function pngCrc32(type,data){let crc=0xffffffff;for(const value of type)crc=PNG_CRC_TABLE[(crc^value)&255]^(crc>>>8);for(const value of data)crc=PNG_CRC_TABLE[(crc^value)&255]^(crc>>>8);return (crc^0xffffffff)>>>0;}
 function paethPredictor(a,b,c){const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);return pa<=pb&&pa<=pc?a:pb<=pc?b:c;}
-async function decodeAndValidateMaskedPaymentPng(bytes,{expectedWidth,expectedHeight,pageNumber,allowedRegions=[],maxBytes=8*1024*1024,maxPixels=3000000}={}){
+export async function decodeAndValidateMaskedPaymentPng(bytes,{expectedWidth,expectedHeight,pageNumber,allowedRegions=[],maxBytes=8*1024*1024,maxPixels=3000000}={}){
  const input=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes||[]);
  if(input.length<57||input.length>maxBytes||!PNG_SIGNATURE.every((v,i)=>input[i]===v))throw fail("Signer page must be a PNG image within the upload limit.",422,"PAYMENT_SHEET_PAGE_NOT_PNG");
  const view=new DataView(input.buffer,input.byteOffset,input.byteLength);
