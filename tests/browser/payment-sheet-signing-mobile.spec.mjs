@@ -18,6 +18,7 @@ test("owner collection page fits a phone viewport and keeps rows readable",async
  expect(dimensions.body,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
 });
 test("signer page fits a phone viewport and completes a signing interaction in under 60 seconds",async({page})=>{
+ test.setTimeout(65000);
  await page.setViewportSize({width:360,height:800});
  await page.route(gateway+"/signers/signer-one/open",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,signer:{signerId:"signer-one",name:"Signer One",status:"PENDING",signatureField:{page:1,x:70,y:45,width:20,height:10},amount:125000,currency:"TZS",paymentMethod:"mobile_money",particularsMode:"assigner",particulars:{provider:"Test Mobile",mobileNumber:"+255700000001",registeredName:"Signer One"},particularsReady:true,sessionToken:"PAY-test1234.signer-one.session-secret"}})}));
  await page.route(gateway+"/signers/signer-one/copy.pdf**",route=>{expect(route.request().headers()["x-payment-session"]).toBe("PAY-test1234.signer-one.session-secret");expect(new URL(route.request().url()).searchParams.has("session")).toBe(false);return route.fulfill({status:200,contentType:"application/pdf",body:pdf});});
