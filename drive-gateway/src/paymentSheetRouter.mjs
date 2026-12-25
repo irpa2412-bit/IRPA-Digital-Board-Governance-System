@@ -41,6 +41,9 @@ export async function handlePaymentSheetRoute(request,ctx){
  const mobileMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/mobile-verification$/);
  const paidMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/paid$/);
  const financeMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance\.pdf$/);
+ const sheetAssetMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/(source|compiled)\.pdf$/);
+ const oversightMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/oversight$/);
+ const oversightCommentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/oversight\/comments$/);
  try{
   const service=serviceFor(ctx);
   if(method==="POST"&&preparePath){
@@ -94,9 +97,29 @@ export async function handlePaymentSheetRoute(request,ctx){
    const result=await service.requesterOverview({id:manageMatch[1],actor:user});
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
+  if(method==="GET"&&sheetAssetMatch){
+   const user=await requireFreshUser(ctx,request);
+   const oversightRole=typeof ctx.resolvePaymentOversightAuthority==="function"?await ctx.resolvePaymentOversightAuthority(user):null;
+   const result=await service.getFullSheetAsset({id:sheetAssetMatch[1],user,ownerSessionToken:request.headers.get("X-Payment-Session")||"",oversightRole,asset:sheetAssetMatch[2]});
+   const isSource=sheetAssetMatch[2]==="source";
+   return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":isSource?'inline; filename="IRPA-payment-sheet-source.pdf"':'inline; filename="IRPA-payment-sheet-compiled.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,"x-original-document-sha256":result.originalHash,...headers}});
+  }
+  if(method==="GET"&&oversightMatch){
+   const user=await requireFreshUser(ctx,request);
+   const oversightRole=typeof ctx.resolvePaymentOversightAuthority==="function"?await ctx.resolvePaymentOversightAuthority(user):null;
+   const result=await service.oversightOverview({id:oversightMatch[1],user,oversightRole});
+   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+  }
+  if(method==="POST"&&oversightCommentMatch){
+   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Oversight comment is required.");}
+   const oversightRole=typeof ctx.resolvePaymentOversightAuthority==="function"?await ctx.resolvePaymentOversightAuthority(user):null;
+   const result=await service.appendOversightComment({id:oversightCommentMatch[1],actor:user,oversightRole,comment:body.comment});
+   return json(result,201,{"cache-control":"no-store",...headers});
+  }
   if(method==="POST"&&particularsMatch){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Payment particulars are required.");}
-   const result=await service.saveParticulars({id:particularsMatch[1],signerId:particularsMatch[2],particulars:body.particulars,actor:user});
+   const sendSignerNotice=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
+   const result=await service.saveParticulars({id:particularsMatch[1],signerId:particularsMatch[2],particulars:body.particulars,actor:user,sendSignerNotice,appUrl:ctx.appUrl});
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&mobileMatch){
