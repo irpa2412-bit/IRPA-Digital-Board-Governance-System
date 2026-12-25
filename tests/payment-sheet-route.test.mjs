@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { resolvePaymentSheetRoute } from "../src/utils/signature/paymentSheetRoute.mjs";
 
 test("ordinary Signature Portal navigation keeps the existing workspace",()=>{
@@ -21,4 +22,15 @@ test("payment owner collection link selects only the owner collection page",()=>
 
 test("ambiguous signer and owner links fail closed",()=>{
  assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=token&paymentOwnerSheet=sheet_12345678"),{mode:"invalid"});
+});
+
+
+test("payment route stays inside Signature Portal and reuses the existing portal deep-link",()=>{
+ const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
+ const portal=readFileSync(new URL("../src/pages/SignaturePlatformWithUpload.jsx",import.meta.url),"utf8");
+ assert.match(app,/new URLSearchParams\(window\.location\.search\)\.get\("portal"\)/);
+ assert.doesNotMatch(app,/PaymentSheetSigningPage|paymentSignerToken|paymentOwnerSheet/);
+ assert.match(portal,/resolvePaymentSheetRoute\(window\.location\.search\)/);
+ assert.match(portal,/PaymentSheetSigningPage signerToken=/);
+ assert.match(portal,/PaymentSheetSigningPage ownerSheetId=/);
 });
