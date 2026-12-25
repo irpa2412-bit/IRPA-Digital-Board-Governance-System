@@ -8,6 +8,12 @@ export function officeDocumentAttributionEnabled(env={}) {
   return env?.[OFFICE_DOCUMENT_ATTRIBUTION_FLAG]==="true";
 }
 
+export const OFFICE_DOCUMENT_UPLOAD_FLAG="SIGNATURE_OFFICE_DOCUMENT_UPLOAD_ENABLED";
+
+export function officeDocumentUploadEnabled(env={}) {
+  return env?.[OFFICE_DOCUMENT_UPLOAD_FLAG]==="true";
+}
+
 /** Stable mapping identity: appointment record, never the authenticated account. */
 export function officeProfileMappingKey(sourceCollection,sourceRecordId) {
   const collection=clean(sourceCollection),recordId=clean(sourceRecordId);
