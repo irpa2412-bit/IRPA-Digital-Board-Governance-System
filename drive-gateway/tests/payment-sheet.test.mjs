@@ -116,7 +116,7 @@ function pngForRegions(width,height,regions,marker){
 }
 async function sourcePdf(pageCount=3){
  const pdf=await PDFDocument.create();
- for(let index=0;index<pageCount;index++){const page=pdf.addPage([16,16]);page.drawText("Confidential source "+index,{x:1,y:5,size:2});}
+ for(let index=0;index<pageCount;index++){const page=pdf.addPage([612,792]);page.drawText("Confidential source "+index,{x:40,y:720,size:14});}
  return new Uint8Array(await pdf.save({useObjectStreams:false}));
 }
 function preparedPngPages(input,pageCount=3){
@@ -124,7 +124,7 @@ function preparedPngPages(input,pageCount=3){
  for(const signer of input.signers){
   const allowed=[...input.sharedRegions,signer.rowRegion,signer.signatureField];
   for(let pageNumber=1;pageNumber<=pageCount;pageNumber++){
-   const bytes=pageNumber===1?pngForRegions(32,32,allowed,signer.signerId==="preview-one"?90:170):makePng(32,32);
+   const bytes=pageNumber===1?pngForRegions(1224,1584,allowed,signer.signerId==="preview-one"?90:170):makePng(1224,1584);
    pages.push({signerId:signer.signerId,pageNumber,bytes:new Uint8Array(bytes)});
   }
  }
@@ -180,6 +180,21 @@ test("Gateway builds metadata-free image-only multi-page PDFs from PNG pages and
  await assert.rejects(()=>service.getSignerCopy({id:result.id,signerId:"preview-two",user:{uid:"one-uid",email:"one@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
  const after=await meta.get("paymentSheets",result.id);
  assert.equal(after.signers[0].uid,"one-uid");assert.equal(after.signers[1].uid,null);
+});
+test("realistic Letter-size masked pages remain within the Cloudflare Free request and memory envelope",async()=>{
+ const input=preparedManifest(),source=await sourcePdf(3),pages=preparedPngPages(input,3);
+ const uploadBytes=source.byteLength+pages.reduce((sum,page)=>sum+page.bytes.byteLength,0);
+ const pagePixels=1224*1584,totalPixels=pagePixels*input.signers.length*3,decodedRgbaBytes=totalPixels*4;
+ assert.equal(pagePixels<=2_000_000,true,"each 2x Letter page remains below the 2M-pixel page cap");
+ assert.equal(totalPixels<=12_000_000,true,"two signers across three Letter pages remain below the aggregate decoded-pixel cap");
+ assert.equal(uploadBytes<=30*1024*1024,true,"the application aggregate request cap remains 30 MB");
+ assert.equal(uploadBytes<100*1024*1024,true,"request is below Cloudflare Free 100 MB body cap");
+ assert.equal(decodedRgbaBytes<128*1024*1024,true,"aggregate decoded RGBA budget is below the Workers 128 MB memory limit");
+ const form=appendPngUploads(new FormData(),input,pages,source);
+ const meta=memoryMeta(),storage=memoryStorage();
+ const ctx={authenticate:async()=>({uid:"owner-1",email:"owner@example.org",emailVerified:true}),verifyFreshEmail:async user=>user,firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})};
+ const response=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",headers:{"x-test-user":"owner-1"},body:form}),{ESIGN_MODULE_ENABLED:"true"},undefined,async()=>ctx);
+ assert.equal(response.status,201,"Gateway accepts realistic 2x Letter PNG page dimensions");
 });
 test("real Gateway prepare route accepts multi-page PNG uploads and stores Gateway-created PDFs",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),pages=preparedPngPages(input,3);
@@ -246,9 +261,9 @@ test("legacy unbound payment signer-copy URLs are denied after invitation-sessio
  assert.equal(legacy.status,403);assert.equal((await legacy.json()).code,"PAYMENT_SHEET_SIGN_SESSION_REQUIRED");
 });
 test("real Gateway routes complete payment-only send, three verified signer signatures, owner notices and row isolation",async()=>{
- const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),firestoreCollections=[],storagePaths=[],auditEvents=[];
+ const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(1),firestoreCollections=[],storagePaths=[],auditEvents=[];
  input.signers.push({signerId:"preview-three",signerName:"Synthetic Three",email:"three@example.org",rowRegion:region("row",50,30,1),signatureField:region("signature",50,45,1),amount:64000,currency:"TZS",paymentMethod:"mobile_money",signerFillsOwnParticulars:true});
- const pages=preparedPngPages(input,3),form=appendPngUploads(new FormData(),input,pages,source),mail=[];
+ const pages=preparedPngPages(input,1),form=appendPngUploads(new FormData(),input,pages,source),mail=[];
  const identities={
   "owner-1":{uid:"owner-1",email:"owner@example.org",emailVerified:true},
   "one-uid":{uid:"one-uid",email:"one@example.org",emailVerified:true},
@@ -284,6 +299,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  assert.match(ownerLink,/paymentOwnerSheet=/);
  let ownerSessionToken="";
  const ownerRows=async user=>{const response=await call("/api/payment-sheets/"+id+"/collection"+(ownerSessionToken?"?session="+encodeURIComponent(ownerSessionToken):""),{user});const data=await response.json();if(data.sessionToken)ownerSessionToken=data.sessionToken;return data;};
+ const unverifiedOwner=await call("/api/payment-sheets/"+id+"/collection",{user:"owner-unverified"});assert.equal(unverifiedOwner.status,403,"owner collection requires verified email");
  const initial=await ownerRows();assert.deepEqual(initial.rows.map(row=>row.status),["PENDING","PENDING","PENDING"]);
  const signerOrder=[["preview-one","one-uid","one@example.org"],["preview-two","two-uid","two@example.org"],["preview-three","three-uid","three@example.org"]];
  for(let index=0;index<signerOrder.length;index++){
@@ -320,12 +336,14 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const requesterView=await call("/api/payment-sheets/"+id+"/manage",{user:"owner-1"});
  assert.equal(requesterView.status,200);const manageData=await requesterView.json();assert.equal(manageData.rows.length,3);assert.equal(manageData.rows.every(row=>row.particulars?.registeredName),true);
  const strangerManage=await call("/api/payment-sheets/"+id+"/manage",{user:"stranger-uid"});assert.equal(strangerManage.status,403);
+ const memberManage=await call("/api/payment-sheets/"+id+"/manage",{user:"member-uid"});assert.equal(memberManage.status,403);
  const mobile=await call("/api/payment-sheets/"+id+"/signers/preview-one/mobile-verification",{method:"POST",user:"owner-1",body:{numberMatched:true,registeredNameMatched:true}});assert.equal(mobile.status,200);
  const financeDenied=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"member-uid"});assert.equal(financeDenied.status,403);
  const financePdf=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"finance-uid"});assert.equal(financePdf.status,200);assert.equal(financePdf.headers.get("content-type"),"application/pdf");
  const paid=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1"}});assert.equal(paid.status,200);assert.equal((await paid.json()).status,"PAID");
  const payerPaid=await call("/api/payment-sheets/"+id+"/signers/preview-two/paid",{method:"POST",user:"owner-1",body:{idempotencyKey:"payment-2"}});assert.equal(payerPaid.status,200);
  const refreshedManage=await call("/api/payment-sheets/"+id+"/manage",{user:"owner-1"});assert.equal((await refreshedManage.json()).rows[0].status,"PAID");
+ const paidFinancePdf=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"finance-uid"});assert.equal(paidFinancePdf.status,200,"paid rows remain in Finance reports");
 
  const record=await meta.get("paymentSheets",id);
  assert.equal(record.signers.every(row=>row.signedStorageId&&row.signedHash),true);
