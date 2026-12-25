@@ -72,7 +72,7 @@ export async function handlePaymentSheetRoute(request,ctx){
   }
   if(method==="GET"&&collectionMatch){
    const user=await requireFreshUser(ctx,request);
-   const result=await service.ownerCollection({id:collectionMatch[1],user});
+   const result=await service.ownerCollection({id:collectionMatch[1],token:url.searchParams.get("session")||"",user});
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="GET"&&previewMatch){
