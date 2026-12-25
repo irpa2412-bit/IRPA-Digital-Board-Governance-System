@@ -89,6 +89,7 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
   return Object.freeze({
     authenticate: base.authenticate,
     ...(module.name === "payment-sheet" ? {verifyFreshEmail: base.verifyFreshEmail} : {}),
+    ...(module.name === "payment-sheet" ? {paymentSheetEncryptionKey:base.paymentSheetEncryptionKey,resolvePaymentFinanceAuthority:base.resolvePaymentFinanceAuthority} : {}),
     firestore,
     storage,
     audit: base.audit,
