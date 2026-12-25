@@ -1,8 +1,8 @@
 import { createPaymentSheetService } from "./paymentSheet.mjs";
 
-const MAX_UPLOAD_BYTES=45*1024*1024;
+const MAX_UPLOAD_BYTES=30*1024*1024;
 const MAX_SOURCE_BYTES=10*1024*1024;
-const MAX_PNG_TOTAL_BYTES=35*1024*1024;
+const MAX_PNG_TOTAL_BYTES=20*1024*1024;
 const fail=(message,status=400,code="PAYMENT_SHEET_REQUEST_INVALID")=>Object.assign(new Error(message),{status,code});
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers});
 function serviceFor(ctx){
