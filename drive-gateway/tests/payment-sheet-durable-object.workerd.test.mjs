@@ -100,13 +100,13 @@ let bundledWorkerPromise;
 async function bundledWorkerModule() {
   if (!bundledWorkerPromise) bundledWorkerPromise = build({
     entryPoints: [new URL("../src/index.js", import.meta.url).pathname],
-    bundle: true, packages: "bundle", platform: "browser", format: "esm",
+    bundle: true, packages: "bundle", platform: "browser", format: "esm", external: ["cloudflare:*"],
     target: "es2022", conditions: ["workerd", "browser"],
     mainFields: ["browser", "module", "main"], write: false, metafile: true, logLevel: "silent"
   });
   const result = await bundledWorkerPromise;
   const externalImports = Object.values(result.metafile.outputs).flatMap(output => output.imports).filter(item => item.external).map(item => item.path);
-  assert.deepEqual(externalImports, [], "the Worker entry and all npm/source imports must be bundled");
+  assert.ok(externalImports.every(specifier => specifier.startsWith("cloudflare:")), "only Workerd-provided cloudflare: runtime modules may remain external; npm and source imports must be bundled");
   const contents = result.outputFiles[0].text;
   return { contents, bytes: Buffer.byteLength(contents) };
 }
