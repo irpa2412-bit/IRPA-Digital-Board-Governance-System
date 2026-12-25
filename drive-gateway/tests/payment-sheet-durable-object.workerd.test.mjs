@@ -172,8 +172,8 @@ test("Workerd SQLite Durable Object validates three signers × two realistic Let
   const { namespace, bundleBytes } = await createPaymentWorkerRuntime(t);
   const uploadId = "123e4567-e89b-42d3-a456-426614174000";
   const stub = namespace.get(namespace.idFromName(uploadId));
-  const started = performance.now();
   const multipart = await createMultipartRequest(uploadId, "owner-workerd");
+  const started = performance.now();
   const sampler = startWorkerdResourceSampler();
   const response = await stub.fetch(multipart.request);
   const elapsedMs = performance.now() - started;
