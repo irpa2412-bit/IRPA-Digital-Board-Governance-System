@@ -90,6 +90,7 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
     authenticate: base.authenticate,
     ...(module.name === "payment-sheet" ? {verifyFreshEmail: base.verifyFreshEmail} : {}),
     ...(module.name === "payment-sheet" ? {paymentSheetEncryptionKey:base.paymentSheetEncryptionKey,resolvePaymentFinanceAuthority:base.resolvePaymentFinanceAuthority} : {}),
+    ...(module.name === "payment-sheet" ? {paymentSheetProcessor:base.paymentSheetProcessor} : {}),
     firestore,
     storage,
     audit: base.audit,
