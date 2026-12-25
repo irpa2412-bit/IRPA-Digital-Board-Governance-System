@@ -193,8 +193,12 @@ test("realistic Letter-size masked pages remain within the Cloudflare Free reque
  const form=appendPngUploads(new FormData(),input,pages,source);
  const meta=memoryMeta(),storage=memoryStorage();
  const ctx={authenticate:async()=>({uid:"owner-1",email:"owner@example.org",emailVerified:true}),verifyFreshEmail:async user=>user,firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})};
+ const cpuStart=process.cpuUsage(),started=performance.now();
  const response=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",headers:{"x-test-user":"owner-1"},body:form}),{ESIGN_MODULE_ENABLED:"true"},undefined,async()=>ctx);
+ const cpu=process.cpuUsage(cpuStart),cpuMs=(cpu.user+cpu.system)/1000,elapsedMs=performance.now()-started;
+ console.log("[CF_FREE_BUDGET_ESTIMATE] Letter upload CPU ms="+cpuMs.toFixed(2)+" elapsed ms="+elapsedMs.toFixed(2)+" upload bytes="+uploadBytes+" decoded pixels="+totalPixels);
  assert.equal(response.status,201,"Gateway accepts realistic 2x Letter PNG page dimensions");
+ assert.ok(cpuMs<=10,"realistic PNG preparation CPU estimate must fit the 10 ms Workers Free per-request budget");
 });
 test("real Gateway prepare route accepts multi-page PNG uploads and stores Gateway-created PDFs",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),pages=preparedPngPages(input,3);
