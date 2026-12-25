@@ -1,4 +1,5 @@
 name: Signature Portal Migration Build Test
+# Required payment-sheet route, phone-layout, signing-time and web-build acceptance.
 
 on:
   push:
