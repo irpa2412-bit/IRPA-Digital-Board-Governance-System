@@ -105,7 +105,7 @@ import { resolveActivatedIdentity, isFirestoreCapacityFailure } from "./identity
 import { canProvisionSignatureProfileFolder } from "./signatureProfileAuthorization.mjs";
 import { canReadSignatureAsset, canReadFirestoreSignatureAsset, canUploadSignedDocument } from "./signatureAssetAuthorization.mjs";
 import { filterSignatureEnvelopeForCaller } from "./signatureWorkflowVisibility.mjs";
-import { officeDocumentAttributionEnabled, resolveOfficeProfileId, resolveDocumentOfficeAttribution, officeDocumentReadAllowed, officeDelegationScopeAllowsDocument, resolveOfficeConfidentialityLevel } from "./documentOfficeAttribution.mjs";
+import { officeDocumentAttributionEnabled, officeDocumentUploadEnabled, resolveOfficeProfileId, resolveDocumentOfficeAttribution, officeDocumentReadAllowed, officeDelegationScopeAllowsDocument, resolveOfficeConfidentialityLevel } from "./documentOfficeAttribution.mjs";
 
 import { InvitationRedemptionError, redeemInvitationToken, confirmInvitationPasswordSetup, getInvitationSessionState } from "./invitationRedemption.mjs";
 import { buildGoogleDriveAuthorizationParams } from "./googleDriveOAuth.mjs";
@@ -1309,6 +1309,7 @@ export default {
           documentPathwayV2Enabled: documentPathwayFlags(env).enabled,
           documentPathwayV2CanaryCount: documentPathwayFlags(env).canaryCount,
           documentPathwayV2Mode: documentPathwayFlags(env).mode,
+          officeDocumentUploadEnabled: officeDocumentUploadEnabled(env),
           documentIssuanceModuleEnabled: env.DOCUMENT_ISSUANCE_MODULE_ENABLED === "true",
           documentGovernanceEnforced: env.DOCUMENT_GOVERNANCE_ENFORCED === "true",
           externalFormDeliveryEnabled: env.EXTERNAL_FORM_DELIVERY_ENABLED === "true"
@@ -2578,10 +2579,41 @@ async function resolveSignatureOfficeContext(request,env,claims,officeStoreToken
     if(!response.ok)throw Object.assign(new Error("The office profile mapping could not be persisted."),{status:503,code:"OFFICE_PROFILE_MAPPING_WRITE_FAILED"});
   };
   const officeProfileId=await resolveOfficeProfileId({sourceCollection,sourceRecordId,getMapping,createMapping});
-  const folderRaw=await getFirestoreDocument(env,"profileDriveFolders/"+officeProfileId,mappingAccessToken);
+  const folderPath="profileDriveFolders/"+officeProfileId;
+  const folderRaw=await getFirestoreDocument(env,folderPath,mappingAccessToken);
   const folder=folderRaw?firestoreDocumentToPlain(folderRaw):null;
-  const ownerProfileFolderId=String(folder?.driveFolderId||"").trim();
-  if(!ownerProfileFolderId)throw Object.assign(new Error("The selected office profile folder must be provisioned through the profile archive before office-owned signing is enabled."),{status:409,code:"OFFICE_PROFILE_FOLDER_NOT_PROVISIONED"});
+  let ownerProfileFolderId=String(folder?.driveFolderId||"").trim();
+  if(folderRaw&&!ownerProfileFolderId)throw Object.assign(new Error("The saved office profile folder mapping is incomplete; it was not overwritten."),{status:409,code:"OFFICE_PROFILE_FOLDER_MAPPING_INVALID"});
+  if(!ownerProfileFolderId){
+    const driveToken=await getDriveAccessToken(env);
+    const governanceRootId=await findOrCreateFolder(env,driveToken,getDriveRootFolderName(env));
+    const officeProfilesRootId=await findOrCreateFolder(env,driveToken,"Office Profiles",governanceRootId,{
+      irpaGovernanceFolder:true,purpose:"Institutional Office Profile Archives"
+    });
+    const folderName="IRPA-OFFICE-"+officeProfileId;
+    const createdFolderId=await findOrCreateFolder(env,driveToken,folderName,officeProfilesRootId,{
+      irpaGovernanceOfficeProfile:true,officeProfileId,sourceCollection,sourceRecordId,
+      authorityRole:session.authorityRole,purpose:"Institutional Office Document Archive"
+    });
+    const folderRecord={
+      profileId:officeProfileId,driveFolderId:createdFolderId,folderName,
+      parentFolderId:officeProfilesRootId,sourceCollection,sourceRecordId,
+      authorityRole:session.authorityRole,purpose:"Institutional Office Document Archive",
+      createdAt:new Date().toISOString()
+    };
+    const folderUrl="https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents/profileDriveFolders?documentId="+encodeURIComponent(officeProfileId);
+    const folderResponse=await fetch(folderUrl,{method:"POST",headers:{Authorization:"Bearer "+mappingAccessToken,"Content-Type":"application/json"},body:JSON.stringify({fields:signatureDraftFirestoreValue(folderRecord).mapValue.fields})});
+    if(folderResponse.status===409){
+      const concurrentRaw=await getFirestoreDocument(env,folderPath,mappingAccessToken);
+      const concurrent=concurrentRaw?firestoreDocumentToPlain(concurrentRaw):null;
+      if(String(concurrent?.driveFolderId||"")!==createdFolderId)throw Object.assign(new Error("A conflicting office profile folder mapping was created concurrently."),{status:409,code:"OFFICE_PROFILE_FOLDER_MAPPING_CONFLICT"});
+      ownerProfileFolderId=String(concurrent.driveFolderId);
+    }else if(!folderResponse.ok){
+      throw Object.assign(new Error("The office Drive folder was created but its Firestore archive mapping could not be saved."),{status:503,code:"OFFICE_PROFILE_FOLDER_MAPPING_WRITE_FAILED"});
+    }else{
+      ownerProfileFolderId=createdFolderId;
+    }
+  }
   return {
     session,verification,officeProfileId,ownerProfileFolderId,active:true,
     readableConfidentialityLevels:Array.isArray(verification.readableConfidentialityLevels)?verification.readableConfidentialityLevels:["L1"],
@@ -3142,7 +3174,7 @@ async function registerControlledDocumentRecord(request, env) {
   const selectedSessionId=String(request.headers.get("x-irpa-access-session")||"").trim();
   let officeContext=null;
   if(selectedSessionId){
-    if(!officeDocumentAttributionEnabled(env))return json({ok:false,code:"OFFICE_OWNERSHIP_DISABLED",error:"Office-owned document registration is not enabled; no administrator or personal-profile fallback was used."},409,corsHeaders(request));
+    if(!officeDocumentUploadEnabled(env))return json({ok:false,code:"OFFICE_OWNERSHIP_DISABLED",error:"Office-owned document registration is not enabled; no administrator or personal-profile fallback was used."},409,corsHeaders(request));
     officeContext=await resolveSignatureOfficeContext(request,env,claims,adminToken);
   }
   const data = await request.json();
@@ -3198,7 +3230,7 @@ async function uploadControlledDocument(request, env) {
   const selectedSessionId=String(request.headers.get("x-irpa-access-session")||"").trim();
   let officeContext=null;
   if(selectedSessionId){
-    if(!officeDocumentAttributionEnabled(env))return json({ok:false,code:"OFFICE_OWNERSHIP_DISABLED",error:"Office-owned document upload is not enabled; no administrator or personal-profile fallback was used."},409,corsHeaders(request));
+    if(!officeDocumentUploadEnabled(env))return json({ok:false,code:"OFFICE_OWNERSHIP_DISABLED",error:"Office-owned document upload is not enabled; no administrator or personal-profile fallback was used."},409,corsHeaders(request));
     officeContext=await resolveSignatureOfficeContext(request,env,claims);
   }
   const data = await request.json();
