@@ -5,12 +5,12 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-24T13:40:40.666Z",
-  "expiresAt": "2026-12-27T13:40:40.666Z",
-  "lastActivityAt": "2026-12-24T13:40:40.666Z",
+  "openedAt": "2026-12-25T08:40:14.982Z",
+  "expiresAt": "2026-12-28T08:40:14.982Z",
+  "lastActivityAt": "2026-12-25T08:40:14.982Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-approved narrow shared-file scope addition for owner-controlled personal signing-portal deletion: src/firebase/signaturePlatform.js. The owner renewal command is recorded at https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1477#issuecomment-7909755916. The 72-hour repair window opened 2026-12-21T10:57:56.431Z and expires 2026-12-24T10:57:56.431Z. The helper does not change signing tokens, sessions, invitations, signer authority, signatures, hashes, certificates or authoritative archives. Existing Signature Portal lock tests remain mandatory. Owner-authorised Email-link E-signature pathway replacement: select the existing reusable v2 invitation/session lifecycle for new email-link envelopes; preserve existing envelope versions, signer feature set, token/session/resend/field/signature/PDF/hash/certificate/archive/audit semantics.\nOwner-authorised co-owner scope for the shared Meeting Portal daily-attendance owner-first signing handoff. Exact shared file: src/firebase/meetingAttendanceSigning.js. Authenticated owner-first signing uses GatewaySigningPortal via gatewayToken; external guest emailSignToken flow and all signing semantics remain unchanged.",
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-approved narrow shared-file scope addition for owner-controlled personal signing-portal deletion: src/firebase/signaturePlatform.js. The owner renewal command is recorded at https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1477#issuecomment-7909755916. The 72-hour repair window opened 2026-12-21T10:57:56.431Z and expires 2026-12-24T10:57:56.431Z. The helper does not change signing tokens, sessions, invitations, signer authority, signatures, hashes, certificates or authoritative archives. Existing Signature Portal lock tests remain mandatory. Owner-authorised Email-link E-signature pathway replacement: select the existing reusable v2 invitation/session lifecycle for new email-link envelopes; preserve existing envelope versions, signer feature set, token/session/resend/field/signature/PDF/hash/certificate/archive/audit semantics.\nOwner-authorised co-owner scope for the shared Meeting Portal daily-attendance owner-first signing handoff. Exact shared file: src/firebase/meetingAttendanceSigning.js. Authenticated owner-first signing uses GatewaySigningPortal via gatewayToken; external guest emailSignToken flow and all signing semantics remain unchanged.\nOwner approval on 2026-12-25: explicit 72-hour Signature Portal repair window for Confidential Payment Sheet Signing (PDF), including payment-only palette and masking, irreversible signer copies, no original disclosure, payer-controlled amount/currency/method, encrypted particulars, mobile verification, simultaneous invitations, row-isolated signing, immediate requester notification, requester and Finance PDFs, row-level payment controls, hashes, dedicated Gateway modules/UI/routes/storage/tests/change records. Preserve all non-payment signing behavior. No Firestore rules publication, flags, merge, deployment or production data. DIO full-sheet access is read-only with append-only comments.",
   "scope": [
     "src/pages/SignaturePlatform.jsx",
     "src/pages/SignaturePlatformWithUpload.jsx",
@@ -67,7 +67,11 @@
     "drive-gateway/tests/e2e.test.mjs",
     "src/pages/EmailSigningReadOnlyPage.jsx",
     ".github/workflows/email-signing-contract.yml",
-    "src/firebase/meetingAttendanceSigning.js"
+    "src/firebase/meetingAttendanceSigning.js",
+    "drive-gateway/src/paymentSheet.mjs",
+    "drive-gateway/tests/payment-sheet.test.mjs",
+    "src/components/PaymentSheetPalette.jsx",
+    "docs/signature-recovery/confidential-payment-sheet-signing-change-record-2026-12-25.md"
   ],
   "activityLog": [
     {
@@ -264,6 +268,13 @@
       "reason": "Continue the approved cross-portal readability and information architecture repair in PR #1588; preserve existing scope, prohibitions, baseline evidence and lock tests.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-25T08:40:14.982Z",
+      "expiresAt": "2026-12-28T08:40:14.982Z",
+      "actor": "irpa2412-bit",
+      "action": "owner-approved-72-hour-payment-sheet-signing-window",
+      "description": "Owner explicitly approved the complete Confidential Payment Sheet Signing (PDF) repair scope. This amendment overrides earlier Signature Portal prohibitions only for the named payment-only workflow and files; all existing non-payment signing behavior, lock tests, authentication, audit and deployment gates remain mandatory. No rules publication, flags, merge, deployment or production data."
     }
   ],
   "emergencyExpiresAt": null,
