@@ -3,7 +3,9 @@ import SignaturePlatform from"./SignaturePlatform";
 import ControlledDocumentUpload from"../components/ControlledDocumentUpload";
 import SignatureRecoveryOwnerEnvelopes from"./SignatureRecoveryOwnerEnvelopes";
 import ConfidentialPaymentSheetPalette from "./ConfidentialPaymentSheetPalette";
-export default function SignaturePlatformWithUpload({signerOnly=false,signingEnvelopeId=null}){
+import PaymentSheetSigningPage from "./PaymentSheetSigningPage";
+import { resolvePaymentSheetRoute } from "../utils/signature/paymentSheetRoute.mjs";
+function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeId=null}){
  const[doc,setDoc]=useState(null),[paymentMode,setPaymentMode]=useState(false),[paymentSigners,setPaymentSigners]=useState([]),[signerName,setSignerName]=useState(""),[signerEmail,setSignerEmail]=useState(""),[ownerCollectionEmail,setOwnerCollectionEmail]=useState("");
  const addPaymentSigner=async()=>{const name=signerName.trim(),email=signerEmail.trim().toLowerCase();if(!name||!/^\S+@\S+\.\S+$/.test(email))return;const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(email));const signerId="email-"+[...new Uint8Array(digest)].map(v=>v.toString(16).padStart(2,"0")).join("");setPaymentSigners(prev=>prev.some(item=>item.email===email)?prev:[...prev,{uid:signerId,name,email}]);setSignerName("");setSignerEmail("");};
  const sourceUrl=doc?.fileUrl||doc?.documentUrl||"";
@@ -28,4 +30,13 @@ export default function SignaturePlatformWithUpload({signerOnly=false,signingEnv
  {!paymentMode&&<SignaturePlatform signerOnly={signerOnly} signingEnvelopeId={signingEnvelopeId} initialDocument={doc}/>}
  {!signerOnly&&<SignatureRecoveryOwnerEnvelopes/>}
  </div>;
+}
+
+
+export default function SignaturePlatformWithUpload(props={}) {
+ const route=resolvePaymentSheetRoute(window.location.search);
+ if(route?.mode==="invalid")return <main role="alert" className="panel">Open either a signer invitation or an owner collection link, not both.</main>;
+ if(route?.mode==="signer")return <PaymentSheetSigningPage signerToken={route.signerToken}/>;
+ if(route?.mode==="owner")return <PaymentSheetSigningPage ownerSheetId={route.ownerSheetId}/>;
+ return <SignaturePlatformWithUploadWorkspace {...props}/>;
 }
