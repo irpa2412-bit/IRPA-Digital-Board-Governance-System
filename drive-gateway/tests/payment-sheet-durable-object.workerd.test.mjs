@@ -53,19 +53,22 @@ const signers = [
   { signerId: "signer-two", signerName: "Synthetic Two", email: "two@example.org", rowRegion: rect("row", 45, 30), signatureField: rect("signature", 45, 45), amount: 85000, currency: "TZS", paymentMethod: "mobile_money", signerFillsOwnParticulars: true },
   { signerId: "signer-three", signerName: "Synthetic Three", email: "three@example.org", rowRegion: rect("row", 75, 30), signatureField: rect("signature", 75, 45), amount: 64000, currency: "TZS", paymentMethod: "bank_account", signerFillsOwnParticulars: false }
 ];
-const sharedRegions = ["title", "period", "currency", "headings", "declaration"].map((category, index) => rect(category, index * 10, 0));
+const sharedRegions = [1, 2].flatMap(page => ["title", "period", "currency", "headings", "declaration"].map((category, index) => rect(category, index * 10, 0, 10, 8, page)));
 const manifest = {
   documentType: "PAYMENT_SHEET", title: "Synthetic payment sheet", period: "December 2026",
   ownerCollectionEmail: "owner@example.org", requesterUid: "owner-workerd", documentOwnerUid: "owner-workerd",
   sharedRegions, signers, expectedPageCount: 2
 };
-function pngForSigner(signer, marker, tamper = false) {
-  const allowed = [...sharedRegions, signer.rowRegion, signer.signatureField];
+function pngForSigner(signer, marker, pageNumber, tamper = false) {
+  const allowed = [...sharedRegions.filter(region => region.page === pageNumber), ...(pageNumber === 1 ? [signer.rowRegion, signer.signatureField] : [])];
   return makePng(PAGE_WIDTH, PAGE_HEIGHT, (x, y) => {
     for (const r of allowed) {
       const left = Math.floor(r.x * PAGE_WIDTH / 100), top = Math.floor(r.y * PAGE_HEIGHT / 100);
       const right = Math.ceil((r.x + r.width) * PAGE_WIDTH / 100), bottom = Math.ceil((r.y + r.height) * PAGE_HEIGHT / 100);
-      if (x >= left && x < right && y >= top && y < bottom) return [marker, marker, marker, 255];
+      if (x >= left && x < right && y >= top && y < bottom) {
+        const value = (x * 73 + y * 151 + marker) & 255;
+        return [value, (value + marker) & 255, 255 - value, 255];
+      }
     }
     if (tamper && x === PAGE_WIDTH - 1 && y === PAGE_HEIGHT - 1) return [255, 0, 0, 255];
     return [0, 0, 0, 255];
@@ -84,7 +87,7 @@ async function uploadForm({ tamper = false } = {}) {
   for (let index = 0; index < signers.length; index += 1) {
     const signer = signers[index], marker = 70 + index * 60;
     for (let pageNumber = 1; pageNumber <= 2; pageNumber += 1) {
-      const bytes = pageNumber === 1 ? pngForSigner(signer, marker, tamper && index === 1) : makePng(PAGE_WIDTH, PAGE_HEIGHT);
+      const bytes = pngForSigner(signer, marker, pageNumber, tamper && index === 1 && pageNumber === 1);
       form.append("page:" + signer.signerId + ":" + pageNumber, new Blob([bytes], { type: "image/png" }), signer.signerId + "-" + pageNumber + ".png");
     }
   }
