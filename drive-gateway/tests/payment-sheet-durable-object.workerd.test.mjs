@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import { PDFDocument, PDFName } from "pdf-lib";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { build } from "esbuild";
+import { readdir, readFile } from "node:fs/promises";
 import { handlePaymentSheetRoute } from "../src/paymentSheetRouter.mjs";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
 
@@ -93,6 +95,65 @@ async function uploadForm({ tamper = false } = {}) {
   }
   return form;
 }
+
+let bundledWorkerPromise;
+async function bundledWorkerModule() {
+  if (!bundledWorkerPromise) bundledWorkerPromise = build({
+    entryPoints: [new URL("../src/index.js", import.meta.url).pathname],
+    bundle: true, packages: "bundle", platform: "browser", format: "esm",
+    target: "es2022", conditions: ["workerd", "browser"],
+    mainFields: ["browser", "module", "main"], write: false, metafile: true, logLevel: "silent"
+  });
+  const result = await bundledWorkerPromise;
+  const externalImports = Object.values(result.metafile.outputs).flatMap(output => output.imports).filter(item => item.external).map(item => item.path);
+  assert.deepEqual(externalImports, [], "the Worker entry and all npm/source imports must be bundled");
+  const contents = result.outputFiles[0].text;
+  return { contents, bytes: Buffer.byteLength(contents) };
+}
+async function createPaymentWorkerRuntime(t) {
+  const bundle = await bundledWorkerModule();
+  const mf = new Miniflare(convertV4MiniflareOptions({
+    name: "payment-sheet-workerd-test",
+    modules: [{ type: "ESModule", path: "payment-sheet-worker.mjs", contents: bundle.contents }],
+    compatibilityDate: "2026-09-24",
+    durableObjects: { PAYMENT_SHEET_PROCESSOR: { className: "PaymentSheetProcessingDurableObject", useSQLite: true } },
+    cpuLimit: 30_000, cf: false
+  }));
+  t.after(() => mf.dispose());
+  return { namespace: await mf.getDurableObjectNamespace("PAYMENT_SHEET_PROCESSOR"), bundleBytes: bundle.bytes };
+}
+async function createMultipartRequest(uploadId, ownerUid, options = {}) {
+  const serialized = new Response(await uploadForm(options));
+  const body = new Uint8Array(await serialized.arrayBuffer());
+  return { request: new Request("https://processor.test/prepare", {
+    method: "POST",
+    headers: { "content-type": serialized.headers.get("content-type"), "content-length": String(body.byteLength), "X-IRPA-Payment-Upload-Id": uploadId, "X-IRPA-Payment-Owner-Uid": ownerUid },
+    body
+  }), requestBytes: body.byteLength };
+}
+async function readWorkerdSnapshot() {
+  if (process.platform !== "linux") return null;
+  const names = (await readdir("/proc").catch(() => [])).filter(name => /^\\d+$/.test(name));
+  const processes = new Map();
+  await Promise.all(names.map(async pid => {
+    try {
+      const [stat, comm, status] = await Promise.all([readFile("/proc/"+pid+"/stat","utf8"),readFile("/proc/"+pid+"/comm","utf8"),readFile("/proc/"+pid+"/status","utf8")]);
+      const fields=stat.slice(stat.lastIndexOf(")")+2).trim().split(/\\s+/),rss=status.match(/^VmRSS:\\s+(\\d+)\\s+kB/m);
+      processes.set(Number(pid),{ppid:Number(fields[1]),cpuTicks:Number(fields[11])+Number(fields[12]),comm:comm.trim(),rssBytes:Number(rss?.[1]||0)*1024});
+    } catch {}
+  }));
+  const descendants=new Set([process.pid]);let changed=true;
+  while(changed){changed=false;for(const [pid,item] of processes)if(!descendants.has(pid)&&descendants.has(item.ppid)){descendants.add(pid);changed=true;}}
+  const children=[...descendants].filter(pid=>pid!==process.pid),workerd=children.filter(pid=>/workerd/i.test(processes.get(pid)?.comm||"")),selected=workerd.length?workerd:children;
+  return {cpuTicks:selected.reduce((n,pid)=>n+(processes.get(pid)?.cpuTicks||0),0),rssBytes:selected.reduce((n,pid)=>n+(processes.get(pid)?.rssBytes||0),0),names:selected.map(pid=>processes.get(pid)?.comm||"unknown")};
+}
+function startWorkerdResourceSampler(){
+  let baseline=null,latest=null,peak=0,sampling;
+  const sample=async()=>{const v=await readWorkerdSnapshot();if(v){baseline??=v;latest=v;peak=Math.max(peak,v.rssBytes);}};
+  sampling=sample();const timer=setInterval(()=>{sampling=sampling.then(sample).catch(()=>{});},25);timer.unref?.();
+  return {async stop(){clearInterval(timer);await sampling;await sample();const ticks=baseline&&latest?Math.max(0,latest.cpuTicks-baseline.cpuTicks):null;return {cpuMs:ticks===null?null:ticks*10,peakRssBytes:peak||null,names:latest?.names||[]};}};
+}
+
 async function getArtifact(stub, uploadId, key, metadata) {
   const result = new Uint8Array(metadata.byteLength);
   let offset = 0;
@@ -108,25 +169,15 @@ async function getArtifact(stub, uploadId, key, metadata) {
 }
 
 test("Workerd SQLite Durable Object validates three signers × two realistic Letter pages and builds isolated PDFs", async t => {
-  const mf = new Miniflare(convertV4MiniflareOptions({
-    scriptPath: new URL("../src/index.js", import.meta.url).pathname,
-    modules: true,
-    compatibilityDate: "2026-09-24",
-    durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
-    cpuLimit: 30_000,
-    cf: false
-  }));
-  t.after(() => mf.dispose());
-  const namespace = await mf.getDurableObjectNamespace("PAYMENT_SHEET_PROCESSOR");
+  const { namespace, bundleBytes } = await createPaymentWorkerRuntime(t);
   const uploadId = "123e4567-e89b-42d3-a456-426614174000";
   const stub = namespace.get(namespace.idFromName(uploadId));
   const started = performance.now();
-  const response = await stub.fetch(new Request("https://processor.test/prepare", {
-    method: "POST",
-    headers: { "X-IRPA-Payment-Upload-Id": uploadId, "X-IRPA-Payment-Owner-Uid": "owner-workerd" },
-    body: await uploadForm()
-  }));
+  const multipart = await createMultipartRequest(uploadId, "owner-workerd");
+  const sampler = startWorkerdResourceSampler();
+  const response = await stub.fetch(multipart.request);
   const elapsedMs = performance.now() - started;
+  const resourceMetrics = await sampler.stop();
   const result = await response.json();
   assert.equal(response.status, 201, JSON.stringify(result));
   assert.equal(result.totalPixels, TOTAL_PIXELS);
@@ -134,7 +185,7 @@ test("Workerd SQLite Durable Object validates three signers × two realistic Let
   assert.ok(PAGE_PIXELS < 2_000_000);
   assert.equal(result.signers.length, 3);
   assert.ok(elapsedMs < 30_000, "the Workerd Durable Object completes within its 30-second default CPU allowance");
-  console.log("[PAYMENT_SHEET_WORKERD] signers=3 pagesPerSigner=2 pagePixels=" + PAGE_PIXELS + " totalPixels=" + result.totalPixels + " elapsedMs=" + elapsedMs.toFixed(1));
+  console.log("[PAYMENT_SHEET_WORKERD_METRICS] signers=3 pagesPerSigner=2 pagePixels=" + PAGE_PIXELS + " totalPixels=" + result.totalPixels + " requestBytes=" + multipart.requestBytes + " bundleBytes=" + bundleBytes + " wallMs=" + elapsedMs.toFixed(1) + " cpuMs=" + (resourceMetrics.cpuMs ?? "unavailable") + " peakWorkerdRssBytes=" + (resourceMetrics.peakRssBytes ?? "unavailable") + " processes=" + resourceMetrics.names.join(","));
 
   const source = await getArtifact(stub, uploadId, "source", result.source);
   assert.ok(source.byteLength > 0);
@@ -167,23 +218,11 @@ test("Workerd SQLite Durable Object validates three signers × two realistic Let
 });
 
 test("Workerd Durable Object rejects a non-black pixel outside the assigned signer's allowed regions", async t => {
-  const mf = new Miniflare(convertV4MiniflareOptions({
-    scriptPath: new URL("../src/index.js", import.meta.url).pathname,
-    modules: true,
-    compatibilityDate: "2026-09-24",
-    durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
-    cpuLimit: 30_000,
-    cf: false
-  }));
-  t.after(() => mf.dispose());
-  const namespace = await mf.getDurableObjectNamespace("PAYMENT_SHEET_PROCESSOR");
+  const { namespace, bundleBytes } = await createPaymentWorkerRuntime(t);
   const uploadId = "123e4567-e89b-42d3-a456-426614174001";
   const stub = namespace.get(namespace.idFromName(uploadId));
-  const response = await stub.fetch(new Request("https://processor.test/prepare", {
-    method: "POST",
-    headers: { "X-IRPA-Payment-Upload-Id": uploadId, "X-IRPA-Payment-Owner-Uid": "owner-workerd" },
-    body: await uploadForm({ tamper: true })
-  }));
+  const multipart = await createMultipartRequest(uploadId, "owner-workerd", { tamper: true });
+  const response = await stub.fetch(multipart.request);
   const result = await response.json();
   assert.equal(response.status, 422);
   assert.equal(result.code, "PAYMENT_SHEET_COPY_UNMASKED_PIXELS");
@@ -191,16 +230,7 @@ test("Workerd Durable Object rejects a non-black pixel outside the assigned sign
 
 
 test("Gateway prepare route delegates three-signer PNG checking and PDF creation to Workerd", async t => {
-  const mf = new Miniflare(convertV4MiniflareOptions({
-    scriptPath: new URL("../src/index.js", import.meta.url).pathname,
-    modules: true,
-    compatibilityDate: "2026-09-24",
-    durableObjects: { PAYMENT_SHEET_PROCESSOR: "PaymentSheetProcessingDurableObject" },
-    cpuLimit: 30_000,
-    cf: false
-  }));
-  t.after(() => mf.dispose());
-  const namespace = await mf.getDurableObjectNamespace("PAYMENT_SHEET_PROCESSOR");
+  const { namespace, bundleBytes } = await createPaymentWorkerRuntime(t);
   const meta = memoryMeta(), storage = memoryStorage(), collectionCalls = [];
   const ctx = {
     authenticate: async () => ({ uid: "owner-workerd", email: "owner@example.org", emailVerified: true }),
@@ -219,9 +249,13 @@ test("Gateway prepare route delegates three-signer PNG checking and PDF creation
     clock: () => new Date("2026-12-25T09:00:00Z"),
     corsHeaders: () => ({})
   };
-  const response = await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/prepare", {
-    method: "POST", body: await uploadForm()
-  }), ctx);
+  const multipart = await createMultipartRequest("123e4567-e89b-42d3-a456-426614174002", "owner-workerd");
+  const gatewayRequest = new Request("https://gateway.test/api/payment-sheets/prepare", {
+    method: "POST",
+    headers: { "content-type": multipart.request.headers.get("content-type"), "content-length": String(multipart.requestBytes) },
+    body: multipart.request.clone().body
+  });
+  const response = await handlePaymentSheetRoute(gatewayRequest, ctx);
   const result = await response.json();
   assert.equal(response.status, 201, JSON.stringify(result));
   assert.equal(result.status, "PREPARED");
