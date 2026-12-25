@@ -20,7 +20,7 @@ export default function SignaturePlatformWithUpload({signerOnly=false,signingEnv
    </div>
    {paymentSigners.length>0&&<div style={{display:"grid",gap:6,marginTop:10}}>{paymentSigners.map(s=><div key={s.uid} style={{display:"flex",justifyContent:"space-between",gap:8}}><span>{s.name} · {s.email}</span><button type="button" className="text-button" onClick={()=>{setPaymentSigners(prev=>prev.filter(x=>x.uid!==s.uid));setReviewedCopies([]);}}>Remove</button></div>)}</div>}
    <ConfidentialPaymentSheetPalette sourceUrl={sourceUrl} documentId={doc.id} recipients={paymentSigners} onCopiesReady={setReviewedCopies}/>
-   <p className="muted">Preview-only stage: Gateway validation, durable storage, hash binding and signer-specific authenticated retrieval are not yet connected. No invitation or dispatch control is available.</p>
+   {reviewedCopies.length>0&&<p role="status">All {reviewedCopies.length} signer copies have been individually reviewed. They are still preview-only until Gateway validation, durable storage, hash binding and signer-specific authenticated retrieval are connected.</p>}<p className="muted">Preview-only stage: Gateway validation, durable storage, hash binding and signer-specific authenticated retrieval are not yet connected. No invitation or dispatch control is available.</p>
   </>}
  </section>}
  </>}

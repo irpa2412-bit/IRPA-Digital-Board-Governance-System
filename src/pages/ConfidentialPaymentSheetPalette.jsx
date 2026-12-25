@@ -85,7 +85,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
     const bytes=await out.save({useObjectStreams:false,addDefaultPage:false});
     output.push({signerUid:signer.uid,signerName:signer.name,signerEmail:signer.email,bytes,sha256:await digest(bytes),pageCount:pdf.numPages,reviewed:false});
    }
-   setCopies(output);setReviewed({});onCopiesReady(output);
+   setCopies(output);setReviewed({});onCopiesReady([]);
   }catch(e){setError(e?.message||"Could not generate isolated signer copies.");}
   finally{setBusy(false);}
  };
