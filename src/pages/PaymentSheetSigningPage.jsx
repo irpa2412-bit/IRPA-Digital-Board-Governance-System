@@ -1,0 +1,71 @@
+import React,{useCallback,useEffect,useState} from "react";
+import {auth} from "../firebase/config";
+import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
+
+const panel={maxWidth:900,margin:"24px auto",padding:18,border:"1px solid var(--border)",borderRadius:12,background:"var(--panel, #fff)"};
+const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
+export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}){
+ const [loading,setLoading]=useState(true),[error,setError]=useState(""),[needsVerification,setNeedsVerification]=useState(false),[sendingVerification,setSendingVerification]=useState(false);
+ const [signer,setSigner]=useState(null),[sessionToken,setSessionToken]=useState(""),[pdfUrl,setPdfUrl]=useState(""),[signature,setSignature]=useState(""),[consent,setConsent]=useState(false),[submitting,setSubmitting]=useState(false),[signed,setSigned]=useState(false),[collection,setCollection]=useState(null);
+ const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
+ const refresh=useCallback(async()=>{
+  setLoading(true);setError("");setNeedsVerification(false);setCollection(null);setSigner(null);setSessionToken("");setSigned(false);
+  try{
+   if(!gateway)throw new Error("The secure Gateway URL is unavailable.");
+   const current=auth.currentUser;if(!current)throw new Error("Sign in with the email address that received this link.");
+   await current.reload();await current.getIdToken(true);
+   if(current.emailVerified!==true){setNeedsVerification(true);return;}
+   const idToken=await current.getIdToken(true),headers={Authorization:"Bearer "+idToken,Accept:"application/json"};
+   if(ownerSheetId){
+    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/collection",{headers,credentials:"omit",cache:"no-store"});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok||data.ok!==true)throw new Error(data.error||"The owner collection is unavailable to this verified account.");
+    setCollection(data);return;
+   }
+   const parts=String(signerToken||"").split(".");
+   if(parts.length!==3)throw new Error("The signer invitation link is invalid.");
+   const [sheetId,signerId]=parts;
+   const opened=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/signers/"+encodeURIComponent(signerId)+"/open",{method:"POST",headers:{...headers,"content-type":"application/json"},body:JSON.stringify({token:signerToken}),credentials:"omit",cache:"no-store"});
+   const openData=await opened.json().catch(()=>({}));
+   if(!opened.ok||openData.ok!==true)throw new Error(openData.error||"This signer invitation is unavailable.");
+   const activeSession=String(openData.signer?.sessionToken||"");
+   if(!activeSession)throw new Error("The verified signing session was not created.");
+   const copy=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/signers/"+encodeURIComponent(signerId)+"/copy.pdf?session="+encodeURIComponent(activeSession),{headers,credentials:"omit",cache:"no-store"});
+   if(!copy.ok)throw new Error("The signer-specific PDF is unavailable.");
+   const bytes=new Uint8Array(await copy.arrayBuffer());
+   if(bytes.length<5||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("The Gateway did not return a valid signer PDF.");
+   setPdfUrl(URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})));
+   setSigner({...openData.signer,sheetId,signerId});setSessionToken(activeSession);
+  }catch(e){setError(e?.message||"The payment-sheet link could not be opened.");}
+  finally{setLoading(false);}
+ },[gateway,ownerSheetId,signerToken]);
+ useEffect(()=>{refresh();return()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl)};},[refresh]);
+ const sendVerification=async()=>{
+  setSendingVerification(true);setError("");
+  try{const current=auth.currentUser;if(!current)throw new Error("Sign in before verifying your email.");await current.sendEmailVerification();setError("A Firebase verification email was sent. Open it, then return here and refresh.");}
+  catch(e){setError(e?.message||"The verification email could not be sent.");}
+  finally{setSendingVerification(false);}
+ };
+ const submitSignature=async()=>{
+  setSubmitting(true);setError("");
+  try{
+   if(!signature.trim()||signature.trim().length<2)throw new Error("Enter your full name as the electronic signature.");
+   if(!consent)throw new Error("Confirm your consent to sign electronically.");
+   const current=auth.currentUser;await current?.reload();if(current?.emailVerified!==true)throw new Error("Verify your email again before signing.");
+   const idToken=await current.getIdToken(true);
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(signer.sheetId)+"/signers/"+encodeURIComponent(signer.signerId)+"/sign",{method:"POST",headers:{Authorization:"Bearer "+idToken,"content-type":"application/json"},body:JSON.stringify({sessionToken,signature:{type:"typed",value:signature.trim()},consent:true}),credentials:"omit",cache:"no-store"});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok||data.ok!==true)throw new Error(data.error||"The signature was not accepted.");
+   setSigned(true);setSigner(value=>({...value,status:"SIGNED",signedAt:data.signedAt}));setError(data.notificationStatus==="FAILED"?"The signature was saved, but the owner notification failed. The owner collection page remains available.":"");
+  }catch(e){setError(e?.message||"The payment-sheet signature could not be submitted.");}
+  finally{setSubmitting(false);}
+ };
+ return <main style={panel} data-payment-sheet-signing-page="true">
+  <h2>Confidential payment-sheet signing</h2>
+  {loading&&<p role="status">Verifying email and loading the secure payment-sheet workflow…</p>}
+  {needsVerification&&<section><p>Verify the email address on your signed-in account before viewing this payment sheet.</p><button style={button} type="button" disabled={sendingVerification} onClick={sendVerification}>{sendingVerification?"Sending verification…":"Send email verification"}</button><button style={{...button,marginLeft:8}} type="button" onClick={refresh}>I have verified — refresh</button></section>}
+  {error&&<p role="alert" style={{color:"var(--danger,#b91c1c)"}}>{error}</p>}
+  {collection&&<section><h3>{collection.title||"Payment sheet"} · {collection.period||""}</h3><p>Status: <strong>{collection.status}</strong></p><table style={{width:"100%",borderCollapse:"collapse"}}><thead><tr><th style={{textAlign:"left",padding:8}}>Signer</th><th style={{textAlign:"left",padding:8}}>Status</th><th style={{textAlign:"left",padding:8}}>Signed at</th></tr></thead><tbody>{collection.rows.map(row=><tr key={row.signerId}><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signerName}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="SIGNED"?"Signed":"Pending"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signedAt||"—"}</td></tr>)}</tbody></table><button style={{...button,marginTop:12}} type="button" onClick={refresh}>Refresh signing progress</button></section>}
+  {signer&&<section><h3>Your assigned copy</h3><p>Signer: <strong>{signer.name}</strong> · Status: <strong>{signer.status==="SIGNED"?"Signed":"Pending"}</strong></p><iframe title="Your masked payment-sheet copy" src={pdfUrl} style={{width:"100%",height:"min(70vh,760px)",border:"1px solid var(--border)",background:"#fff"}}/>{!signed&&signer.status!=="SIGNED"&&<div style={{display:"grid",gap:10,marginTop:14}}><label>Electronic signature (type your full name)<input value={signature} onChange={e=>setSignature(e.target.value)} autoComplete="name" style={{width:"100%",padding:10,boxSizing:"border-box"}}/></label><label style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>I consent to sign this payment sheet electronically.</label><button style={button} type="button" disabled={submitting} onClick={submitSignature}>{submitting?"Submitting signature…":"Sign this payment sheet"}</button></div>}{(signed||signer.status==="SIGNED")&&<p role="status">Your signature has been recorded.</p>}</section>}
+ </main>;
+}
