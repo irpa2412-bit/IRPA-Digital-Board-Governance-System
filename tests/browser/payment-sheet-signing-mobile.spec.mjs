@@ -6,7 +6,7 @@ const pdfHash=createHash("sha256").update(pdf).digest("hex");
 test("owner collection page fits a phone viewport and keeps rows readable",async({page})=>{
  await page.setViewportSize({width:360,height:800});
  const ownerSessionHeaders=[];
- await page.route(/\\/api\\/payment-sheets\\/PAY-test1234\\/(?:collection|source\\.pdf|compiled\\.pdf)(?:\\?.*)?$/,async route=>{
+ await page.route("**/api/payment-sheets/PAY-test1234/**",async route=>{
   const url=new URL(route.request().url());
   if(url.pathname.endsWith("/collection")){
    ownerSessionHeaders.push(route.request().headers()["x-payment-session"]||"");
