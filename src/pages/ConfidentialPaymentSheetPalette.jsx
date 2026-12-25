@@ -84,6 +84,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
      page.drawImage(image,{x:0,y:0,width:viewport.width/2,height:viewport.height/2});
      sourceCanvas.width=sourceCanvas.height=1;masked.width=masked.height=1;
     }
+    out.context.trailerInfo.Info=undefined;
     const bytes=await out.save({useObjectStreams:false,addDefaultPage:false});
     output.push({signerUid:signer.uid,signerName:signer.name,signerEmail:signer.email,bytes,sha256:await digest(bytes),pageCount:pdf.numPages,reviewed:false});
    }

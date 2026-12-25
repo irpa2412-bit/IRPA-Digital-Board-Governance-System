@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { PDFDocument, StandardFonts } from "pdf-lib";
+import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
+import { createPaymentSheetService, validateImageOnlyPaymentCopy, sha256Hex } from "../src/paymentSheet.mjs";
+import { handlePaymentSheetRoute } from "../src/paymentSheetRouter.mjs";
 import {
   encryptPaymentParticulars,decryptPaymentParticulars,validatePaymentSheetConfiguration,
   assertPayerControlledTermsUnchanged,assertPaymentCanBeMarkedPaid,updatePaymentParticulars,
@@ -75,4 +79,70 @@ test("masking failure blocks dispatch; no source-PDF fallback",async()=>{
  const source=Buffer.from("%PDF-synthetic");
  await assert.rejects(()=>createIrreversibleSignerCopy({sourceBytes:source,originalHash:"a".repeat(64),signer:config().signers[0],sharedRegions:config().sharedRegions}),e=>e.code==="PAYMENT_SHEET_MASKING_ENGINE_UNAVAILABLE");
  await assert.rejects(()=>createIrreversibleSignerCopy({sourceBytes:source,originalHash:"a".repeat(64),signer:config().signers[0],sharedRegions:config().sharedRegions,renderMaskedPdf:async()=>({bytes:source,irreversible:false,sourceContentRemoved:false,maskedAllUnmarked:false})}),e=>e.code==="PAYMENT_SHEET_MASKING_NOT_VERIFIED");
+});
+
+const onePixelPng=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/eS8AAAAASUVORK5CYII=","base64");
+async function imageOnlyPdf(){
+ const pdf=await PDFDocument.create();const image=await pdf.embedPng(onePixelPng);const page=pdf.addPage([100,100]);
+ page.drawImage(image,{x:0,y:0,width:100,height:100});pdf.context.trailerInfo.Info=undefined;
+ return new Uint8Array(await pdf.save({useObjectStreams:false}));
+}
+async function sourcePdf(){
+ const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),page=pdf.addPage([300,300]);
+ page.drawText("Synthetic confidential source",{x:20,y:250,font,size:12});
+ return new Uint8Array(await pdf.save({useObjectStreams:false}));
+}
+const region=(category,x=0,y=0)=>({category,page:1,x,y,width:10,height:8});
+function preparedManifest(requesterUid="owner-1"){
+ return {
+  documentType:"PAYMENT_SHEET",title:"Synthetic payment sheet",period:"December 2026",
+  requesterUid,documentOwnerUid:requesterUid,
+  sharedRegions:["title","period","currency","headings","declaration"].map((category,index)=>region(category,index*10,0)),
+  signers:[
+   {signerId:"preview-one",signerName:"Synthetic One",email:"one@example.org",rowRegion:region("row",10,30),signatureField:region("signature",10,45)},
+   {signerId:"preview-two",signerName:"Synthetic Two",email:"two@example.org",rowRegion:region("row",50,30),signatureField:region("signature",50,45)}
+  ]
+ };
+}
+test("Gateway accepts only image-only masked PDFs without text, metadata, attachments or font resources",async()=>{
+ const safe=await imageOnlyPdf();
+ const checked=await validateImageOnlyPaymentCopy(safe,{expectedPages:1});
+ assert.equal(checked.pageCount,1);assert.match(checked.copyHash,/^[a-f0-9]{64}$/);
+ const textPdf=await PDFDocument.create(),font=await textPdf.embedFont(StandardFonts.Helvetica),page=textPdf.addPage([100,100]);
+ page.drawText("hidden source text",{x:5,y:50,font,size:10});
+ const textBytes=await textPdf.save({useObjectStreams:false});
+ await assert.rejects(()=>validateImageOnlyPaymentCopy(textBytes),error=>["PAYMENT_SHEET_COPY_TEXT_LAYER","PAYMENT_SHEET_COPY_NOT_IMAGE_ONLY"].includes(error.code));
+});
+test("Gateway prepares, stores and hash-binds every signer copy; verified signers retrieve only their own copy",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2026-12-25T09:00:00Z")});
+ const source=await sourcePdf(),copy=await imageOnlyPdf(),hash=await sha256Hex(copy),input=preparedManifest();
+ const result=await service.prepareFromRequesterCopies({input,sourceBytes:source,requester:{uid:"owner-1"},preparedCopies:input.signers.map(signer=>({signerId:signer.signerId,copyHash:hash,bytes:copy}))});
+ assert.equal(result.status,"PREPARED");assert.equal(result.signers.length,2);
+ const record=await meta.get("paymentSheets",result.id);
+ assert.equal(record.signerCopies.length,2);assert.equal(record.originalHash,await sha256Hex(source));
+ assert.notEqual(record.signerCopies[0].copyHash,record.originalHash);
+ await assert.rejects(()=>service.getSignerCopy({id:result.id,signerId:"preview-one",user:{uid:"one-uid",email:"one@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
+ record.signers[0].invitationStatus="SENT";record.signers[1].invitationStatus="SENT";
+ await meta.update("paymentSheets",result.id,record);
+ const first=await service.getSignerCopy({id:result.id,signerId:"preview-one",user:{uid:"one-uid",email:"one@example.org",emailVerified:true}});
+ assert.equal(await sha256Hex(first.bytes),hash);
+ await assert.rejects(()=>service.getSignerCopy({id:result.id,signerId:"preview-two",user:{uid:"one-uid",email:"one@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
+ const after=await meta.get("paymentSheets",result.id);
+ assert.equal(after.signers[0].uid,"one-uid");assert.equal(after.signers[1].uid,null);
+});
+test("real Gateway prepare route accepts synthetic multipart data and stores it privately",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest();
+ const ctx={
+  authenticate:async()=>({uid:"owner-1",email:"owner@example.org",emailVerified:true}),
+  firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
+  storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
+ };
+ const source=await sourcePdf(),copy=await imageOnlyPdf(),hash=await sha256Hex(copy),form=new FormData();
+ form.append("manifest",JSON.stringify(input));form.append("source",new Blob([source],{type:"application/pdf"}),"source.pdf");
+ for(const signer of input.signers){form.append("copy:"+signer.signerId,new Blob([copy],{type:"application/pdf"}),signer.signerId+".pdf");form.append("hash:"+signer.signerId,hash);}
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",body:form}),ctx);
+ assert.equal(response.status,201);
+ const result=await response.json();assert.equal(result.ok,true);assert.equal(result.status,"PREPARED");
+ assert.equal(storage.objs.size,3);
 });
