@@ -1309,6 +1309,7 @@ export default {
           documentPathwayV2Enabled: documentPathwayFlags(env).enabled,
           documentPathwayV2CanaryCount: documentPathwayFlags(env).canaryCount,
           documentPathwayV2Mode: documentPathwayFlags(env).mode,
+          officeDocumentUploadEnabled: officeDocumentUploadEnabled(env),
           documentIssuanceModuleEnabled: env.DOCUMENT_ISSUANCE_MODULE_ENABLED === "true",
           documentGovernanceEnforced: env.DOCUMENT_GOVERNANCE_ENFORCED === "true",
           externalFormDeliveryEnabled: env.EXTERNAL_FORM_DELIVERY_ENABLED === "true"
