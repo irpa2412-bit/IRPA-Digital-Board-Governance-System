@@ -442,9 +442,11 @@
       "src/components/FinanceAccountingEngine.jsx",
       "src/components/FinanceDonorControlCockpit.jsx",
       "src/components/DonorFunderRelations.jsx",
-      "src/firebase/signaturePlatform.js"
+      "src/firebase/signaturePlatform.js",
+      "src/pages/SignaturePlatform.jsx",
+      "drive-gateway/src/index.js"
     ],
-    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\nThe shared signaturePlatform client module adds an authenticated request helper for removing only an owner's personal Signature Portal item; the institutional source, meeting workflows, meeting records and Meeting Portal behavior remain unchanged.",
+    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\nThe shared signaturePlatform client module adds an authenticated request helper for removing only an owner's personal Signature Portal item; the institutional source, meeting workflows, meeting records and Meeting Portal behavior remain unchanged. PR #1607 also extends the shared Signature Platform signing-draft path with an optional confidential-document designation and explicit authenticated owner acknowledgement. Meeting Portal daily-attendance owner-first dispatch uses the common authenticated Gateway draft validator; no meeting authority, attendance, quorum, voting or record behavior changes.",
     "prohibitedChanges": [
       "Do not alter this portal's internal source, data model, business rules or role permissions.",
       "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
@@ -454,10 +456,40 @@
       "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
       "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
       "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
-      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls."
+      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls.",
+      "Do not change Meeting Portal authority, attendance, quorum, voting, meeting records, invitation or room behavior.",
+      "Do not alter signer identity, signing order, token/session lifecycle, signatures, PDF stamping, hashes, certificates, archive or distribution semantics.",
+      "Do not change Firestore rules, secrets, environment variables, Worker bindings, production flags, actual-data settings or production data."
     ],
     "lockTests": [
       "tests/meeting-portal-protection.test.mjs"
+    ],
+    "scopeAmendments": [
+      {
+        "prNumber": 1607,
+        "operation": "Shared confidential-document signing declaration enforcement",
+        "affectedPortals": [
+          "Meeting Portal",
+          "Signature Portal"
+        ],
+        "files": [
+          "src/pages/SignaturePlatform.jsx",
+          "src/firebase/signaturePlatform.js",
+          "drive-gateway/src/index.js"
+        ],
+        "reason": "Owner instruction to continue PR #1607. The shared SignaturePlatform page/client and Gateway draft route enforce explicit authenticated document-owner acknowledgement for confidential signing drafts, including the Meeting Portal daily-attendance owner-first dispatch. Meeting Portal-specific attendance, authority, quorum, voting and record behavior remain unchanged.",
+        "expectedEffect": "A confidential document cannot be saved as a signing draft until the authenticated owner accepts the exact versioned declaration. The acceptance actor, timestamp and declaration are retained and Gateway-validated; existing ordinary signing and meeting behavior remain unchanged.",
+        "prohibitedChanges": [
+          "No Meeting Portal authority, attendance, quorum, voting, meeting records, invitation or room behavior changes.",
+          "No Firestore rules, secrets, environment variables, Worker bindings, production flags, actual-data settings or production data changes.",
+          "No assistant-run signing/payment trials, invitations, signer or owner link opening, or production login."
+        ],
+        "lockTests": [
+          "tests/signature-confidentiality-declaration.test.mjs",
+          "tests/signature-workflow-policy.test.mjs",
+          "tests/meeting-portal-protection.test.mjs"
+        ]
+      }
     ]
   },
   "amendmentHistory": [
