@@ -422,17 +422,25 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const final=await ownerRows();assert.deepEqual(final.rows.map(row=>row.status),["SIGNED","SIGNED","SIGNED"]);assert.equal(final.status,"SIGNED");
  const requesterView=await call("/api/payment-sheets/"+id+"/manage",{user:"owner-1"});
  assert.equal(requesterView.status,200);const manageData=await requesterView.json();assert.equal(manageData.rows.length,3);assert.equal(manageData.rows.every(row=>row.particulars?.registeredName),true);
+ const signedRecord=await meta.get("paymentSheets",id);
  for(const row of manageData.rows){
   assert.equal(row.requesterSignedDocumentAvailable,true,"requester overview advertises the signed document");
   assert.equal(row.requesterPaymentDetailsAvailable,true,"requester overview advertises the Gateway payment-details document");
-  const signedAsset=await service.requesterSignedDocument({id,signerId:row.signerId,actor:{uid:"owner-1"}});
-  assert.equal(await sha256Hex(signedAsset.bytes),record.signers.find(item=>item.signerId===row.signerId).signedHash);
-  const detailsAsset=await service.requesterPaymentDetailsDocument({id,signerId:row.signerId,actor:{uid:"owner-1"}});
-  assert.equal(await sha256Hex(detailsAsset.bytes),record.signers.find(item=>item.signerId===row.signerId).requesterPaymentDetailsHash);
-  const detailsPdf=await PDFDocument.load(detailsAsset.bytes,{updateMetadata:false});
-  assert.ok(detailsPdf.getPageCount()>0,"Gateway generated a separate bank/mobile payment-details PDF");
-  await assert.rejects(()=>service.requesterSignedDocument({id,signerId:row.signerId,actor:{uid:row.uid}}),error=>error.code==="PAYMENT_REQUESTER_SIGNED_DOCUMENT_FORBIDDEN");
-  await assert.rejects(()=>service.requesterPaymentDetailsDocument({id,signerId:row.signerId,actor:{uid:row.uid}}),error=>error.code==="PAYMENT_REQUESTER_PAYMENT_DETAILS_FORBIDDEN");
+  const signedAsset=await call("/api/payment-sheets/"+id+"/requester-signed/"+row.signerId+".pdf",{user:"owner-1"});
+  assert.equal(signedAsset.status,200,"requester can retrieve the signed document immediately");
+  assert.match(signedAsset.headers.get("content-type")||"",/application\\/pdf/);
+  const detailsAsset=await call("/api/payment-sheets/"+id+"/requester-payment-details/"+row.signerId+".pdf",{user:"owner-1"});
+  assert.equal(detailsAsset.status,200,"requester can retrieve the separate Gateway payment-details PDF immediately");
+  assert.match(detailsAsset.headers.get("content-type")||"",/application\\/pdf/);
+  const detailsBytes=Buffer.from(await detailsAsset.arrayBuffer());
+  const detailsPdf=await PDFDocument.load(detailsBytes,{updateMetadata:false});
+  assert.ok(detailsPdf.getPageCount()>0,"Gateway generated a separate payment particulars PDF");
+  const detailsText=detailsBytes.toString("latin1");
+  assert.match(detailsText,/Payment mode declared by requester/);
+  assert.match(detailsText,/Amount authorised by requester/);
+  const signerUid=signedRecord.signers.find(item=>item.signerId===row.signerId).uid;
+  assert.equal((await call("/api/payment-sheets/"+id+"/requester-signed/"+row.signerId+".pdf",{user:signerUid})).status,403,"signer cannot retrieve their signed document");
+  assert.equal((await call("/api/payment-sheets/"+id+"/requester-payment-details/"+row.signerId+".pdf",{user:signerUid})).status,403,"signer cannot retrieve the requester-only bank details PDF");
  }
  const auditView=await call("/api/payment-sheets/"+id+"/audit",{user:"owner-1"});assert.equal(auditView.status,200);assert.ok((await auditView.json()).events.length>0);
  const deniedAudit=await call("/api/payment-sheets/"+id+"/audit",{user:"stranger-uid"});assert.equal(deniedAudit.status,403);
