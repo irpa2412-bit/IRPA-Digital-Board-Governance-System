@@ -61,6 +61,8 @@ export async function handlePaymentSheetRoute(request,ctx){
  const sheetAssetMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/(source|compiled)\.pdf$/);
  const oversightMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/oversight$/);
  const oversightCommentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/oversight\/comments$/);
+ const auditMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/audit$/);
+ const cleanupMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/cleanup-trial$/);
  try{
   const service=serviceFor(ctx);
   if(method==="POST"&&preparePath){
@@ -126,6 +128,16 @@ export async function handlePaymentSheetRoute(request,ctx){
    const oversightRole=typeof ctx.resolvePaymentOversightAuthority==="function"?await ctx.resolvePaymentOversightAuthority(user):null;
    const result=await service.oversightOverview({id:oversightMatch[1],user,oversightRole});
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+  }
+  if(method==="GET"&&auditMatch){
+   const user=await requireFreshUser(ctx,request);
+   const result=await service.getAudit({id:auditMatch[1],actor:user});
+   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+  }
+  if(method==="POST"&&cleanupMatch){
+   const user=await requireFreshUser(ctx,request);
+   const result=await withPaymentSheetLock(ctx,cleanupMatch[1],()=>service.cleanupTrial({id:cleanupMatch[1],actor:user}));
+   return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&oversightCommentMatch){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Oversight comment is required.");}
