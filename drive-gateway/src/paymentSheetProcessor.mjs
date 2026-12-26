@@ -244,8 +244,7 @@ export class PaymentSheetProcessingDurableObject {
     const originalHash = await sha256Hex(sourceBytes);
     const signerArtifacts = [];
     for (const signer of config.signers) {
-      const pdf = await PDFDocument.create();
-      pdf.setTitle(""); pdf.setAuthor(""); pdf.setSubject(""); pdf.setCreator(""); pdf.setProducer(""); pdf.setKeywords([]);
+      const pdf = await PDFDocument.create({ updateMetadata: false });
       for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
         const artifactKey = "png:" + signer.signerId + ":" + pageNumber;
         const item = byPage.get(String(signer.signerId) + ":" + pageNumber);
@@ -264,7 +263,8 @@ export class PaymentSheetProcessingDurableObject {
         const page = pdf.addPage([size.pageWidth, size.pageHeight]);
         page.drawImage(image, { x: 0, y: 0, width: size.pageWidth, height: size.pageHeight });
       }
-      pdf.context.trailerInfo.Info = undefined;
+      const trailerInfo = pdf.context.trailerInfo || {};
+      pdf.context.trailerInfo = Object.fromEntries(Object.entries(trailerInfo).filter(([key]) => key !== "Info"));
       const copyBytes = new Uint8Array(await pdf.save({ useObjectStreams: false, addDefaultPage: false, updateMetadata: false }));
       if (copyBytes.byteLength > MAX_COPY_BYTES) throw failure("Gateway-generated signer PDF exceeds the 15 MB limit.", 413, "PAYMENT_SHEET_COPY_TOO_LARGE");
       const copyHash = await sha256Hex(copyBytes);
