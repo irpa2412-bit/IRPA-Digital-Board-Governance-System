@@ -854,6 +854,7 @@ async function createFeatureFirestoreDocument(env, collection, id, token, fields
   return response.json();
 }
 
+
 async function createFeatureModuleContext(moduleName, env) {
   const moduleCollections = moduleName === "word-signing"
     ? new Set(["wordSigning_envelopes", "wordSigning_versions", "wordSigning_audit"])
@@ -1150,8 +1151,16 @@ async function createFeatureModuleContext(moduleName, env) {
         verifyExecutiveDirector: async () => verifyExecutiveDirector(user)
       });
     },
-    ...(moduleName === "payment-sheet" ? { paymentSheetProcessor: env.PAYMENT_SHEET_PROCESSOR } : {}),
+    ...(moduleName === "payment-sheet" ? {
+      paymentSheetProcessor: env.PAYMENT_SHEET_PROCESSOR
+    } : {}),
     paymentSheetEncryptionKey: String(env.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||""),
+    paymentSheetActualDataGate: async () => {
+      const token = await getFirestoreAdminAccessToken(env);
+      const gate = await getFirestoreDocument(env, "systemSettings/actualDataAccess", token);
+      const fields = gate?.fields || {};
+      return fields.enabled?.booleanValue === true && fields.status?.stringValue === "OPEN" && fields.finalTestsAttested?.booleanValue === true;
+    },
     resolvePaymentOversightAuthority: async user => {
       for(const role of ["Director Internal Oversight","Executive Director"]){
         try{
@@ -1164,7 +1173,7 @@ async function createFeatureModuleContext(moduleName, env) {
       }
       return null;
     },
-    resolvePaymentFinanceAuthority: async user => {
+    resolvePaymentFinanceAuthority: async (user, designatedOffice) => {
       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
       const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
       const memberActive=identity?.memberActivated===true,employeeActive=identity?.employeeActive===true;
@@ -1183,13 +1192,11 @@ async function createFeatureModuleContext(moduleName, env) {
       };
       const unwrapRecord=record=>Object.fromEntries(Object.entries(record?.fields||record||{}).map(([key,value])=>[key,unwrap(value)]));
       const member=memberActive?unwrapRecord(identity.memberRecord)||{}:{},employee=employeeActive?unwrapRecord(identity.employeeRecord)||{}:{};
-      const roles=[member.role,member.title,member.position,member.jobTitle,member.departmentalRole,member.currentAppointment?.title,member.currentAppointment?.position,member.currentAppointment?.designation,...(Array.isArray(member.roles)?member.roles:[]),...(Array.isArray(member.assignedRoles)?member.assignedRoles:[]),...(Array.isArray(member.selectedRoles)?member.selectedRoles:[]),employee.role,employee.title,employee.position,employee.jobTitle,employee.departmentalRole,employee.currentAppointment?.title,employee.currentAppointment?.position,employee.currentAppointment?.designation,...(Array.isArray(employee.roles)?employee.roles:[]),...(Array.isArray(employee.assignedRoles)?employee.assignedRoles:[]),...(Array.isArray(employee.selectedRoles)?employee.selectedRoles:[])].filter(Boolean);
       const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
-      const financeRoleKeys=new Set(["executivedirector","accountingofficer","directorfinanceadministration","directorfinanceandadministration","directoroffinanceadministration","directoroffinanceandadministration","dfa","financemanager","financeadministrator","accountant","accountingofficer","financeofficer","financepersonnel","chieffinancialofficer","financialcontroller","financedirector"]);
-      const financeDepartments=new Set(["finance","financeadministration","financeandadministration","financedepartment","accountingandfinance","administrationfinance"]);
-      const financeUnits=new Set(["finance","financeunit","financeadministrationunit","financeandadministrationunit","accountingunit","financeadministration","financeandadministration","financedepartment","accounting"]);
-      const financeStaff=employeeActive&&financeDepartments.has(normalise(employee.department||employee.departmentName))&&financeUnits.has(normalise(employee.unit||employee.unitName));
-      return roles.some(role=>financeRoleKeys.has(normalise(role)))||financeStaff;
+      const expected=normalise(designatedOffice);
+      if(!expected)return false;
+      const assignedOffices=[member.office,member.department,member.departmentName,member.unit,member.unitName,employee.office,employee.department,employee.departmentName,employee.unit,employee.unitName].map(normalise).filter(Boolean);
+      return assignedOffices.includes(expected);
     },
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
@@ -1232,6 +1239,25 @@ async function createFeatureModuleContext(moduleName, env) {
           throw failure;
         }
         return updateFirestoreDocument(env, name + "/" + safeId, token, featureFirestoreFields(fields), mask || Object.keys(fields || {}));
+      },
+      async delete(collection, id) {
+        const name = requireCollection(collection);
+        if (moduleName !== "payment-sheet" || name !== "paymentSheets") {
+          const failure = new Error("Payment-sheet cleanup may delete only paymentSheets records.");
+          failure.status = 403; failure.code = "FEATURE_MODULE_DELETE_FORBIDDEN"; throw failure;
+        }
+        const safeId = cleanId(id);
+        if (!safeId) throw new Error("A valid payment-sheet record ID is required.");
+        const token = await getAdminToken();
+        const url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(String(env.FIREBASE_PROJECT_ID || "")) +
+          "/databases/(default)/documents/" + encodeURIComponent(name) + "/" + encodeURIComponent(safeId);
+        const response = await fetch(url, {method:"DELETE",headers:{Authorization:"Bearer " + token}});
+        if (response.status === 404) return false;
+        if (!response.ok) {
+          const failure = new Error("Payment-sheet TRIAL record cleanup failed with HTTP " + response.status + ".");
+          failure.status = response.status; failure.code = "PAYMENT_TRIAL_CLEANUP_FAILED"; throw failure;
+        }
+        return true;
       }
     }),
     storage,

@@ -15,7 +15,7 @@ const MODULES = [
   {
     name: "payment-sheet",
     prefix: "/api/payment-sheets",
-    flag: "ESIGN_MODULE_ENABLED",
+    flag: "PAYMENT_SHEET_MODULE_ENABLED",
     collections: ["paymentSheets", "paymentSheets_audit"],
     readStoragePaths: ["payment-sheets/"],
     writeStoragePaths: ["payment-sheets/"],
@@ -50,7 +50,15 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
     get: async (collection, id) => base.firestore.get(assertCollection(module, collection), id),
     list: async (collection, ...args) => base.firestore.list(assertCollection(module, collection), ...args),
     create: async (collection, id, fields) => base.firestore.create(assertCollection(module, collection), id, fields),
-    update: async (collection, id, fields, mask) => base.firestore.update(assertCollection(module, collection), id, fields, mask)
+    update: async (collection, id, fields, mask) => base.firestore.update(assertCollection(module, collection), id, fields, mask),
+    ...(module.name === "payment-sheet" ? { delete: async (collection, id) => {
+      const name=assertCollection(module,collection);
+      if(name!=="paymentSheets"||typeof base.firestore.delete!=="function"){
+        const error=new Error("Payment-sheet cleanup may delete only paymentSheets records.");
+        error.code="FEATURE_MODULE_DELETE_FORBIDDEN";error.status=403;throw error;
+      }
+      return base.firestore.delete(name,id);
+    }} : {})
   });
   const storage = Object.freeze({
     async get(path, id) {
@@ -89,7 +97,7 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
   return Object.freeze({
     authenticate: base.authenticate,
     ...(module.name === "payment-sheet" ? {verifyFreshEmail: base.verifyFreshEmail} : {}),
-    ...(module.name === "payment-sheet" ? {paymentSheetEncryptionKey:base.paymentSheetEncryptionKey,resolvePaymentFinanceAuthority:base.resolvePaymentFinanceAuthority,resolvePaymentOversightAuthority:base.resolvePaymentOversightAuthority} : {}),
+    ...(module.name === "payment-sheet" ? {paymentSheetEncryptionKey:base.paymentSheetEncryptionKey,paymentSheetActualDataGate:base.paymentSheetActualDataGate,resolvePaymentFinanceAuthority:base.resolvePaymentFinanceAuthority,resolvePaymentOversightAuthority:base.resolvePaymentOversightAuthority} : {}),
     ...(module.name === "payment-sheet" ? {paymentSheetProcessor:base.paymentSheetProcessor} : {}),
     firestore,
     storage,

@@ -7,9 +7,9 @@ const fail=(message,status=400,code="PAYMENT_SHEET_REQUEST_INVALID")=>Object.ass
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers});
 async function requireFreshUser(ctx,request){const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");if(typeof ctx.verifyFreshEmail!=="function")throw fail("Fresh Firebase email verification is unavailable.",503,"PAYMENT_SHEET_EMAIL_VERIFICATION_UNAVAILABLE");return ctx.verifyFreshEmail(user);}
 function serviceFor(ctx){
- const meta={get:(collection,id)=>ctx.firestore.get(collection,id),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record)};
+ const meta={get:(collection,id)=>ctx.firestore.get(collection,id),list:(collection,field,value,limit)=>ctx.firestore.list(collection,field,value,limit),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record),delete:(collection,id)=>{if(collection!=="paymentSheets"||typeof ctx.firestore.delete!=="function")throw fail("Only owner-approved TRIAL payment-sheet records can be deleted.",403,"PAYMENT_SHEET_TRIAL_CLEANUP_UNAVAILABLE");return ctx.firestore.delete(collection,id);}};
  const storage={put:item=>ctx.storage.put(item),get:id=>ctx.storage.get("payment-sheets/",String(id)),delete:id=>ctx.storage.delete?.("payment-sheets/",String(id))};
- return createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:ctx.paymentSheetEncryptionKey},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},now:()=>ctx.clock?.()||new Date()});
+ return createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:ctx.paymentSheetEncryptionKey},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},resolvePaymentFinanceAuthority:ctx.resolvePaymentFinanceAuthority,resolveActualDataGate:ctx.paymentSheetActualDataGate,now:()=>ctx.clock?.()||new Date()});
 }
 function isFile(value){return value&&typeof value.arrayBuffer==="function"&&typeof value.name==="string";}
 const localPaymentLocks=new Map();
@@ -61,6 +61,8 @@ export async function handlePaymentSheetRoute(request,ctx){
  const sheetAssetMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/(source|compiled)\.pdf$/);
  const oversightMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/oversight$/);
  const oversightCommentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/oversight\/comments$/);
+ const auditMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/audit$/);
+ const cleanupMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/cleanup-trial$/);
  try{
   const service=serviceFor(ctx);
   if(method==="POST"&&preparePath){
@@ -127,6 +129,16 @@ export async function handlePaymentSheetRoute(request,ctx){
    const result=await service.oversightOverview({id:oversightMatch[1],user,oversightRole});
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
+  if(method==="GET"&&auditMatch){
+   const user=await requireFreshUser(ctx,request);
+   const result=await service.getAudit({id:auditMatch[1],actor:user});
+   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+  }
+  if(method==="POST"&&cleanupMatch){
+   const user=await requireFreshUser(ctx,request);
+   const result=await withPaymentSheetLock(ctx,cleanupMatch[1],()=>service.cleanupTrial({id:cleanupMatch[1],actor:user}));
+   return json(result,200,{"cache-control":"no-store",...headers});
+  }
   if(method==="POST"&&oversightCommentMatch){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Oversight comment is required.");}
    const oversightRole=typeof ctx.resolvePaymentOversightAuthority==="function"?await ctx.resolvePaymentOversightAuthority(user):null;
@@ -146,14 +158,12 @@ export async function handlePaymentSheetRoute(request,ctx){
   }
   if(method==="POST"&&paidMatch){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{body={};}
-   const financeAuthorized=typeof ctx.resolvePaymentFinanceAuthority==="function"&&await ctx.resolvePaymentFinanceAuthority(user)===true;
-   const result=await withPaymentSheetLock(ctx,paidMatch[1],()=>service.markPaid({id:paidMatch[1],signerId:paidMatch[2],actor:user,idempotencyKey:String(request.headers.get("Idempotency-Key")||body.idempotencyKey||""),financeAuthorized}));
+   const result=await withPaymentSheetLock(ctx,paidMatch[1],()=>service.markPaid({id:paidMatch[1],signerId:paidMatch[2],actor:user,idempotencyKey:String(request.headers.get("Idempotency-Key")||body.idempotencyKey||"")}));
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="GET"&&financeMatch){
    const user=await requireFreshUser(ctx,request);
-   const financeAuthorized=typeof ctx.resolvePaymentFinanceAuthority==="function"&&await ctx.resolvePaymentFinanceAuthority(user)===true;
-   const bytes=await service.financePdf({id:financeMatch[1],actor:user,financeAuthorized});
+   const bytes=await service.financePdf({id:financeMatch[1],actor:user});
    return new Response(bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-payment-finance-report.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox",...headers}});
   }
   if(method==="POST"&&sendMatch){
