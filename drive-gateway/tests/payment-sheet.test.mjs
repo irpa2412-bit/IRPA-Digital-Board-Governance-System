@@ -257,7 +257,7 @@ test("legacy unbound payment signer-copy URLs are denied after invitation-sessio
  const legacy=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/"+result.id+"/signer-copy/preview-one.pdf",{headers:{"x-test-user":"one-uid"}}),{PAYMENT_SHEET_MODULE_ENABLED:"true"},undefined,async()=>ctx);
  assert.equal(legacy.status,403);assert.equal((await legacy.json()).code,"PAYMENT_SHEET_SIGN_SESSION_REQUIRED");
 });
-test("real Gateway routes complete payment-only send, three verified signer signatures, owner notices and row isolation",async()=>{
+test("real Gateway routes complete payment-only send, enforce L2 and TRIAL provenance, and isolate signer rows",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(1),firestoreCollections=[],storagePaths=[],auditEvents=[];
  input.signers.push({signerId:"preview-three",signerName:"Synthetic Three",email:"three@example.org",rowRegion:region("row",50,30,1),signatureField:region("signature",50,45,1),amount:64000,currency:"TZS",paymentMethod:"mobile_money",signerFillsOwnParticulars:true});
  const pages=preparedPngPages(input,1),form=appendPngUploads(new FormData(),input,pages,source),mail=[];
@@ -291,6 +291,9 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  };
  const prepared=await call("/api/payment-sheets/prepare",{method:"POST",formData:form});
  assert.equal(prepared.status,201);const preparedResult=await prepared.json(),id=preparedResult.id;
+ const storedRecord=await meta.get("paymentSheets",id);
+ assert.equal(storedRecord.confidentialityLevel,"L2");
+ assert.equal(storedRecord.recordOrigin,"TRIAL");assert.equal(storedRecord.environment,"TRIAL");assert.equal(storedRecord.trialData,true);assert.equal(storedRecord.fixture,true);assert.equal(storedRecord.fixtureRunId,id);
  const blockedDispatch=await call("/api/payment-sheets/"+id+"/send",{method:"POST"});assert.equal(blockedDispatch.status,409);assert.equal((await blockedDispatch.json()).code,"PAYMENT_TERMS_REQUIRED");
  const terms=await call("/api/payment-sheets/"+id+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}});assert.equal(terms.status,200);
  const dispatched=await call("/api/payment-sheets/"+id+"/send",{method:"POST"});
