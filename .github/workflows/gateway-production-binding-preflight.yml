@@ -1,0 +1,26 @@
+name: Gateway Production Binding Preflight Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "drive-gateway/src/productionBindingValidation.mjs"
+      - "drive-gateway/tests/production-bindings-preflight.test.mjs"
+      - ".github/workflows/cloudflare-gateway-deploy.yml"
+      - ".github/workflows/gateway-production-binding-preflight.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  binding-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test production resource binding validation without Cloudflare access
+        working-directory: drive-gateway
+        run: node --test tests/production-bindings-preflight.test.mjs
