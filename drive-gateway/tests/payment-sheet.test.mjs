@@ -384,7 +384,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const financePdf=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"finance-uid"});assert.equal(financePdf.status,200);assert.equal(financePdf.headers.get("content-type"),"application/pdf");
  const financePdfDoc=await PDFDocument.load(new Uint8Array(await financePdf.arrayBuffer()),{updateMetadata:false});
  assert.equal(financePdfDoc.getTitle()||"","");assert.equal(financePdfDoc.getAuthor()||"","");assert.equal(financePdfDoc.getSubject()||"","");assert.equal(financePdfDoc.getCreator()||"","");assert.equal(financePdfDoc.getProducer()||"","");
- assert.equal(financePdfDoc.catalog.get(PDFName.of("Names")),undefined);assert.equal(financePdfDoc.catalog.get(PDFName.of("Metadata")),undefined);assert.equal(financePdfDoc.catalog.get(PDFName.of("AcroForm")),undefined);
+ assert.equal(financePdfDoc.catalog.get(PDFName.of("Names")),undefined);assert.equal(financePdfDoc.catalog.get(PDFName.of("Metadata")),undefined);assert.equal(financePdfDoc.catalog.get(PDFName.of("AcroForm")),undefined);assert.equal(financePdfDoc.catalog.get(PDFName.of("OCProperties")),undefined);assert.equal(financePdfDoc.context.trailerInfo.get(PDFName.of("Info")),undefined);
  const paid=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1"}});assert.equal(paid.status,200);assert.equal((await paid.json()).status,"PAID");
  const paidReplay=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1"}});assert.equal(paidReplay.status,200);assert.equal((await paidReplay.json()).idempotent,true);
  const paidConflict=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1-retry"}});assert.equal(paidConflict.status,409);
@@ -400,7 +400,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  }
  const financeBytes=await createFinancePaymentPdf({record,rows:[]});
  const financePdf=await PDFDocument.load(financeBytes);
- assert.equal(financePdf.getTitle(),"");assert.equal(financePdf.getAuthor(),"");assert.equal(financePdf.getSubject(),"");assert.equal(financePdf.getCreator(),"");assert.equal(financePdf.getProducer(),"");assert.deepEqual(financePdf.getKeywords(),[]);
+ assert.equal(financePdf.getTitle(),"");assert.equal(financePdf.getAuthor(),"");assert.equal(financePdf.getSubject(),"");assert.equal(financePdf.getCreator(),"");assert.equal(financePdf.getProducer(),"");assert.deepEqual(financePdf.getKeywords(),[]);assert.equal(financePdf.catalog.get(PDFName.of("Names")),undefined);assert.equal(financePdf.catalog.get(PDFName.of("Metadata")),undefined);assert.equal(financePdf.catalog.get(PDFName.of("AcroForm")),undefined);assert.equal(financePdf.catalog.get(PDFName.of("OCProperties")),undefined);assert.equal(financePdf.context.trailerInfo.get(PDFName.of("Info")),undefined);
  assert.equal(record.recordOrigin,"TRIAL");assert.equal(record.environment,"TRIAL");assert.equal(record.trialData,true);assert.equal(record.fixture,true);assert.equal(record.fixtureRunId,id);assert.equal(record.confidentialityLevel,"L2");assert.equal(record.designatedFinanceOffice,"Finance");
  const accessEvents=await meta.list("paymentSheets_audit");
  assert.ok(accessEvents.some(event=>event.event==="PAYMENT_SOURCE_PDF_READ"),"source PDF reads are audited");
