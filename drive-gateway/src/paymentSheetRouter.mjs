@@ -9,7 +9,7 @@ async function requireFreshUser(ctx,request){const user=await ctx.authenticate(r
 function serviceFor(ctx){
  const meta={get:(collection,id)=>ctx.firestore.get(collection,id),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record)};
  const storage={put:item=>ctx.storage.put(item),get:id=>ctx.storage.get("payment-sheets/",String(id)),delete:id=>ctx.storage.delete?.("payment-sheets/",String(id))};
- return createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:ctx.paymentSheetEncryptionKey,PAYMENT_SHEET_ACTUAL_DATA_ENABLED:ctx.paymentSheetActualDataEnabled===true?"true":"false"},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},now:()=>ctx.clock?.()||new Date()});
+ return createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:ctx.paymentSheetEncryptionKey,PAYMENT_SHEET_ACTUAL_DATA_ENABLED:ctx.paymentSheetActualDataEnabled===true?"true":"false"},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},resolvePaymentFinanceAuthority:ctx.resolvePaymentFinanceAuthority,now:()=>ctx.clock?.()||new Date()});
 }
 function isFile(value){return value&&typeof value.arrayBuffer==="function"&&typeof value.name==="string";}
 const localPaymentLocks=new Map();
@@ -146,14 +146,12 @@ export async function handlePaymentSheetRoute(request,ctx){
   }
   if(method==="POST"&&paidMatch){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{body={};}
-   const financeAuthorized=typeof ctx.resolvePaymentFinanceAuthority==="function"&&await ctx.resolvePaymentFinanceAuthority(user)===true;
-   const result=await withPaymentSheetLock(ctx,paidMatch[1],()=>service.markPaid({id:paidMatch[1],signerId:paidMatch[2],actor:user,idempotencyKey:String(request.headers.get("Idempotency-Key")||body.idempotencyKey||""),financeAuthorized}));
+   const result=await withPaymentSheetLock(ctx,paidMatch[1],()=>service.markPaid({id:paidMatch[1],signerId:paidMatch[2],actor:user,idempotencyKey:String(request.headers.get("Idempotency-Key")||body.idempotencyKey||"")}));
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="GET"&&financeMatch){
    const user=await requireFreshUser(ctx,request);
-   const financeAuthorized=typeof ctx.resolvePaymentFinanceAuthority==="function"&&await ctx.resolvePaymentFinanceAuthority(user)===true;
-   const bytes=await service.financePdf({id:financeMatch[1],actor:user,financeAuthorized});
+   const bytes=await service.financePdf({id:financeMatch[1],actor:user});
    return new Response(bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-payment-finance-report.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox",...headers}});
   }
   if(method==="POST"&&sendMatch){
