@@ -127,7 +127,7 @@ jobs:
 
           node --input-type=module - "$response" <<'NODE'
           import fs from "node:fs";
-          import { validateProductionBindings } from "./src/productionBindingValidation.mjs";
+          import { validateProductionBindings } from "../scripts/productionBindingValidation.mjs";
           const response = JSON.parse(process.argv[2]);
           if (response.success !== true) throw new Error("Cloudflare rejected the production Worker settings request.");
 
