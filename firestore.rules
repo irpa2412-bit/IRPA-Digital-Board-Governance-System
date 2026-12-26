@@ -999,6 +999,17 @@ service cloud.firestore {
     allow update:if false;
     allow delete:if false;
   }
+  // Confidential payment-sheet records and audit events are Gateway-only.
+  // Firebase clients (including owners, signers and Finance users) must never
+  // read or mutate these collections directly. The authenticated Gateway
+  // enforces requester/signer/Finance/DIO scopes and accesses Firestore with
+  // its server-side service identity.
+  match /paymentSheets/{sheetId}{
+    allow read,write:if false;
+  }
+  match /paymentSheets_audit/{eventId}{
+    allow read,write:if false;
+  }
   match /{document=**}{allow read,write:if false;}
  }
 }
