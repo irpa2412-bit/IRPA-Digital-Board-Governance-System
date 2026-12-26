@@ -420,6 +420,11 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   let opened=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:uid,body:{token}});
   assert.equal(opened.status,200);let openedBody=await opened.json(),sessionToken=openedBody.signer.sessionToken,oldParticularsVersion=openedBody.signer.particularsVersion;
   const particulars=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/particulars",{method:"POST",user:uid,body:{particulars:{provider:"Synthetic Mobile",mobileNumber:"+25570000000"+(index+1),registeredName:"Synthetic Signer "+(index+1)}}});assert.equal(particulars.status,200);
+  const encryptedRecord=await meta.get("paymentSheets",id),encryptedSigner=encryptedRecord.signers.find(item=>item.signerId===signerId);
+  assert.equal(encryptedSigner.particulars,undefined,"signer particulars must never be persisted as a plaintext property");
+  assert.equal(encryptedSigner.particularsCiphertext.algorithm,"AES-256-GCM","stored particulars use authenticated encryption");
+  assert.doesNotMatch(JSON.stringify(encryptedSigner.particularsCiphertext),/Synthetic Mobile|\\+25570000000|Synthetic Signer/,"stored ciphertext must not contain plaintext bank/mobile particulars");
+  assert.deepEqual(await decryptPaymentParticulars(encryptedSigner.particularsCiphertext,{secret,envelopeId:id,signerId}),{provider:"Synthetic Mobile",mobileNumber:"+25570000000"+(index+1),registeredName:"Synthetic Signer "+(index+1)},"only the Gateway encryption boundary can recover the saved particulars");
   const staleSign=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/sign",{method:"POST",user:uid,body:{sessionToken,signature:{type:"typed",value:"Synthetic Signer "+(index+1)},consent:true,confirmParticulars:true,particularsVersion:oldParticularsVersion}});
   assert.equal(staleSign.status,409,"a signer cannot confirm stale payment particulars");
   assert.equal((await staleSign.json()).code,"PAYMENT_PARTICULARS_CHANGED");
