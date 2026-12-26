@@ -67,3 +67,22 @@ test("confidential payment documents open the dedicated masking palette only aft
   assert.ok(source.includes("{declared?<ConfidentialPaymentSheetPalette"));
   assert.ok(source.includes("recipients={workflowRecipients}"));
 });
+
+
+test("payment-sheet assigner must enter and confirm the owner's collection email",()=>{
+  assert.ok(source.includes('data-testid="payment-sheet-owner-collection-email"'));
+  assert.ok(source.includes('Owner\'s collection email<input type="email" required'));
+  assert.ok(source.includes('Confirm owner\'s collection email<input type="email" required'));
+  assert.ok(source.includes("setOwnerCollectionEmail(event.target.value)"));
+  assert.ok(source.includes("setOwnerCollectionEmailConfirmation(event.target.value)"));
+  assert.ok(source.includes("normalizedOwnerEmail===normalizedOwnerEmailConfirmation"));
+  assert.ok(source.includes("It may belong to someone other than the signed-in user."));
+});
+
+test("the existing payment palette opens only after the confirmed owner email matches",()=>{
+  assert.equal((source.match(/import ConfidentialPaymentSheetPalette from/g)||[]).length,1);
+  assert.equal((source.match(/<ConfidentialPaymentSheetPalette /g)||[]).length,1);
+  assert.ok(source.includes("{declared&&ownerEmailConfirmed?<ConfidentialPaymentSheetPalette"));
+  assert.ok(source.includes("ownerCollectionEmail={normalizedOwnerEmail}"));
+  assert.ok(!source.includes("ownerCollectionEmail={auth.currentUser?.email||\"\"}"));
+});
