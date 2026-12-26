@@ -78,7 +78,7 @@ window.__paymentSheetInspectPdf=async base64=>{
  await task.destroy();return {text,width:canvas.width,height:canvas.height,inkCounts};
 };
 
-const fakeUser={uid:owner||requester?"owner-test":"signer-test",email:owner||requester?"owner@example.org":"signer@example.org",emailVerified:true,reload:async()=>{},getIdToken:async()=>"payment-sheet-browser-test-token",sendEmailVerification:async()=>{}};
+const fakeUser={uid:owner||requester?(params.get("ownerSignerUid")||"owner-test"):"signer-test",email:owner||requester?"owner@example.org":"signer@example.org",emailVerified:true,reload:async()=>{},getIdToken:async()=>"payment-sheet-browser-test-token",sendEmailVerification:async()=>{}};
 if(params.get("mode")!=="mask-probe"){
  Object.defineProperty(auth,"currentUser",{configurable:true,enumerable:true,get:()=>fakeUser});
  createRoot(document.getElementById("root")).render(requester?<SignaturePlatformWithUpload/>:owner?<PaymentSheetSigningPage ownerSheetId="PAY-test1234"/>:<PaymentSheetSigningPage signerToken={signerToken}/>);
