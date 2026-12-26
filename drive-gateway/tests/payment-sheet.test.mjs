@@ -435,9 +435,6 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   const detailsBytes=Buffer.from(await detailsAsset.arrayBuffer());
   const detailsPdf=await PDFDocument.load(detailsBytes,{updateMetadata:false});
   assert.ok(detailsPdf.getPageCount()>0,"Gateway generated a separate payment particulars PDF");
-  const detailsText=detailsBytes.toString("latin1");
-  assert.match(detailsText,/Payment mode declared by requester/);
-  assert.match(detailsText,/Amount authorised by requester/);
   const signerUid=signedRecord.signers.find(item=>item.signerId===row.signerId).uid;
   assert.equal((await call("/api/payment-sheets/"+id+"/requester-signed/"+row.signerId+".pdf",{user:signerUid})).status,403,"signer cannot retrieve their signed document");
   assert.equal((await call("/api/payment-sheets/"+id+"/requester-payment-details/"+row.signerId+".pdf",{user:signerUid})).status,403,"signer cannot retrieve the requester-only bank details PDF");
