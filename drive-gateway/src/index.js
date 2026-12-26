@@ -1165,7 +1165,7 @@ async function createFeatureModuleContext(moduleName, env) {
       }
       return null;
     },
-    resolvePaymentFinanceAuthority: async user => {
+    resolvePaymentFinanceAuthority: async (user, designatedOffice) => {
       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
       const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
       const memberActive=identity?.memberActivated===true,employeeActive=identity?.employeeActive===true;
@@ -1184,13 +1184,11 @@ async function createFeatureModuleContext(moduleName, env) {
       };
       const unwrapRecord=record=>Object.fromEntries(Object.entries(record?.fields||record||{}).map(([key,value])=>[key,unwrap(value)]));
       const member=memberActive?unwrapRecord(identity.memberRecord)||{}:{},employee=employeeActive?unwrapRecord(identity.employeeRecord)||{}:{};
-      const roles=[member.role,member.title,member.position,member.jobTitle,member.departmentalRole,member.currentAppointment?.title,member.currentAppointment?.position,member.currentAppointment?.designation,...(Array.isArray(member.roles)?member.roles:[]),...(Array.isArray(member.assignedRoles)?member.assignedRoles:[]),...(Array.isArray(member.selectedRoles)?member.selectedRoles:[]),employee.role,employee.title,employee.position,employee.jobTitle,employee.departmentalRole,employee.currentAppointment?.title,employee.currentAppointment?.position,employee.currentAppointment?.designation,...(Array.isArray(employee.roles)?employee.roles:[]),...(Array.isArray(employee.assignedRoles)?employee.assignedRoles:[]),...(Array.isArray(employee.selectedRoles)?employee.selectedRoles:[])].filter(Boolean);
       const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
-      const financeRoleKeys=new Set(["executivedirector","accountingofficer","directorfinanceadministration","directorfinanceandadministration","directoroffinanceadministration","directoroffinanceandadministration","dfa","financemanager","financeadministrator","accountant","accountingofficer","financeofficer","financepersonnel","chieffinancialofficer","financialcontroller","financedirector"]);
-      const financeDepartments=new Set(["finance","financeadministration","financeandadministration","financedepartment","accountingandfinance","administrationfinance"]);
-      const financeUnits=new Set(["finance","financeunit","financeadministrationunit","financeandadministrationunit","accountingunit","financeadministration","financeandadministration","financedepartment","accounting"]);
-      const financeStaff=employeeActive&&financeDepartments.has(normalise(employee.department||employee.departmentName))&&financeUnits.has(normalise(employee.unit||employee.unitName));
-      return roles.some(role=>financeRoleKeys.has(normalise(role)))||financeStaff;
+      const expected=normalise(designatedOffice);
+      if(!expected)return false;
+      const assignedOffices=[member.office,member.department,member.departmentName,member.unit,member.unitName,employee.office,employee.department,employee.departmentName,employee.unit,employee.unitName].map(normalise).filter(Boolean);
+      return assignedOffices.includes(expected);
     },
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
