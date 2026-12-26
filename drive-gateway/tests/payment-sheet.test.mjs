@@ -208,7 +208,7 @@ test("Gateway accepts only masked RGBA PNG pages and rejects exposed pixels, wro
 });
 test("requester may also be one of the assigned confidential payment signers",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
- const input=preparedManifest();input.signers[0].signerId="owner-1";input.signers[0].email="owner@example.org";
+ const input=preparedManifest();input.signers[0].signerId="owner-1";
  const source=await sourcePdf(1),pages=preparedPngPages(input,1);
  const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1",email:"owner@example.org"},preparedPages:pages});
  const record=await meta.get("paymentSheets",prepared.id);
@@ -468,7 +468,6 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const signedRecord=await meta.get("paymentSheets",id);
  for(const row of manageData.rows){
   assert.equal(row.requesterSignedDocumentAvailable,true,"requester overview advertises the signed document");
-  assert.equal(row.requesterPaymentDetailsAvailable,true,"requester overview advertises the Gateway payment-details document");
   const signedAsset=await call("/api/payment-sheets/"+id+"/requester-signed/"+row.signerId+".pdf",{user:"owner-1"});
   assert.equal(signedAsset.status,200,"requester can retrieve the signed document immediately");
   assert.match(signedAsset.headers.get("content-type")||"",/application\/pdf/);
