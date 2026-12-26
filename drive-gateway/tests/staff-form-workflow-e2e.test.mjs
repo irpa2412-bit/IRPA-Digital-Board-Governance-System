@@ -74,6 +74,20 @@ async function call(h,uid,path,method="GET",body){
  h.setActor(uid);const response=await h.route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-irpa-access-session":"test"},...(body?{body:JSON.stringify(body)}:{})}),env,path);
  return {response,data:await response.json()};
 }
+test("one authorizer cannot be assigned multiple document fields across stages",async()=>{
+ const h=harness(),formType="SALARY_ADVANCE_REQUEST";
+ const result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{
+  formType,
+  stages:[
+   {stageName:"First field",assigneeUid:"director-senior",fieldNames:["amount"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]},
+   {stageName:"Second field",assigneeUid:"director-senior",fieldNames:["period"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}
+  ],
+  financeAssigneeUid:"finance-1"
+ });
+ assert.equal(result.response.status,422);
+ assert.equal(result.data.code,"OFFICER_FIELD_LIMIT_EXCEEDED");
+});
+
 test("configured request moves through independent approval to Finance; requester cannot self-approve",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
  let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
