@@ -502,3 +502,15 @@ test("confidential signing is an optional, owner-acknowledged envelope property 
  assert.match(gateway,/documentClassification:confidentialRequired\?"Confidential"/);
  assert.match(gateway,/acceptedAt:now,actorUid:uid/);
 });
+
+
+test("Create Draft Envelope has a direct click action and retains keyboard form submission", () => {
+  assert.match(portal, /<form onSubmit=\{createEnvelope\} noValidate>/);
+  assert.match(portal, /type="button" className="create-envelope-action" disabled=\{busy\} aria-busy=\{busy\?"true":"false"\} onClick=\{createEnvelope\}/);
+  const handler = portal.match(/async function createEnvelope\(e\)\{([\\s\\S]*?)(?=\\n async function saveAndClosePreparation\()/);
+  assert.ok(handler, "the draft creation handler must exist");
+  assert.match(handler[1], /setMessage\("Create Draft Envelope clicked/);
+  assert.match(handler[1], /await createSignatureEnvelopeViaGateway\(/);
+  assert.match(handler[1], /finally\{setBusy\(false\)\}/);
+  assert.match(handler[1], /Draft envelope saved\. No invitations have been sent\./);
+});
