@@ -1,0 +1,25 @@
+name: Payment Sheet Polling Read Budget
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/pages/PaymentSheetSigningPage.jsx"
+      - "tests/payment-sheet-visible-polling-read-budget.test.mjs"
+      - ".github/workflows/payment-sheet-polling-read-budget.yml"
+permissions:
+  contents: read
+jobs:
+  payment-polling-budget:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Verify visible-only 30-second polling
+        run: node --test tests/payment-sheet-visible-polling-read-budget.test.mjs
+      - name: Build frontend without production data access
+        run: npm run build
