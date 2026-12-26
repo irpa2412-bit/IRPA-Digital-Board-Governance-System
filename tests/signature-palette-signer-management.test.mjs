@@ -43,19 +43,14 @@ test("participants are added once and selected directly from the palette for fie
 });
 
 
-test("signature field palette keeps text and disabled controls readable against its dark surface",()=>{
-  const start=source.indexOf('<aside className="signature-field-palette"');
-  const end=source.indexOf("</aside>",start);
-  assert.ok(start>=0&&end>start,"signature field palette must be present");
-  const palette=source.slice(start,end);
-  assert.ok(!palette.includes('color:"var(--text)"'),"palette text must not inherit a dark global text token");
-  assert.ok(!palette.includes('background:"var(--surface)"'),"palette controls must use a surface matched to the dark palette");
-  assert.ok(palette.includes('color:"#cbd5e1"'),"disabled controls must retain readable contrast");
-  assert.ok(palette.includes('opacity:.9,fontWeight:500'),"secondary field-tool instructions must remain legible");
-  const styles=fs.readFileSync("src/styles/signature-portal.css","utf8");
-  assert.match(styles,/input::placeholder\s*\{[^}]*color:\s*#cbd5e1;[^}]*opacity:\s*1;/s);
-  assert.match(styles,/button:disabled\s*\{[^}]*text-decoration:\s*none;/s);
-  assert.match(styles,/signature-palette-person-actions button:disabled\s*\{[^}]*opacity:\s*1;/s);
+test("signature palette contrast overrides are scoped to the Signature Portal wrapper",()=>{
+  assert.ok(uploadSource.includes('import "../utils/signature/signature-portal.css";'));
+  assert.ok(uploadSource.includes('className="signature-portal-scope"'));
+  const styles=fs.readFileSync("src/utils/signature/signature-portal.css","utf8");
+  assert.match(styles,/signature-portal-scope \.signature-field-palette small[\s\S]*?color: #cbd5e1 !important;[\s\S]*?opacity: 1 !important;/);
+  assert.match(styles,/signature-portal-scope \.signature-field-palette input::placeholder[\s\S]*?color: #cbd5e1 !important;/);
+  assert.match(styles,/signature-portal-scope \.signature-field-palette button:disabled[\s\S]*?background: #334155 !important;/);
+  assert.match(styles,/signature-portal-scope \.signature-confidential-payment-workspace[\s\S]*?background: #fff7ed;/);
 });
 
 
