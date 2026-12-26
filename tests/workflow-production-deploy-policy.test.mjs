@@ -161,7 +161,7 @@ test("quota incident disables non-essential scheduled Firestore consumers", () =
   assert.match(gateway, /Verify live production health reports the disabled pathway state/);
   assert.match(gateway, /Verify and record active Gateway version and exact live commit/);
   assert.doesNotMatch(gateway, /Create additive TRIAL fixture and run production data canary/);
-  assert.doesNotMatch(gateway, /firebase-admin\\/firestore/);
+  assert.doesNotMatch(gateway, /firebase-admin\/firestore/);
   assert.doesNotMatch(gateway, /withFirestoreQuotaRetry/);
   assert.match(gateway, /skip-gateway-auto-deploy/);
   const legacyGateway = readWorkflow(".github/workflows/cloudflare-gateway-deploy.yml");
