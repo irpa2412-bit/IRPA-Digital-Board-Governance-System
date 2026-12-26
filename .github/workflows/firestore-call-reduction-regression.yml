@@ -1,0 +1,27 @@
+name: Firestore Call Reduction Regression
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/App.jsx"
+      - "src/components/GrantOpportunityNotifications.jsx"
+      - "src/pages/GrantIntelligencePortal.jsx"
+      - "tests/firestore-call-reduction-grant-notifications.test.mjs"
+      - ".github/workflows/firestore-call-reduction-regression.yml"
+permissions:
+  contents: read
+jobs:
+  grant-notification-read-budget:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Verify grant notifications reuse the portal snapshot
+        run: node --test tests/firestore-call-reduction-grant-notifications.test.mjs
+      - name: Build frontend without production data access
+        run: npm run build
