@@ -314,7 +314,7 @@ export function createFinancePaymentPdf({record,rows}) {
 export function resolvePaymentSheetRecordProvenance({input={},id="",actualDataGateOpen=false}={}) {
   const actual=actualDataGateOpen===true&&input?.dataMode==="ACTUAL"&&input?.actualDataConfirmed===true;
   return actual
-    ? {recordOrigin:"GATEWAY_ACTUAL",environment:"ACTUAL",trialData:false,fixture:false,fixtureRunId:null}
+    ? {recordOrigin:"ACTUAL",environment:"ACTUAL",trialData:false,fixture:false,fixtureRunId:null}
     : {recordOrigin:"TRIAL",environment:"TRIAL",trialData:true,fixture:true,fixtureRunId:String(id||"").slice(0,120)};
 }
 
