@@ -48,6 +48,7 @@ test("requester can upload a payment PDF, generate masked copies and send parall
   prepareCount++;preparedBody=route.request().postDataBuffer().toString("latin1");
   expect(preparedBody).toContain(`name="page:${signerId}:1"`);
   expect(preparedBody).toContain("requester-source.pdf");
+  if(preparedBody.includes('"dataMode":"ACTUAL"'))return route.fulfill({status:403,contentType:"application/json",body:JSON.stringify({ok:false,code:"PAYMENT_SHEET_ACTUAL_DATA_GATE_CLOSED",error:"ACTUAL data access is closed. This payment sheet was not saved as TRIAL."})});
   return route.fulfill({status:201,contentType:"application/json",body:JSON.stringify({ok:true,id:"PAY-test1234",status:"PREPARED",signers:[{signerId,copyHash:previewHash,pageCount:1}]})});
  });
  await page.route("**/api/payment-sheets/PAY-test1234/requester-preview/**",route=>route.fulfill({status:200,contentType:"application/pdf",headers:{"x-document-sha256":previewHash,"cache-control":"no-store"},body:previewBytes}));
@@ -103,9 +104,18 @@ test("requester can upload a payment PDF, generate masked copies and send parall
    throw new Error("Masked-copy generation failed. Palette error: "+alerts.join(" | ")+"; "+error.message);
   }
  await palette.getByLabel(/I reviewed every masked PNG page for this signer/).check();
+ await palette.getByLabel("Data mode").selectOption("ACTUAL");
+ await expect(palette.getByText(/ACTUAL submission is rejected by Gateway/)).toBeVisible();
+ const actualConfirm=palette.getByLabel(/I confirm this sheet contains actual IRPA data/);
+ await actualConfirm.check();
+ await palette.getByRole("button",{name:"Submit reviewed copies for Gateway validation"}).click();
+ await expect(palette.getByRole("alert")).toContainText("ACTUAL data access is closed");
+ await expect(palette.getByText("Gateway created and stored the masked PDFs:")).toHaveCount(0);
+ await palette.getByLabel("Data mode").selectOption("TRIAL");
  await palette.getByRole("button",{name:"Submit reviewed copies for Gateway validation"}).click();
  await expect(palette.getByText("Gateway created and stored the masked PDFs:")).toBeVisible({timeout:15000});
- expect(prepareCount).toBe(1);
+ expect(prepareCount).toBe(2);
+ expect(preparedBody).toContain('"dataMode":"TRIAL"');
  await expect(sendButton).toBeEnabled();
  await sendButton.click();
  await expect(page.getByText("All signature requests and the owner collection link were accepted by the mail transport.")).toBeVisible();
@@ -175,11 +185,11 @@ test("signer page fits a phone viewport and completes a signing interaction in u
 
 test("D74 three-signer confidential payment slice produces isolated copies, signer particulars and owner evidence",async({page})=>{
  const signers=[
-  {name:"Synthetic Aster",email:"synthetic-aster@example.test",amount:"50123",bank:"100000000001",method:"bank_account"},
+  {name:"Synthetic Aster",email:"owner@example.org",amount:"50123",bank:"100000000001",method:"bank_account"},
   {name:"Synthetic Beryl",email:"synthetic-beryl@example.test",amount:"62456",bank:"200000000002",method:"mobile_money"},
   {name:"Synthetic Cedar",email:"synthetic-cedar@example.test",amount:"73987",bank:"300000000003",method:"bank_account"}
- ].map(s=>({...s,uid:"email-"+createHash("sha256").update(s.email).digest("hex")}));
- const ownerEmail="synthetic-owner@example.test";
+ ].map((s,index)=>({...s,uid:index===0?"owner-test":"email-"+createHash("sha256").update(s.email).digest("hex")}));
+ const ownerEmail="owner@example.org";
  const sourceDocument=await PDFDocument.create();
  const sourcePage=sourceDocument.addPage([612,792]);
  sourcePage.drawText("Synthetic shared payment title",{x:40,y:760,size:12});
@@ -238,7 +248,7 @@ test("D74 three-signer confidential payment slice produces isolated copies, sign
  const markingInstructions=palette.getByTestId("payment-sheet-marking-instructions");
  const dragRegion=async(category,x,y,width,height,signer)=>{
   await palette.getByLabel("Region type").selectOption(category);
-  if(signer)await palette.getByLabel("Signer").selectOption(signer.uid);
+  if(signer)await palette.locator(".payment-assignment-grid select").nth(1).selectOption(signer.uid);
   await canvas.scrollIntoViewIfNeeded();
   const box=await canvas.boundingBox();
   const instructionBox=await markingInstructions.boundingBox();
