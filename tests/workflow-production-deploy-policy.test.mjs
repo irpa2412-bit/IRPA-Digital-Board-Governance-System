@@ -158,11 +158,14 @@ test("quota incident disables non-essential scheduled Firestore consumers", () =
   assert.doesNotMatch(meeting, /^\s{2}schedule:/m);
   assert.doesNotMatch(meeting, /^\s{2}workflow_run:/m);
   const gateway = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
-  assert.match(gateway, /document_pathway_v2 == 'false'/);
+  assert.match(gateway, /Verify live production health reports the disabled pathway state/);
+  assert.match(gateway, /Verify and record active Gateway version and exact live commit/);
+  assert.doesNotMatch(gateway, /Create additive TRIAL fixture and run production data canary/);
+  assert.doesNotMatch(gateway, /firebase-admin\\/firestore/);
+  assert.doesNotMatch(gateway, /withFirestoreQuotaRetry/);
   assert.match(gateway, /skip-gateway-auto-deploy/);
   const legacyGateway = readWorkflow(".github/workflows/cloudflare-gateway-deploy.yml");
   assert.match(legacyGateway, /skip-legacy-gateway-deploy/);
-  assert.match(gateway, /production data canary skipped/i);
 });
 test("Gateway Cron triggers are explicitly cleared while external reminders are disabled", () => {
   const config = readWorkflow("drive-gateway/wrangler.toml");
