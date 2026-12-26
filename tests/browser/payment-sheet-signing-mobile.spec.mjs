@@ -79,7 +79,7 @@ test("requester can upload a payment PDF, generate masked copies and send parall
  const canvas=palette.locator("canvas"),box=await canvas.boundingBox();
  const dragRegion=async(category,x,y,width,height)=>{
   await palette.getByLabel("Region type").selectOption(category);
-  if(category==="row"||category==="signature")await palette.getByLabel("Signer").selectOption(signerId);
+  if(category==="row"||category==="signature")await palette.locator(".payment-assignment-grid select").nth(1).selectOption(signerId);
   await page.mouse.move(box.x+box.width*x,box.y+box.height*y);
   await page.mouse.down();
   await page.mouse.move(box.x+box.width*(x+width),box.y+box.height*(y+height),{steps:3});
