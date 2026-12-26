@@ -613,6 +613,19 @@ test("payment-sheet provenance defaults to TRIAL unless the Gateway actual-data 
   });
 });
 
+test("ACTUAL mode is rejected closed without falling back to TRIAL and is persisted only when the gate is open",async()=>{
+ const input=preparedManifest();input.dataMode="ACTUAL";input.actualDataConfirmed=true;
+ const source=await sourcePdf(1),pages=preparedPngPages(input,1);
+ const closedMeta=memoryMeta(),closedStorage=memoryStorage();
+ const closedService=createPaymentSheetService({meta:closedMeta,storage:closedStorage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret},resolveActualDataGate:async()=>false});
+ await assert.rejects(()=>closedService.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1"},preparedPages:pages}),error=>error.code==="PAYMENT_SHEET_ACTUAL_DATA_GATE_CLOSED");
+ assert.equal(closedStorage.objs.size,0,"closed ACTUAL requests must persist no source or signer assets");
+ const openMeta=memoryMeta(),openStorage=memoryStorage();
+ const openService=createPaymentSheetService({meta:openMeta,storage:openStorage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret},resolveActualDataGate:async()=>true});
+ const prepared=await openService.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1"},preparedPages:pages});
+ const record=await openMeta.get("paymentSheets",prepared.id);
+ assert.equal(record.recordOrigin,"ACTUAL");assert.equal(record.environment,"ACTUAL");assert.equal(record.trialData,false);assert.equal(record.fixture,false);assert.equal(record.fixtureRunId,null);
+});
 test("owner audit retrieval and cleanup are restricted to trial records and retain the audit trail", async () => {
   const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2026-12-26T09:00:00Z")});
   const input=preparedManifest("TRIAL_OWNER_FIXTURE"),source=await sourcePdf(1),pages=preparedPngPages(input,1);
