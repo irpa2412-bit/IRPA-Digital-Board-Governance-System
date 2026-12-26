@@ -40,7 +40,8 @@ window.__paymentSheetRenderedPdfMaskProbe=async()=>{
  sourcePage.drawRectangle({x:60,y:50,width:30,height:20,color:rgb(0.93,0.87,0)});
  sourcePage.drawRectangle({x:40,y:20,width:20,height:20,color:rgb(0.9,0.1,0.1)});
  const sourceBytes=await sourcePdf.save();
- const loaded=await pdfjsLib.getDocument({data:sourceBytes}).promise;
+ const loadingTask=pdfjsLib.getDocument({data:sourceBytes});
+ const loaded=await loadingTask.promise;
  const page=await loaded.getPage(1),viewport=page.getViewport({scale:2});
  const source=document.createElement("canvas");source.width=Math.ceil(viewport.width);source.height=Math.ceil(viewport.height);
  const sourceContext=source.getContext("2d",{willReadFrequently:true});sourceContext.fillStyle="#fff";sourceContext.fillRect(0,0,source.width,source.height);
@@ -55,7 +56,7 @@ window.__paymentSheetRenderedPdfMaskProbe=async()=>{
  copyAllowedPaymentRegions(source,masked,regions,"signer-a",1);
  const pixels=masked.getContext("2d").getImageData(0,0,masked.width,masked.height).data;
  const pixel=(x,y)=>Array.from(pixels.slice((y*masked.width+x)*4,(y*masked.width+x)*4+4));
- await loaded.destroy();
+ await loadingTask.destroy();
  return {width:masked.width,height:masked.height,shared:pixel(10,10),ownRow:pixel(30,70),ownSignature:pixel(30,130),otherSignerRow:pixel(130,70),unmarkedField:pixel(100,140),pageCorner:pixel(190,190)};
 };
 
