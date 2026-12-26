@@ -565,6 +565,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     },
     async openSigner({id,signerId,token,user}) {
       const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
+      if(String(user?.uid||"")===String(record.requesterUid||""))throw fail("The document requester cannot sign or access a signer copy for this payment sheet.",403,"PAYMENT_SHEET_REQUESTER_CANNOT_SIGN");
       if(!row||row.invitationStatus!=="SENT"||user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(row.email||"").toLowerCase())throw fail("This signer invitation is unavailable to this account.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
       if(["SIGNED","PAID"].includes(String(row.status)))throw fail("This payment row has already been signed. Signed document copies are available only to the document owner, never to a signer.",409,"PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
       const inspected=await inspectEmailSigningLink({token,envelope:{id,status:"InProgress"},signer:{id:row.signerId,status:row.status,identityType:"email-link",tokenHash:row.tokenHash,emailLinkStatus:row.emailLinkStatus,emailLinkTokenHistory:row.emailLinkTokenHistory||[]},now:now()});
@@ -583,6 +584,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     },
     async signerCopyForSession({id,signerId,sessionToken,user}) {
       const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
+      if(String(user?.uid||"")===String(record.requesterUid||""))throw fail("The document requester cannot sign or access a signer copy for this payment sheet.",403,"PAYMENT_SHEET_REQUESTER_CANNOT_SIGN");
       if(["SIGNED","PAID"].includes(String(row?.status)))throw fail("A signer cannot retrieve a payment-sheet PDF after signing.",403,"PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
       const parts=String(sessionToken||"").split(".");
       const valid=parts.length===3&&parts[0]===id&&parts[1]===String(signerId)&&await sha256Hex(parts[2])===String(row?.sessionTokenHash||"");
@@ -950,6 +952,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     },
     async getSignerCopy({id,signerId,user}) {
       const record=await getRecord(id);
+      if(String(user?.uid||"")===String(record.requesterUid||""))throw fail("The document requester cannot sign or access a signer copy for this payment sheet.",403,"PAYMENT_SHEET_REQUESTER_CANNOT_SIGN");
       const row=record.signers.find(item=>item.signerId===String(signerId));
       if(!row||row.invitationStatus!=="SENT"||["SIGNED","PAID"].includes(String(row.status)))throw fail("This signer copy is not available to this account after signing.",403,"PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
       if(row.uid&&String(row.uid)!==String(user?.uid||""))throw fail("This signer copy is not available to this account.",403,"PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
