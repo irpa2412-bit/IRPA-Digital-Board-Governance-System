@@ -157,10 +157,15 @@ function pngForRegions(width,height,regions,marker){
   return [0,0,0,255];
  });
 }
-async function sourcePdf(pageCount=3){
+async function sourcePdf(pageCount=3,pageSize=[612,792]){
  const pdf=await PDFDocument.create();
- for(let index=0;index<pageCount;index++){const page=pdf.addPage([612,792]);page.drawText("Confidential source "+index,{x:40,y:720,size:14});}
+ for(let index=0;index<pageCount;index++){const page=pdf.addPage(pageSize);page.drawText("Confidential source "+index,{x:40,y:pageSize[1]-72,size:14});}
  return new Uint8Array(await pdf.save({useObjectStreams:false}));
+}
+function preparedA4PngPages(input,pageCount=3){
+ const pages=[];
+ for(const signer of input.signers)for(let pageNumber=1;pageNumber<=pageCount;pageNumber++)pages.push({signerId:signer.signerId,pageNumber,bytes:new Uint8Array(makePng(1191,1684))});
+ return pages;
 }
 function preparedPngPages(input,pageCount=3){
  const pages=[];
@@ -216,6 +221,16 @@ test("dispatch rejects a prepared record that targets the requester as a signer"
  await assert.rejects(()=>service.dispatchInvitations({id:prepared.id,actor:{uid:"owner-1",email:"one@example.org"},appUrl:"https://irpa.example.org",sendLink:async()=>{deliveries++;return{accepted:true};}}),error=>error.code==="PAYMENT_SHEET_REQUESTER_CANNOT_SIGN");
  assert.equal(deliveries,0,"no invitation should be sent to the requester");
  assert.equal((await meta.get("paymentSheets",prepared.id)).status,"PREPARED","the record remains undispatched");
+});
+
+test("two-signer three-page A4 payment sheets pass the 2x raster limits",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
+ const input=preparedManifest("owner-1",3),source=await sourcePdf(3,[595.28,841.89]),pages=preparedA4PngPages(input,3);
+ const result=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1"},preparedPages:pages});
+ assert.equal(result.status,"PREPARED");
+ assert.equal(result.signers.length,2);
+ assert.equal(result.signers.every(item=>item.pageCount===3),true);
+ assert.ok(1191*1684>2_000_000,"the A4 fixture must cross the previous 2M-pixel rejection threshold");
 });
 
 test("Gateway builds metadata-free image-only multi-page PDFs from PNG pages and hash-binds isolated signer copies",async()=>{
