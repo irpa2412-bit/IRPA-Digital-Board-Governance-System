@@ -443,7 +443,7 @@ test("owner audit retrieval and cleanup are restricted to trial records and reta
   assert.equal(record.confidentialityLevel,"L2");
   const audit=await service.getAudit({id:prepared.id,actor:{uid:"TRIAL_OWNER_FIXTURE"}});
   assert.ok(Array.isArray(audit.events));
-  await assert.rejects(()=>service.cleanupTrial({id:prepared.id,actor:{uid:"OTHER_FIXTURE"}}),error=>error.code==="PAYMENT_SHEET_OWNER_REQUIRED");
+  await assert.rejects(()=>service.cleanupTrial({id:prepared.id,actor:{uid:"OTHER_FIXTURE"}}),error=>error.code==="PAYMENT_SHEET_TRIAL_CLEANUP_OWNER_REQUIRED");
   const cleaned=await service.cleanupTrial({id:prepared.id,actor:{uid:"TRIAL_OWNER_FIXTURE"}});
   assert.equal(cleaned.ok,true);
   assert.equal(await meta.get("paymentSheets",prepared.id),null);
