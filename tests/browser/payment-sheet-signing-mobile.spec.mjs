@@ -189,7 +189,7 @@ test("D74 three-signer confidential payment slice produces isolated copies, sign
   {name:"Synthetic Aster",email:"owner@example.org",amount:"50123",bank:"100000000001",method:"bank_account"},
   {name:"Synthetic Beryl",email:"synthetic-beryl@example.test",amount:"62456",bank:"200000000002",method:"mobile_money"},
   {name:"Synthetic Cedar",email:"synthetic-cedar@example.test",amount:"73987",bank:"300000000003",method:"bank_account"}
- ].map((s,index)=>({...s,uid:index===0?"owner-test":"email-"+createHash("sha256").update(s.email).digest("hex")}));
+ ].map(s=>({...s,uid:"email-"+createHash("sha256").update(s.email).digest("hex")}));
  const ownerEmail="owner@example.org";
  const sourceDocument=await PDFDocument.create();
  const sourcePage=sourceDocument.addPage([612,792]);
@@ -225,7 +225,7 @@ test("D74 three-signer confidential payment slice produces isolated copies, sign
   return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,id:"PAY-test1234",status:"INVITATIONS_SENT",signingMode:"PARALLEL",signers:signers.map(s=>({signerId:s.uid,status:"SENT"})),ownerCollectionLinkStatus:"SENT"})});
  });
  await page.setViewportSize({width:390,height:844});
- await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=requester&portal=Signature%20Platform");
+ await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=requester&portal=Signature%20Platform&ownerSignerUid="+encodeURIComponent(signers[0].uid));
  await page.getByRole("checkbox",{name:/Prepare Confidential Payment Sheet/}).check();
  await page.locator('[data-confidential-payment-sheet-entry] input[type="file"]').setInputFiles({name:"synthetic-confidential-payment.pdf",mimeType:"application/pdf",buffer:sourceBytes});
  await page.getByLabel("Email for collecting signatures (document owner)").fill(ownerEmail);
