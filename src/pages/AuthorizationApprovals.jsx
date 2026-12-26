@@ -102,9 +102,24 @@ const PORTAL_LAYOUT_CSS = `/* Authorization & Approvals: contain every panel and
   display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
   padding:12px 16px; border-bottom:1px solid var(--irpa-readable-border,#cbd9d2);
 }
+ fix/authorization-pane-mobile-collapse-controls
+@media (max-width: 700px) {
+  .authorization-approvals-portal .authorization-approvals-sizing-controls {
+    justify-content: flex-start;
+    gap: 0.375rem;
+  }
+  .authorization-approvals-portal .authorization-approvals-sizing-controls span {
+    flex-basis: 100%;
+  }
+  .authorization-approvals-portal .authorization-approvals-sizing-controls button {
+    min-height: 44px;
+    flex: 1 1 auto;
+  }
+
 .authorization-approvals-portal .authorization-workspace-pane-header h2 { margin:0; font-size:1.05rem; }
 .authorization-approvals-portal .authorization-workspace-pane-header button {
   min-height:40px; padding:8px 14px; font-weight:700; letter-spacing:.03em;
+ main
 }
 .authorization-approvals-portal .authorization-workspace-pane-content { min-width:0; padding:12px; }
 .authorization-approvals-portal .authorization-workspace-pane-content > * { min-width:0; max-width:100%; }

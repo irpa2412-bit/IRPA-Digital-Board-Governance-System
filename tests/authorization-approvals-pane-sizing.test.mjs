@@ -17,6 +17,14 @@ test("large Authorization & Approvals workspaces expose independent collapse and
   assert.doesNotMatch(source, /pane\("supporting-documents"/, "supporting documents now live inside General Requests, not a separate portal pane");
 });
 
+ fix/authorization-pane-mobile-collapse-controls
+test("pane sizing stays isolated and collapse controls remain usable on mobile", () => {
+  assert.match(source, /\.authorization-approvals-portal \{/);
+  assert.match(source, /\.authorization-approvals-portal \.authorization-approvals-sizing-controls/);
+  assert.match(source, /@media \(max-width: 700px\)[\s\S]*\.authorization-approvals-sizing-controls[\s\S]*min-height: 44px/);
+  assert.doesNotMatch(source, /\.authorization-approvals-sizing-controls\s*\{\s*display:\s*none/);
+  assert.doesNotMatch(source, /width:\s*100%\s*!important/);
+
 test("shrink and width-resize controls are removed; panes remain full-width and responsive", () => {
   assert.doesNotMatch(source, /Shrink portal pane|− Shrink|shrinkPane|paneWidth|Pane width:/i);
   assert.doesNotMatch(source, /aria-label="Reset portal pane width"/);
@@ -24,5 +32,6 @@ test("shrink and width-resize controls are removed; panes remain full-width and 
   assert.match(source, /\.authorization-approvals-portal \.authorization-workspace-pane-header button/);
   assert.match(source, /max-width:min\(100%,1440px\)/);
   assert.doesNotMatch(source, /application-directory|ORGANIZATIONAL_APPLICATIONS|ORGANIZATIONAL_WORKSPACE_LAYOUT|STAFF_SELF_SERVICE_EXCLUSIONS|organizational-workspace-grid/);
+ main
   assert.doesNotMatch(source, /(^|\n)\s*(body|#root|\.app-shell)\s*\{/);
 });
