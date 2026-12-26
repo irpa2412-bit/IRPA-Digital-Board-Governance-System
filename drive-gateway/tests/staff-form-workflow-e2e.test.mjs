@@ -43,11 +43,11 @@ function harness(){
     if(target.has(key))return new Response("exists",{status:409});
     value._updateTime="2026-12-19T00:00:00Z";target.set(key,value);return Response.json({});
    }
-   const target=collection==="staffFormWorkflowAudit"?audit:records,current=target.get(id);
+   const target=collection==="staffFormWorkflowAudit"?audit:records,key=collection==="staffFormWorkflowConfigs"?"config:"+id:id,current=target.get(key);
    if(!current)return new Response("missing",{status:404});
    const expected=parsed.searchParams.get("currentDocument.updateTime");
    if(expected&&expected!==current._updateTime)return new Response("conflict",{status:409});
-   value._updateTime="2026-12-19T00:00:01Z";target.set(id,{...current,...value});return Response.json({});
+   value._updateTime="2026-12-19T00:00:01Z";target.set(key,{...current,...value});return Response.json({});
   }
  });
  return {route,records,audit,envelopes,setActor(uid){actorUid=uid;}};
@@ -74,6 +74,36 @@ async function call(h,uid,path,method="GET",body){
  h.setActor(uid);const response=await h.route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-irpa-access-session":"test"},...(body?{body:JSON.stringify(body)}:{})}),env,path);
  return {response,data:await response.json()};
 }
+test("staff may hold initiator and authorizer roles across documents, but cannot authorise their own",async()=>{
+ const h=harness(),formType="SALARY_ADVANCE_REQUEST";
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{
+  formType,
+  stages:[
+   {stageName:"Amount and period",assigneeUid:"ed-1",fieldNames:["amount","period"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]},
+   {stageName:"Recovery details",assigneeUid:"ed-1",fieldNames:["recoveryMonths","monthlyRecovery"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}
+  ],
+  financeAssigneeUid:"finance-1"
+ });
+ assert.equal(result.response.status,200);
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{
+  formType,signatureDeclaration:{type:"Internal completion"},
+  payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"Test request",recoveryMonths:5,monthlyRecovery:20000}
+ });
+ assert.equal(result.response.status,201);
+ assert.equal(result.data.request.assignedUid,"ed-1");
+ result=await call(h,"ed-1","/api/staff-form-workflow/requests","POST",{
+  formType,signatureDeclaration:{type:"Internal completion"},
+  payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"Test request",recoveryMonths:5,monthlyRecovery:20000}
+ });
+ assert.equal(result.response.status,403);
+ assert.equal(result.data.code,"SELF_APPROVAL_FORBIDDEN");
+ result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType:"LEAVE_APPLICATION",stages:[{stageName:"Independent leave approval",assigneeUid:"director-senior",fieldNames:["leaveType","leaveStartDate","leaveEndDate","workingDays","handoverOfficer"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:["LEAVE_APPLICATION"]}],financeAssigneeUid:""});
+ assert.equal(result.response.status,200);
+ result=await call(h,"ed-1","/api/staff-form-workflow/requests","POST",{formType:"LEAVE_APPLICATION",signatureDeclaration:{type:"Internal completion"},payload:{leaveType:"Annual leave",leaveStartDate:"2026-12-28",leaveEndDate:"2026-12-30",workingDays:3,handoverOfficer:"TRIAL Handover Officer",justification:"TRIAL leave application"}});
+ assert.equal(result.response.status,201);
+ assert.equal(result.data.request.assignedUid,"director-senior");
+});
+
 test("configured request moves through independent approval to Finance; requester cannot self-approve",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
  let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
@@ -301,15 +331,32 @@ test("stage-owned fields are deferred from applicant entry and editable only by 
  assert.equal(result.data.request.assignedUid,"finance-1");
 });
 
-test("same active employee may hold multiple route stages but no more than three assigned fields",async()=>{
+test("same active employee may authorise all assigned fields across multiple stages and cannot Finance-process their own request",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
  const base={stageName:"Review",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]};
- let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{...base,fieldNames:["amount","currency"]},{...base,stageName:"Final authorisation",fieldNames:["period"]}],financeAssigneeUid:"finance-1"});
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{...base,fieldNames:["amount","currency"]},{...base,stageName:"Final authorisation",fieldNames:["period","justification"]}],financeAssigneeUid:"finance-1"});
  assert.equal(result.response.status,200,JSON.stringify(result.data));
  assert.equal(result.data.config.stages[1].finalAuthorisingStage,true);
- result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{...base,fieldNames:["amount","currency"]},{...base,stageName:"Final authorisation",fieldNames:["period","justification"]}],financeAssigneeUid:"finance-1"});
- assert.equal(result.response.status,422);
- assert.equal(result.data.code,"OFFICER_FIELD_LIMIT_EXCEEDED");
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{recoveryMonths:5,monthlyRecovery:20000}});
+ assert.equal(result.response.status,201,JSON.stringify(result.data));
+ const id=result.data.request.id;
+ assert.equal(result.data.request.assignedUid,"director-senior");
+ result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/fields","POST",{fields:{amount:100000,currency:"TZS"}});
+ assert.equal(result.response.status,200,JSON.stringify(result.data));
+ result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
+ assert.equal(result.response.status,200,JSON.stringify(result.data));
+ assert.equal(result.data.request.currentStage,2);
+ assert.equal(result.data.request.assignedUid,"director-senior");
+ result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/fields","POST",{fields:{period:"December 2026",justification:"TRIAL multi-stage authorisation"}});
+ assert.equal(result.response.status,200,JSON.stringify(result.data));
+ result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
+ assert.equal(result.response.status,200,JSON.stringify(result.data));
+ assert.equal(result.data.request.status,"FINANCE_PENDING");
+ assert.equal(result.data.request.assignedUid,"finance-1");
+ assert.equal(h.envelopes.length,0,"The test stops before Finance completion or signature creation.");
+ result=await call(h,"finance-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"TRIAL Finance self-approval",recoveryMonths:5,monthlyRecovery:20000}});
+ assert.equal(result.response.status,403);
+ assert.equal(result.data.code,"SELF_APPROVAL_FORBIDDEN");
 });
 
 test("Finance-owned Funds Availability fields cannot be supplied by an applicant",async()=>{
