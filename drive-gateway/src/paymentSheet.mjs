@@ -284,12 +284,13 @@ export function resolvePaymentSheetRecordProvenance({env={},input={},id=""}={}) 
     : {recordOrigin:"TRIAL",environment:"TRIAL",trialData:true,fixture:true,fixtureRunId:String(id||"").slice(0,120)};
 }
 
-export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,notifyRequester,sendInvitation,audit,now=()=>new Date()}={}) {
+export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,notifyRequester,sendInvitation,audit,resolvePaymentFinanceAuthority,now=()=>new Date()}={}) {
   if(!meta||!storage) throw new Error("Payment Sheet metadata and private storage adapters are required.");
   const secret=()=>env?.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||"";
   const getRecord=async id=>{const value=await meta.get("paymentSheets",id);if(!value)throw fail("Payment sheet not found.",404,"PAYMENT_SHEET_NOT_FOUND");return value;};
   const saveRecord=async record=>{await meta.update("paymentSheets",record.id,record);return record;};
   const appendAudit=async(record,event)=>{record.audit.push(event);if(typeof audit?.write==="function")await audit.write(crypto.randomUUID(),{paymentSheetId:record.id,...event});};
+  const appendReadAudit=async(record,{event,actorOffice,actorUid,capacity})=>meta.create("paymentSheets_audit",crypto.randomUUID(),{paymentSheetId:record.id,event,actorOffice:String(actorOffice||"UNKNOWN_OFFICE"),actorUid:String(actorUid||""),capacity:String(capacity||"UNKNOWN_CAPACITY"),at:now().toISOString()});
   const privatePut=async(path,bytes,contentType="application/pdf")=>{
     if(typeof storage.put!=="function")throw fail("Private payment-sheet storage is unavailable.",503,"PAYMENT_SHEET_STORAGE_UNAVAILABLE");
     const result=await storage.put({path,bytes:new Uint8Array(bytes),contentType,metadata:{classification:"Restricted",noPublicAccess:true}});
@@ -470,11 +471,13 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const source=asset==="source",storageId=source?record.originalStorageId:(record.compiledSheetStorageId||record.originalStorageId);
       const bytes=await privateGet(storageId),hash=source?record.originalHash:(record.compiledSheetHash||record.originalHash);
       if(await sha256Hex(bytes)!==String(hash||""))throw fail("The requester payment-sheet PDF failed its integrity check.",409,"PAYMENT_SHEET_COMPILED_HASH_MISMATCH");
+      await appendReadAudit(record,{event:source?"PAYMENT_SOURCE_PDF_READ":"PAYMENT_FULL_SHEET_PDF_READ",actorOffice:oversight?oversightRole:"Document Owner",actorUid:user?.uid,capacity:oversight?oversightRole:"DOCUMENT_OWNER"});
       return {bytes,hash,originalHash:record.originalHash,compiled:!source,updatedAt:record.compiledSheetUpdatedAt||null};
     },
     async oversightOverview({id,user,oversightRole}) {
       if(!["Executive Director","Director Internal Oversight"].includes(String(oversightRole||"")))throw fail("Executive Director or Director Internal Oversight authority is required.",403,"PAYMENT_SHEET_OVERSIGHT_FORBIDDEN");
       const record=await getRecord(id);
+      await appendReadAudit(record,{event:"PAYMENT_FULL_SHEET_OVERSIGHT_READ",actorOffice:oversightRole,actorUid:user?.uid,capacity:oversightRole});
       return {ok:true,id:record.id,title:record.title,period:record.period,status:record.status,role:oversightRole,rows:record.signers.map(row=>({signerId:row.signerId,signerName:row.signerName,status:row.status,signedAt:row.signedAt||null,paidAt:row.paidAt||null})),comments:(record.audit||[]).filter(event=>event.event==="PAYMENT_DIO_COMMENT_ADDED").map(event=>({actorUid:event.actorUid,at:event.at,comment:event.comment}))};
     },
     async appendOversightComment({id,actor,oversightRole,comment}) {
@@ -489,6 +492,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async requesterOverview({id,actor}) {
       const record=await getRecord(id);
       if(String(actor?.uid||"")!==String(record.requesterUid))throw fail("Only the authenticated payer may manage payment rows.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
+      await appendReadAudit(record,{event:"PAYMENT_FULL_SHEET_REQUESTER_READ",actorOffice:"Document Owner",actorUid:actor?.uid,capacity:"REQUESTER"});
       const rows=[];
       for(const row of record.signers){
         const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):{};
@@ -514,6 +518,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         await appendAudit(record,{event:"PAYMENT_OWNER_COLLECTION_SESSION_STARTED",actorUid:String(user.uid),at:now().toISOString()});
         await saveRecord(record);
       }
+      await appendReadAudit(record,{event:"PAYMENT_FULL_SHEET_OWNER_COLLECTION_READ",actorOffice:"Document Owner",actorUid:user?.uid,capacity:"DOCUMENT_OWNER"});
       return {ok:true,id,title:record.title,period:record.period,status:record.status,sessionToken,sessionExpiresAt:record.ownerCollectionSessionExpiresAt,rows:record.signers.map(row=>({signerId:row.signerId,signerName:row.signerName,status:row.status,signedAt:row.signedAt||null,paidAt:row.paidAt||null}))};
     },
     async create({input,sourceBytes,requester,documentOwnerUid}) {
@@ -538,7 +543,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         throw error;
       }
       const record={
-        id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({env,input,id}),confidentialityLevel:"L2",title:config.title,period:config.period,
+        id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({env,input,id}),confidentialityLevel:"L2",designatedFinanceOffice:String(clean(input.designatedFinanceOffice)||"Finance"),title:config.title,period:config.period,
         requesterUid:requester.uid,documentOwnerUid:String(documentOwnerUid),
         executiveDirectorUid:String(input.executiveDirectorUid||""),
         directorInternalOversightUid:String(input.directorInternalOversightUid||""),
@@ -789,7 +794,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     },
     async markPaid({id,signerId,actor,idempotencyKey,financeAuthorized=false}) {
       const record=await getRecord(id);
-      if(String(actor?.uid||"")!==record.requesterUid&&financeAuthorized!==true)throw fail("Only the payer or an authorised Finance officer may mark payment.",403,"PAYMENT_MARK_PAID_FORBIDDEN");
+      const designatedFinance=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
+      if(String(actor?.uid||"")!==record.requesterUid&&!designatedFinance)throw fail("Only the payer or the designated Finance office may mark payment.",403,"PAYMENT_MARK_PAID_FORBIDDEN");
       const index=record.signers.findIndex(row=>row.signerId===String(signerId));
       if(index<0)throw fail("Signer row not found.",404);
       const existing=record.signers[index],key=clean(idempotencyKey);
@@ -803,16 +809,19 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await saveRecord(record);
       return {ok:true,status:"PAID",paidAt:record.signers[index].paidAt};
     },
-    async financePdf({id,actor,financeAuthorized=false}) {
+    async financePdf({id,actor}) {
       const record=await getRecord(id);
-      if(financeAuthorized!==true)throw fail("Finance payment PDF access is restricted to authorised Finance officers.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+      const financeAuthorized=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
+      if(financeAuthorized!==true)throw fail("Finance payment PDF access is restricted to the designated Finance office for this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       const rows=[];
       for(const row of record.signers) {
         if(!["SIGNED","PAID"].includes(row.status)||row.confirmed!==true||row.flagged===true||(row.paymentMethod==="mobile_money"&&row.mobileNumberVerified!==true))continue;
         const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):{};
         rows.push({...row,particulars});
       }
-      return createFinancePaymentPdf({record,rows});
+      const bytes=await createFinancePaymentPdf({record,rows});
+      await appendReadAudit(record,{event:"PAYMENT_FINANCE_PDF_READ",actorOffice:record.designatedFinanceOffice,actorUid:actor?.uid,capacity:"DESIGNATED_FINANCE_OFFICE"});
+      return bytes;
     }
   });
 }
