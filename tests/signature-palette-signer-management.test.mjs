@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const source=fs.readFileSync("src/pages/SignaturePlatform.jsx","utf8");
+const uploadSource=fs.readFileSync("src/pages/SignaturePlatformWithUpload.jsx","utf8");
 
 test("palette field placement assigns new fields to the active signer, including an owner-only workflow",()=>{
   assert.match(source,/const addAt=\(type,x=50,y=20\)=>\{if\(!pdf\|\|pageError\)/);
   assert.match(source,/makeField\(type,fields\.length,selectedAssigneeUid,pageNum\)/);
-  assert.ok(source.includes('recipients={workflowRecipients} ownerSigner={ownerSigningEnabled?documentOwner:null}'));
+  assert.match(source,/<PDFDesigner\b[\s\S]*?recipients=\{workflowRecipients\}[\s\S]*?ownerSigner=\{ownerSigningEnabled\?documentOwner:null\}/);
 });
 
 test("document owner can be explicitly enabled and assigned signature fields",()=>{
@@ -36,6 +37,48 @@ test("participants are added once and selected directly from the palette for fie
   assert.ok(source.includes('onAddSigner={addSigner}'));
   assert.ok(source.includes('Assign fields to this person'));
   assert.ok(source.includes('FIELDS ON THIS DOCUMENT'));
-  assert.ok(source.includes('const duplicate=recipients.find'));
-  assert.ok(source.includes('The existing signer record has been selected; no duplicate was created.'));
+  assert.match(source,/const duplicate=registered\?recipients\.find\(x=>x\.uid===registered\.uid\):null;/);
+  assert.ok(source.includes('Only collapse the same registered UID. Separate email-link people may share a mailbox.'));
+  assert.ok(source.includes('The existing responsibility was selected; no duplicate was created.'));
+});
+
+
+test("signature palette contrast overrides are scoped to the Signature Portal wrapper",()=>{
+  assert.ok(uploadSource.includes('import "../utils/signature/signature-portal.css";'));
+  assert.ok(uploadSource.includes('className="signature-portal-scope"'));
+  const styles=fs.readFileSync("src/utils/signature/signature-portal.css","utf8");
+  assert.match(styles,/signature-portal-scope \.signature-field-palette small[\s\S]*?color: #cbd5e1 !important;[\s\S]*?opacity: 1 !important;/);
+  assert.match(styles,/signature-portal-scope \.signature-field-palette input::placeholder[\s\S]*?color: #cbd5e1 !important;/);
+  assert.match(styles,/signature-portal-scope \.signature-field-palette button:disabled[\s\S]*?background: #334155 !important;/);
+  assert.match(styles,/signature-portal-scope \.signature-confidential-payment-workspace[\s\S]*?background: #fff7ed;/);
+});
+
+
+test("confidential payment documents use the existing upload-workspace masking entry point after declaration",()=>{
+  assert.ok(uploadSource.includes('import ConfidentialPaymentSheetPalette from "./ConfidentialPaymentSheetPalette";'));
+  assert.ok(uploadSource.includes('data-confidential-payment-sheet-entry="true"'));
+  assert.ok(uploadSource.includes("Confidentiality declaration:"));
+  assert.ok(uploadSource.includes("{paymentPaletteReady"));
+  assert.ok(uploadSource.includes("<ConfidentialPaymentSheetPalette sourceUrl={sourceUrl}"));
+  assert.ok(uploadSource.includes("recipients={paymentSigners}"));
+});
+
+
+test("payment-sheet assigner must enter and confirm an independently chosen owner collection email",()=>{
+  assert.ok(uploadSource.includes('data-testid="payment-sheet-owner-collection-email"'));
+  assert.ok(uploadSource.includes('Email for collecting signatures (document owner)'));
+  assert.ok(uploadSource.includes('Confirm owner\'s collection email'));
+  assert.ok(uploadSource.includes("setOwnerCollectionEmail(event.target.value)"));
+  assert.ok(uploadSource.includes("setOwnerCollectionEmailConfirmation(event.target.value)"));
+  assert.ok(uploadSource.includes("normalizedOwnerCollectionEmail===normalizedOwnerCollectionEmailConfirmation"));
+  assert.ok(uploadSource.includes("It may belong to someone other than the signed-in user."));
+});
+
+test("the single existing payment palette opens only after declaration and confirmed owner email",()=>{
+  assert.equal((uploadSource.match(/import ConfidentialPaymentSheetPalette from/g)||[]).length,1);
+  assert.equal((uploadSource.match(/<ConfidentialPaymentSheetPalette /g)||[]).length,1);
+  assert.equal((source.match(/ConfidentialPaymentSheetPalette/g)||[]).length,0);
+  assert.ok(uploadSource.includes("const paymentPaletteReady=paymentMode&&confidentialityDeclared&&ownerEmailConfirmed;"));
+  assert.ok(uploadSource.includes("ownerCollectionEmail={normalizedOwnerCollectionEmail}"));
+  assert.ok(!uploadSource.includes("ownerCollectionEmail={auth.currentUser?.email||\"\"}"));
 });

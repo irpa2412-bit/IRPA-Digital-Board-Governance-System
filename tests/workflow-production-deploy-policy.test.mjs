@@ -131,8 +131,13 @@ test("draft pull requests cannot create production-promotion proof tags", () => 
 });
 test("production Gateway deployment requires SMTP_PASSWORD secret and configures the IRPA sender",()=>{
   const source=readWorkflow(".github/workflows/cloudflare-gateway-deploy.yml");
-  assert.match(source,/smtpPasswordBindings = bindings\.filter\(b => b\.name === "SMTP_PASSWORD"\)/);
-  assert.match(source,/smtpPasswordBindings\.length !== 1 \|\| smtpPasswordBindings\[0\]\?\.type !== "secret_text"/);
+  const validator=readFileSync(resolve(ROOT,"scripts/productionBindingValidation.mjs"),"utf8");
+  assert.match(source,/import \{ validateProductionBindings \} from "\.\.\/scripts\/productionBindingValidation\.mjs"/);
+  assert.match(source,/validateProductionBindings\(bindings\)/);
+  assert.match(validator,/const smtpPasswordBindings = bindings\.filter\(binding => binding\?\.name === "SMTP_PASSWORD"\)/);
+  assert.match(validator,/smtpPasswordBindings\.length !== 1 \|\| smtpPasswordBindings\[0\]\?\.type !== "secret_text"/);
+  assert.match(validator,/exactly one SMTP_PASSWORD secret binding/);
+  assert.doesNotMatch(validator,/console\.log\([^\n]*SMTP_PASSWORD/);
   const gateway=readFileSync(resolve(ROOT,"drive-gateway/src/index.js"),"utf8");
   const mailRoute=readFileSync(resolve(ROOT,"drive-gateway/src/invitationEmail.mjs"),"utf8");
   assert.match(gateway,/emailDeliveryService: payload\.irpaEmailDeliveryService === true/);
