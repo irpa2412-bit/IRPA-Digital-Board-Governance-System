@@ -2,10 +2,6 @@ name: IRPA Electronic Stamp Production Canary
 
 on:
   workflow_dispatch:
-  workflow_run:
-    workflows: ["Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)"]
-    types: [completed]
-    branches: [main]
 
 permissions:
   contents: read
@@ -16,7 +12,6 @@ concurrency:
 
 jobs:
   stamp-canary:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
     name: Verify ED PDF and DOCX stamping on production fixtures
     runs-on: ubuntu-latest
     environment: production
@@ -24,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -41,7 +36,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GATEWAY_URL: https://irpa-google-drive-gateway.irpa-governance.workers.dev
-          EXPECTED_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+          EXPECTED_COMMIT: ${{ github.sha }}
           NODE_PATH: ${{ github.workspace }}/functions/node_modules
         working-directory: drive-gateway
         run: node scripts/stamp-production-canary.cjs
