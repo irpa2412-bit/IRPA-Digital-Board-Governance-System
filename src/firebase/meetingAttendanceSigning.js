@@ -122,7 +122,7 @@ export async function dispatchDailyAttendanceSigning({meeting,date,records,confi
  if(!archive?.file?.fileId)throw new Error("The controlled attendance PDF upload did not return a primary archive file ID.");
  const documentPayload={
   title,reference,documentReference:reference,documentType:"Governance Document",documentTypeSelectedAt:new Date().toISOString(),
-  documentUid:documentId,archiveCategory:"Governance Documents",classification:String(meeting.meetingCategory||meeting.category||"").toUpperCase().includes("BOARD")?"Restricted":"Internal",
+  documentUid:documentId,archiveCategory:"Governance Documents",classification:confidentialDocument===true?"Confidential":String(meeting.meetingCategory||meeting.category||"").toUpperCase().includes("BOARD")?"Restricted":"Internal",
   archiveFolderId:archive.folderId,archiveUidLink:archive.archiveUidLink,archivePath:archive.archivePath,archiveAccess:archive.archiveAccess||"Restricted",
   archiveFileId:archive.file.fileId,archiveFileWebViewLink:archive.file.webViewLink||null,fileId:archive.file.fileId,
   fileUrl:"drive://"+archive.file.fileId,webViewLink:archive.file.webViewLink||null,fileName:reference+".pdf",
