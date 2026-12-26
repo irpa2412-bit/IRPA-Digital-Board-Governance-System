@@ -354,12 +354,23 @@ function isConfidentialPaymentDocument(document){
 }
 function ConfidentialPaymentDocumentWorkspace({sourceUrl,documentId,recipients=[]}){
  const [declared,setDeclared]=useState(false);
- useEffect(()=>{setDeclared(false);},[documentId]);
+ const [ownerCollectionEmail,setOwnerCollectionEmail]=useState("");
+ const [ownerCollectionEmailConfirmation,setOwnerCollectionEmailConfirmation]=useState("");
+ useEffect(()=>{setDeclared(false);setOwnerCollectionEmail("");setOwnerCollectionEmailConfirmation("");},[documentId]);
+ const normalizedOwnerEmail=ownerCollectionEmail.trim().toLowerCase();
+ const normalizedOwnerEmailConfirmation=ownerCollectionEmailConfirmation.trim().toLowerCase();
+ const ownerEmailValid=/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+$/.test(normalizedOwnerEmail)&&normalizedOwnerEmail.length<=254;
+ const ownerEmailConfirmed=ownerEmailValid&&normalizedOwnerEmail===normalizedOwnerEmailConfirmation;
  return <section className="signature-confidential-payment-workspace" data-testid="confidential-payment-document-palette" aria-label="Confidential payment document preparation">
   <div className="signature-confidential-payment-heading"><span className="eyebrow">CONFIDENTIAL DOCUMENT · PAYMENT SHEET</span><h3>Confidential payment document palette</h3></div>
   <p>Payment documents classified Confidential must use the dedicated signer-copy masking workflow. Mark only approved shared content and each signer's own payment row and signature field. The Gateway validates and stores isolated signer copies; the original source remains restricted to authorised requester and oversight access.</p>
   <label className="signature-confidential-payment-declaration"><input type="checkbox" checked={declared} onChange={event=>setDeclared(event.target.checked)}/> <span><strong>Confidentiality declaration:</strong> I confirm that this is an authorised confidential payment document, that the shared regions and signer-specific regions will be reviewed for accuracy, and that no unmasked source content will be distributed to signers.</span></label>
-  {declared?<ConfidentialPaymentSheetPalette sourceUrl={sourceUrl} documentId={documentId} recipients={recipients} ownerCollectionEmail={auth.currentUser?.email||""}/>:<p className="signature-confidential-payment-locked" role="status">Accept the confidentiality declaration to open the dedicated masking and signer-copy palette.</p>}
+  {declared&&<div className="signature-confidential-payment-owner-email" data-testid="payment-sheet-owner-collection-email">
+   <label>Owner's collection email<input type="email" required autoComplete="email" value={ownerCollectionEmail} onChange={event=>{setOwnerCollectionEmail(event.target.value);setOwnerCollectionEmailConfirmation("");}} placeholder="Enter the email that will collect the completed signatures"/></label>
+   <label>Confirm owner's collection email<input type="email" required autoComplete="off" value={ownerCollectionEmailConfirmation} onChange={event=>setOwnerCollectionEmailConfirmation(event.target.value)} placeholder="Re-enter the collection email"/></label>
+   <p className="signature-confidential-payment-locked" role="status">{ownerCollectionEmailConfirmation?(ownerEmailConfirmed?"Collection email confirmed.":"The two email addresses must match exactly."):"Enter and confirm the collection email. It may belong to someone other than the signed-in user."}</p>
+  </div>}
+  {declared&&ownerEmailConfirmed?<ConfidentialPaymentSheetPalette sourceUrl={sourceUrl} documentId={documentId} recipients={recipients} ownerCollectionEmail={normalizedOwnerEmail}/>:<p className="signature-confidential-payment-locked" role="status">{declared?"Confirm the owner's collection email to open the existing payment-sheet masking palette.":"Accept the confidentiality declaration to continue."}</p>}
  </section>;
 }
 
