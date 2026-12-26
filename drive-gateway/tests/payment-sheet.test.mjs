@@ -423,7 +423,19 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   const detailsBytes=Buffer.from(await detailsAsset.arrayBuffer());
   const detailsPdf=await PDFDocument.load(detailsBytes,{updateMetadata:false});
   assert.ok(detailsPdf.getPageCount()>0,"Gateway generated a separate payment particulars PDF");
-  const signerUid=signedRecord.signers.find(item=>item.signerId===row.signerId).uid;
+  const storedSigner=signedRecord.signers.find(item=>item.signerId===row.signerId);
+  const requesterDetailsBytes=await storage.get(storedSigner.requesterPaymentDetailsStorageId);
+  assert.equal(await sha256Hex(requesterDetailsBytes),storedSigner.requesterPaymentDetailsHash,"stored requester PDF is hash-bound to the signed row");
+  assert.equal(detailsAsset.headers.get("x-document-sha256"),storedSigner.requesterPaymentDetailsHash,"requester download exposes the verified PDF hash");
+  assert.notEqual(storedSigner.requesterPaymentDetailsHash,storedSigner.signedHash,"requester payment particulars are a separate document from the signed sheet");
+  assert.equal(detailsPdf.getTitle()||"","");
+  assert.equal(detailsPdf.getAuthor()||"","");
+  assert.equal(detailsPdf.getSubject()||"","");
+  assert.equal(detailsPdf.getCreator()||"","");
+  assert.equal(detailsPdf.getProducer()||"","");
+  assert.equal(detailsPdf.catalog.get(PDFName.of("Names")),undefined);
+  assert.equal(detailsPdf.catalog.get(PDFName.of("Metadata")),undefined);
+  const signerUid=storedSigner.uid;
   assert.equal((await call("/api/payment-sheets/"+id+"/requester-signed/"+row.signerId+".pdf",{user:signerUid})).status,403,"signer cannot retrieve their signed document");
   assert.equal((await call("/api/payment-sheets/"+id+"/requester-payment-details/"+row.signerId+".pdf",{user:signerUid})).status,403,"signer cannot retrieve the requester-only bank details PDF");
  }
@@ -492,7 +504,9 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  assert.ok(auditEvents.every(event=>event.paymentSheetId===id),"lifecycle audit stays in the payment-sheet audit boundary");
  assert.ok(firestoreCollections.length>0&&firestoreCollections.every(name=>["paymentSheets","paymentSheets_audit"].includes(name)),"Gateway lifecycle uses only paymentSheets and paymentSheets_audit, never generic documents or envelopes");
  assert.ok(storagePaths.length>0&&storagePaths.every(path=>String(path).startsWith("payment-sheets/")),"all stored copies remain under payment-sheets/");
- assert.equal(storage.objs.size,13,"retain the source, three masked copies, four signing-artifact pairs and only the latest compiled PDF");assert.ok(record.signers[0].signatureHistory.length===1,"the superseded signature remains in the immutable signer history");const priorSignature=record.signers[0].signatureHistory[0];assert.ok(storage.objs.has(priorSignature.signedStorageId)&&storage.objs.has(priorSignature.signatureStorageId),"superseded signed copy and signature payload remain available for audit");const compiledObjects=[...storage.objs.entries()].filter(([,item])=>item.path.endsWith("/requester-compiled.pdf"));assert.equal(compiledObjects.length,1,"superseded compiled snapshots are retired after the replacement is committed");assert.equal(compiledObjects[0][0],record.compiledSheetStorageId,"the only retained compiled PDF is the current committed version");
+ assert.equal(storage.objs.size,16,"retain source, three masked copies, four signing-artifact pairs, three requester-only payment-details PDFs and only the latest compiled PDF");
+ assert.equal(record.signers.every(row=>row.requesterPaymentDetailsStorageId&&/^[a-f0-9]{64}$/i.test(row.requesterPaymentDetailsHash||"")),true,"each signed row retains a separately hash-bound requester-only particulars PDF");
+ assert.equal(record.signers.filter(row=>storage.objs.has(row.requesterPaymentDetailsStorageId)).length,3,"the requester-only details PDFs remain available for all three signed rows");assert.ok(record.signers[0].signatureHistory.length===1,"the superseded signature remains in the immutable signer history");const priorSignature=record.signers[0].signatureHistory[0];assert.ok(storage.objs.has(priorSignature.signedStorageId)&&storage.objs.has(priorSignature.signatureStorageId),"superseded signed copy and signature payload remain available for audit");const compiledObjects=[...storage.objs.entries()].filter(([,item])=>item.path.endsWith("/requester-compiled.pdf"));assert.equal(compiledObjects.length,1,"superseded compiled snapshots are retired after the replacement is committed");assert.equal(compiledObjects[0][0],record.compiledSheetStorageId,"the only retained compiled PDF is the current committed version");
 });
 
 test("payment-sheet provenance defaults to TRIAL unless the Gateway actual-data gate and owner choice are both present", async () => {
