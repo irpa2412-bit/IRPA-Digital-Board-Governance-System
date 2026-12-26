@@ -282,7 +282,11 @@ test("D74 three-signer confidential payment slice produces isolated copies, sign
    return {bytes:Array.from(bytes),visible,width:canvas.width,height:canvas.height};
   },alt);
   const raw=Buffer.from(imageEvidence.bytes);
-  for(const other of signers.filter(item=>item.uid!==s.uid))expect(raw.includes(Buffer.from(other.bank))).toBe(false);
+  for(const other of signers.filter(item=>item.uid!==s.uid)){
+   expect(raw.includes(Buffer.from(other.name))).toBe(false);
+   expect(raw.includes(Buffer.from(other.amount))).toBe(false);
+   expect(raw.includes(Buffer.from(other.bank))).toBe(false);
+  }
   const ownIndex=signers.findIndex(item=>item.uid===s.uid);
   expect(imageEvidence.visible[ownIndex]).toBeGreaterThan(0);
   for(let i=0;i<signers.length;i++)if(i!==ownIndex)expect(imageEvidence.visible[i]).toBe(0,"another signer's row pixels must be completely masked");
