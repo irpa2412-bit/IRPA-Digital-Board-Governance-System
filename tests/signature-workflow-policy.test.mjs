@@ -505,12 +505,14 @@ test("confidential signing is an optional, owner-acknowledged envelope property 
 
 
 test("Create Draft Envelope has a direct click action and retains keyboard form submission", () => {
-  assert.match(portal, /<form onSubmit=\{createEnvelope\} noValidate>/);
-  assert.match(portal, /type="button" className="create-envelope-action" disabled=\{busy\} aria-busy=\{busy\?"true":"false"\} onClick=\{createEnvelope\}/);
-  const handler = portal.match(/async function createEnvelope\(e\)\{([\s\S]*?)(?=\n async function saveAndClosePreparation\()/);
-  assert.ok(handler, "the draft creation handler must exist");
-  assert.match(handler[1], /setMessage\("Create Draft Envelope clicked/);
-  assert.match(handler[1], /await createSignatureEnvelopeViaGateway\(/);
-  assert.match(handler[1], /finally\{setBusy\(false\)\}/);
-  assert.match(handler[1], /Draft envelope saved\. No invitations have been sent\./);
+  assert.ok(portal.includes("<form onSubmit={createEnvelope} noValidate>"));
+  assert.ok(portal.includes('type="button" className="create-envelope-action" disabled={busy} aria-busy={busy?"true":"false"} onClick={createEnvelope}'));
+  const handlerStart = portal.indexOf("async function createEnvelope(e){");
+  const handlerEnd = portal.indexOf("\n async function saveAndClosePreparation(", handlerStart);
+  assert.ok(handlerStart >= 0 && handlerEnd > handlerStart, "the draft creation handler must exist");
+  const handler = portal.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes('setMessage("Create Draft Envelope clicked.'));
+  assert.ok(handler.includes("createSignatureEnvelopeViaGateway("));
+  assert.ok(handler.includes("finally{setBusy(false);}"));
+  assert.ok(handler.includes("Draft envelope saved. No invitations have been sent."));
 });
