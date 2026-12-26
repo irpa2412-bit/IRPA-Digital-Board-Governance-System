@@ -1231,6 +1231,25 @@ async function createFeatureModuleContext(moduleName, env) {
           throw failure;
         }
         return updateFirestoreDocument(env, name + "/" + safeId, token, featureFirestoreFields(fields), mask || Object.keys(fields || {}));
+      },
+      async delete(collection, id) {
+        const name = requireCollection(collection);
+        if (moduleName !== "payment-sheet" || name !== "paymentSheets") {
+          const failure = new Error("Payment-sheet cleanup may delete only paymentSheets records.");
+          failure.status = 403; failure.code = "FEATURE_MODULE_DELETE_FORBIDDEN"; throw failure;
+        }
+        const safeId = cleanId(id);
+        if (!safeId) throw new Error("A valid payment-sheet record ID is required.");
+        const token = await getAdminToken();
+        const url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(String(env.FIREBASE_PROJECT_ID || "")) +
+          "/databases/(default)/documents/" + encodeURIComponent(name) + "/" + encodeURIComponent(safeId);
+        const response = await fetch(url, {method:"DELETE",headers:{Authorization:"Bearer " + token}});
+        if (response.status === 404) return false;
+        if (!response.ok) {
+          const failure = new Error("Payment-sheet TRIAL record cleanup failed with HTTP " + response.status + ".");
+          failure.status = response.status; failure.code = "PAYMENT_TRIAL_CLEANUP_FAILED"; throw failure;
+        }
+        return true;
       }
     }),
     storage,
