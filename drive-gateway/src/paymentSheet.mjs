@@ -247,11 +247,24 @@ export function assertSignerCannotAccessOriginal({requestedAsset,signerId,record
   return signer;
 }
 
+
+function stripPaymentPdfMetadata(pdf) {
+  pdf.setTitle("");
+  pdf.setAuthor("");
+  pdf.setSubject("");
+  pdf.setCreator("");
+  pdf.setProducer("");
+  pdf.setKeywords([]);
+  pdf.setLanguage("");
+  pdf.context.trailerInfo.Info=undefined;
+  return pdf;
+}
+
 export function createFinancePaymentPdf({record,rows}) {
   const eligible=rows.filter(row=>["SIGNED","PAID"].includes(row.status)&&row.confirmed===true&&row.flagged!==true&&
     (row.paymentMethod!=="mobile_money"||row.mobileNumberVerified===true));
   return (async()=>{
-    const pdf=await PDFDocument.create();
+    const pdf=stripPaymentPdfMetadata(await PDFDocument.create());
     let page=pdf.addPage([595.28,841.89]);
     const font=await pdf.embedFont(StandardFonts.Helvetica);
     const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -420,7 +433,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!asset)throw fail("The signer's masked PDF is unavailable.",404,"PAYMENT_SHEET_ASSET_NOT_FOUND");
       const source=await privateGet(asset.storageId);
       if(await sha256Hex(source)!==asset.copyHash)throw fail("Signer-copy integrity check failed.",409,"PAYMENT_SHEET_COPY_HASH_MISMATCH");
-      const pdf=await PDFDocument.load(source),field=row.signatureField,page=pdf.getPages()[Number(field?.page||1)-1];
+      const pdf=stripPaymentPdfMetadata(await PDFDocument.load(source,{updateMetadata:false})),field=row.signatureField,page=pdf.getPages()[Number(field?.page||1)-1];
       if(!page)throw fail("The signature field references a missing page.",422,"PAYMENT_SHEET_SIGNATURE_FIELD_INVALID");
       const crop=page.getCropBox(),x=Number(field.x)*crop.width/100+crop.x,y=crop.y+crop.height-(Number(field.y)+Number(field.height))*crop.height/100,w=Number(field.width)*crop.width/100,h=Number(field.height)*crop.height/100;
       if(checked.type==="drawn"){
@@ -430,7 +443,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         const font=await pdf.embedFont(StandardFonts.HelveticaOblique),size=Math.max(7,Math.min(18,h*0.6));
         page.drawText(checked.value,{x,y:y+Math.max(1,(h-size)/2),size,font,maxWidth:w,color:rgb(0,0,0)});
       }
-      const signedBytes=new Uint8Array(await pdf.save({useObjectStreams:false}));
+      const signedBytes=new Uint8Array(await pdf.save({useObjectStreams:false,addDefaultPage:false}));
       if(signedBytes.length>15*1024*1024)throw fail("Signed payment-sheet copy exceeds the 15 MB limit.",413,"PAYMENT_SHEET_SIGNED_COPY_TOO_LARGE");
       const signedHash=await sha256Hex(signedBytes),at=now().toISOString(),signaturePayload=new TextEncoder().encode(JSON.stringify({type:checked.type,value:checked.value}));
       const previousCompiledStorageId=record.compiledSheetStorageId||null;
