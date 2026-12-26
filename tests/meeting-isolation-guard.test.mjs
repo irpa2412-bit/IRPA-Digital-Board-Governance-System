@@ -613,6 +613,23 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
 });
 
 
+ fix/data-gate-shared-guard-split-20261220
+guardTest("Meeting Portal fixture guard skips PRs with no Meeting Portal scoped files", () => {
+  assert.match(guard, /const isMeetingPortalScopedPath = path =>/);
+  assert.match(guard, /if \(!changed\.some\(isMeetingPortalScopedPath\)\)/);
+  for (const marker of [
+    'path === "scripts/meeting-portal-fixture-isolation-guard.sh"',
+    'path === "tests/meeting-isolation-guard.test.mjs"',
+    'path.startsWith(".github/workflows/meeting-")',
+    'path.startsWith("docs/portal-protection/")',
+    'path.startsWith("src/pages/Meeting")',
+    'path.startsWith("src/components/Meeting")',
+    'path.startsWith("src/firebase/meeting")',
+    'path.startsWith("drive-gateway/src/meeting")',
+    'path.startsWith("tests/meeting")'
+  ]) assert.ok(guard.includes(marker), `missing Meeting Portal scope marker: ${marker}`);
+  assert.ok(guard.includes("No Meeting Portal scoped files changed; fixture-isolation guard is not applicable."));
+
 guardTest("email-link pathway rebuild is a complete paired Signature Portal integration",()=>{
   for(const path of [
     "drive-gateway/src/emailSigning/",
@@ -628,4 +645,5 @@ guardTest("email-link pathway rebuild is a complete paired Signature Portal inte
   ])assert.ok(guard.includes("\""+path+"\"")||guard.includes(path),"missing email-signing scope path: "+path);
   assert.match(guard,/changed\.some\(path => path\.startsWith\("drive-gateway\/src\/emailSigning\/"\)\)/);
   assert.match(guard,/const emailSigningRebuildIntegration =/);
+ main
 });
