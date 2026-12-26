@@ -20,6 +20,12 @@ test("confidential selection and acknowledgement persist in the signing draft",(
  assert.match(client,/confidentialityDeclaration:confidentialityDeclaration&&typeof confidentialityDeclaration==="object"/);
 });
 
+test("source documents already classified Confidential are not drafted before the owner can acknowledge",()=>{
+ assert.match(page,/const confidentialSource=String\(source\.classification\|\|source\.accessLevel\|\|""\)\.trim\(\)\.toLowerCase\(\)==="confidential"/);
+ assert.match(page,/const saved=confidentialSource\?null:await saveSignatureWorkflowDraft/);
+ assert.match(page,/setConfidentialityAcknowledged\(false\)/);
+});
+
 test("confidential drafts fail closed unless the authenticated owner accepted the current declaration",()=>{
  assert.match(page,/if\(confidentialityRequired&&!confidentialityAcknowledged\)throw new Error/);
  assert.match(gateway,/confidentialRequired=draft\.confidentialDocument===true\|\|sourceClassification==="confidential"/);
