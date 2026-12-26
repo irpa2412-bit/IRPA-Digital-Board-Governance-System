@@ -9,6 +9,16 @@ const fullPlan=[
  {category:"row",signerUid:"b",page:1,x:.5,y:.1,width:.3,height:.1},
  {category:"signature",signerUid:"b",page:1,x:.5,y:.3,width:.2,height:.1}
 ];
+test("PDF.js Map compatibility preserves existing entries and computes missing values once",()=>{
+ const values=new Map([["existing",7]]);
+ let calls=0;
+ assert.equal(values.getOrInsertComputed("existing",()=>{calls++;return 99;}),7);
+ assert.equal(values.getOrInsertComputed("new",()=>{calls++;return 11;}),11);
+ assert.equal(values.getOrInsertComputed("new",()=>{calls++;return 12;}),11);
+ assert.equal(calls,1);
+ assert.equal(values.get("new"),11);
+});
+
 test("payment masking requires all shared regions and each signer's own row and signature",()=>{
  assert.equal(validatePaymentMaskPlan(fullPlan,signers).ok,true);
  assert.match(validatePaymentMaskPlan(fullPlan.filter(r=>r.category!=="declaration"),signers).errors.join(" "),/declaration/);
