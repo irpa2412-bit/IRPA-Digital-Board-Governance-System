@@ -290,7 +290,7 @@ test("D74 three-signer confidential payment slice produces isolated copies, sign
   const ownIndex=signers.findIndex(item=>item.uid===s.uid);
   expect(imageEvidence.visible[ownIndex]).toBeGreaterThan(0);
   for(let i=0;i<signers.length;i++)if(i!==ownIndex)expect(imageEvidence.visible[i]).toBe(0,"another signer's row pixels must be completely masked");
-  await page.screenshot({path:test.info().outputPath("masked-"+s.name.toLowerCase().replace(/\s+/g,"-")+".png"),fullPage:true});
+  await palette.getByAltText(alt).screenshot({path:test.info().outputPath("masked-"+s.name.toLowerCase().replace(/\s+/g,"-")+".png")});
   await palette.getByLabel(/I reviewed every masked PNG page for this signer/).nth(ownIndex).check();
  }
  await palette.getByRole("button",{name:"Submit reviewed copies for Gateway validation"}).click();
@@ -365,6 +365,7 @@ test("each synthetic signer sees only their own PDF, enters bank or mobile parti
   await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=signer&paymentSignerToken=PAY-test1234."+s.id+".synthetic-token");
   await expect(page.getByText("Your assigned copy")).toBeVisible({timeout:15000});
   await expect(page.getByText(s.name,{exact:false})).toBeVisible();
+  await page.screenshot({path:test.info().outputPath("signer-"+s.id+"-masked-page-and-particulars.png"),fullPage:true});
   const bodyText=await page.locator("body").innerText();
   for(const other of signers.filter(item=>item.id!==s.id)){expect(bodyText).not.toContain(other.name);expect(bodyText).not.toContain(other.amount);expect(bodyText).not.toContain(other.bank);}
   if(i===0){
