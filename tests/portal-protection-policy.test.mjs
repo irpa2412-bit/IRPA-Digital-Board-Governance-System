@@ -292,6 +292,46 @@ const sevenPortalProtectionFiles = Object.keys(registry.portals).map(name => {
   return `docs/portal-protection/windows/${slug}.json`;
 });
 
+test("Department and Archive Register component files resolve exclusively to their owning portal", () => {
+  const ownedFiles = [
+    "src/components/DepartmentArchiveRegistry.jsx",
+    "src/components/DepartmentArchiveRegistry.css"
+  ];
+  for (const file of ownedFiles) {
+    const result = evaluatePolicy({ changedFiles: [file], registry, now });
+    assert.deepEqual(result.affected, ["Department and Archive Registry"]);
+    assert.deepEqual(result.protectedFiles, [file]);
+    assert.equal(result.sharedFiles, undefined);
+    assert.match(result.reason, /completed Change Record/);
+  }
+  assert.deepEqual(
+    registry.portals["Department and Archive Registry"].exclusivePaths,
+    ownedFiles
+  );
+  assert.equal(registry.portals["Department and Archive Registry"].guardMode, "warning");
+  assert.equal(newPortalWarningUntil(registry.portals["Department and Archive Registry"]) - Date.parse(registry.portals["Department and Archive Registry"].registeredAt), 7 * 24 * 60 * 60 * 1000);
+});
+
+test("other src/components files remain shared across the existing seven portal owners", () => {
+  const result = evaluatePolicy({
+    changedFiles: ["src/components/UnrelatedSharedComponent.jsx"],
+    registry,
+    now
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.needsOwnerPolicies, true);
+  assert.deepEqual(result.affected, [
+    "Board Members Portal",
+    "Communication and Media Portal",
+    "Grants Intelligence and Funding Opportunities Portal",
+    "Invitation Portal",
+    "Meeting Portal",
+    "Members and Employees Portal",
+    "Signature Portal"
+  ]);
+  assert.deepEqual(result.sharedFiles, ["src/components/UnrelatedSharedComponent.jsx"]);
+});
+
 test("shared register entries carry the explicit shared class", () => {
   assert.ok(registry.shared.length > 0);
   assert.ok(registry.shared.every(entry => entry.class === "shared"));
