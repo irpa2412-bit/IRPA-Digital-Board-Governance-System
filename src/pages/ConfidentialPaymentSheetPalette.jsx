@@ -108,7 +108,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
     const rect=r=>({...r,x:r.x*100,y:r.y*100,width:r.width*100,height:r.height*100});
     if(!row||!signature)throw new Error("Mark both the row and signature field for "+signer.name+".");
     const terms=signerPayment[signer.uid]||{};
-    return {signerId:signer.uid,signerName:signer.name,email:signer.email,rowRegion:rect(row),signatureField:rect(signature),amount:Number(terms.amount||0),currency:String(terms.currency||"TZS").toUpperCase(),paymentMethod:terms.paymentMethod||"mobile_money",signerFillsOwnParticulars:terms.particularsMode==="signer"};
+    return {signerId:signer.uid,signerName:signer.name,email:signer.email,rowRegion:rect(row),signatureField:rect(signature),amount:Number(terms.amount||0),currency:String(terms.currency||"TZS").toUpperCase(),paymentMethod:terms.paymentMethod||"mobile_money",signerFillsOwnParticulars:true};
    });
    const manifest={documentType:"PAYMENT_SHEET",title:sheetTitle.trim(),period:period.trim(),requesterUid:auth.currentUser.uid,documentOwnerUid:auth.currentUser.uid,ownerCollectionEmail:ownerEmail,sharedRegions,signers:signerManifest};
    const form=new FormData();form.append("manifest",JSON.stringify(manifest));
