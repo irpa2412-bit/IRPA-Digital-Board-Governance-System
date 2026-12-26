@@ -151,3 +151,25 @@ test("electronic-stamp capabilities are module-scoped and absent from word-signi
   assert.equal("delete" in stamp.storage, false);
   assert.equal("delete" in stamp.firestore, false);
 });
+
+test("payment sheet has an independent OFF-by-default feature flag", async () => {
+  let constructions = 0;
+  const path = "/api/payment-sheets/prepare";
+  const esignOnly = await dispatchFeatureModule(
+    request(path),
+    { ESIGN_MODULE_ENABLED: "true" },
+    undefined,
+    async () => { constructions++; return baseContext(); }
+  );
+  assert.equal(esignOnly.status, 404);
+  assert.equal(constructions, 0);
+  const explicitlyEnabled = await dispatchFeatureModule(
+    request(path),
+    { ESIGN_MODULE_ENABLED: "false", PAYMENT_SHEET_MODULE_ENABLED: "true" },
+    undefined,
+    async moduleName => { constructions++; assert.equal(moduleName, "payment-sheet"); return baseContext(); },
+    { "payment-sheet": async () => Response.json({ ok: true }) }
+  );
+  assert.equal(explicitlyEnabled.status, 200);
+  assert.equal(constructions, 1);
+});

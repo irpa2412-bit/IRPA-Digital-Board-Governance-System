@@ -7,7 +7,7 @@ const source = await readFile(new URL("../src/documents/IrpaDocumentIssueWorkspa
 
 test("governanceRequest is initialized before the workspace derives its locked state", () => {
   const stateDeclaration = source.indexOf("const [governanceRequest,setGovernanceRequest]=useState(null)");
-  const derivedRead = source.indexOf("const governanceFieldsLocked=requiresAuthorisation&&Boolean(governanceRequest");
+  const derivedRead = source.indexOf("const governanceFieldsLocked=Boolean(governanceRequest");
   assert.notEqual(stateDeclaration, -1, "governanceRequest state declaration must exist");
   assert.notEqual(derivedRead, -1, "governanceFieldsLocked derivation must exist");
   assert.ok(stateDeclaration < derivedRead, "governanceRequest must be initialized before it is read");
