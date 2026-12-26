@@ -1165,7 +1165,12 @@ async function createFeatureModuleContext(moduleName, env) {
       paymentSheetDeleteRecord: async id => deletePaymentSheetFirestoreRecord(env, cleanId(id), await getAdminToken())
     } : {}),
     paymentSheetEncryptionKey: String(env.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||""),
-    paymentSheetActualDataEnabled: env.PAYMENT_SHEET_ACTUAL_DATA_ENABLED === "true",
+    paymentSheetActualDataGate: async () => {
+      const token = await getFirestoreAdminAccessToken(env);
+      const gate = await getFirestoreDocument(env, "systemSettings/actualDataAccess", token);
+      const fields = gate?.fields || {};
+      return fields.enabled?.booleanValue === true && fields.status?.stringValue === "OPEN" && fields.finalTestsAttested?.booleanValue === true;
+    },
     resolvePaymentOversightAuthority: async user => {
       for(const role of ["Director Internal Oversight","Executive Director"]){
         try{
