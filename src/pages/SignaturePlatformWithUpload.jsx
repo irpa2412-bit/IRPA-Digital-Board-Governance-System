@@ -100,7 +100,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
      {paymentPaletteReady
       ? <ConfidentialPaymentSheetPalette sourceUrl={sourceUrl} documentId={doc.id} recipients={paymentSigners} ownerCollectionEmail={normalizedOwnerCollectionEmail}/>
       : <p className="signature-confidential-payment-locked" role="status">{!confidentialityDeclared?"Accept the confidentiality declaration to open the existing payment-sheet masking palette.": "Confirm the owner's collection email to open the existing payment-sheet masking palette."}</p>}
-     <p className="muted">After every signer copy is reviewed and Gateway-validated, accept payer terms and dispatch the parallel signer invitations and owner collection link. Payment status, requester compilation and authorised oversight remain within this payment-only workflow.</p>
+     <p className="muted">After every signer copy is reviewed and Gateway-validated, dispatch the parallel signer invitations and owner collection link. Payment status, requester compilation and authorised oversight remain within this payment-only workflow.</p>
     </>}
    </section>}
   </>}
