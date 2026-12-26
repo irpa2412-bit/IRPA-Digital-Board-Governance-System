@@ -1,0 +1,25 @@
+name: Firestore Induction Admin Polling Budget
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/pages/InductionAdmin.jsx"
+      - "tests/firestore-induction-admin-polling-budget.test.mjs"
+      - ".github/workflows/firestore-induction-admin-polling-budget.yml"
+permissions:
+  contents: read
+jobs:
+  induction-admin-polling-budget:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Verify visible-only 30-second polling and overlap guard
+        run: node --test tests/firestore-induction-admin-polling-budget.test.mjs
+      - name: Build frontend without production data access
+        run: npm run build
