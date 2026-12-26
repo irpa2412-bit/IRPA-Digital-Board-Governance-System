@@ -185,7 +185,7 @@ test("D74 three-signer confidential payment slice produces isolated copies, sign
  sourcePage.drawText("Currency TZS",{x:40,y:700,size:10});
  sourcePage.drawText("Signer | Amount | Bank account",{x:40,y:665,size:10});
  sourcePage.drawText("Confidential payment declaration",{x:40,y:640,size:10});
- const rowY=[600,450,300];
+ const rowY=[600,480,360];
  signers.forEach((s,i)=>sourcePage.drawText(s.name+" | "+s.amount+" TZS | "+s.bank,{x:40,y:rowY[i],size:12}));
  const sourceBytes=Buffer.from(await sourceDocument.save({useObjectStreams:false}));
  const previewPdfs=new Map(),previewHashes=new Map();
@@ -249,9 +249,9 @@ test("D74 three-signer confidential payment slice produces isolated copies, sign
  await dragRegion("headings",.04,.155,.55,.035);
  await dragRegion("declaration",.04,.19,.55,.035);
  for(let i=0;i<signers.length;i++){
-  const y=[.20,.35,.50][i];
-  await dragRegion("row",.04,y,.58,.085,signers[i]);
-  await dragRegion("signature",.74,y,.18,.085,signers[i]);
+  const y=[.23,.38,.53][i],height=i===2?.12:.08;
+  await dragRegion("row",.04,y,.58,height,signers[i]);
+  await dragRegion("signature",.74,y,.18,height,signers[i]);
  }
  await expect(palette.locator('[data-testid="payment-sheet-missing-regions"]')).toHaveCount(0);
  const canvasFit=await canvas.boundingBox();
@@ -273,7 +273,7 @@ test("D74 three-signer confidential payment slice produces isolated copies, sign
    const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
    const context=canvas.getContext("2d",{willReadFrequently:true});context.drawImage(bitmap,0,0);
    const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
-   const boxes=[[.20,.29],[.35,.44],[.50,.59]];
+   const boxes=[[.23,.31],[.39,.47],[.58,.65]];
    const visible=boxes.map(([top,bottom])=>{let count=0;for(let y=Math.floor(top*canvas.height);y<Math.floor(bottom*canvas.height);y++)for(let x=Math.floor(.03*canvas.width);x<Math.floor(.65*canvas.width);x++){const n=(y*canvas.width+x)*4;if(pixels[n]>10||pixels[n+1]>10||pixels[n+2]>10)count++;}return count;});
    return {bytes:Array.from(bytes),visible,width:canvas.width,height:canvas.height};
   },alt);
