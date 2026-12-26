@@ -464,7 +464,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     const pdf=await PDFDocument.load(original,{updateMetadata:false});
     const selected=signerIds?new Set(signerIds.map(String)):null;
     for(const row of record.signers||[]){
-      if(!row.status==="SIGNED"||!row.signatureStorageId||(selected&&!selected.has(String(row.signerId))))continue;
+      if(row.status!=="SIGNED"||!row.signatureStorageId||(selected&&!selected.has(String(row.signerId))))continue;
       const payloadBytes=await privateGet(row.signatureStorageId);
       let payload;
       try{payload=JSON.parse(new TextDecoder().decode(payloadBytes));}catch{throw fail("A stored signer signature could not be read for requester compilation.",409,"PAYMENT_COMPILED_SIGNATURE_INVALID");}
