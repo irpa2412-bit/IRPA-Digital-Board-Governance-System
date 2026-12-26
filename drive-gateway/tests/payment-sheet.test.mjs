@@ -390,7 +390,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const financePdf=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"finance-uid"});assert.equal(financePdf.status,200);assert.equal(financePdf.headers.get("content-type"),"application/pdf");
  const financePdfDoc=await PDFDocument.load(new Uint8Array(await financePdf.arrayBuffer()),{updateMetadata:false});
  assert.equal(financePdfDoc.getTitle()||"","");assert.equal(financePdfDoc.getAuthor()||"","");assert.equal(financePdfDoc.getSubject()||"","");assert.equal(financePdfDoc.getCreator()||"","");assert.equal(financePdfDoc.getProducer()||"","");assert.deepEqual(financePdfDoc.getKeywords()||[],[]);
- assert.equal(financePdfDoc.catalog.get(PDFName.of("Names")),undefined);assert.equal(financePdfDoc.catalog.get(PDFName.of("Metadata")),undefined);assert.equal(financePdfDoc.catalog.get(PDFName.of("AcroForm")),undefined);assert.equal(financePdfDoc.catalog.get(PDFName.of("OCProperties")),undefined);// The serializer may retain an empty Info trailer reference; metadata values above are asserted empty.
+ assert.equal(financePdfDoc.catalog.get(PDFName.of("Names")),undefined);assert.equal(financePdfDoc.catalog.get(PDFName.of("Metadata")),undefined);assert.equal(financePdfDoc.catalog.get(PDFName.of("AcroForm")),undefined);assert.equal(financePdfDoc.catalog.get(PDFName.of("OCProperties")),undefined);// A missing Info dictionary is the required metadata-free result.
  const paid=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1"}});assert.equal(paid.status,200);assert.equal((await paid.json()).status,"PAID");
  const paidReplay=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1"}});assert.equal(paidReplay.status,200);assert.equal((await paidReplay.json()).idempotent,true);
  const paidConflict=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1-retry"}});assert.equal(paidConflict.status,409);
@@ -402,7 +402,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const record=await meta.get("paymentSheets",id);
  for(const signer of record.signers){
   const signedPdf=await PDFDocument.load(await storage.get(signer.signedStorageId));
-  assert.equal(signedPdf.getTitle(),"");assert.equal(signedPdf.getAuthor(),"");assert.equal(signedPdf.getSubject(),"");assert.equal(signedPdf.getCreator(),"");assert.equal(signedPdf.getProducer(),"");assert.deepEqual(signedPdf.getKeywords()||[],[]);
+  assert.equal(signedPdf.getTitle()||"","");assert.equal(signedPdf.getAuthor()||"","");assert.equal(signedPdf.getSubject()||"","");assert.equal(signedPdf.getCreator()||"","");assert.equal(signedPdf.getProducer()||"","");assert.deepEqual(signedPdf.getKeywords()||[],[]);
  }
  const financeBytes=await createFinancePaymentPdf({record,rows:[]});
  const financePdfFinal=await PDFDocument.load(financeBytes);
