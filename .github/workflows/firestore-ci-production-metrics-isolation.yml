@@ -1,0 +1,21 @@
+name: Firestore CI Production-Metrics Isolation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/document-governance-stage2-ci.yml"
+      - "tests/firestore-ci-production-metrics-isolation.test.mjs"
+      - ".github/workflows/firestore-ci-production-metrics-isolation.yml"
+permissions:
+  contents: read
+jobs:
+  production-metrics-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Assert Stage 2 CI is independent of production Firestore metrics
+        run: node --test tests/firestore-ci-production-metrics-isolation.test.mjs
