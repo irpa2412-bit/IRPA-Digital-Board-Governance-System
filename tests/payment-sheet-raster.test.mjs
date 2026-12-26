@@ -15,6 +15,10 @@ test("payment masking requires all shared regions and each signer's own row and 
  assert.match(validatePaymentMaskPlan(fullPlan.filter(r=>!(r.signerUid==="b"&&r.category==="signature")),signers).errors.join(" "),/B's signature field/);
  const overbroad=[...fullPlan,{category:"too-wide",signerUid:null,page:1,x:0,y:0,width:1,height:.8}];
  assert.match(validatePaymentMaskPlan(overbroad,signers).errors.join(" "),/cover more than 70%/);
+ const sharedOverlap=[...fullPlan,{category:"extra-shared",signerUid:null,page:1,x:.15,y:.12,width:.1,height:.03}];
+ assert.match(validatePaymentMaskPlan(sharedOverlap,signers).errors.join(" "),/shared field overlaps a signer's private row/);
+ const crossSignerOverlap=fullPlan.map(region=>region.signerUid==="b"&&region.category==="row"?{...region,x:.2,width:.1}:region);
+ assert.match(validatePaymentMaskPlan(crossSignerOverlap,signers).errors.join(" "),/overlap between different signers/);
 });
 test("signer copy starts fully black and clips source pixels to only shared plus that signer's regions",()=>{
  const calls=[];
