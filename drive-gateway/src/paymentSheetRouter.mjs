@@ -3,6 +3,7 @@ import { createPaymentSheetService } from "./paymentSheet.mjs";
 const MAX_UPLOAD_BYTES=30*1024*1024;
 const MAX_SOURCE_BYTES=10*1024*1024;
 const MAX_PNG_TOTAL_BYTES=20*1024*1024;
+const MAX_PAYMENT_PROOF_BYTES=10*1024*1024;
 const fail=(message,status=400,code="PAYMENT_SHEET_REQUEST_INVALID")=>Object.assign(new Error(message),{status,code});
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers});
 async function requireFreshUser(ctx,request){const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");if(typeof ctx.verifyFreshEmail!=="function")throw fail("Fresh Firebase email verification is unavailable.",503,"PAYMENT_SHEET_EMAIL_VERIFICATION_UNAVAILABLE");return ctx.verifyFreshEmail(user);}
@@ -56,6 +57,8 @@ export async function handlePaymentSheetRoute(request,ctx){
  const particularsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/particulars$/);
  const mobileMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/mobile-verification$/);
  const paidMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/paid$/);
+ const proofMatch=path.match(/^\\/api\\/payment-sheets\\/([A-Za-z0-9_-]{8,80})\\/signers\\/([A-Za-z0-9_-]{1,100})\\/proof$/);
+ const financeOverviewMatch=path.match(/^\\/api\\/payment-sheets\\/([A-Za-z0-9_-]{8,80})\\/finance$/);
  const requesterSignedMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-signed\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const requesterPaymentDetailsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-payment-details\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const financeMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance\.pdf$/);
@@ -152,6 +155,24 @@ export async function handlePaymentSheetRoute(request,ctx){
    const result=await withPaymentSheetLock(ctx,mobileMatch[1],()=>service.verifyMobile({id:mobileMatch[1],signerId:mobileMatch[2],actor:user,numberMatched:body.numberMatched===true,registeredNameMatched:body.registeredNameMatched===true}));
    return json(result,200,{"cache-control":"no-store",...headers});
   }
+  if(method==="POST"&&proofMatch){
+   const user=await requireFreshUser(ctx,request);
+   let form;try{form=await request.formData();}catch{throw fail("Payment proof must be uploaded as a multipart attachment.",422,"PAYMENT_PROOF_FORMAT_INVALID");}
+   const file=form.get("proof");
+   if(!isFile(file))throw fail("Select a separate payment-proof file for this signed person.",422,"PAYMENT_PROOF_REQUIRED");
+   const contentType=String(file.type||"").toLowerCase();
+   if(!["application/pdf","image/png","image/jpeg"].includes(contentType))throw fail("Payment proof must be a PDF, PNG or JPEG file.",422,"PAYMENT_PROOF_FORMAT_INVALID");
+   const bytes=new Uint8Array(await file.arrayBuffer());
+   if(!bytes.length||bytes.length>MAX_PAYMENT_PROOF_BYTES)throw fail("Payment proof must be no larger than 10 MB.",413,"PAYMENT_PROOF_INVALID_SIZE");
+   const result=await withPaymentSheetLock(ctx,proofMatch[1],()=>service.attachPaymentProof({id:proofMatch[1],signerId:proofMatch[2],actor:user,bytes,fileName:file.name,contentType}));
+   return json(result,201,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+  }
+  if(method==="GET"&&proofMatch){
+   const user=await requireFreshUser(ctx,request);
+   const result=await service.getPaymentProof({id:proofMatch[1],signerId:proofMatch[2],actor:user});
+   const safeName=String(result.fileName||"payment-proof").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,120);
+   return new Response(result.bytes,{status:200,headers:{"content-type":result.contentType,"content-disposition":'attachment; filename="'+safeName+'"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers}});
+  }
   if(method==="POST"&&paidMatch){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{body={};}
    const result=await withPaymentSheetLock(ctx,paidMatch[1],()=>service.markPaid({id:paidMatch[1],signerId:paidMatch[2],actor:user,idempotencyKey:String(request.headers.get("Idempotency-Key")||body.idempotencyKey||"")}));
@@ -166,6 +187,11 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);
    const result=await service.requesterPaymentDetailsDocument({id:requesterPaymentDetailsMatch[1],signerId:requesterPaymentDetailsMatch[2],actor:user});
    return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-payment-particulars.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers}});
+  }
+  if(method==="GET"&&financeOverviewMatch){
+   const user=await requireFreshUser(ctx,request);
+   const result=await service.financeOverview({id:financeOverviewMatch[1],actor:user});
+   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="GET"&&financeMatch){
    const user=await requireFreshUser(ctx,request);
