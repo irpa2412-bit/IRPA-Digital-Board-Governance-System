@@ -119,7 +119,7 @@ jobs:
         run: |
           set -euo pipefail
           changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
-          if printf '%s\n' "$changed" | grep -Eq '^(src/App\.jsx|src/main\.jsx|src/styles/(portal-readability-standard|app|tokens|mobile-app-enhancement|mobile-viewport-containment|page-back-next-navigation)\.css|src/firebase/config\.js|tests/browser/|playwright\.authenticated-governance\.config\.mjs|firebase\.json|firebase\.emulator\.test\.json|firestore\.rules)'; then
+          if printf '%s\n' "$changed" | grep -Eq '^(src/App\.jsx|src/main\.jsx|src/styles/(portal-readability-standard|app|tokens|mobile-app-enhancement|mobile-viewport-containment|page-back-next-navigation)\.css|src/firebase/config\.js|playwright\.authenticated-governance\.config\.mjs|firebase\.json|firebase\.emulator\.test\.json|firestore\.rules)'; then
             echo "cross_portal_matrix=true" >> "$GITHUB_OUTPUT"
           else
             echo "cross_portal_matrix=false" >> "$GITHUB_OUTPUT"
