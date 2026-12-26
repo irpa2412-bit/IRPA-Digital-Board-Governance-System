@@ -511,14 +511,14 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const memberManage=await call("/api/payment-sheets/"+id+"/manage",{user:"member-uid"});assert.equal(memberManage.status,403);
  const mobile=await call("/api/payment-sheets/"+id+"/signers/preview-one/mobile-verification",{method:"POST",user:"finance-uid",body:{numberMatched:true,registeredNameMatched:true}});assert.equal(mobile.status,200);
  const mobileTwo=await call("/api/payment-sheets/"+id+"/signers/preview-two/mobile-verification",{method:"POST",user:"finance-uid",body:{numberMatched:true,registeredNameMatched:true}});assert.equal(mobileTwo.status,200);
- const changedParticulars=await call("/api/payment-sheets/"+id+"/signers/preview-one/particulars",{method:"POST",user:"one-uid",body:{particulars:{provider:"Synthetic Mobile",mobileNumber:"+255700000099",registeredName:"Synthetic Signer One Updated"}}});
+ const changedParticulars=await call("/api/payment-sheets/"+id+"/signers/preview-one/particulars",{method:"POST",user:"owner-as-signer",body:{particulars:{provider:"Synthetic Mobile",mobileNumber:"+255700000099",registeredName:"Synthetic Signer One Updated"}}});
  assert.equal(changedParticulars.status,200);const changedData=await changedParticulars.json();assert.equal(changedData.requiresResigning,true);assert.equal(changedData.status,"RESIGN_REQUIRED");assert.equal(changedData.notificationStatus,"SENT");
  const afterChange=await call("/api/payment-sheets/"+id+"/manage",{user:"owner-1"});const afterChangeData=await afterChange.json();assert.equal(afterChangeData.rows[0].mobileNumberVerified,false,"changing particulars invalidates prior mobile verification");
  const reissue=mail.filter(message=>message.kind==="signer"&&message.email==="one@example.org").at(-1);assert.ok(reissue,"changed signed particulars trigger a fresh signer invitation");
  const reissueToken=new URL(reissue.link).searchParams.get("paymentSignerToken");
- const reopen=await call("/api/payment-sheets/"+id+"/signers/preview-one/open",{method:"POST",user:"one-uid",body:{token:reissueToken}});
+ const reopen=await call("/api/payment-sheets/"+id+"/signers/preview-one/open",{method:"POST",user:"owner-as-signer",body:{token:reissueToken}});
  assert.equal(reopen.status,200);const reopenData=await reopen.json();assert.equal(reopenData.signer.status,"RESIGN_REQUIRED");
- const resigned=await call("/api/payment-sheets/"+id+"/signers/preview-one/sign",{method:"POST",user:"one-uid",body:{sessionToken:reopenData.signer.sessionToken,signature:{type:"typed",value:"Synthetic Signer One Re-signed"},consent:true,confirmParticulars:true,particularsVersion:reopenData.signer.particularsVersion}});
+ const resigned=await call("/api/payment-sheets/"+id+"/signers/preview-one/sign",{method:"POST",user:"owner-as-signer",body:{sessionToken:reopenData.signer.sessionToken,signature:{type:"typed",value:"Synthetic Signer One Re-signed"},consent:true,confirmParticulars:true,particularsVersion:reopenData.signer.particularsVersion}});
  assert.equal(resigned.status,200);assert.equal((await resigned.json()).status,"SIGNED");
  const mobileAfterResign=await call("/api/payment-sheets/"+id+"/signers/preview-one/mobile-verification",{method:"POST",user:"finance-uid",body:{numberMatched:true,registeredNameMatched:true}});assert.equal(mobileAfterResign.status,200);
  const compiledAfterResign=await call("/api/payment-sheets/"+id+"/compiled.pdf",{user:"owner-1"});assert.equal(compiledAfterResign.status,200);assert.ok(compiledAfterResign.headers.get("x-document-sha256"));
@@ -530,7 +530,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const proofForm=new FormData();proofForm.append("proof",new Blob([proofBytes],{type:"application/pdf"}),"receipt-one.pdf");
  const proofUpload=await call("/api/payment-sheets/"+id+"/signers/preview-one/proof",{method:"POST",user:"finance-uid",formData:proofForm});
  assert.equal(proofUpload.status,201);assert.equal((await proofUpload.json()).proofAttached,true);
- const signerProof=await call("/api/payment-sheets/"+id+"/signers/preview-one/proof",{user:"one-uid"});
+ const signerProof=await call("/api/payment-sheets/"+id+"/signers/preview-one/proof",{user:"owner-as-signer"});
  assert.equal(signerProof.status,403,"proof attachments are hidden from every signer");
  const senderProof=await call("/api/payment-sheets/"+id+"/signers/preview-one/proof",{user:"owner-1"});
  assert.equal(senderProof.status,403,"payment proof is Finance-only, not a requester document");
