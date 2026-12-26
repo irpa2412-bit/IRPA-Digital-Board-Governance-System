@@ -326,6 +326,7 @@ export function createFinancePaymentPdf({record,rows}) {
       line("Status: "+(row.status==="PAID"?"PAID":"READY FOR PAYMENT"));
       y-=6;
     }
+    stripPaymentPdfMetadata(pdf);
     return pdf.save({updateMetadata:false});
   })();
 }
