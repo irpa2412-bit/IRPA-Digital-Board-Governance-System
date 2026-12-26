@@ -265,7 +265,7 @@ export class PaymentSheetProcessingDurableObject {
         page.drawImage(image, { x: 0, y: 0, width: size.pageWidth, height: size.pageHeight });
       }
       pdf.context.trailerInfo.Info = undefined;
-      const copyBytes = new Uint8Array(await pdf.save({ useObjectStreams: false, addDefaultPage: false }));
+      const copyBytes = new Uint8Array(await pdf.save({ useObjectStreams: false, addDefaultPage: false, updateMetadata: false }));
       if (copyBytes.byteLength > MAX_COPY_BYTES) throw failure("Gateway-generated signer PDF exceeds the 15 MB limit.", 413, "PAYMENT_SHEET_COPY_TOO_LARGE");
       const copyHash = await sha256Hex(copyBytes);
       if (copyHash === originalHash) throw failure("Signer copy is identical to the original source.", 422, "PAYMENT_SHEET_COPY_EQUALS_ORIGINAL");
