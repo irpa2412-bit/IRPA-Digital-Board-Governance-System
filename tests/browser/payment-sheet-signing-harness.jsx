@@ -71,7 +71,7 @@ window.__paymentSheetInspectPdf=async base64=>{
  const context=canvas.getContext("2d",{willReadFrequently:true});context.fillStyle="#fff";context.fillRect(0,0,canvas.width,canvas.height);
  await page.render({canvasContext:context,viewport}).promise;
  const text=(await page.getTextContent()).items.map(item=>item.str).join(" ");
- const rows=[{x:30,y:150,width:520,height:55},{x:30,y:250,width:520,height:55},{x:30,y:350,width:520,height:55}];
+ const rows=[{x:30,y:570,width:520,height:60},{x:30,y:420,width:520,height:60},{x:30,y:270,width:520,height:60}];
  const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
  const inkCounts=rows.map(row=>{let count=0;const top=canvas.height-row.y-row.height;for(let y=Math.max(0,top);y<Math.min(canvas.height,top+row.height);y++)for(let x=row.x;x<Math.min(canvas.width,row.x+row.width);x++){const i=(y*canvas.width+x)*4;if(pixels[i]<245||pixels[i+1]<245||pixels[i+2]<245)count++;}return count;});
  await task.destroy();return {text,width:canvas.width,height:canvas.height,inkCounts};
