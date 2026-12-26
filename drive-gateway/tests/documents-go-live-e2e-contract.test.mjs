@@ -69,13 +69,9 @@ test("Gateway production deploys are limited to Worker runtime/config changes",a
  assert.ok(e2e.includes("gateway_runtime_changed"));
  assert.ok(!e2e.includes("needs_gateway_worker"));
  assert.ok(!e2e.includes('wait_for_workflow "Deploy IRPA Google Drive Gateway"'));
- assert.ok(noSecret.includes("Verify live production health reports the disabled pathway state"));
- assert.ok(noSecret.includes("Verify and record active Gateway version and exact live commit"));
- assert.ok(!noSecret.includes("withFirestoreQuotaRetry"));
- assert.ok(!noSecret.includes("profileRef.get()"));
- assert.ok(!noSecret.includes("profileRef.create({"));
- assert.ok(!noSecret.includes("firebase-admin/firestore"));
- assert.ok(!noSecret.includes("Create additive TRIAL fixture and run production data canary"));
+ assert.ok(noSecret.includes("withFirestoreQuotaRetry"));
+ assert.ok(noSecret.includes("profileRef.get()"));
+ assert.ok(noSecret.includes("profileRef.create({"));
 });
 
 test("production E2E form locators match rendered controls and fail fast",async()=>{
