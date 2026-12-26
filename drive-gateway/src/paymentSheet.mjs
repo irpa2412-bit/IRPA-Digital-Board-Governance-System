@@ -382,7 +382,7 @@ function stripPaymentPdfMetadata(pdf) {
   return pdf;
 }
 
-export function createRequesterPaymentDetailsPdf({record,row,particulars:paymentParticulars}) {
+export function createRequesterPaymentDetailsPdf({record,row,particulars}) {
   if(!record||!row||!particulars||typeof particulars!=="object")throw fail("Confirmed signer payment particulars are required.",422,"PAYMENT_REQUESTER_PAYMENT_DETAILS_UNAVAILABLE");
   const method=String(row.paymentMethod||"");
   if(!METHODS.has(method))throw fail("Requester-declared payment method is invalid.",422,"PAYMENT_METHOD_INVALID");
@@ -630,7 +630,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       try{
         signedStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/signed.pdf",signedBytes);
         const paymentParticulars=await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId});
-        const requesterPaymentDetailsBytes=await createRequesterPaymentDetailsPdf({record,row,particulars});
+        const requesterPaymentDetailsBytes=await createRequesterPaymentDetailsPdf({record,row,particulars:paymentParticulars});
         requesterPaymentDetailsStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/requester-payment-details.pdf",requesterPaymentDetailsBytes);
         requesterPaymentDetailsHash=await sha256Hex(requesterPaymentDetailsBytes);
         signatureStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/signature.json",signaturePayload,"application/json");
