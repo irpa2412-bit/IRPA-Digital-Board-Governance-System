@@ -18,6 +18,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: false # retired: canonical Gateway workflow owns production deployment
     environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 35

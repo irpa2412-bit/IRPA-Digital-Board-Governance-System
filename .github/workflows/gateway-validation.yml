@@ -1,0 +1,42 @@
+name: Gateway Validation (Non-Deploy)
+
+on:
+  pull_request:
+    paths:
+      - "drive-gateway/**"
+      - ".github/workflows/cloudflare-production-gateway*.yml"
+      - ".github/workflows/cloudflare-gateway-deploy.yml"
+      - ".github/workflows/narrow-gateway-authority-cors-deploy.yml"
+      - ".github/workflows/cloudflare-document-pathway-canary.yml"
+      - ".github/workflows/authorized-gateway-stamp-rollback.yml"
+      - ".github/workflows/document-issuance-production-deploy.yml"
+      - ".github/workflows/cloudflare-pages-deploy.yml"
+      - ".github/workflows/gateway-validation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gateway-validation-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Complete Gateway tests and deployment-policy contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout pull request revision
+        uses: actions/checkout@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: drive-gateway/package-lock.json
+      - name: Install locked Gateway dependencies
+        working-directory: drive-gateway
+        run: npm ci
+      - name: Run complete Gateway test suite
+        working-directory: drive-gateway
+        run: npm test

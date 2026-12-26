@@ -59,9 +59,11 @@ test("all three production workflows consume and validate the single disabled re
   assert.match(gateway, /Rollback Gateway and frontend V2 if any production gate fails/);
   assert.match(gateway, /VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS=false/);
   assert.match(frontend, /Wait for Gateway disabled-pathway health before frontend release/);
-  assert.match(frontend, /Disable Gateway V2 if any frontend release gate fails/);
+  assert.doesNotMatch(frontend, /Disable Gateway V2 if any frontend release gate fails/);
+  assert.doesNotMatch(frontend, /wrangler deploy --keep-vars --config wrangler\\.toml --name irpa-google-drive-gateway/);
+  assert.doesNotMatch(frontend, /cloudflare-pages-deploy\\.yml/);
   assert.match(frontend, /PREVIOUS_FRONTEND_BUILD_COMMIT/);
-  assert.match(frontend, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false/);
+  assert.doesNotMatch(frontend, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false/);
   assert.match(noSecretSync, /document_pathway_v2_mode/);
   assert.match(noSecretSync, /disabled/);
   assert.match(noSecretSync, /canary_count.*0|canaryCount.*0/);

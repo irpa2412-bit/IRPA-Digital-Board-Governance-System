@@ -1,10 +1,6 @@
 name: Authorized Gateway-Only Rollback to 13:00 EAT
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/authorized-gateway-stamp-rollback.yml"
   workflow_dispatch:
 
 permissions:

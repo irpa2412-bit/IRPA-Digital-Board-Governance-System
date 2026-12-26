@@ -23,6 +23,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: false # retired: canonical Gateway workflow owns production deployment
     runs-on: ubuntu-latest
     environment: production
     steps:
