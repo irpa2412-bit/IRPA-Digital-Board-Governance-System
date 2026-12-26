@@ -383,9 +383,13 @@ jobs:
         run: |
           set -euo pipefail
           cd drive-gateway
+ fix/cloudflare-document-pathway-production-preflight-sync
+          npm ci
+
           # The root npm ci does not install this isolated Worker package's dependencies.
           # Install from the committed lockfile before Wrangler bundles Gateway modules.
           npm ci --no-audit --no-fund
+ main
           npx --yes wrangler deploy --keep-vars --config wrangler.toml --name irpa-google-drive-gateway \
             --var "GIT_SHA:$GIT_SHA" --var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false" \
             --var "IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:false" --var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"
