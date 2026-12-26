@@ -6,11 +6,13 @@ on:
     paths:
       - ".github/workflows/ci-failure-highlighter.yml"
       - ".github/workflows/ci-failure-highlighter-validate.yml"
+      - ".github/workflows/authenticated-governance-browser-fixture.yml"
       - "scripts/ci-failure-highlighter.mjs"
   pull_request:
     paths:
       - ".github/workflows/ci-failure-highlighter.yml"
       - ".github/workflows/ci-failure-highlighter-validate.yml"
+      - ".github/workflows/authenticated-governance-browser-fixture.yml"
       - "scripts/ci-failure-highlighter.mjs"
 
 permissions:
@@ -21,10 +23,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate workflow YAML syntax
+        run: |
+          ruby -e 'require "yaml"; ARGV.each { |file| YAML.parse_file(file); puts "PASS: #{file}" }' \
+            .github/workflows/authenticated-governance-browser-fixture.yml \
+            .github/workflows/ci-failure-highlighter-validate.yml \
+            .github/workflows/ci-failure-highlighter.yml
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Validate highlighter JavaScript syntax
         run: node --check scripts/ci-failure-highlighter.mjs
-      - name: Require successful no-op for excluded or unhandled events
-        run: grep -Fq '!github.event.workflow_run' .github/workflows/ci-failure-highlighter.yml && grep -Fq 'if: ${{ github.event.workflow_run &&' .github/workflows/ci-failure-highlighter.yml
+      - name: Require successful no-op and recursion guard
+        run: |
+          grep -Fq "github.event_name == 'push'" .github/workflows/ci-failure-highlighter.yml
+          grep -Fq "github.event.workflow_run.name != 'CI Failure Highlighter'" .github/workflows/ci-failure-highlighter.yml
+          grep -Fq "github.event.workflow_run.name != 'Consolidated Test Failure Register'" .github/workflows/ci-failure-highlighter.yml

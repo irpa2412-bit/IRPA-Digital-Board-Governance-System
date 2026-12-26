@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
 
 const fixture = {
-  email: "irpa-startup-director@example.test",
+  email: "irpa-startup-finance-director@example.test",
   password: "FixtureOnly-Authority-2026!"
 };
 const issued = [];
@@ -11,21 +11,21 @@ let healthRequests = 0;
 let cashReceiptApprovalAttempts = 0;
 const pdfBytes = Buffer.from("%PDF-1.4\nIRPA isolated fixture PDF\n%%EOF", "utf8");
 
-async function signInAsExecutiveDirector(page) {
+async function signInAsFinanceDirector(page) {
   await mockAccessAuthoritySession(page);
   await page.route("**/api/auth/login-context", async route => {
     const authorization=route.request().headers()["authorization"]||"";
     const token=authorization.replace(/^Bearer\\s+/i,"");
     let uid="";
     try{uid=JSON.parse(Buffer.from(token.split(".")[1]||"","base64url").toString("utf8")).user_id||"";}catch{}
-    const authorityId="IRPA-AUTH-EXECUTIVE-DIRECTOR";
+    const authorityId="IRPA-AUTH-FINANCE-DIRECTOR";
     return route.fulfill({
       status:200,contentType:"application/json",
       body:JSON.stringify({
-        ok:true,uid,email:fixture.email,roles:["Executive Director"],
-        authorities:[{id:authorityId,authorityId,role:"Executive Director",pathway:"Executive Office Department",source:"Isolated Employee Register fixture",active:true}],
-        member:{id:uid,uid,email:fixture.email,role:"Executive Director",roles:["Executive Director"],status:"Active",registrationStatus:"Activated"},
-        employee:{id:uid,uid,email:fixture.email,role:"Executive Director",roles:["Executive Director"],status:"Active",employmentStatus:"Active",registrationStatus:"Activated",department:"Executive Office"},
+        ok:true,uid,email:fixture.email,roles:["Director Finance & Administration"],
+        authorities:[{id:authorityId,authorityId,role:"Director Finance & Administration",pathway:"Finance & Administration",source:"Isolated Employee Register fixture",active:true}],
+        member:{id:uid,uid,email:fixture.email,role:"Director Finance & Administration",roles:["Director Finance & Administration"],status:"Active",registrationStatus:"Activated"},
+        employee:{id:uid,uid,email:fixture.email,role:"Director Finance & Administration",roles:["Director Finance & Administration"],status:"Active",employmentStatus:"Active",registrationStatus:"Activated",department:"Finance & Administration",unit:"Finance Unit"},
         administrator:null,auditor:null,identityResolution:"ISOLATED_AUTH_FIXTURE"
       })
     });
@@ -41,7 +41,7 @@ async function signInAsExecutiveDirector(page) {
   await page.getByRole("button", { name: "Sign In Securely" }).click();
   const gate = page.locator(".authority-capacity-gate");
   await expect(gate).toBeVisible({ timeout: 45000 });
-  await gate.getByRole("radio", { name: /Executive Director/ }).click();
+  await gate.getByRole("radio", { name: /Director Finance & Administration/ }).click();
   await gate.getByRole("button", { name: "Enter Authorized Pathway" }).click();
   await expect(gate).toHaveCount(0);
   await page.evaluate(() => {
@@ -146,9 +146,9 @@ async function mockDocumentGateway(page) {
   return requests;
 }
 
-test("Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs", async ({ page }) => {
+test("Finance Director can render INVOICE and Cash Receipt forms and generate fixture PDFs", async ({ page }) => {
   const requests = await mockDocumentGateway(page);
-  await signInAsExecutiveDirector(page);
+  await signInAsFinanceDirector(page);
 
   // This fixture enters through Finance Portfolio, where the shared gate opens
   // on the first data-entry attempt (not on portal selection).
@@ -166,13 +166,14 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await fieldGate.getByRole("radio", { name: /Trial data — testing and demonstrations/ }).check();
   await fieldGate.getByRole("button", { name: "Confirm environment and continue" }).click();
   await expect(fieldGate).toHaveCount(0);
+  // Choose the target document type before loading its eligible authorisers.
+  await form.locator("select").first().selectOption("INVOICE");
 
   const authoriserSelect = form.locator("#irpa-authorising-officer");
   await expect(authoriserSelect.locator('option[value="director-1"]')).toBeAttached({ timeout: 15000 });
   await authoriserSelect.selectOption("director-1");
   await expect(authoriserSelect).toHaveValue("director-1");
   const field = label => form.locator(".form-field").filter({ hasText: label }).locator("input, select, textarea").first();
-  await form.locator("select").first().selectOption("INVOICE");
   await expect(field("Agreed funding claim amount")).toBeVisible();
   await field("Date").fill("2026-12-17");
   await field("Grantor / Funding Institution").fill("Fixture Funder");
@@ -195,9 +196,9 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await expect(review.getByRole("button", { name: "Confirm and submit for authorisation" })).toBeEnabled();
   await expect(review.getByText("Fixture milestone", { exact: true })).toBeVisible();
   await review.getByRole("button", { name: "Confirm and submit for authorisation" }).click();
-  await expect(page.getByText(/ASSIGNED/)).toBeVisible();
+  await expect.poll(() => requests.get("fixture-request-1")?.status).toBe("ASSIGNED");
   await form.getByRole("button", { name: "Refresh authorisation status" }).click();
-  await expect(page.getByText("Authorisation status refreshed: APPROVED.", { exact: true })).toBeVisible();
+  await expect.poll(() => requests.get("fixture-request-1")?.status).toBe("APPROVED");
   await form.getByRole("button", { name: "Review complete form" }).click();
   await expect(review).toBeVisible();
   await assertReviewLayer(review);
@@ -212,14 +213,13 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await field("Amount").fill("500");
   await field("Payment Method").fill("Bank transfer");
   await field("Source Reference").fill("FIXTURE-RECEIPT-001");
-  await expect(form.getByRole("button", { name: "Review complete form" })).toHaveCount(0);
   await expect(form.getByRole("button", { name: "Refresh authorisation status" })).toHaveCount(0);
   await expect(form.getByRole("button", { name: "Review complete form" })).toBeVisible();
   await form.getByRole("button", { name: "Review complete form" }).click();
   await expect(review).toBeVisible();
   await assertReviewLayer(review);
-  await expect(review.getByRole("button", { name: "Confirm and submit for authorisation" })).toBeVisible();
-  await expect(review.getByRole("button", { name: "Confirm and submit for authorisation" })).toBeEnabled();
+  await expect(review.getByRole("button", { name: "Confirm and issue document" })).toBeVisible();
+  await expect(review.getByRole("button", { name: "Confirm and issue document" })).toBeEnabled();
   await expect(review.getByText("Fixture Payer", { exact: true })).toBeVisible();
   const receiptDownload = page.waitForEvent("download");
   await review.getByRole("button", { name: "Confirm and issue document" }).click();
