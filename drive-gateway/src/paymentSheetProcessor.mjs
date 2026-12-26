@@ -10,8 +10,8 @@ const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
 const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
 const MAX_PNG_TOTAL_BYTES = 20 * 1024 * 1024;
 const MAX_PNG_BYTES = 8 * 1024 * 1024;
-const MAX_PIXELS_PER_PAGE = 2_000_000;
-const MAX_TOTAL_PIXELS = 12_000_000;
+const MAX_PIXELS_PER_PAGE = 2_100_000;
+const MAX_TOTAL_PIXELS = 12_500_000;
 const MAX_COPY_BYTES = 15 * 1024 * 1024;
 // Keep each SQLite BLOB below the conservative 2 MB value-size assumption.
 const SQLITE_CHUNK_BYTES = 1_500_000;
@@ -251,7 +251,7 @@ export class PaymentSheetProcessingDurableObject {
         const pngBytesForPage = this.readArtifact(uploadId, artifactKey, item.artifactInfo);
         const size = expectedPaymentPagePixels(sourcePages[pageNumber - 1]);
         const pagePixels = size.width * size.height;
-        if (pagePixels > MAX_PIXELS_PER_PAGE) throw failure("A signer page exceeds the 2M-pixel page limit.", 413, "PAYMENT_SHEET_PAGE_PIXELS_TOO_LARGE");
+        if (pagePixels > MAX_PIXELS_PER_PAGE) throw failure("A signer page exceeds the 2.1M-pixel page limit.", 413, "PAYMENT_SHEET_PAGE_PIXELS_TOO_LARGE");
         totalPixels += pagePixels;
         if (totalPixels > MAX_TOTAL_PIXELS) throw failure("All signer PNG pages exceed the aggregate decoded-pixel limit.", 413, "PAYMENT_SHEET_TOTAL_PIXELS_TOO_LARGE");
         const allowedRegions = [...config.sharedRegions, signer.rowRegion, signer.signatureField];
