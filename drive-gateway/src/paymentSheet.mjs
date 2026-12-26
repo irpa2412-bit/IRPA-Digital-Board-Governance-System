@@ -545,9 +545,6 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const record={
         id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({env,input,id}),confidentialityLevel:"L2",designatedFinanceOffice:String(clean(input.designatedFinanceOffice)||"Finance"),title:config.title,period:config.period,
         requesterUid:requester.uid,documentOwnerUid:String(documentOwnerUid),
-        executiveDirectorUid:String(input.executiveDirectorUid||""),
-        directorInternalOversightUid:String(input.directorInternalOversightUid||""),
-        authorisedFinanceUids:Array.isArray(input.authorisedFinanceUids)?input.authorisedFinanceUids.map(String):[],
         originalHash,originalStorageId,sharedRegions:config.sharedRegions,
         totalsRevealed:config.totalsRevealed,signingMode:"PARALLEL",
         status:"INVITATIONS_PENDING",createdAt:now().toISOString(),
