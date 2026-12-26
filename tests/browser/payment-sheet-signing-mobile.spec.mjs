@@ -31,7 +31,7 @@ test("actual PDF.js source rendering is raster-masked before Gateway PDF creatio
 });
 
 test("requester can upload a payment PDF, generate masked copies and send parallel requests",async({page})=>{
- await page.setViewportSize({width:1280,height:900});
+ await page.setViewportSize({width:1280,height:1800});
  const sourceDocument=await PDFDocument.create();
  const sourcePage=sourceDocument.addPage([612,792]);
  sourcePage.drawText("IRPA CONFIDENTIAL PAYMENT SOURCE",{x:40,y:740,size:16});
