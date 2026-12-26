@@ -14,6 +14,21 @@ test("payment signer raster reveals only shared fields and the assigned signer's
  expect(pixels.unmarkedField).toEqual([0,0,0,255]);
  expect(pixels.pageCorner).toEqual([0,0,0,255]);
 });
+
+test("actual PDF.js source rendering is raster-masked before Gateway PDF creation",async({page})=>{
+ await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=mask-probe");
+ await expect.poll(()=>page.evaluate(()=>typeof window.__paymentSheetRenderedPdfMaskProbe)).toBe("function");
+ const pixels=await page.evaluate(()=>window.__paymentSheetRenderedPdfMaskProbe());
+ expect(pixels.width).toBe(200);expect(pixels.height).toBe(200);
+ const near=(actual,expected,tolerance=8)=>actual.slice(0,3).every((value,index)=>Math.abs(value-expected[index])<=tolerance)&&actual[3]===255;
+ expect(near(pixels.shared,[0,204,51])).toBe(true);
+ expect(near(pixels.ownRow,[33,84,237])).toBe(true);
+ expect(near(pixels.ownSignature,[186,33,222])).toBe(true);
+ expect(pixels.otherSignerRow).toEqual([0,0,0,255]);
+ expect(pixels.unmarkedField).toEqual([0,0,0,255]);
+ expect(pixels.pageCorner).toEqual([0,0,0,255]);
+});
+
 test("owner collection page fits a phone viewport and keeps rows readable",async({page})=>{
  await page.setViewportSize({width:360,height:800});
  const ownerAssetSessionHeaders=[];
