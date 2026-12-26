@@ -428,10 +428,10 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   assert.equal(row.requesterPaymentDetailsAvailable,true,"requester overview advertises the Gateway payment-details document");
   const signedAsset=await call("/api/payment-sheets/"+id+"/requester-signed/"+row.signerId+".pdf",{user:"owner-1"});
   assert.equal(signedAsset.status,200,"requester can retrieve the signed document immediately");
-  assert.match(signedAsset.headers.get("content-type")||"",/application\\/pdf/);
+  assert.match(signedAsset.headers.get("content-type")||"",/application\/pdf/);
   const detailsAsset=await call("/api/payment-sheets/"+id+"/requester-payment-details/"+row.signerId+".pdf",{user:"owner-1"});
   assert.equal(detailsAsset.status,200,"requester can retrieve the separate Gateway payment-details PDF immediately");
-  assert.match(detailsAsset.headers.get("content-type")||"",/application\\/pdf/);
+  assert.match(detailsAsset.headers.get("content-type")||"",/application\/pdf/);
   const detailsBytes=Buffer.from(await detailsAsset.arrayBuffer());
   const detailsPdf=await PDFDocument.load(detailsBytes,{updateMetadata:false});
   assert.ok(detailsPdf.getPageCount()>0,"Gateway generated a separate payment particulars PDF");
