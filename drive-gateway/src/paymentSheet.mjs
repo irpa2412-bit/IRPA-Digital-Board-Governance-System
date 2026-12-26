@@ -520,15 +520,20 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(typeof sendLink!=="function")throw fail("Payment-sheet mail transport is unavailable.",503,"PAYMENT_SHEET_MAIL_UNAVAILABLE");
       record.ownerCollectionLinkId=id;
       record.ownerCollectionLinkIssuedAt=record.ownerCollectionLinkIssuedAt||now().toISOString();
-      const base=String(appUrl||"").replace(/\/$/,"");
-      if(!/^https:\/\//i.test(base))throw fail("A secure application URL is required for payment-sheet links.",503,"PAYMENT_SHEET_APP_URL_UNAVAILABLE");
+      record.signingMode="PARALLEL";
+      const base=String(appUrl||"").replace(/\\/$/,"");
+      if(!/^https:\\/\\//i.test(base))throw fail("A secure application URL is required for payment-sheet links.",503,"PAYMENT_SHEET_APP_URL_UNAVAILABLE");
       const ownerLink=base+"/?portal=Signature%20Platform&paymentOwnerSheet="+encodeURIComponent(id);
       record.status="DISPATCHING";
-      await appendAudit(record,{event:retrying?"PAYMENT_SHEET_DISPATCH_RETRY_STARTED":"PAYMENT_SHEET_DISPATCH_STARTED",actorUid:String(actor.uid),at:now().toISOString(),signerCount:record.signers.length});
+      await appendAudit(record,{event:retrying?"PAYMENT_SHEET_DISPATCH_RETRY_STARTED":"PAYMENT_SHEET_DISPATCH_STARTED",actorUid:String(actor.uid),at:now().toISOString(),signerCount:record.signers.length,signingMode:"PARALLEL"});
       await saveRecord(record);
-      const deliveries=[];
-      for(const row of record.signers){
-        if(row.invitationStatus==="SENT"){deliveries.push({signerId:row.signerId,status:"ALREADY_SENT"});continue;}
+      let saveQueue=Promise.resolve();
+      const persistDispatchProgress=()=>{
+        saveQueue=saveQueue.then(()=>saveRecord(record));
+        return saveQueue;
+      };
+      const signerTasks=record.signers.map(async row=>{
+        if(row.invitationStatus==="SENT")return {signerId:row.signerId,status:"ALREADY_SENT"};
         const previousTokenHash=String(row.tokenHash||"");
         const tokenSecret=randomHex(32);
         const issued=await issueEmailSigningLink({envelopeId:id,signerId:row.signerId,email:row.email,now:now(),secret:tokenSecret});
@@ -537,18 +542,34 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         row.emailLinkSessions=[];
         const token=id+"."+row.signerId+"."+issued.token;
         const link=base+"/?portal=Signature%20Platform&paymentSignerToken="+encodeURIComponent(token);
-        try{const sent=await sendLink({email:row.email,link,kind:"signer"});if(sent?.accepted!==true)throw new Error("Payment-sheet signer email was not accepted by SMTP.");row.invitationStatus="SENT";deliveries.push({signerId:row.signerId,status:"SENT"});}
-        catch(error){row.invitationStatus="FAILED";deliveries.push({signerId:row.signerId,status:"FAILED",code:String(error?.code||"MAIL_DELIVERY_FAILED")});}
-        await saveRecord(record);
-      }
-      if(record.ownerCollectionLinkStatus!=="SENT"){
-        try{const sent=await sendLink({email:record.ownerCollectionEmail,link:ownerLink,kind:"owner"});if(sent?.accepted!==true)throw new Error("Payment-sheet owner email was not accepted by SMTP.");record.ownerCollectionLinkSentAt=now().toISOString();record.ownerCollectionLinkStatus="SENT";}
-        catch(error){record.ownerCollectionLinkStatus="FAILED";await appendAudit(record,{event:"PAYMENT_OWNER_COLLECTION_LINK_FAILED",at:now().toISOString(),code:String(error?.code||"MAIL_DELIVERY_FAILED")});}
-      }
+        let delivery;
+        try{
+          const sent=await sendLink({email:row.email,link,kind:"signer"});
+          if(sent?.accepted!==true)throw new Error("Payment-sheet signer email was not accepted by SMTP.");
+          row.invitationStatus="SENT";delivery={signerId:row.signerId,status:"SENT"};
+        }catch(error){
+          row.invitationStatus="FAILED";delivery={signerId:row.signerId,status:"FAILED",code:String(error?.code||"MAIL_DELIVERY_FAILED")};
+        }
+        await persistDispatchProgress();
+        return delivery;
+      });
+      const ownerTask=(async()=>{
+        if(record.ownerCollectionLinkStatus==="SENT")return;
+        try{
+          const sent=await sendLink({email:record.ownerCollectionEmail,link:ownerLink,kind:"owner"});
+          if(sent?.accepted!==true)throw new Error("Payment-sheet owner email was not accepted by SMTP.");
+          record.ownerCollectionLinkSentAt=now().toISOString();record.ownerCollectionLinkStatus="SENT";
+        }catch(error){
+          record.ownerCollectionLinkStatus="FAILED";
+          await appendAudit(record,{event:"PAYMENT_OWNER_COLLECTION_LINK_FAILED",at:now().toISOString(),code:String(error?.code||"MAIL_DELIVERY_FAILED")});
+        }
+        await persistDispatchProgress();
+      })();
+      const [deliveries]=await Promise.all([Promise.all(signerTasks),ownerTask]);
       record.status=record.signers.every(row=>row.invitationStatus==="SENT")&&record.ownerCollectionLinkStatus==="SENT"?"INVITATIONS_SENT":"INVITATION_FAILURE";
-      await appendAudit(record,{event:"PAYMENT_SHEET_INVITATIONS_DISPATCHED",actorUid:String(actor.uid),at:now().toISOString(),deliveries:deliveries.map(({signerId,status})=>({signerId,status})),ownerLinkStatus:record.ownerCollectionLinkStatus||"NOT_SENT",retry:retrying});
+      await appendAudit(record,{event:"PAYMENT_SHEET_INVITATIONS_DISPATCHED",actorUid:String(actor.uid),at:now().toISOString(),deliveries:deliveries.map(({signerId,status})=>({signerId,status})),ownerLinkStatus:record.ownerCollectionLinkStatus||"NOT_SENT",retry:retrying,signingMode:"PARALLEL"});
       await saveRecord(record);
-      return {id,status:record.status,signers:deliveries,ownerCollectionLinkStatus:record.ownerCollectionLinkStatus};
+      return {id,status:record.status,signers:deliveries,ownerCollectionLinkStatus:record.ownerCollectionLinkStatus,signingMode:"PARALLEL"};
     },
     async openSigner({id,signerId,token,user}) {
       const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
