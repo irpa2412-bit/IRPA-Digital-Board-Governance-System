@@ -74,18 +74,23 @@ async function call(h,uid,path,method="GET",body){
  h.setActor(uid);const response=await h.route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-irpa-access-session":"test"},...(body?{body:JSON.stringify(body)}:{})}),env,path);
  return {response,data:await response.json()};
 }
-test("one authorizer cannot be assigned multiple document fields across stages",async()=>{
+test("staff may authorise multiple fields, but cannot authorise a document they initiated",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
- const result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{
   formType,
   stages:[
-   {stageName:"First field",assigneeUid:"director-senior",fieldNames:["amount"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]},
-   {stageName:"Second field",assigneeUid:"director-senior",fieldNames:["period"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}
+   {stageName:"Amount and period",assigneeUid:"director-senior",fieldNames:["amount","period"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]},
+   {stageName:"Recovery details",assigneeUid:"director-senior",fieldNames:["recoveryMonths","monthlyRecovery"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}
   ],
   financeAssigneeUid:"finance-1"
  });
- assert.equal(result.response.status,422);
- assert.equal(result.data.code,"OFFICER_FIELD_LIMIT_EXCEEDED");
+ assert.equal(result.response.status,200);
+ result=await call(h,"director-senior","/api/staff-form-workflow/requests","POST",{
+  formType,signatureDeclaration:{type:"Internal completion"},
+  payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"Test request",recoveryMonths:5,monthlyRecovery:20000}
+ });
+ assert.equal(result.response.status,403);
+ assert.equal(result.data.code,"SELF_APPROVAL_FORBIDDEN");
 });
 
 test("configured request moves through independent approval to Finance; requester cannot self-approve",async()=>{

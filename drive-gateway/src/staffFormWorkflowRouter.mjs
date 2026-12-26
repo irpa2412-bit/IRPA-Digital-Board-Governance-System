@@ -9,7 +9,6 @@ const ACTIVE=new Set(["active","activated","registered"]);
 const BOARD="boardsecretary";
 const FORM_TYPES=new Set(["SALARY_REQUEST","SALARY_ADVANCE_REQUEST","ALLOWANCE_REQUEST","PER_DIEM_REQUEST","REIMBURSEMENT_REQUEST","TRAVEL_EXPENSE_CLAIM","EMERGENCY_LOAN_REQUEST","SPECIAL_LOAN_REQUEST","OTHER_EMPLOYEE_PAYMENT","FUNDS_AVAILABILITY_CONFIRMATION","LEAVE_APPLICATION","LEAVE_EXTENSION_REQUEST","LEAVE_CANCELLATION_REQUEST","RETURN_FROM_LEAVE_NOTICE"]);
 const FINANCIAL_FORM_TYPES=new Set(["SALARY_REQUEST","SALARY_ADVANCE_REQUEST","ALLOWANCE_REQUEST","PER_DIEM_REQUEST","REIMBURSEMENT_REQUEST","TRAVEL_EXPENSE_CLAIM","EMERGENCY_LOAN_REQUEST","SPECIAL_LOAN_REQUEST","OTHER_EMPLOYEE_PAYMENT","FUNDS_AVAILABILITY_CONFIRMATION"]);
-const MAX_FIELDS_PER_OFFICER=1;
 const STAFF_FIELD_CATALOG=new Map(buildExecutableFormCatalog().filter(form=>form.group==="STAFF").map(form=>[form.workflowType,form.fields]));
 const fieldsForForm=formType=>STAFF_FIELD_CATALOG.get(formType)||[];
 const financeOwnedFields=formType=>fieldsForForm(formType).filter(field=>String(field.fieldOwner||"APPLICANT").toUpperCase()==="FINANCE");
@@ -130,14 +129,14 @@ export function createStaffFormWorkflowRouter(deps){
     if(!admin)fail(403,"ED_AUTHORITY_REQUIRED","Only the current Executive Director authority can configure these routes.");
     const formType=clean(body.formType).toUpperCase(),stages=body.stages;
     if(!FORM_TYPES.has(formType)||!Array.isArray(stages)||stages.length<1)fail(422,"INVALID_ROUTE","A route must contain between 1 and 100 sequential approval stages.");
-    const people=await staff(env,who.token),fieldAssignments=new Map(),fieldOwners=new Map(),normalized=[];
+    const people=await staff(env,who.token),fieldOwners=new Map(),normalized=[];
     for(let i=0;i<stages.length;i++){
      const stage=stages[i]||{},uid=clean(stage.assigneeUid),person=people.find(p=>String(p.uid)===uid);
      if(!person||uid===who.uid)fail(422,"INVALID_STAGE_ASSIGNEE","Each stage requires an active eligible Employee Register profile; the configuring ED cannot assign themself.");
      const effectiveFrom=date(stage.effectiveFrom),effectiveTo=stage.effectiveTo?endDate(stage.effectiveTo):null;if(!effectiveFrom||(effectiveTo&&effectiveTo<effectiveFrom))fail(422,"INVALID_STAGE_DATES","Every stage requires a valid effective-from date and an optional end date not before it.");
      if(!Array.isArray(stage.formTypes)||!stage.formTypes.includes(formType))fail(422,"INVALID_STAGE_SCOPE","Every stage must explicitly include this staff form.");
      const fieldNames=[...new Set((Array.isArray(stage.fieldNames)?stage.fieldNames:[]).map(clean).filter(Boolean))];
-     for(const fieldName of fieldNames){const field=fieldsForForm(formType).find(item=>item.name===fieldName);if(!field)fail(422,"UNKNOWN_AUTHORISATION_FIELD","Unknown field "+fieldName+".");if(String(field.fieldOwner||"APPLICANT").toUpperCase()==="FINANCE")fail(422,"FINANCE_FIELD_STAGE_FORBIDDEN","Finance-owned fields remain in the separate Finance processing step.");if(fieldOwners.has(fieldName))fail(422,"DUPLICATE_FIELD_OWNER","Each authorisation field may be assigned to only one route stage.");fieldOwners.set(fieldName,uid);const total=(fieldAssignments.get(uid)||0)+1;if(total>MAX_FIELDS_PER_OFFICER)fail(422,"OFFICER_FIELD_LIMIT_EXCEEDED","Each authorizer may be assigned only one particular document field across all stages of the same document.");fieldAssignments.set(uid,total);}
+     for(const fieldName of fieldNames){const field=fieldsForForm(formType).find(item=>item.name===fieldName);if(!field)fail(422,"UNKNOWN_AUTHORISATION_FIELD","Unknown field "+fieldName+".");if(String(field.fieldOwner||"APPLICANT").toUpperCase()==="FINANCE")fail(422,"FINANCE_FIELD_STAGE_FORBIDDEN","Finance-owned fields remain in the separate Finance processing step.");if(fieldOwners.has(fieldName))fail(422,"DUPLICATE_FIELD_OWNER","Each authorisation field may be assigned to only one route stage.");fieldOwners.set(fieldName,uid);}
      normalized.push({sequence:i+1,stageName:clean(stage.stageName)||("Approval stage "+(i+1)),assigneeUid:uid,authorisingOfficerUid:uid,authorisingOffice:currentOffice(person),assigneeName:String(person.fullName||person.name||uid),appointmentTitle:currentTitle(person),decisionType:clean(stage.decisionType)||"AUTHORISE",mandatory:stage.mandatory!==false,fieldNames,effectiveFrom:clean(stage.effectiveFrom),effectiveTo:clean(stage.effectiveTo)||null,formTypes:[formType]});
     }
     if(!normalized.some(stage=>stage.mandatory))fail(422,"MANDATORY_STAGE_REQUIRED","At least one mandatory approval stage is required for each staff form.");
@@ -240,8 +239,6 @@ export function createStaffFormWorkflowRouter(deps){
       fail(403,"APPROVER_APPOINTMENT_CHANGED","The assigned approval appointment is no longer current.");
     const from=date(stage.effectiveFrom),to=stage.effectiveTo?endDate(stage.effectiveTo):null,nowDate=new Date();
     if(!from||from>nowDate||(to&&to<nowDate))fail(403,"APPROVAL_STAGE_OUTSIDE_EFFECTIVE_DATES","This approval stage is outside its configured effective period.");
-    const assignedCount=(record.routeSnapshot?.stages||[]).filter(item=>String(item.assigneeUid)===who.uid).reduce((sum,item)=>sum+(Array.isArray(item.fieldNames)?item.fieldNames.length:0),0);
-    if(assignedCount>MAX_FIELDS_PER_OFFICER)fail(409,"OFFICER_FIELD_LIMIT_EXCEEDED","This route exceeds the three-field limit for the assigned individual.");
     const allowed=new Set(Array.isArray(stage.fieldNames)?stage.fieldNames:[]);
     if(!allowed.size)fail(409,"NO_STAGE_FIELDS_ASSIGNED","No fields are assigned to this approval stage.");
     const supplied=body.fields&&typeof body.fields==="object"&&!Array.isArray(body.fields)?body.fields:{};
@@ -299,8 +296,6 @@ export function createStaffFormWorkflowRouter(deps){
      if(record.requesterUid===who.uid)fail(403,"SELF_APPROVAL_FORBIDDEN","A requester cannot approve or review their own request.");
      const stage=record.routeSnapshot?.stages?.[Number(record.currentStage)-1];
      if(!stage||stage.assigneeUid!==who.uid||String(stage.authorisingOfficerUid||stage.assigneeUid)!==who.uid)fail(409,"STAGE_MISMATCH","The request is not assigned to this approval office and officer.");
-      const assignedFields=(record.routeSnapshot?.stages||[]).filter(item=>String(item.assigneeUid)===who.uid).reduce((sum,item)=>sum+(Array.isArray(item.fieldNames)?item.fieldNames.length:0),0);
-      if(assignedFields>MAX_FIELDS_PER_OFFICER)fail(409,"OFFICER_FIELD_LIMIT_EXCEEDED","This route exceeds the three-field limit for the assigned individual.");
      if(norm(stage.appointmentTitle)!==norm(currentTitle(who.profile))||norm(currentTitle(who.profile))===BOARD)fail(403,"APPROVER_APPOINTMENT_CHANGED","The assigned approval appointment is no longer current; the route must be reassigned by an authorised administrator.");
      const from=date(stage.effectiveFrom),to=stage.effectiveTo?endDate(stage.effectiveTo):null,nowDate=new Date();if(!from||from>nowDate||(to&&to<nowDate))fail(403,"APPROVAL_STAGE_OUTSIDE_EFFECTIVE_DATES","This approval stage is outside its configured effective period.");
      const decision=clean(body.decision).toUpperCase(),reason=clean(body.reason);

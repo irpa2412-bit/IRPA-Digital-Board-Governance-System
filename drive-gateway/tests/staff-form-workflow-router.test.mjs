@@ -37,8 +37,9 @@ test("staff-form implementation keeps self-approval, profile, stage and finance 
  assert.match(source,/nextRequiredStage/);
  assert.match(source,/EMERGENCY_LOAN_TERMS_REQUIRED/);
  assert.match(source,/FINANCE_FIELDS_APPLICANT_FORBIDDEN/);
-  assert.match(source,/MAX_FIELDS_PER_OFFICER=1/);
- assert.match(source,/Each authorizer may be assigned only one particular document field across all stages of the same document/);
+  assert.doesNotMatch(source,/MAX_FIELDS_PER_OFFICER|OFFICER_FIELD_LIMIT_EXCEEDED/);
+ assert.match(source,/routeStages\.some\(s=>String\(s\.assigneeUid\)===who\.uid\)/);
+ assert.match(source,/SELF_APPROVAL_FORBIDDEN/);
  assert.match(source,/STAGE_FIELD_SCOPE_FORBIDDEN/);
  assert.match(source,/STAGE_FIELDS_UPDATED/);
  assert.match(source,/STAGE_FIELDS_REQUIRED/);
@@ -62,9 +63,8 @@ test("ED profile exposes the staff-form route editor while Employee Payments rem
  assert.doesNotMatch(profile,/{isExecutive&&stampSessionVerified&&approverAuthorisationVerified&&<StaffFormWorkflowSettings\/>}/);
  assert.match(editor,/Save authorisation route/);
  assert.match(editor,/Add approval stage/);
- assert.match(editor,/Particular document field \(one field per authorizer per document\)/);
- assert.doesNotMatch(editor,/<select multiple/);
- assert.match(editor,/stage\.fieldNames\|\|\[\]\)\[0\]/);
+ assert.match(editor,/multiple fields and stages may be assigned to the same staff member/);
+ assert.match(editor,/<select multiple/);
  assert.match(payments,/Review complete form/);
  assert.doesNotMatch(payments,/VITE_STAFF_FORM_SIGNATURE_DECLARATION_ENABLED/);
  assert.match(payments,/Prerequisite declaration/);
