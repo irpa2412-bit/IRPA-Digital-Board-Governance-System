@@ -299,7 +299,7 @@ test("legacy unbound payment signer-copy URLs are denied after invitation-sessio
 });
 test("real Gateway routes complete payment-only send, enforce L2 and TRIAL provenance, and isolate signer rows",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(1),firestoreCollections=[],storagePaths=[],auditEvents=[];
- input.signers.push({signerId:"preview-three",signerName:"Synthetic Three",email:"three@example.org",rowRegion:region("row",50,30,1),signatureField:region("signature",50,45,1),amount:64000,currency:"TZS",paymentMethod:"mobile_money",signerFillsOwnParticulars:true});
+ input.signers.push({signerId:"preview-three",signerName:"Synthetic Three",email:"three@example.org",rowRegion:region("row",80,30,1),signatureField:region("signature",80,45,1),amount:64000,currency:"TZS",paymentMethod:"mobile_money",signerFillsOwnParticulars:true});
  const pages=preparedPngPages(input,1),form=appendPngUploads(new FormData(),input,pages,source),mail=[];
  const identities={
   "owner-1":{uid:"owner-1",email:"owner@example.org",emailVerified:true},
