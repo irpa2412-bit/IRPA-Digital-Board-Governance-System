@@ -40,7 +40,7 @@ window.__paymentSheetRenderedPdfMaskProbe=async()=>{
  sourcePage.drawRectangle({x:60,y:50,width:30,height:20,color:rgb(0.93,0.87,0)});
  sourcePage.drawRectangle({x:40,y:20,width:20,height:20,color:rgb(0.9,0.1,0.1)});
  const sourceBytes=await sourcePdf.save();
- const loadingTask=pdfjsLib.getDocument({data:sourceBytes});
+ const loadingTask=pdfjsLib.getDocument({data:sourceBytes,disableWorker:true});
  const loaded=await loadingTask.promise;
  const page=await loaded.getPage(1),viewport=page.getViewport({scale:2});
  const source=document.createElement("canvas");source.width=Math.ceil(viewport.width);source.height=Math.ceil(viewport.height);
