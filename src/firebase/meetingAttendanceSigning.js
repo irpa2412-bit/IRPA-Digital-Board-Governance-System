@@ -93,9 +93,8 @@ export async function resumeDailyAttendanceSigning({meeting,date,dispatch}={}){
  return {envelopeId:dispatch.envelopeId,documentId:dispatch.documentId,signerCount:(dispatch.gatewaySignerMap||[]).length,status:started.gatewayInvitationStatus||"Sent"};
 }
 
-export async function dispatchDailyAttendanceSigning({meeting,date,records,confidentialDocument=false,confidentialityAcknowledged=false}={}){
+export async function dispatchDailyAttendanceSigning({meeting,date,records}={}){
  const owner=auth.currentUser;
- if(confidentialDocument===true&&!confidentialityAcknowledged)throw new Error("Acknowledge the confidentiality declaration before dispatching this confidential attendance document.");
  if(!owner?.uid||!owner?.email)throw new Error("The meeting host must be signed in with an authenticated email account.");
  const meetingHostUid=clean(meeting?.meetingHostUid||meeting?.hostUid||meeting?.organizerUid||meeting?.organiserUid||meeting?.initiatorUid||meeting?.createdByUid||meeting?.ownerUid||meeting?.chairpersonUid);
  if(!meetingHostUid)throw new Error("This meeting has no recorded host identity. Assign the meeting host before preparing an attendance signing document.");
@@ -115,14 +114,14 @@ export async function dispatchDailyAttendanceSigning({meeting,date,records,confi
  const file=new File([bytes],reference+".pdf",{type:"application/pdf"});
  const uploaded=await uploadControlledDocumentRouted({
   documentId,title,reference,documentType:"Governance Document",archiveCategory:"Governance Documents",
-  classification:confidentialDocument===true?"Confidential":String(meeting.meetingCategory||meeting.category||"").toUpperCase().includes("BOARD")?"Restricted":"Internal",
+  classification:String(meeting.meetingCategory||meeting.category||"").toUpperCase().includes("BOARD")?"Restricted":"Internal",
   uploadedAt:new Date().toISOString(),file,contentType:"application/pdf"
  });
  const archive=uploaded.categoryArchive;
  if(!archive?.file?.fileId)throw new Error("The controlled attendance PDF upload did not return a primary archive file ID.");
  const documentPayload={
   title,reference,documentReference:reference,documentType:"Governance Document",documentTypeSelectedAt:new Date().toISOString(),
-  documentUid:documentId,archiveCategory:"Governance Documents",classification:confidentialDocument===true?"Confidential":String(meeting.meetingCategory||meeting.category||"").toUpperCase().includes("BOARD")?"Restricted":"Internal",
+  documentUid:documentId,archiveCategory:"Governance Documents",classification:String(meeting.meetingCategory||meeting.category||"").toUpperCase().includes("BOARD")?"Restricted":"Internal",
   archiveFolderId:archive.folderId,archiveUidLink:archive.archiveUidLink,archivePath:archive.archivePath,archiveAccess:archive.archiveAccess||"Restricted",
   archiveFileId:archive.file.fileId,archiveFileWebViewLink:archive.file.webViewLink||null,fileId:archive.file.fileId,
   fileUrl:"drive://"+archive.file.fileId,webViewLink:archive.file.webViewLink||null,fileName:reference+".pdf",
@@ -136,7 +135,7 @@ export async function dispatchDailyAttendanceSigning({meeting,date,records,confi
   title,documentId,documentReference:reference,documentUrl:"drive://"+archive.file.fileId,
   documentClassification:documentPayload.classification,documentArchiveCategory:"Governance Documents",
   documentType:"Governance Document",documentUploadedAt:documentPayload.uploadedAt,
-  signingMode:"Parallel",recipients,fields,ownerSigningEnabled,confidentialDocument:confidentialDocument===true,confidentialityDeclaration:confidentialDocument===true?{accepted:true,version:"IRPA-CONFIDENTIAL-SIGNING-1.0",text:"I confirm that this document is confidential and should be handled only by people authorised to access it under IRPA's applicable confidentiality and access controls. I understand that this declaration does not grant access or change existing signing or approval authorities.",acceptedAt:new Date().toISOString(),actorUid:owner.uid}:null
+  signingMode:"Parallel",recipients,fields,ownerSigningEnabled
  });
  const gatewaySignerMap=(envelope.recipients||[]).filter(r=>r?.uid&&r?.email&&r.actionRequired!==false&&r.optionalSigning!==true&&!r.accessOnly&&!["View Only","Read Only","Information / FYI","Observer"].includes(String(r.role||"").trim())).sort((a,b)=>Number(a.routingOrder||1)-Number(b.routingOrder||1)).map((r,index)=>({signerId:"S"+String(index+1),participantUid:r.uid,participantEmail:clean(r.email).toLowerCase(),participantName:clean(r.name||r.displayName||r.email)}));
  await callMeetingService("/api/meeting-attendance/daily/dispatch",{meetingId:meeting.id,date,phase:"PREPARE",envelopeId:envelope.id,documentId,ownerUid:owner.uid,signerUids:recipients.map(r=>r.uid),gatewaySignerMap});
