@@ -442,7 +442,7 @@ export async function startSignatureWorkflow(envelope){
   return{...envelope,...update,...(gateway||{})};
 }
 
-export async function createSignatureEnvelope({title,documentId,documentReference,documentUrl,documentClassification="Public",documentArchiveCategory="Administrative Documents",documentType="Governance Document",documentUploadedAt=null,authorizationRequestId=null,authorizationReference="",signingMode,recipients,fields=[],ownerSigningEnabled=false}){
+export async function createSignatureEnvelope({title,documentId,documentReference,documentUrl,documentClassification="Public",documentArchiveCategory="Administrative Documents",documentType="Governance Document",documentUploadedAt=null,authorizationRequestId=null,authorizationReference="",signingMode,recipients,fields=[],ownerSigningEnabled=false,confidentialDocument=false,confidentialityDeclaration=null}){
   const u=user();
   signingMode=requireSupportedSignatureRoutingMode(signingMode);
   const workflowContext=readWorkflowContext();
@@ -469,7 +469,7 @@ export async function createSignatureEnvelope({title,documentId,documentReferenc
   const saved=await saveSignatureWorkflowDraft({
     envelopeId,title,documentId,documentReference,documentUrl,documentClassification,documentArchiveCategory,
     documentType,documentUploadedAt:uploadedAt,authorizationRequestId,authorizationReference,
-    signingMode,recipients:orderedRecipients,fields,ownerSigningEnabled
+    signingMode,recipients:orderedRecipients,fields,ownerSigningEnabled,confidentialDocument,confidentialityDeclaration
   });
   const viewOnlyRecipients=(saved.recipients||[]).filter(isViewOnlyRecipient);
   if(viewOnlyRecipients.length)await Promise.all(viewOnlyRecipients.map(recipient=>releaseViewOnlyRecipient(saved,recipient).catch(async error=>{
