@@ -698,7 +698,7 @@ test("failed payment-sheet invitations can be retried without resending already 
 
 test("confidential payment signer requests are dispatched concurrently without a signing hierarchy",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret},now:()=>new Date("2026-12-26T09:00:00Z")});
- const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
+ const input=preparedManifest("parallel-owner",1),source=await sourcePdf(1),pages=preparedPngPages(input,1);
  const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"parallel-owner"},preparedPages:pages});
  const started=[];
  let release,signalAllStarted;
