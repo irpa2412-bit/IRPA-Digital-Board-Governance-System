@@ -73,7 +73,7 @@ test("requester can upload a payment PDF, generate masked copies and send parall
  await sendButton.click();
  await expect(page.getByRole("alert")).toContainText("Prepare and review the signer copies before dispatch.");
  await palette.getByLabel("Payment sheet title").fill("Synthetic field payment");
- await palette.getByLabel("Payment period").fill("December 2026");
+ await palette.getByRole("textbox",{name:"Payment period"}).fill("December 2026");
  await palette.getByLabel("Amount").fill("50000");
  await palette.getByLabel("Payment method").selectOption("bank_account");
  const canvas=palette.locator("canvas"),box=await canvas.boundingBox();
