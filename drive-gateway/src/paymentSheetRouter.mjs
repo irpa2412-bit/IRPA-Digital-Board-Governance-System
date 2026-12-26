@@ -3,7 +3,7 @@ import { createPaymentSheetService } from "./paymentSheet.mjs";
 const MAX_UPLOAD_BYTES=30*1024*1024;
 const MAX_SOURCE_BYTES=10*1024*1024;
 const MAX_PNG_TOTAL_BYTES=20*1024*1024;
-const MAX_PAYMENT_PROOF_BYTES=10*1024*1024;
+const MAX_FINANCE_VERIFICATION_DOCUMENT_BYTES=10*1024*1024;
 const fail=(message,status=400,code="PAYMENT_SHEET_REQUEST_INVALID")=>Object.assign(new Error(message),{status,code});
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers});
 async function requireFreshUser(ctx,request){const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");if(typeof ctx.verifyFreshEmail!=="function")throw fail("Fresh Firebase email verification is unavailable.",503,"PAYMENT_SHEET_EMAIL_VERIFICATION_UNAVAILABLE");return ctx.verifyFreshEmail(user);}
@@ -55,7 +55,7 @@ export async function handlePaymentSheetRoute(request,ctx){
  const previewMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-preview\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const manageMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/manage$/);
  const particularsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/particulars$/);
- const proofMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/proof$/);
+ const verificationDocumentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/verification-document$/);
  const financeOverviewMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance$/);
  const requesterSignedMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-signed\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const requesterPaymentDetailsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-payment-details\/([A-Za-z0-9_-]{1,100})\.pdf$/);
@@ -148,22 +148,22 @@ export async function handlePaymentSheetRoute(request,ctx){
    const result=await withPaymentSheetLock(ctx,particularsMatch[1],()=>service.saveParticulars({id:particularsMatch[1],signerId:particularsMatch[2],particulars:body.particulars,actor:user,sendSignerNotice,appUrl:ctx.appUrl}));
    return json(result,200,{"cache-control":"no-store",...headers});
   }
-  if(method==="POST"&&proofMatch){
+  if(method==="POST"&&verificationDocumentMatch){
    const user=await requireFreshUser(ctx,request);
-   let form;try{form=await request.formData();}catch{throw fail("Payment proof must be uploaded as a multipart attachment.",422,"PAYMENT_PROOF_FORMAT_INVALID");}
+   let form;try{form=await request.formData();}catch{throw fail("Verification document must be uploaded as a multipart attachment.",422,"FINANCE_VERIFICATION_DOCUMENT_FORMAT_INVALID");}
    const file=form.get("proof");
-   if(!isFile(file))throw fail("Select a separate payment-proof file for this signed person.",422,"PAYMENT_PROOF_REQUIRED");
+   if(!isFile(file))throw fail("Select a separate verification-document file for this signed person.",422,"FINANCE_VERIFICATION_DOCUMENT_REQUIRED");
    const contentType=String(file.type||"").toLowerCase();
-   if(!["application/pdf","image/png","image/jpeg"].includes(contentType))throw fail("Payment proof must be a PDF, PNG or JPEG file.",422,"PAYMENT_PROOF_FORMAT_INVALID");
+   if(!["application/pdf","image/png","image/jpeg"].includes(contentType))throw fail("Verification document must be a PDF, PNG or JPEG file.",422,"FINANCE_VERIFICATION_DOCUMENT_FORMAT_INVALID");
    const bytes=new Uint8Array(await file.arrayBuffer());
-   if(!bytes.length||bytes.length>MAX_PAYMENT_PROOF_BYTES)throw fail("Payment proof must be no larger than 10 MB.",413,"PAYMENT_PROOF_INVALID_SIZE");
-   const result=await withPaymentSheetLock(ctx,proofMatch[1],()=>service.attachPaymentProof({id:proofMatch[1],signerId:proofMatch[2],actor:user,bytes,fileName:file.name,contentType}));
+   if(!bytes.length||bytes.length>MAX_FINANCE_VERIFICATION_DOCUMENT_BYTES)throw fail("Verification document must be no larger than 10 MB.",413,"FINANCE_VERIFICATION_DOCUMENT_INVALID_SIZE");
+   const result=await withPaymentSheetLock(ctx,verificationDocumentMatch[1],()=>service.attachVerificationDocument({id:verificationDocumentMatch[1],signerId:verificationDocumentMatch[2],actor:user,bytes,fileName:file.name,contentType}));
    return json(result,201,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
-  if(method==="GET"&&proofMatch){
+  if(method==="GET"&&verificationDocumentMatch){
    const user=await requireFreshUser(ctx,request);
-   const result=await service.getPaymentProof({id:proofMatch[1],signerId:proofMatch[2],actor:user});
-   const safeName=String(result.fileName||"payment-proof").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,120);
+   const result=await service.getVerificationDocument({id:verificationDocumentMatch[1],signerId:verificationDocumentMatch[2],actor:user});
+   const safeName=String(result.fileName||"verification-document").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,120);
    return new Response(result.bytes,{status:200,headers:{"content-type":result.contentType,"content-disposition":'attachment; filename="'+safeName+'"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers}});
   }
   if(method==="GET"&&requesterSignedMatch){
