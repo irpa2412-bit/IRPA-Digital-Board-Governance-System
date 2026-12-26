@@ -1,0 +1,26 @@
+name: Signature Palette Signer Management Unit Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/pages/SignaturePlatform.jsx"
+      - "src/pages/SignaturePlatformWithUpload.jsx"
+      - "src/styles/signature-portal.css"
+      - "tests/signature-palette-signer-management.test.mjs"
+      - ".github/workflows/signature-palette-signer-management-unit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  palette-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run all palette signer-management, confidentiality, owner-email and single-entry tests
+        run: node --test tests/signature-palette-signer-management.test.mjs
