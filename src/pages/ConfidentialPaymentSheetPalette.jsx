@@ -243,15 +243,15 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
    <div style={{display:"flex",gap:8,alignItems:"end"}}><button type="button" className="secondary-button" disabled={pageNumber<=1} onClick={()=>changePage(pageNumber-1)}>Previous page</button><span>Page {pageNumber}/{pageCount||"—"}</span><button type="button" className="secondary-button" disabled={pageNumber>=pageCount} onClick={()=>changePage(pageNumber+1)}>Next page</button></div>
   </div>
   <section style={{marginTop:16,border:"1px solid var(--border)",borderRadius:8,padding:12}}>
-   <h4>Payment allocation and entry responsibility</h4>
-   <p className="muted">Set the payer-authorised amount, currency and payment method for each signer. Particulars are encrypted in Gateway storage; they are not placed in invitation or notification emails.</p>
+   <h4>Requester-declared payment instructions</h4>
+   <p className="muted">The requester sets the authorised amount, currency and payment method under IRPA policy. Each signer supplies their own receiving bank or mobile-money particulars for that declared method. Gateway encrypts those particulars and keeps them out of invitations and notification emails.</p>
    <div style={{display:"grid",gap:10}}>
     {signers.map(signer=>{const value=signerPayment[signer.uid]||{};return <article key={signer.uid} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:8,padding:10,border:"1px solid var(--border)",borderRadius:8}}>
      <strong style={{gridColumn:"1/-1"}}>{signer.name}</strong>
      <label>Amount<input type="number" min="0.01" step="0.01" disabled={!!gatewayResult} value={value.amount||""} onChange={e=>updateSignerPayment(signer.uid,"amount",e.target.value)}/></label>
      <label>Currency<input maxLength="3" disabled={!!gatewayResult} value={value.currency||"TZS"} onChange={e=>updateSignerPayment(signer.uid,"currency",e.target.value.toUpperCase())}/></label>
      <label>Payment method<select disabled={!!gatewayResult} value={value.paymentMethod||"mobile_money"} onChange={e=>updateSignerPayment(signer.uid,"paymentMethod",e.target.value)}><option value="mobile_money">Mobile money</option><option value="bank_account">Bank account</option></select></label>
-     <label>Who enters particulars?<select disabled={!!gatewayResult} value={value.particularsMode||"assigner"} onChange={e=>updateSignerPayment(signer.uid,"particularsMode",e.target.value)}><option value="assigner">Payer enters</option><option value="signer">Signer enters</option></select></label>
+     <p className="muted" style={{gridColumn:"1/-1",margin:0}}>Receiving particulars: entered by the assigned signer.</p>
     </article>})}
    </div>
   </section>
