@@ -91,7 +91,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
     }
     output.push({signerUid:signer.uid,signerName:signer.name,signerEmail:signer.email,pages,reviewed:false});
    }
-   setCopies(output);setReviewed({});setGatewayResult(null);setDispatchResult(null);setPreviewLoaded({});setServerPreviewUrls({});setTermsAccepted(false);setTermsPersisted(false);setPayerRows([]);onCopiesReady([]);
+   setCopies(output);setReviewed({});setGatewayResult(null);setDispatchResult(null);setPreviewLoaded({});setServerPreviewUrls({});setPayerRows([]);onCopiesReady([]);
   }catch(e){setError(e?.message||"Could not generate isolated signer PNG pages.");}
   finally{setBusy(false);}
  };
