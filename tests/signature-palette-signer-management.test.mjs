@@ -8,7 +8,7 @@ const uploadSource=fs.readFileSync("src/pages/SignaturePlatformWithUpload.jsx","
 test("palette field placement assigns new fields to the active signer, including an owner-only workflow",()=>{
   assert.match(source,/const addAt=\(type,x=50,y=20\)=>\{if\(!pdf\|\|pageError\)/);
   assert.match(source,/makeField\(type,fields\.length,selectedAssigneeUid,pageNum\)/);
-  assert.match(source,/<PDFDesigner\\b[\\s\\S]*?recipients=\\{workflowRecipients\\}[\\s\\S]*?ownerSigner=\\{ownerSigningEnabled\\?documentOwner:null\\}/);
+  assert.match(source,/<PDFDesigner\b[\s\S]*?recipients=\{workflowRecipients\}[\s\S]*?ownerSigner=\{ownerSigningEnabled\?documentOwner:null\}/);
 });
 
 test("document owner can be explicitly enabled and assigned signature fields",()=>{
@@ -37,7 +37,7 @@ test("participants are added once and selected directly from the palette for fie
   assert.ok(source.includes('onAddSigner={addSigner}'));
   assert.ok(source.includes('Assign fields to this person'));
   assert.ok(source.includes('FIELDS ON THIS DOCUMENT'));
-  assert.match(source,/const duplicate=registered\\?recipients\\.find\\(x=>x\\.uid===registered\\.uid\\):null;/);
+  assert.match(source,/const duplicate=registered\?recipients\.find\(x=>x\.uid===registered\.uid\):null;/);
   assert.ok(source.includes('Only collapse the same registered UID. Separate email-link people may share a mailbox.'));
   assert.ok(source.includes('The existing responsibility was selected; no duplicate was created.'));
 });
