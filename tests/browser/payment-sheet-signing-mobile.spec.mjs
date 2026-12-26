@@ -77,10 +77,12 @@ test("requester can upload a payment PDF, generate masked copies and send parall
  await palette.getByRole("textbox",{name:"Payment period"}).fill("December 2026");
  await palette.getByLabel("Amount").fill("50000");
  await palette.getByLabel("Payment method").selectOption("bank_account");
- const canvas=palette.locator("canvas"),box=await canvas.boundingBox();
+ const canvas=palette.locator("canvas");
  const dragRegion=async(category,x,y,width,height)=>{
   await palette.getByLabel("Region type").selectOption(category);
   if(category==="row"||category==="signature")await palette.locator(".payment-assignment-grid select").nth(1).selectOption(signerId);
+  await canvas.scrollIntoViewIfNeeded();
+  const box=await canvas.boundingBox();
   await page.mouse.move(box.x+box.width*x,box.y+box.height*y);
   await page.mouse.down();
   await page.mouse.move(box.x+box.width*(x+width),box.y+box.height*(y+height),{steps:3});
@@ -335,6 +337,8 @@ test("each synthetic signer sees only their own PDF, enters bank or mobile parti
   pdfs.set(signers[i].id,Buffer.from(await doc.save({useObjectStreams:false})));
  }
  let activeId="",savedPayload=null;
+ await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=mask-probe");
+ await expect.poll(()=>page.evaluate(()=>typeof window.__paymentSheetInspectPdf)).toBe("function");
  await page.route("**/api/payment-sheets/PAY-test1234/signers/*/open",async route=>{
   const id=new URL(route.request().url()).pathname.split("/").at(-2),index=signers.findIndex(s=>s.id===id);
   if(index<0)return route.fulfill({status:404,body:"unknown signer"});
