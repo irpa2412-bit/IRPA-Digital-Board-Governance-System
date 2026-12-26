@@ -151,7 +151,7 @@ export function validatePreparedPaymentInput(input) {
     const amount=Number(signer.amount),currency=clean(signer.currency).toUpperCase(),paymentMethod=clean(signer.paymentMethod);
     if(!Number.isFinite(amount)||amount<=0||amount>1e12)throw fail("Enter a positive payer-authorised amount for every signer.",422,"PAYMENT_SHEET_AMOUNT_INVALID");
     if(!CURRENCIES.test(currency))throw fail("Use a three-letter ISO currency code.",422,"PAYMENT_SHEET_CURRENCY_INVALID");
-    if(!METHODS.has(paymentMethod))throw fail("Payment method must be mobile money or bank account.",422,"PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
+    if(!METHODS.has(paymentMethod))throw fail("Payment method must be bank account or mobile phone account.",422,"PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
     return {signerId,signerName:clean(signer.signerName),email,rowIndex:index,rowRegion:signer.rowRegion,signatureField:signer.signatureField,amount,currency,paymentMethod,particularsMode:"signer"};
   });
   for(const shared of input.sharedRegions){
@@ -260,7 +260,7 @@ export function validatePaymentSheetConfiguration(input) {
     const currency=clean(row.currency).toUpperCase();
     if(!CURRENCIES.test(currency)) throw fail("Use a three-letter ISO currency code.");
     const paymentMethod=clean(row.paymentMethod);
-    if(!METHODS.has(paymentMethod)) throw fail("Payment method must be mobile money or bank account.");
+    if(!METHODS.has(paymentMethod)) throw fail("Payment method must be bank account or mobile phone account.");
     return Object.freeze({
       signerId, rowIndex:index, rowRegion:row.rowRegion, signatureField:row.signatureField,
       amount, currency, paymentMethod,
