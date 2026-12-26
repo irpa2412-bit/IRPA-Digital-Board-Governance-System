@@ -261,10 +261,14 @@ test("D74 three-signer confidential payment slice produces isolated copies, sign
  const canvasFit=await canvas.boundingBox();
  expect(canvasFit.height).toBeLessThanOrEqual(514,"390x844 phone view must fit the complete PDF page without mid-drag scrolling");
  await page.screenshot({path:test.info().outputPath("requester-three-signers-phone-390x844.png"),fullPage:true});
+ await canvas.scrollIntoViewIfNeeded();
+ await page.screenshot({path:test.info().outputPath("requester-marking-phone-390x844-viewport.png"),fullPage:false});
  await page.setViewportSize({width:1440,height:900});
+ await canvas.scrollIntoViewIfNeeded();
  const laptopCanvas=await canvas.boundingBox();
  expect(laptopCanvas.height).toBeLessThanOrEqual(570,"1440x900 laptop view must fit the complete PDF page without mid-drag scrolling");
  await page.screenshot({path:test.info().outputPath("requester-three-signers-laptop-1440x900.png"),fullPage:true});
+ await page.screenshot({path:test.info().outputPath("requester-marking-laptop-1440x900-viewport.png"),fullPage:false});
  await page.setViewportSize({width:390,height:844});
  await palette.getByRole("button",{name:"Generate signer-specific copies"}).click();
  for(const s of signers){
