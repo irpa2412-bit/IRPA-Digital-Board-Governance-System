@@ -382,7 +382,7 @@ function stripPaymentPdfMetadata(pdf) {
   return pdf;
 }
 
-export function createRequesterPaymentDetailsPdf({record,row,particulars}) {
+export function createRequesterPaymentDetailsPdf({record,row,particulars:paymentParticulars}) {
   if(!record||!row||!particulars||typeof particulars!=="object")throw fail("Confirmed signer payment particulars are required.",422,"PAYMENT_REQUESTER_PAYMENT_DETAILS_UNAVAILABLE");
   const method=String(row.paymentMethod||"");
   if(!METHODS.has(method))throw fail("Requester-declared payment method is invalid.",422,"PAYMENT_METHOD_INVALID");
