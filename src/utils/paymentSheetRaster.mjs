@@ -1,3 +1,19 @@
+export function ensurePaymentPdfJsMapCompatibility(){
+ if(typeof Map==="undefined"||typeof Map.prototype.getOrInsertComputed==="function")return;
+ Object.defineProperty(Map.prototype,"getOrInsertComputed",{
+  configurable:true,
+  writable:true,
+  value:function(key,callback){
+   if(this.has(key))return this.get(key);
+   if(typeof callback!=="function")throw new TypeError("Map.getOrInsertComputed requires a callback.");
+   const value=callback();
+   this.set(key,value);
+   return value;
+  }
+ });
+}
+ensurePaymentPdfJsMapCompatibility();
+
 export const MAX_PAYMENT_SIGNER_VISIBLE_FRACTION = 0.70;
 
 function regionsOverlap(a,b){
