@@ -235,10 +235,13 @@ export async function assertSanitizedRasterPaymentPdf(bytes) {
   let pdf;
   try { pdf=await PDFDocument.load(new Uint8Array(bytes),{updateMetadata:false}); }
   catch { throw fail("The non-owner payment PDF could not be inspected for hidden content.",422,"PAYMENT_SHEET_COPY_SANITIZATION_FAILED"); }
+  const failures=[];
   const metadata=[pdf.getTitle(),pdf.getAuthor(),pdf.getSubject(),pdf.getCreator(),pdf.getProducer()].some(value=>String(value||"").trim());
+  if(metadata)failures.push("document-metadata");
   const forbiddenCatalog=[ "Names","Metadata","AcroForm","OCProperties","OpenAction","AA","AF" ];
-  if(metadata||forbiddenCatalog.some(name=>pdf.catalog.get(PDFName.of(name))!==undefined))throw fail("The non-owner payment PDF contains metadata, attachments, forms or hidden document actions.",422,"PAYMENT_SHEET_COPY_SANITIZATION_FAILED");
-  for(const page of pdf.getPages()){
+  const catalogFlags=forbiddenCatalog.filter(name=>pdf.catalog.get(PDFName.of(name))!==undefined);
+  if(catalogFlags.length)failures.push("catalog:"+catalogFlags.join(","));
+  for(const [index,page] of pdf.getPages().entries()){
     const resourcesRef=page.node.Resources();
     const resources=resourcesRef?pdf.context.lookup(resourcesRef):null;
     const xObjectRef=resources?.get(PDFName.of("XObject"));
@@ -246,14 +249,20 @@ export async function assertSanitizedRasterPaymentPdf(bytes) {
     const xObjects=xObjectRef?pdf.context.lookup(xObjectRef):null;
     const fonts=fontRef?pdf.context.lookup(fontRef):null;
     const entries=xObjects&&typeof xObjects.entries==="function"?xObjects.entries():[];
-    const imageOnly=entries.length===1&&entries.every(([,reference])=>{
+    const imageOnly=entries.length>0&&entries.every(([,reference])=>{
       const object=pdf.context.lookup(reference);
-      return object?.dict?.get?.(PDFName.of("Subtype"))?.toString()==="/Image"||object?.get?.(PDFName.of("Subtype"))?.toString()==="/Image";
+      const subtype=object?.dict?.get?.(PDFName.of("Subtype"))||object?.get?.(PDFName.of("Subtype"));
+      return subtype?.toString()==="/Image";
     });
-    if(!imageOnly||(fonts&&typeof fonts.entries==="function"&&fonts.entries().length>0)||page.node.Annots()!==undefined||page.node.Contents()===undefined){
-      throw fail("The non-owner payment PDF is not a flattened image-only copy.",422,"PAYMENT_SHEET_COPY_SANITIZATION_FAILED");
-    }
+    if(!imageOnly)failures.push("page-"+(index+1)+":non-image-xobject");
+    if(fonts&&typeof fonts.entries==="function"&&fonts.entries().length>0)failures.push("page-"+(index+1)+":font-resource");
+    const annotations=page.node.Annots();
+    const annotationCount=typeof annotations?.size==="function"?annotations.size():annotations?.asArray?.().length??(annotations===undefined?0:1);
+    if(annotationCount>0)failures.push("page-"+(index+1)+":annotations");
+    if(page.node.Contents()===undefined)failures.push("page-"+(index+1)+":missing-content");
+    for(const name of ["Metadata","OC","AA","AF"])if(page.node.get(PDFName.of(name))!==undefined)failures.push("page-"+(index+1)+":hidden-"+name.toLowerCase());
   }
+  if(failures.length)throw fail("The non-owner payment PDF is not a flattened image-only copy ("+failures.join("; ")+").",422,"PAYMENT_SHEET_COPY_SANITIZATION_FAILED");
   return true;
 }
 
