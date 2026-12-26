@@ -668,7 +668,6 @@ test("failed payment-sheet invitations can be retried without resending already 
  const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
  const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1"},preparedPages:pages});
  const actor={uid:"owner-1",email:"owner@example.org"};
- await service.acceptPayerTerms({id:prepared.id,actor,termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"});
  const attempts=[];
  const first=await service.dispatchInvitations({id:prepared.id,actor,appUrl:"https://irpa.example.org",sendLink:async message=>{attempts.push(message.kind+":"+message.email);if(message.email==="one@example.org"||message.kind==="owner")return{accepted:false};return{accepted:true};}});
  assert.equal(first.status,"INVITATION_FAILURE");
