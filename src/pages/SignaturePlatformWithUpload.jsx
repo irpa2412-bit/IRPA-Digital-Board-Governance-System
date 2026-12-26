@@ -42,11 +42,13 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
   setSignerName("");
   setSignerEmail("");
  };
+ const sourceUrl=paymentSource?.url||"";
  const normalizedOwnerCollectionEmail=ownerCollectionEmail.trim().toLowerCase();
  const normalizedOwnerCollectionEmailConfirmation=ownerCollectionEmailConfirmation.trim().toLowerCase();
  const ownerEmailValid=/^[^\s@<>]+@[^\s@<>]+[.][^\s@<>]+$/.test(normalizedOwnerCollectionEmail)&&normalizedOwnerCollectionEmail.length<=254;
  const ownerEmailConfirmed=ownerEmailValid&&normalizedOwnerCollectionEmail===normalizedOwnerCollectionEmailConfirmation;
- const paymentPaletteReady=paymentMode&&Boolean(paymentSource?.url)&&paymentSigners.length>0&&confidentialityDeclared&&ownerEmailConfirmed;
+ const paymentPaletteReady=paymentMode&&confidentialityDeclared&&ownerEmailConfirmed;
+ const paymentPaletteInputsReady=Boolean(sourceUrl)&&paymentSigners.length>0;
  const paymentPreparationStatus=!paymentSource?.url?"Select the confidential payment PDF first.":!paymentSigners.length?"Add at least one signer.":!ownerEmailConfirmed?"Enter and confirm the document-owner collection email.":!confidentialityDeclared?"Accept the confidentiality declaration to enable masking.":"The payment-sheet masking workspace is ready."; 
 
  return <div className="signature-portal-scope">
@@ -70,10 +72,10 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
      <label>Email for collecting signatures (document owner)
       <input type="email" required autoComplete="email" value={ownerCollectionEmail} onChange={event=>{setOwnerCollectionEmail(event.target.value);setOwnerCollectionEmailConfirmation("");}} placeholder="Enter the email that will collect the completed signatures"/>
      </label>
-     <label>Confirm owner collection email
+     <label>Confirm owner's collection email
       <input type="email" required autoComplete="off" value={ownerCollectionEmailConfirmation} onChange={event=>setOwnerCollectionEmailConfirmation(event.target.value)} placeholder="Re-enter the collection email"/>
      </label>
-     <p className="signature-confidential-payment-locked" role="status">{ownerCollectionEmailConfirmation?(ownerEmailConfirmed?"Collection email confirmed.":"The two email addresses must match exactly."):"Enter and confirm the email that will collect the completed signatures."}</p>
+     <p className="signature-confidential-payment-locked" role="status">{ownerCollectionEmailConfirmation?(ownerEmailConfirmed?"Collection email confirmed.":"The two email addresses must match exactly."):"Enter and confirm the collection email. It may belong to someone other than the signed-in user."}</p>
     </div>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:8}}>
      <label>Signer name<input value={signerName} onChange={event=>setSignerName(event.target.value)} placeholder="Full name"/></label>
@@ -85,7 +87,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
      <input type="checkbox" checked={confidentialityDeclared} onChange={event=>setConfidentialityDeclared(event.target.checked)}/>
      <span><strong>Confidentiality declaration:</strong> I confirm that this is an authorised confidential payment document, that the shared regions and signer-specific regions will be reviewed for accuracy, and that no unmasked source content will be distributed to signers.</span>
     </label>
-    {paymentPaletteReady?<ConfidentialPaymentSheetPalette sourceUrl={paymentSource.url} documentId={paymentSource.file.name} recipients={paymentSigners} ownerCollectionEmail={normalizedOwnerCollectionEmail}/>:<p className="signature-confidential-payment-locked" role="status">{paymentPreparationStatus}</p>}
+    {paymentPaletteReady&&paymentPaletteInputsReady?<ConfidentialPaymentSheetPalette sourceUrl={sourceUrl} documentId={paymentSource.file.name} recipients={paymentSigners} ownerCollectionEmail={normalizedOwnerCollectionEmail}/>:<p className="signature-confidential-payment-locked" role="status">{paymentPreparationStatus}</p>}
     <p className="muted">Mark the fields on the PDF preview by dragging over each region. Generate and review every signer copy, submit those copies for Gateway validation, then use the requester submission button to send all requests together. There is no signing hierarchy or waiting order.</p>
    </>}
   </section>}
