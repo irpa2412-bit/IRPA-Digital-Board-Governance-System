@@ -380,6 +380,9 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const compiledAfterResign=await call("/api/payment-sheets/"+id+"/compiled.pdf",{user:"owner-1"});assert.equal(compiledAfterResign.status,200);assert.ok(compiledAfterResign.headers.get("x-document-sha256"));
  const financeDenied=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"member-uid"});assert.equal(financeDenied.status,403);
  const financePdf=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"finance-uid"});assert.equal(financePdf.status,200);assert.equal(financePdf.headers.get("content-type"),"application/pdf");
+ const financePdfDoc=await PDFDocument.load(new Uint8Array(await financePdf.arrayBuffer()),{updateMetadata:false});
+ assert.equal(financePdfDoc.getTitle()||"","");assert.equal(financePdfDoc.getAuthor()||"","");assert.equal(financePdfDoc.getSubject()||"","");assert.equal(financePdfDoc.getCreator()||"","");assert.equal(financePdfDoc.getProducer()||"","");
+ assert.equal(financePdfDoc.catalog.get(PDFName.of("Names")),undefined);assert.equal(financePdfDoc.catalog.get(PDFName.of("Metadata")),undefined);assert.equal(financePdfDoc.catalog.get(PDFName.of("AcroForm")),undefined);
  const paid=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1"}});assert.equal(paid.status,200);assert.equal((await paid.json()).status,"PAID");
  const paidReplay=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1"}});assert.equal(paidReplay.status,200);assert.equal((await paidReplay.json()).idempotent,true);
  const paidConflict=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1-retry"}});assert.equal(paidConflict.status,409);
