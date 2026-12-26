@@ -398,3 +398,16 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  assert.ok(storagePaths.length>0&&storagePaths.every(path=>String(path).startsWith("payment-sheets/")),"all stored copies remain under payment-sheets/");
  assert.equal(storage.objs.size,13,"retain the source, three masked copies, four signing-artifact pairs and only the latest compiled PDF");assert.ok(record.signers[0].signatureHistory.length===1,"the superseded signature remains in the immutable signer history");const priorSignature=record.signers[0].signatureHistory[0];assert.ok(storage.objs.has(priorSignature.signedStorageId)&&storage.objs.has(priorSignature.signatureStorageId),"superseded signed copy and signature payload remain available for audit");const compiledObjects=[...storage.objs.entries()].filter(([,item])=>item.path.endsWith("/requester-compiled.pdf"));assert.equal(compiledObjects.length,1,"superseded compiled snapshots are retired after the replacement is committed");assert.equal(compiledObjects[0][0],record.compiledSheetStorageId,"the only retained compiled PDF is the current committed version");
 });
+
+test("payment-sheet provenance defaults to TRIAL unless the Gateway actual-data gate and owner choice are both present", async () => {
+  const { resolvePaymentSheetRecordProvenance } = await import("../src/paymentSheet.mjs");
+  assert.deepEqual(resolvePaymentSheetRecordProvenance({ env: {}, input: { dataMode: "ACTUAL", actualDataConfirmed: true }, id: "fixture-run" }), {
+    recordOrigin: "TRIAL", environment: "TRIAL", trialData: true, fixture: true, fixtureRunId: "fixture-run"
+  });
+  assert.deepEqual(resolvePaymentSheetRecordProvenance({ env: { PAYMENT_SHEET_ACTUAL_DATA_ENABLED: "true" }, input: { dataMode: "TRIAL" }, id: "fixture-run" }), {
+    recordOrigin: "TRIAL", environment: "TRIAL", trialData: true, fixture: true, fixtureRunId: "fixture-run"
+  });
+  assert.deepEqual(resolvePaymentSheetRecordProvenance({ env: { PAYMENT_SHEET_ACTUAL_DATA_ENABLED: "true" }, input: { dataMode: "ACTUAL", actualDataConfirmed: true }, id: "record-id" }), {
+    recordOrigin: "GATEWAY_ACTUAL", environment: "ACTUAL", trialData: false, fixture: false, fixtureRunId: null
+  });
+});
