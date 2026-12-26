@@ -60,7 +60,7 @@ test("requester can upload a payment PDF, generate masked copies and send parall
  await page.locator('[data-confidential-payment-sheet-entry] input[type="file"]').setInputFiles({name:"confidential-payment.pdf",mimeType:"application/pdf",buffer:sourceBytes});
  await expect(page.getByText("Selected PDF: confidential-payment.pdf")).toBeVisible();
  await page.getByLabel("Email for collecting signatures (document owner)").fill("collection@example.org");
- await page.getByLabel("Confirm owner collection email").fill("collection@example.org");
+ await page.getByLabel("Confirm owner's collection email").fill("collection@example.org");
  await page.getByLabel("Signer name").fill("Signer One");
  await page.getByLabel("Signer email").fill(signerEmail);
  await page.getByRole("button",{name:"Add signer"}).click();
@@ -218,7 +218,7 @@ test("D74 three-signer confidential payment slice produces isolated copies, sign
  await page.getByRole("checkbox",{name:/Prepare Confidential Payment Sheet/}).check();
  await page.locator('[data-confidential-payment-sheet-entry] input[type="file"]').setInputFiles({name:"synthetic-confidential-payment.pdf",mimeType:"application/pdf",buffer:sourceBytes});
  await page.getByLabel("Email for collecting signatures (document owner)").fill(ownerEmail);
- await page.getByLabel("Confirm owner collection email").fill(ownerEmail);
+ await page.getByLabel("Confirm owner's collection email").fill(ownerEmail);
  for(const s of signers){
   await page.getByLabel("Signer name").fill(s.name);
   await page.getByLabel("Signer email").fill(s.email);
