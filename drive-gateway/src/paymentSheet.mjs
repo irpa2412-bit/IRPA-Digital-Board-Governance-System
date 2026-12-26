@@ -487,7 +487,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         const font=await pdf.embedFont(StandardFonts.HelveticaOblique),size=Math.max(7,Math.min(18,h*0.6));
         page.drawText(checked.value,{x,y:y+Math.max(1,(h-size)/2),size,font,maxWidth:w,color:rgb(0,0,0)});
       }
-      const signedBytes=new Uint8Array(await pdf.save({useObjectStreams:false,addDefaultPage:false}));
+      const signedBytes=new Uint8Array(await pdf.save({useObjectStreams:false,addDefaultPage:false,updateMetadata:false}));
       if(signedBytes.length>15*1024*1024)throw fail("Signed payment-sheet copy exceeds the 15 MB limit.",413,"PAYMENT_SHEET_SIGNED_COPY_TOO_LARGE");
       const signedHash=await sha256Hex(signedBytes),at=now().toISOString(),signaturePayload=new TextEncoder().encode(JSON.stringify({type:checked.type,value:checked.value}));
       const previousCompiledStorageId=record.compiledSheetStorageId||null;
