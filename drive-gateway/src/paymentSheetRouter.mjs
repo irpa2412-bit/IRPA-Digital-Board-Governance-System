@@ -9,7 +9,7 @@ async function requireFreshUser(ctx,request){const user=await ctx.authenticate(r
 function serviceFor(ctx){
  const meta={get:(collection,id)=>ctx.firestore.get(collection,id),list:(collection,field,value,limit)=>ctx.firestore.list(collection,field,value,limit),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record),delete:(collection,id)=>{if(collection!=="paymentSheets"||typeof ctx.paymentSheetDeleteRecord!=="function")throw fail("Only owner-approved TRIAL payment-sheet records can be deleted.",403,"PAYMENT_SHEET_TRIAL_CLEANUP_UNAVAILABLE");return ctx.paymentSheetDeleteRecord(id);}};
  const storage={put:item=>ctx.storage.put(item),get:id=>ctx.storage.get("payment-sheets/",String(id)),delete:id=>ctx.storage.delete?.("payment-sheets/",String(id))};
- return createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:ctx.paymentSheetEncryptionKey,PAYMENT_SHEET_ACTUAL_DATA_ENABLED:ctx.paymentSheetActualDataEnabled===true?"true":"false"},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},resolvePaymentFinanceAuthority:ctx.resolvePaymentFinanceAuthority,now:()=>ctx.clock?.()||new Date()});
+ return createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:ctx.paymentSheetEncryptionKey},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},resolvePaymentFinanceAuthority:ctx.resolvePaymentFinanceAuthority,resolveActualDataGate:ctx.paymentSheetActualDataGate,now:()=>ctx.clock?.()||new Date()});
 }
 function isFile(value){return value&&typeof value.arrayBuffer==="function"&&typeof value.name==="string";}
 const localPaymentLocks=new Map();
