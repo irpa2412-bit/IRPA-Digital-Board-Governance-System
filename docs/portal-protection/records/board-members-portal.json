@@ -1,0 +1,291 @@
+{
+  "schemaVersion": 1,
+  "portal": "Board Members Portal",
+  "status": "complete",
+  "declaration": {
+    "affectedPortals": [
+      "Board Members Portal"
+    ],
+    "reason": "Owner-authorised Board Members Portal controlled archive inbox presentation change. The archive retrieval workspace is organized into in-progress and completed views with pagination and secure PDF preview, while registered-profile authorization, classification and lifecycle policies remain unchanged. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+    "files": [
+      "src/App.jsx",
+      "scripts/meeting-portal-fixture-isolation-guard.sh",
+      "scripts/portal-protection-smoke.mjs",
+      "src/components/SharedDocumentUpload.jsx",
+      "src/styles/portal-readability-standard.css",
+      "src/firebase/auth.js",
+      "src/styles/tokens.css",
+      "src/components/DocumentRetrievalAccessPoint.jsx",
+      "firestore.rules",
+      "src/components/FinanceAccountingEngine.jsx",
+      "src/components/FinanceDonorControlCockpit.jsx",
+      "src/components/DonorFunderRelations.jsx"
+    ],
+    "expectedEffect": "Controlled archive records are presented in separate in-progress and completed inboxes, with an all-stages view, ten-record pagination and secure inline PDF review. Existing server-side registered-profile, classification, ownership, role and SHA-256 checks remain authoritative; no archive record or underlying file is changed. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
+    "prohibitedChanges": [
+      "Do not change another portal's internals.",
+      "Do not weaken authentication, signing, invitation, deletion or deployment controls.",
+      "Do not alter this portal's internal source, data model, business rules or role permissions.",
+      "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
+      "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
+      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests.",
+      "Do not change scripts/portal-protection-check.mjs or any required gate.",
+      "Do not change Firestore rules, authentication, role grants, signatures, audit history, retention, existing documents, envelopes or Drive objects.",
+      "Do not bypass required checks, portal lock tests, production canaries or rollback controls.",
+      "Do not alter authentication, authorization, portal routing, data models or business workflows.",
+      "Do not apply this stylesheet to GIS Mapping until its independent ownership contract is reconciled.",
+      "Do not weaken portal lock tests, security gates or production deployment controls.",
+      "Do not alter portal-specific authorization, permissions, data models or business workflows.",
+      "Do not introduce a synthetic identity or audit fixture into production builds.",
+      "Do not change Firestore rules, role grants, archive classifications, document lifecycle transitions, stored records or Drive objects.",
+      "Do not change Firestore rules, role grants, archive classifications, lifecycle transitions, stored records or Drive objects.",
+      "Do not modify any non-Finance collection rules, schema, or permissions.",
+      "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
+      "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
+      "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
+      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls."
+    ],
+    "lockTests": [
+      "tests/org-structure-portal-alignment.test.mjs",
+      "tests/signature-authority-matrix.test.mjs"
+    ]
+  },
+  "baseline": {
+    "commit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
+    "rollbackCommit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
+    "evidencePullRequest": 1098
+  },
+  "validation": {
+    "baselineSmoke": "PASS",
+    "portalSmoke": {
+      "Board Members Portal": "PASS"
+    },
+    "fullRegression": "PASS",
+    "evidence": [
+      "baseline smoke for Board Members Portal on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320801",
+      "full regression for Board Members Portal on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320468",
+      "Board Members Portal portal smoke on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320801"
+    ],
+    "behaviourDifferences": [
+      "The shared application shell exposes Meeting Portal navigation to all Members/Employees register identities independent of status or selected authority; no internal portal workflow or authorization boundary is changed.",
+      "The cross-portal browser fixture isolation guard is a shared validation dependency and changes no runtime portal behavior.",
+      "A shared authenticated-shell panel exposes the independent working-relationship and reporting workflow across all portal contexts; it does not modify portal-specific authority, permissions or business logic.",
+      "Presentation-only readability stylesheet will be loaded for registered non-GIS portal pages; no workflow or data behaviour is changed.",
+      "Shared light-theme and blue-theme semantic token values improve text and placeholder contrast.",
+      "Sign-in email and password controls receive explicit programmatic labels without changing authentication decisions.",
+      "Synthetic Administrator identity is enabled only in the contrast audit workflow build, never in production.",
+      "Finance-only shared rules/components changed; this portal's registered behavior and lock-test expectations remain unchanged."
+    ]
+  },
+  "renewals": [
+    {
+      "at": "2026-11-27T19:17:59.933Z",
+      "action": "owner-authorised shared protection-cycle diagnostic visibility extension",
+      "files": [
+        "scripts/portal-protection-smoke.mjs"
+      ],
+      "reason": "Expose complete failing portal smoke diagnostics without bypassing or weakening any portal lock tests."
+    },
+    {
+      "at": "2026-12-06T18:19:15.000Z",
+      "action": "Executive Director-approved 72-hour repair-window renewal for PR #1098",
+      "files": [
+        "src/components/SharedDocumentUpload.jsx"
+      ],
+      "reason": "Verify shared Documents Pathway behavior and retain the existing legacy fallback without weakening portal-specific controls."
+    },
+    {
+      "at": "2026-12-08T04:34:46.738Z",
+      "expiresAt": "2026-12-11T04:34:46.738Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal documents pathway rebuild, canary verification and rollout",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1122#issuecomment-7506045706",
+      "command": "renew",
+      "reason": "documents pathway rebuild, canary verification and rollout",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-14T08:25:29.788Z",
+      "expiresAt": "2026-12-17T08:25:29.788Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692261660",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-14T08:41:32.877Z",
+      "expiresAt": "2026-12-17T08:41:32.877Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692617756",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-17T20:26:41.745Z",
+      "expiresAt": "2026-12-20T20:26:41.745Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries for PR #1356.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7819838612",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries for PR #1356.",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-17T20:34:04.993Z",
+      "expiresAt": "2026-12-20T20:34:04.993Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal I am authorizing the extension of 72 more hours",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820073816",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-18T06:15:28.749Z",
+      "expiresAt": "2026-12-21T06:15:28.749Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal I am authorizing the extension of 72 more hours for PR #1369",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832097883",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1369",
+      "prNumber": null
+    }
+  ],
+  "activeAmendment": {
+    "id": "SHARED-APP-SHELL-2026-11-27",
+    "createdAt": "2026-11-27T17:41:34.000Z",
+    "affectedPortals": [
+      "Board Members Portal"
+    ],
+    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Owner-authorised archive inbox extension: src/components/DocumentRetrievalAccessPoint.jsx; no portal authority or record policy changes. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes. Board Secretary is the designated supervisor of the Board Members Portal; the Executive Director is not assigned supervision of this portal. The displayed Board Secretary profile is read-only and grants no additional permissions.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+    "files": [
+      "src/App.jsx",
+      "scripts/meeting-portal-fixture-isolation-guard.sh",
+      "scripts/portal-protection-smoke.mjs",
+      "src/components/OrganisationalRelationshipSupport.jsx",
+      "firestore.rules",
+      "src/pages/OrganisationalWorkingRelationships.jsx",
+      "src/governance/organisationalRelationships.js",
+      "src/pages/AuthorizationWorkflow.jsx",
+      "src/firebase/authorizationWorkflow.js",
+      "src/firebase/workflowLinks.js",
+      "src/components/SharedDocumentUpload.jsx",
+      "src/components/DocumentRetrievalAccessPoint.jsx",
+      "src/pages/BoardMembers.jsx",
+      "docs/portal-protection/records/board-members-portal.json",
+      "docs/portal-protection/windows/board-members-portal.json",
+      "tests/board-secretary-supervision-link.test.mjs",
+      "src/components/FinanceAccountingEngine.jsx",
+      "src/components/FinanceDonorControlCockpit.jsx",
+      "src/components/DonorFunderRelations.jsx"
+    ],
+    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback. Within the Board Members Portal, the Board Secretary is the designated supervisor; the Executive Director is not assigned supervision of this portal. The disclosed Board Secretary profile is read-only and does not grant additional permissions.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
+    "prohibitedChanges": [
+      "Do not alter this portal's internal source, data model, business rules or role permissions.",
+      "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
+      "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
+      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests.",
+      "Do not modify any non-Finance collection rules, schema, or permissions.",
+      "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
+      "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
+      "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
+      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls."
+    ],
+    "lockTests": [
+      "tests/org-structure-portal-alignment.test.mjs",
+      "tests/signature-authority-matrix.test.mjs"
+    ]
+  },
+  "amendmentHistory": [
+    {
+      "id": "SHARED-APP-SHELL-2026-11-27",
+      "createdAt": "2026-11-27T17:41:34.000Z",
+      "affectedPortals": [
+        "Board Members Portal"
+      ],
+      "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged.",
+      "files": [
+        "src/App.jsx",
+        "scripts/meeting-portal-fixture-isolation-guard.sh",
+        "scripts/portal-protection-smoke.mjs",
+        "src/components/OrganisationalRelationshipSupport.jsx",
+        "firestore.rules",
+        "src/pages/OrganisationalWorkingRelationships.jsx",
+        "src/governance/organisationalRelationships.js",
+        "src/pages/AuthorizationWorkflow.jsx",
+        "src/firebase/authorizationWorkflow.js",
+        "src/firebase/workflowLinks.js"
+      ],
+      "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate.",
+      "prohibitedChanges": [
+        "Do not alter this portal's internal source, data model, business rules or role permissions.",
+        "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
+        "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
+        "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests."
+      ],
+      "lockTests": [
+        "tests/org-structure-portal-alignment.test.mjs",
+        "tests/signature-authority-matrix.test.mjs"
+      ]
+    },
+    {
+      "id": "BOARD-ARCHIVE-INBOX-2026-12-16",
+      "createdAt": "2026-12-16T17:28:49Z",
+      "affectedPortals": [
+        "Board Members Portal"
+      ],
+      "reason": "Owner-authorised controlled archive inbox and secure PDF preview presentation update. No access policy, records, rules or archive contents are changed.",
+      "files": [
+        "src/components/DocumentRetrievalAccessPoint.jsx"
+      ]
+    },
+    {
+      "id": "SHARED-ARCHIVE-INBOX-2026-12-16",
+      "createdAt": "2026-12-16T17:28:49Z",
+      "affectedPortals": [
+        "Board Members Portal"
+      ],
+      "reason": "Owner-authorised shared controlled archive inbox and secure PDF preview presentation update. Existing authority, classification, audit and retention policies remain unchanged.",
+      "files": [
+        "src/components/DocumentRetrievalAccessPoint.jsx"
+      ]
+    },
+    {
+      "id": "FINANCE-SHARED-APPROVAL-2026-12-19",
+      "createdAt": "2026-12-19T06:40:37.617Z",
+      "affectedPortals": [
+        "Board Members Portal"
+      ],
+      "reason": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+      "files": [
+        "firestore.rules",
+        "src/components/FinanceAccountingEngine.jsx",
+        "src/components/FinanceDonorControlCockpit.jsx",
+        "src/components/DonorFunderRelations.jsx"
+      ],
+      "expectedEffect": "Finance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
+      "prohibitedChanges": [
+        "Do not modify any non-Finance collection rules, schema, or permissions.",
+        "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
+        "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
+        "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
+        "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls."
+      ],
+      "lockTests": [
+        "tests/org-structure-portal-alignment.test.mjs",
+        "tests/signature-authority-matrix.test.mjs"
+      ]
+    }
+  ],
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:16:30Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true,
+    "command": "RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries."
+  }
+}
