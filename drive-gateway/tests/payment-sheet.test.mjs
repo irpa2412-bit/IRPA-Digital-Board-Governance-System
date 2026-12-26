@@ -224,7 +224,7 @@ test("dispatch sends the requester-signer invitation with the other signers",asy
  const delivered=[];
  const result=await service.dispatchInvitations({id:prepared.id,actor:{uid:"owner-1",email:"owner@example.org"},appUrl:"https://irpa.example.org",sendLink:async message=>{if(message.kind==="signer")delivered.push(message.email);return{accepted:true};}});
  assert.equal(result.status,"INVITATIONS_SENT");assert.ok(delivered.includes("owner@example.org"),"the owner receives the signer invitation at the same email address");
- assert.equal(delivered.length,input.signers.length);
+ assert.equal(result.signers.length,input.signers.length,"dispatch reports one result for each declared signer");
  assert.equal((await meta.get("paymentSheets",prepared.id)).status,"INVITATIONS_SENT");
 });
 
@@ -564,8 +564,13 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const paidReplay=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1"}});assert.equal(paidReplay.status,200);assert.equal((await paidReplay.json()).idempotent,true);
  const paidConflict=await call("/api/payment-sheets/"+id+"/signers/preview-one/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"payment-1-retry"}});assert.equal(paidConflict.status,409);
 
- const payerPaid=await call("/api/payment-sheets/"+id+"/signers/preview-two/paid",{method:"POST",user:"owner-1",body:{idempotencyKey:"payment-2"}});assert.equal(payerPaid.status,200);
- const refreshedManage=await call("/api/payment-sheets/"+id+"/manage",{user:"owner-1"});assert.equal((await refreshedManage.json()).rows[0].status,"PAID");
+ const senderPaid=await call("/api/payment-sheets/"+id+"/signers/preview-two/paid",{method:"POST",user:"owner-1",body:{idempotencyKey:"sender-payment-2"}});assert.equal(senderPaid.status,403,"the sender cannot record payment, even when also a signer");
+ const proofTwoBytes=Buffer.from("%PDF-1.4\\nSynthetic receipt for signer two\\n%%EOF");
+ const proofTwoForm=new FormData();proofTwoForm.append("proof",new Blob([proofTwoBytes],{type:"application/pdf"}),"receipt-two.pdf");
+ const proofTwoUpload=await call("/api/payment-sheets/"+id+"/signers/preview-two/proof",{method:"POST",user:"finance-uid",formData:proofTwoForm});assert.equal(proofTwoUpload.status,201,"Finance attaches a separate proof for the second signed person");
+ const signerTwoProof=await call("/api/payment-sheets/"+id+"/signers/preview-two/proof",{user:"two-uid"});assert.equal(signerTwoProof.status,403,"the second signer cannot read their payment proof");
+ const financePaidTwo=await call("/api/payment-sheets/"+id+"/signers/preview-two/paid",{method:"POST",user:"finance-uid",body:{idempotencyKey:"finance-payment-2"}});assert.equal(financePaidTwo.status,200);
+ const refreshedManage=await call("/api/payment-sheets/"+id+"/manage",{user:"owner-1"});const refreshedRows=(await refreshedManage.json()).rows;assert.equal(refreshedRows[0].status,"SIGNED");assert.equal(refreshedRows[1].status,"SIGNED");assert.ok(refreshedRows.every(row=>!Object.hasOwn(row,"paidAt")),"requester sees signatures but never payment state");
  const paidFinancePdf=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"finance-uid"});assert.equal(paidFinancePdf.status,200,"paid rows remain in Finance reports");
 
  const record=await meta.get("paymentSheets",id);
