@@ -38,6 +38,7 @@ const fail = (status, code, message) => {
   throw Object.assign(new Error(message), { status, code });
 };
 const requestIdOk = value => /^[A-Za-z0-9_-]{8,128}$/.test(clean(value));
+const REQUEST_WITHDRAWAL_DELAY_MS = 14 * 24 * 60 * 60 * 1000;
 const textField = (value, max = 160) => {
   const result = clean(value);
   if (!result || result.length > max) return null;
@@ -71,7 +72,7 @@ async function actorFor(request, env, deps) {
   }
   const verified = await deps.verifyAuthority(env, { ...claims, uid }, authorityRole);
   if (verified?.verified !== true) fail(403, "AUTHORITY_NOT_VERIFIED", "The selected authority could not be verified.");
-  return { uid, authorityRole, claims };
+  return { uid, authorityRole, claims, session, authorityVerification: verified };
 }
 
 async function candidatesFor(actor, env, deps, scope = requestResolverScope(actor)) {
@@ -165,6 +166,50 @@ async function requesterEmail(record, env, deps) {
   return clean(profile?.emailAddress || profile?.email);
 }
 
+async function resolveRequestOwnerProfile(request, env, actor, deps) {
+  if (typeof deps.resolveRequestOwnerProfile !== "function") {
+    fail(503, "REQUEST_OWNER_PROFILE_RESOLVER_UNAVAILABLE", "The selected office-profile owner resolver is not configured.");
+  }
+  const profile = await deps.resolveRequestOwnerProfile({ request, env, actor });
+  const ownerProfileId = clean(profile?.ownerProfileId || profile?.profileId);
+  const ownerProfileFolderId = clean(profile?.ownerProfileFolderId);
+  if (!ownerProfileId || !ownerProfileFolderId) {
+    fail(409, "REQUEST_OWNER_PROFILE_NOT_READY", "The selected office profile and its My Documents folder must be resolved before this request can be submitted.");
+  }
+  return { ...profile, ownerProfileId, ownerProfileFolderId };
+}
+
+function requestEvent(record, actor, action, at, extra = {}) {
+  return {
+    id: record.id + "-" + ((record.audit?.length || 0) + 1),
+    requestId: record.id,
+    action,
+    actorUid: actor.uid,
+    actorAuthorityRole: actor.authorityRole,
+    at,
+    status: record.status,
+    ownerProfileId: record.ownerProfileId || null,
+    ...extra
+  };
+}
+
+function issuedDocumentMatchesOfficeProfile(issued, record) {
+  return Boolean(
+    issued &&
+    clean(issued.documentId) &&
+    clean(issued.reference) &&
+    clean(issued.ownerProfileId || issued.profileId) === clean(record.ownerProfileId) &&
+    clean(issued.ownerProfileFolderId) === clean(record.ownerProfileFolderId) &&
+    clean(issued.documentType) === clean(record.documentType) &&
+    clean(issued.fileId) &&
+    clean(issued.archiveFolderId) &&
+    clean(issued.pdfAttachedAt) &&
+    String(issued.issuanceStatus || "").toUpperCase() === "ISSUED" &&
+    !["VOID", "REVOKED", "CANCELLED"].includes(String(issued.status || "").toUpperCase())
+  );
+}
+
+
 export function createRequestAuthorisationRouter(deps = {}) {
   return async function route(request, env, pathname = new URL(request.url).pathname) {
     if (!pathname.startsWith("/api/requests-authorisation/")) return null;
@@ -231,6 +276,7 @@ export function createRequestAuthorisationRouter(deps = {}) {
           }
         }
         const supportingDocument = await resolveSupportingDocument(body.supportingDocument, actor, env, deps);
+        const ownerProfile = await resolveRequestOwnerProfile(request, env, actor, deps);
         const resolverScope = requestResolverScope({ authorityRole: actor.authorityRole, category, documentType });
         const selectedCandidates = tier === 3 ? [] : await candidatesFor({ ...actor, category, documentType }, env, deps, resolverScope);
         let selected = null;
@@ -271,7 +317,15 @@ export function createRequestAuthorisationRouter(deps = {}) {
           resolverDocType: resolverScope.docType,
           requesterAuthorityRole: actor.authorityRole,
           requesterEmail: clean(actor.claims.email),
+          ownerProfileId: ownerProfile.ownerProfileId,
+          ownerProfileFolderId: ownerProfile.ownerProfileFolderId,
+          ownerAuthorityRole: clean(ownerProfile.ownerAuthorityRole || actor.authorityRole),
+          ownerAuthorityCapacity: clean(ownerProfile.ownerAuthorityCapacity || ""),
+          ownerAuthorityDelegationId: clean(ownerProfile.ownerAuthorityDelegationId || "") || null,
+          ownerAttributionRuleVersion: clean(ownerProfile.ownerAttributionRuleVersion || "") || null,
           assigneeUid: selected?.uid || null,
+          assigneeEmail: clean(selected?.email || selected?.emailAddress || ""),
+          assigneeAssignedAt: selected ? submittedAt : null,
           assigneeAppointment: selected?.appointmentTitle || null,
           authorisingOffice: selected ? "Office of the Executive Director" : null,
           audit: [{
@@ -298,6 +352,10 @@ export function createRequestAuthorisationRouter(deps = {}) {
             requesterUid: actor.uid,
             requesterRole: actor.authorityRole,
             requesterEmail: record.requesterEmail || null,
+            ownerUid: actor.uid,
+            ownerProfileId: record.ownerProfileId,
+            profileId: record.ownerProfileId,
+            ownerProfileFolderId: record.ownerProfileFolderId,
             tier: 3,
             details: documentFields,
             status: "APPROVED",
@@ -331,7 +389,7 @@ export function createRequestAuthorisationRouter(deps = {}) {
         return json(200, { ok: true, tasks });
       }
 
-      const match = pathname.match(/^\/api\/requests-authorisation\/requests\/([A-Za-z0-9_-]{8,128})(?:\/(assign|approve|reject|timeline|destination))?$/);
+      const match = pathname.match(/^\/api\/requests-authorisation\/requests\/([A-Za-z0-9_-]{8,128})(?:\/(assign|approve|reject|timeline|destination|complete|remind|appeal|withdraw|escalate))?$/);
       if (!match || !requestIdOk(match[1])) return json(404, { ok: false, error: "Not found." });
       const id = match[1];
       const action = match[2] || "timeline";
@@ -348,13 +406,15 @@ export function createRequestAuthorisationRouter(deps = {}) {
           fail(422, "REQUEST_DESTINATION_EVIDENCE_REQUIRED", "An issued document ID and reference are required.");
         }
         const issued = await deps.getIssuedDocument(env, documentId);
-        if (!issued || clean(issued.ownerUid) !== record.requesterUid ||
+        if (!issued ||
+            clean(issued.ownerProfileId || issued.profileId) !== clean(record.ownerProfileId) ||
+            clean(issued.ownerProfileFolderId) !== clean(record.ownerProfileFolderId) ||
             clean(issued.documentType) !== record.documentType ||
             clean(issued.reference) !== reference ||
             String(issued.issuanceStatus || "").toUpperCase() !== "ISSUED" ||
             !clean(issued.fileId) || !clean(issued.archiveFolderId) || !clean(issued.pdfAttachedAt) ||
             ["VOID", "REVOKED", "CANCELLED"].includes(String(issued.status || "").toUpperCase())) {
-          fail(409, "REQUEST_DESTINATION_DOCUMENT_NOT_VERIFIED", "The issued document is not verified as an active document owned by the requester.");
+          fail(409, "REQUEST_DESTINATION_DOCUMENT_NOT_VERIFIED", "The issued document must be registered in the requester's selected office profile and its profile archive folder.");
         }
         const event = {
           id: id + "-" + ((record.audit?.length || 0) + 1),
@@ -378,6 +438,160 @@ export function createRequestAuthorisationRouter(deps = {}) {
         const notificationSent = await notify(deps, env, email,
           "IRPA authorised document issued: " + reference,
           "Your approved request " + id + " has been issued and filed in My Documents and the controlled document register. Document reference: " + reference + ".");
+        return json(200, { ok: true, request: next, notificationSent });
+      }
+
+      if (action === "complete" && request.method === "POST") {
+        if (record.requesterUid !== actor.uid) fail(403, "REQUEST_COMPLETION_OWNER_REQUIRED", "Only the original requester may complete this document request.");
+        if ((record.status !== "APPROVED" && !(record.tier === 3 && record.status === "READY_FOR_DESTINATION")) || !record.documentType) {
+          fail(409, "REQUEST_NOT_READY_FOR_ISSUANCE", "The request must be authorised, or Tier 3-ready, before document issue.");
+        }
+        if (record.status === "ISSUED" && record.destinationDocumentId) return json(200, { ok: true, request: record, idempotent: true });
+        if (typeof deps.issueAndFileRequestDocument !== "function") {
+          fail(503, "REQUEST_COMPLETION_ISSUER_UNAVAILABLE", "The official document/PDF issuer and My Documents filing adapter is not connected.");
+        }
+        const issued = await deps.issueAndFileRequestDocument({
+          env, request, actor, requestRecord: record,
+          ownerProfile: {
+            ownerProfileId: record.ownerProfileId,
+            ownerProfileFolderId: record.ownerProfileFolderId,
+            ownerAuthorityRole: record.ownerAuthorityRole,
+            ownerAuthorityCapacity: record.ownerAuthorityCapacity,
+            ownerAuthorityDelegationId: record.ownerAuthorityDelegationId
+          }
+        });
+        if (!issuedDocumentMatchesOfficeProfile(issued, record)) {
+          fail(409, "REQUEST_COMPLETION_OUTPUT_NOT_VERIFIED", "Issue, My Documents filing and document-register output did not verify against the selected office profile.");
+        }
+        if (!clean(issued.myDocumentsEntryId) || clean(issued.myDocumentsEntryId) !== clean(issued.documentId) ||
+            !clean(issued.documentRegisterRecordId || issued.documentId)) {
+          fail(409, "REQUEST_COMPLETION_DESTINATION_INCOMPLETE", "The document must be filed in My Documents and registered before request completion.");
+        }
+        const event = requestEvent(record, actor, "DOCUMENT_ISSUED_AND_FILED", now(), {
+          documentId: clean(issued.documentId), reference: clean(issued.reference),
+          fileId: clean(issued.fileId), archiveFolderId: clean(issued.archiveFolderId),
+          myDocumentsEntryId: clean(issued.myDocumentsEntryId),
+          documentRegisterRecordId: clean(issued.documentRegisterRecordId || issued.documentId)
+        });
+        const next = await appendAudit(store, {
+          ...record, status: "ISSUED",
+          approvalStatus: record.tier === 3 ? "NOT_REQUIRED" : "APPROVED",
+          destinationDocumentId: clean(issued.documentId),
+          destinationReference: clean(issued.reference),
+          destinationFileId: clean(issued.fileId),
+          destinationArchiveFolderId: clean(issued.archiveFolderId),
+          destinationCompletedAt: event.at,
+          myDocumentsEntryId: clean(issued.myDocumentsEntryId),
+          documentRegisterRecordId: clean(issued.documentRegisterRecordId || issued.documentId)
+        }, event);
+        const email = await requesterEmail(record, env, deps);
+        const notificationSent = await notify(deps, env, email,
+          "IRPA authorised document issued: " + clean(issued.reference),
+          "Your request " + id + " has been issued, registered and filed in My Documents under the selected office profile. Document reference: " + clean(issued.reference) + ".");
+        return json(200, { ok: true, request: next, notificationSent });
+      }
+
+      if (action === "remind" && request.method === "POST") {
+        if (record.requesterUid !== actor.uid) fail(403, "REQUEST_REMINDER_OWNER_REQUIRED", "Only the requester may send a reminder.");
+        if (env?.REQUEST_AUTHORISATION_REMINDERS_ENABLED !== "true") {
+          fail(409, "REQUEST_REMINDERS_DISABLED", "Request reminders remain disabled pending separate approval.");
+        }
+        if (record.status !== "PENDING_AUTHORISATION") fail(409, "REQUEST_NOT_PENDING", "Only a pending request can be reminded.");
+        const recipient = clean(record.assigneeEmail);
+        if (!recipient) fail(409, "REQUEST_ASSIGNEE_EMAIL_UNAVAILABLE", "The current assignee has no notification address.");
+        const notificationSent = await notify(deps, env, recipient,
+          "IRPA request reminder: " + record.title,
+          "A reminder was sent for request " + id + ". Please review the pending authorisation in IRPA-DBGS.");
+        const event = requestEvent(record, actor, "REMINDER_SENT", now(), { notificationSent });
+        const next = await appendAudit(store, { ...record, reminderCount: Number(record.reminderCount || 0) + 1 }, event);
+        return json(200, { ok: true, request: next, notificationSent });
+      }
+
+      if (action === "appeal" && request.method === "POST") {
+        if (record.requesterUid !== actor.uid) fail(403, "REQUEST_APPEAL_OWNER_REQUIRED", "Only the requester may submit an emergency appeal.");
+        const reason = textField(body.reason, 2000);
+        if (!reason) fail(422, "EMERGENCY_APPEAL_REASON_REQUIRED", "Provide the reason for the emergency appeal.");
+        const scope = { portal: record.resolverPortal || requestResolverScope(record).portal, docType: record.resolverDocType || requestResolverScope(record).docType };
+        const eligible = await candidatesFor({ uid: actor.uid, authorityRole: record.requesterAuthorityRole, category: record.category, documentType: record.documentType }, env, deps, scope);
+        const authority = eligible.find(item => clean(item.uid) === clean(body.authorisingOfficerUid));
+        if (!authority) fail(403, "INVALID_APPEAL_AUTHORITY", "Select an active, eligible authority other than the requester.");
+        const event = requestEvent(record, actor, "EMERGENCY_APPEAL", now(), {
+          authorityUid: authority.uid,
+          authorityAppointment: authority.appointmentTitle || authority.authorityRole,
+          reason
+        });
+        const next = await appendAudit(store, {
+          ...record, emergencyAppeal: { authorityUid: authority.uid, reason, createdAt: event.at },
+          escalationUid: authority.uid
+        }, event);
+        const notificationSent = await notify(deps, env, authority.email || authority.emailAddress,
+          "IRPA emergency appeal: " + record.title,
+          "An emergency appeal was filed for request " + id + ". Reason: " + reason);
+        return json(200, { ok: true, request: next, notificationSent });
+      }
+
+      if (action === "withdraw" && request.method === "POST") {
+        if (record.requesterUid !== actor.uid) fail(403, "REQUEST_WITHDRAWAL_OWNER_REQUIRED", "Only the requester may withdraw an unanswered assignment.");
+        if (record.status !== "PENDING_AUTHORISATION") fail(409, "REQUEST_NOT_PENDING", "Only a pending request may be withdrawn.");
+        const assignedAt = Date.parse(record.assigneeAssignedAt || record.createdAt || "");
+        const nowMs = Date.parse(now());
+        if (!Number.isFinite(assignedAt) || !Number.isFinite(nowMs)) fail(409, "REQUEST_ASSIGNMENT_DATE_INVALID", "The request assignment date is unavailable.");
+        if (nowMs - assignedAt < REQUEST_WITHDRAWAL_DELAY_MS) {
+          fail(409, "REQUEST_WITHDRAWAL_TOO_EARLY", "An unanswered assignment may be withdrawn only after two full weeks.");
+        }
+        const scope = { portal: record.resolverPortal || requestResolverScope(record).portal, docType: record.resolverDocType || requestResolverScope(record).docType };
+        const eligible = await candidatesFor({ uid: actor.uid, authorityRole: record.requesterAuthorityRole, category: record.category, documentType: record.documentType }, env, deps, scope);
+        const nextAssignee = eligible.find(item => clean(item.uid) === clean(body.nextAssigneeUid));
+        const currentAssignee = eligible.find(item => clean(item.uid) === clean(record.assigneeUid));
+        if (!nextAssignee || !currentAssignee || !Number.isFinite(Number(nextAssignee.seniorityRank)) || !Number.isFinite(Number(currentAssignee.seniorityRank))) {
+          fail(409, "REQUEST_REASSIGNMENT_SENIORITY_UNAVAILABLE", "Official seniority ranks are required before reassignment.");
+        }
+        if (Number(nextAssignee.seniorityRank) > Number(currentAssignee.seniorityRank)) {
+          fail(403, "REQUEST_REASSIGNMENT_TOO_JUNIOR", "Reassignment must be to an officer of equal or higher seniority.");
+        }
+        const event = requestEvent(record, actor, "ASSIGNMENT_WITHDRAWN_NO_RESPONSE", now(), {
+          previousAssigneeUid: record.assigneeUid, nextAssigneeUid: nextAssignee.uid, minimumWaitDays: 14
+        });
+        const next = await appendAudit(store, {
+          ...record, assigneeUid: nextAssignee.uid,
+          assigneeEmail: clean(nextAssignee.email || nextAssignee.emailAddress),
+          assigneeAppointment: nextAssignee.appointmentTitle || nextAssignee.authorityRole,
+          assigneeAssignedAt: event.at,
+          previousAssignments: [...(record.previousAssignments || []), {
+            assigneeUid: record.assigneeUid, withdrawnAt: event.at, reason: "NO_RESPONSE_AFTER_14_DAYS"
+          }]
+        }, event);
+        const notificationSent = await notify(deps, env, nextAssignee.email || nextAssignee.emailAddress,
+          "IRPA request reassigned after no response: " + record.title,
+          "Request " + id + " has been reassigned to you after the previous assignment remained unanswered for fourteen days.");
+        return json(200, { ok: true, request: next, notificationSent });
+      }
+
+      if (action === "escalate" && request.method === "POST") {
+        if (record.requesterUid !== actor.uid) fail(403, "REQUEST_ESCALATION_OWNER_REQUIRED", "Only the requester may escalate this request.");
+        if (record.status !== "PENDING_AUTHORISATION") fail(409, "REQUEST_NOT_PENDING", "Only a pending request may be escalated.");
+        const scope = { portal: record.resolverPortal || requestResolverScope(record).portal, docType: record.resolverDocType || requestResolverScope(record).docType };
+        const eligible = await candidatesFor({ uid: actor.uid, authorityRole: record.requesterAuthorityRole, category: record.category, documentType: record.documentType }, env, deps, scope);
+        const selected = eligible.find(item => clean(item.uid) === clean(body.authorisingOfficerUid));
+        const current = eligible.find(item => clean(item.uid) === clean(record.assigneeUid));
+        if (!selected || !current || !Number.isFinite(Number(selected.seniorityRank)) || !Number.isFinite(Number(current.seniorityRank)) ||
+            Number(selected.seniorityRank) > Number(current.seniorityRank)) {
+          fail(403, "REQUEST_ESCALATION_AUTHORITY_INVALID", "Escalation must go to a currently eligible officer of equal or higher seniority.");
+        }
+        const reason = textField(body.reason, 2000) || "Escalated request — no response at current stage.";
+        const event = requestEvent(record, actor, "ESCALATED", now(), {
+          previousAssigneeUid: record.assigneeUid, nextAssigneeUid: selected.uid, reason
+        });
+        const next = await appendAudit(store, {
+          ...record, assigneeUid: selected.uid,
+          assigneeEmail: clean(selected.email || selected.emailAddress),
+          assigneeAppointment: selected.appointmentTitle || selected.authorityRole,
+          assigneeAssignedAt: event.at,
+          escalationUid: selected.uid, escalationReason: reason
+        }, event);
+        const notificationSent = await notify(deps, env, selected.email || selected.emailAddress,
+          "IRPA request escalated: " + record.title,
+          "Request " + id + " has been escalated to you. Reason: " + reason);
         return json(200, { ok: true, request: next, notificationSent });
       }
 

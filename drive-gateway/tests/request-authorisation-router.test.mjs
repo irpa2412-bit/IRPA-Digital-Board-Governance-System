@@ -38,6 +38,13 @@ function fixture({ authorityRole = "Programme Officer", supportingDocuments = {}
     readAccessAuthoritySession: async () => ({ authorityRole }),
     verifyAuthority: async () => ({ verified: true }),
     getFirestoreAdminAccessToken: async () => "mock-token",
+    resolveRequestOwnerProfile: async () => ({
+      ownerProfileId: "office-profile-1",
+      ownerProfileFolderId: "office-drive-folder-1",
+      ownerAuthorityRole: authorityRole,
+      ownerAuthorityCapacity: "DIRECT_APPOINTMENT",
+      ownerAuthorityDelegationId: null
+    }),
     getFirestoreDocument: async (_env, path) => {
       const id = decodeURIComponent(String(path).split("/").pop());
       return supportingDocuments[id] || null;
@@ -246,8 +253,10 @@ test("request destination closes only after verifying the issued document belong
     readAccessAuthoritySession: async () => ({ authorityRole: "Programme Officer" }),
     verifyAuthority: async () => ({ verified: true }),
     getIssuedDocument: async () => ({
-      ownerUid: "requester-1", documentType: "DONOR_FINANCIAL_REPORT",
-      reference: "IRPA-DFRPT-2026-000001", issuanceStatus: "ISSUED", status: "WORKING", fileId: "drive-file-1", archiveFolderId: "archive-folder-1", pdfAttachedAt: "2026-12-23T09:00:00.000Z"
+      ownerUid: "requester-1", ownerProfileId: "office-profile-1", ownerProfileFolderId: "office-drive-folder-1",
+      documentType: "DONOR_FINANCIAL_REPORT", reference: "IRPA-DFRPT-2026-000001",
+      issuanceStatus: "ISSUED", status: "WORKING", fileId: "drive-file-1",
+      archiveFolderId: "archive-folder-1", pdfAttachedAt: "2026-12-23T09:00:00.000Z"
     }),
     sendNotification: async () => true,
     clock: () => Date.parse("2026-12-23T09:00:00.000Z")
@@ -367,4 +376,84 @@ test("request submission refuses a supporting document registered to a different
   assert.equal((await response.json()).code, "SUPPORTING_DOCUMENT_OWNER_REQUIRED");
   assert.equal(f.records.size, 0);
   assert.equal(f.audits.size, 0);
+});
+
+
+test("request captures selected office-profile owner and its My Documents folder", async () => {
+  const f = fixture();
+  const response = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Governance", requestType: "Office-owned request", title: "Office owner fixture",
+    tier: 2, authorisingOfficerUid: "ed-1"
+  });
+  assert.equal(response.status, 201);
+  const request = (await response.json()).request;
+  assert.equal(request.requesterUid, "requester-1");
+  assert.equal(request.ownerProfileId, "office-profile-1");
+  assert.equal(request.ownerProfileFolderId, "office-drive-folder-1");
+  assert.equal(request.ownerAuthorityRole, "Programme Officer");
+});
+
+test("request destination rejects UID ownership without matching selected office-profile ownership", async () => {
+  const f = fixture();
+  const created = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Finance", requestType: "Funding request", title: "Wrong office owner fixture",
+    tier: 2, authorisingOfficerUid: "ed-1", documentType: "DONOR_FINANCIAL_REPORT",
+    documentFields: {
+      date: "2026-12-23", donor: "TRIAL Donor", project: "TRIAL Project",
+      periodStart: "2026-01-01", periodEnd: "2026-12-31", currency: "TZS",
+      preparedBy: "TRIAL Officer", approvedBy: "Executive Director"
+    }
+  });
+  const id = (await created.json()).request.id;
+  const approver = createRequestAuthorisationRouter({
+    createStore: () => f.store,
+    authenticateFirebaseRequest: async () => ({ user_id: "ed-1" }),
+    readAccessAuthoritySession: async () => ({ authorityRole: "Executive Director" }),
+    verifyAuthority: async () => ({ verified: true }),
+    assertApproverEligible: async () => ({ appointmentTitle: "Executive Director" })
+  });
+  await call(approver, "/api/requests-authorisation/requests/" + id + "/approve", "POST", {});
+  const requester = createRequestAuthorisationRouter({
+    createStore: () => f.store,
+    authenticateFirebaseRequest: async () => ({ user_id: "requester-1" }),
+    readAccessAuthoritySession: async () => ({ authorityRole: "Programme Officer" }),
+    verifyAuthority: async () => ({ verified: true }),
+    getIssuedDocument: async () => ({
+      ownerUid: "requester-1", documentType: "DONOR_FINANCIAL_REPORT",
+      reference: "IRPA-DFRPT-2026-000002", issuanceStatus: "ISSUED",
+      status: "WORKING", fileId: "drive-file-2", archiveFolderId: "archive-folder-2",
+      pdfAttachedAt: "2026-12-23T09:00:00.000Z"
+    })
+  });
+  const response = await call(requester, "/api/requests-authorisation/requests/" + id + "/destination", "POST", {
+    documentId: "issued-document-2", reference: "IRPA-DFRPT-2026-000002"
+  });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).code, "REQUEST_DESTINATION_DOCUMENT_NOT_VERIFIED");
+});
+
+test("request reminders stay OFF unless the separate reminder flag is explicitly enabled", async () => {
+  const f = fixture();
+  const created = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Governance", requestType: "Reminder fixture", title: "No scheduled reminder",
+    tier: 2, authorisingOfficerUid: "ed-1"
+  });
+  const id = (await created.json()).request.id;
+  const response = await call(f.route, "/api/requests-authorisation/requests/" + id + "/remind", "POST", {});
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).code, "REQUEST_REMINDERS_DISABLED");
+});
+
+test("request withdrawal is unavailable before two weeks and requires eligible reassignment", async () => {
+  const f = fixture();
+  const created = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Governance", requestType: "Withdrawal fixture", title: "Wait fourteen days",
+    tier: 2, authorisingOfficerUid: "ed-1"
+  });
+  const id = (await created.json()).request.id;
+  const response = await call(f.route, "/api/requests-authorisation/requests/" + id + "/withdraw", "POST", {
+    nextAssigneeUid: "dio-1"
+  });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).code, "REQUEST_WITHDRAWAL_TOO_EARLY");
 });
