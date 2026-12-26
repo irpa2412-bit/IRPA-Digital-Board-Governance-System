@@ -36,6 +36,7 @@ test("owner collection page fits a phone viewport and keeps rows readable",async
   const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET, OPTIONS","access-control-allow-headers":"authorization, x-payment-session, content-type","access-control-expose-headers":"x-document-sha256"};
   if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers:cors});
   const url=new URL(route.request().url());
+  if(url.pathname.endsWith("/requester-signed/s1.pdf")||url.pathname.endsWith("/requester-payment-details/s1.pdf"))return route.fulfill({status:200,contentType:"application/pdf",headers:cors,body:pdf});
   if(url.pathname.endsWith("/collection")){
    expect(url.searchParams.has("session")).toBe(false);
    return route.fulfill({status:200,contentType:"application/json",headers:cors,body:JSON.stringify({ok:true,id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"IN_PROGRESS",sessionToken:"owner-session",sourceHash:pdfHash,compiledSheetHash:pdfHash,rows:[{signerId:"s1",signerName:"Signer One",status:"SIGNED",signedAt:"2026-12-25T10:00:00Z"},{signerId:"s2",signerName:"Signer Two",status:"PENDING",signedAt:null},{signerId:"s3",signerName:"Signer Three",status:"PENDING",signedAt:null}]})});
@@ -50,6 +51,12 @@ test("owner collection page fits a phone viewport and keeps rows readable",async
  await expect(page.locator("tbody tr").nth(0).locator("td").nth(1)).toHaveText("Signed");
  await expect(page.locator("tbody tr").nth(1).locator("td").nth(1)).toHaveText("Pending");
  await expect(page.locator("tbody tr").nth(2).locator("td").nth(1)).toHaveText("Pending");
+ const signedDownloadPromise=page.waitForEvent("download");
+ await page.getByRole("button",{name:"Download signed document"}).click();
+ expect((await signedDownloadPromise).suggestedFilename()).toBe("IRPA-signed-payment-document.pdf");
+ const detailsDownloadPromise=page.waitForEvent("download");
+ await page.getByRole("button",{name:"Download Gateway payment details"}).click();
+ expect((await detailsDownloadPromise).suggestedFilename()).toBe("IRPA-payment-particulars.pdf");
  await expect.poll(()=>ownerAssetSessionHeaders.includes("owner-session")).toBe(true);
  const dimensions=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));
  expect(dimensions.document,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
