@@ -52,7 +52,6 @@ export async function handlePaymentSheetRoute(request,ctx){
  const signMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/sign$/);
  const collectionMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/collection$/);
  const previewMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-preview\/([A-Za-z0-9_-]{1,100})\.pdf$/);
- const termsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/terms$/);
  const manageMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/manage$/);
  const particularsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/particulars$/);
  const mobileMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/mobile-verification$/);
@@ -108,11 +107,6 @@ export async function handlePaymentSheetRoute(request,ctx){
    return json({ok:true,...result},201,{"cache-control":"no-store",...headers});
   }
   if(method==="GET"&&legacyCopyMatch)throw fail("Signer-copy access requires the verified invitation session.",403,"PAYMENT_SHEET_SIGN_SESSION_REQUIRED");
-  if(method==="POST"&&termsMatch){
-   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Payer terms acceptance is required.");}
-   const result=await withPaymentSheetLock(ctx,termsMatch[1],()=>service.acceptPayerTerms({id:termsMatch[1],actor:user,termsVersion:body.termsVersion}));
-   return json(result,200,{"cache-control":"no-store",...headers});
-  }
   if(method==="GET"&&manageMatch){
    const user=await requireFreshUser(ctx,request);
    const result=await service.requesterOverview({id:manageMatch[1],actor:user});
