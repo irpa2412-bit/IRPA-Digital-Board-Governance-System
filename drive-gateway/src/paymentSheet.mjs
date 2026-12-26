@@ -815,6 +815,30 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await saveRecord(record);
       return {ok:true,mobileNumberVerified:true,mobileVerifiedByUid:row.mobileVerifiedByUid,mobileVerifiedAt:row.mobileVerifiedAt};
     },
+    async getAudit({id,actor}) {
+      const record=await getRecord(id);
+      if(String(actor?.uid||"")!==String(record.requesterUid)&&String(actor?.uid||"")!==String(record.documentOwnerUid))throw fail("Only the document owner may read the payment-sheet audit trail.",403,"PAYMENT_SHEET_AUDIT_FORBIDDEN");
+      await meta.create("paymentSheets_audit",crypto.randomUUID(),{paymentSheetId:record.id,event:"PAYMENT_SHEET_AUDIT_VIEWED",actorOffice:"Document Owner",actorUid:String(actor.uid),capacity:"DOCUMENT_OWNER",at:now().toISOString()});
+      const events=await meta.list("paymentSheets_audit","paymentSheetId",id,200);
+      return {ok:true,id,events:events.map(({id:_id,paymentSheetId,event,actorOffice,actorUid,capacity,at})=>({event,actorOffice,actorUid,capacity,at}))};
+    },
+    async cleanupTrial({id,actor}) {
+      const record=await getRecord(id);
+      if(String(actor?.uid||"")!==String(record.requesterUid)||String(actor?.uid||"")!==String(record.documentOwnerUid))throw fail("Only the authenticated document owner may clean this payment sheet.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
+      if(record.recordOrigin!=="TRIAL"||record.environment!=="TRIAL"||record.trialData!==true||record.fixture!==true||!String(record.fixtureRunId||""))throw fail("Only explicitly marked TRIAL payment sheets can be cleaned by this route.",409,"PAYMENT_TRIAL_CLEANUP_ACTUAL_RECORD_FORBIDDEN");
+      const storageIds=new Set([record.originalStorageId,record.compiledSheetStorageId,...(record.signerCopies||[]).map(item=>item.storageId)]);
+      for(const row of record.signers||[]){
+        storageIds.add(row.signedStorageId);storageIds.add(row.signatureStorageId);
+        for(const history of row.signatureHistory||[]){storageIds.add(history.signedStorageId);storageIds.add(history.signatureStorageId);}
+      }
+      storageIds.delete(null);storageIds.delete(undefined);storageIds.delete("");
+      await meta.create("paymentSheets_audit",crypto.randomUUID(),{paymentSheetId:record.id,event:"PAYMENT_TRIAL_CLEANUP_STARTED",actorOffice:"Document Owner",actorUid:String(actor.uid),capacity:"DOCUMENT_OWNER",at:now().toISOString()});
+      const outcomes=await Promise.allSettled([...storageIds].map(storageId=>storage.delete(String(storageId))));
+      if(outcomes.some(result=>result.status==="rejected"))throw fail("TRIAL artifact cleanup was incomplete. The record was retained for a safe retry.",503,"PAYMENT_TRIAL_CLEANUP_INCOMPLETE");
+      await meta.delete("paymentSheets",id);
+      await meta.create("paymentSheets_audit",crypto.randomUUID(),{paymentSheetId:id,event:"PAYMENT_TRIAL_CLEANED",actorOffice:"Document Owner",actorUid:String(actor.uid),capacity:"DOCUMENT_OWNER",at:now().toISOString()});
+      return {ok:true,cleanedArtifactCount:storageIds.size,auditRetained:true};
+    },
     async markPaid({id,signerId,actor,idempotencyKey,financeAuthorized=false}) {
       const record=await getRecord(id);
       const designatedFinance=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
