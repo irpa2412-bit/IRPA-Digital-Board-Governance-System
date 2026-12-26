@@ -131,7 +131,7 @@ test("stage authorisation is limited to its assigned fields and audited separate
  const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
  const ui=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
  assert.match(source,/authorisedFields:decision==="APPROVE"\?\(stage\.fieldNames\|\|\[\]\):\[\]/);
- assert.match(source,/OFFICER_FIELD_LIMIT_EXCEEDED/);
+ assert.match(source,/STAGE_FIELD_SCOPE_FORBIDDEN|STAGE_FIELDS_REQUIRED/);
  assert.match(ui,/Submitted fields — visible for review/);
  assert.match(ui,/Assigned for authorisation/);
  assert.match(ui,/Only the fields assigned to this approval stage/);
