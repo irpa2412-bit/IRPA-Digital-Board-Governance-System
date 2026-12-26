@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import { PDFDocument, PDFName, StandardFonts } from "pdf-lib";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
-import { createPaymentSheetService, decodeAndValidateMaskedPaymentPng, sha256Hex } from "../src/paymentSheet.mjs";
+import { createPaymentSheetService, decodeAndValidateMaskedPaymentPng, sha256Hex, createFinancePaymentPdf } from "../src/paymentSheet.mjs";
 import { dispatchFeatureModule } from "../src/featureModuleDispatcher.mjs";
 import {
   encryptPaymentParticulars,decryptPaymentParticulars,validatePaymentSheetConfiguration,
@@ -394,6 +394,13 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const paidFinancePdf=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"finance-uid"});assert.equal(paidFinancePdf.status,200,"paid rows remain in Finance reports");
 
  const record=await meta.get("paymentSheets",id);
+ for(const signer of record.signers){
+  const signedPdf=await PDFDocument.load(await storage.get(signer.signedStorageId));
+  assert.equal(signedPdf.getTitle(),"");assert.equal(signedPdf.getAuthor(),"");assert.equal(signedPdf.getSubject(),"");assert.equal(signedPdf.getCreator(),"");assert.equal(signedPdf.getProducer(),"");assert.deepEqual(signedPdf.getKeywords(),[]);
+ }
+ const financeBytes=await createFinancePaymentPdf({record,rows:[]});
+ const financePdf=await PDFDocument.load(financeBytes);
+ assert.equal(financePdf.getTitle(),"");assert.equal(financePdf.getAuthor(),"");assert.equal(financePdf.getSubject(),"");assert.equal(financePdf.getCreator(),"");assert.equal(financePdf.getProducer(),"");assert.deepEqual(financePdf.getKeywords(),[]);
  assert.equal(record.recordOrigin,"TRIAL");assert.equal(record.environment,"TRIAL");assert.equal(record.trialData,true);assert.equal(record.fixture,true);assert.equal(record.fixtureRunId,id);assert.equal(record.confidentialityLevel,"L2");assert.equal(record.designatedFinanceOffice,"Finance");
  const accessEvents=await meta.list("paymentSheets_audit");
  assert.ok(accessEvents.some(event=>event.event==="PAYMENT_SOURCE_PDF_READ"),"source PDF reads are audited");
