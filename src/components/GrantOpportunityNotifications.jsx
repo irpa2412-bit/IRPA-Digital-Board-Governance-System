@@ -1,20 +1,32 @@
 import React,{useEffect,useState} from "react";
+import {collection,getDocs,limit,orderBy,query} from "firebase/firestore";
+import {auth,db} from "../firebase/config";
 
-export default function GrantOpportunityNotifications({opportunities=[],uid=""}){
+export default function GrantOpportunityNotifications(){
  const [current,setCurrent]=useState(null);
  const [queue,setQueue]=useState([]);
+ const uid=auth.currentUser?.uid||"";
  useEffect(()=>{
-  if(!uid){setCurrent(null);setQueue([]);return;}
+  if(!uid)return;
+  let active=true;
   const key="irpa-grant-notifications-seen:"+uid;
   const readSeen=()=>{try{return new Set(JSON.parse(localStorage.getItem(key)||"[]"))}catch{return new Set()}};
-  const seen=readSeen();
-  const recent=(Array.isArray(opportunities)?opportunities:[]).map(item=>({...item})).filter(item=>{
-   const raw=item.createdAt?.toDate?item.createdAt.toDate():new Date(item.createdAt||0);
-   return item.id&&!seen.has(item.id)&&Number.isFinite(raw.getTime())&&(Date.now()-raw.getTime())<14*24*60*60*1000;
-  }).sort((a,b)=>millis(b.createdAt)-millis(a.createdAt));
-  setQueue(recent);
-  setCurrent(recent[0]||null);
- },[uid,opportunities]);
+  const load=async()=>{
+   try{
+    const snapshot=await getDocs(query(collection(db,"grantOpportunities"),orderBy("createdAt","desc"),limit(50)));
+    if(!active)return;
+    const seen=readSeen();
+    const recent=snapshot.docs.map(d=>({id:d.id,...d.data()})).filter(item=>{
+     const raw=item.createdAt?.toDate?item.createdAt.toDate():new Date(item.createdAt||0);
+     return item.id&&!seen.has(item.id)&&Number.isFinite(raw.getTime())&&(Date.now()-raw.getTime())<14*24*60*60*1000;
+    }).sort((a,b)=>millis(b.createdAt)-millis(a.createdAt));
+    setQueue(recent);
+    setCurrent(recent[0]||null);
+   }catch(error){console.warn("Grant update notification feed unavailable",error)}
+  };
+  load();
+  return()=>{active=false};
+ },[uid]);
  function dismiss(){
   if(!current)return;
   const key="irpa-grant-notifications-seen:"+uid;
