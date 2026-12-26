@@ -218,8 +218,8 @@ test("Finance Director can render INVOICE and Cash Receipt forms and generate fi
   await form.getByRole("button", { name: "Review complete form" }).click();
   await expect(review).toBeVisible();
   await assertReviewLayer(review);
-  await expect(review.getByRole("button", { name: "Confirm and submit for authorisation" })).toBeVisible();
-  await expect(review.getByRole("button", { name: "Confirm and submit for authorisation" })).toBeEnabled();
+  await expect(review.getByRole("button", { name: "Confirm and issue document" })).toBeVisible();
+  await expect(review.getByRole("button", { name: "Confirm and issue document" })).toBeEnabled();
   await expect(review.getByText("Fixture Payer", { exact: true })).toBeVisible();
   const receiptDownload = page.waitForEvent("download");
   await review.getByRole("button", { name: "Confirm and issue document" }).click();
