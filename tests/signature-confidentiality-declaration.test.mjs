@@ -33,6 +33,7 @@ test("confidential drafts fail closed unless the authenticated owner accepted th
  assert.match(gateway,/declaration\.actorUid!==uid/);
  assert.match(gateway,/IRPA-CONFIDENTIAL-SIGNING-1\.0/);
  assert.match(gateway,/confidentialityDeclarationAccepted:confidentialRequired/);
+ assert.match(gateway,/confidentialityDeclaration:confidentialRequired\?\{accepted:true,version:declaration\.version,text:declaration\.text,acceptedAt:now,actorUid:uid\}:null/);
 });
 
 test("ordinary non-confidential signing keeps its existing path and does not require the declaration",()=>{
