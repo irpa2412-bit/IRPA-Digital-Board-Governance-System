@@ -501,10 +501,13 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  assert.equal(resigned.status,200);assert.equal((await resigned.json()).status,"SIGNED");
  const compiledAfterResign=await call("/api/payment-sheets/"+id+"/compiled.pdf",{user:"owner-1"});assert.equal(compiledAfterResign.status,200);assert.ok(compiledAfterResign.headers.get("x-document-sha256"));
 
+ const signedHashBeforeFinanceDocument=(await meta.get("paymentSheets",id)).signers.find(row=>row.signerId==="preview-one").signedHash;
  const documentBytes=Buffer.from("%PDF-1.4\\nSynthetic verification document for signer one\\n%%EOF");
  const documentForm=new FormData();documentForm.append("document",new Blob([documentBytes],{type:"application/pdf"}),"verification-one.pdf");
+ const senderCannotAttach=await call("/api/payment-sheets/"+id+"/signers/preview-one/verification-document",{method:"POST",user:"owner-1",formData:documentForm});assert.equal(senderCannotAttach.status,403,"only Finance can attach a verification document");
  const documentUpload=await call("/api/payment-sheets/"+id+"/signers/preview-one/verification-document",{method:"POST",user:"finance-uid",formData:documentForm});
  assert.equal(documentUpload.status,201);assert.equal((await documentUpload.json()).verificationDocumentAttached,true);
+ const signedHashAfterFinanceDocument=(await meta.get("paymentSheets",id)).signers.find(row=>row.signerId==="preview-one").signedHash;assert.equal(signedHashAfterFinanceDocument,signedHashBeforeFinanceDocument,"attaching a Finance verification document must not alter the signature document");
  const signerDocument=await call("/api/payment-sheets/"+id+"/signers/preview-one/verification-document",{user:"owner-as-signer"});
  assert.equal(signerDocument.status,403,"verification attachments are hidden from every signer");
  const senderDocument=await call("/api/payment-sheets/"+id+"/signers/preview-one/verification-document",{user:"owner-1"});
