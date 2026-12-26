@@ -166,13 +166,14 @@ test("Finance Director can render INVOICE and Cash Receipt forms and generate fi
   await fieldGate.getByRole("radio", { name: /Trial data — testing and demonstrations/ }).check();
   await fieldGate.getByRole("button", { name: "Confirm environment and continue" }).click();
   await expect(fieldGate).toHaveCount(0);
+  // Choose the target document type before loading its eligible authorisers.
+  await form.locator("select").first().selectOption("INVOICE");
 
   const authoriserSelect = form.locator("#irpa-authorising-officer");
   await expect(authoriserSelect.locator('option[value="director-1"]')).toBeAttached({ timeout: 15000 });
   await authoriserSelect.selectOption("director-1");
   await expect(authoriserSelect).toHaveValue("director-1");
   const field = label => form.locator(".form-field").filter({ hasText: label }).locator("input, select, textarea").first();
-  await form.locator("select").first().selectOption("INVOICE");
   await expect(field("Agreed funding claim amount")).toBeVisible();
   await field("Date").fill("2026-12-17");
   await field("Grantor / Funding Institution").fill("Fixture Funder");
