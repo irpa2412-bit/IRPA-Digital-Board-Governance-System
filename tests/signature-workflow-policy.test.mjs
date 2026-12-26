@@ -547,6 +547,12 @@ test("confidential payment requester completion submits explicit parallel signat
  assert.ok(palette.includes("Mark each page separately."),"requester must receive explicit page-by-page masking instructions");
  assert.ok(palette.includes("drag across the exact rectangle"),"requester must be instructed to mark precise allowed regions");
  assert.match(gateway,/const signerTasks=record\.signers\.map\(async row=>/);
+ assert.doesNotMatch(gateway,/PAYMENT_SHEET_REQUESTER_CANNOT_SIGN/,"the requester may also be an assigned signer");
+ assert.doesNotMatch(gateway,/markPaid|PAYMENT_MARKED_PAID|paymentIdempotencyKey|PAYMENT_DUPLICATE_BLOCKED/,"the workflow must not contain payment transaction state or double-payment controls");
+ assert.match(gateway,/async attachVerificationDocument/,"Finance may attach a separate verification document");
+ assert.match(gateway,/async getVerificationDocument/,"verification-document retrieval is Finance-authorised");
+ assert.doesNotMatch(palette,/Record payment|Mark paid/,"the requester palette must not contain payment transaction actions");
+ assert.match(browserSpec,/ownerSignerUid=/,"the three-signer browser acceptance includes the sender as one signer");
  assert.match(gateway,/Promise\.all\(\[Promise\.all\(signerTasks\),ownerTask\]\)/);
  assert.match(processor,/MAX_PIXELS_PER_PAGE = 2_100_000/);
  assert.match(processor,/MAX_TOTAL_PIXELS = 12_500_000/);
