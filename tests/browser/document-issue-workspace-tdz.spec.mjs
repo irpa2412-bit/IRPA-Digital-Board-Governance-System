@@ -213,7 +213,6 @@ test("Finance Director can render INVOICE and Cash Receipt forms and generate fi
   await field("Amount").fill("500");
   await field("Payment Method").fill("Bank transfer");
   await field("Source Reference").fill("FIXTURE-RECEIPT-001");
-  await expect(form.getByRole("button", { name: "Review complete form" })).toHaveCount(0);
   await expect(form.getByRole("button", { name: "Refresh authorisation status" })).toHaveCount(0);
   await expect(form.getByRole("button", { name: "Review complete form" })).toBeVisible();
   await form.getByRole("button", { name: "Review complete form" }).click();
