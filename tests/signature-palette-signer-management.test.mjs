@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const source=fs.readFileSync("src/pages/SignaturePlatform.jsx","utf8");
+const uploadSource=fs.readFileSync("src/pages/SignaturePlatformWithUpload.jsx","utf8");
 
 test("palette field placement assigns new fields to the active signer, including an owner-only workflow",()=>{
   assert.match(source,/const addAt=\(type,x=50,y=20\)=>\{if\(!pdf\|\|pageError\)/);
@@ -57,32 +58,31 @@ test("signature field palette keeps text and disabled controls readable against 
 });
 
 
-test("confidential payment documents open the dedicated masking palette only after declaration",()=>{
-  assert.ok(source.includes('import ConfidentialPaymentSheetPalette from "./ConfidentialPaymentSheetPalette";'));
-  assert.ok(source.includes("function isConfidentialPaymentDocument(document)"));
-  assert.ok(source.includes('classification==="CONFIDENTIAL"'));
-  assert.ok(source.includes('type.includes("PAYMENT")&&type.includes("SHEET")'));
-  assert.ok(source.includes('data-testid="confidential-payment-document-palette"'));
-  assert.ok(source.includes("Confidentiality declaration:"));
-  assert.ok(source.includes("{declared?<ConfidentialPaymentSheetPalette"));
-  assert.ok(source.includes("recipients={workflowRecipients}"));
+test("confidential payment documents use the existing upload-workspace masking entry point after declaration",()=>{
+  assert.ok(uploadSource.includes('import ConfidentialPaymentSheetPalette from "./ConfidentialPaymentSheetPalette";'));
+  assert.ok(uploadSource.includes('data-confidential-payment-sheet-entry="true"'));
+  assert.ok(uploadSource.includes("Confidentiality declaration:"));
+  assert.ok(uploadSource.includes("{paymentPaletteReady"));
+  assert.ok(uploadSource.includes("<ConfidentialPaymentSheetPalette sourceUrl={sourceUrl}"));
+  assert.ok(uploadSource.includes("recipients={paymentSigners}"));
 });
 
 
-test("payment-sheet assigner must enter and confirm the owner's collection email",()=>{
-  assert.ok(source.includes('data-testid="payment-sheet-owner-collection-email"'));
-  assert.ok(source.includes('Owner\'s collection email<input type="email" required'));
-  assert.ok(source.includes('Confirm owner\'s collection email<input type="email" required'));
-  assert.ok(source.includes("setOwnerCollectionEmail(event.target.value)"));
-  assert.ok(source.includes("setOwnerCollectionEmailConfirmation(event.target.value)"));
-  assert.ok(source.includes("normalizedOwnerEmail===normalizedOwnerEmailConfirmation"));
-  assert.ok(source.includes("It may belong to someone other than the signed-in user."));
+test("payment-sheet assigner must enter and confirm an independently chosen owner collection email",()=>{
+  assert.ok(uploadSource.includes('data-testid="payment-sheet-owner-collection-email"'));
+  assert.ok(uploadSource.includes('Email for collecting signatures (document owner)'));
+  assert.ok(uploadSource.includes('Confirm owner\'s collection email'));
+  assert.ok(uploadSource.includes("setOwnerCollectionEmail(event.target.value)"));
+  assert.ok(uploadSource.includes("setOwnerCollectionEmailConfirmation(event.target.value)"));
+  assert.ok(uploadSource.includes("normalizedOwnerCollectionEmail===normalizedOwnerCollectionEmailConfirmation"));
+  assert.ok(uploadSource.includes("It may belong to someone other than the signed-in user."));
 });
 
-test("the existing payment palette opens only after the confirmed owner email matches",()=>{
-  assert.equal((source.match(/import ConfidentialPaymentSheetPalette from/g)||[]).length,1);
-  assert.equal((source.match(/<ConfidentialPaymentSheetPalette /g)||[]).length,1);
-  assert.ok(source.includes("{declared&&ownerEmailConfirmed?<ConfidentialPaymentSheetPalette"));
-  assert.ok(source.includes("ownerCollectionEmail={normalizedOwnerEmail}"));
-  assert.ok(!source.includes("ownerCollectionEmail={auth.currentUser?.email||\"\"}"));
+test("the single existing payment palette opens only after declaration and confirmed owner email",()=>{
+  assert.equal((uploadSource.match(/import ConfidentialPaymentSheetPalette from/g)||[]).length,1);
+  assert.equal((uploadSource.match(/<ConfidentialPaymentSheetPalette /g)||[]).length,1);
+  assert.equal((source.match(/ConfidentialPaymentSheetPalette/g)||[]).length,0);
+  assert.ok(uploadSource.includes("const paymentPaletteReady=paymentMode&&confidentialityDeclared&&ownerEmailConfirmed;"));
+  assert.ok(uploadSource.includes("ownerCollectionEmail={normalizedOwnerCollectionEmail}"));
+  assert.ok(!uploadSource.includes("ownerCollectionEmail={auth.currentUser?.email||\"\"}"));
 });
