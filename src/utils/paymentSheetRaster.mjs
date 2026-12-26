@@ -1,5 +1,9 @@
 export const MAX_PAYMENT_SIGNER_VISIBLE_FRACTION = 0.70;
 
+function regionsOverlap(a,b){
+ return Number(a.page)===Number(b.page)&&Number(a.x)<Number(b.x)+Number(b.width)&&Number(b.x)<Number(a.x)+Number(a.width)&&Number(a.y)<Number(b.y)+Number(b.height)&&Number(b.y)<Number(a.y)+Number(a.height);
+}
+
 function unionCoverage(regions){
  const edges=[...new Set((regions||[]).flatMap(r=>[Number(r.x),Number(r.x)+Number(r.width)]).filter(Number.isFinite))].sort((a,b)=>a-b);
  let area=0;
@@ -25,6 +29,27 @@ export function validatePaymentMaskPlan(regions,signers){
  const shared=new Set((regions||[]).filter(r=>!r.signerUid).map(r=>r.category));
  for(const required of ["title","period","currency","headings","declaration"])if(!shared.has(required))errors.push("Mark the shared "+required+" region.");
  const pages=[...new Set((regions||[]).map(r=>Number(r.page)).filter(Number.isFinite))];
+ const sharedRegions=(regions||[]).filter(r=>!r.signerUid);
+ const privateRegions=(regions||[]).filter(r=>Boolean(r.signerUid));
+ for(const sharedRegion of sharedRegions){
+  for(const privateRegion of privateRegions){
+   if(regionsOverlap(sharedRegion,privateRegion)){
+    errors.push("A shared field overlaps a signer's private row or signature area. Move the regions apart before generating copies.");
+    break;
+   }
+  }
+ }
+ const seenSignerOverlap=new Set();
+ for(const left of privateRegions){
+  for(const right of privateRegions){
+   if(left.signerUid===right.signerUid||!regionsOverlap(left,right))continue;
+   const key=[left.signerUid,right.signerUid].sort().join(":")+":"+left.page;
+   if(!seenSignerOverlap.has(key)){
+    seenSignerOverlap.add(key);
+    errors.push("Signer-specific marked regions overlap between different signers on page "+left.page+". Each signer's row and signature must be isolated.");
+   }
+  }
+ }
  for(const signer of signers||[]){
   const own=(regions||[]).filter(r=>r.signerUid===signer.uid);
   if(!own.some(r=>r.category==="row"))errors.push("Mark "+(signer.name||signer.uid)+"'s payment row.");
