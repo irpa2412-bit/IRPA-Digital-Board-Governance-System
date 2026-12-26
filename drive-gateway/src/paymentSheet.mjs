@@ -311,16 +311,17 @@ export function createFinancePaymentPdf({record,rows}) {
 
 
 
-export function resolvePaymentSheetRecordProvenance({env={},input={},id=""}={}) {
-  const actual=env?.PAYMENT_SHEET_ACTUAL_DATA_ENABLED==="true"&&input?.dataMode==="ACTUAL"&&input?.actualDataConfirmed===true;
+export function resolvePaymentSheetRecordProvenance({input={},id="",actualDataGateOpen=false}={}) {
+  const actual=actualDataGateOpen===true&&input?.dataMode==="ACTUAL"&&input?.actualDataConfirmed===true;
   return actual
     ? {recordOrigin:"GATEWAY_ACTUAL",environment:"ACTUAL",trialData:false,fixture:false,fixtureRunId:null}
     : {recordOrigin:"TRIAL",environment:"TRIAL",trialData:true,fixture:true,fixtureRunId:String(id||"").slice(0,120)};
 }
 
-export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,notifyRequester,sendInvitation,audit,resolvePaymentFinanceAuthority,now=()=>new Date()}={}) {
+export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,notifyRequester,sendInvitation,audit,resolvePaymentFinanceAuthority,resolveActualDataGate,now=()=>new Date()}={}) {
   if(!meta||!storage) throw new Error("Payment Sheet metadata and private storage adapters are required.");
   const secret=()=>env?.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||"";
+  const actualDataGateOpen=async()=>typeof resolveActualDataGate==="function"&&await resolveActualDataGate()===true;
   const getRecord=async id=>{const value=await meta.get("paymentSheets",id);if(!value)throw fail("Payment sheet not found.",404,"PAYMENT_SHEET_NOT_FOUND");return value;};
   const saveRecord=async record=>{await meta.update("paymentSheets",record.id,record);return record;};
   const appendAudit=async(record,event)=>{record.audit.push(event);if(typeof audit?.write==="function")await audit.write(crypto.randomUUID(),{paymentSheetId:record.id,...event});};
@@ -525,7 +526,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     },
     async cleanupTrial({id,actor}) {
       const record=await getRecord(id);
-      if(env?.PAYMENT_SHEET_ACTUAL_DATA_ENABLED==="true")throw fail("TRIAL cleanup is blocked while the Gateway actual-data gate is open.",403,"PAYMENT_SHEET_TRIAL_CLEANUP_ACTUAL_GATE_OPEN");
+      if(await actualDataGateOpen())throw fail("TRIAL cleanup is blocked while the Gateway actual-data gate is open.",403,"PAYMENT_SHEET_TRIAL_CLEANUP_ACTUAL_GATE_OPEN");
       if(record.recordOrigin!=="TRIAL"||record.environment!=="TRIAL"||record.trialData!==true||record.fixture!==true||!String(record.fixtureRunId||""))throw fail("Only fully marked TRIAL fixtures may be cleaned by this route.",403,"PAYMENT_SHEET_TRIAL_CLEANUP_FORBIDDEN");
       if(String(actor?.uid||"")!==String(record.requesterUid||"")||String(actor?.uid||"")!==String(record.documentOwnerUid||""))throw fail("Only the authenticated document owner may clean this TRIAL record.",403,"PAYMENT_SHEET_TRIAL_CLEANUP_OWNER_REQUIRED");
       await meta.create("paymentSheets_audit",crypto.randomUUID(),{paymentSheetId:record.id,event:"PAYMENT_SHEET_TRIAL_CLEANUP_REQUESTED",actorOffice:"Document Owner",actorUid:String(actor.uid),capacity:"DOCUMENT_OWNER",at:now().toISOString()});
@@ -591,7 +592,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         throw error;
       }
       const record={
-        id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({env,input,id}),confidentialityLevel:"L2",designatedFinanceOffice:String(clean(input.designatedFinanceOffice)||"Finance"),title:config.title,period:config.period,
+        id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({input,id,actualDataGateOpen:await actualDataGateOpen()}),confidentialityLevel:"L2",designatedFinanceOffice:String(clean(input.designatedFinanceOffice)||"Finance"),title:config.title,period:config.period,
         requesterUid:requester.uid,documentOwnerUid:String(documentOwnerUid),
         originalHash,originalStorageId,sharedRegions:config.sharedRegions,
         totalsRevealed:config.totalsRevealed,signingMode:"PARALLEL",
