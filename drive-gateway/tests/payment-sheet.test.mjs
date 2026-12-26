@@ -379,7 +379,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   assert.equal(opened.status,200);openedBody=await opened.json();sessionToken=openedBody.signer.sessionToken;
   const currentParticularsVersion=openedBody.signer.particularsVersion;
   const ownCopy=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/copy.pdf",{user:uid,sessionToken});
-  assert.equal(ownCopy.status,200);assert.equal(ownCopy.headers.get("content-type"),"application/pdf");
+  assert.equal(ownCopy.status,200);assert.equal(ownCopy.headers.get("content-type"),"application/pdf");assert.equal(ownCopy.headers.get("x-document-sha256"),storedRecord.signerCopies.find(item=>item.signerId===signerId).copyHash);assert.equal(ownCopy.headers.get("x-original-document-sha256"),null,"signers must not receive the source-document fingerprint");
   for(const [otherSigner,,otherEmail] of signerOrder){
    if(otherSigner===signerId)continue;
    const crossCopy=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/copy.pdf",{user:uid,sessionToken});
