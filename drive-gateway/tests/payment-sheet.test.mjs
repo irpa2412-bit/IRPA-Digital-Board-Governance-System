@@ -597,9 +597,8 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
 
 test("payment-sheet provenance defaults to TRIAL unless the Gateway actual-data gate and owner choice are both present", async () => {
   const { resolvePaymentSheetRecordProvenance } = await import("../src/paymentSheet.mjs");
-  assert.deepEqual(resolvePaymentSheetRecordProvenance({ actualDataGateOpen: false, input: { dataMode: "ACTUAL", actualDataConfirmed: true }, id: "fixture-run" }), {
-    recordOrigin: "TRIAL", environment: "TRIAL", trialData: true, fixture: true, fixtureRunId: "fixture-run"
-  });
+  assert.throws(()=>resolvePaymentSheetRecordProvenance({ actualDataGateOpen: false, input: { dataMode: "ACTUAL", actualDataConfirmed: true }, id: "fixture-run" }),error=>error.code==="PAYMENT_SHEET_ACTUAL_DATA_GATE_CLOSED");
+  assert.throws(()=>resolvePaymentSheetRecordProvenance({ actualDataGateOpen: true, input: { dataMode: "ACTUAL", actualDataConfirmed: false }, id: "fixture-run" }),error=>error.code==="PAYMENT_SHEET_ACTUAL_CONFIRMATION_REQUIRED");
   assert.deepEqual(resolvePaymentSheetRecordProvenance({ actualDataGateOpen: true, input: { dataMode: "TRIAL" }, id: "fixture-run" }), {
     recordOrigin: "TRIAL", environment: "TRIAL", trialData: true, fixture: true, fixtureRunId: "fixture-run"
   });
