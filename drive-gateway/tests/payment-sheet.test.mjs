@@ -303,6 +303,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const pages=preparedPngPages(input,1),form=appendPngUploads(new FormData(),input,pages,source),mail=[];
  const identities={
   "owner-1":{uid:"owner-1",email:"owner@example.org",emailVerified:true},
+  "owner-as-signer":{uid:"owner-1",email:"one@example.org",emailVerified:true},
   "owner-unverified":{uid:"owner-unverified",email:"owner@example.org",emailVerified:false},
   "one-uid":{uid:"one-uid",email:"one@example.org",emailVerified:true},
   "two-uid":{uid:"two-uid",email:"two@example.org",emailVerified:true},
@@ -369,6 +370,11 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   const [signerId,uid,email]=signerOrder[index],invite=mail.find(message=>message.kind==="signer"&&message.email===email);
   assert.ok(invite,"the assigned signer received an invitation");assert.equal(new URL(invite.link).searchParams.get("portal"),"Signature Platform","signer invitations open the Signature Portal route");
   const token=new URL(invite.link).searchParams.get("paymentSignerToken");
+  if(index===0){
+   const requesterAsSigner=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:"owner-as-signer",body:{token}});
+   assert.equal(requesterAsSigner.status,403,"the requester UID cannot redeem a signer invitation even when its email matches");
+   assert.equal((await requesterAsSigner.json()).code,"PAYMENT_SHEET_REQUESTER_CANNOT_SIGN");
+  }
   let opened=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:uid,body:{token}});
   assert.equal(opened.status,200);let openedBody=await opened.json(),sessionToken=openedBody.signer.sessionToken,oldParticularsVersion=openedBody.signer.particularsVersion;
   const particulars=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/particulars",{method:"POST",user:uid,body:{particulars:{provider:"Synthetic Mobile",mobileNumber:"+25570000000"+(index+1),registeredName:"Synthetic Signer "+(index+1)}}});assert.equal(particulars.status,200);
