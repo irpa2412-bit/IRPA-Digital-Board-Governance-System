@@ -74,18 +74,24 @@ async function call(h,uid,path,method="GET",body){
  h.setActor(uid);const response=await h.route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-irpa-access-session":"test"},...(body?{body:JSON.stringify(body)}:{})}),env,path);
  return {response,data:await response.json()};
 }
-test("staff may authorise multiple fields, but cannot authorise a document they initiated",async()=>{
+test("staff may hold initiator and authorizer roles across documents, but cannot authorise their own",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
  let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{
   formType,
   stages:[
-   {stageName:"Amount and period",assigneeUid:"director-senior",fieldNames:["amount","period"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]},
-   {stageName:"Recovery details",assigneeUid:"director-senior",fieldNames:["recoveryMonths","monthlyRecovery"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}
+   {stageName:"Amount and period",assigneeUid:"ed-1",fieldNames:["amount","period"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]},
+   {stageName:"Recovery details",assigneeUid:"ed-1",fieldNames:["recoveryMonths","monthlyRecovery"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}
   ],
   financeAssigneeUid:"finance-1"
  });
  assert.equal(result.response.status,200);
- result=await call(h,"director-senior","/api/staff-form-workflow/requests","POST",{
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{
+  formType,signatureDeclaration:{type:"Internal completion"},
+  payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"Test request",recoveryMonths:5,monthlyRecovery:20000}
+ });
+ assert.equal(result.response.status,201);
+ assert.equal(result.data.request.assignedUid,"ed-1");
+ result=await call(h,"ed-1","/api/staff-form-workflow/requests","POST",{
   formType,signatureDeclaration:{type:"Internal completion"},
   payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"Test request",recoveryMonths:5,monthlyRecovery:20000}
  });

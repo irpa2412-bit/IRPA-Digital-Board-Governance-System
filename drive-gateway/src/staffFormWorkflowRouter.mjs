@@ -132,7 +132,7 @@ export function createStaffFormWorkflowRouter(deps){
     const people=await staff(env,who.token),fieldOwners=new Map(),normalized=[];
     for(let i=0;i<stages.length;i++){
      const stage=stages[i]||{},uid=clean(stage.assigneeUid),person=people.find(p=>String(p.uid)===uid);
-     if(!person||uid===who.uid)fail(422,"INVALID_STAGE_ASSIGNEE","Each stage requires an active eligible Employee Register profile; the configuring ED cannot assign themself.");
+     if(!person)fail(422,"INVALID_STAGE_ASSIGNEE","Each stage requires an active eligible Employee Register profile.");
      const effectiveFrom=date(stage.effectiveFrom),effectiveTo=stage.effectiveTo?endDate(stage.effectiveTo):null;if(!effectiveFrom||(effectiveTo&&effectiveTo<effectiveFrom))fail(422,"INVALID_STAGE_DATES","Every stage requires a valid effective-from date and an optional end date not before it.");
      if(!Array.isArray(stage.formTypes)||!stage.formTypes.includes(formType))fail(422,"INVALID_STAGE_SCOPE","Every stage must explicitly include this staff form.");
      const fieldNames=[...new Set((Array.isArray(stage.fieldNames)?stage.fieldNames:[]).map(clean).filter(Boolean))];

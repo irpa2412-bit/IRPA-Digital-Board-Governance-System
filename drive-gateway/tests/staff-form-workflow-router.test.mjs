@@ -63,7 +63,7 @@ test("ED profile exposes the staff-form route editor while Employee Payments rem
  assert.doesNotMatch(profile,/{isExecutive&&stampSessionVerified&&approverAuthorisationVerified&&<StaffFormWorkflowSettings\/>}/);
  assert.match(editor,/Save authorisation route/);
  assert.match(editor,/Add approval stage/);
- assert.match(editor,/multiple fields and stages may be assigned to the same staff member/);
+ assert.match(editor,/Staff may hold multiple roles and authorise all fields assigned to their stages/);
  assert.match(editor,/<select multiple/);
  assert.match(payments,/Review complete form/);
  assert.doesNotMatch(payments,/VITE_STAFF_FORM_SIGNATURE_DECLARATION_ENABLED/);
