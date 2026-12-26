@@ -6,11 +6,13 @@ import {PDFDocument,rgb} from "pdf-lib";
 import {createRoot} from "react-dom/client";
 import {auth} from "../../src/firebase/config.js";
 import PaymentSheetSigningPage from "../../src/pages/PaymentSheetSigningPage.jsx";
+import SignaturePlatformWithUpload from "../../src/pages/SignaturePlatformWithUpload.jsx";
 import {copyAllowedPaymentRegions,ensurePaymentPdfJsMapCompatibility} from "../../src/utils/paymentSheetRaster.mjs";
 ensurePaymentPdfJsMapCompatibility();
 pdfjsLib.GlobalWorkerOptions.workerPort=new PdfWorker();
 const params=new URLSearchParams(window.location.search);
 const owner=params.get("mode")==="owner";
+const requester=params.get("mode")==="requester";
 window.__paymentSheetMaskPixelProbe=()=>{
  const source=document.createElement("canvas");source.width=100;source.height=100;
  const src=source.getContext("2d");
@@ -64,5 +66,5 @@ window.__paymentSheetRenderedPdfMaskProbe=async()=>{
 const fakeUser={uid:owner?"owner-test":"signer-test",email:owner?"owner@example.org":"signer@example.org",emailVerified:true,reload:async()=>{},getIdToken:async()=>"payment-sheet-browser-test-token",sendEmailVerification:async()=>{}};
 if(params.get("mode")!=="mask-probe"){
  Object.defineProperty(auth,"currentUser",{configurable:true,enumerable:true,get:()=>fakeUser});
- createRoot(document.getElementById("root")).render(owner?<PaymentSheetSigningPage ownerSheetId="PAY-test1234"/>:<PaymentSheetSigningPage signerToken="PAY-test1234.signer-one.test-token"/>);
+ createRoot(document.getElementById("root")).render(requester?<SignaturePlatformWithUpload/>:owner?<PaymentSheetSigningPage ownerSheetId="PAY-test1234"/>:<PaymentSheetSigningPage signerToken="PAY-test1234.signer-one.test-token"/>);
 }
