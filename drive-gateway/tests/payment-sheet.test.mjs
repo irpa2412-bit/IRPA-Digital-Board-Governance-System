@@ -422,13 +422,13 @@ test("real Gateway routes complete payment-only send, three verified signer sign
 
 test("payment-sheet provenance defaults to TRIAL unless the Gateway actual-data gate and owner choice are both present", async () => {
   const { resolvePaymentSheetRecordProvenance } = await import("../src/paymentSheet.mjs");
-  assert.deepEqual(resolvePaymentSheetRecordProvenance({ env: {}, input: { dataMode: "ACTUAL", actualDataConfirmed: true }, id: "fixture-run" }), {
+  assert.deepEqual(resolvePaymentSheetRecordProvenance({ actualDataGateOpen: false, input: { dataMode: "ACTUAL", actualDataConfirmed: true }, id: "fixture-run" }), {
     recordOrigin: "TRIAL", environment: "TRIAL", trialData: true, fixture: true, fixtureRunId: "fixture-run"
   });
-  assert.deepEqual(resolvePaymentSheetRecordProvenance({ env: { PAYMENT_SHEET_ACTUAL_DATA_ENABLED: "true" }, input: { dataMode: "TRIAL" }, id: "fixture-run" }), {
+  assert.deepEqual(resolvePaymentSheetRecordProvenance({ actualDataGateOpen: true, input: { dataMode: "TRIAL" }, id: "fixture-run" }), {
     recordOrigin: "TRIAL", environment: "TRIAL", trialData: true, fixture: true, fixtureRunId: "fixture-run"
   });
-  assert.deepEqual(resolvePaymentSheetRecordProvenance({ env: { PAYMENT_SHEET_ACTUAL_DATA_ENABLED: "true" }, input: { dataMode: "ACTUAL", actualDataConfirmed: true }, id: "record-id" }), {
+  assert.deepEqual(resolvePaymentSheetRecordProvenance({ actualDataGateOpen: true, input: { dataMode: "ACTUAL", actualDataConfirmed: true }, id: "record-id" }), {
     recordOrigin: "GATEWAY_ACTUAL", environment: "ACTUAL", trialData: false, fixture: false, fixtureRunId: null
   });
 });
@@ -449,7 +449,7 @@ test("owner audit retrieval and cleanup are restricted to trial records and reta
   assert.equal(await meta.get("paymentSheets",prepared.id),null);
   assert.equal(storage.objs.size,0);
   const retained=await meta.list("paymentSheets_audit");
-  assert.ok(retained.some(event=>event.event==="PAYMENT_TRIAL_CLEANED"));
+  assert.ok(retained.some(event=>event.event==="PAYMENT_SHEET_TRIAL_CLEANED"));
 });
 
 test("owner-only TRIAL cleanup removes payment data and preserves a minimal audit tombstone",async()=>{
@@ -471,9 +471,9 @@ test("owner-only TRIAL cleanup removes payment data and preserves a minimal audi
 test("TRIAL cleanup rejects non-owner and ACTUAL-data gate",async()=>{
  const meta=memoryMeta(),storage=memoryStorage();
  await meta.create("paymentSheets","synthetic-sheet",{id:"synthetic-sheet",environment:"TRIAL",trialData:true,fixture:true,requesterUid:"owner-test",documentOwnerUid:"owner-test"});
- const service=createPaymentSheetService({meta,storage,env:{PAYMENT_SHEET_ACTUAL_DATA_ENABLED:"true"}});
+ const service=createPaymentSheetService({meta,storage,env:{},resolveActualDataGate:async()=>true});
  await assert.rejects(()=>service.cleanupTrial({id:"synthetic-sheet",actor:{uid:"owner-test"}}),e=>e.code==="PAYMENT_SHEET_TRIAL_CLEANUP_ACTUAL_GATE_OPEN");
- const blocked=createPaymentSheetService({meta,storage,env:{}});
+ const blocked=createPaymentSheetService({meta,storage,env:{},resolveActualDataGate:async()=>false});
  await assert.rejects(()=>blocked.cleanupTrial({id:"synthetic-sheet",actor:{uid:"other"}}),e=>e.code==="PAYMENT_SHEET_TRIAL_CLEANUP_OWNER_REQUIRED");
  assert.ok(await meta.get("paymentSheets","synthetic-sheet"));
 });
