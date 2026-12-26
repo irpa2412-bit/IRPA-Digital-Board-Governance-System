@@ -24,6 +24,7 @@ test("source documents already classified Confidential are not drafted before th
  assert.match(page,/const confidentialSource=String\(source\.classification\|\|source\.accessLevel\|\|""\)\.trim\(\)\.toLowerCase\(\)==="confidential"/);
  assert.match(page,/const saved=confidentialSource\?null:await saveSignatureWorkflowDraft/);
  assert.match(page,/setConfidentialityAcknowledged\(false\)/);
+ assert.match(page,/setConfidentialDocument\(String\(initialDocument\.classification\|\|initialDocument\.accessLevel\|\|initialDocument\.documentClassification\|\|""\)/);
 });
 
 test("confidential drafts fail closed unless the authenticated owner accepted the current declaration",()=>{
