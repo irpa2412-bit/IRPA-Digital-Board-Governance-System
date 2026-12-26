@@ -184,14 +184,6 @@ test("Gateway rejects signer PNGs whose allowed rectangles leave less than 30% o
  );
 });
 
-test("Gateway rejects signer PNGs whose allowed rectangles leave less than 30% of a page masked",async()=>{
- const overbroad=makePng(32,32,()=>[180,40,40,255]);
- await assert.rejects(
-  ()=>decodeAndValidateMaskedPaymentPng(overbroad,{expectedWidth:32,expectedHeight:32,pageNumber:1,allowedRegions:[{category:"overbroad",page:1,x:0,y:0,width:100,height:80}]}),
-  error=>error.code==="PAYMENT_SHEET_MASK_COVERAGE_TOO_HIGH"
- );
-});
-
 test("Gateway accepts only masked RGBA PNG pages and rejects exposed pixels, wrong dimensions and malformed uploads",async()=>{
  const input=preparedManifest(),allowed=[...input.sharedRegions,input.signers[0].rowRegion,input.signers[0].signatureField];
  const safe=pngForRegions(32,32,allowed,100);
