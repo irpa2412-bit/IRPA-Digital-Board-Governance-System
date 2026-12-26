@@ -5,6 +5,7 @@ import SignatureRecoveryOwnerEnvelopes from"./SignatureRecoveryOwnerEnvelopes";
 import ConfidentialPaymentSheetPalette from "./ConfidentialPaymentSheetPalette";
 import PaymentSheetSigningPage from "./PaymentSheetSigningPage";
 import PaymentSheetOversightPage from "./PaymentSheetOversightPage";
+import PaymentSheetFinancePage from "./PaymentSheetFinancePage";
 import { resolvePaymentSheetRoute } from "../utils/signature/paymentSheetRoute.mjs";
 import "../utils/signature/signature-portal.css";
 function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeId=null}){
@@ -106,5 +107,6 @@ export default function SignaturePlatformWithUpload(props={}) {
  if(route?.mode==="signer")return <PaymentSheetSigningPage signerToken={route.signerToken}/>;
  if(route?.mode==="owner")return <PaymentSheetSigningPage ownerSheetId={route.ownerSheetId}/>;
  if(route?.mode==="oversight")return <PaymentSheetOversightPage sheetId={route.sheetId}/>;
+ if(route?.mode==="finance")return <PaymentSheetFinancePage sheetId={route.financeSheetId}/>;
  return <SignaturePlatformWithUploadWorkspace {...props}/>;
 }
