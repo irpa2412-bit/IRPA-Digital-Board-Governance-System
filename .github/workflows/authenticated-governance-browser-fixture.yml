@@ -18,7 +18,7 @@ on:
       - "src/styles/page-back-next-navigation.css"
       - "src/firebase/config.js"
       - "src/documents/IrpaDocumentIssueWorkspace.jsx"
-      - "src/documents/**
+      - "src/documents/**"
       - "src/firebase/documentLifecycle.js"
       - "tests/irpa-document-workspace-initialization.test.mjs"
       - "tests/browser/document-issue-workspace-tdz.spec.mjs"
