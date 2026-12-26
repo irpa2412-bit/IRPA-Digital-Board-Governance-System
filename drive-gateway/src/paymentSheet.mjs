@@ -511,25 +511,12 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     return Boolean(record.ownerCollectionLinkStatus==="SENT"&&user?.emailVerified===true&&clean(user?.email).toLowerCase()===String(record.ownerCollectionEmail||"").toLowerCase()&&value&&await sha256Hex(value)===String(record.ownerCollectionSessionHash||"")&&String(record.ownerCollectionSessionUid||"")===String(user?.uid||"")&&Date.parse(String(record.ownerCollectionSessionExpiresAt||""))>now().getTime());
   };
   return Object.freeze({
-    async acceptPayerTerms({id,actor,termsVersion}) {
-      const record=await getRecord(id);
-      if(!secret())throw fail("The existing payment-particulars encryption key is not configured; invitations are blocked.",503,"PAYMENT_SHEET_ENCRYPTION_UNAVAILABLE");
-      if(String(actor?.uid||"")!==String(record.requesterUid)||String(actor?.uid||"")!==String(record.documentOwnerUid))throw fail("Only the authenticated payer may accept payment terms.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
-      if(record.status!=="PREPARED")throw fail("Payer terms must be accepted before invitations are sent.",409,"PAYMENT_TERMS_STATE");
-      const version=String(termsVersion||"");
-      if(version!=="IRPA-PAYMENT-TERMS-2026-12-v1")throw fail("The payment terms version is not recognised.",422,"PAYMENT_TERMS_VERSION_INVALID");
-      record.termsVersion=version;record.termsAcceptedAt=now().toISOString();record.termsAcceptedByUid=String(actor.uid);
-      await appendAudit(record,{event:"PAYMENT_TERMS_ACCEPTED",actorUid:String(actor.uid),at:record.termsAcceptedAt,version});
-      await saveRecord(record);
-      return {ok:true,termsVersion:version,acceptedAt:record.termsAcceptedAt};
-    },
     async dispatchInvitations({id,actor,appUrl,sendLink}) {
       const record=await getRecord(id);
       if(String(actor?.uid||"")!==String(record.requesterUid)||String(actor?.uid||"")!==String(record.documentOwnerUid))throw fail("Only the authenticated document owner may send this payment sheet.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
       record.requesterEmail=clean(actor?.email).toLowerCase();
       const retrying=record.status==="INVITATION_FAILURE";
       if(record.status!=="PREPARED"&&!retrying)throw fail("This payment sheet is not ready for dispatch or a failed-delivery recovery.",409,"PAYMENT_SHEET_DISPATCH_STATE");
-      if(record.termsAcceptedByUid!==String(actor.uid)||record.termsVersion!=="IRPA-PAYMENT-TERMS-2026-12-v1"||!record.termsAcceptedAt)throw fail("The payer must accept the current payment terms before dispatch.",409,"PAYMENT_TERMS_REQUIRED");
       if(typeof sendLink!=="function")throw fail("Payment-sheet mail transport is unavailable.",503,"PAYMENT_SHEET_MAIL_UNAVAILABLE");
       record.ownerCollectionLinkId=id;
       record.ownerCollectionLinkIssuedAt=record.ownerCollectionLinkIssuedAt||now().toISOString();
