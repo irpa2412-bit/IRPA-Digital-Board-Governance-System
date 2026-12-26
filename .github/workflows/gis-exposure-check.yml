@@ -1,0 +1,118 @@
+name: GIS unauthenticated exposure and Worker versions check
+
+on:
+  push:
+    branches:
+      - ci/gis-exposure-check
+    paths:
+      - .github/gis-exposure-trigger.txt
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  exposure-and-versions:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exposure branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+
+      - name: Probe production GIS routes without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          base='https://irpa-google-drive-gateway.irpa-governance.workers.dev'
+          mkdir -p /tmp/gis-exposure
+          probe() {
+            local route="$1" label="$2" status
+            status="$(curl --silent --show-error --max-time 20 --output "/tmp/gis-exposure/${label}.body" --write-out '%{http_code}' "${base}${route}")"
+            printf '%s\t%s\n' "$route" "$status" >> /tmp/gis-exposure/status.tsv
+          }
+          : > /tmp/gis-exposure/status.tsv
+          probe '/api/gis/layers' 'layers'
+          probe '/api/gis/legacy-field-entries' 'legacy-field-entries'
+          probe '/api/gis/layers/test/features' 'layer-features'
+
+      - name: List deployments and versions for both Workers
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -u
+          mkdir -p /tmp/gis-exposure
+          workers=(frontend:irpa-digital-board-governance-frontend gateway:irpa-google-drive-gateway)
+          if [[ -z "${CF_API_TOKEN:-}" || -z "${CF_ACCOUNT_ID:-}" ]]; then
+            for item in "${workers[@]}"; do key="${item%%:*}"; printf 'secret missing\n' > "/tmp/gis-exposure/${key}-versions.txt"; printf 'secret missing\n' > "/tmp/gis-exposure/${key}-deployments.txt"; done
+            exit 0
+          fi
+          export CLOUDFLARE_API_TOKEN="$CF_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$CF_ACCOUNT_ID"
+          for item in "${workers[@]}"; do
+            key="${item%%:*}"; worker="${item#*:}"
+            npx --yes wrangler deployments list --name "$worker" > "/tmp/gis-exposure/${key}-deployments.txt" 2>&1 || echo "wrangler deployments list failed (exit $?)" >> "/tmp/gis-exposure/${key}-deployments.txt"
+            npx --yes wrangler versions list --name "$worker" > "/tmp/gis-exposure/${key}-versions.txt" 2>&1 || echo "wrangler versions list failed (exit $?)" >> "/tmp/gis-exposure/${key}-versions.txt"
+          done
+          python3 - <<'PY'
+          import re, pathlib
+          root=pathlib.Path('/tmp/gis-exposure')
+          pat=re.compile(r'\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b', re.I)
+          for key in ('frontend','gateway'):
+              deployment_lines=(root/f'{key}-deployments.txt').read_text(errors='replace').splitlines()
+              deployed=[]
+              for line in deployment_lines:
+                  if re.search(r'(?<!\d)100(?:\.0+)?\s*%',line):
+                      ids=pat.findall(line)
+                      if ids: deployed.append(ids[-1])
+              current=deployed[-1] if deployed else 'NOT CONFIRMED'
+              previous=deployed[-2] if len(deployed)>1 else 'NOT CONFIRMED'
+              versions=(root/f'{key}-versions.txt').read_text(errors='replace')
+              created={}
+              for match in re.finditer(r'Version ID:\s*('+pat.pattern+r')\s*\nCreated:\s*([^\n]+)',versions): created[match.group(1)]=match.group(2).strip()
+              (root/f'{key}-current.txt').write_text(current+'\n')
+              (root/f'{key}-previous.txt').write_text(previous+'\n')
+              (root/f'{key}-current-time.txt').write_text(created.get(current,'NOT CONFIRMED')+'\n')
+              (root/f'{key}-previous-time.txt').write_text(created.get(previous,'NOT CONFIRMED')+'\n')
+          PY
+
+      - name: Write exposure, deployment and rollback reports; commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p docs/reports
+          if awk -F '\t' '$2 == "200" { found=1 } END { exit !found }' /tmp/gis-exposure/status.tsv; then headline='EXPOSED'; else headline='No unauthenticated access observed'; fi
+          {
+            printf '%s\n\n' "$headline"
+            printf '# GIS exposure and Cloudflare Worker versions\n\n'
+            printf 'Production gateway: https://irpa-google-drive-gateway.irpa-governance.workers.dev\n\n'
+            printf '| Route | Status |\n|---|---:|\n'
+            while IFS=$'\t' read -r route status; do printf '| GET `%s` | HTTP %s |\n' "$route" "$status"; done < /tmp/gis-exposure/status.tsv
+            for key in frontend gateway; do
+              if [[ "$key" == frontend ]]; then worker='irpa-digital-board-governance-frontend'; else worker='irpa-google-drive-gateway'; fi
+              printf '\n## %s — deployments list\n\n```text\n' "$worker"
+              cat "/tmp/gis-exposure/${key}-deployments.txt"
+              printf '\n```\n\n## %s — versions list (includes creation timestamps)\n\n```text\n' "$worker"
+              cat "/tmp/gis-exposure/${key}-versions.txt"
+              printf '\n```\n\nCurrent 100%% traffic version: %s (created %s)\n\nImmediately preceding version: %s (created %s)\n' "$(cat "/tmp/gis-exposure/${key}-current.txt")" "$(cat "/tmp/gis-exposure/${key}-current-time.txt")" "$(cat "/tmp/gis-exposure/${key}-previous.txt")" "$(cat "/tmp/gis-exposure/${key}-previous-time.txt")"
+            done
+          } > docs/reports/gis-exposure-and-versions.md
+          {
+            printf '# GIS release rollback reference\n\n'
+            for key in frontend gateway; do
+              if [[ "$key" == frontend ]]; then worker='irpa-digital-board-governance-frontend'; else worker='irpa-google-drive-gateway'; fi
+              current="$(cat "/tmp/gis-exposure/${key}-current.txt")"; previous="$(cat "/tmp/gis-exposure/${key}-previous.txt")"
+              printf '## %s\n\n' "$worker"
+              printf '| Traffic position | Version ID | Created (UTC) |\n|---|---|---|\n| Current 100%% traffic | %s | %s |\n| Immediately preceding | %s | %s |\n\n' "$current" "$(cat "/tmp/gis-exposure/${key}-current-time.txt")" "$previous" "$(cat "/tmp/gis-exposure/${key}-previous-time.txt")"
+              if [[ "$current" == 'NOT CONFIRMED' || "$previous" == 'NOT CONFIRMED' ]]; then printf 'Rollback target status: NOT CONFIRMED\n\n'; else printf 'Rollback command: `npx wrangler rollback %s --name %s`\n\n' "$previous" "$worker"; fi
+            done
+          } > docs/reports/gis-release-rollback.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/reports/gis-exposure-and-versions.md docs/reports/gis-release-rollback.md
+          git commit -m 'docs: verify GIS Worker deployments and rollback versions'
+          git push origin "HEAD:${GITHUB_REF_NAME}"
