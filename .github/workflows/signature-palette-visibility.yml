@@ -10,6 +10,7 @@ on:
       - "tests/fixtures/signature-envelope-content-harness.*"
       - "tests/signature-envelope-content.playwright.mjs"
       - "tests/signature-explicit-confirmation.test.mjs"
+      - "tests/signature-palette-signer-management.test.mjs"
       - "tests/signature-palette-visibility.playwright.mjs"
       - ".github/workflows/signature-palette-visibility.yml"
   push:
@@ -77,6 +78,8 @@ jobs:
         run: python scripts/create-signature-realistic-fixtures.py
       - name: Run existing explicit-confirmation policy tests
         run: node --test tests/signature-explicit-confirmation.test.mjs
+      - name: Run palette signer-management and confidentiality regression tests
+        run: node --test tests/signature-palette-signer-management.test.mjs
       - name: Setup Java for Firestore Emulator
         uses: actions/setup-java@v4
         with:
