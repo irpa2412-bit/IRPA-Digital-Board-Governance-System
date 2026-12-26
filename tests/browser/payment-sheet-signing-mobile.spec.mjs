@@ -245,11 +245,13 @@ test("D74 three-signer confidential payment slice produces isolated copies, sign
  }
  await palette.getByRole("button",{name:"Generate signer-specific copies"}).click();
  await expect(palette.getByTestId("payment-sheet-missing-regions")).toContainText("Mark Synthetic Aster's payment row on page 1.");
- const canvas=palette.locator("canvas");
+ const canvas=palette.getByTestId("payment-sheet-source-canvas");
+ expect(await canvas.count()).toBe(1);
+ await expect(canvas).toBeVisible();
  const markingInstructions=palette.getByTestId("payment-sheet-marking-instructions");
  const dragRegion=async(category,x,y,width,height,signer)=>{
   await palette.getByLabel("Region type").selectOption(category);
-  if(signer)await palette.locator(".payment-assignment-grid select").nth(1).selectOption(signer.uid);
+  if(signer)await palette.getByLabel("Signer",{exact:true}).selectOption(signer.uid);
   await canvas.scrollIntoViewIfNeeded();
   const box=await canvas.boundingBox();
   const instructionBox=await markingInstructions.boundingBox();
@@ -261,6 +263,7 @@ test("D74 three-signer confidential payment slice produces isolated copies, sign
   await page.mouse.up();
  };
  await dragRegion("title",.04,.035,.30,.035);
+ await expect(palette.getByTestId("payment-sheet-marked-region")).toHaveCount(1);
  await dragRegion("period",.04,.075,.32,.035);
  await dragRegion("currency",.04,.115,.20,.035);
  await dragRegion("headings",.04,.155,.55,.035);
