@@ -107,7 +107,7 @@ test("production deploy gates preserve disabled health state and contain no auth
   assert.doesNotMatch(gateway, /shared-documents\/send-to-signature/);
 });
 
-test("V2 deployment settings are confined to the Gateway and frontend deploy workflows", () => {
+test("V2 deployment settings are confined to approved Gateway, frontend and read-only canary workflows", () => {
   const workflowDir = new URL("../../.github/workflows/", import.meta.url);
   const pathwayWorkflows = fs.readdirSync(workflowDir)
     .filter(name => name.endsWith(".yml"))
@@ -118,6 +118,7 @@ test("V2 deployment settings are confined to the Gateway and frontend deploy wor
     ))
     .sort();
   assert.deepEqual(pathwayWorkflows, [
+    "cloudflare-document-pathway-canary.yml",
     "cloudflare-gateway-deploy.yml",
     "cloudflare-pages-deploy.yml",
     "cloudflare-production-gateway-no-secret-sync.yml",
