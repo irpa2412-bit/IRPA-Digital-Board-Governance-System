@@ -7,9 +7,6 @@ on:
       - "tests/browser/**"
       - ".github/workflows/authenticated-governance-browser-fixture.yml"
   pull_request:
-    # Target the cross-portal viewport matrix only for shared shell, navigation,
-    # global responsive/readability or browser-fixture changes. Document-workspace
-    # changes still run the focused authenticated document browser regression below.
     paths:
       - "src/App.jsx"
       - "src/main.jsx"
@@ -21,7 +18,7 @@ on:
       - "src/styles/page-back-next-navigation.css"
       - "src/firebase/config.js"
       - "src/documents/IrpaDocumentIssueWorkspace.jsx"
-      - "src/documents/**"
+      - "src/documents/**
       - "src/firebase/documentLifecycle.js"
       - "tests/irpa-document-workspace-initialization.test.mjs"
       - "tests/browser/document-issue-workspace-tdz.spec.mjs"
@@ -35,6 +32,7 @@ on:
       - "firebase.json"
       - "firebase.emulator.test.json"
       - "firestore.rules"
+
 permissions:
   contents: read
 
@@ -49,8 +47,11 @@ jobs:
     env:
       GCLOUD_PROJECT: demo-irpa-dgbs
     steps:
-      - name: Checkout isolated pull request
+      - name: Checkout exact pull request head and base history
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -65,20 +66,20 @@ jobs:
         run: npm ci
       - name: Verify locked source-map diagnostic dependency
         run: npm ls source-map --depth=0
-      - name: Set up Node.js 20 for locked Functions fixture dependencies
+      - name: Install locked Functions fixture dependencies
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
           cache-dependency-path: functions/package-lock.json
-      - name: Install locked Firebase Admin SDK for emulator-only fixture seeding
+      - name: Install Firebase Admin SDK for emulator-only fixture seeding
         run: npm ci --prefix functions --omit=dev --no-audit --no-fund
       - name: Restore Node.js 22 for browser and source diagnostics
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - name: Enforce no-use-before-define in application source
+      - name: Enforce no-use-before-define in document workspace
         run: >-
           npx --yes eslint@9 --no-config-lookup --no-ignore
           --parser-options '{"ecmaVersion":"latest","sourceType":"module","ecmaFeatures":{"jsx":true}}'
@@ -97,7 +98,7 @@ jobs:
           "src/**/*.{js,jsx,mjs,cjs}"
       - name: Run Primary Administrator authority-selection regression
         run: node --test tests/authority-selection-gate.test.mjs
-      - name: Install isolated Playwright test runner without resolving application dependencies
+      - name: Install isolated Playwright test runner and Chromium
         run: |
           set -euo pipefail
           PLAYWRIGHT_PREFIX="$RUNNER_TEMP/irpa-playwright"
@@ -110,85 +111,37 @@ jobs:
           "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" install chromium
       - name: Determine whether the cross-portal viewport matrix applies
         id: browser-scope
-        if: ${{ !cancelled() }}
+        if: ${{ github.event_name == 'pull_request' }}
         shell: bash
         env:
-          EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" != "pull_request" ]]; then
-            echo "cross_portal_matrix=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
           changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
-          if printf '%s\n' "$changed" | grep -Eq '^(src/App\.jsx|src/main\.jsx|src/styles/(portal-readability-standard|app|tokens|mobile-app-enhancement|mobile-viewport-containment|page-back-next-navigation)\.css|src/firebase/config\.js|tests/browser/|playwright\.authenticated-governance\.config\.mjs|firebase\.json|firebase\.emulator\.test\.json|firestore\.rules)      - name: Write concise authenticated-browser failure summary
-        if: failure()
-        shell: bash
-        run: |
-          node --input-type=module <<'NODE'
-          import fs from "node:fs";
-          const input = "test-results/results.json";
-          const output = "docs/test-evidence/authenticated-browser-failures.md";
-          if (!fs.existsSync(input)) {
-            fs.mkdirSync("docs/test-evidence", { recursive: true });
-            fs.writeFileSync(output, "# Authenticated browser failures\n\nJSON report was not produced. Inspect the attached Playwright HTML report and traces.\n");
-            process.exit(0);
-          }
-          const report = JSON.parse(fs.readFileSync(input, "utf8"));
-          const rows = [];
-          const walk = (suite, parents = []) => {
-            for (const spec of suite.specs || []) for (const test of spec.tests || []) {
-              if (test.status !== "unexpected" && test.status !== "failed" && test.status !== "timedOut") continue;
-              const result = (test.results || []).findLast(r => r.status === "failed" || r.status === "timedOut") || (test.results || []).at(-1) || {};
-              const error = result.error || result.errors?.[0] || {};
-              rows.push({ name: [...parents, spec.title].join(" › "), location: spec.file + ":" + spec.line, message: error.message || result.status || test.status || "No assertion message recorded" });
-            }
-            for (const child of suite.suites || []) walk(child, [...parents, child.title].filter(Boolean));
-          };
-          for (const suite of report.suites || []) walk(suite);
-          fs.mkdirSync("docs/test-evidence", { recursive: true });
-          const body = ["# Authenticated browser failure summary", "", "Generated from the Playwright JSON report. Assertion messages include the failed locator or request when Playwright provided it.", "", ...(rows.length ? rows.flatMap((r, i) => [`## ${i + 1}. ${r.name}`, `- Test: \`${r.location}\``, `- Assertion / selector / request: ${r.message.replace(/\n/g, " ")}`, ""]) : ["No failed tests were present in the JSON report."])];
-          fs.writeFileSync(output, body.join("\n") + "\n");
-          NODE
-      - name: Upload HTML report, traces, screenshots and failure summary
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: authenticated-cross-portal-browser-failure
-          path: |
-            test-results/
-            playwright-report/
-            docs/test-evidence/authenticated-browser-failures.md
-          if-no-files-found: warn
-          retention-days: 14
-; then
+          if printf '%s\n' "$changed" | grep -Eq '^(src/App\.jsx|src/main\.jsx|src/styles/(portal-readability-standard|app|tokens|mobile-app-enhancement|mobile-viewport-containment|page-back-next-navigation)\.css|src/firebase/config\.js|tests/browser/|playwright\.authenticated-governance\.config\.mjs|firebase\.json|firebase\.emulator\.test\.json|firestore\.rules)'; then
             echo "cross_portal_matrix=true" >> "$GITHUB_OUTPUT"
           else
             echo "cross_portal_matrix=false" >> "$GITHUB_OUTPUT"
-            echo "The dedicated authenticated document-workspace browser test remains required; unrelated cross-portal viewport matrix is not selected for this document-workspace-only change."
+            echo "The focused document-workspace browser regression remains required; unrelated viewport matrix is not selected."
           fi
-      - name: Authenticate against isolated Firebase Auth and Firestore emulators; run the viewport-matrix suite once
-        if: ${{ !cancelled() }}
+      - name: Authenticate against isolated Firebase emulators and run focused browser regression
         shell: bash
-        env:
-          CROSS_PORTAL_MATRIX: ${{ steps.browser-scope.outputs.cross_portal_matrix }}
         run: |
           set -euo pipefail
           npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "
             node scripts/seed-authenticated-browser-fixture.cjs &&
             npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/document-issue-workspace-tdz.spec.mjs --workers=1
           "
-          if [[ "$CROSS_PORTAL_MATRIX" == "true" ]]; then
-            npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "
-              node scripts/seed-authenticated-browser-fixture.cjs &&
-              npx playwright test --config=playwright.authenticated-governance.config.mjs --grep-invert='Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs' --workers=1
-            "
-          else
-            echo "SKIPPED: unrelated cross-portal viewport matrix; focused document-workspace browser regression passed above."
-          fi
+      - name: Run cross-portal viewport matrix when applicable
+        if: ${{ github.event_name != 'pull_request' || steps.browser-scope.outputs.cross_portal_matrix == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "
+            node scripts/seed-authenticated-browser-fixture.cjs &&
+            npx playwright test --config=playwright.authenticated-governance.config.mjs --grep-invert='Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs' --workers=1
+          "
       - name: Write concise authenticated-browser failure summary
         if: failure()
         shell: bash
@@ -206,7 +159,7 @@ jobs:
           const rows = [];
           const walk = (suite, parents = []) => {
             for (const spec of suite.specs || []) for (const test of spec.tests || []) {
-              if (test.status !== "unexpected" && test.status !== "failed" && test.status !== "timedOut") continue;
+              if (!["unexpected", "failed", "timedOut"].includes(test.status)) continue;
               const result = (test.results || []).findLast(r => r.status === "failed" || r.status === "timedOut") || (test.results || []).at(-1) || {};
               const error = result.error || result.errors?.[0] || {};
               rows.push({ name: [...parents, spec.title].join(" › "), location: spec.file + ":" + spec.line, message: error.message || result.status || test.status || "No assertion message recorded" });
@@ -215,7 +168,7 @@ jobs:
           };
           for (const suite of report.suites || []) walk(suite);
           fs.mkdirSync("docs/test-evidence", { recursive: true });
-          const body = ["# Authenticated browser failure summary", "", "Generated from the Playwright JSON report. Assertion messages include the failed locator or request when Playwright provided it.", "", ...(rows.length ? rows.flatMap((r, i) => [`## ${i + 1}. ${r.name}`, `- Test: \`${r.location}\``, `- Assertion / selector / request: ${r.message.replace(/\n/g, " ")}`, ""]) : ["No failed tests were present in the JSON report."])];
+          const body = ["# Authenticated browser failure summary", "", "Generated from the Playwright JSON report.", "", ...(rows.length ? rows.flatMap((r, i) => [`## ${i + 1}. ${r.name}`, `- Test: \`${r.location}\``, `- Assertion: ${r.message.replace(/\n/g, " ")}`, ""]) : ["No failed tests were present in the JSON report."])];
           fs.writeFileSync(output, body.join("\n") + "\n");
           NODE
       - name: Upload HTML report, traces, screenshots and failure summary
