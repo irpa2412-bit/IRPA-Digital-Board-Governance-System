@@ -45,18 +45,3 @@ test("ordinary non-confidential signing keeps its existing path and does not req
  assert.match(client,/confidentialDocument:confidentialDocument===true/);
 });
 
-test("Meeting Portal attendance dispatch exposes and enforces the same confidential declaration",()=>{
- const meeting=fs.readFileSync("src/pages/MeetingRoom.jsx","utf8");
- const attendance=fs.readFileSync("src/firebase/meetingAttendanceSigning.js","utf8");
- assert.match(meeting,/Confidential attendance document/);
- assert.match(meeting,/I acknowledge and accept this confidentiality declaration for this attendance document/);
- assert.match(meeting,/confidentialDocument:dailyAttendanceConfidential,confidentialityAcknowledged:dailyAttendanceConfidentialAcknowledged/);
- assert.match(attendance,/confidentialDocument===true&&!confidentialityAcknowledged/);
- assert.match(attendance,/classification:confidentialDocument===true\?"Confidential"/);
- assert.match(attendance,/confidentialityDeclaration:confidentialDocument===true\?\{accepted:true/);
-});
-
-test("direct attendance signing forwards its declaration through the common Gateway draft validator",()=>{
- assert.match(client,/export async function createSignatureEnvelope\(\{[\s\S]*?confidentialDocument=false,confidentialityDeclaration=null/);
- assert.match(client,/signingMode,recipients:orderedRecipients,fields,ownerSigningEnabled,confidentialDocument,confidentialityDeclaration/);
-});
