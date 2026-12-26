@@ -15,7 +15,7 @@ const MODULES = [
   {
     name: "payment-sheet",
     prefix: "/api/payment-sheets",
-    flag: "ESIGN_MODULE_ENABLED",
+    flag: "PAYMENT_SHEET_MODULE_ENABLED",
     collections: ["paymentSheets", "paymentSheets_audit"],
     readStoragePaths: ["payment-sheets/"],
     writeStoragePaths: ["payment-sheets/"],
