@@ -233,11 +233,15 @@ test("D74 three-signer confidential payment slice produces isolated copies, sign
  await palette.getByRole("button",{name:"Generate signer-specific copies"}).click();
  await expect(palette.getByTestId("payment-sheet-missing-regions")).toContainText("Mark Synthetic Aster's payment row on page 1.");
  const canvas=palette.locator("canvas");
+ const markingInstructions=palette.getByTestId("payment-sheet-marking-instructions");
  const dragRegion=async(category,x,y,width,height,signer)=>{
   await palette.getByLabel("Region type").selectOption(category);
   if(signer)await palette.getByLabel("Signer").selectOption(signer.uid);
   await canvas.scrollIntoViewIfNeeded();
   const box=await canvas.boundingBox();
+  const instructionBox=await markingInstructions.boundingBox();
+  expect(instructionBox.y).toBeGreaterThanOrEqual(0);
+  expect(instructionBox.y+instructionBox.height).toBeLessThanOrEqual(844);
   await page.mouse.move(box.x+box.width*x,box.y+box.height*y);
   await page.mouse.down();
   await page.mouse.move(box.x+box.width*(x+width),box.y+box.height*(y+height),{steps:4});
