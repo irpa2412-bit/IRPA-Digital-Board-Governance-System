@@ -363,6 +363,8 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const final=await ownerRows();assert.deepEqual(final.rows.map(row=>row.status),["SIGNED","SIGNED","SIGNED"]);assert.equal(final.status,"SIGNED");
  const requesterView=await call("/api/payment-sheets/"+id+"/manage",{user:"owner-1"});
  assert.equal(requesterView.status,200);const manageData=await requesterView.json();assert.equal(manageData.rows.length,3);assert.equal(manageData.rows.every(row=>row.particulars?.registeredName),true);
+ const auditView=await call("/api/payment-sheets/"+id+"/audit",{user:"owner-1"});assert.equal(auditView.status,200);assert.ok((await auditView.json()).events.length>0);
+ const deniedAudit=await call("/api/payment-sheets/"+id+"/audit",{user:"stranger-uid"});assert.equal(deniedAudit.status,403);
  const strangerManage=await call("/api/payment-sheets/"+id+"/manage",{user:"stranger-uid"});assert.equal(strangerManage.status,403);
  const memberManage=await call("/api/payment-sheets/"+id+"/manage",{user:"member-uid"});assert.equal(memberManage.status,403);
  const mobile=await call("/api/payment-sheets/"+id+"/signers/preview-one/mobile-verification",{method:"POST",user:"owner-1",body:{numberMatched:true,registeredNameMatched:true}});assert.equal(mobile.status,200);
