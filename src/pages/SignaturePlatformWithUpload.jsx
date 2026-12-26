@@ -29,7 +29,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
  const sourceUrl=doc?.fileUrl||doc?.documentUrl||"";
  const normalizedOwnerCollectionEmail=ownerCollectionEmail.trim().toLowerCase();
  const normalizedOwnerCollectionEmailConfirmation=ownerCollectionEmailConfirmation.trim().toLowerCase();
- const ownerEmailValid=/^[^\s@<>]+@[^\s@<>]+.[^\s@<>]+$/.test(normalizedOwnerCollectionEmail)&&normalizedOwnerCollectionEmail.length<=254;
+ const ownerEmailValid=/^[^\s@<>]+@[^\s@<>]+[.][^\s@<>]+$/.test(normalizedOwnerCollectionEmail)&&normalizedOwnerCollectionEmail.length<=254;
  const ownerEmailConfirmed=ownerEmailValid&&normalizedOwnerCollectionEmail===normalizedOwnerCollectionEmailConfirmation;
  const paymentPaletteReady=paymentMode&&confidentialityDeclared&&ownerEmailConfirmed;
 
@@ -83,7 +83,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
       <label>Signer name<input value={signerName} onChange={event=>setSignerName(event.target.value)} placeholder="Full name"/></label>
       <label>Signer email<input type="email" value={signerEmail} onChange={event=>setSignerEmail(event.target.value)} placeholder="name@example.org"/></label>
       <div style={{display:"flex",alignItems:"end"}}>
-       <button type="button" onClick={addPaymentSigner} disabled={!signerName.trim()||!/^\u005cS+@\u005cS+\.\u005cS+$/.test(signerEmail.trim())}>Add signer</button>
+       <button type="button" onClick={addPaymentSigner} disabled={!signerName.trim()||!/^[^\s@<>]+@[^\s@<>]+[.][^\s@<>]+$/.test(signerEmail.trim())}>Add signer</button>
       </div>
      </div>
      {paymentSigners.length>0&&<div style={{display:"grid",gap:6,marginTop:10}}>
