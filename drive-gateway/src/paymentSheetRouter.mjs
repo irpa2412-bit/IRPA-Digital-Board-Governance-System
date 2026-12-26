@@ -57,6 +57,8 @@ export async function handlePaymentSheetRoute(request,ctx){
  const particularsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/particulars$/);
  const mobileMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/mobile-verification$/);
  const paidMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/paid$/);
+ const requesterSignedMatch=path.match(/^\\/api\\/payment-sheets\\/([A-Za-z0-9_-]{8,80})\\/requester-signed\\/([A-Za-z0-9_-]{1,100})\\.pdf$/);
+ const requesterPaymentDetailsMatch=path.match(/^\\/api\\/payment-sheets\\/([A-Za-z0-9_-]{8,80})\\/requester-payment-details\\/([A-Za-z0-9_-]{1,100})\\.pdf$/);
  const financeMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance\.pdf$/);
  const sheetAssetMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/(source|compiled)\.pdf$/);
  const oversightMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/oversight$/);
@@ -160,6 +162,16 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{body={};}
    const result=await withPaymentSheetLock(ctx,paidMatch[1],()=>service.markPaid({id:paidMatch[1],signerId:paidMatch[2],actor:user,idempotencyKey:String(request.headers.get("Idempotency-Key")||body.idempotencyKey||"")}));
    return json(result,200,{"cache-control":"no-store",...headers});
+  }
+  if(method==="GET"&&requesterSignedMatch){
+   const user=await requireFreshUser(ctx,request);
+   const result=await service.requesterSignedDocument({id:requesterSignedMatch[1],signerId:requesterSignedMatch[2],actor:user});
+   return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-signed-payment-document.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers}});
+  }
+  if(method==="GET"&&requesterPaymentDetailsMatch){
+   const user=await requireFreshUser(ctx,request);
+   const result=await service.requesterPaymentDetailsDocument({id:requesterPaymentDetailsMatch[1],signerId:requesterPaymentDetailsMatch[2],actor:user});
+   return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-payment-particulars.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers}});
   }
   if(method==="GET"&&financeMatch){
    const user=await requireFreshUser(ctx,request);
