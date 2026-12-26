@@ -281,7 +281,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
   audit:{write:async(id,event)=>{firestoreCollections.push("paymentSheets_audit");auditEvents.push(event);return{ok:true};}},
   mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}},
   paymentSheetEncryptionKey:secret,
-  resolvePaymentFinanceAuthority:async user=>user?.uid==="finance-uid",
+  resolvePaymentFinanceAuthority:async (user,office)=>user?.uid==="finance-uid"&&office==="Finance",
   resolvePaymentOversightAuthority:async user=>user?.uid==="dio-uid"?"Director Internal Oversight":user?.uid==="ed-uid"?"Executive Director":null,
   appUrl:"https://irpa.example.org",clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
  };
@@ -389,6 +389,15 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const paidFinancePdf=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"finance-uid"});assert.equal(paidFinancePdf.status,200,"paid rows remain in Finance reports");
 
  const record=await meta.get("paymentSheets",id);
+ assert.equal(record.recordOrigin,"TRIAL");assert.equal(record.environment,"TRIAL");assert.equal(record.trialData,true);assert.equal(record.fixture,true);assert.equal(record.fixtureRunId,id);assert.equal(record.confidentialityLevel,"L2");assert.equal(record.designatedFinanceOffice,"Finance");
+ const accessEvents=await meta.list("paymentSheets_audit");
+ assert.ok(accessEvents.some(event=>event.event==="PAYMENT_SOURCE_PDF_READ"),"source PDF reads are audited");
+ assert.ok(accessEvents.some(event=>event.event==="PAYMENT_FULL_SHEET_PDF_READ"),"compiled full-sheet reads are audited");
+ assert.ok(accessEvents.some(event=>event.event==="PAYMENT_FULL_SHEET_OWNER_COLLECTION_READ"),"owner collection reads are audited");
+ assert.ok(accessEvents.some(event=>event.event==="PAYMENT_FULL_SHEET_OVERSIGHT_READ"),"oversight full-sheet reads are audited");
+ assert.ok(accessEvents.some(event=>event.event==="PAYMENT_FINANCE_PDF_READ"),"Finance PDF reads are audited");
+ assert.ok(accessEvents.every(event=>event.actorOffice&&event.actorUid&&event.capacity&&event.at),"read events identify office, actor, capacity and time");
+ assert.ok(accessEvents.every(event=>!["amount","signerName","particulars","accountNumber","mobileNumber"].some(key=>Object.prototype.hasOwnProperty.call(event,key))),"read audit contains no payment particulars or personal payment fields");
  assert.equal(record.signers.every(row=>row.signedStorageId&&row.signedHash),true);
  const signerSignedEvents=record.audit.filter(event=>event.event==="PAYMENT_SIGNER_SIGNED");assert.equal(signerSignedEvents.length,4,"three initial signatures plus the required re-sign after particulars changed");assert.equal(new Set(signerSignedEvents.map(event=>event.signerId)).size,3,"the re-sign is a second signing event for the same signer, not a fourth signer");
  assert.equal(auditEvents.filter(event=>event.event==="PAYMENT_REQUESTER_NOTIFIED").length,4,"three initial signer notices plus the required requester notice after the re-sign");
