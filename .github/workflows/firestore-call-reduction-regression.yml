@@ -21,7 +21,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Verify grant notifications reuse the portal snapshot
+      - name: Verify grant notification listener is portal-scoped
         run: node --test tests/firestore-call-reduction-grant-notifications.test.mjs
       - name: Build frontend without production data access
         run: npm run build
