@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "drive-gateway/src/productionBindingValidation.mjs"
+      - "scripts/productionBindingValidation.mjs"
       - "drive-gateway/tests/production-bindings-preflight.test.mjs"
       - ".github/workflows/cloudflare-gateway-deploy.yml"
       - ".github/workflows/gateway-production-binding-preflight.yml"
