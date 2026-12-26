@@ -8,6 +8,16 @@ const CURRENCIES = /^[A-Z]{3}$/;
 const HEX = /^[a-f0-9]{64}$/i;
 const clean = value => String(value ?? "").trim();
 const fail = (message, status=400, code="PAYMENT_SHEET_INVALID") => Object.assign(new Error(message), {status,code});
+function assertRequesterIsNotSigner(input, requester) {
+  const requesterUid=clean(requester?.uid);
+  const requesterEmail=clean(requester?.email).toLowerCase();
+  const conflict=(Array.isArray(input?.signers)?input.signers:[]).some(signer=>{
+    const signerUid=clean(signer?.uid);
+    const signerEmail=clean(signer?.email).toLowerCase();
+    return Boolean(requesterUid&&signerUid===requesterUid)||Boolean(requesterEmail&&signerEmail===requesterEmail);
+  });
+  if(conflict)throw fail("The requester cannot also be a payment signer. Assign a different verified signer account.",422,"PAYMENT_SHEET_REQUESTER_CANNOT_SIGN");
+}
 const iso = value => new Date(value).toISOString();
 
 export async function sha256Hex(bytes) {
@@ -514,6 +524,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async dispatchInvitations({id,actor,appUrl,sendLink}) {
       const record=await getRecord(id);
       if(String(actor?.uid||"")!==String(record.requesterUid)||String(actor?.uid||"")!==String(record.documentOwnerUid))throw fail("Only the authenticated document owner may send this payment sheet.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
+      assertRequesterIsNotSigner({signers:record.signers},actor);
       record.requesterEmail=clean(actor?.email).toLowerCase();
       const retrying=record.status==="INVITATION_FAILURE";
       if(record.status!=="PREPARED"&&!retrying)throw fail("This payment sheet is not ready for dispatch or a failed-delivery recovery.",409,"PAYMENT_SHEET_DISPATCH_STATE");
@@ -773,6 +784,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async create({input,sourceBytes,requester,documentOwnerUid}) {
       if(!requester?.uid||String(requester.uid)!==String(input?.requesterUid))throw fail("Requester identity mismatch.",403);
       if(String(documentOwnerUid||"")!==String(requester.uid))throw fail("Only the document owner may prepare this payment sheet.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
+      assertRequesterIsNotSigner(input,requester);
       const config=validatePaymentSheetConfiguration(input);
       const original=new Uint8Array(sourceBytes||[]);
       if(!original.length)throw fail("The source payment PDF is unavailable.",422);
@@ -815,6 +827,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async prepareFromRequesterPngPages({input,sourceBytes,requester,preparedPages}) {
       if(!requester?.uid||String(requester.uid)!==String(input?.requesterUid))throw fail("Requester identity mismatch.",403);
       if(String(input?.documentOwnerUid||"")!==String(requester.uid))throw fail("Only the authenticated document owner may prepare this payment sheet.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
+      assertRequesterIsNotSigner(input,requester);
       const config=validatePreparedPaymentInput(input),original=new Uint8Array(sourceBytes||[]);
       if(!original.length)throw fail("The original source PDF is unavailable.",422);
       if(original.length>10*1024*1024)throw fail("The original source PDF exceeds the 10 MB limit.",413,"PAYMENT_SHEET_SOURCE_TOO_LARGE");
@@ -892,6 +905,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async prepareFromRequesterPngArtifacts({input,sourceBytes,requester,preparedCopies,loadCopy}) {
       if(!requester?.uid||String(requester.uid)!==String(input?.requesterUid))throw fail("Requester identity mismatch.",403);
       if(String(input?.documentOwnerUid||"")!==String(requester.uid))throw fail("Only the authenticated document owner may prepare this payment sheet.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
+      assertRequesterIsNotSigner(input,requester);
       const config=validatePreparedPaymentInput(input),original=new Uint8Array(sourceBytes||[]);
       if(!original.length)throw fail("The original source PDF is unavailable.",422,"PAYMENT_SHEET_SOURCE_INVALID");
       if(original.length>10*1024*1024)throw fail("The original source PDF exceeds the 10 MB limit.",413,"PAYMENT_SHEET_SOURCE_TOO_LARGE");
