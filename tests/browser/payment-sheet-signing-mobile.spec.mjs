@@ -168,3 +168,239 @@ test("signer page fits a phone viewport and completes a signing interaction in u
  expect(dimensions.document,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
  expect(dimensions.body,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
 });
+
+
+test("D74 three-signer confidential payment slice produces isolated copies, signer particulars and owner evidence",async({page})=>{
+ const signers=[
+  {name:"Synthetic Aster",email:"synthetic-aster@example.test",amount:"50123",bank:"100000000001",method:"bank_account"},
+  {name:"Synthetic Beryl",email:"synthetic-beryl@example.test",amount:"62456",bank:"200000000002",method:"mobile_money"},
+  {name:"Synthetic Cedar",email:"synthetic-cedar@example.test",amount:"73987",bank:"300000000003",method:"bank_account"}
+ ].map(s=>({...s,uid:"email-"+createHash("sha256").update(s.email).digest("hex")}));
+ const ownerEmail="synthetic-owner@example.test";
+ const sourceDocument=await PDFDocument.create();
+ const sourcePage=sourceDocument.addPage([612,792]);
+ sourcePage.drawText("Synthetic shared payment title",{x:40,y:760,size:12});
+ sourcePage.drawText("Synthetic period December 2026",{x:40,y:730,size:10});
+ sourcePage.drawText("Currency TZS",{x:40,y:700,size:10});
+ sourcePage.drawText("Signer | Amount | Bank account",{x:40,y:665,size:10});
+ sourcePage.drawText("Confidential payment declaration",{x:40,y:640,size:10});
+ const rowY=[600,450,300];
+ signers.forEach((s,i)=>sourcePage.drawText(s.name+" | "+s.amount+" TZS | "+s.bank,{x:40,y:rowY[i],size:12}));
+ const sourceBytes=Buffer.from(await sourceDocument.save({useObjectStreams:false}));
+ const previewPdfs=new Map(),previewHashes=new Map();
+ for(let i=0;i<signers.length;i++){
+  const s=signers[i],doc=await PDFDocument.create(),p=doc.addPage([612,792]);
+  p.drawText("Confidential masked copy for "+s.name,{x:40,y:760,size:12});
+  p.drawText(s.name+" | "+s.amount+" TZS | "+s.bank,{x:40,y:rowY[i],size:12});
+  const bytes=Buffer.from(await doc.save({useObjectStreams:false}));
+  previewPdfs.set(s.uid,bytes);previewHashes.set(s.uid,createHash("sha256").update(bytes).digest("hex"));
+ }
+ const signerPayload=signers.map(s=>({signerId:s.uid,copyHash:previewHashes.get(s.uid),pageCount:1}));
+ let prepareCount=0,sendCount=0,preparedBody="";
+ await page.route("**/api/payment-sheets/prepare",async route=>{
+  prepareCount++;preparedBody=route.request().postDataBuffer().toString("latin1");
+  return route.fulfill({status:201,contentType:"application/json",body:JSON.stringify({ok:true,id:"PAY-test1234",status:"PREPARED",signers:signerPayload})});
+ });
+ await page.route("**/api/payment-sheets/PAY-test1234/requester-preview/**",async route=>{
+  const id=new URL(route.request().url()).pathname.split("/").at(-1).replace(/\.pdf$/,"");
+  const bytes=previewPdfs.get(id);if(!bytes)return route.fulfill({status:404,body:"missing"});
+  return route.fulfill({status:200,contentType:"application/pdf",headers:{"x-document-sha256":previewHashes.get(id),"cache-control":"no-store"},body:bytes});
+ });
+ await page.route("**/api/payment-sheets/PAY-test1234/send",async route=>{
+  sendCount++;
+  return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,id:"PAY-test1234",status:"INVITATIONS_SENT",signingMode:"PARALLEL",signers:signers.map(s=>({signerId:s.uid,status:"SENT"})),ownerCollectionLinkStatus:"SENT"})});
+ });
+ await page.setViewportSize({width:390,height:844});
+ await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=requester&portal=Signature%20Platform");
+ await page.getByRole("checkbox",{name:/Prepare Confidential Payment Sheet/}).check();
+ await page.locator('[data-confidential-payment-sheet-entry] input[type="file"]').setInputFiles({name:"synthetic-confidential-payment.pdf",mimeType:"application/pdf",buffer:sourceBytes});
+ await page.getByLabel("Email for collecting signatures (document owner)").fill(ownerEmail);
+ await page.getByLabel("Confirm owner collection email").fill(ownerEmail);
+ for(const s of signers){
+  await page.getByLabel("Signer name").fill(s.name);
+  await page.getByLabel("Signer email").fill(s.email);
+  await page.getByRole("button",{name:"Add signer"}).click();
+ }
+ await page.getByLabel(/I confirm that this is an authorised confidential payment document/).check();
+ const palette=page.locator('[data-payment-sheet-palette="true"]');
+ await expect(palette.locator("canvas")).toBeVisible();
+ await expect(palette.getByText("Page 1/1")).toBeVisible({timeout:20000});
+ for(let i=0;i<signers.length;i++){
+  await palette.getByLabel("Amount").nth(i).fill(signers[i].amount);
+  await palette.getByLabel("Payment method").nth(i).selectOption(signers[i].method);
+ }
+ await palette.getByRole("button",{name:"Generate signer-specific copies"}).click();
+ await expect(palette.getByTestId("payment-sheet-missing-regions")).toContainText("Mark Synthetic Aster's payment row on page 1.");
+ const canvas=palette.locator("canvas");
+ const dragRegion=async(category,x,y,width,height,signer)=>{
+  await palette.getByLabel("Region type").selectOption(category);
+  if(signer)await palette.getByLabel("Signer").selectOption(signer.uid);
+  await canvas.scrollIntoViewIfNeeded();
+  const box=await canvas.boundingBox();
+  await page.mouse.move(box.x+box.width*x,box.y+box.height*y);
+  await page.mouse.down();
+  await page.mouse.move(box.x+box.width*(x+width),box.y+box.height*(y+height),{steps:4});
+  await page.mouse.up();
+ };
+ await dragRegion("title",.04,.035,.30,.035);
+ await dragRegion("period",.04,.075,.32,.035);
+ await dragRegion("currency",.04,.115,.20,.035);
+ await dragRegion("headings",.04,.155,.55,.035);
+ await dragRegion("declaration",.04,.19,.55,.035);
+ for(let i=0;i<signers.length;i++){
+  const y=[.20,.35,.50][i];
+  await dragRegion("row",.04,y,.58,.085,signers[i]);
+  await dragRegion("signature",.74,y,.18,.085,signers[i]);
+ }
+ await expect(palette.locator('[data-testid="payment-sheet-missing-regions"]')).toHaveCount(0);
+ const canvasFit=await canvas.boundingBox();
+ expect(canvasFit.height).toBeLessThanOrEqual(514,"390x844 phone view must fit the complete PDF page without mid-drag scrolling");
+ await page.screenshot({path:test.info().outputPath("requester-three-signers-phone-390x844.png"),fullPage:true});
+ await page.setViewportSize({width:1440,height:900});
+ const laptopCanvas=await canvas.boundingBox();
+ expect(laptopCanvas.height).toBeLessThanOrEqual(570,"1440x900 laptop view must fit the complete PDF page without mid-drag scrolling");
+ await page.screenshot({path:test.info().outputPath("requester-three-signers-laptop-1440x900.png"),fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ await palette.getByRole("button",{name:"Generate signer-specific copies"}).click();
+ for(const s of signers){
+  const alt="Masked page 1 for "+s.name;
+  await expect(palette.getByAltText(alt)).toBeVisible({timeout:20000});
+  const imageEvidence=await page.evaluate(async altText=>{
+   const img=[...document.querySelectorAll("img")].find(item=>item.alt===altText);
+   if(!img)throw new Error("Masked image not found: "+altText);
+   const response=await fetch(img.src),bytes=new Uint8Array(await response.arrayBuffer()),bitmap=await createImageBitmap(new Blob([bytes],{type:"image/png"}));
+   const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
+   const context=canvas.getContext("2d",{willReadFrequently:true});context.drawImage(bitmap,0,0);
+   const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
+   const boxes=[[.20,.29],[.35,.44],[.50,.59]];
+   const visible=boxes.map(([top,bottom])=>{let count=0;for(let y=Math.floor(top*canvas.height);y<Math.floor(bottom*canvas.height);y++)for(let x=Math.floor(.03*canvas.width);x<Math.floor(.65*canvas.width);x++){const n=(y*canvas.width+x)*4;if(pixels[n]>10||pixels[n+1]>10||pixels[n+2]>10)count++;}return count;});
+   return {bytes:Array.from(bytes),visible,width:canvas.width,height:canvas.height};
+  },alt);
+  const raw=Buffer.from(imageEvidence.bytes);
+  for(const other of signers.filter(item=>item.uid!==s.uid))expect(raw.includes(Buffer.from(other.bank))).toBe(false);
+  const ownIndex=signers.findIndex(item=>item.uid===s.uid);
+  expect(imageEvidence.visible[ownIndex]).toBeGreaterThan(0);
+  for(let i=0;i<signers.length;i++)if(i!==ownIndex)expect(imageEvidence.visible[i]).toBe(0,"another signer's row pixels must be completely masked");
+  await page.screenshot({path:test.info().outputPath("masked-"+s.name.toLowerCase().replace(/\s+/g,"-")+".png"),fullPage:true});
+  await palette.getByLabel(/I reviewed every masked PNG page for this signer/).nth(ownIndex).check();
+ }
+ await palette.getByRole("button",{name:"Submit reviewed copies for Gateway validation"}).click();
+ await expect(palette.getByText("Gateway created and stored the masked PDFs:")).toBeVisible({timeout:20000});
+ expect(prepareCount).toBe(1);
+ for(const s of signers){
+  const bytes=previewPdfs.get(s.uid),text=await page.evaluate(async base64=>window.__paymentSheetInspectPdf(base64),bytes.toString("base64"));
+  const own=signers.findIndex(item=>item.uid===s.uid);
+  expect(text.text).toContain(s.name);expect(text.text).toContain(s.amount);expect(text.text).toContain(s.bank);
+  for(const other of signers.filter(item=>item.uid!==s.uid)){
+   expect(text.text).not.toContain(other.name);expect(text.text).not.toContain(other.amount);expect(text.text).not.toContain(other.bank);
+   expect(bytes.includes(Buffer.from(other.name))).toBe(false);
+   expect(bytes.includes(Buffer.from(other.amount))).toBe(false);
+   expect(bytes.includes(Buffer.from(other.bank))).toBe(false);
+  }
+  expect(text.inkCounts[own]).toBeGreaterThan(0);
+  for(let i=0;i<3;i++)if(i!==own)expect(text.inkCounts[i]).toBe(0,"rendered PDF must not contain another signer's row");
+ }
+ const sendButton=page.getByTestId("payment-sheet-send-requests");
+ await expect(sendButton).toBeEnabled();await sendButton.click();
+ await expect(page.getByText("All signature requests and the owner collection link were accepted by the mail transport.")).toBeVisible();
+ expect(sendCount).toBe(1);
+ expect(preparedBody).not.toContain(signers[0].bank);
+ expect(preparedBody).not.toContain(signers[1].bank);
+ expect(preparedBody).not.toContain(signers[2].bank);
+});
+
+test("each synthetic signer sees only their own PDF, enters bank or mobile particulars, and signs",async({page})=>{
+ const signers=[
+  {id:"signer-aster",name:"Synthetic Aster",amount:"50123",bank:"100000000001",method:"bank_account"},
+  {id:"signer-beryl",name:"Synthetic Beryl",amount:"62456",bank:"200000000002",method:"mobile_money"},
+  {id:"signer-cedar",name:"Synthetic Cedar",amount:"73987",bank:"300000000003",method:"bank_account"}
+ ];
+ const pdfs=new Map();
+ for(let i=0;i<signers.length;i++){
+  const doc=await PDFDocument.create(),p=doc.addPage([612,792]);
+  p.drawText(signers[i].name+" | "+signers[i].amount+" TZS | "+signers[i].bank,{x:40,y:[600,450,300][i],size:12});
+  pdfs.set(signers[i].id,Buffer.from(await doc.save({useObjectStreams:false})));
+ }
+ let activeId="",savedPayload=null;
+ await page.route("**/api/payment-sheets/PAY-test1234/signers/*/open",async route=>{
+  const id=new URL(route.request().url()).pathname.split("/").at(-2),index=signers.findIndex(s=>s.id===id);
+  if(index<0)return route.fulfill({status:404,body:"unknown signer"});
+  activeId=id;
+  const s=signers[index];
+  return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,signer:{signerId:s.id,name:s.name,status:"PENDING",signatureField:{page:1,x:70,y:45,width:20,height:10},amount:Number(s.amount),currency:"TZS",paymentMethod:s.method,particularsMode:"signer",particulars:{},particularsReady:false,particularsVersion:0,sessionToken:"session-"+s.id}})});
+ });
+ await page.route("**/api/payment-sheets/PAY-test1234/signers/*/copy.pdf",async route=>{
+  const id=new URL(route.request().url()).pathname.split("/").at(-2);
+  if(id!==activeId)return route.fulfill({status:403,contentType:"application/json",body:JSON.stringify({ok:false,error:"Signer copy access denied."})});
+  expect(route.request().headers()["x-payment-session"]).toBe("session-"+id);
+  return route.fulfill({status:200,contentType:"application/pdf",body:pdfs.get(id)});
+ });
+ await page.route("**/api/payment-sheets/PAY-test1234/signers/*/particulars",async route=>{
+  savedPayload=route.request().postDataJSON();
+  return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,particularsVersion:1,status:"PENDING"})});
+ });
+ await page.route("**/api/payment-sheets/PAY-test1234/signers/*/sign",async route=>{
+  expect(route.request().postDataJSON().particularsVersion).toBe(1);
+  return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,status:"SIGNED",signedAt:"2026-12-26T12:00:00Z",notificationStatus:"SENT"})});
+ });
+ for(let i=0;i<signers.length;i++){
+  const s=signers[i],ownPdf=pdfs.get(s.id),ownText=await page.evaluate(async base64=>window.__paymentSheetInspectPdf(base64),ownPdf.toString("base64"));
+  expect(ownText.text).toContain(s.name);expect(ownText.text).toContain(s.amount);expect(ownText.text).toContain(s.bank);
+  for(const other of signers.filter(item=>item.id!==s.id)){
+   expect(ownPdf.includes(Buffer.from(other.name))).toBe(false);
+   expect(ownPdf.includes(Buffer.from(other.amount))).toBe(false);
+   expect(ownPdf.includes(Buffer.from(other.bank))).toBe(false);
+   expect(ownText.text).not.toContain(other.name);expect(ownText.text).not.toContain(other.amount);expect(ownText.text).not.toContain(other.bank);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=signer&paymentSignerToken=PAY-test1234."+s.id+".synthetic-token");
+  await expect(page.getByText("Your assigned copy")).toBeVisible({timeout:15000});
+  await expect(page.getByText(s.name,{exact:false})).toBeVisible();
+  const bodyText=await page.locator("body").innerText();
+  for(const other of signers.filter(item=>item.id!==s.id)){expect(bodyText).not.toContain(other.name);expect(bodyText).not.toContain(other.amount);expect(bodyText).not.toContain(other.bank);}
+  if(i===0){
+   const cross=await page.evaluate(async()=>fetch("/api/payment-sheets/PAY-test1234/signers/signer-beryl/copy.pdf",{headers:{"X-Payment-Session":"session-signer-aster"}}).then(r=>r.status));
+   expect(cross).toBe(403,"signer one cannot fetch signer two's PDF by changing the signer ID");
+  }
+  const form=page.getByRole("heading",{name:"Your payment particulars"}).locator("..");
+  if(s.method==="mobile_money"){
+   await expect(form.getByLabel("Mobile provider")).toBeVisible();
+   await expect(form.getByLabel("Mobile number")).toBeVisible();
+   await expect(form.getByLabel("Registered name")).toBeVisible();
+  }else{
+   await expect(form.getByLabel("Bank name")).toBeVisible();
+   await expect(form.getByLabel("Account name")).toBeVisible();
+   await expect(form.getByLabel("Account number")).toBeVisible();
+   await expect(form.getByLabel("Branch / SWIFT")).toBeVisible();
+  }
+  if(i<2)await page.screenshot({path:test.info().outputPath("particulars-"+(s.method==="mobile_money"?"mobile":"bank")+".png"),fullPage:true});
+  if(s.method==="mobile_money"){
+   await form.getByLabel("Mobile provider").fill("Synthetic Mobile Network");
+   await form.getByLabel("Mobile number").fill("+255700000002");
+   await form.getByLabel("Registered name").fill(s.name);
+  }else{
+   await form.getByLabel("Bank name").fill("Synthetic Test Bank");
+   await form.getByLabel("Account name").fill(s.name);
+   await form.getByLabel("Account number").fill("90000000000"+(i+1));
+   await form.getByLabel("Branch / SWIFT").fill("SYNTH001");
+  }
+  await form.getByRole("button",{name:"Save encrypted particulars"}).click();
+  await expect(page.getByLabel("I confirm that these payment particulars are correct.")).toBeVisible();
+  expect(savedPayload?.particulars).toBeTruthy();
+  const responseValues=JSON.stringify(savedPayload);
+  expect(responseValues).toContain("Synthetic");
+  const browserStorage=await page.evaluate(()=>JSON.stringify({local:Object.values(localStorage),session:Object.values(sessionStorage)}));
+  expect(browserStorage).not.toContain("90000000000");
+  await page.getByLabel("I confirm that these payment particulars are correct.").check();
+  await page.getByRole("button",{name:"Draw or type signature"}).click();
+  await page.getByRole("button",{name:"Type",exact:true}).click();
+  await page.getByLabel("Type your signature").fill("Synthetic Signer");
+  await page.getByRole("button",{name:"Confirm Signature"}).click();
+  await page.getByLabel("I consent to sign this payment sheet electronically.").check();
+  await expect(page.getByRole("button",{name:"Sign this payment sheet"})).toBeEnabled();
+  await page.screenshot({path:test.info().outputPath("signer-"+s.id+"-ready-to-sign.png"),fullPage:true});
+  await page.getByRole("button",{name:"Sign this payment sheet"}).click();
+  await expect(page.getByText("Your signature has been recorded.")).toBeVisible({timeout:15000});
+  await expect(page.getByTitle("Your masked payment-sheet copy")).toHaveCount(0);
+ }
+});
