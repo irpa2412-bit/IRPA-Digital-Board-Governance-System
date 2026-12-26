@@ -237,11 +237,33 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
  };
  const markReviewed=(uid,value)=>{const next=copies.map(copy=>copy.signerUid===uid?{...copy,reviewed:value}:copy);setReviewed(prev=>({...prev,[uid]:value}));setCopies(next);onCopiesReady(next.length>0&&next.every(copy=>copy.reviewed)?next:[]);};
  return <section className="panel" data-payment-sheet-palette="true" style={{margin:"16px 0",border:"2px solid var(--border)"}}>
+  <style>{`
+   [data-payment-sheet-palette] .payment-assignment-pane{margin-top:14px;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--surface-raised,rgba(15,118,110,.055));box-shadow:inset 0 1px 0 rgba(255,255,255,.55)}
+   [data-payment-sheet-palette] .payment-assignment-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+   [data-payment-sheet-palette] .payment-assignment-heading h4{margin:0 0 4px;font-size:1rem;font-weight:750;letter-spacing:.01em}
+   [data-payment-sheet-palette] .payment-assignment-heading p{margin:0;max-width:720px;font-size:.88rem;line-height:1.45}
+   [data-payment-sheet-palette] .payment-assignment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;align-items:end}
+   [data-payment-sheet-palette] .payment-assignment-field{display:grid;align-content:start;gap:7px;min-width:0;padding:11px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface,#fff);font-size:.84rem;font-weight:700;color:var(--text)}
+   [data-payment-sheet-palette] .payment-assignment-field input,[data-payment-sheet-palette] .payment-assignment-field select{width:100%;min-width:0;min-height:42px;margin:0;padding:9px 10px;border:1px solid var(--input-border,var(--border));border-radius:7px;background:var(--input-bg,var(--surface,#fff));color:var(--text);font:inherit;font-weight:500}
+   [data-payment-sheet-palette] .payment-assignment-field:focus-within{border-color:var(--accent,#0f766e);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent,#0f766e) 18%,transparent)}
+   [data-payment-sheet-palette] .payment-assignment-field select{cursor:pointer}
+   [data-payment-sheet-palette] .payment-assignment-paging{display:flex;gap:8px;align-items:center;justify-content:flex-start;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface,#fff)}
+   [data-payment-sheet-palette] .payment-assignment-paging strong{font-variant-numeric:tabular-nums}
+   [data-payment-sheet-palette] .payment-assignment-context{display:flex;align-items:flex-start;gap:9px;margin-top:12px;padding:10px 12px;border-left:3px solid var(--accent,#0f766e);border-radius:6px;background:var(--surface,#fff);font-size:.84rem;line-height:1.45}
+   [data-payment-sheet-palette] .payment-assignment-context strong{white-space:nowrap}
+   @media(max-width:560px){[data-payment-sheet-palette] .payment-assignment-pane{padding:11px}[data-payment-sheet-palette] .payment-assignment-heading{display:block}[data-payment-sheet-palette] .payment-assignment-context{display:block}[data-payment-sheet-palette] .payment-assignment-context strong{display:block;margin-bottom:3px}}
+  `}</style>
   <div className="panel-heading"><div><span className="eyebrow">PAYMENT-ONLY REDACTION WORKSPACE</span><h3>Mark shared regions and each signer’s own row</h3><p className="muted">Only marked shared content and the selected signer’s row/signature pixels are copied into that signer’s PNG pages. Every other pixel is replaced with solid black before Gateway PDF creation. Totals remain hidden unless explicitly marked as a shared region.</p></div></div>
-  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10}}><label>Payment sheet title<input value={sheetTitle} onChange={e=>{setSheetTitle(e.target.value);setGatewayResult(null)}}/></label><label>Payment period<input value={period} onChange={e=>{setPeriod(e.target.value);setGatewayResult(null)}} placeholder="e.g. December 2026"/></label>
-   <label>Region type<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
-   <label>Signer<select value={signerUid} onChange={e=>setSignerUid(e.target.value)}>{signers.map(s=><option key={s.uid} value={s.uid}>{s.name}</option>)}</select></label>
-   <div style={{display:"flex",gap:8,alignItems:"end"}}><button type="button" className="secondary-button" disabled={pageNumber<=1} onClick={()=>changePage(pageNumber-1)}>Previous page</button><span>Page {pageNumber}/{pageCount||"—"}</span><button type="button" className="secondary-button" disabled={pageNumber>=pageCount} onClick={()=>changePage(pageNumber+1)}>Next page</button></div>
+  <div className="payment-assignment-pane" aria-labelledby="payment-assignment-title">
+   <div className="payment-assignment-heading"><div><h4 id="payment-assignment-title">Field assignment</h4><p className="muted">Set the document details, choose what this marked area represents, then assign signer-specific areas to the correct person.</p></div></div>
+   <div className="payment-assignment-grid">
+    <label className="payment-assignment-field">Payment sheet title<input value={sheetTitle} onChange={e=>{setSheetTitle(e.target.value);setGatewayResult(null)}}/></label>
+    <label className="payment-assignment-field">Payment period<input value={period} onChange={e=>{setPeriod(e.target.value);setGatewayResult(null)}} placeholder="e.g. December 2026"/></label>
+    <label className="payment-assignment-field">Region type<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
+    <label className="payment-assignment-field">Signer<select value={signerUid} onChange={e=>setSignerUid(e.target.value)} disabled={["title","period","currency","headings","declaration","totals"].includes(category)}>{signers.map(s=><option key={s.uid} value={s.uid}>{s.name}</option>)}</select></label>
+    <div className="payment-assignment-paging"><button type="button" className="secondary-button" disabled={pageNumber<=1} onClick={()=>changePage(pageNumber-1)}>Previous page</button><strong>Page {pageNumber}/{pageCount||"—"}</strong><button type="button" className="secondary-button" disabled={pageNumber>=pageCount} onClick={()=>changePage(pageNumber+1)}>Next page</button></div>
+   </div>
+   <div className="payment-assignment-context"><strong>Assignment rule</strong><span>{["title","period","currency","headings","declaration","totals"].includes(category)?"This is shared content: it will be visible to every signer whose copy includes this shared region.":"This is private signer content: only the selected signer will receive this marked row or signature area."}</span></div>
   </div>
   <section style={{marginTop:16,border:"1px solid var(--border)",borderRadius:8,padding:12}}>
    <h4>Requester-declared payment instructions</h4>
