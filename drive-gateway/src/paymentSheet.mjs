@@ -152,7 +152,7 @@ export function validatePreparedPaymentInput(input) {
     if(!Number.isFinite(amount)||amount<=0||amount>1e12)throw fail("Enter a positive payer-authorised amount for every signer.",422,"PAYMENT_SHEET_AMOUNT_INVALID");
     if(!CURRENCIES.test(currency))throw fail("Use a three-letter ISO currency code.",422,"PAYMENT_SHEET_CURRENCY_INVALID");
     if(!METHODS.has(paymentMethod))throw fail("Payment method must be mobile money or bank account.",422,"PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
-    return {signerId,signerName:clean(signer.signerName),email,rowIndex:index,rowRegion:signer.rowRegion,signatureField:signer.signatureField,amount,currency,paymentMethod,particularsMode:signer.signerFillsOwnParticulars===true?"signer":"assigner"};
+    return {signerId,signerName:clean(signer.signerName),email,rowIndex:index,rowRegion:signer.rowRegion,signatureField:signer.signatureField,amount,currency,paymentMethod,particularsMode:"signer"};
   });
   for(const shared of input.sharedRegions){
     for(const signer of signers){
@@ -964,8 +964,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const record=await getRecord(id),index=record.signers.findIndex(row=>row.signerId===String(signerId));
       if(index<0)throw fail("Signer row not found.",404);
       const row=record.signers[index],isSigner=String(actor?.uid||"")===String(row.uid||"");
-      if(isSigner&&row.particularsMode!=="signer")throw fail("The payer assigned entry of payment particulars.",403,"PAYMENT_PARTICULARS_ENTRY_FORBIDDEN");
-      if(!isSigner&&String(actor?.uid||"")!==record.requesterUid)throw fail("Only the payer or assigned signer may enter payment particulars.",403);
+      if(!isSigner)throw fail("Only the assigned signer may provide their receiving bank or mobile-money details.",403,"PAYMENT_PARTICULARS_SIGNER_ONLY");
+      if(row.particularsMode!=="signer")throw fail("Signer-provided receiving details are required.",409,"PAYMENT_PARTICULARS_ENTRY_FORBIDDEN");
       if(!particulars||typeof particulars!=="object"||Array.isArray(particulars))throw fail("Payment particulars are required.");
       if(row.status==="PAID")throw fail("Paid payment particulars are locked; a paid row cannot be reopened.",409,"PAYMENT_PARTICULARS_LOCKED");
       if(row.paymentMethod==="mobile_money"&&(!clean(particulars.provider)||!clean(particulars.mobileNumber)||!clean(particulars.registeredName)))throw fail("Mobile provider, mobile number and registered name are required.",422,"PAYMENT_PARTICULARS_INCOMPLETE");
