@@ -521,8 +521,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       record.ownerCollectionLinkId=id;
       record.ownerCollectionLinkIssuedAt=record.ownerCollectionLinkIssuedAt||now().toISOString();
       record.signingMode="PARALLEL";
-      const base=String(appUrl||"").replace(/\\/$/,"");
-      if(!/^https:\\/\\//i.test(base))throw fail("A secure application URL is required for payment-sheet links.",503,"PAYMENT_SHEET_APP_URL_UNAVAILABLE");
+      const base=String(appUrl||"").replace(new RegExp("/+$"),"");
+      if(base.slice(0,8).toLowerCase()!=="https://")throw fail("A secure application URL is required for payment-sheet links.",503,"PAYMENT_SHEET_APP_URL_UNAVAILABLE");
       const ownerLink=base+"/?portal=Signature%20Platform&paymentOwnerSheet="+encodeURIComponent(id);
       record.status="DISPATCHING";
       await appendAudit(record,{event:retrying?"PAYMENT_SHEET_DISPATCH_RETRY_STARTED":"PAYMENT_SHEET_DISPATCH_STARTED",actorUid:String(actor.uid),at:now().toISOString(),signerCount:record.signers.length,signingMode:"PARALLEL"});
