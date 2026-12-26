@@ -147,7 +147,6 @@ export function validatePreparedPaymentInput(input) {
     if(!signerId||signerIds.has(signerId)||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)||emails.has(email))throw fail("Each signer requires a unique ID and email address.");
     signerIds.add(signerId);emails.add(email);
     if(!validRect(signer.rowRegion)||!validRect(signer.signatureField))throw fail("Every signer requires a marked row and signature field.",422,"PAYMENT_SHEET_MASKING_REQUIRED");
-    if(email===ownerEmail)throw fail("The owner collection email must be distinct from every signer email.",422,"PAYMENT_SHEET_OWNER_EMAIL_MUST_BE_DISTINCT");
     const amount=Number(signer.amount),currency=clean(signer.currency).toUpperCase(),paymentMethod=clean(signer.paymentMethod);
     if(!Number.isFinite(amount)||amount<=0||amount>1e12)throw fail("Enter a positive payer-authorised amount for every signer.",422,"PAYMENT_SHEET_AMOUNT_INVALID");
     if(!CURRENCIES.test(currency))throw fail("Use a three-letter ISO currency code.",422,"PAYMENT_SHEET_CURRENCY_INVALID");
