@@ -663,6 +663,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         }
         const copyBytes=await createPaymentPdfFromPngPages(pngPages,pageSizes);
         if(copyBytes.length>15*1024*1024)throw fail("Gateway-generated signer PDF exceeds the 15 MB limit.",413,"PAYMENT_SHEET_COPY_TOO_LARGE");
+        await assertSanitizedRasterPaymentPdf(copyBytes);
         const copyHash=await sha256Hex(copyBytes);
         if(copyHash===originalHash)throw fail("Signer copy is identical to the original source.",422,"PAYMENT_SHEET_COPY_EQUALS_ORIGINAL");
         validated.push({signer,bytes:copyBytes,copyHash,pageCount});
