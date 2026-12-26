@@ -118,7 +118,6 @@ test("V2 deployment settings are confined to approved Gateway, frontend and read
     ))
     .sort();
   assert.deepEqual(pathwayWorkflows, [
-    "cloudflare-document-pathway-canary.yml",
     "cloudflare-gateway-deploy.yml",
     "cloudflare-pages-deploy.yml",
     "cloudflare-production-gateway-no-secret-sync.yml",
