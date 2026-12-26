@@ -302,7 +302,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
    </div>}</div>}
   <section className="payment-final-submission" data-testid="payment-sheet-final-submission" aria-label="Complete confidential payment submission" style={{marginTop:18,padding:14,border:"2px solid var(--border)",borderRadius:10}}>
    <h4 style={{margin:"0 0 8px"}}>Requester submission</h4>
-   {dispatchResult?.status==="INVITATIONS_SENT"?<p role="status">{sendActionStatus}</p>:dispatchResult?.status==="INVITATION_FAILURE"?<button type="button" disabled={dispatchBusy||!gatewayResult?.id} onClick={sendInvitations}>{dispatchBusy?"Retrying failed deliveries…":"Retry failed signature requests"}</button>:<button type="button" data-testid="payment-sheet-send-requests" disabled={!sendActionReady} onClick={sendInvitations}>{dispatchBusy?"Sending signature requests…":"Complete submission and send signature requests"}</button>}
+   {dispatchResult?.status==="INVITATIONS_SENT"?<p role="status">{sendActionStatus}</p>:dispatchResult?.status==="INVITATION_FAILURE"?<button type="button" disabled={dispatchBusy||!gatewayResult?.id} onClick={sendInvitations}>{dispatchBusy?"Retrying failed deliveries…":"Retry failed signature requests"}</button>:<button type="button" data-testid="payment-sheet-send-requests" data-ready={sendActionReady?"true":"false"} disabled={dispatchBusy} onClick={sendInvitations}>{dispatchBusy?"Sending signature requests…":"Complete submission and send signature requests"}</button>}
    {dispatchResult?.status!=="INVITATIONS_SENT"&&<p className="muted" role="status" style={{marginBottom:0}}>{sendActionStatus}</p>}
   </section>
  </section>;
