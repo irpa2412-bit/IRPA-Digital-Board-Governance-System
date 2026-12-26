@@ -457,8 +457,11 @@ export function createFinancePaymentPdf({record,rows}) {
 
 
 export function resolvePaymentSheetRecordProvenance({input={},id="",actualDataGateOpen=false}={}) {
-  const actual=actualDataGateOpen===true&&input?.dataMode==="ACTUAL"&&input?.actualDataConfirmed===true;
-  return actual
+  const requestedMode=String(input?.dataMode||"TRIAL");
+  if(!["TRIAL","ACTUAL"].includes(requestedMode))throw fail("Choose TRIAL or ACTUAL data mode.",422,"PAYMENT_SHEET_DATA_MODE_INVALID");
+  if(requestedMode==="ACTUAL"&&input?.actualDataConfirmed!==true)throw fail("ACTUAL data mode requires explicit owner confirmation.",422,"PAYMENT_SHEET_ACTUAL_CONFIRMATION_REQUIRED");
+  if(requestedMode==="ACTUAL"&&actualDataGateOpen!==true)throw fail("ACTUAL data access is closed. This payment sheet was not saved as TRIAL.",403,"PAYMENT_SHEET_ACTUAL_DATA_GATE_CLOSED");
+  return requestedMode==="ACTUAL"
     ? {recordOrigin:"ACTUAL",environment:"ACTUAL",trialData:false,fixture:false,fixtureRunId:null}
     : {recordOrigin:"TRIAL",environment:"TRIAL",trialData:true,fixture:true,fixtureRunId:String(id||"").slice(0,120)};
 }
