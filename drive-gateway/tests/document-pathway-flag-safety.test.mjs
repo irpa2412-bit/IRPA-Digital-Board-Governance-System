@@ -71,12 +71,12 @@ test("all three production workflows consume and validate the single disabled re
   assert.match(healthVerifier, /documentPathwayV2CanaryCount !== 0/);
 
   assert.match(canaryWorkflow, /workflow_dispatch:/);
-  assert.doesNotMatch(canaryWorkflow, /^\\s{2}(push|schedule):/m);
+  assert.doesNotMatch(canaryWorkflow, /  push:|  schedule:/);
   assert.match(canaryWorkflow, /Read public production Gateway health without authentication/);
   assert.match(canaryWorkflow, /documentPathwayV2Enabled !== false/);
   assert.match(canaryWorkflow, /documentPathwayV2Mode !== "disabled"/);
   assert.match(canaryWorkflow, /documentPathwayV2CanaryCount !== 0/);
-  assert.doesNotMatch(canaryWorkflow, /firebase-admin\\/(app|auth|firestore)|getAuth\\(|getFirestore\\(|createUser\\(|profileRef\\.get\\(|profileRef\\.create\\(|npx wrangler deploy|shared-documents\\/upload/);
+  assert.doesNotMatch(canaryWorkflow, /firebase-admin|getAuth|getFirestore|createUser|profileRef|wrangler deploy|shared-documents/);
 });
 
 test("Gateway health exposes the V2 boolean, mode and numeric canary count without exposing UIDs", () => {
