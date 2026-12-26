@@ -597,6 +597,11 @@ test("an assigned signer cannot retrieve source or compiled PDFs even with an ov
   ()=>service.getFullSheetAsset({id:"signed-sheet",user:{uid:"signer-uid"},oversightRole:"Director Internal Oversight",asset:"compiled"}),
   error=>error.code==="PAYMENT_SHEET_SIGNER_FULL_DOCUMENT_FORBIDDEN"
  );
+ await meta.create("paymentSheets","unbound-sheet",{id:"unbound-sheet",requesterUid:"owner-uid",documentOwnerUid:"owner-uid",signers:[{signerId:"signer-two",uid:null,email:"signer@example.org",status:"PENDING"}]});
+ await assert.rejects(
+  ()=>service.getFullSheetAsset({id:"unbound-sheet",user:{uid:"unbound-signer",email:"signer@example.org",emailVerified:true},oversightRole:"Executive Director",asset:"source"}),
+  error=>error.code==="PAYMENT_SHEET_SIGNER_FULL_DOCUMENT_FORBIDDEN"
+ );
 });
 
 test("owner and oversight full-sheet/source reads append data-minimal payment audit events",async()=>{
