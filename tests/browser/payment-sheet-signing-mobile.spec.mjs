@@ -279,7 +279,7 @@ test("D74 three-signer confidential payment slice produces isolated copies, sign
   const imageEvidence=await page.evaluate(async altText=>{
    const img=[...document.querySelectorAll("img")].find(item=>item.alt===altText);
    if(!img)throw new Error("Masked image not found: "+altText);
-   const response=await fetch(img.src),bytes=new Uint8Array(await response.arrayBuffer()),bitmap=await createImageBitmap(new Blob([bytes],{type:"image/png"}));
+   const response=await fetch(img.src),bytes=new Uint8Array(await response.arrayBuffer()),bitmap=await window.createImageBitmap(new Blob([bytes],{type:"image/png"}));
    const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
    const context=canvas.getContext("2d",{willReadFrequently:true});context.drawImage(bitmap,0,0);
    const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
