@@ -339,15 +339,18 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   const currentParticularsVersion=openedBody.signer.particularsVersion;
   const ownCopy=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/copy.pdf",{user:uid,sessionToken});
   assert.equal(ownCopy.status,200);assert.equal(ownCopy.headers.get("content-type"),"application/pdf");
-  const otherSigner=signerOrder[(index+1)%signerOrder.length][0];
-  const crossCopy=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/copy.pdf",{user:uid,sessionToken});
-  assert.equal(crossCopy.status,403,"a signer cannot read another signer's masked copy");
+  for(const [otherSigner,,otherEmail] of signerOrder){
+   if(otherSigner===signerId)continue;
+   const crossCopy=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/copy.pdf",{user:uid,sessionToken});
+   assert.equal(crossCopy.status,403,signerId+" cannot read "+otherSigner+"'s masked copy");
+   const otherInvite=mail.find(message=>message.kind==="signer"&&message.email===otherEmail);
+   assert.ok(otherInvite,"each other signer has a separate controlled invitation");
+   const crossOpen=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/open",{method:"POST",user:uid,body:{token:new URL(otherInvite.link).searchParams.get("paymentSignerToken")}});
+   assert.equal(crossOpen.status,403,signerId+" cannot redeem "+otherSigner+"'s invitation");
+  }
   for(const forbiddenUid of ["member-uid","stranger-uid"]){
    const forbiddenCopy=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/copy.pdf",{user:forbiddenUid,sessionToken});assert.equal(forbiddenCopy.status,403,forbiddenUid+" cannot read a signer copy");
   }
-  const otherInvite=mail.find(message=>message.kind==="signer"&&message.email===signerOrder[(index+1)%signerOrder.length][2]);
-  const crossOpen=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/open",{method:"POST",user:uid,body:{token:new URL(otherInvite.link).searchParams.get("paymentSignerToken")}});
-  assert.equal(crossOpen.status,403,"a signer cannot redeem another signer's invitation");
   const signed=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/sign",{method:"POST",user:uid,body:{sessionToken,signature:{type:"typed",value:"Synthetic Signer "+(index+1)},consent:true,confirmParticulars:true,particularsVersion:currentParticularsVersion}});
   assert.equal(signed.status,200);const signedResult=await signed.json();assert.equal(signedResult.status,"SIGNED");assert.equal(signedResult.notificationStatus,"SENT");
   assert.equal(mail.filter(message=>message.kind==="requester-notice").length,index+1,"requester receives an immediate notice after each signature");
