@@ -198,6 +198,53 @@ function paymentRegionsOverlap(a,b){
   return Number(a.page)===Number(b.page)&&Number(a.x)<Number(b.x)+Number(b.width)&&Number(b.x)<Number(a.x)+Number(a.width)&&Number(a.y)<Number(b.y)+Number(b.height)&&Number(b.y)<Number(a.y)+Number(a.height);
 }
 
+function paymentRegionUnionArea(regions){
+  const edges=[...new Set(regions.flatMap(region=>[Number(region.x),Number(region.x)+Number(region.width)]))].sort((a,b)=>a-b);
+  let area=0;
+  for(let index=0;index<edges.length-1;index++){
+    const left=edges[index],right=edges[index+1];
+    if(right<=left)continue;
+    const intervals=regions.filter(region=>Number(region.x)<right&&Number(region.x)+Number(region.width)>left)
+      .map(region=>[Number(region.y),Number(region.y)+Number(region.height)]).filter(([top,bottom])=>bottom>top).sort((a,b)=>a[0]-b[0]);
+    let covered=0,start=null,end=null;
+    for(const [top,bottom] of intervals){
+      if(start===null){start=top;end=bottom;}
+      else if(top<=end)end=Math.max(end,bottom);
+      else{covered+=end-start;start=top;end=bottom;}
+    }
+    if(start!==null)covered+=end-start;
+    area+=(right-left)*covered;
+  }
+  return area;
+}
+
+function assertPaymentMaskGeometry({sharedRegions,signers}){
+  const shared=Array.isArray(sharedRegions)?sharedRegions:[];
+  const rows=Array.isArray(signers)?signers:[];
+  for(const region of shared){
+    for(const signer of rows){
+      if(paymentRegionsOverlap(region,signer.rowRegion)||paymentRegionsOverlap(region,signer.signatureField))
+        throw fail("A shared field overlaps a signer-only payment row or signature area. Separate the markings before preparing copies.",422,"PAYMENT_SHEET_MASK_REGION_OVERLAP");
+    }
+  }
+  for(let index=0;index<rows.length;index++){
+    for(let other=index+1;other<rows.length;other++){
+      const left=[rows[index].rowRegion,rows[index].signatureField],right=[rows[other].rowRegion,rows[other].signatureField];
+      if(left.some(a=>right.some(b=>paymentRegionsOverlap(a,b))))
+        throw fail("Two signers' payment rows or signature regions overlap. Each signer's information must be isolated.",422,"PAYMENT_SHEET_MASK_REGION_OVERLAP");
+    }
+  }
+  const pages=[...new Set([...shared,...rows.flatMap(signer=>[signer.rowRegion,signer.signatureField])].map(region=>Number(region.page)))];
+  for(const signer of rows){
+    for(const page of pages){
+      const visible=[...shared,...[signer.rowRegion,signer.signatureField]].filter(region=>Number(region.page)===page);
+      if(paymentRegionUnionArea(visible)>7000+1e-7)
+        throw fail("Marked signer regions expose more than 70% of page "+page+". Narrow the marked areas so unassigned payment details stay masked.",422,"PAYMENT_SHEET_MASK_COVERAGE_TOO_HIGH");
+    }
+  }
+  return true;
+}
+
 export function validatePaymentSheetConfiguration(input) {
   if(input?.documentType!=="PAYMENT_SHEET") throw fail("Payment-sheet workflow must be explicitly selected.");
   if(!Array.isArray(input.sharedRegions)||!input.sharedRegions.length||input.sharedRegions.some(r=>!validRect(r))) throw fail("Mark every shared title, period, currency, heading and declaration region before sending.",422,"PAYMENT_SHEET_MASKING_REQUIRED");
@@ -223,6 +270,7 @@ export function validatePaymentSheetConfiguration(input) {
       paidAt:null, paidByUid:null, paymentIdempotencyKey:null, flagged:false
     });
   });
+  assertPaymentMaskGeometry({sharedRegions:input.sharedRegions,signers});
   return Object.freeze({
     documentType:"PAYMENT_SHEET", title:clean(input.title), period:clean(input.period),
     sharedRegions:input.sharedRegions, totalsRevealed:input.totalsRevealed===true,
@@ -304,6 +352,7 @@ export async function assertSanitizedRasterPaymentPdf(bytes) {
 }
 
 export async function createIrreversibleSignerCopy({sourceBytes,originalHash,signer,sharedRegions,renderMaskedPdf}) {
+  assertPaymentMaskGeometry({sharedRegions,signers:[signer]});
   if(typeof renderMaskedPdf!=="function") throw fail("Secure raster masking engine is unavailable. Sending is blocked; original PDF fallback is prohibited.",503,"PAYMENT_SHEET_MASKING_ENGINE_UNAVAILABLE");
   const result=await renderMaskedPdf({sourceBytes:new Uint8Array(sourceBytes),signer,sharedRegions,allowedRegions:[...sharedRegions,signer.rowRegion,signer.signatureField],maskAllUnmarked:true,rasterizeBeforeMask:true,stripTextAndAttachments:true});
   if(!result?.bytes||result.irreversible!==true||result.sourceContentRemoved!==true||result.maskedAllUnmarked!==true) throw fail("The signer copy could not be proven irreversibly masked. Sending is blocked.",422,"PAYMENT_SHEET_MASKING_NOT_VERIFIED");
