@@ -239,12 +239,18 @@ export async function assertSanitizedRasterPaymentPdf(bytes) {
   const forbiddenCatalog=[ "Names","Metadata","AcroForm","OCProperties","OpenAction","AA","AF" ];
   if(metadata||forbiddenCatalog.some(name=>pdf.catalog.get(PDFName.of(name))!==undefined))throw fail("The non-owner payment PDF contains metadata, attachments, forms or hidden document actions.",422,"PAYMENT_SHEET_COPY_SANITIZATION_FAILED");
   for(const page of pdf.getPages()){
-    const resources=page.node.Resources();
+    const resourcesRef=page.node.Resources();
+    const resources=resourcesRef?pdf.context.lookup(resourcesRef):null;
     const xObjectRef=resources?.get(PDFName.of("XObject"));
     const fontRef=resources?.get(PDFName.of("Font"));
     const xObjects=xObjectRef?pdf.context.lookup(xObjectRef):null;
     const fonts=fontRef?pdf.context.lookup(fontRef):null;
-    if(!xObjects||typeof xObjects.entries!=="function"||xObjects.entries().length===0||(fonts&&fonts.entries().length>0)||page.node.Annots()!==undefined||page.node.Contents()===undefined){
+    const entries=xObjects&&typeof xObjects.entries==="function"?xObjects.entries():[];
+    const imageOnly=entries.length===1&&entries.every(([,reference])=>{
+      const object=pdf.context.lookup(reference);
+      return object?.get?.(PDFName.of("Subtype"))?.toString()==="/Image";
+    });
+    if(!imageOnly||(fonts&&typeof fonts.entries==="function"&&fonts.entries().length>0)||page.node.Annots()!==undefined||page.node.Contents()===undefined){
       throw fail("The non-owner payment PDF is not a flattened image-only copy.",422,"PAYMENT_SHEET_COPY_SANITIZATION_FAILED");
     }
   }
