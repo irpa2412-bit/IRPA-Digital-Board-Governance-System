@@ -213,6 +213,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
   setError("");setDispatchBusy(true);
   try{
    if(!gatewayResult?.id)throw new Error("Prepare and review the signer copies before dispatch.");
+   if(!copies.length||!copies.every(copy=>copy.reviewed))throw new Error("Review every signer copy before dispatching invitations.");
    if(!auth.currentUser)throw new Error("Sign in again before dispatching invitations.");
    const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/send",{method:"POST",headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store"});
