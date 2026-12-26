@@ -96,6 +96,10 @@ test("a completed payment signer cannot reopen the signer route or obtain anothe
   ()=>service.signerCopyForSession({id:"signed-sheet",signerId:"signer-one",sessionToken:"signed-sheet.signer-one.old-session",user:{uid:"signer-uid",email:"signer@example.org",emailVerified:true}}),
   error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN"
  );
+ await assert.rejects(
+  ()=>service.getSignerCopy({id:"signed-sheet",signerId:"signer-one",user:{uid:"signer-uid",email:"signer@example.org",emailVerified:true}}),
+  error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN"
+ );
 });
 
 test("a completed payment signer cannot reopen the signer route or obtain another copy",async()=>{
