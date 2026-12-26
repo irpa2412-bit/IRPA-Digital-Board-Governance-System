@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useState} from "react";
 import {addDoc,collection,onSnapshot,serverTimestamp,updateDoc,doc,query,where} from "firebase/firestore";
 import app,{auth,db} from "../firebase/config";
 import FundraisingSourceRegistry from "./grant-fundraising/FundraisingSourceRegistry.jsx";
+import GrantOpportunityNotifications from "../components/GrantOpportunityNotifications.jsx";
 import { cleanCrawlerText, mapCrawlerOpportunity, mergeCrawlerOpportunityPage, summarizeCrawlerSources } from "./grant-crawler-board-data.js";
 
 const PILLARS=[
@@ -523,7 +524,7 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
    catch(err){setError(err?.message||"Status update failed.");}
  }
  function toggleDraftArray(key,value){setDraft(d=>({...d,[key]:d[key].includes(value)?d[key].filter(x=>x!==value):[...d[key],value]}));}
- return <div className="grant-intelligence-portal" style={{...styles.page,width:"100%",minWidth:0,maxWidth:"100%",boxSizing:"border-box"}}>
+ return <><GrantOpportunityNotifications opportunities={records} uid={uid}/><div className="grant-intelligence-portal" style={{...styles.page,width:"100%",minWidth:0,maxWidth:"100%",boxSizing:"border-box"}}>
   <section style={styles.hero}>
    <div style={{maxWidth:760}}>
     <div style={styles.eyebrow}>IRPA-DBGS · FUNDING INTELLIGENCE</div>
@@ -799,6 +800,6 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
    </details>
   </section>
   <div style={{...styles.muted,borderLeft:"3px solid #b78b3d",padding:"8px 12px"}}><strong>Live-data status:</strong> manually registered opportunities continue to come from the IRPA register; crawler-discovered records are retrieved from the canonical Cloudflare Worker and its existing Firestore register. Crawler leads are marked pending verification and do not establish legal eligibility or donor approval.</div>
- </div>;
+ </div></>;
 }
 function dateMillis(v){if(!v)return 0;const d=v?.toDate?v.toDate():new Date(v);return Number.isNaN(d.getTime())?0:d.getTime();}
