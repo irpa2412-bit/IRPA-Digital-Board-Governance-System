@@ -1,0 +1,67 @@
+name: Readability and Independent Visual Readability Verifier
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/check-readability-and-independent-visual-readability-verifier.mjs"
+      - "scripts/independent-visual-readability-engine.mjs"
+      - "tests/browser/readability-independent-visual.spec.mjs"
+      - "tests/fixtures/readability-proof.html"
+      - "playwright.readability-independent-visual.config.mjs"
+      - "vite.config.js"
+      - ".github/workflows/readability-independent-visual-verifier.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  independent-visual-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GCLOUD_PROJECT: demo-irpa-dgbs
+      FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+      FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+      VITE_USE_FIREBASE_EMULATORS: "true"
+      VITE_IRPA_VISUAL_AUDIT: "true"
+      VITE_FIREBASE_PROJECT_ID: demo-irpa-dgbs
+      VITE_GOOGLE_DRIVE_GATEWAY_URL: http://127.0.0.1:4174/__irpa_gateway
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22,cache: npm}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin,java-version: "21"}
+      - run: npm ci
+      - name: Install isolated Playwright browser
+        run: |
+          npm install --no-save --package-lock=false @playwright/test@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Run all original source readability controls
+        run: node scripts/check-readability-and-independent-visual-readability-verifier.mjs
+      - name: Start isolated Firebase Auth and Firestore emulators and execute browser audit
+        run: |
+          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "
+            node scripts/seed-authenticated-browser-fixture.cjs &&
+            npx playwright test --config=playwright.readability-independent-visual.config.mjs --workers=1
+          "
+      - name: Fail closed if a production endpoint was attempted
+        if: always()
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const p='artifacts/independent-visual-readability/blocked-network-attempts.json';
+          const a=fs.existsSync(p)?JSON.parse(fs.readFileSync(p,'utf8')):[];
+          if(a.length){console.error('Blocked non-loopback requests:',a);process.exit(1)}
+          console.log('No non-loopback browser requests were attempted.');
+          NODE
+      - name: Upload consolidated failures and marked screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: independent-visual-readability-evidence-${{ github.run_id }}
+          path: |
+            artifacts/independent-visual-readability/
+            playwright-readability-report/
+          if-no-files-found: warn
+          retention-days: 30

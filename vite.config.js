@@ -13,6 +13,9 @@ export default defineConfig(({ mode }) => {
     process.env.VITE_FIREBASE_PROJECT_ID === STAGING_PROJECT_ID;
   const configuredGatewayUrl = String(process.env.VITE_GOOGLE_DRIVE_GATEWAY_URL || "").trim();
   const authenticatedBrowserFixture = process.env.VITE_USE_FIREBASE_EMULATORS === "true";
+  const independentVisualAudit = process.env.VITE_IRPA_VISUAL_AUDIT === "true";
+  if (independentVisualAudit && !authenticatedBrowserFixture) throw new Error("Independent visual audit requires Firebase emulator mode.");
+  if (independentVisualAudit && !/^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(configuredGatewayUrl)) throw new Error("Independent visual audit refuses any non-localhost Gateway target.");
   const assetBuildId = String(process.env.GITHUB_SHA || process.env.VITE_BUILD_COMMIT || process.env.VITE_BUILD_STAMP || "local")
     .replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 12);
   const fixtureInputs = authenticatedBrowserFixture
@@ -63,7 +66,7 @@ export default defineConfig(({ mode }) => {
     server: { port: 5173 },
     // The authenticated browser fixture uses a same-origin local proxy to the
     // production Gateway. This avoids changing the production CORS allowlist.
-    preview: authenticatedBrowserFixture ? {
+    preview: authenticatedBrowserFixture && !independentVisualAudit ? {
       proxy: {
         "/__irpa_gateway": {
           target: PRODUCTION_GATEWAY_URL,
