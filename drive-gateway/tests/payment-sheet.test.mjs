@@ -523,3 +523,22 @@ test("owner and oversight full-sheet/source reads append data-minimal payment au
  assert.ok(events.every(event=>event.actorOffice&&event.actorUid&&event.capacity&&event.at));
  assert.ok(events.every(event=>!["amount","signerName","name","email","particulars","accountNumber","mobileNumber"].some(key=>Object.hasOwn(event,key))));
 });
+
+test("Gateway artifact handoff rejects non-raster signer PDFs before storage",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest("synthetic-requester"),source=await sourcePdf(3),copies=new Map();
+ const preparedCopies=[];
+ for(const signer of input.signers){
+  const pdf=await PDFDocument.create();
+  for(let page=0;page<3;page++){const target=pdf.addPage([612,792]);target.drawText("hidden source layer "+signer.signerId+" "+page,{x:40,y:720,size:12});}
+  const bytes=new Uint8Array(await pdf.save({useObjectStreams:false}));
+  copies.set(signer.signerId,bytes);
+  preparedCopies.push({signerId:signer.signerId,copyHash:await sha256Hex(bytes),pageCount:3,byteLength:bytes.length,chunkCount:1});
+ }
+ const service=createPaymentSheetService({meta,storage,env:{},resolveActualDataGate:async()=>false});
+ await assert.rejects(()=>service.prepareFromRequesterPngArtifacts({
+  input,sourceBytes:source,requester:{uid:"synthetic-requester"},preparedCopies,
+  loadCopy:async signerId=>copies.get(signerId)
+ }),error=>error.code==="PAYMENT_SHEET_COPY_SANITIZATION_FAILED");
+ assert.equal(storage.objs.size,0,"rejected non-raster artifacts must leave no source or signer files");
+ assert.equal((await meta.list("paymentSheets")).length,0,"rejected artifacts must not create a payment record");
+});
