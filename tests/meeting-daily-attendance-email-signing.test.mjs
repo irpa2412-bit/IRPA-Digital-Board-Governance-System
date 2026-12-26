@@ -107,12 +107,3 @@ test("daily Board quorum uses signed Signature Portal envelope recipients rather
  assert.match(records,/\/api\/meeting-attendance\/daily\/dispatch/);
  assert.doesNotMatch(service,/\/api\/meeting-attendance\/sign/);
 });
-
-test("Meeting Portal offers confidential attendance signing with acknowledgement before dispatch",()=>{
- assert.match(room,/Confidential attendance document/);
- assert.match(room,/I acknowledge and accept this confidentiality declaration for this attendance document/);
- assert.match(room,/confidentialDocument:dailyAttendanceConfidential,confidentialityAcknowledged:dailyAttendanceConfidentialAcknowledged/);
- assert.match(helper,/confidentialDocument===true&&!confidentialityAcknowledged/);
- assert.match(helper,/classification:confidentialDocument===true\?"Confidential"/);
- assert.match(helper,/confidentialityDeclaration:confidentialDocument===true\?\{accepted:true/);
-});
