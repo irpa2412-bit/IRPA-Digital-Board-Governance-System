@@ -43,6 +43,9 @@ jobs:
     name: Emulator-only Independent Rendered Visual Audit
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    concurrency:
+      group: independent-visual-readability-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
     env:
       GCLOUD_PROJECT: demo-irpa-dgbs
       FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
