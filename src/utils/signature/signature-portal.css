@@ -112,4 +112,9 @@
   color: #fff7ed;
   cursor: progress;
 }
-
+/* Preserve viewport-sticky masking instructions inside the payment-only palette.
+   The global mobile panel containment uses overflow-x:hidden, which creates a
+   nested scroll container and prevents the instructions from staying visible. */
+#root .app-shell .content-area .signature-portal-scope .panel[data-payment-sheet-palette="true"] {
+  overflow-x: clip !important;
+}
