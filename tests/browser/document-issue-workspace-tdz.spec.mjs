@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
 
 const fixture = {
-  email: "irpa-startup-director@example.test",
+  email: "irpa-startup-finance-director@example.test",
   password: "FixtureOnly-Authority-2026!"
 };
 const issued = [];
@@ -11,21 +11,21 @@ let healthRequests = 0;
 let cashReceiptApprovalAttempts = 0;
 const pdfBytes = Buffer.from("%PDF-1.4\nIRPA isolated fixture PDF\n%%EOF", "utf8");
 
-async function signInAsExecutiveDirector(page) {
+async function signInAsFinanceDirector(page) {
   await mockAccessAuthoritySession(page);
   await page.route("**/api/auth/login-context", async route => {
     const authorization=route.request().headers()["authorization"]||"";
     const token=authorization.replace(/^Bearer\\s+/i,"");
     let uid="";
     try{uid=JSON.parse(Buffer.from(token.split(".")[1]||"","base64url").toString("utf8")).user_id||"";}catch{}
-    const authorityId="IRPA-AUTH-EXECUTIVE-DIRECTOR";
+    const authorityId="IRPA-AUTH-FINANCE-DIRECTOR";
     return route.fulfill({
       status:200,contentType:"application/json",
       body:JSON.stringify({
-        ok:true,uid,email:fixture.email,roles:["Executive Director"],
-        authorities:[{id:authorityId,authorityId,role:"Executive Director",pathway:"Executive Office Department",source:"Isolated Employee Register fixture",active:true}],
-        member:{id:uid,uid,email:fixture.email,role:"Executive Director",roles:["Executive Director"],status:"Active",registrationStatus:"Activated"},
-        employee:{id:uid,uid,email:fixture.email,role:"Executive Director",roles:["Executive Director"],status:"Active",employmentStatus:"Active",registrationStatus:"Activated",department:"Executive Office"},
+        ok:true,uid,email:fixture.email,roles:["Director Finance & Administration"],
+        authorities:[{id:authorityId,authorityId,role:"Director Finance & Administration",pathway:"Finance & Administration",source:"Isolated Employee Register fixture",active:true}],
+        member:{id:uid,uid,email:fixture.email,role:"Director Finance & Administration",roles:["Director Finance & Administration"],status:"Active",registrationStatus:"Activated"},
+        employee:{id:uid,uid,email:fixture.email,role:"Director Finance & Administration",roles:["Director Finance & Administration"],status:"Active",employmentStatus:"Active",registrationStatus:"Activated",department:"Finance & Administration",unit:"Finance Unit"},
         administrator:null,auditor:null,identityResolution:"ISOLATED_AUTH_FIXTURE"
       })
     });
@@ -41,7 +41,7 @@ async function signInAsExecutiveDirector(page) {
   await page.getByRole("button", { name: "Sign In Securely" }).click();
   const gate = page.locator(".authority-capacity-gate");
   await expect(gate).toBeVisible({ timeout: 45000 });
-  await gate.getByRole("radio", { name: /Executive Director/ }).click();
+  await gate.getByRole("radio", { name: /Director Finance & Administration/ }).click();
   await gate.getByRole("button", { name: "Enter Authorized Pathway" }).click();
   await expect(gate).toHaveCount(0);
   await page.evaluate(() => {
@@ -146,9 +146,9 @@ async function mockDocumentGateway(page) {
   return requests;
 }
 
-test("Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs", async ({ page }) => {
+test("Finance Director can render INVOICE and Cash Receipt forms and generate fixture PDFs", async ({ page }) => {
   const requests = await mockDocumentGateway(page);
-  await signInAsExecutiveDirector(page);
+  await signInAsFinanceDirector(page);
 
   // This fixture enters through Finance Portfolio, where the shared gate opens
   // on the first data-entry attempt (not on portal selection).
