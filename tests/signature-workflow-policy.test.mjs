@@ -526,12 +526,12 @@ test("confidential payment requester completion submits explicit parallel signat
  assert.doesNotMatch(palette,/value\.paymentMethod\|\|"mobile_money"/);
  assert.match(palette,/Select bank account or mobile phone account for /);
  assert.match(workspace,/There is no signer hierarchy or waiting order/);
- assert.match(workspace,/type="file" accept=".pdf,application\\/pdf"/,"payment-only PDF upload must not depend on the generic archive-save flow");
- assert.match(workspace,/paymentPaletteReady=paymentMode&&Boolean\\(paymentSource\\?\\.url\\)&&paymentSigners\\.length>0/);
- assert.match(palette,/data-testid="payment-sheet-final-submission"/);
- assert.match(palette,/data-testid="payment-sheet-send-requests"/);
- assert.match(palette,/const sendActionReady=Boolean\\(gatewayResult\\?\\.id&&copies\\.length>0/);
- assert.match(palette,/Masking instructions: choose a region type above/);
+ assert.ok(workspace.includes('type="file" accept=".pdf,application/pdf"'),"payment-only PDF upload must not depend on the generic archive-save flow");
+ assert.ok(workspace.includes("paymentPaletteReady=paymentMode&&Boolean(paymentSource?.url)&&paymentSigners.length>0"));
+ assert.ok(palette.includes('data-testid="payment-sheet-final-submission"'));
+ assert.ok(palette.includes('data-testid="payment-sheet-send-requests"'));
+ assert.ok(palette.includes("const sendActionReady=Boolean(gatewayResult?.id&&copies.length>0"));
+ assert.ok(palette.includes("Masking instructions: choose a region type above"));
  assert.match(gateway,/const signerTasks=record\.signers\.map\(async row=>/);
  assert.match(gateway,/Promise\.all\(\[Promise\.all\(signerTasks\),ownerTask\]\)/);
 });
