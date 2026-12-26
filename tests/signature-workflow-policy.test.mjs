@@ -525,7 +525,7 @@ test("confidential payment requester completion submits explicit parallel signat
  assert.match(palette,/value\.paymentMethod\|\|""/);
  assert.doesNotMatch(palette,/value\.paymentMethod\|\|"mobile_money"/);
  assert.match(palette,/Select bank account or mobile phone account for /);
- assert.match(workspace,/There is no signer hierarchy or waiting order/);
+ assert.ok(workspace.includes("There is no signing hierarchy or waiting order"));
  assert.ok(workspace.includes('type="file" accept=".pdf,application/pdf"'),"payment-only PDF upload must not depend on the generic archive-save flow");
  assert.ok(workspace.includes("paymentPaletteReady=paymentMode&&Boolean(paymentSource?.url)&&paymentSigners.length>0"));
  assert.ok(palette.includes('data-testid="payment-sheet-final-submission"'));
