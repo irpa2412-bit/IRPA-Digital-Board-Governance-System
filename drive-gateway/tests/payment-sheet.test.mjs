@@ -701,17 +701,19 @@ test("confidential payment signer requests are dispatched concurrently without a
  const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
  const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"parallel-owner"},preparedPages:pages});
  const started=[];
- let release;
+ let release,signalAllStarted;
  const gate=new Promise(resolve=>{release=resolve;});
+ const allStarted=new Promise(resolve=>{signalAllStarted=resolve;});
  const pending=service.dispatchInvitations({
   id:prepared.id,actor:{uid:"parallel-owner",email:"owner@example.org"},appUrl:"https://irpa.example.org",
-  sendLink:async message=>{started.push(message.kind+":"+message.email);if(started.length===3)release();await gate;return{accepted:true};}
+  sendLink:async message=>{started.push(message.kind+":"+message.email);if(started.length===3)signalAllStarted();await gate;return{accepted:true};}
  });
- await new Promise(resolve=>setTimeout(resolve,0));
+ const allStartedBeforeRelease=await Promise.race([allStarted.then(()=>true),new Promise(resolve=>setTimeout(()=>resolve(false),100))]);
  const startedBeforeRelease=started.slice();
  release();
  const result=await pending;
- assert.equal(startedBeforeRelease.filter(item=>item.startsWith("signer:")).length,2,"every signer invitation starts before any delivery is allowed to finish");
+ assert.equal(allStartedBeforeRelease,true,"all signer and owner requests must start before any delivery is allowed to finish");
+ assert.equal(startedBeforeRelease.filter(item=>item.startsWith("signer:")).length,2,"every signer invitation starts in the same dispatch");
  assert.equal(startedBeforeRelease.filter(item=>item.startsWith("owner:")).length,1,"the requester collection link is dispatched in the same submission");
  assert.equal(result.signingMode,"PARALLEL");
  assert.equal(result.status,"INVITATIONS_SENT");
