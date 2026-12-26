@@ -4,8 +4,9 @@ import PdfWorker from "../utils/paymentSheetPdfWorker.mjs?worker&inline";
 import { downloadControlledDocumentBytes } from "../firebase/signatureStorage";
 import { auth } from "../firebase/config";
 import { getGoogleDriveGatewayUrl } from "../firebase/gatewayUrl";
-import { copyAllowedPaymentRegions, validatePaymentMaskPlan } from "../utils/paymentSheetRaster.mjs";
+import { copyAllowedPaymentRegions, ensurePaymentPdfJsMapCompatibility, validatePaymentMaskPlan } from "../utils/paymentSheetRaster.mjs";
 
+ensurePaymentPdfJsMapCompatibility();
 pdfjsLib.GlobalWorkerOptions.workerPort=new PdfWorker();
 const clean=value=>String(value??"").trim();
 const categories=[
