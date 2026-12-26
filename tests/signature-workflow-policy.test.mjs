@@ -521,6 +521,7 @@ test("confidential payment requester completion submits explicit parallel signat
  const palette=fs.readFileSync(new URL("../src/pages/ConfidentialPaymentSheetPalette.jsx",import.meta.url),"utf8");
  const workspace=fs.readFileSync(new URL("../src/pages/SignaturePlatformWithUpload.jsx",import.meta.url),"utf8");
  const gateway=fs.readFileSync(new URL("../drive-gateway/src/paymentSheet.mjs",import.meta.url),"utf8");
+ const processor=fs.readFileSync(new URL("../drive-gateway/src/paymentSheetProcessor.mjs",import.meta.url),"utf8");
  assert.match(palette,/Complete submission and send signature requests/);
  assert.match(palette,/value\.paymentMethod\|\|""/);
  assert.doesNotMatch(palette,/value\.paymentMethod\|\|"mobile_money"/);
@@ -534,4 +535,6 @@ test("confidential payment requester completion submits explicit parallel signat
  assert.ok(palette.includes("Masking instructions: choose a region type above"));
  assert.match(gateway,/const signerTasks=record\.signers\.map\(async row=>/);
  assert.match(gateway,/Promise\.all\(\[Promise\.all\(signerTasks\),ownerTask\]\)/);
+ assert.match(processor,/MAX_PIXELS_PER_PAGE = 2_100_000/);
+ assert.match(processor,/MAX_TOTAL_PIXELS = 12_500_000/);
 });
