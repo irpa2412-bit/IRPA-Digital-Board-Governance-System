@@ -82,6 +82,18 @@ test("a completed payment signer cannot reopen the signer route or obtain anothe
  );
 });
 
+test("a completed payment signer cannot reopen the signer route or obtain another copy",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage();
+ await meta.create("paymentSheets","signed-sheet",{id:"signed-sheet",signers:[{
+  signerId:"signer-one",email:"signer@example.org",uid:"signer-uid",invitationStatus:"SENT",status:"SIGNED"
+ }]});
+ const service=createPaymentSheetService({meta,storage,env:{}});
+ await assert.rejects(
+  ()=>service.openSigner({id:"signed-sheet",signerId:"signer-one",token:"already-used-invitation",user:{uid:"signer-uid",email:"signer@example.org",emailVerified:true}}),
+  error=>error.code==="PAYMENT_SHEET_SIGNER_ALREADY_SIGNED"&&error.status===409
+ );
+});
+
 test("signer cannot access the original source under any asset alias",()=>{
  const record={signers:[{signerId:"synthetic-1",copyStorageId:"copy-1"}]};
  for(const requestedAsset of ["original","source","requester-full"]) assert.throws(()=>assertSignerCannotAccessOriginal({requestedAsset,signerId:"synthetic-1",record}),e=>e.code==="PAYMENT_SHEET_ORIGINAL_FORBIDDEN");
@@ -148,6 +160,14 @@ function appendPngUploads(form,input,pages,source){
  for(const item of pages)form.append("page:"+item.signerId+":"+item.pageNumber,new Blob([item.bytes],{type:"image/png"}),item.signerId+"-"+item.pageNumber+".png");
  return form;
 }
+test("Gateway rejects signer PNGs whose allowed rectangles leave less than 30% of a page masked",async()=>{
+ const overbroad=makePng(32,32,()=>[180,40,40,255]);
+ await assert.rejects(
+  ()=>decodeAndValidateMaskedPaymentPng(overbroad,{expectedWidth:32,expectedHeight:32,pageNumber:1,allowedRegions:[{category:"overbroad",page:1,x:0,y:0,width:100,height:80}]}),
+  error=>error.code==="PAYMENT_SHEET_MASK_COVERAGE_TOO_HIGH"
+ );
+});
+
 test("Gateway rejects signer PNGs whose allowed rectangles leave less than 30% of a page masked",async()=>{
  const overbroad=makePng(32,32,()=>[180,40,40,255]);
  await assert.rejects(
