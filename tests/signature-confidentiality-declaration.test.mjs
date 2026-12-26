@@ -41,6 +41,7 @@ test("confidential drafts fail closed unless the authenticated owner accepted th
 test("ordinary non-confidential signing keeps its existing path and does not require the declaration",()=>{
  assert.match(gateway,/if\(confidentialRequired&&\(/);
  assert.match(page,/confidentialityRequired\?\{accepted:true/);
+ assert.match(page,/finalizeSignatureWorkflowDraft\(\{[\s\S]*?confidentialDocument:confidentialityRequired,confidentialityDeclaration\}\)/);
  assert.match(client,/confidentialDocument:confidentialDocument===true/);
 });
 
