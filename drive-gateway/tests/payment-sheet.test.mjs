@@ -201,6 +201,23 @@ test("Gateway accepts only masked RGBA PNG pages and rejects exposed pixels, wro
  const corrupt=Buffer.from(safe);corrupt[corrupt.length-5]^=0xff;
  await assert.rejects(()=>decodeAndValidateMaskedPaymentPng(corrupt,{expectedWidth:32,expectedHeight:32,pageNumber:1,allowedRegions:allowed}),error=>error.code==="PAYMENT_SHEET_PNG_CRC");
 });
+test("requester email cannot be included as a confidential payment signer",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
+ const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
+ await assert.rejects(()=>service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1",email:"ONE@example.org"},preparedPages:pages}),error=>error.code==="PAYMENT_SHEET_REQUESTER_CANNOT_SIGN");
+ assert.equal(storage.objs.size,0,"reject the invalid signer set before persisting the original or any signer copy");
+});
+
+test("dispatch rejects a prepared record that targets the requester as a signer",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
+ const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
+ const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1"},preparedPages:pages});
+ let deliveries=0;
+ await assert.rejects(()=>service.dispatchInvitations({id:prepared.id,actor:{uid:"owner-1",email:"one@example.org"},appUrl:"https://irpa.example.org",sendLink:async()=>{deliveries++;return{accepted:true};}}),error=>error.code==="PAYMENT_SHEET_REQUESTER_CANNOT_SIGN");
+ assert.equal(deliveries,0,"no invitation should be sent to the requester");
+ assert.equal((await meta.get("paymentSheets",prepared.id)).status,"PREPARED","the record remains undispatched");
+});
+
 test("Gateway builds metadata-free image-only multi-page PDFs from PNG pages and hash-binds isolated signer copies",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2026-12-25T09:00:00Z")});
  const input=preparedManifest(),source=await sourcePdf(3),pages=preparedPngPages(input,3);
