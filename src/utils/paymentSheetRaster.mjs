@@ -6,7 +6,7 @@ function installGetOrInsertComputed(Collection){
   value:function(key,callback){
    if(this.has(key))return this.get(key);
    if(typeof callback!=="function")throw new TypeError("getOrInsertComputed requires a callback.");
-   const value=callback();
+   const value=callback(key);
    this.set(key,value);
    return value;
   }
