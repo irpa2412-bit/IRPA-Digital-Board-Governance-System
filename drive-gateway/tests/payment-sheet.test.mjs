@@ -695,3 +695,27 @@ test("failed payment-sheet invitations can be retried without resending already 
  assert.equal(record.signers.every(row=>row.invitationStatus==="SENT"),true);
  assert.ok(record.audit.some(event=>event.event==="PAYMENT_SHEET_DISPATCH_RETRY_STARTED"));
 });
+
+test("confidential payment signer requests are dispatched concurrently without a signing hierarchy",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret},now:()=>new Date("2026-12-26T09:00:00Z")});
+ const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
+ const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"parallel-owner"},preparedPages:pages});
+ const started=[];
+ let release;
+ const gate=new Promise(resolve=>{release=resolve;});
+ const pending=service.dispatchInvitations({
+  id:prepared.id,actor:{uid:"parallel-owner",email:"owner@example.org"},appUrl:"https://irpa.example.org",
+  sendLink:async message=>{started.push(message.kind+":"+message.email);if(started.length===3)release();await gate;return{accepted:true};}
+ });
+ await new Promise(resolve=>setTimeout(resolve,0));
+ const startedBeforeRelease=started.slice();
+ release();
+ const result=await pending;
+ assert.equal(startedBeforeRelease.filter(item=>item.startsWith("signer:")).length,2,"every signer invitation starts before any delivery is allowed to finish");
+ assert.equal(startedBeforeRelease.filter(item=>item.startsWith("owner:")).length,1,"the requester collection link is dispatched in the same submission");
+ assert.equal(result.signingMode,"PARALLEL");
+ assert.equal(result.status,"INVITATIONS_SENT");
+ const record=await meta.get("paymentSheets",prepared.id);
+ assert.equal(record.signingMode,"PARALLEL");
+ assert.ok(record.audit.some(event=>event.event==="PAYMENT_SHEET_DISPATCH_STARTED"&&event.signingMode==="PARALLEL"));
+});
