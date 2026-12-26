@@ -273,7 +273,7 @@ test("D74 three-signer confidential payment slice produces isolated copies, sign
    const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
    const context=canvas.getContext("2d",{willReadFrequently:true});context.drawImage(bitmap,0,0);
    const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
-   const boxes=[[.23,.31],[.39,.47],[.58,.65]];
+   const boxes=[[.23,.31],[.39,.47],[.53,.61]];
    const visible=boxes.map(([top,bottom])=>{let count=0;for(let y=Math.floor(top*canvas.height);y<Math.floor(bottom*canvas.height);y++)for(let x=Math.floor(.03*canvas.width);x<Math.floor(.65*canvas.width);x++){const n=(y*canvas.width+x)*4;if(pixels[n]>10||pixels[n+1]>10||pixels[n+2]>10)count++;}return count;});
    return {bytes:Array.from(bytes),visible,width:canvas.width,height:canvas.height};
   },alt);
