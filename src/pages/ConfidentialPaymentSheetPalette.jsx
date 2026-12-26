@@ -210,6 +210,17 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
    const url=URL.createObjectURL(await response.blob()),link=document.createElement("a");link.href=url;link.download="IRPA-payment-finance-report.pdf";link.click();URL.revokeObjectURL(url);
   }catch(e){setManageError(e?.message||"Finance PDF could not be downloaded.");}
  };
+ const downloadRequesterDocument=async(row,kind)=>{
+  try{
+   if(!gatewayResult?.id||!auth.currentUser)throw new Error("The authenticated requester session is required.");
+   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
+   const route=kind==="signed"?"requester-signed":"requester-payment-details";
+   const filename=kind==="signed"?"IRPA-signed-payment-document.pdf":"IRPA-payment-particulars.pdf";
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/"+route+"/"+encodeURIComponent(row.signerId)+".pdf",{headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store"});
+   if(!response.ok){const result=await response.json().catch(()=>({}));throw new Error(result.error||"The requester document is not available.");}
+   const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(e){setManageError(e?.message||"The requester document could not be downloaded.");}
+ };
  const sendInvitations=async()=>{
   setError("");setDispatchBusy(true);
   try{
@@ -266,6 +277,10 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
     <div style={{overflowX:"auto",marginTop:10}}><table style={{width:"100%",minWidth:640,borderCollapse:"collapse"}}><thead><tr><th>Signer</th><th>Signature</th><th>Payment</th><th>Paid at</th></tr></thead><tbody>{payerRows.map(row=><tr key={row.signerId}><td>{row.signerName}<div className="table-subtext">{row.amount} {row.currency}</div></td><td>{row.status==="PAID"?"SIGNED":row.status}</td><td>{row.status==="PAID"?"PAID":row.paymentMethod==="mobile_money"&&!row.mobileNumberVerified?"Mobile verification pending":"Pending payment"}</td><td>{row.paidAt||"—"}</td></tr>)}</tbody></table></div>
     {payerRows.map(row=><article key={row.signerId} style={{marginTop:12,padding:12,border:"1px solid var(--border)",borderRadius:8}}>
      <strong>{row.signerName} — {row.status}</strong>
+     {row.status==="SIGNED"||row.status==="PAID"?<div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:8}}>
+      <button type="button" onClick={()=>downloadRequesterDocument(row,"signed")}>Download signed document</button>
+      <button type="button" onClick={()=>downloadRequesterDocument(row,"details")}>Download Gateway bank / payment details</button>
+     </div>:null}
      {row.particularsMode==="signer"&&row.particulars&&<p style={{margin:"8px 0"}}>{row.paymentMethod==="mobile_money"?[row.particulars.provider,row.particulars.mobileNumber,row.particulars.registeredName].filter(Boolean).join(" · "):[row.particulars.bankName,row.particulars.accountName,row.particulars.accountNumber,row.particulars.branchOrSwift].filter(Boolean).join(" · ")}</p>}
      {row.particularsMode==="assigner"&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:8,marginTop:8}}>
       {row.paymentMethod==="mobile_money"?<><label>Mobile provider<input value={row.particulars?.provider||""} onChange={e=>updatePayerParticular(row.signerId,"provider",e.target.value)}/></label><label>Mobile number<input value={row.particulars?.mobileNumber||""} onChange={e=>updatePayerParticular(row.signerId,"mobileNumber",e.target.value)}/></label><label>Registered name<input value={row.particulars?.registeredName||""} onChange={e=>updatePayerParticular(row.signerId,"registeredName",e.target.value)}/></label></>:<><label>Bank name<input value={row.particulars?.bankName||""} onChange={e=>updatePayerParticular(row.signerId,"bankName",e.target.value)}/></label><label>Account name<input value={row.particulars?.accountName||""} onChange={e=>updatePayerParticular(row.signerId,"accountName",e.target.value)}/></label><label>Account number<input value={row.particulars?.accountNumber||""} onChange={e=>updatePayerParticular(row.signerId,"accountNumber",e.target.value)}/></label><label>Branch / SWIFT<input value={row.particulars?.branchOrSwift||""} onChange={e=>updatePayerParticular(row.signerId,"branchOrSwift",e.target.value)}/></label></>}
