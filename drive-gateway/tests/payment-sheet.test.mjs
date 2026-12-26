@@ -335,8 +335,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const storedRecord=await meta.get("paymentSheets",id);
  assert.equal(storedRecord.confidentialityLevel,"L2");
  assert.equal(storedRecord.recordOrigin,"TRIAL");assert.equal(storedRecord.environment,"TRIAL");assert.equal(storedRecord.trialData,true);assert.equal(storedRecord.fixture,true);assert.equal(storedRecord.fixtureRunId,id);
- const blockedDispatch=await call("/api/payment-sheets/"+id+"/send",{method:"POST"});assert.equal(blockedDispatch.status,409);assert.equal((await blockedDispatch.json()).code,"PAYMENT_TERMS_REQUIRED");
- const terms=await call("/api/payment-sheets/"+id+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}});assert.equal(terms.status,200);
+ const obsoleteTerms=await call("/api/payment-sheets/"+id+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}});assert.equal(obsoleteTerms.status,404,"payer-terms endpoint is removed");
  const dispatched=await call("/api/payment-sheets/"+id+"/send",{method:"POST"});
  assert.equal(dispatched.status,200);assert.equal((await dispatched.json()).status,"INVITATIONS_SENT");
  assert.equal(mail.length,4,"three signer links and one owner collection link are dispatched");
