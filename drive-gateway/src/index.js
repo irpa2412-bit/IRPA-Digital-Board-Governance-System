@@ -1152,6 +1152,7 @@ async function createFeatureModuleContext(moduleName, env) {
     },
     ...(moduleName === "payment-sheet" ? { paymentSheetProcessor: env.PAYMENT_SHEET_PROCESSOR } : {}),
     paymentSheetEncryptionKey: String(env.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||""),
+    paymentSheetActualDataEnabled: env.PAYMENT_SHEET_ACTUAL_DATA_ENABLED === "true",
     resolvePaymentOversightAuthority: async user => {
       for(const role of ["Director Internal Oversight","Executive Director"]){
         try{
