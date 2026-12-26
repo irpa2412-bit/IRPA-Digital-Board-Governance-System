@@ -9,9 +9,9 @@ test("grant notifications are portal-scoped and use a bounded one-shot read", ()
   const notifications = read("../src/components/GrantOpportunityNotifications.jsx");
 
   assert.match(app, /import GrantOpportunityNotifications from/);
-  assert.match(app, /active==="Grant Intelligence & Funding Opportunities"&&<GrantOpportunityNotifications\\s*\\/>/);
-  assert.match(notifications, /getDocs\\(query\\(collection\\(db,"grantOpportunities"\\),orderBy\\("createdAt","desc"\\),limit\\(50\\)\\)\\)/);
-  assert.doesNotMatch(notifications, /onSnapshot\\s*\\(/);
-  assert.doesNotMatch(notifications, /setInterval\\s*\\(/);
-  assert.match(notifications, /\\[uid\\]/);
+  assert.match(app, /active==="Grant Intelligence & Funding Opportunities"&&<GrantOpportunityNotifications\s*\/>/);
+  assert.match(notifications, /getDocs\(query\(collection\(db,"grantOpportunities"\),orderBy\("createdAt","desc"\),limit\(50\)\)\)/);
+  assert.doesNotMatch(notifications, /onSnapshot\s*\(/);
+  assert.doesNotMatch(notifications, /setInterval\s*\(/);
+  assert.match(notifications, /\[uid\]/);
 });
