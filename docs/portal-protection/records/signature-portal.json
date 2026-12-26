@@ -689,7 +689,8 @@
       "drive-gateway/src/signing.mjs",
       "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
       "tests/signature-gateway-signing-pathway.test.mjs",
-      "src/firebase/signaturePlatform.js"
+      "src/firebase/signaturePlatform.js",
+      "src/utils/signature/signature-portal.css"
     ],
     "expectedEffect": "The Gateway keeps its existing authenticated session and signing workflow, displays a white interface with a visible leave-session control, constrains signature previews to assigned boxes, requires every assigned Signature/Initials/Text/Number/Comment/Remarks/Name/Title/Checkbox/Date field to be complete before submission, sends a date value that the Gateway replaces with its authoritative server timestamp, persists all completed signer field values for PDF finalization, and rejects incomplete submissions server-side.",
     "prohibitedChanges": [
