@@ -1155,6 +1155,8 @@ async function createFeatureModuleContext(moduleName, env) {
       paymentSheetProcessor: env.PAYMENT_SHEET_PROCESSOR
     } : {}),
     paymentSheetEncryptionKey: String(env.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||""),
+    paymentSheetKeyring: String(env.IRPA_PAYMENT_PARTICULARS_KEYRING||""),
+    paymentSheetActiveKeyVersion: String(env.IRPA_PAYMENT_PARTICULARS_ACTIVE_KEY_VERSION||""),
     paymentSheetActualDataGate: async () => {
       const token = await getFirestoreAdminAccessToken(env);
       const gate = await getFirestoreDocument(env, "systemSettings/actualDataAccess", token);
