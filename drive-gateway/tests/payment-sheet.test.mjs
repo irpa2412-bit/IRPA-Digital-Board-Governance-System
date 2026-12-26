@@ -530,6 +530,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  assert.equal(secondDocumentUpload.status,201,"Finance attaches a separate verification document for the second signed person");
  const secondSignerDocument=await call("/api/payment-sheets/"+id+"/signers/preview-two/verification-document",{user:"two-uid"});
  assert.equal(secondSignerDocument.status,403,"the second signer cannot read the Finance verification document");
+ const financeSecondDocument=await call("/api/payment-sheets/"+id+"/signers/preview-two/verification-document",{user:"finance-uid"});assert.equal(financeSecondDocument.status,200,"Finance can retrieve the second person’s separate verification document");assert.equal(financeSecondDocument.headers.get("x-document-sha256"),await sha256Hex(secondDocumentBytes));
  const financeDenied=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"member-uid"});assert.equal(financeDenied.status,403);
  const financePdf=await call("/api/payment-sheets/"+id+"/finance.pdf",{user:"finance-uid"});assert.equal(financePdf.status,200);assert.equal(financePdf.headers.get("content-type"),"application/pdf");
  const financePdfDoc=await PDFDocument.load(new Uint8Array(await financePdf.arrayBuffer()),{updateMetadata:false});
