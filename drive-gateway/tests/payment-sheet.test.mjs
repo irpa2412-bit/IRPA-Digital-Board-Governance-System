@@ -433,6 +433,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   assert.equal(mail.filter(message=>message.kind==="requester-notice").length,index+1,"requester receives an immediate notice after each signature");
   assert.ok(mail.filter(message=>message.kind==="requester-notice").every(message=>message.link===ownerLink),"each requester notice reuses the single owner collection link");
   const collection=await ownerRows();
+  const immediateSignedDocument=await call("/api/payment-sheets/"+id+"/requester-signed/"+signerId+".pdf",{user:"owner-1"});assert.equal(immediateSignedDocument.status,200,"the sender can retrieve this person's signed document immediately while later signers remain pending");
   assert.deepEqual(collection.rows.map(row=>row.status),signerOrder.map((_,rowIndex)=>rowIndex<=index?"SIGNED":"PENDING"));
   assert.equal(collection.rows.filter(row=>row.status==="SIGNED").length,index+1);
   assert.equal(collection.rows.filter(row=>row.status==="PENDING").length,2-index);
