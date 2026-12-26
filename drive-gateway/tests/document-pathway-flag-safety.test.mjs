@@ -71,11 +71,12 @@ test("all three production workflows consume and validate the single disabled re
   assert.match(healthVerifier, /documentPathwayV2CanaryCount !== 0/);
 
   assert.match(canaryWorkflow, /workflow_dispatch:/);
-  assert.match(canaryWorkflow, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:true/);
-  assert.match(canaryWorkflow, /IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:zz-test-profile-owner/);
-  assert.match(canaryWorkflow, /Empty the canary allowlist automatically after any failure/);
-  assert.match(canaryWorkflow, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false/);
-  assert.doesNotMatch(canaryWorkflow, /send-to-signature/);
+  assert.doesNotMatch(canaryWorkflow, /^\\s{2}(push|schedule):/m);
+  assert.match(canaryWorkflow, /Read public production Gateway health without authentication/);
+  assert.match(canaryWorkflow, /documentPathwayV2Enabled !== false/);
+  assert.match(canaryWorkflow, /documentPathwayV2Mode !== "disabled"/);
+  assert.match(canaryWorkflow, /documentPathwayV2CanaryCount !== 0/);
+  assert.doesNotMatch(canaryWorkflow, /firebase-admin\\/(app|auth|firestore)|getAuth\\(|getFirestore\\(|createUser\\(|profileRef\\.get\\(|profileRef\\.create\\(|npx wrangler deploy|shared-documents\\/upload/);
 });
 
 test("Gateway health exposes the V2 boolean, mode and numeric canary count without exposing UIDs", () => {
@@ -123,7 +124,6 @@ test("V2 deployment settings are confined to the two Gateway deploys, frontend d
     ))
     .sort();
   assert.deepEqual(pathwayWorkflows, [
-    "cloudflare-document-pathway-canary.yml",
     "cloudflare-gateway-deploy.yml",
     "cloudflare-pages-deploy.yml",
     "cloudflare-production-gateway-no-secret-sync.yml",
