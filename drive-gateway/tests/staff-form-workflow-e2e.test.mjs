@@ -97,6 +97,11 @@ test("staff may hold initiator and authorizer roles across documents, but cannot
  });
  assert.equal(result.response.status,403);
  assert.equal(result.data.code,"SELF_APPROVAL_FORBIDDEN");
+ result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType:"LEAVE_APPLICATION",stages:[{stageName:"Independent leave approval",assigneeUid:"director-senior",fieldNames:["leaveType","leaveStartDate","leaveEndDate","workingDays","handoverOfficer"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:["LEAVE_APPLICATION"]}],financeAssigneeUid:""});
+ assert.equal(result.response.status,200);
+ result=await call(h,"ed-1","/api/staff-form-workflow/requests","POST",{formType:"LEAVE_APPLICATION",signatureDeclaration:{type:"Internal completion"},payload:{leaveType:"Annual leave",leaveStartDate:"2026-12-28",leaveEndDate:"2026-12-30",workingDays:3,handoverOfficer:"TRIAL Handover Officer"}});
+ assert.equal(result.response.status,201);
+ assert.equal(result.data.request.assignedUid,"director-senior");
 });
 
 test("configured request moves through independent approval to Finance; requester cannot self-approve",async()=>{
