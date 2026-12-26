@@ -3,6 +3,17 @@ import {createHash} from "node:crypto";
 const gateway="**/api/payment-sheets/PAY-test1234";
 const pdf="%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF";
 const pdfHash=createHash("sha256").update(pdf).digest("hex");
+test("payment signer raster reveals only shared fields and the assigned signer's own row",async({page})=>{
+ await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=mask-probe");
+ await expect.poll(()=>page.evaluate(()=>typeof window.__paymentSheetMaskPixelProbe)).toBe("function");
+ const pixels=await page.evaluate(()=>window.__paymentSheetMaskPixelProbe());
+ expect(pixels.shared).toEqual([0,204,68,255]);
+ expect(pixels.ownRow).toEqual([34,85,238,255]);
+ expect(pixels.ownSignature).toEqual([187,34,221,255]);
+ expect(pixels.otherSignerRow).toEqual([0,0,0,255]);
+ expect(pixels.unmarkedField).toEqual([0,0,0,255]);
+ expect(pixels.pageCorner).toEqual([0,0,0,255]);
+});
 test("owner collection page fits a phone viewport and keeps rows readable",async({page})=>{
  await page.setViewportSize({width:360,height:800});
  const ownerAssetSessionHeaders=[];
@@ -46,6 +57,7 @@ test("signer page fits a phone viewport and completes a signing interaction in u
  await page.getByLabel("I consent to sign this payment sheet electronically.").check();
  await page.getByRole("button",{name:"Sign this payment sheet"}).click();
  await expect(page.getByText("Your signature has been recorded.")).toBeVisible({timeout:15000});
+ await expect(page.getByTitle("Your masked payment-sheet copy")).toHaveCount(0);
  const signingMs=Date.now()-started;console.log("[PAYMENT_SHEET_SIGNING_TIME_MS] "+signingMs);
  expect(signingMs).toBeLessThan(60000);
  const dimensions=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));
