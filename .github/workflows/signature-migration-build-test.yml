@@ -74,6 +74,15 @@ jobs:
       - name: Test payment-sheet signer and owner pages at phone width
         run: npm run test:payment-sheet-mobile-browser
 
+      - name: Upload D74 payment-sheet browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d74-payment-sheet-browser-evidence
+          path: test-results/payment-sheet/**/*.png
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Build web application
         env:
           VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
