@@ -489,3 +489,16 @@ test("meeting attendance owner tokens use the authenticated Gateway signing rout
   assert.doesNotMatch(resume, /emailSignToken/);
   assert.doesNotMatch(dispatch, /emailSignToken/);
 });
+
+test("confidential signing is an optional, owner-acknowledged envelope property enforced by Gateway",()=>{
+ const platform=fs.readFileSync(new URL("../src/firebase/signaturePlatform.js",import.meta.url),"utf8");
+ const gateway=fs.readFileSync(new URL("../drive-gateway/src/index.js",import.meta.url),"utf8");
+ assert.match(portal,/aria-label="Confidential document signing option"/);
+ assert.match(portal,/if\(confidentialityRequired&&!confidentialityAcknowledged\)throw new Error/);
+ assert.match(portal,/const confidentialSource=String\(source\.classification/);
+ assert.match(platform,/confidentialDocument:confidentialDocument===true/);
+ assert.match(gateway,/confidentialRequired=draft\.confidentialDocument===true\|\|sourceClassification==="confidential"/);
+ assert.match(gateway,/declaration\.actorUid!==uid/);
+ assert.match(gateway,/documentClassification:confidentialRequired\?"Confidential"/);
+ assert.match(gateway,/acceptedAt:now,actorUid:uid/);
+});
