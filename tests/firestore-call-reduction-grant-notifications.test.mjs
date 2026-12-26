@@ -11,7 +11,7 @@ test("grant notifications consume the grant portal's existing snapshot instead o
 
   assert.doesNotMatch(app, /import GrantOpportunityNotifications from/);
   assert.doesNotMatch(app, /<GrantOpportunityNotifications\s*\/>/);
-  assert.match(grant, /import GrantOpportunityNotifications from ["']\.\.\/components\/GrantOpportunityNotifications["']/);
+  assert.match(grant, /import GrantOpportunityNotifications from ["']\.\.\/components\/GrantOpportunityNotifications(?:\.jsx)?["']/);
   assert.match(grant, /<GrantOpportunityNotifications\s+opportunities=\{records\}\s+uid=\{uid\}\s*\/>/);
   assert.doesNotMatch(notifications, /from ["']firebase\/firestore["']/);
   assert.doesNotMatch(notifications, /onSnapshot\s*\(/);
