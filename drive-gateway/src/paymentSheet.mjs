@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, PDFName, StandardFonts, rgb } from "pdf-lib";
 import { issueEmailSigningLink, inspectEmailSigningLink, createFreshSigningSession, markEmailSignerSigned } from "./emailSigning/index.mjs";
 import { validateSignatureInput } from "./pdf.mjs";
 import { randomHex } from "./util.mjs";
@@ -231,10 +231,31 @@ export function markPaymentRowPaid(row,{actorUid,idempotencyKey,now=new Date()})
   return {...row,status:"PAID",paidAt:iso(now),paidByUid:String(actorUid||""),paymentIdempotencyKey:String(idempotencyKey)};
 }
 
+export async function assertSanitizedRasterPaymentPdf(bytes) {
+  let pdf;
+  try { pdf=await PDFDocument.load(new Uint8Array(bytes),{updateMetadata:false}); }
+  catch { throw fail("The non-owner payment PDF could not be inspected for hidden content.",422,"PAYMENT_SHEET_COPY_SANITIZATION_FAILED"); }
+  const metadata=[pdf.getTitle(),pdf.getAuthor(),pdf.getSubject(),pdf.getCreator(),pdf.getProducer()].some(value=>String(value||"").trim());
+  const forbiddenCatalog=[ "Names","Metadata","AcroForm","OCProperties","OpenAction","AA","AF" ];
+  if(metadata||forbiddenCatalog.some(name=>pdf.catalog.get(PDFName.of(name))!==undefined))throw fail("The non-owner payment PDF contains metadata, attachments, forms or hidden document actions.",422,"PAYMENT_SHEET_COPY_SANITIZATION_FAILED");
+  for(const page of pdf.getPages()){
+    const resources=page.node.Resources();
+    const xObjectRef=resources?.get(PDFName.of("XObject"));
+    const fontRef=resources?.get(PDFName.of("Font"));
+    const xObjects=xObjectRef?pdf.context.lookup(xObjectRef):null;
+    const fonts=fontRef?pdf.context.lookup(fontRef):null;
+    if(!xObjects||typeof xObjects.entries!=="function"||xObjects.entries().length===0||(fonts&&fonts.entries().length>0)||page.node.Annots()!==undefined||page.node.Contents()===undefined){
+      throw fail("The non-owner payment PDF is not a flattened image-only copy.",422,"PAYMENT_SHEET_COPY_SANITIZATION_FAILED");
+    }
+  }
+  return true;
+}
+
 export async function createIrreversibleSignerCopy({sourceBytes,originalHash,signer,sharedRegions,renderMaskedPdf}) {
   if(typeof renderMaskedPdf!=="function") throw fail("Secure raster masking engine is unavailable. Sending is blocked; original PDF fallback is prohibited.",503,"PAYMENT_SHEET_MASKING_ENGINE_UNAVAILABLE");
   const result=await renderMaskedPdf({sourceBytes:new Uint8Array(sourceBytes),signer,sharedRegions,allowedRegions:[...sharedRegions,signer.rowRegion,signer.signatureField],maskAllUnmarked:true,rasterizeBeforeMask:true,stripTextAndAttachments:true});
   if(!result?.bytes||result.irreversible!==true||result.sourceContentRemoved!==true||result.maskedAllUnmarked!==true) throw fail("The signer copy could not be proven irreversibly masked. Sending is blocked.",422,"PAYMENT_SHEET_MASKING_NOT_VERIFIED");
+  await assertSanitizedRasterPaymentPdf(result.bytes);
   const copyHash=await sha256Hex(result.bytes);
   if(copyHash===originalHash) throw fail("Signer copy is identical to the original source. Sending is blocked.",422,"PAYMENT_SHEET_COPY_EQUALS_ORIGINAL");
   return {bytes:new Uint8Array(result.bytes),copyHash,originalHash,renderEvidence:result.evidence||null};
