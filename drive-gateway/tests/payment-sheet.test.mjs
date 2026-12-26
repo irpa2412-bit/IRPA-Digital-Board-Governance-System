@@ -102,18 +102,6 @@ test("a completed payment signer cannot reopen the signer route or obtain anothe
  );
 });
 
-test("a completed payment signer cannot reopen the signer route or obtain another copy",async()=>{
- const meta=memoryMeta(),storage=memoryStorage();
- await meta.create("paymentSheets","signed-sheet",{id:"signed-sheet",signers:[{
-  signerId:"signer-one",email:"signer@example.org",uid:"signer-uid",invitationStatus:"SENT",status:"SIGNED"
- }]});
- const service=createPaymentSheetService({meta,storage,env:{}});
- await assert.rejects(
-  ()=>service.openSigner({id:"signed-sheet",signerId:"signer-one",token:"already-used-invitation",user:{uid:"signer-uid",email:"signer@example.org",emailVerified:true}}),
-  error=>error.code==="PAYMENT_SHEET_SIGNER_ALREADY_SIGNED"&&error.status===409
- );
-});
-
 test("signer cannot access the original source under any asset alias",()=>{
  const record={signers:[{signerId:"synthetic-1",copyStorageId:"copy-1"}]};
  for(const requestedAsset of ["original","source","requester-full"]) assert.throws(()=>assertSignerCannotAccessOriginal({requestedAsset,signerId:"synthetic-1",record}),e=>e.code==="PAYMENT_SHEET_ORIGINAL_FORBIDDEN");
