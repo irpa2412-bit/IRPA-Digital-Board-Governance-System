@@ -520,6 +520,7 @@ test("Create Draft Envelope has a direct click action and retains keyboard form 
 test("confidential payment requester completion submits explicit parallel signature requests",()=>{
  const palette=fs.readFileSync(new URL("../src/pages/ConfidentialPaymentSheetPalette.jsx",import.meta.url),"utf8");
  const workspace=fs.readFileSync(new URL("../src/pages/SignaturePlatformWithUpload.jsx",import.meta.url),"utf8");
+ const ownerPage=fs.readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
  const gateway=fs.readFileSync(new URL("../drive-gateway/src/paymentSheet.mjs",import.meta.url),"utf8");
  const processor=fs.readFileSync(new URL("../drive-gateway/src/paymentSheetProcessor.mjs",import.meta.url),"utf8");
  assert.match(palette,/Complete submission and send signature requests/);
@@ -551,6 +552,8 @@ test("confidential payment requester completion submits explicit parallel signat
  assert.doesNotMatch(gateway,/markPaid|PAYMENT_MARKED_PAID|paymentIdempotencyKey|PAYMENT_DUPLICATE_BLOCKED/,"the workflow must not contain payment transaction state or double-payment controls");
  assert.match(gateway,/async attachVerificationDocument/,"Finance may attach a separate verification document");
  assert.match(gateway,/async getVerificationDocument/,"verification-document retrieval is Finance-authorised");
+ assert.match(ownerPage,/Copy Finance verification link/,"the sender can share the Finance-only verification entry link");
+ assert.match(ownerPage,/paymentFinanceSheet=/,"the shared link opens the Finance verification route without embedding an access token");
  assert.doesNotMatch(palette,/Record payment|Mark paid/,"the requester palette must not contain payment transaction actions");
  assert.match(browserSpec,/ownerSignerUid=/,"the three-signer browser acceptance includes the sender as one signer");
  assert.match(gateway,/Promise\.all\(\[Promise\.all\(signerTasks\),ownerTask\]\)/);
