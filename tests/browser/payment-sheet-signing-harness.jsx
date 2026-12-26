@@ -63,7 +63,7 @@ window.__paymentSheetRenderedPdfMaskProbe=async()=>{
  return {width:masked.width,height:masked.height,shared:pixel(10,10),ownRow:pixel(30,70),ownSignature:pixel(30,130),otherSignerRow:pixel(130,70),unmarkedField:pixel(100,140),pageCorner:pixel(190,190)};
 };
 
-const fakeUser={uid:owner?"owner-test":"signer-test",email:owner?"owner@example.org":"signer@example.org",emailVerified:true,reload:async()=>{},getIdToken:async()=>"payment-sheet-browser-test-token",sendEmailVerification:async()=>{}};
+const fakeUser={uid:owner||requester?"owner-test":"signer-test",email:owner||requester?"owner@example.org":"signer@example.org",emailVerified:true,reload:async()=>{},getIdToken:async()=>"payment-sheet-browser-test-token",sendEmailVerification:async()=>{}};
 if(params.get("mode")!=="mask-probe"){
  Object.defineProperty(auth,"currentUser",{configurable:true,enumerable:true,get:()=>fakeUser});
  createRoot(document.getElementById("root")).render(requester?<SignaturePlatformWithUpload/>:owner?<PaymentSheetSigningPage ownerSheetId="PAY-test1234"/>:<PaymentSheetSigningPage signerToken="PAY-test1234.signer-one.test-token"/>);
