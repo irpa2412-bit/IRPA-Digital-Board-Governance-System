@@ -19,6 +19,16 @@ test("PDF.js Map compatibility preserves existing entries and computes missing v
  assert.equal(values.get("new"),11);
 });
 
+test("PDF.js WeakMap compatibility preserves object identity and computes missing values once",()=>{
+ const existingKey={},newKey={},values=new WeakMap([[existingKey,7]]);
+ let calls=0;
+ assert.equal(values.getOrInsertComputed(existingKey,()=>{calls++;return 99;}),7);
+ assert.equal(values.getOrInsertComputed(newKey,()=>{calls++;return 11;}),11);
+ assert.equal(values.getOrInsertComputed(newKey,()=>{calls++;return 12;}),11);
+ assert.equal(calls,1);
+ assert.equal(values.get(newKey),11);
+});
+
 test("payment masking requires all shared regions and each signer's own row and signature",()=>{
  assert.equal(validatePaymentMaskPlan(fullPlan,signers).ok,true);
  assert.match(validatePaymentMaskPlan(fullPlan.filter(r=>r.category!=="declaration"),signers).errors.join(" "),/declaration/);
