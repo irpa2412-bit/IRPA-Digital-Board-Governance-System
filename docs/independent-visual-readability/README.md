@@ -6,4 +6,4 @@ The browser engine samples rendered screenshot pixels and independently evaluate
 
 The browser allows loopback requests only. Every non-loopback request is blocked and recorded. The Firebase Auth and Firestore emulators use demo-irpa-dgbs. Vite visual-audit mode refuses non-local Gateway targets and disables the preview proxy.
 
-Coverage is intentionally fail-closed. The current role fixture set is Administrator, dual/multi authority, Executive Director, Board Member and Programme Officer. Any portal not reached, and all interaction states not exhaustively exercised (selected, error, placeholder, popup, dropdown and form states), are recorded as FAIL. This initial PR does not repair visual defects.
+Coverage is intentionally fail-closed. The emulator seeder creates individual test accounts for the 53 role literals declared in the application's role matrices, plus Administrator, Board Member, Programme Officer and dual-/multi-authority fixtures. Any portal not reached, and all interaction states not exhaustively exercised (selected, error, placeholder, popup, dropdown and form states), are recorded as FAIL. This initial PR does not repair visual defects.
