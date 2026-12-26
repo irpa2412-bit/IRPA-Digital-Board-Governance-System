@@ -37,7 +37,8 @@ test("staff-form implementation keeps self-approval, profile, stage and finance 
  assert.match(source,/nextRequiredStage/);
  assert.match(source,/EMERGENCY_LOAN_TERMS_REQUIRED/);
  assert.match(source,/FINANCE_FIELDS_APPLICANT_FORBIDDEN/);
-  assert.match(source,/MAX_FIELDS_PER_OFFICER=1/);\n assert.match(source,/Each authorizer may be assigned only one particular document field across all stages of the same document/);
+  assert.match(source,/MAX_FIELDS_PER_OFFICER=1/);
+ assert.match(source,/Each authorizer may be assigned only one particular document field across all stages of the same document/);
  assert.match(source,/STAGE_FIELD_SCOPE_FORBIDDEN/);
  assert.match(source,/STAGE_FIELDS_UPDATED/);
  assert.match(source,/STAGE_FIELDS_REQUIRED/);
@@ -60,7 +61,9 @@ test("ED profile exposes the staff-form route editor while Employee Payments rem
  assert.match(profile,/{isExecutive&&approverAuthorisationVerified&&<StaffFormWorkflowSettings\/>}/);
  assert.doesNotMatch(profile,/{isExecutive&&stampSessionVerified&&approverAuthorisationVerified&&<StaffFormWorkflowSettings\/>}/);
  assert.match(editor,/Save authorisation route/);
- assert.match(editor,/Add approval stage/);\n assert.match(editor,/Particular document field \(one field per authorizer per document\)/);\n assert.doesNotMatch(editor,/<select multiple/);\n assert.match(editor,/stage\.fieldNames\|\|\[\]\)\[0\]/);
+ assert.match(editor,/Add approval stage/);
+ assert.match(editor,/Particular document field \(one field per authorizer per document\)/);\n assert.doesNotMatch(editor,/<select multiple/);
+ assert.match(editor,/stage\.fieldNames\|\|\[\]\)\[0\]/);
  assert.match(payments,/Review complete form/);
  assert.doesNotMatch(payments,/VITE_STAFF_FORM_SIGNATURE_DECLARATION_ENABLED/);
  assert.match(payments,/Prerequisite declaration/);
