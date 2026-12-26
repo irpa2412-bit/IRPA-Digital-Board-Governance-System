@@ -23,7 +23,7 @@ const validateFormPayload=(formType,value,{deferredFields=[]}={})=>{
  const validNumber=name=>deferred.has(name)||(Number.isFinite(Number(payload[name]))&&Number(payload[name])>0);
  const validDate=name=>deferred.has(name)||date(payload[name])!==null;
  const isLeaveForm=formType.startsWith("LEAVE_")||formType==="RETURN_FROM_LEAVE_NOTICE";
- if(missing("justification")||(!isLeaveForm&&(!validNumber("amount")||missing("currency")||!["TZS","USD"].includes(clean(payload.currency).toUpperCase())||missing("period"))))
+ if(missing("justification")||(!isLeaveForm&&(!validNumber("amount")||missing("currency")||(!deferred.has("currency")&&!["TZS","USD"].includes(clean(payload.currency).toUpperCase()))||missing("period"))))
   fail(422,"REQUIRED_FORM_FIELDS","Financial staff forms require a positive amount, supported currency, period and justification.");
  const leavePeriodForm=["LEAVE_APPLICATION","LEAVE_EXTENSION_REQUEST"].includes(formType);
  if(leavePeriodForm&&(missing("leaveType")||missing("leaveStartDate")||missing("leaveEndDate")||(!deferred.has("workingDays")&&(!Number.isFinite(Number(payload.workingDays))||Number(payload.workingDays)<1))||missing("handoverOfficer")||!validDate("leaveStartDate")||!validDate("leaveEndDate")||(!deferred.has("leaveStartDate")&&!deferred.has("leaveEndDate")&&date(payload.leaveEndDate)<date(payload.leaveStartDate))))
