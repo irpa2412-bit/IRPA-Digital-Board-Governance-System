@@ -436,7 +436,7 @@ test("Prepare Envelope submission is a separate sticky control outside the PDF n
   const designer = page.indexOf("<PDFDesigner", start);
   assert.ok(start >= 0 && controls > start && designer > controls);
   assert.match(page.slice(controls, designer), /position:"sticky"/);
-  assert.match(page.slice(controls, designer), /type="submit"/);
+  assert.match(page.slice(controls, designer), /type="button"[^>]*className="create-envelope-action"[^>]*onClick={createEnvelope}/);
   assert.match(page.slice(controls, designer), /Independent of PDF navigation/);
   assert.doesNotMatch(page.slice(designer, page.indexOf("</form>", designer)), /type="submit"/);
 });
