@@ -592,7 +592,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const bytes=await privateGet(asset.storageId);
       if(await sha256Hex(bytes)!==asset.copyHash)throw fail("Signer-copy integrity check failed.",409,"PAYMENT_SHEET_COPY_HASH_MISMATCH");
       await appendReadAudit(record,{event:"PAYMENT_SIGNER_MASKED_COPY_READ",actorOffice:"ASSIGNED_SIGNER",actorUid:user?.uid,capacity:"VERIFIED_SIGNER"});
-      return {bytes,hash:asset.copyHash,originalHash:asset.originalHash};
+      return {bytes,hash:asset.copyHash};
     },
     async signPaymentRow({id,signerId,sessionToken,signature,consent,confirmParticulars=false,particularsVersion,user,sendOwnerNotice,appUrl}) {
       if(consent!==true)throw fail("Consent to sign electronically is required.",400,"PAYMENT_SHEET_SIGN_CONSENT_REQUIRED");
@@ -958,7 +958,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!asset||asset.originalHash!==record.originalHash)throw fail("Signer-copy source hash binding failed.",409,"PAYMENT_SHEET_HASH_BINDING_FAILED");
       const bytes=await privateGet(asset.storageId);
       if(await sha256Hex(bytes)!==asset.copyHash)throw fail("Signer-copy integrity check failed.",409,"PAYMENT_SHEET_COPY_HASH_MISMATCH");
-      return {bytes,hash:asset.copyHash,originalHash:asset.originalHash};
+      return {bytes,hash:asset.copyHash};
     },
     async saveParticulars({id,signerId,particulars,actor,sendSignerNotice,appUrl}) {
       const record=await getRecord(id),index=record.signers.findIndex(row=>row.signerId===String(signerId));
