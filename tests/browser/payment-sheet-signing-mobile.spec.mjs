@@ -67,6 +67,7 @@ test("requester can upload a payment PDF, generate masked copies and send parall
  await page.getByLabel(/I confirm that this is an authorised confidential payment document/).check();
  const palette=page.locator('[data-payment-sheet-palette="true"]');
  await expect(palette.locator("canvas")).toBeVisible();
+  await expect(palette.getByText("Page 1/1")).toBeVisible({timeout:15000});
  const sendButton=page.getByTestId("payment-sheet-send-requests");
  await expect(sendButton).toBeVisible();
  await expect(sendButton).toBeEnabled();
@@ -93,7 +94,12 @@ test("requester can upload a payment PDF, generate masked copies and send parall
  await dragRegion("row",.04,.46,.58,.05);
  await dragRegion("signature",.74,.46,.18,.05);
  await palette.getByRole("button",{name:"Generate signer-specific copies"}).click();
- await expect(palette.getByAltText("Masked page 1 for Signer One")).toBeVisible({timeout:15000});
+ try{
+   await expect(palette.getByAltText("Masked page 1 for Signer One")).toBeVisible({timeout:15000});
+  }catch(error){
+   const alerts=await palette.locator('[role="alert"]').allTextContents();
+   throw new Error("Masked-copy generation failed. Palette error: "+alerts.join(" | ")+"; "+error.message);
+  }
  await palette.getByLabel(/I reviewed every masked PNG page for this signer/).check();
  await palette.getByRole("button",{name:"Submit reviewed copies for Gateway validation"}).click();
  await expect(palette.getByText("Gateway created and stored the masked PDFs:")).toBeVisible({timeout:15000});
