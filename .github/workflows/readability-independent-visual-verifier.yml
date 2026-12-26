@@ -6,7 +6,7 @@ on:
       - "scripts/check-readability-and-independent-visual-readability-verifier.mjs"
       - "scripts/independent-visual-readability-engine.mjs"
       - "tests/browser/readability-independent-visual.spec.mjs"
-      - "tests/fixtures/readability-proof.html"
+      - "public/__readability-proof.html"
       - "playwright.readability-independent-visual.config.mjs"
       - "vite.config.js"
       - ".github/workflows/readability-independent-visual-verifier.yml"
@@ -41,7 +41,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Run all original source readability controls
         run: node scripts/check-readability-and-independent-visual-readability-verifier.mjs
-      - name: Start isolated Firebase Auth and Firestore emulators and execute browser audit
+      - name: Build and independently verify the production artifact using emulator-only configuration\n        run: npm run build && npm run verify:production-readability\n      - name: Start isolated Firebase Auth and Firestore emulators and execute browser audit
         run: |
           npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "
             node scripts/seed-authenticated-browser-fixture.cjs &&
