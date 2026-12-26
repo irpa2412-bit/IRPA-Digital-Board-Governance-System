@@ -28,6 +28,25 @@ const PNG_SIGNATURE=Uint8Array.from([137,80,78,71,13,10,26,10]);
 const PNG_CRC_TABLE=(()=>{const table=new Uint32Array(256);for(let n=0;n<256;n++){let value=n;for(let k=0;k<8;k++)value=(value&1)?(0xedb88320^(value>>>1)):(value>>>1);table[n]=value>>>0;}return table;})();
 function pngCrc32(type,data){let crc=0xffffffff;for(const value of type)crc=PNG_CRC_TABLE[(crc^value)&255]^(crc>>>8);for(const value of data)crc=PNG_CRC_TABLE[(crc^value)&255]^(crc>>>8);return (crc^0xffffffff)>>>0;}
 function paethPredictor(a,b,c){const p=a+b-c,pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);return pa<=pb&&pa<=pc?a:pb<=pc?b:c;}
+function rectangleUnionArea(rects){
+ const edges=[...new Set(rects.flatMap(rect=>[rect.left,rect.right]))].sort((a,b)=>a-b);
+ let area=0;
+ for(let index=0;index<edges.length-1;index++){
+  const left=edges[index],right=edges[index+1];
+  if(right<=left)continue;
+  const intervals=rects.filter(rect=>rect.left<right&&rect.right>left)
+   .map(rect=>[rect.top,rect.bottom]).filter(([top,bottom])=>bottom>top).sort((a,b)=>a[0]-b[0]);
+  let covered=0,start=null,end=null;
+  for(const [top,bottom] of intervals){
+   if(start===null){start=top;end=bottom;}
+   else if(top<=end)end=Math.max(end,bottom);
+   else{covered+=end-start;start=top;end=bottom;}
+  }
+  if(start!==null)covered+=end-start;
+  area+=(right-left)*covered;
+ }
+ return area;
+}
 export async function decodeAndValidateMaskedPaymentPng(bytes,{expectedWidth,expectedHeight,pageNumber,allowedRegions=[],maxBytes=8*1024*1024,maxPixels=2000000}={}){
  const input=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes||[]);
  if(input.length<57||input.length>maxBytes||!PNG_SIGNATURE.every((v,i)=>input[i]===v))throw fail("Signer page must be a PNG image within the upload limit.",422,"PAYMENT_SHEET_PAGE_NOT_PNG");
@@ -84,6 +103,8 @@ export async function decodeAndValidateMaskedPaymentPng(bytes,{expectedWidth,exp
  }
  const permittedByPage=(Array.isArray(allowedRegions)?allowedRegions:[]).filter(region=>Number(region?.page)===Number(pageNumber));
  const rects=permittedByPage.map(region=>({left:Math.max(0,Math.floor(Number(region.x)*width/100)),right:Math.min(width,Math.ceil((Number(region.x)+Number(region.width))*width/100)),top:Math.max(0,Math.floor(Number(region.y)*height/100)),bottom:Math.min(height,Math.ceil((Number(region.y)+Number(region.height))*height/100))}));
+ const permittedPixelArea=rectangleUnionArea(rects),visibleFraction=permittedPixelArea/(width*height);
+ if(visibleFraction>0.70+1e-9)throw fail("Marked signer regions expose more than 70% of this page. The copy is rejected to prevent broad or missing redaction.",422,"PAYMENT_SHEET_MASK_COVERAGE_TOO_HIGH");
  for(let y=0;y<height;y++){
   const intervals=rects.filter(rect=>y>=rect.top&&y<rect.bottom).sort((a,b)=>a.left-b.left);
   let intervalIndex=0,allowedEnd=0;
@@ -438,6 +459,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async openSigner({id,signerId,token,user}) {
       const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
       if(!row||row.invitationStatus!=="SENT"||user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(row.email||"").toLowerCase())throw fail("This signer invitation is unavailable to this account.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+      if(["SIGNED","PAID"].includes(String(row.status)))throw fail("This payment row has already been signed. Signed document copies are available only to the document owner, never to a signer.",409,"PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
       const inspected=await inspectEmailSigningLink({token,envelope:{id,status:"InProgress"},signer:{id:row.signerId,status:row.status,identityType:"email-link",tokenHash:row.tokenHash,emailLinkStatus:row.emailLinkStatus,emailLinkTokenHistory:row.emailLinkTokenHistory||[]},now:now()});
       if(!inspected.ok)throw fail("This signer invitation is unavailable.",401,"PAYMENT_SHEET_SIGNER_LINK_INVALID");
       if(row.uid&&String(row.uid)!==String(user.uid))throw fail("This signer invitation is bound to another account.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
