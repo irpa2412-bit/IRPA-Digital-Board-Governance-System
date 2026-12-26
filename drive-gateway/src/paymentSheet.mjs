@@ -107,7 +107,7 @@ export async function createPaymentPdfFromPngPages(pages,pageSizes){
   page.drawImage(image,{x:0,y:0,width:size.pageWidth,height:size.pageHeight});
  }
  pdf.context.trailerInfo.Info=undefined;
- return new Uint8Array(await pdf.save({useObjectStreams:false,addDefaultPage:false}));
+ return new Uint8Array(await pdf.save({useObjectStreams:false,addDefaultPage:false,updateMetadata:false}));
 }
 
 export function validatePreparedPaymentInput(input) {
@@ -305,7 +305,7 @@ export function createFinancePaymentPdf({record,rows}) {
       line("Status: "+(row.status==="PAID"?"PAID":"READY FOR PAYMENT"));
       y-=6;
     }
-    return pdf.save();
+    return pdf.save({updateMetadata:false});
   })();
 }
 
@@ -357,7 +357,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         page.drawText(String(payload.value).slice(0,120),{x,y:y+Math.max(1,(h-size)/2),size,font,maxWidth:w,color:rgb(0,0,0)});
       }else throw fail("A stored signer signature has an unsupported format.",409,"PAYMENT_COMPILED_SIGNATURE_INVALID");
     }
-    const bytes=new Uint8Array(await pdf.save({useObjectStreams:false}));
+    const bytes=new Uint8Array(await pdf.save({useObjectStreams:false,updateMetadata:false}));
     const hash=await sha256Hex(bytes),storageId=await privatePut("payment-sheets/"+record.id+"/requester-compiled.pdf",bytes);
     return {storageId,hash};
   };
