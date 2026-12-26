@@ -6,18 +6,20 @@ on:
   workflow_run:
     types: [completed]
 
-permissions: {}
+permissions:
+  actions: read
+  contents: read
 
 jobs:
   noop:
-    if: ${{ !github.event.workflow_run || github.event.workflow_run.name == 'CI Failure Highlighter' || github.event.workflow_run.name == 'Consolidated Test Failure Register' }}
+    if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_run' && (github.event.workflow_run.name == 'CI Failure Highlighter' || github.event.workflow_run.name == 'Consolidated Test Failure Register')) }}
     runs-on: ubuntu-latest
     steps:
-      - name: Record intentional recursion guard
-        run: echo "Highlighter collection is intentionally skipped for its own run and the consolidated register to prevent recursion; this successful no-op preserves the recursion guard."
+      - name: Record intentional push and recursion no-op
+        run: echo "No report collection is required for a main push or the highlighter/consolidated-register recursion guard."
 
   collect:
-    if: ${{ github.event.workflow_run && github.event.workflow_run.name != 'CI Failure Highlighter' && github.event.workflow_run.name != 'Consolidated Test Failure Register' }}
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.name != 'CI Failure Highlighter' && github.event.workflow_run.name != 'Consolidated Test Failure Register' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -44,9 +46,10 @@ jobs:
           path: ci-failure-artifacts/
           if-no-files-found: error
           retention-days: 30
+
   rerun:
     needs: collect
-    if: ${{ needs.collect.outputs.failure_count != '0' }}
+    if: ${{ always() && needs.collect.result == 'success' && needs.collect.outputs.failure_count != '0' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -75,7 +78,7 @@ jobs:
         run: |
           if [ -f source/package-lock.json ]; then npm ci --prefix source --no-audit --no-fund; fi
           if [ -f source/drive-gateway/package-lock.json ]; then npm ci --prefix source/drive-gateway --no-audit --no-fund; fi
-          if [ -f source/functions/package-lock.json ]; then npm ci --prefix source/functions --no-audit --no-fund; fi
+          if [ -f source/functions/package-lock.json ]; then npm ci --prefix source/functions --omit=dev --no-audit --no-fund; fi
       - name: Install Chromium only when a Playwright test needs a rerun
         run: |
           if node -e "const x=require('./report/rerun-inputs.json');process.exit(x.some(t=>t.runner==='playwright')?0:1)"; then
@@ -93,6 +96,7 @@ jobs:
           path: report/rerun-results.json
           if-no-files-found: warn
           retention-days: 30
+
   publish:
     needs: [collect, rerun]
     if: ${{ always() && needs.collect.result == 'success' }}

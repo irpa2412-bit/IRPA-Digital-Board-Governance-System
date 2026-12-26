@@ -105,6 +105,12 @@ async function main() {
     employeeRoles: ["Programme Officer"]
   });
   await createMemberFixture({
+    email: "irpa-startup-finance-director@example.test",
+    displayName: "IRPA Startup Finance Director Fixture",
+    roles: ["Director Finance & Administration"],
+    employeeRoles: ["Director Finance & Administration"]
+  });
+  await createMemberFixture({
     email: "irpa-startup-no-role@example.test",
     displayName: "IRPA Startup No-Role Fixture",
     roles: []
