@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "portal": "Board Members Portal",
+  "status": "open",
+  "durationHours": 72,
+  "inactivityCloseHours": 72,
+  "warningHours": 12,
+  "openedAt": "2026-12-21T18:51:00Z",
+  "expiresAt": "2026-12-24T18:51:00Z",
+  "lastActivityAt": "2026-12-21T18:51:00Z",
+  "emergency": false,
+  "emergencyLimitHours": 24,
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; this shared component is separately validated by every owning portal's existing lock tests. No portal authority or archive data policy changes. Board Members Portal supervision display is assigned to the Board Secretary, not the Executive Director; profile disclosure is read-only.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+  "scope": [
+    "src/pages/BoardMembers.jsx",
+    "src/App.jsx",
+    "scripts/meeting-portal-fixture-isolation-guard.sh",
+    "scripts/portal-protection-smoke.mjs",
+    "src/components/OrganisationalRelationshipSupport.jsx",
+    "firestore.rules",
+    "src/pages/OrganisationalWorkingRelationships.jsx",
+    "src/governance/organisationalRelationships.js",
+    "src/pages/AuthorizationWorkflow.jsx",
+    "src/firebase/authorizationWorkflow.js",
+    "src/firebase/workflowLinks.js",
+    "src/components/SharedDocumentUpload.jsx",
+    "src/styles/portal-readability-standard.css",
+    "src/firebase/auth.js",
+    "src/styles/tokens.css",
+    "src/components/DocumentRetrievalAccessPoint.jsx",
+    "docs/portal-protection/records/board-members-portal.json",
+    "docs/portal-protection/windows/board-members-portal.json",
+    "tests/board-secretary-supervision-link.test.mjs",
+    "src/components/FinanceAccountingEngine.jsx",
+    "src/components/FinanceDonorControlCockpit.jsx",
+    "src/components/DonorFunderRelations.jsx"
+  ],
+  "activityLog": [
+    {
+      "at": "2026-11-27T17:41:34.000Z",
+      "action": "owner-authorised coordinated shared-file protection cycle",
+      "description": "Independent Board Members Portal Change Record, smoke and lock-test cycle for the shared src/App.jsx dependency. Scope is limited to the common shell; portal-specific internals and protections remain unchanged."
+    },
+    {
+      "at": "2026-11-27T19:17:59.933Z",
+      "action": "owner-authorised shared protection-cycle diagnostic visibility extension",
+      "description": "Added the shared portal smoke reporter to the exact scope so failures expose complete assertion output; all seven owner lock tests remain mandatory."
+    },
+    {
+      "at": "2026-12-01T07:41:00.902Z",
+      "action": "owner-authorized-renewal",
+      "description": "Owner-authorized 72-hour repair-window renewal for PR #1037: restore explicit role selection in the shared application shell. Existing scope and portal-specific controls remain unchanged; no security rules, roles, revocations, signatures or audit records are modified."
+    },
+    {
+      "at": "2026-12-06T18:19:15.000Z",
+      "action": "Executive Director-approved 72-hour renewal for PR #1098",
+      "description": "Renewed for exactly 72 hours to verify the shared document upload component and its legacy fallback. No policy gates, portal permissions, Firestore rules, records, signatures or data are weakened or changed."
+    },
+    {
+      "at": "2026-12-08T04:34:46.738Z",
+      "expiresAt": "2026-12-11T04:34:46.738Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal documents pathway rebuild, canary verification and rollout",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1122#issuecomment-7506045706",
+      "command": "renew",
+      "reason": "documents pathway rebuild, canary verification and rollout",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-14T08:25:29.788Z",
+      "expiresAt": "2026-12-17T08:25:29.788Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692261660",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-14T08:25:11Z",
+      "expiresAt": "2026-12-17T08:25:11Z",
+      "actor": "Daniel Mollel",
+      "approvedBy": "Owner written approval received 14 December 2026",
+      "prNumber": 1179,
+      "action": "one-time owner-approved 72-hour repair-window renewal",
+      "description": "Renewed only the Board Members Portal shared src/App.jsx owner window named by PR #1179's protection check. Existing scope, gates, lock tests and prohibited-change boundaries are unchanged. Automatic expiry: 2026-12-17T08:25:11Z."
+    },
+    {
+      "at": "2026-12-14T08:41:32.877Z",
+      "expiresAt": "2026-12-17T08:41:32.877Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692617756",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-16T17:28:49Z",
+      "action": "owner-authorised-archive-inbox-extension",
+      "description": "Owner instruction: “Please proceed with the plan for all the archives and profiles.” Scope extension is limited to the controlled document archive retrieval interface; no role, Firestore rule, document or archive record changes."
+    },
+    {
+      "at": "2026-12-16T17:28:49Z",
+      "action": "owner-authorised-shared-archive-inbox-extension",
+      "description": "Owner instruction: “Please proceed with the plan for all the archives and profiles.” Shared component scope extension is limited to controlled archive inbox presentation, pagination and secure PDF preview; no role, Firestore rule, document or archive record changes."
+    },
+    {
+      "at": "2026-12-17T20:26:41.745Z",
+      "expiresAt": "2026-12-20T20:26:41.745Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries for PR #1356.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7819838612",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries for PR #1356.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-17T20:34:04.993Z",
+      "expiresAt": "2026-12-20T20:34:04.993Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal I am authorizing the extension of 72 more hours",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820073816",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-18T06:15:28.749Z",
+      "expiresAt": "2026-12-21T06:15:28.749Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal I am authorizing the extension of 72 more hours for PR #1369",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832097883",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1369",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-18T12:00:00Z",
+      "action": "owner-instructed Board Members Portal supervision correction",
+      "description": "Remove Executive Director supervision from the Board Members Portal and designate the Board Secretary as its supervisor. Other portals' supervisory arrangements remain unchanged; no role, approval or permission changes."
+    },
+    {
+      "at": "2026-12-19T06:40:37.617Z",
+      "action": "owner-authorised-finance-shared-approval-extension",
+      "description": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Exact shared files: firestore.rules, src/components/FinanceAccountingEngine.jsx, src/components/FinanceDonorControlCockpit.jsx, src/components/DonorFunderRelations.jsx"
+    },
+    {
+      "at": "2026-12-21T18:51:00Z",
+      "expiresAt": "2026-12-24T18:51:00Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal I am authorizing the extension of 72 more hours for PR #1494",
+      "command": "renew",
+      "reason": "Owner-authorised renewal for the shared portal readability and collapsed-pane responsive correction. Preserve portal-specific workflows, authority, data, roles and all existing behavior.",
+      "prNumber": 1494,
+      "action": "owner-approved 72-hour renewal",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922981854"
+    }
+  ],
+  "emergencyExpiresAt": null,
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:16:30Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true,
+    "command": "RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries."
+  }
+}
