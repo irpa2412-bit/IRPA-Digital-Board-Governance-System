@@ -436,7 +436,7 @@ test("Prepare Envelope submission is a separate sticky control outside the PDF n
   const designer = page.indexOf("<PDFDesigner", start);
   assert.ok(start >= 0 && controls > start && designer > controls);
   assert.match(page.slice(controls, designer), /position:"sticky"/);
-  assert.match(page.slice(controls, designer), /type="submit"/);
+  assert.match(page.slice(controls, designer), /type="button"[^>]*className="create-envelope-action"[^>]*onClick={createEnvelope}/);
   assert.match(page.slice(controls, designer), /Independent of PDF navigation/);
   assert.doesNotMatch(page.slice(designer, page.indexOf("</form>", designer)), /type="submit"/);
 });
@@ -501,4 +501,18 @@ test("confidential signing is an optional, owner-acknowledged envelope property 
  assert.match(gateway,/declaration\.actorUid!==uid/);
  assert.match(gateway,/documentClassification:confidentialRequired\?"Confidential"/);
  assert.match(gateway,/acceptedAt:now,actorUid:uid/);
+});
+
+
+test("Create Draft Envelope has a direct click action and retains keyboard form submission", () => {
+  assert.ok(portal.includes("<form onSubmit={createEnvelope} noValidate>"));
+  assert.ok(portal.includes('type="button" className="create-envelope-action" disabled={busy} aria-busy={busy?"true":"false"} onClick={createEnvelope}'));
+  const handlerStart = portal.indexOf("async function createEnvelope(e){");
+  const handlerEnd = portal.indexOf("\n async function saveAndClosePreparation(", handlerStart);
+  assert.ok(handlerStart >= 0 && handlerEnd > handlerStart, "the draft creation handler must exist");
+  const handler = portal.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes('setMessage("Create Draft Envelope clicked.'));
+  assert.ok(handler.includes("createSignatureEnvelopeViaGateway("));
+  assert.ok(handler.includes("finally{setBusy(false);}"));
+  assert.ok(handler.includes("Draft envelope saved. No invitations have been sent."));
 });
