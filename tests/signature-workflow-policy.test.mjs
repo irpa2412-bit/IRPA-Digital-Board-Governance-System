@@ -536,7 +536,8 @@ test("confidential payment requester completion submits explicit parallel signat
  assert.match(browserSpec,/getByRole\("textbox",\{name:"Payment period"\}\)/);
  assert.match(browserSpec,/locator\("\.payment-assignment-grid select"\)\.nth\(1\)\.selectOption\(signerId\)/);
  assert.match(browserSpec,/requester can upload a payment PDF, generate masked copies and send parallel requests/);
- assert.ok(palette.includes("Masking instructions: choose a region type above"));
+ assert.ok(palette.includes("Mark each page separately."),"requester must receive explicit page-by-page masking instructions");
+ assert.ok(palette.includes("drag across the exact rectangle"),"requester must be instructed to mark precise allowed regions");
  assert.match(gateway,/const signerTasks=record\.signers\.map\(async row=>/);
  assert.match(gateway,/Promise\.all\(\[Promise\.all\(signerTasks\),ownerTask\]\)/);
  assert.match(processor,/MAX_PIXELS_PER_PAGE = 2_100_000/);
