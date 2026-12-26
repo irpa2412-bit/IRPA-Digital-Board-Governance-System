@@ -307,6 +307,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const ownerRows=async user=>{const response=await call("/api/payment-sheets/"+id+"/collection",{user,sessionToken:ownerSessionToken});const data=await response.json();if(data.sessionToken)ownerSessionToken=data.sessionToken;return data;};
  const unverifiedOwner=await call("/api/payment-sheets/"+id+"/collection",{user:"owner-unverified"});assert.equal(unverifiedOwner.status,403,"owner collection requires verified email");
  const initial=await ownerRows();assert.deepEqual(initial.rows.map(row=>row.status),["PENDING","PENDING","PENDING"]);
+ assert.match(initial.sourceHash,/^[a-f0-9]{64}$/i);assert.equal(initial.compiledSheetHash,initial.sourceHash,"the initial compiled view reuses the original source hash until a signature is added");
  const ownerSource=await call("/api/payment-sheets/"+id+"/source.pdf",{user:"owner-1",sessionToken:ownerSessionToken});assert.equal(ownerSource.status,200);assert.equal(ownerSource.headers.get("content-type"),"application/pdf");
  const ownerCompiled=await call("/api/payment-sheets/"+id+"/compiled.pdf",{user:"owner-1",sessionToken:ownerSessionToken});assert.equal(ownerCompiled.status,200);assert.equal(ownerCompiled.headers.get("content-type"),"application/pdf");
  const dioOverview=await call("/api/payment-sheets/"+id+"/oversight",{user:"dio-uid"});assert.equal(dioOverview.status,200);assert.equal((await dioOverview.json()).role,"Director Internal Oversight");
@@ -563,4 +564,27 @@ test("Gateway artifact handoff rejects non-raster signer PDFs before storage",as
  }),error=>error.code==="PAYMENT_SHEET_COPY_SANITIZATION_FAILED");
  assert.equal(storage.objs.size,0,"rejected non-raster artifacts must leave no source or signer files");
  assert.equal((await meta.list("paymentSheets")).length,0,"rejected artifacts must not create a payment record");
+});
+
+test("failed payment-sheet invitations can be retried without resending already accepted signer links",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret},now:()=>new Date("2026-12-26T09:00:00Z")});
+ const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
+ const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1"},preparedPages:pages});
+ const actor={uid:"owner-1",email:"owner@example.org"};
+ await service.acceptPayerTerms({id:prepared.id,actor,termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"});
+ const attempts=[];
+ const first=await service.dispatchInvitations({id:prepared.id,actor,appUrl:"https://irpa.example.org",sendLink:async message=>{attempts.push(message.kind+":"+message.email);if(message.email==="one@example.org"||message.kind==="owner")return{accepted:false};return{accepted:true};}});
+ assert.equal(first.status,"INVITATION_FAILURE");
+ assert.deepEqual(first.signers.map(item=>item.status),["FAILED","SENT"]);
+ const second=await service.dispatchInvitations({id:prepared.id,actor,appUrl:"https://irpa.example.org",sendLink:async message=>{attempts.push(message.kind+":"+message.email);return{accepted:true};}});
+ assert.equal(second.status,"INVITATIONS_SENT");
+ assert.deepEqual(second.signers.map(item=>item.status),["SENT","ALREADY_SENT"]);
+ assert.equal(second.ownerCollectionLinkStatus,"SENT");
+ assert.equal(attempts.length,5,"the successful signer is not sent a duplicate invitation on recovery");
+ assert.equal(attempts.filter(item=>item==="signer:two@example.org").length,1);
+ assert.equal(attempts.filter(item=>item==="signer:one@example.org").length,2);
+ assert.equal(attempts.filter(item=>item==="owner:owner@example.org").length,2);
+ const record=await meta.get("paymentSheets",prepared.id);
+ assert.equal(record.signers.every(row=>row.invitationStatus==="SENT"),true);
+ assert.ok(record.audit.some(event=>event.event==="PAYMENT_SHEET_DISPATCH_RETRY_STARTED"));
 });

@@ -1,4 +1,4 @@
-import React,{useCallback,useEffect,useState} from "react";
+import React,{useCallback,useEffect,useRef,useState} from "react";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmationPad.jsx";
@@ -8,15 +8,18 @@ const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",c
 export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}){
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[needsVerification,setNeedsVerification]=useState(false),[sendingVerification,setSendingVerification]=useState(false);
  const [signer,setSigner]=useState(null),[sessionToken,setSessionToken]=useState(""),[pdfUrl,setPdfUrl]=useState(""),[signature,setSignature]=useState(""),[showSignaturePad,setShowSignaturePad]=useState(false),[consent,setConsent]=useState(false),[submitting,setSubmitting]=useState(false),[signed,setSigned]=useState(false),[collection,setCollection]=useState(null),[ownerSessionToken,setOwnerSessionToken]=useState(""),[ownerSourceUrl,setOwnerSourceUrl]=useState(""),[ownerCompiledUrl,setOwnerCompiledUrl]=useState(""),[particulars,setParticulars]=useState({}),[particularsReady,setParticularsReady]=useState(false),[confirmParticulars,setConfirmParticulars]=useState(false);
+ const ownerAssetsRef=useRef({sourceHash:"",compiledHash:"",sourceUrl:"",compiledUrl:""}),refreshInFlightRef=useRef(false);
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
  const refresh=useCallback(async({silent=false}={})=>{
+  if(refreshInFlightRef.current)return;
+  refreshInFlightRef.current=true;
   if(!silent)setLoading(true);setError("");setNeedsVerification(false);if(!silent){setCollection(null);setSigner(null);setSessionToken("");setSigned(false);}
   try{
    if(!gateway)throw new Error("The secure Gateway URL is unavailable.");
    const current=auth.currentUser;if(!current)throw new Error("Sign in with the email address that received this link.");
-   await current.reload();await current.getIdToken(true);
+   if(!silent)await current.reload();
    if(current.emailVerified!==true){setNeedsVerification(true);return;}
-   const idToken=await current.getIdToken(true),headers={Authorization:"Bearer "+idToken,Accept:"application/json"};
+   const idToken=await current.getIdToken(!silent),headers={Authorization:"Bearer "+idToken,Accept:"application/json"};
    if(ownerSheetId){
     const collectionUrl=gateway+"/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/collection";
     const collectionHeaders=ownerSessionToken?{...headers,"X-Payment-Session":ownerSessionToken}:headers;
@@ -31,21 +34,34 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
     const activeOwnerSession=String(data.sessionToken||ownerSessionToken||"");
     if(data.sessionToken)setOwnerSessionToken(data.sessionToken);
     const fullHeaders={...headers,"X-Payment-Session":activeOwnerSession};
-    const [sourceResponse,compiledResponse]=await Promise.all([
-     fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/source.pdf",{headers:fullHeaders,credentials:"omit",cache:"no-store"}),
-     fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/compiled.pdf",{headers:fullHeaders,credentials:"omit",cache:"no-store"})
-    ]);
-    const readPdf=async response=>{
+    const sourceHash=String(data.sourceHash||""),compiledHash=String(data.compiledSheetHash||sourceHash);
+    if(!/^[a-f0-9]{64}$/i.test(sourceHash)||!/^[a-f0-9]{64}$/i.test(compiledHash))throw new Error("The owner collection did not provide valid PDF version hashes.");
+    const readPdf=async (asset,expectedHash)=>{
+     const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/"+asset+".pdf",{headers:fullHeaders,credentials:"omit",cache:"no-store"});
      if(!response.ok)throw new Error("The authorised full payment-sheet PDF is unavailable.");
      const bytes=new Uint8Array(await response.arrayBuffer());
      if(bytes.length<5||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("Gateway did not return a valid full payment-sheet PDF.");
      const digest=await crypto.subtle.digest("SHA-256",bytes),hash=[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");
-     if(response.headers.get("x-document-sha256")!==hash)throw new Error("The payment-sheet PDF hash check failed.");
+     if(hash!==expectedHash||response.headers.get("x-document-sha256")!==hash)throw new Error("The payment-sheet PDF hash check failed.");
      return URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
     };
-    const nextSource=await readPdf(sourceResponse),nextCompiled=await readPdf(compiledResponse);
-    setOwnerSourceUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return nextSource;});
-    setOwnerCompiledUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return nextCompiled;});
+    let sourceUrl=ownerAssetsRef.current.sourceUrl,compiledUrl=ownerAssetsRef.current.compiledUrl;
+    if(sourceHash!==ownerAssetsRef.current.sourceHash||!sourceUrl){
+     const next=await readPdf("source",sourceHash);
+     if(sourceUrl)URL.revokeObjectURL(sourceUrl);
+     sourceUrl=next;ownerAssetsRef.current.sourceUrl=next;ownerAssetsRef.current.sourceHash=sourceHash;
+     setOwnerSourceUrl(next);
+    }
+    if(compiledHash===sourceHash){
+     if(compiledUrl&&compiledUrl!==sourceUrl)URL.revokeObjectURL(compiledUrl);
+     compiledUrl=sourceUrl;ownerAssetsRef.current.compiledUrl=sourceUrl;ownerAssetsRef.current.compiledHash=compiledHash;
+     setOwnerCompiledUrl(sourceUrl);
+    }else if(compiledHash!==ownerAssetsRef.current.compiledHash||!compiledUrl){
+     const next=await readPdf("compiled",compiledHash);
+     if(compiledUrl&&compiledUrl!==sourceUrl)URL.revokeObjectURL(compiledUrl);
+     compiledUrl=next;ownerAssetsRef.current.compiledUrl=next;ownerAssetsRef.current.compiledHash=compiledHash;
+     setOwnerCompiledUrl(next);
+    }
     setCollection(data);return;
    }
    const parts=String(signerToken||"").split(".");
@@ -63,12 +79,13 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
    setPdfUrl(URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})));
    setSigner({...openData.signer,sheetId,signerId});setSessionToken(activeSession);setParticulars(openData.signer.particulars||{});setParticularsReady(openData.signer.particularsReady===true);setConfirmParticulars(false);
   }catch(e){setError(e?.message||"The payment-sheet link could not be opened.");}
-  finally{setLoading(false);}
+  finally{refreshInFlightRef.current=false;setLoading(false);}
  },[gateway,ownerSheetId,signerToken,ownerSessionToken]);
  useEffect(()=>{refresh();},[refresh]);
  useEffect(()=>{if(!signerToken||!signer||particularsReady)return;const timer=setInterval(()=>refresh({silent:true}),10000);return()=>clearInterval(timer);},[signerToken,signer?.signerId,particularsReady,refresh]);
  useEffect(()=>{if(!ownerSheetId)return;const timer=setInterval(()=>refresh({silent:true}),10000);return()=>clearInterval(timer);},[ownerSheetId,refresh]);
- useEffect(()=>()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl);if(ownerSourceUrl)URL.revokeObjectURL(ownerSourceUrl);if(ownerCompiledUrl)URL.revokeObjectURL(ownerCompiledUrl)},[pdfUrl,ownerSourceUrl,ownerCompiledUrl]);
+ useEffect(()=>()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl);},[pdfUrl]);
+ useEffect(()=>()=>{const assets=new Set([ownerAssetsRef.current.sourceUrl,ownerAssetsRef.current.compiledUrl].filter(Boolean));for(const asset of assets)URL.revokeObjectURL(asset);ownerAssetsRef.current={sourceHash:"",compiledHash:"",sourceUrl:"",compiledUrl:""};},[]);
  const sendVerification=async()=>{
   setSendingVerification(true);setError("");
   try{const current=auth.currentUser;if(!current)throw new Error("Sign in before verifying your email.");await current.sendEmailVerification();setError("A Firebase verification email was sent. Open it, then return here and refresh.");}
