@@ -7,8 +7,9 @@ import {auth} from "../../src/firebase/config.js";
 import PaymentSheetSigningPage from "../../src/pages/PaymentSheetSigningPage.jsx";
 import {copyAllowedPaymentRegions,ensurePaymentPdfJsMapCompatibility} from "../../src/utils/paymentSheetRaster.mjs";
 ensurePaymentPdfJsMapCompatibility();
-pdfjsLib.GlobalWorkerOptions.workerPort=new PdfWorker();
 const params=new URLSearchParams(window.location.search);
+const maskProbe=params.get("mode")==="mask-probe";
+if(!maskProbe)pdfjsLib.GlobalWorkerOptions.workerPort=new PdfWorker();
 const owner=params.get("mode")==="owner";
 window.__paymentSheetMaskPixelProbe=()=>{
  const source=document.createElement("canvas");source.width=100;source.height=100;
