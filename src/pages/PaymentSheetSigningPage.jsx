@@ -84,7 +84,8 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
  useEffect(()=>{refresh();},[refresh]);
  useEffect(()=>{if(!signerToken||!signer||particularsReady)return;const timer=setInterval(()=>refresh({silent:true}),10000);return()=>clearInterval(timer);},[signerToken,signer?.signerId,particularsReady,refresh]);
  useEffect(()=>{if(!ownerSheetId)return;const timer=setInterval(()=>refresh({silent:true}),10000);return()=>clearInterval(timer);},[ownerSheetId,refresh]);
- useEffect(()=>()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl);const assets=new Set([ownerAssetsRef.current.sourceUrl,ownerAssetsRef.current.compiledUrl,ownerSourceUrl,ownerCompiledUrl].filter(Boolean));for(const asset of assets)URL.revokeObjectURL(asset);ownerAssetsRef.current={sourceHash:"",compiledHash:"",sourceUrl:"",compiledUrl:""};},[pdfUrl,ownerSourceUrl,ownerCompiledUrl]);
+ useEffect(()=>()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl);},[pdfUrl]);
+ useEffect(()=>()=>{const assets=new Set([ownerAssetsRef.current.sourceUrl,ownerAssetsRef.current.compiledUrl].filter(Boolean));for(const asset of assets)URL.revokeObjectURL(asset);ownerAssetsRef.current={sourceHash:"",compiledHash:"",sourceUrl:"",compiledUrl:""};},[]);
  const sendVerification=async()=>{
   setSendingVerification(true);setError("");
   try{const current=auth.currentUser;if(!current)throw new Error("Sign in before verifying your email.");await current.sendEmailVerification();setError("A Firebase verification email was sent. Open it, then return here and refresh.");}
