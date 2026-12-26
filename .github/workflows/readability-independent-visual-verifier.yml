@@ -33,6 +33,8 @@ jobs:
       - uses: actions/setup-java@v4
         with: {distribution: temurin,java-version: "21"}
       - run: npm ci
+      - name: Install isolated Firebase Admin fixture dependency
+        run: npm ci --prefix functions --omit=dev --no-audit --no-fund
       - name: Install isolated Playwright browser
         run: |
           npm install --no-save --package-lock=false @playwright/test@1.56.1
