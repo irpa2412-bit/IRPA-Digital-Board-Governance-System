@@ -10,6 +10,7 @@ jobs:
   verify:
     name: Verify public Gateway health and disabled pathway flags
     runs-on: ubuntu-latest
+    environment: production
     timeout-minutes: 5
     steps:
       - name: Checkout exact main revision
