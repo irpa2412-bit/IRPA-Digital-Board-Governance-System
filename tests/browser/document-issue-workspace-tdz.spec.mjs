@@ -196,7 +196,7 @@ test("Finance Director can render INVOICE and Cash Receipt forms and generate fi
   await expect(review.getByRole("button", { name: "Confirm and submit for authorisation" })).toBeEnabled();
   await expect(review.getByText("Fixture milestone", { exact: true })).toBeVisible();
   await review.getByRole("button", { name: "Confirm and submit for authorisation" }).click();
-  await expect(page.getByText(/ASSIGNED/)).toBeVisible();
+  await expect(form.getByText("ASSIGNED", { exact: true })).toBeVisible();
   await form.getByRole("button", { name: "Refresh authorisation status" }).click();
   await expect(page.getByText("Authorisation status refreshed: APPROVED.", { exact: true })).toBeVisible();
   await form.getByRole("button", { name: "Review complete form" }).click();
