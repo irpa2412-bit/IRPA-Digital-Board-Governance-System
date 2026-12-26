@@ -1,16 +1,20 @@
-export function ensurePaymentPdfJsMapCompatibility(){
- if(typeof Map==="undefined"||typeof Map.prototype.getOrInsertComputed==="function")return;
- Object.defineProperty(Map.prototype,"getOrInsertComputed",{
+function installGetOrInsertComputed(Collection){
+ if(typeof Collection==="undefined"||typeof Collection.prototype.getOrInsertComputed==="function")return;
+ Object.defineProperty(Collection.prototype,"getOrInsertComputed",{
   configurable:true,
   writable:true,
   value:function(key,callback){
    if(this.has(key))return this.get(key);
-   if(typeof callback!=="function")throw new TypeError("Map.getOrInsertComputed requires a callback.");
+   if(typeof callback!=="function")throw new TypeError("getOrInsertComputed requires a callback.");
    const value=callback();
    this.set(key,value);
    return value;
   }
  });
+}
+export function ensurePaymentPdfJsMapCompatibility(){
+ installGetOrInsertComputed(Map);
+ installGetOrInsertComputed(typeof WeakMap==="undefined"?undefined:WeakMap);
 }
 ensurePaymentPdfJsMapCompatibility();
 
