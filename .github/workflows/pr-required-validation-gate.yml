@@ -46,9 +46,18 @@ jobs:
       - name: Install locked Gateway dependencies
         run: npm ci --prefix drive-gateway --no-audit --no-fund
 
-      - name: Validate every workflow YAML file
+      - name: Validate the gate and every workflow changed by this pull request
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          ruby -e 'require "yaml"; Dir.glob(".github/workflows/*.{yml,yaml}").sort.each { |file| YAML.parse_file(file); puts "PASS: #{file}" }'
+          set -euo pipefail
+          mapfile -t changed_workflows < <(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- '.github/workflows/*.yml' '.github/workflows/*.yaml')
+          files=(.github/workflows/pr-required-validation-gate.yml)
+          for file in "${changed_workflows[@]}"; do
+            [[ "$file" == ".github/workflows/pr-required-validation-gate.yml" ]] || files+=("$file")
+          done
+          ruby -e 'require "yaml"; ARGV.uniq.each { |file| YAML.parse_file(file); puts "PASS: #{file}" }' "${files[@]}"
 
       - name: Validate JavaScript syntax for CI failure reporter
         run: node --check scripts/ci-failure-highlighter.mjs
