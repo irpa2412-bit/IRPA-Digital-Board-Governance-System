@@ -412,7 +412,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   assert.equal(signedPdf.getTitle()||"","");assert.equal(signedPdf.getAuthor()||"","");assert.equal(signedPdf.getSubject()||"","");assert.equal(signedPdf.getCreator()||"","");assert.equal(signedPdf.getProducer()||"","");assert.deepEqual(signedPdf.getKeywords()||[],[]);
  }
  const financeBytes=await createFinancePaymentPdf({record,rows:[]});
- const financePdfFinal=await PDFDocument.load(financeBytes);
+ const financePdfFinal=await PDFDocument.load(financeBytes,{updateMetadata:false});
  assert.equal(financePdfFinal.getTitle()||"","");assert.equal(financePdfFinal.getAuthor()||"","");assert.equal(financePdfFinal.getSubject()||"","");assert.equal(financePdfFinal.getCreator()||"","");assert.equal(financePdfFinal.getProducer()||"","");assert.deepEqual(financePdfFinal.getKeywords()||[],[]);assert.equal(financePdfFinal.catalog.get(PDFName.of("Names")),undefined);assert.equal(financePdfFinal.catalog.get(PDFName.of("Metadata")),undefined);assert.equal(financePdfFinal.catalog.get(PDFName.of("AcroForm")),undefined);assert.equal(financePdfFinal.catalog.get(PDFName.of("OCProperties")),undefined);// The serializer may retain an empty Info trailer reference; metadata values above are asserted empty.
  assert.equal(record.recordOrigin,"TRIAL");assert.equal(record.environment,"TRIAL");assert.equal(record.trialData,true);assert.equal(record.fixture,true);assert.equal(record.fixtureRunId,id);assert.equal(record.confidentialityLevel,"L2");assert.equal(record.designatedFinanceOffice,"Finance");
  const accessEvents=await meta.list("paymentSheets_audit");
