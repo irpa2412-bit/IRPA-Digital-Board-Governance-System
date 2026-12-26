@@ -36,7 +36,7 @@ test("payment configuration requires shared masks and per-signer row and signatu
  assert.equal(config().signers[0].amount,125000);
  assert.throws(()=>validatePaymentSheetConfiguration({documentType:"PAYMENT_SHEET",signers:[]}),e=>e.code==="PAYMENT_SHEET_MASKING_REQUIRED"||e.status===400);
  const signer={signerId:"legacy-signer",rowRegion:rect(0,30,100,20),signatureField:rect(70,35,20,10),amount:100,currency:"TZS",paymentMethod:"mobile_money"};
- assert.throws(()=>validatePaymentSheetConfiguration({documentType:"PAYMENT_SHEET",sharedRegions:[rect(0,0,100,75)],signers:[signer]}),error=>error.code==="PAYMENT_SHEET_MASK_COVERAGE_TOO_HIGH");
+ assert.throws(()=>validatePaymentSheetConfiguration({documentType:"PAYMENT_SHEET",sharedRegions:[rect(0,0,100,30),rect(0,70,100,30)],signers:[signer]}),error=>error.code==="PAYMENT_SHEET_MASK_COVERAGE_TOO_HIGH");
  assert.throws(()=>validatePaymentSheetConfiguration({documentType:"PAYMENT_SHEET",sharedRegions:[rect(0,35,10,5)],signers:[signer]}),error=>error.code==="PAYMENT_SHEET_MASK_REGION_OVERLAP");
 });
 
