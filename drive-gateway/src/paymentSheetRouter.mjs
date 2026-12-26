@@ -184,7 +184,7 @@ export async function handlePaymentSheetRoute(request,ctx){
   if(method==="GET"&&financeMatch){
    const user=await requireFreshUser(ctx,request);
    const bytes=await service.financePdf({id:financeMatch[1],actor:user});
-   return new Response(bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-payment-finance-report.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox",...headers}});
+   return new Response(bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-finance-verification-register.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox",...headers}});
   }
   if(method==="POST"&&sendMatch){
    const user=await requireFreshUser(ctx,request);
