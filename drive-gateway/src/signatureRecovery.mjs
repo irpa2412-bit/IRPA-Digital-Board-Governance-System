@@ -4,6 +4,7 @@ import { resendInvitation,resolveEnvelopeFinalisationEnvironment } from "./signi
 import { cleanText, randomHex, validateEmail, validateName } from "./util.mjs";
 import { matchRecoveryEvidenceRoute } from "./esignPathPolicy.mjs";
 import { buildUnarchivedCompletedCopy } from "./courtRecoveryCopy.mjs";
+import { createDocumentRecoveryV2Router } from "./documentRecoveryV2.mjs";
 import { buildSignedPdf, MAX_PDF_BYTES } from "./pdf.mjs";
 import { verifyCertificateInput, verifyCertificatePageText, extractPdfText } from "./recoveryCertificateVerifier.mjs";
 
@@ -495,7 +496,17 @@ function formatRecoveryTimestampEAT(value){
   return date.getUTCFullYear()+"-"+pad(date.getUTCMonth()+1)+"-"+pad(date.getUTCDate())+" "+pad(date.getUTCHours())+":"+pad(date.getUTCMinutes())+" EAT";
 }
 export function createSignatureRecoveryRouter({authenticateFirebaseRequest,getFirestoreDocument,buildContext,json,corsHeaders}={}) {
+  const recoveryV2Router=createDocumentRecoveryV2Router({
+    authenticateFirebaseRequest,buildContext,json,corsHeaders,
+    operations:{
+      getRecoveryQueue,assessRecoveryEvidence,buildRecoveryPreview,
+      buildUnarchivedCompletedCopy,buildEmergencyRetrieval,
+      loadEnvelope:getRecoveryEnvelope
+    }
+  });
   return async function signatureRecoveryRouter(request,env,pathname) {
+    const v2Response=await recoveryV2Router(request,env,pathname);
+    if(v2Response)return v2Response;
     if(!pathname.startsWith("/api/recovery/envelopes"))return null;
     const emergencyPath=pathname.match(/^\/api\/recovery\/envelopes\/([A-Za-z0-9_-]{3,64})\/emergency-retrieval$/);
     if(emergencyPath&&request.method!=="POST")return json({ok:false,error:"Emergency retrieval requires POST."},405,corsHeaders(request));
