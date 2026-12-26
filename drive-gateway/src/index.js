@@ -855,15 +855,6 @@ async function createFeatureFirestoreDocument(env, collection, id, token, fields
 }
 
 
-async function deletePaymentSheetFirestoreRecord(env,id,token) {
-  const response=await fetch("https://firestore.googleapis.com/v1/projects/"+encodeURIComponent(String(env.FIREBASE_PROJECT_ID))+"/databases/(default)/documents/paymentSheets/"+encodeURIComponent(String(id)),{
-    method:"DELETE",headers:{Authorization:"Bearer "+token}
-  });
-  if(response.status===404)return false;
-  if(!response.ok)throw Object.assign(new Error("Payment-sheet TRIAL record cleanup failed with HTTP "+response.status),{status:response.status,code:"PAYMENT_SHEET_TRIAL_CLEANUP_FAILED"});
-  return true;
-}
-
 async function createFeatureModuleContext(moduleName, env) {
   const moduleCollections = moduleName === "word-signing"
     ? new Set(["wordSigning_envelopes", "wordSigning_versions", "wordSigning_audit"])
@@ -1161,8 +1152,7 @@ async function createFeatureModuleContext(moduleName, env) {
       });
     },
     ...(moduleName === "payment-sheet" ? {
-      paymentSheetProcessor: env.PAYMENT_SHEET_PROCESSOR,
-      paymentSheetDeleteRecord: async id => deletePaymentSheetFirestoreRecord(env, cleanId(id), await getAdminToken())
+      paymentSheetProcessor: env.PAYMENT_SHEET_PROCESSOR
     } : {}),
     paymentSheetEncryptionKey: String(env.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||""),
     paymentSheetActualDataGate: async () => {
