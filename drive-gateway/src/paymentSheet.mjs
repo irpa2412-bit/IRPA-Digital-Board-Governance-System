@@ -57,7 +57,7 @@ function rectangleUnionArea(rects){
  }
  return area;
 }
-export async function decodeAndValidateMaskedPaymentPng(bytes,{expectedWidth,expectedHeight,pageNumber,allowedRegions=[],maxBytes=8*1024*1024,maxPixels=2000000}={}){
+export async function decodeAndValidateMaskedPaymentPng(bytes,{expectedWidth,expectedHeight,pageNumber,allowedRegions=[],maxBytes=8*1024*1024,maxPixels=2_100_000}={}){
  const input=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes||[]);
  if(input.length<57||input.length>maxBytes||!PNG_SIGNATURE.every((v,i)=>input[i]===v))throw fail("Signer page must be a PNG image within the upload limit.",422,"PAYMENT_SHEET_PAGE_NOT_PNG");
  const view=new DataView(input.buffer,input.byteOffset,input.byteLength);
@@ -856,7 +856,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           const allowedRegions=[...config.sharedRegions,signer.rowRegion,signer.signatureField];
           const checked=await decodeAndValidateMaskedPaymentPng(supplied.bytes,{expectedWidth:size.width,expectedHeight:size.height,pageNumber,allowedRegions});
           totalPixels+=checked.width*checked.height;
-          if(totalPixels>12000000)throw fail("All signer PNG pages exceed the aggregate decoded-pixel limit.",413,"PAYMENT_SHEET_TOTAL_PIXELS_TOO_LARGE");
+          if(totalPixels>12_500_000)throw fail("All signer PNG pages exceed the aggregate decoded-pixel limit.",413,"PAYMENT_SHEET_TOTAL_PIXELS_TOO_LARGE");
           pngPages.push({bytes:supplied.bytes});
           pageSizes.push(size);
           checked.rgba=null;
