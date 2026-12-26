@@ -436,6 +436,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   const immediateSignedDocument=await call("/api/payment-sheets/"+id+"/requester-signed/"+signerId+".pdf",{user:"owner-1"});assert.equal(immediateSignedDocument.status,200,"the sender can retrieve this person's signed document immediately while later signers remain pending");
   assert.deepEqual(collection.rows.map(row=>row.status),signerOrder.map((_,rowIndex)=>rowIndex<=index?"SIGNED":"PENDING"));
   assert.equal(collection.rows.filter(row=>row.status==="SIGNED").length,index+1);
+  assert.ok(collection.rows.filter(row=>row.status==="SIGNED").every(row=>row.signerName&&row.signedAt),"the owner collection identifies each signer and signing time as soon as the signature is received");
   assert.equal(collection.rows.filter(row=>row.status==="PENDING").length,2-index);
   const signerCannotReadCollection=await call("/api/payment-sheets/"+id+"/collection",{user:signingUid});
   if(signingUid!=="owner-as-signer")assert.equal(signerCannotReadCollection.status,403,"non-requester signers cannot read the owner collection");
