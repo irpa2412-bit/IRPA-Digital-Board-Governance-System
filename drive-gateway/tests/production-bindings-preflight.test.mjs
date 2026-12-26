@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateProductionBindings } from "../src/productionBindingValidation.mjs";
+import { validateProductionBindings } from "../../scripts/productionBindingValidation.mjs";
 
 const baseBindings = [
   { name: "DRIVE_KV", type: "kv_namespace", namespace_id: "ccdbffa662ac48bfbdf7f4b1f62ca941" },
