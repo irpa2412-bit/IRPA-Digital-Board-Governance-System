@@ -40,6 +40,17 @@ test("payment configuration requires shared masks and per-signer row and signatu
  assert.throws(()=>validatePaymentSheetConfiguration({documentType:"PAYMENT_SHEET",sharedRegions:[rect(0,35,10,5)],signers:[signer]}),error=>error.code==="PAYMENT_SHEET_MASK_REGION_OVERLAP");
 });
 
+test("payment method accepts only bank account or mobile phone account",()=>{
+ const base=config().signers[0];
+ for(const paymentMethod of ["bank_account","mobile_money"]){
+  const accepted=validatePaymentSheetConfiguration({documentType:"PAYMENT_SHEET",sharedRegions:[rect(0,0,100,10)],signers:[{...base,paymentMethod}]});
+  assert.equal(accepted.signers[0].paymentMethod,paymentMethod);
+ }
+ for(const paymentMethod of ["cash","cheque","card","wallet",""]){
+  assert.throws(()=>validatePaymentSheetConfiguration({documentType:"PAYMENT_SHEET",sharedRegions:[rect(0,0,100,10)],signers:[{...base,paymentMethod}]}),/Payment method must be bank account or mobile phone account/);
+ }
+});
+
 test("payer-controlled amount, currency and method cannot be changed by signer",()=>{
  const row=config().signers[0];
  assert.throws(()=>assertPayerControlledTermsUnchanged(row,{amount:1}),e=>e.code==="PAYMENT_TERMS_LOCKED");
