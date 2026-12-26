@@ -152,10 +152,14 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          if grep -Fq 'BASE_REF="${GITHUB_BASE_REF:-main}"' scripts/meeting-portal-fixture-isolation-guard.sh; then
+          set -euo pipefail
+          BASE_REF="${GITHUB_BASE_REF:-main}"
+          git fetch origin "${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          CHANGED="$(git diff --name-only "origin/${BASE_REF}...HEAD")"
+          if printf '%s\n' "$CHANGED" | grep -Eq '^(src/pages/MeetingRoom\.jsx|src/pages/Meetings\.jsx|src/firebase/meetingAttendanceSigning\.js|src/firebase/meetingAttendanceSignerIdentity\.js|tests/meeting-|tests/fixtures/meeting-portal-fixture\.|vite\.meeting-fixture\.config\.js|drive-gateway/src/meeting|drive-gateway/tests/meeting-)'; then
             bash scripts/meeting-portal-fixture-isolation-guard.sh
           else
-            echo "Fixture source-isolation check is deferred to the dependent Meeting Portal implementation PR."
+            echo "Meeting Portal source-isolation guard not applicable: no Meeting Portal source or fixture files changed."
           fi
       - name: Verify exact scope of authorised Signature PDF worker repair
         if: github.event_name == 'pull_request' && github.head_ref == 'fix/signature-pdf-worker-inline-20261210'
