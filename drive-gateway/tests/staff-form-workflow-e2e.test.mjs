@@ -43,11 +43,11 @@ function harness(){
     if(target.has(key))return new Response("exists",{status:409});
     value._updateTime="2026-12-19T00:00:00Z";target.set(key,value);return Response.json({});
    }
-   const target=collection==="staffFormWorkflowAudit"?audit:records,current=target.get(id);
+   const target=collection==="staffFormWorkflowAudit"?audit:records,key=collection==="staffFormWorkflowConfigs"?"config:"+id:id,current=target.get(key);
    if(!current)return new Response("missing",{status:404});
    const expected=parsed.searchParams.get("currentDocument.updateTime");
    if(expected&&expected!==current._updateTime)return new Response("conflict",{status:409});
-   value._updateTime="2026-12-19T00:00:01Z";target.set(id,{...current,...value});return Response.json({});
+   value._updateTime="2026-12-19T00:00:01Z";target.set(key,{...current,...value});return Response.json({});
   }
  });
  return {route,records,audit,envelopes,setActor(uid){actorUid=uid;}};
@@ -99,7 +99,7 @@ test("staff may hold initiator and authorizer roles across documents, but cannot
  assert.equal(result.data.code,"SELF_APPROVAL_FORBIDDEN");
  result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType:"LEAVE_APPLICATION",stages:[{stageName:"Independent leave approval",assigneeUid:"director-senior",fieldNames:["leaveType","leaveStartDate","leaveEndDate","workingDays","handoverOfficer"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:["LEAVE_APPLICATION"]}],financeAssigneeUid:""});
  assert.equal(result.response.status,200);
- result=await call(h,"ed-1","/api/staff-form-workflow/requests","POST",{formType:"LEAVE_APPLICATION",signatureDeclaration:{type:"Internal completion"},payload:{leaveType:"Annual leave",leaveStartDate:"2026-12-28",leaveEndDate:"2026-12-30",workingDays:3,handoverOfficer:"TRIAL Handover Officer"}});
+ result=await call(h,"ed-1","/api/staff-form-workflow/requests","POST",{formType:"LEAVE_APPLICATION",signatureDeclaration:{type:"Internal completion"},payload:{leaveType:"Annual leave",leaveStartDate:"2026-12-28",leaveEndDate:"2026-12-30",workingDays:3,handoverOfficer:"TRIAL Handover Officer",justification:"TRIAL leave application"}});
  assert.equal(result.response.status,201);
  assert.equal(result.data.request.assignedUid,"director-senior");
 });
