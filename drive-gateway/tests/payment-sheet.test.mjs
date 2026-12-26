@@ -208,7 +208,7 @@ test("Gateway accepts only masked RGBA PNG pages and rejects exposed pixels, wro
 });
 test("requester may also be one of the assigned confidential payment signers",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
- const input=preparedManifest();input.signers[0].signerId="owner-1";
+ const input=preparedManifest();input.signers[0].signerId="owner-1";input.signers[0].email="owner@example.org";
  const source=await sourcePdf(1),pages=preparedPngPages(input,1);
  const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1",email:"owner@example.org"},preparedPages:pages});
  const record=await meta.get("paymentSheets",prepared.id);
@@ -347,10 +347,11 @@ test("legacy unbound payment signer-copy URLs are denied after invitation-sessio
 });
 test("real Gateway routes complete payment-only send, enforce L2 and TRIAL provenance, and isolate signer rows",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(1),firestoreCollections=[],storagePaths=[],auditEvents=[];
+ input.ownerCollectionEmail="one@example.org";
  input.signers.push({signerId:"preview-three",signerName:"Synthetic Three",email:"three@example.org",rowRegion:region("row",80,30,1),signatureField:region("signature",80,45,1),amount:64000,currency:"TZS",paymentMethod:"mobile_money",signerFillsOwnParticulars:true});
  const pages=preparedPngPages(input,1),form=appendPngUploads(new FormData(),input,pages,source),mail=[];
  const identities={
-  "owner-1":{uid:"owner-1",email:"owner@example.org",emailVerified:true},
+  "owner-1":{uid:"owner-1",email:"one@example.org",emailVerified:true},
   "owner-as-signer":{uid:"owner-1",email:"one@example.org",emailVerified:true},
   "owner-unverified":{uid:"owner-unverified",email:"owner@example.org",emailVerified:false},
   "one-uid":{uid:"one-uid",email:"one@example.org",emailVerified:true},
