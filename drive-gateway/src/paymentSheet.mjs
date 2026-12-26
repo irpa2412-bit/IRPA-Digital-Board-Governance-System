@@ -154,6 +154,19 @@ export function validatePreparedPaymentInput(input) {
     if(!METHODS.has(paymentMethod))throw fail("Payment method must be mobile money or bank account.",422,"PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
     return {signerId,signerName:clean(signer.signerName),email,rowIndex:index,rowRegion:signer.rowRegion,signatureField:signer.signatureField,amount,currency,paymentMethod,particularsMode:signer.signerFillsOwnParticulars===true?"signer":"assigner"};
   });
+  for(const shared of input.sharedRegions){
+    for(const signer of signers){
+      if(paymentRegionsOverlap(shared,signer.rowRegion)||paymentRegionsOverlap(shared,signer.signatureField))
+        throw fail("A shared field overlaps a signer-only payment row or signature area. Separate the markings before preparing copies.",422,"PAYMENT_SHEET_MASK_REGION_OVERLAP");
+    }
+  }
+  for(let index=0;index<signers.length;index++){
+    for(let other=index+1;other<signers.length;other++){
+      const left=[signers[index].rowRegion,signers[index].signatureField],right=[signers[other].rowRegion,signers[other].signatureField];
+      if(left.some(a=>right.some(b=>paymentRegionsOverlap(a,b))))
+        throw fail("Two signers' payment rows or signature regions overlap. Each signer's information must be isolated.",422,"PAYMENT_SHEET_MASK_REGION_OVERLAP");
+    }
+  }
   return {title:clean(input.title),period:clean(input.period),ownerCollectionEmail:ownerEmail,sharedRegions:input.sharedRegions,signers};
 }
 
@@ -180,6 +193,9 @@ function validRect(rect) {
     ["x","y","width","height"].every(k=>Number.isFinite(Number(rect[k]))) &&
     Number(rect.x)>=0 && Number(rect.y)>=0 && Number(rect.width)>0 && Number(rect.height)>0 &&
     Number(rect.x)+Number(rect.width)<=100 && Number(rect.y)+Number(rect.height)<=100;
+}
+function paymentRegionsOverlap(a,b){
+  return Number(a.page)===Number(b.page)&&Number(a.x)<Number(b.x)+Number(b.width)&&Number(b.x)<Number(a.x)+Number(a.width)&&Number(a.y)<Number(b.y)+Number(b.height)&&Number(b.y)<Number(a.y)+Number(a.height);
 }
 
 export function validatePaymentSheetConfiguration(input) {
