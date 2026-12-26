@@ -6,7 +6,7 @@ import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
 import { createPaymentSheetService, decodeAndValidateMaskedPaymentPng, sha256Hex, createFinancePaymentPdf } from "../src/paymentSheet.mjs";
 import { dispatchFeatureModule } from "../src/featureModuleDispatcher.mjs";
 import {
-  encryptPaymentParticulars,decryptPaymentParticulars,validatePaymentSheetConfiguration,
+  encryptPaymentParticulars,decryptPaymentParticulars,rotatePaymentParticularsCiphertext,rotatePaymentSheetRecordParticulars,validatePaymentSheetConfiguration,
   assertPayerControlledTermsUnchanged,assertPaymentCanBeMarkedPaid,updatePaymentParticulars,
   verifyMobileNumber,markPaymentRowPaid,createIrreversibleSignerCopy,assertSignerCannotAccessOriginal
 } from "../src/paymentSheet.mjs";
@@ -563,4 +563,60 @@ test("Gateway artifact handoff rejects non-raster signer PDFs before storage",as
  }),error=>error.code==="PAYMENT_SHEET_COPY_SANITIZATION_FAILED");
  assert.equal(storage.objs.size,0,"rejected non-raster artifacts must leave no source or signer files");
  assert.equal((await meta.list("paymentSheets")).length,0,"rejected artifacts must not create a payment record");
+});
+
+test("versioned key ring decrypts old ciphertext and rotates it with dual-key support",async()=>{
+ const oldKey=Buffer.alloc(32,11).toString("base64url"),newKey=Buffer.alloc(32,12).toString("base64url");
+ const oldCipher=await encryptPaymentParticulars({accountNumber:"synthetic-account"},{keyring:{v1:oldKey},activeKeyVersion:"v1",envelopeId:"synthetic-sheet",signerId:"synthetic-signer",version:3});
+ assert.equal(oldCipher.keyVersion,"v1");
+ const ring={v1:oldKey,v2:newKey};
+ assert.deepEqual(await decryptPaymentParticulars(oldCipher,{keyring:ring,envelopeId:"synthetic-sheet",signerId:"synthetic-signer"}),{accountNumber:"synthetic-account"});
+ const rotated=await rotatePaymentParticularsCiphertext(oldCipher,{keyring:ring,activeKeyVersion:"v2",envelopeId:"synthetic-sheet",signerId:"synthetic-signer"});
+ assert.equal(rotated.keyVersion,"v2");
+ assert.equal(rotated.rotatedFromKeyVersion,"v1");
+ assert.deepEqual(await decryptPaymentParticulars(rotated,{keyring:ring,envelopeId:"synthetic-sheet",signerId:"synthetic-signer"}),{accountNumber:"synthetic-account"});
+ await assert.rejects(()=>decryptPaymentParticulars(rotated,{keyring:{v1:oldKey},envelopeId:"synthetic-sheet",signerId:"synthetic-signer"}),e=>e.code==="PAYMENT_SHEET_KEY_VERSION_UNAVAILABLE");
+});
+test("versioned key ring refuses rotation without the active key",async()=>{
+ const oldKey=Buffer.alloc(32,13).toString("base64url");
+ const cipher=await encryptPaymentParticulars({x:1},{secret:oldKey,envelopeId:"s",signerId:"r"});
+ await assert.rejects(()=>rotatePaymentParticularsCiphertext(cipher,{keyring:{v1:oldKey},activeKeyVersion:"v2",envelopeId:"s",signerId:"r"}),e=>e.code==="PAYMENT_SHEET_KEY_RING_INCOMPLETE");
+});
+
+test("whole-sheet key rotation re-encrypts every populated signer field without exposing plaintext",async()=>{
+ const oldKey=Buffer.alloc(32,21).toString("base64url"),newKey=Buffer.alloc(32,22).toString("base64url"),keyring={v1:oldKey,v2:newKey};
+ const one=await encryptPaymentParticulars({accountNumber:"synthetic-one"},{keyring,activeKeyVersion:"v1",envelopeId:"sheet-fixture",signerId:"row-one"});
+ const two=await encryptPaymentParticulars({mobileNumber:"synthetic-two"},{keyring,activeKeyVersion:"v1",envelopeId:"sheet-fixture",signerId:"row-two"});
+ const record={id:"sheet-fixture",signers:[{signerId:"row-one",particularsCiphertext:one},{signerId:"row-two",particularsCiphertext:two},{signerId:"row-three",particularsCiphertext:null}]};
+ const result=await rotatePaymentSheetRecordParticulars(record,{keyring,activeKeyVersion:"v2"});
+ assert.equal(result.rotatedCount,2);
+ assert.equal(result.record.signers[0].particularsCiphertext.keyVersion,"v2");
+ assert.equal(result.record.signers[1].particularsCiphertext.keyVersion,"v2");
+ assert.equal(result.record.signers[2],record.signers[2]);
+ assert.deepEqual(await decryptPaymentParticulars(result.record.signers[0].particularsCiphertext,{keyring,envelopeId:"sheet-fixture",signerId:"row-one"}),{accountNumber:"synthetic-one"});
+ assert.deepEqual(await decryptPaymentParticulars(result.record.signers[1].particularsCiphertext,{keyring,envelopeId:"sheet-fixture",signerId:"row-two"}),{mobileNumber:"synthetic-two"});
+ assert.ok(!JSON.stringify(result).includes("synthetic-one"));
+ assert.ok(!JSON.stringify(result).includes("synthetic-two"));
+});
+
+test("legacy single-key ciphertext can be rotated into a new key ring without losing decrypt access",async()=>{
+ const legacyKey=Buffer.alloc(32,21).toString("base64url"),nextKey=Buffer.alloc(32,22).toString("base64url");
+ const legacy=await encryptPaymentParticulars({reference:"synthetic-legacy"},{secret:legacyKey,envelopeId:"legacy-sheet",signerId:"legacy-row"});
+ const rotated=await rotatePaymentParticularsCiphertext(legacy,{legacySecret:legacyKey,keyring:{v2:nextKey},activeKeyVersion:"v2",envelopeId:"legacy-sheet",signerId:"legacy-row"});
+ assert.equal(rotated.keyVersion,"v2");
+ assert.deepEqual(await decryptPaymentParticulars(rotated,{keyring:{v2:nextKey},envelopeId:"legacy-sheet",signerId:"legacy-row"}),{reference:"synthetic-legacy"});
+});
+test("whole-sheet rotation migrates legacy single-key fields into the active key ring",async()=>{
+ const legacyKey=Buffer.alloc(32,31).toString("base64url"),activeKey=Buffer.alloc(32,32).toString("base64url");
+ const ciphertext=await encryptPaymentParticulars({reference:"synthetic-legacy"},{secret:legacyKey,envelopeId:"legacy-sheet-fixture",signerId:"row-fixture",version:2});
+ const record={id:"legacy-sheet-fixture",signers:[{signerId:"row-fixture",particularsCiphertext:ciphertext}]};
+ const rotated=await rotatePaymentSheetRecordParticulars(record,{legacySecret:legacyKey,keyring:{v2:activeKey},activeKeyVersion:"v2"});
+ assert.equal(rotated.rotatedCount,1);
+ assert.equal(rotated.record.signers[0].particularsCiphertext.keyVersion,"v2");
+ assert.deepEqual(await decryptPaymentParticulars(rotated.record.signers[0].particularsCiphertext,{keyring:{v2:activeKey},envelopeId:"legacy-sheet-fixture",signerId:"row-fixture"}),{reference:"synthetic-legacy"});
+ assert.ok(!JSON.stringify(rotated).includes("synthetic-legacy"));
+});
+test("configured key ring fails closed when its active key version selector is absent",async()=>{
+ const onlyKey=Buffer.alloc(32,23).toString("base64url");
+ await assert.rejects(()=>encryptPaymentParticulars({x:1},{secret:onlyKey,keyring:{v1:onlyKey},envelopeId:"sheet",signerId:"row"}),e=>e.code==="PAYMENT_SHEET_ACTIVE_KEY_VERSION_REQUIRED");
 });

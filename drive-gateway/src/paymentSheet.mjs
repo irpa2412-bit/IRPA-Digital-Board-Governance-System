@@ -136,22 +136,54 @@ export function validatePreparedPaymentInput(input) {
   return {title:clean(input.title),period:clean(input.period),ownerCollectionEmail:ownerEmail,sharedRegions:input.sharedRegions,signers};
 }
 
-export async function encryptPaymentParticulars(value, {secret,envelopeId,signerId,version=1}) {
-  const key=await crypto.subtle.importKey("raw",decodeKey(secret),{name:"AES-GCM"},false,["encrypt"]);
+function resolvePaymentParticularsKey({secret,keyring,activeKeyVersion,requestedKeyVersion}={}) {
+  const ring=keyring&&typeof keyring==="object"?keyring:null;
+  if(ring&&!requestedKeyVersion&&!activeKeyVersion)throw fail("The active payment particulars key version is not configured.",503,"PAYMENT_SHEET_ACTIVE_KEY_VERSION_REQUIRED");
+  const keyVersion=String(requestedKeyVersion||activeKeyVersion||"legacy");
+  if(!ring&&!clean(secret))throw fail("Payment particulars encryption is unavailable; the Gateway secret is not configured.",503,"PAYMENT_SHEET_ENCRYPTION_UNAVAILABLE");
+  const keySecret=ring?.[keyVersion]||(keyVersion==="legacy"?secret:"")||(!ring?secret:"");
+  if(!keySecret)throw fail("Payment particulars key version is unavailable; decryption or encryption is blocked.",503,ring?"PAYMENT_SHEET_KEY_VERSION_UNAVAILABLE":"PAYMENT_SHEET_ENCRYPTION_UNAVAILABLE");
+  return {keyVersion,keySecret};
+}
+
+export async function encryptPaymentParticulars(value,{secret,keyring,activeKeyVersion,envelopeId,signerId,version=1}={}) {
+  const resolved=resolvePaymentParticularsKey({secret,keyring,activeKeyVersion});
+  const key=await crypto.subtle.importKey("raw",decodeKey(resolved.keySecret),{name:"AES-GCM"},false,["encrypt"]);
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const aad=new TextEncoder().encode([envelopeId,signerId,String(version)].join(":"));
   const plaintext=new TextEncoder().encode(JSON.stringify(value));
   const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:aad,tagLength:128},key,plaintext);
-  return Object.freeze({algorithm:"AES-256-GCM",version,iv:[...iv].map(x=>x.toString(16).padStart(2,"0")).join(""),ciphertext:btoa(String.fromCharCode(...new Uint8Array(ciphertext))),aadVersion:1});
+  return Object.freeze({algorithm:"AES-256-GCM",version,keyVersion:resolved.keyVersion,iv:[...iv].map(x=>x.toString(16).padStart(2,"0")).join(""),ciphertext:btoa(String.fromCharCode(...new Uint8Array(ciphertext))),aadVersion:1});
 }
 
-export async function decryptPaymentParticulars(record, {secret,envelopeId,signerId}) {
-  if(record?.algorithm!=="AES-256-GCM"||!record.iv||!record.ciphertext) throw fail("Encrypted payment particulars are invalid.",409,"PAYMENT_SHEET_CIPHERTEXT_INVALID");
-  const key=await crypto.subtle.importKey("raw",decodeKey(secret),{name:"AES-GCM"},false,["decrypt"]);
+export async function decryptPaymentParticulars(record,{secret,keyring,envelopeId,signerId}={}) {
+  if(record?.algorithm!=="AES-256-GCM"||!record.iv||!record.ciphertext)throw fail("Encrypted payment particulars are invalid.",409,"PAYMENT_SHEET_CIPHERTEXT_INVALID");
+  const resolved=resolvePaymentParticularsKey({secret,keyring,requestedKeyVersion:record.keyVersion||"legacy"});
+  const key=await crypto.subtle.importKey("raw",decodeKey(resolved.keySecret),{name:"AES-GCM"},false,["decrypt"]);
   const iv=Uint8Array.from(record.iv.match(/.{2}/g)||[],x=>parseInt(x,16));
   const aad=new TextEncoder().encode([envelopeId,signerId,String(record.version||1)].join(":"));
   const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:aad,tagLength:128},key,Uint8Array.from(atob(record.ciphertext),c=>c.charCodeAt(0)));
   return JSON.parse(new TextDecoder().decode(plain));
+}
+
+export async function rotatePaymentParticularsCiphertext(record,{keyring,legacySecret,activeKeyVersion,envelopeId,signerId}={}) {
+  if(!keyring||typeof keyring!=="object"||!activeKeyVersion||!keyring[String(activeKeyVersion)])throw fail("A complete key ring and active key version are required for rotation.",503,"PAYMENT_SHEET_KEY_RING_INCOMPLETE");
+  const plaintext=await decryptPaymentParticulars(record,{secret:legacySecret,keyring,envelopeId,signerId});
+  const rotated=await encryptPaymentParticulars(plaintext,{keyring,activeKeyVersion,envelopeId,signerId,version:Number(record.version||1)});
+  return Object.freeze({...rotated,rotatedFromKeyVersion:String(record.keyVersion||"legacy")});
+}
+
+export async function rotatePaymentSheetRecordParticulars(record,{keyring,legacySecret,activeKeyVersion}={}) {
+  if(!record||!Array.isArray(record.signers))throw fail("A payment-sheet record with signer rows is required for key rotation.",422,"PAYMENT_SHEET_ROTATION_RECORD_INVALID");
+  const signers=[];
+  let rotatedCount=0;
+  for(const row of record.signers){
+    if(!row.particularsCiphertext){signers.push(row);continue;}
+    const ciphertext=await rotatePaymentParticularsCiphertext(row.particularsCiphertext,{keyring,legacySecret,activeKeyVersion,envelopeId:record.id,signerId:row.signerId});
+    signers.push({...row,particularsCiphertext:ciphertext});
+    rotatedCount++;
+  }
+  return {record:{...record,signers},rotatedCount,activeKeyVersion:String(activeKeyVersion)};
 }
 
 function validRect(rect) {
@@ -337,6 +369,7 @@ export function resolvePaymentSheetRecordProvenance({input={},id="",actualDataGa
 export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,notifyRequester,sendInvitation,audit,resolvePaymentFinanceAuthority,resolveActualDataGate,now=()=>new Date()}={}) {
   if(!meta||!storage) throw new Error("Payment Sheet metadata and private storage adapters are required.");
   const secret=()=>env?.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||"";
+  const keyring=()=>{const value=env?.IRPA_PAYMENT_PARTICULARS_KEYRING;if(value&&typeof value==="object")return value;if(typeof value==="string"&&value.trim()){try{return JSON.parse(value);}catch{throw fail("Payment particulars key ring is malformed.",503,"PAYMENT_SHEET_KEY_RING_INVALID");}}return null;};
   const actualDataGateOpen=async()=>typeof resolveActualDataGate==="function"&&await resolveActualDataGate()===true;
   const getRecord=async id=>{const value=await meta.get("paymentSheets",id);if(!value)throw fail("Payment sheet not found.",404,"PAYMENT_SHEET_NOT_FOUND");return value;};
   const saveRecord=async record=>{await meta.update("paymentSheets",record.id,record);return record;};
@@ -442,7 +475,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       row.sessionTokenHash=sessionHash;row.sessionExpiresAt=expiresAt;
       await appendAudit(record,{event:"PAYMENT_SIGNER_EMAIL_VERIFIED",actorUid:String(user.uid),signerId:row.signerId,at:now().toISOString()});
       await saveRecord(record);
-      const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):null;
+      const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),keyring:keyring(),envelopeId:id,signerId:row.signerId}):null;
       return {ok:true,id,signer:{signerId:row.signerId,name:row.signerName,status:row.status,signatureField:row.signatureField,amount:row.amount,currency:row.currency,paymentMethod:row.paymentMethod,particularsMode:row.particularsMode,particulars,particularsVersion:Number(row.particularsVersion||0),particularsReady:Boolean(row.particularsCiphertext),sessionToken:session.token,sessionExpiresAt:expiresAt}};
     },
     async signerCopyForSession({id,signerId,sessionToken,user}) {
@@ -563,7 +596,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await appendReadAudit(record,{event:"PAYMENT_FULL_SHEET_REQUESTER_READ",actorOffice:"Document Owner",actorUid:actor?.uid,capacity:"REQUESTER"});
       const rows=[];
       for(const row of record.signers){
-        const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):{};
+        const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),keyring:keyring(),envelopeId:id,signerId:row.signerId}):{};
         rows.push({signerId:row.signerId,signerName:row.signerName,status:row.status,amount:row.amount,currency:row.currency,paymentMethod:row.paymentMethod,particularsMode:row.particularsMode,particulars,mobileNumberVerified:row.mobileNumberVerified===true,mobileVerifiedAt:row.mobileVerifiedAt||null,paidAt:row.paidAt||null,paidByUid:row.paidByUid||null,flagged:row.flagged===true,confirmed:row.confirmed===true});
       }
       return {ok:true,id:record.id,title:record.title,period:record.period,status:record.status,termsAcceptedAt:record.termsAcceptedAt||null,rows};
@@ -799,11 +832,11 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(row.status==="PAID")throw fail("Paid payment particulars are locked; a paid row cannot be reopened.",409,"PAYMENT_PARTICULARS_LOCKED");
       if(row.paymentMethod==="mobile_money"&&(!clean(particulars.provider)||!clean(particulars.mobileNumber)||!clean(particulars.registeredName)))throw fail("Mobile provider, mobile number and registered name are required.",422,"PAYMENT_PARTICULARS_INCOMPLETE");
       if(row.paymentMethod==="bank_account"&&(!clean(particulars.bankName)||!clean(particulars.accountName)||!clean(particulars.accountNumber)))throw fail("Bank name, account name and account number are required.",422,"PAYMENT_PARTICULARS_INCOMPLETE");
-      const existingParticulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):null;
+      const existingParticulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),keyring:keyring(),envelopeId:id,signerId:row.signerId}):null;
       const afterSignature=row.status==="SIGNED";
       const updated=updatePaymentParticulars({...row,particulars:existingParticulars},{particulars,actorUid:actor.uid,now:now(),afterSignature});
       if(updated.particularsChanged===false)return {ok:true,status:row.status,particularsVersion:Number(row.particularsVersion||0),unchanged:true};
-      const encrypted=await encryptPaymentParticulars(particulars,{secret:secret(),envelopeId:id,signerId:row.signerId,version:updated.particularsVersion});
+      const encrypted=await encryptPaymentParticulars(particulars,{secret:secret(),keyring:keyring(),activeKeyVersion:env?.IRPA_PAYMENT_PARTICULARS_ACTIVE_KEY_VERSION,envelopeId:id,signerId:row.signerId,version:updated.particularsVersion});
       const {particulars:discard,_transientParticulars,...safeRow}=updated;
       const next={...safeRow,particularsCiphertext:encrypted};
       let reissueLink=null;
@@ -851,7 +884,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(index<0)throw fail("Signer row not found.",404);
       const existing=record.signers[index];
       if(!existing.particularsCiphertext)throw fail("Encrypted mobile particulars must be saved before verification.",409,"MOBILE_PARTICULARS_REQUIRED");
-      const details=await decryptPaymentParticulars(existing.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:existing.signerId});
+      const details=await decryptPaymentParticulars(existing.particularsCiphertext,{secret:secret(),keyring:keyring(),envelopeId:id,signerId:existing.signerId});
       if(!clean(details.mobileNumber)||!clean(details.registeredName))throw fail("A mobile number and registered name are required before verification.",409,"MOBILE_PARTICULARS_REQUIRED");
       const row=verifyMobileNumber(existing,{actorUid:actor.uid,numberMatched,registeredNameMatched,now:now()});
       record.signers[index]=row;
@@ -890,7 +923,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const rows=[];
       for(const row of record.signers) {
         if(!["SIGNED","PAID"].includes(row.status)||row.confirmed!==true||row.flagged===true||(row.paymentMethod==="mobile_money"&&row.mobileNumberVerified!==true))continue;
-        const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):{};
+        const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),keyring:keyring(),envelopeId:id,signerId:row.signerId}):{};
         rows.push({...row,particulars});
       }
       const bytes=await createFinancePaymentPdf({record,rows});
