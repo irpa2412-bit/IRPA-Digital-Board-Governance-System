@@ -565,6 +565,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     },
     async getFullSheetAsset({id,user,ownerSessionToken="",oversightRole=null,asset="compiled"}) {
       const record=await getRecord(id);
+      const assignedSigner=(record.signers||[]).some(row=>String(row.uid||"")!==""&&String(row.uid)===String(user?.uid||""));
+      if(assignedSigner)throw fail("Assigned signers cannot retrieve the original source or requester-compiled full payment sheet.",403,"PAYMENT_SHEET_SIGNER_FULL_DOCUMENT_FORBIDDEN");
       const requester=String(user?.uid||"")===String(record.requesterUid)||String(user?.uid||"")===String(record.documentOwnerUid);
       const owner=await ownerSessionValid(record,ownerSessionToken,user);
       const oversight=["Executive Director","Director Internal Oversight"].includes(String(oversightRole||""));
