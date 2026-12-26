@@ -408,8 +408,12 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
 
  const record=await meta.get("paymentSheets",id);
  for(const signer of record.signers){
-  const signedPdf=await PDFDocument.load(await storage.get(signer.signedStorageId),{updateMetadata:false});
-  assert.equal(signedPdf.getTitle()||"","");assert.equal(signedPdf.getAuthor()||"","");assert.equal(signedPdf.getSubject()||"","");assert.equal(signedPdf.getCreator()||"","");assert.equal(signedPdf.getProducer()||"","");assert.deepEqual(signedPdf.getKeywords()||[],[]);
+  const signedBytes=await storage.get(signer.signedStorageId);
+  const signedRaw=new TextDecoder().decode(signedBytes);
+  assert.doesNotMatch(signedRaw,/\/Info\s+\d+\s+\d+\s+R/,"signed PDF trailer must not reference an Info dictionary");
+  assert.doesNotMatch(signedRaw,/\/Producer\s*\(/,"serialized signed PDF must not contain a Producer metadata field");
+  const signedPdf=await PDFDocument.load(signedBytes,{updateMetadata:false});
+  assert.equal(signedPdf.getTitle()||"","");assert.equal(signedPdf.getAuthor()||"","");assert.equal(signedPdf.getSubject()||"","");assert.equal(signedPdf.getCreator()||"","");assert.deepEqual(signedPdf.getKeywords()||[],[]);
  }
  const financeBytes=await createFinancePaymentPdf({record,rows:[]});
  const financePdfFinal=await PDFDocument.load(financeBytes,{updateMetadata:false});
