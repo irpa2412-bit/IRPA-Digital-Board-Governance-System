@@ -111,6 +111,7 @@ test("requester can upload a payment PDF, generate masked copies and send parall
  await palette.getByRole("button",{name:"Submit reviewed copies for Gateway validation"}).click();
  await expect(palette.getByRole("alert")).toContainText("ACTUAL data access is closed");
  await expect(palette.getByText("Gateway created and stored the masked PDFs:")).toHaveCount(0);
+ expect(preparedBody).toContain('"dataMode":"ACTUAL"');
  await palette.getByLabel("Data mode").selectOption("TRIAL");
  await palette.getByRole("button",{name:"Submit reviewed copies for Gateway validation"}).click();
  await expect(palette.getByText("Gateway created and stored the masked PDFs:")).toBeVisible({timeout:15000});
