@@ -423,3 +423,22 @@ test("payment-sheet provenance defaults to TRIAL unless the Gateway actual-data 
     recordOrigin: "GATEWAY_ACTUAL", environment: "ACTUAL", trialData: false, fixture: false, fixtureRunId: null
   });
 });
+
+test("owner audit retrieval and cleanup are restricted to trial records and retain the audit trail", async () => {
+  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2026-12-26T09:00:00Z")});
+  const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
+  const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"TRIAL_OWNER_FIXTURE"},preparedPages:pages});
+  const record=await meta.get("paymentSheets",prepared.id);
+  assert.equal(record.recordOrigin,"TRIAL");
+  assert.equal(record.fixture,true);
+  assert.equal(record.confidentialityLevel,"L2");
+  const audit=await service.getAudit({id:prepared.id,actor:{uid:"TRIAL_OWNER_FIXTURE"}});
+  assert.ok(Array.isArray(audit.events));
+  await assert.rejects(()=>service.cleanupTrial({id:prepared.id,actor:{uid:"OTHER_FIXTURE"}}),error=>error.code==="PAYMENT_SHEET_OWNER_REQUIRED");
+  const cleaned=await service.cleanupTrial({id:prepared.id,actor:{uid:"TRIAL_OWNER_FIXTURE"}});
+  assert.equal(cleaned.ok,true);
+  assert.equal(await meta.get("paymentSheets",prepared.id),null);
+  assert.equal(storage.objs.size,0);
+  const retained=await meta.list("paymentSheets_audit");
+  assert.ok(retained.some(event=>event.event==="PAYMENT_TRIAL_CLEANED"));
+});
