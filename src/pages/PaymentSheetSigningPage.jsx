@@ -66,8 +66,8 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
   finally{setLoading(false);}
  },[gateway,ownerSheetId,signerToken,ownerSessionToken]);
  useEffect(()=>{refresh();},[refresh]);
- useEffect(()=>{if(!signerToken||!signer||particularsReady)return;const timer=setInterval(()=>refresh({silent:true}),10000);return()=>clearInterval(timer);},[signerToken,signer?.signerId,particularsReady,refresh]);
- useEffect(()=>{if(!ownerSheetId)return;const timer=setInterval(()=>refresh({silent:true}),10000);return()=>clearInterval(timer);},[ownerSheetId,refresh]);
+ useEffect(()=>{if(!signerToken||!signer||particularsReady)return;const refreshIfVisible=()=>{if(document.visibilityState==="visible")refresh({silent:true})};const timer=setInterval(()=>{if(document.visibilityState==="visible")refresh({silent:true})},30000);document.addEventListener("visibilitychange",refreshIfVisible);return()=>{clearInterval(timer);document.removeEventListener("visibilitychange",refreshIfVisible)};},[signerToken,signer?.signerId,particularsReady,refresh]);
+ useEffect(()=>{if(!ownerSheetId)return;const refreshIfVisible=()=>{if(document.visibilityState==="visible")refresh({silent:true})};const timer=setInterval(()=>{if(document.visibilityState==="visible")refresh({silent:true})},30000);document.addEventListener("visibilitychange",refreshIfVisible);return()=>{clearInterval(timer);document.removeEventListener("visibilitychange",refreshIfVisible)};},[ownerSheetId,refresh]);
  useEffect(()=>()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl);if(ownerSourceUrl)URL.revokeObjectURL(ownerSourceUrl);if(ownerCompiledUrl)URL.revokeObjectURL(ownerCompiledUrl)},[pdfUrl,ownerSourceUrl,ownerCompiledUrl]);
  const sendVerification=async()=>{
   setSendingVerification(true);setError("");
