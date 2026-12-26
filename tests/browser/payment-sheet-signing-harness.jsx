@@ -63,6 +63,20 @@ window.__paymentSheetRenderedPdfMaskProbe=async()=>{
  return {width:masked.width,height:masked.height,shared:pixel(10,10),ownRow:pixel(30,70),ownSignature:pixel(30,130),otherSignerRow:pixel(130,70),unmarkedField:pixel(100,140),pageCorner:pixel(190,190)};
 };
 
+window.__paymentSheetInspectPdf=async base64=>{
+ const bytes=Uint8Array.from(atob(base64),value=>value.charCodeAt(0));
+ const task=pdfjsLib.getDocument({data:bytes,disableWorker:true});
+ const pdf=await task.promise,page=await pdf.getPage(1),viewport=page.getViewport({scale:1});
+ const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+ const context=canvas.getContext("2d",{willReadFrequently:true});context.fillStyle="#fff";context.fillRect(0,0,canvas.width,canvas.height);
+ await page.render({canvasContext:context,viewport}).promise;
+ const text=(await page.getTextContent()).items.map(item=>item.str).join(" ");
+ const rows=[{x:30,y:150,width:520,height:55},{x:30,y:250,width:520,height:55},{x:30,y:350,width:520,height:55}];
+ const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
+ const inkCounts=rows.map(row=>{let count=0;const top=canvas.height-row.y-row.height;for(let y=Math.max(0,top);y<Math.min(canvas.height,top+row.height);y++)for(let x=row.x;x<Math.min(canvas.width,row.x+row.width);x++){const i=(y*canvas.width+x)*4;if(pixels[i]<245||pixels[i+1]<245||pixels[i+2]<245)count++;}return count;});
+ await task.destroy();return {text,width:canvas.width,height:canvas.height,inkCounts};
+};
+
 const fakeUser={uid:owner||requester?"owner-test":"signer-test",email:owner||requester?"owner@example.org":"signer@example.org",emailVerified:true,reload:async()=>{},getIdToken:async()=>"payment-sheet-browser-test-token",sendEmailVerification:async()=>{}};
 if(params.get("mode")!=="mask-probe"){
  Object.defineProperty(auth,"currentUser",{configurable:true,enumerable:true,get:()=>fakeUser});
