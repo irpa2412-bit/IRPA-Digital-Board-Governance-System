@@ -1,29 +1,25 @@
-# Payment particulars encryption key backup and recovery
+# Payment particulars encryption key — no-backup bootstrap
 
-This procedure is intentionally manual-dispatch-only and is not run by pull requests or deployments.
-
-## Required owner-controlled backup setup
-
-1. Create an age key pair on an owner-controlled device. Keep the age identity (private key) offline in the organisation's approved encrypted password manager or offline recovery store.
-2. Add the age recipient (public key only) as the repository variable `PAYMENT_SHEET_KEY_BACKUP_AGE_RECIPIENT`.
-3. Store the age identity as the protected production environment secret `PAYMENT_SHEET_KEY_BACKUP_AGE_IDENTITY` only if automated recovery is wanted. The offline copy remains the independent recovery source.
-4. Ensure the production environment still requires its existing authorised approval before the workflow can run.
+This workflow is manual-dispatch-only and is not run by pull requests or deployments.
 
 ## Set-if-absent behavior
 
-- The workflow reads Cloudflare Worker binding metadata only; it never retrieves a secret value.
-- If `IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY` already exists exactly once as `secret_text`, the workflow exits without changing it.
-- If absent and no backup exists, it generates a 32-byte AES-256 key in memory, masks it from workflow logs, encrypts it to the owner-provided age recipient, commits only the ciphertext to `docs/security/escrow/payment-particulars-encryption-key.age`, then writes the plaintext key to Cloudflare from stdin.
-- If a backup already exists while the Cloudflare secret is absent, the workflow will not generate a replacement. It restores only by decrypting the existing ciphertext with the matching owner identity. If that identity is unavailable, it stops safely.
-- The workflow serializes its own runs and rechecks Cloudflare immediately before writing. Do not run a separate manual writer concurrently; Cloudflare's secret PUT API does not provide an atomic create-only conditional operation.
+- The workflow reads Cloudflare Worker binding metadata only; it never retrieves an existing secret value.
+- If `IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY` exists exactly once as `secret_text`, it exits without writing or rotating it.
+- If the binding is absent, it generates a 32-byte AES-256 key on the ephemeral GitHub Actions runner, masks it from logs, rechecks that the binding is still absent, and pipes the key to Wrangler over stdin.
+- No plaintext key, encrypted key, escrow file, or backup is committed to this repository. No backup artifact is uploaded.
+- The workflow verifies only the binding name and type after writing.
 
-## Recovery
+## Critical consequence of having no backup
 
-1. If Cloudflare's secret is lost but the encrypted backup remains, restore the matching age identity from the offline owner backup (or the protected production environment secret).
-2. Decrypt the ciphertext to a protected temporary file on an owner-controlled machine; do not paste the key into chat, issues, logs or source control.
-3. Use the existing protected Cloudflare secret procedure to restore the same key. Do not generate a replacement when encrypted payment particulars may already exist.
-4. Keep the encrypted backup and offline identity under separate access controls. Verify only the Cloudflare binding name and type after restoration.
+The generated key exists only in Cloudflare after the workflow finishes. If that Cloudflare secret is later deleted, lost, replaced, or becomes inaccessible, the original key cannot be recovered by this workflow. Any payment particulars encrypted with that key will become permanently unreadable unless a separate copy was made outside this workflow. Do not delete or rotate the key while encrypted payment particulars may exist.
 
-## Important limitation
+If the binding already exists before the first run, the workflow does not export it. This workflow cannot create a backup of an existing Cloudflare secret because Cloudflare does not return Worker secret values.
 
-If the secret already exists in Cloudflare before this workflow's first run, the workflow deliberately does not read or back it up. Cloudflare does not return existing Worker secret values. Its recovery copy must already exist in the owner-controlled backup system; otherwise the key cannot be exported by this workflow. Never rotate or replace the key while encrypted payment records may depend on it.
+## Android-managed private backup option (separate future change)
+
+A private recovery arrangement can be designed without putting ciphertext in the repository: generate or import the key through an owner-controlled Android password manager that supports encrypted secure notes and a strong device unlock, then arrange a secure owner-only transfer to Cloudflare. The owner would retain the key in that vault and a separately protected offline recovery copy. This requires a different provisioning flow; the current workflow intentionally does not expose or export the generated key to a phone, email, Actions log, or artifact. Do not improvise by copying the key into chat, email, an issue, or a repository file.
+
+## Concurrency limitation
+
+The workflow serializes its own runs and rechecks immediately before writing. Cloudflare's secret API does not provide an atomic create-only compare-and-set, so an unrelated external writer racing the final check cannot be ruled out. Do not run another writer for this binding concurrently.
