@@ -429,7 +429,7 @@ test("payment-sheet provenance defaults to TRIAL unless the Gateway actual-data 
     recordOrigin: "TRIAL", environment: "TRIAL", trialData: true, fixture: true, fixtureRunId: "fixture-run"
   });
   assert.deepEqual(resolvePaymentSheetRecordProvenance({ actualDataGateOpen: true, input: { dataMode: "ACTUAL", actualDataConfirmed: true }, id: "record-id" }), {
-    recordOrigin: "GATEWAY_ACTUAL", environment: "ACTUAL", trialData: false, fixture: false, fixtureRunId: null
+    recordOrigin: "ACTUAL", environment: "ACTUAL", trialData: false, fixture: false, fixtureRunId: null
   });
 });
 
