@@ -222,8 +222,8 @@ test("dispatch sends the requester-signer invitation with the other signers",asy
  const source=await sourcePdf(1),pages=preparedPngPages(input,1);
  const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1"},preparedPages:pages});
  const delivered=[];
- const result=await service.dispatchInvitations({id:prepared.id,actor:{uid:"owner-1",email:"owner@example.org"},appUrl:"https://irpa.example.org",sendLink:async message=>{delivered.push(message.signerId);return{accepted:true};}});
- assert.equal(result.status,"INVITATIONS_SENT");assert.ok(delivered.includes("owner-1"));
+ const result=await service.dispatchInvitations({id:prepared.id,actor:{uid:"owner-1",email:"owner@example.org"},appUrl:"https://irpa.example.org",sendLink:async message=>{delivered.push(message.email);return{accepted:true};}});
+ assert.equal(result.status,"INVITATIONS_SENT");assert.ok(delivered.includes("owner@example.org"),"the owner receives the signer invitation at the same email address");
  assert.equal(delivered.length,input.signers.length);
  assert.equal((await meta.get("paymentSheets",prepared.id)).status,"INVITATIONS_SENT");
 });
@@ -354,7 +354,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   "owner-1":{uid:"owner-1",email:"one@example.org",emailVerified:true},
   "owner-as-signer":{uid:"owner-1",email:"one@example.org",emailVerified:true},
   "owner-unverified":{uid:"owner-unverified",email:"owner@example.org",emailVerified:false},
-  "one-uid":{uid:"one-uid",email:"one@example.org",emailVerified:true},
+  "one-uid":{uid:"one-uid",email:"one-other@example.org",emailVerified:true},
   "two-uid":{uid:"two-uid",email:"two@example.org",emailVerified:true},
   "three-uid":{uid:"three-uid",email:"three@example.org",emailVerified:true},
   "member-uid":{uid:"member-uid",email:"member@example.org",emailVerified:true},
