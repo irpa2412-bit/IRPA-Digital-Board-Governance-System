@@ -1058,7 +1058,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async financePdf({id,actor}) {
       const record=await getRecord(id);
       const financeAuthorized=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
-      if(financeAuthorized!==true)throw fail("Finance payment PDF access is restricted to the designated Finance office for this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+      if(financeAuthorized!==true)throw fail("Finance verification-register access is restricted to the designated Finance office for this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       const rows=[];
       for(const row of record.signers) {
         if(row.status!=="SIGNED"||row.confirmed!==true)continue;
