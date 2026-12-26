@@ -11,5 +11,5 @@ test("grant notification listener is mounted only while Grant Intelligence is ac
   assert.match(app, /active==="Grant Intelligence & Funding Opportunities"&&<GrantOpportunityNotifications\s*\/>/);
   assert.equal((app.match(/<GrantOpportunityNotifications\s*\/>/g) || []).length, 1);
   assert.match(notifications, /onSnapshot\(collection\(db,"grantOpportunities"\)/);
-  assert.match(notifications, /return onSnapshot/);
+  assert.match(notifications, /return\(\)=>\{active=false;unsubscribe\(\)\}/);
 });
