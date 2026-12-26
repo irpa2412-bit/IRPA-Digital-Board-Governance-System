@@ -533,11 +533,17 @@ test("confidential payment requester completion submits explicit parallel signat
  assert.ok(workspace.includes("{paymentPaletteReady&&paymentPaletteInputsReady?"),"all readiness gates must be enforced together at the palette entry point");
  assert.ok(palette.includes('data-testid="payment-sheet-final-submission"'));
  assert.ok(palette.includes('data-testid="payment-sheet-send-requests"'));
+ assert.match(palette,/value=\{dataMode\}[^>]*>.*ACTUAL/);
+ assert.match(palette,/dataMode===\"ACTUAL\"&&!actualDataConfirmed/);
+ assert.match(palette,/dataMode,actualDataConfirmed:dataMode===\"ACTUAL\"&&actualDataConfirmed/);
+ assert.match(gateway,/PAYMENT_SHEET_ACTUAL_DATA_GATE_CLOSED/);
  assert.ok(palette.includes("const sendActionReady=Boolean(gatewayResult?.id&&copies.length>0"));
  const browserSpec=fs.readFileSync(new URL("./browser/payment-sheet-signing-mobile.spec.mjs",import.meta.url),"utf8");
  assert.match(browserSpec,/getByRole\("textbox",\{name:"Payment period"\}\)/);
  assert.match(browserSpec,/locator\("\.payment-assignment-grid select"\)\.nth\(1\)\.selectOption\(signerId\)/);
  assert.match(browserSpec,/requester can upload a payment PDF, generate masked copies and send parallel requests/);
+ assert.match(browserSpec,/ACTUAL data access is closed/);
+ assert.match(browserSpec,/owner@example.org/);
  assert.ok(palette.includes("Mark each page separately."),"requester must receive explicit page-by-page masking instructions");
  assert.ok(palette.includes("drag across the exact rectangle"),"requester must be instructed to mark precise allowed regions");
  assert.match(gateway,/const signerTasks=record\.signers\.map\(async row=>/);
