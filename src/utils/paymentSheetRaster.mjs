@@ -49,6 +49,7 @@ export function validatePaymentMaskPlan(regions,signers){
  const shared=new Set((regions||[]).filter(r=>!r.signerUid).map(r=>r.category));
  for(const required of ["title","period","currency","headings","declaration"])if(!shared.has(required))errors.push("Mark the shared "+required+" region.");
  const pages=[...new Set((regions||[]).map(r=>Number(r.page)).filter(Number.isFinite))];
+ const validationPages=pages.length?pages:[1];
  const sharedRegions=(regions||[]).filter(r=>!r.signerUid);
  const privateRegions=(regions||[]).filter(r=>Boolean(r.signerUid));
  for(const sharedRegion of sharedRegions){
@@ -71,10 +72,10 @@ export function validatePaymentMaskPlan(regions,signers){
   }
  }
  for(const signer of signers||[]){
-  const own=(regions||[]).filter(r=>r.signerUid===signer.uid);
-  if(!own.some(r=>r.category==="row"))errors.push("Mark "+(signer.name||signer.uid)+"'s payment row.");
-  if(!own.some(r=>r.category==="signature"))errors.push("Mark "+(signer.name||signer.uid)+"'s signature field.");
-  for(const page of pages){
+  for(const page of validationPages){
+   const ownPage=(regions||[]).filter(r=>r.signerUid===signer.uid&&Number(r.page)===page);
+   if(!ownPage.some(r=>r.category==="row"))errors.push("Mark "+(signer.name||signer.uid)+"'s payment row on page "+page+".");
+   if(!ownPage.some(r=>r.category==="signature"))errors.push("Mark "+(signer.name||signer.uid)+"'s signature field on page "+page+".");
    const permitted=(regions||[]).filter(r=>Number(r.page)===page&&(!r.signerUid||r.signerUid===signer.uid));
    if(unionCoverage(permitted)>MAX_PAYMENT_SIGNER_VISIBLE_FRACTION+1e-9){
     errors.push((signer.name||signer.uid)+"'s visible regions cover more than 70% of page "+page+". Narrow the marked areas; all other page content must remain masked.");
