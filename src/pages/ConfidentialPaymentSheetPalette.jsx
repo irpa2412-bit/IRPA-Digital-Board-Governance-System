@@ -33,7 +33,7 @@ async function digest(bytes){
 export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],ownerCollectionEmail="",onCopiesReady=()=>{}}){
  const canvasRef=useRef(null),pageRef=useRef(null),pdfRef=useRef(null),sourceBytesRef=useRef(null);
  const [pageCount,setPageCount]=useState(0),[pageNumber,setPageNumber]=useState(1),[scale,setScale]=useState(1.5);
- const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[gatewayBusy,setGatewayBusy]=useState(false),[dispatchBusy,setDispatchBusy]=useState(false),[gatewayResult,setGatewayResult]=useState(null),[dispatchResult,setDispatchResult]=useState(null),[error,setError]=useState(""),[missingRequirements,setMissingRequirements]=useState([]),[regions,setRegions]=useState([]),[sheetTitle,setSheetTitle]=useState("Confidential payment sheet"),[period,setPeriod]=useState("");
+ const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[gatewayBusy,setGatewayBusy]=useState(false),[dispatchBusy,setDispatchBusy]=useState(false),[gatewayResult,setGatewayResult]=useState(null),[dispatchResult,setDispatchResult]=useState(null),[error,setError]=useState(""),[missingRequirements,setMissingRequirements]=useState([]),[regions,setRegions]=useState([]),[sheetTitle,setSheetTitle]=useState("Confidential payment sheet"),[period,setPeriod]=useState(""),[dataMode,setDataMode]=useState("TRIAL"),[actualDataConfirmed,setActualDataConfirmed]=useState(false);
  const [category,setCategory]=useState("title"),[signerUid,setSignerUid]=useState(""),[drag,setDrag]=useState(null);
  const [copies,setCopies]=useState([]),[reviewed,setReviewed]=useState({}),[copyUrls,setCopyUrls]=useState({}),[previewLoaded,setPreviewLoaded]=useState({}),[serverPreviewUrls,setServerPreviewUrls]=useState({});
  const [signerPayment,setSignerPayment]=useState({});
@@ -113,7 +113,9 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
     if(!["bank_account","mobile_money"].includes(paymentMethod))throw new Error("Select bank account or mobile phone account for "+signer.name+".");
     return {signerId:signer.uid,signerName:signer.name,email:signer.email,rowRegion:rect(row),signatureField:rect(signature),amount:Number(terms.amount||0),currency:String(terms.currency||"TZS").toUpperCase(),paymentMethod:terms.paymentMethod,signerFillsOwnParticulars:true};
    });
-   const manifest={documentType:"PAYMENT_SHEET",title:sheetTitle.trim(),period:period.trim(),requesterUid:auth.currentUser.uid,documentOwnerUid:auth.currentUser.uid,ownerCollectionEmail:ownerEmail,sharedRegions,signers:signerManifest};
+   if(!["TRIAL","ACTUAL"].includes(dataMode))throw new Error("Choose TRIAL or ACTUAL data mode.");
+   if(dataMode==="ACTUAL"&&!actualDataConfirmed)throw new Error("Confirm ACTUAL data use before submission.");
+   const manifest={documentType:"PAYMENT_SHEET",title:sheetTitle.trim(),period:period.trim(),requesterUid:auth.currentUser.uid,documentOwnerUid:auth.currentUser.uid,ownerCollectionEmail:ownerEmail,dataMode,actualDataConfirmed:dataMode==="ACTUAL"&&actualDataConfirmed,sharedRegions,signers:signerManifest};
    const form=new FormData();form.append("manifest",JSON.stringify(manifest));
    form.append("source",new Blob([sourceBytesRef.current],{type:"application/pdf"}),"requester-source.pdf");
    for(const copy of copies)for(const page of copy.pages){
@@ -257,6 +259,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
   </div>
   <section style={{marginTop:16,border:"1px solid var(--border)",borderRadius:8,padding:12}}>
    <h4>Requester-declared payment instructions</h4>
+   <div data-testid="payment-sheet-data-mode" style={{display:"grid",gap:8,margin:"10px 0",padding:12,border:"1px solid var(--border)",borderRadius:8}}><label>Data mode<select value={dataMode} disabled={!!gatewayResult} onChange={e=>{setDataMode(e.target.value);setActualDataConfirmed(false);setGatewayResult(null);}}><option value="TRIAL">TRIAL — synthetic/test data</option><option value="ACTUAL">ACTUAL — real payment records</option></select></label>{dataMode==="ACTUAL"&&<label style={{display:"flex",gap:8,alignItems:"flex-start"}}><input type="checkbox" checked={actualDataConfirmed} disabled={!!gatewayResult} onChange={e=>setActualDataConfirmed(e.target.checked)}/>I confirm this sheet contains real IRPA payment data and should be recorded as ACTUAL.</label>}{dataMode==="ACTUAL"&&<p role="note">ACTUAL submission is rejected by Gateway when the actual-data access gate is closed. It will never be converted to TRIAL.</p>}</div>
    <p className="muted">The requester sets the authorised amount, currency and payment method under IRPA policy. Each signer supplies their own receiving bank-account or mobile phone-account particulars for the selected method. Gateway encrypts those particulars and keeps them out of invitations and notification emails.</p>
    <div style={{display:"grid",gap:10}}>
     {signers.map(signer=>{const value=signerPayment[signer.uid]||{};return <article key={signer.uid} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:8,padding:10,border:"1px solid var(--border)",borderRadius:8}}>
