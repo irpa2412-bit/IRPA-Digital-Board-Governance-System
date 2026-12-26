@@ -37,10 +37,12 @@ on:
       - "tests/meeting-configurable-quorum.test.mjs"
       - "tests/meeting-category-policy.test.mjs"
       - "tests/meeting-isolation-guard.test.mjs"
-      - "tests/fixtures/**"
+      - "tests/fixtures/meeting-portal-fixture.html"
+      - "tests/fixtures/meeting-portal-fixture.jsx"
+      - "tests/fixtures/meeting-portal-fixture.css"
+      - "tests/fixtures/mocks.js"
       - "vite.meeting-fixture.config.js"
       - "scripts/meeting-portal-fixture-isolation-guard.sh"
-      - ".github/workflows/meeting-portal-fixture-browser.yml"
   workflow_dispatch: {}
 concurrency:
   group: meeting-portal-browser-${{ github.event.pull_request.number || github.ref }}
