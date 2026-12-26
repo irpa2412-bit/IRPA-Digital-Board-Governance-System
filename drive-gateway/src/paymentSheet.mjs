@@ -276,6 +276,14 @@ export function createFinancePaymentPdf({record,rows}) {
 }
 
 
+
+export function resolvePaymentSheetRecordProvenance({env={},input={},id=""}={}) {
+  const actual=env?.PAYMENT_SHEET_ACTUAL_DATA_ENABLED==="true"&&input?.dataMode==="ACTUAL"&&input?.actualDataConfirmed===true;
+  return actual
+    ? {recordOrigin:"GATEWAY_ACTUAL",environment:"ACTUAL",trialData:false,fixture:false,fixtureRunId:null}
+    : {recordOrigin:"TRIAL",environment:"TRIAL",trialData:true,fixture:true,fixtureRunId:String(id||"").slice(0,120)};
+}
+
 export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,notifyRequester,sendInvitation,audit,now=()=>new Date()}={}) {
   if(!meta||!storage) throw new Error("Payment Sheet metadata and private storage adapters are required.");
   const secret=()=>env?.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||"";
@@ -530,7 +538,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         throw error;
       }
       const record={
-        id,documentType:"PAYMENT_SHEET",title:config.title,period:config.period,
+        id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({env,input,id}),confidentialityLevel:"L2",title:config.title,period:config.period,
         requesterUid:requester.uid,documentOwnerUid:String(documentOwnerUid),
         executiveDirectorUid:String(input.executiveDirectorUid||""),
         directorInternalOversightUid:String(input.directorInternalOversightUid||""),
@@ -606,7 +614,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           signerCopies.push({signerId:copy.signer.signerId,storageId,copyHash:copy.copyHash,originalHash,pageCount:copy.pageCount});
         }
         const record={
-          id,documentType:"PAYMENT_SHEET",title:config.title,period:config.period,ownerCollectionEmail:config.ownerCollectionEmail,
+          id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({env,input,id}),confidentialityLevel:"L2",title:config.title,period:config.period,ownerCollectionEmail:config.ownerCollectionEmail,
           requesterUid:String(requester.uid),documentOwnerUid:String(input.documentOwnerUid),
           originalHash,originalStorageId,sharedRegions:config.sharedRegions,
           totalsRevealed:config.sharedRegions.some(region=>region.category==="totals"),signingMode:"PARALLEL",status:"PREPARED",
@@ -665,7 +673,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           signerCopies.push({signerId:String(signer.signerId),storageId,copyHash:String(artifact.copyHash).toLowerCase(),originalHash,pageCount});
         }
         const record={
-          id,documentType:"PAYMENT_SHEET",title:config.title,period:config.period,ownerCollectionEmail:config.ownerCollectionEmail,
+          id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({env,input,id}),confidentialityLevel:"L2",title:config.title,period:config.period,ownerCollectionEmail:config.ownerCollectionEmail,
           requesterUid:String(requester.uid),documentOwnerUid:String(input.documentOwnerUid),
           originalHash,originalStorageId,sharedRegions:config.sharedRegions,
           totalsRevealed:config.sharedRegions.some(region=>region.category==="totals"),signingMode:"PARALLEL",status:"PREPARED",
