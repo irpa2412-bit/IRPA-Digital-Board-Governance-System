@@ -1,10 +1,10 @@
-import React,{useEffect,useState}from"react";
+import React,{useEffect,useRef,useState}from"react";
 import{getInductionRegistrationRequests,linkInductionRegistration,rejectInductionRegistration,processInductionRegistrationAdmin}from"../firebase/data";
 
 export default function InductionAdmin(){
- const[rows,setRows]=useState([]),[busy,setBusy]=useState(true),[action,setAction]=useState(""),[message,setMessage]=useState("");
- async function load(){setBusy(true);setMessage("");try{const r=await getInductionRegistrationRequests();setRows(r)}catch(e){setMessage(e.message||"Unable to load induction applications.")}finally{setBusy(false)}}
- useEffect(()=>{load();const timer=setInterval(()=>load(),5000);return()=>clearInterval(timer)},[]);
+ const[rows,setRows]=useState([]),[busy,setBusy]=useState(true),[action,setAction]=useState(""),[message,setMessage]=useState("");const loadInFlight=useRef(false);
+ async function load(){if(loadInFlight.current)return;loadInFlight.current=true;setBusy(true);setMessage("");try{const r=await getInductionRegistrationRequests();setRows(r)}catch(e){setMessage(e.message||"Unable to load induction applications.")}finally{loadInFlight.current=false;setBusy(false)}}
+ useEffect(()=>{load();const refreshIfVisible=()=>{if(document.visibilityState==="visible")load()};const timer=setInterval(()=>{if(document.visibilityState==="visible")load()},30000);document.addEventListener("visibilitychange",refreshIfVisible);return()=>{clearInterval(timer);document.removeEventListener("visibilitychange",refreshIfVisible)}},[]);
  async function link(row){setAction(row.id);setMessage("");try{const result=await linkInductionRegistration(row.id);setMessage("APPROVED and LINKED. "+(row.fullName||row.email)+" has received the administrator decision through the system email route.");await load()}catch(e){setMessage(e.message||"The application could not be approved.")}finally{setAction("")}}
  async function processPending(row){setAction(row.id);setMessage("");try{const result=await processInductionRegistrationAdmin(row.id);setMessage(`PROCESSED. ${row.fullName||row.email||"The application"} scored ${result.accuracyPercentage}% and was routed to the appropriate administrator queue.`);await load()}catch(e){setMessage(e.message||"The pending application could not be processed.")}finally{setAction("")}}
  async function reject(row){const reason=window.prompt("Enter the administrator decision reason that must be sent to the applicant by email:","The application requires further verification before approval.");if(!reason||!reason.trim())return;setAction(row.id);setMessage("");try{await rejectInductionRegistration(row.id,reason.trim());setMessage("REJECTED. The applicant has been sent the administrator decision and reason through the system email route.");await load()}catch(e){setMessage(e.message||"The application could not be rejected.")}finally{setAction("")}}
