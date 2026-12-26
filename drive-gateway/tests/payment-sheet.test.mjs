@@ -206,21 +206,26 @@ test("Gateway accepts only masked RGBA PNG pages and rejects exposed pixels, wro
  const corrupt=Buffer.from(safe);corrupt[corrupt.length-5]^=0xff;
  await assert.rejects(()=>decodeAndValidateMaskedPaymentPng(corrupt,{expectedWidth:32,expectedHeight:32,pageNumber:1,allowedRegions:allowed}),error=>error.code==="PAYMENT_SHEET_PNG_CRC");
 });
-test("requester email cannot be included as a confidential payment signer",async()=>{
+test("requester may also be one of the assigned confidential payment signers",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
- const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
- await assert.rejects(()=>service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1",email:"ONE@example.org"},preparedPages:pages}),error=>error.code==="PAYMENT_SHEET_REQUESTER_CANNOT_SIGN");
- assert.equal(storage.objs.size,0,"reject the invalid signer set before persisting the original or any signer copy");
+ const input=preparedManifest();input.signers[0].signerId="owner-1";input.signers[0].email="owner@example.org";
+ const source=await sourcePdf(1),pages=preparedPngPages(input,1);
+ const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1",email:"owner@example.org"},preparedPages:pages});
+ const record=await meta.get("paymentSheets",prepared.id);
+ assert.equal(record.requesterUid,"owner-1");assert.equal(record.signers.some(row=>row.signerId==="owner-1"),true);
+ assert.equal(record.signers.find(row=>row.signerId==="owner-1").status,"PENDING");
 });
 
-test("dispatch rejects a prepared record that targets the requester as a signer",async()=>{
+test("dispatch sends the requester-signer invitation with the other signers",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
- const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
+ const input=preparedManifest();input.signers[0].signerId="owner-1";input.signers[0].email="owner@example.org";
+ const source=await sourcePdf(1),pages=preparedPngPages(input,1);
  const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1"},preparedPages:pages});
- let deliveries=0;
- await assert.rejects(()=>service.dispatchInvitations({id:prepared.id,actor:{uid:"owner-1",email:"one@example.org"},appUrl:"https://irpa.example.org",sendLink:async()=>{deliveries++;return{accepted:true};}}),error=>error.code==="PAYMENT_SHEET_REQUESTER_CANNOT_SIGN");
- assert.equal(deliveries,0,"no invitation should be sent to the requester");
- assert.equal((await meta.get("paymentSheets",prepared.id)).status,"PREPARED","the record remains undispatched");
+ const delivered=[];
+ const result=await service.dispatchInvitations({id:prepared.id,actor:{uid:"owner-1",email:"owner@example.org"},appUrl:"https://irpa.example.org",sendLink:async message=>{delivered.push(message.signerId);return{accepted:true};}});
+ assert.equal(result.status,"INVITATIONS_SENT");assert.ok(delivered.includes("owner-1"));
+ assert.equal(delivered.length,input.signers.length);
+ assert.equal((await meta.get("paymentSheets",prepared.id)).status,"INVITATIONS_SENT");
 });
 
 test("two-signer three-page A4 payment sheets pass the 2x raster limits",async()=>{
