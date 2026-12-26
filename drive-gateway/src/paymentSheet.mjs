@@ -285,15 +285,8 @@ export function assertSignerCannotAccessOriginal({requestedAsset,signerId,record
 
 
 function stripPaymentPdfMetadata(pdf) {
-  pdf.setTitle("");
-  pdf.setAuthor("");
-  pdf.setSubject("");
-  pdf.setCreator("");
-  pdf.setProducer("");
-  pdf.setKeywords([]);
-  pdf.setLanguage("");
-  const trailerInfo=pdf.context.trailerInfo||{};
-  pdf.context.trailerInfo=Object.fromEntries(Object.entries(trailerInfo).filter(([key])=>key!=="Info"));
+  const trailerInfo=pdf.context.trailerInfo;
+  if(trailerInfo&&Object.prototype.hasOwnProperty.call(trailerInfo,"Info"))delete trailerInfo.Info;
   for(const key of ["Metadata","AcroForm","Names","OCProperties","OpenAction","AA","AF"])pdf.catalog.delete(PDFName.of(key));
   for(const page of pdf.getPages()){
     for(const name of ["Annots","Metadata","OC","AA","AF"])page.node.delete(PDFName.of(name));
@@ -307,7 +300,7 @@ export function createFinancePaymentPdf({record,rows}) {
   const eligible=rows.filter(row=>["SIGNED","PAID"].includes(row.status)&&row.confirmed===true&&row.flagged!==true&&
     (row.paymentMethod!=="mobile_money"||row.mobileNumberVerified===true));
   return (async()=>{
-    const pdf=stripPaymentPdfMetadata(await PDFDocument.create());
+    const pdf=stripPaymentPdfMetadata(await PDFDocument.create({updateMetadata:false}));
     let page=pdf.addPage([595.28,841.89]);
     const font=await pdf.embedFont(StandardFonts.Helvetica);
     const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
