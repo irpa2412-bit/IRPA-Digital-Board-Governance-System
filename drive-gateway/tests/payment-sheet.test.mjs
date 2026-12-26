@@ -455,7 +455,8 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   assert.equal(collection.rows.filter(row=>row.status==="SIGNED").length,index+1);
   assert.equal(collection.rows.filter(row=>row.status==="PENDING").length,2-index);
   const signerCannotReadCollection=await call("/api/payment-sheets/"+id+"/collection",{user:signingUid});
-  assert.equal(signerCannotReadCollection.status,403);
+  if(signingUid!=="owner-as-signer")assert.equal(signerCannotReadCollection.status,403,"non-requester signers cannot read the owner collection");
+  else assert.equal(signerCannotReadCollection.status,200,"the requester may also sign while retaining owner collection access");
  }
  for(const user of ["member-uid","stranger-uid"]){
   const denied=await call("/api/payment-sheets/"+id+"/collection",{user});
