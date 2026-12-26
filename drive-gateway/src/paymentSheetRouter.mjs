@@ -151,7 +151,7 @@ export async function handlePaymentSheetRoute(request,ctx){
   if(method==="POST"&&verificationDocumentMatch){
    const user=await requireFreshUser(ctx,request);
    let form;try{form=await request.formData();}catch{throw fail("Verification document must be uploaded as a multipart attachment.",422,"FINANCE_VERIFICATION_DOCUMENT_FORMAT_INVALID");}
-   const file=form.get("proof");
+   const file=form.get("document");
    if(!isFile(file))throw fail("Select a separate verification-document file for this signed person.",422,"FINANCE_VERIFICATION_DOCUMENT_REQUIRED");
    const contentType=String(file.type||"").toLowerCase();
    if(!["application/pdf","image/png","image/jpeg"].includes(contentType))throw fail("Verification document must be a PDF, PNG or JPEG file.",422,"FINANCE_VERIFICATION_DOCUMENT_FORMAT_INVALID");
