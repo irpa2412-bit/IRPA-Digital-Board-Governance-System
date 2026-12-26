@@ -80,6 +80,10 @@ test("a completed payment signer cannot reopen the signer route or obtain anothe
   ()=>service.openSigner({id:"signed-sheet",signerId:"signer-one",token:"already-used-invitation",user:{uid:"signer-uid",email:"signer@example.org",emailVerified:true}}),
   error=>error.code==="PAYMENT_SHEET_SIGNER_ALREADY_SIGNED"&&error.status===409
  );
+ await assert.rejects(
+  ()=>service.signerCopyForSession({id:"signed-sheet",signerId:"signer-one",sessionToken:"signed-sheet.signer-one.old-session",user:{uid:"signer-uid",email:"signer@example.org",emailVerified:true}}),
+  error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN"
+ );
 });
 
 test("a completed payment signer cannot reopen the signer route or obtain another copy",async()=>{
