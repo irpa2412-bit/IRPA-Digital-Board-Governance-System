@@ -354,11 +354,12 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     if(!bytes)throw fail("Private payment-sheet asset is unavailable.",404,"PAYMENT_SHEET_ASSET_NOT_FOUND");
     return new Uint8Array(bytes);
   };
-  const buildCompiledSheet=async record=>{
-    const original=await privateGet(record.originalStorageId);
+  const buildCompiledSheet=async(record,{baseStorageId=record.originalStorageId,signerIds=null}={})=>{
+    const original=await privateGet(baseStorageId);
     const pdf=await PDFDocument.load(original,{updateMetadata:false});
+    const selected=signerIds?new Set(signerIds.map(String)):null;
     for(const row of record.signers||[]){
-      if(!["SIGNED","PAID"].includes(String(row.status))||!row.signatureStorageId)continue;
+      if(!["SIGNED","PAID"].includes(String(row.status))||!row.signatureStorageId||(selected&&!selected.has(String(row.signerId))))continue;
       const payloadBytes=await privateGet(row.signatureStorageId);
       let payload;
       try{payload=JSON.parse(new TextDecoder().decode(payloadBytes));}catch{throw fail("A stored signer signature could not be read for requester compilation.",409,"PAYMENT_COMPILED_SIGNATURE_INVALID");}
@@ -504,7 +505,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           sessionTokenHash:null,sessionExpiresAt:null
         });
         record.status=record.signers.every(item=>item.status==="SIGNED"||item.status==="PAID")?"SIGNED":"IN_PROGRESS";
-        compiled=await buildCompiledSheet(record);
+        const rebuildCompiledFromSource=row.status==="SIGNED"&&record.signers[index].signatureHistory?.length>0;
+        compiled=await buildCompiledSheet(record,rebuildCompiledFromSource?{}:{baseStorageId:previousCompiledStorageId||record.originalStorageId,signerIds:[row.signerId]});
         record.compiledSheetStorageId=compiled.storageId;record.compiledSheetHash=compiled.hash;record.compiledSheetUpdatedAt=at;
         await appendAudit(record,{event:"PAYMENT_SIGNER_SIGNED",actorUid:String(user.uid),signerId:row.signerId,at,signedHash,compiledSheetHash:compiled.hash});
         await saveRecord(record);
