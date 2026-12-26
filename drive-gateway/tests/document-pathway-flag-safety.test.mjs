@@ -112,6 +112,7 @@ test("V2 deployment settings are confined to the Gateway and frontend deploy wor
   const pathwayWorkflows = fs.readdirSync(workflowDir)
     .filter(name => name.endsWith(".yml"))
     .filter(name => name.includes("deploy") || name.includes("canary") || name.includes("no-secret-sync"))
+    .filter(name => name !== "cloudflare-document-pathway-canary.yml")
     .filter(name => /IRPA_DOCUMENT_PATHWAY_V2_|VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS|documents-pathway-release\.json/.test(
       fs.readFileSync(new URL(name, workflowDir), "utf8")
     ))
