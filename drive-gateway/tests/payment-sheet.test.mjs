@@ -442,3 +442,29 @@ test("owner audit retrieval and cleanup are restricted to trial records and reta
   const retained=await meta.list("paymentSheets_audit");
   assert.ok(retained.some(event=>event.event==="PAYMENT_TRIAL_CLEANED"));
 });
+
+test("owner-only TRIAL cleanup removes payment data and preserves a minimal audit tombstone",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage();
+ const original=await storage.put({path:"payment-sheets/synthetic/source.pdf",bytes:new Uint8Array([1,2,3]),contentType:"application/pdf"});
+ const copy=await storage.put({path:"payment-sheets/synthetic/signer-copy.pdf",bytes:new Uint8Array([4,5,6]),contentType:"application/pdf"});
+ const signed=await storage.put({path:"payment-sheets/synthetic/signed.pdf",bytes:new Uint8Array([7,8,9]),contentType:"application/pdf"});
+ await meta.create("paymentSheets","synthetic-sheet",{id:"synthetic-sheet",recordOrigin:"TRIAL",environment:"TRIAL",trialData:true,fixture:true,fixtureRunId:"synthetic-run",requesterUid:"owner-test",documentOwnerUid:"owner-test",originalStorageId:original.id,signerCopies:[{storageId:copy.id}],signers:[{signedStorageId:signed.id}]});
+ const service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2026-12-26T08:00:00Z")});
+ const result=await service.cleanupTrial({id:"synthetic-sheet",actor:{uid:"owner-test"}});
+ assert.equal(result.status,"TRIAL_CLEANED");
+ assert.equal(await meta.get("paymentSheets","synthetic-sheet"),null);
+ assert.equal(storage.objs.size,0);
+ const audit=await meta.list("paymentSheets_audit");
+ assert.deepEqual(audit.map(event=>event.event),["PAYMENT_SHEET_TRIAL_CLEANUP_REQUESTED","PAYMENT_SHEET_TRIAL_CLEANED"]);
+ assert.ok(audit.every(event=>event.actorOffice==="Document Owner"&&event.actorUid==="owner-test"&&event.capacity==="DOCUMENT_OWNER"&&event.at));
+ assert.ok(audit.every(event=>!["amount","signerName","email","particulars","accountNumber"].some(key=>Object.hasOwn(event,key))));
+});
+test("TRIAL cleanup rejects non-owner and ACTUAL-data gate",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage();
+ await meta.create("paymentSheets","synthetic-sheet",{id:"synthetic-sheet",environment:"TRIAL",trialData:true,fixture:true,requesterUid:"owner-test",documentOwnerUid:"owner-test"});
+ const service=createPaymentSheetService({meta,storage,env:{PAYMENT_SHEET_ACTUAL_DATA_ENABLED:"true"}});
+ await assert.rejects(()=>service.cleanupTrial({id:"synthetic-sheet",actor:{uid:"owner-test"}}),e=>e.code==="PAYMENT_SHEET_TRIAL_CLEANUP_ACTUAL_GATE_OPEN");
+ const blocked=createPaymentSheetService({meta,storage,env:{}});
+ await assert.rejects(()=>blocked.cleanupTrial({id:"synthetic-sheet",actor:{uid:"other"}}),e=>e.code==="PAYMENT_SHEET_TRIAL_CLEANUP_OWNER_REQUIRED");
+ assert.ok(await meta.get("paymentSheets","synthetic-sheet"));
+});
