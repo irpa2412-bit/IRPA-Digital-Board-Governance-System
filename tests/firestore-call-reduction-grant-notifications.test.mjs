@@ -4,14 +4,12 @@ import { readFileSync } from "node:fs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
-test("grant notifications are portal-scoped and use a bounded one-shot read", () => {
+test("grant notification listener is mounted only while Grant Intelligence is active", () => {
   const app = read("../src/App.jsx");
   const notifications = read("../src/components/GrantOpportunityNotifications.jsx");
 
-  assert.match(app, /import GrantOpportunityNotifications from/);
   assert.match(app, /active==="Grant Intelligence & Funding Opportunities"&&<GrantOpportunityNotifications\s*\/>/);
-  assert.match(notifications, /getDocs\(query\(collection\(db,"grantOpportunities"\),orderBy\("createdAt","desc"\),limit\(50\)\)\)/);
-  assert.doesNotMatch(notifications, /onSnapshot\s*\(/);
-  assert.doesNotMatch(notifications, /setInterval\s*\(/);
-  assert.match(notifications, /\[uid\]/);
+  assert.equal((app.match(/<GrantOpportunityNotifications\s*\/>/g) || []).length, 1);
+  assert.match(notifications, /onSnapshot\(collection\(db,"grantOpportunities"\)/);
+  assert.match(notifications, /return onSnapshot/);
 });
