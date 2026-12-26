@@ -489,3 +489,21 @@ test("non-owner signer copies must be flattened, image-only and metadata-free", 
   const textBytes=new Uint8Array(await textPdf.save({useObjectStreams:false}));
   await assert.rejects(()=>assertSanitizedRasterPaymentPdf(textBytes),error=>error.code==="PAYMENT_SHEET_COPY_SANITIZATION_FAILED");
 });
+
+test("Finance PDF access is granted only to the office designated on that sheet and is audited",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage();
+ await meta.create("paymentSheets","office-sheet",{id:"office-sheet",recordOrigin:"TRIAL",environment:"TRIAL",trialData:true,fixture:true,fixtureRunId:"office-fixture",confidentialityLevel:"L2",designatedFinanceOffice:"Finance",requesterUid:"owner",documentOwnerUid:"owner",signers:[]});
+ const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async(actor,office)=>actor?.office===office});
+ await assert.rejects(()=>service.financePdf({id:"office-sheet",actor:{uid:"staff",office:"Operations"}}),e=>e.code==="PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+ const bytes=await service.financePdf({id:"office-sheet",actor:{uid:"finance-office-holder",office:"Finance"}});
+ assert.ok(bytes instanceof Uint8Array);
+ const events=await meta.list("paymentSheets_audit");
+ assert.equal(events.length,1);
+ assert.equal(events[0].event,"PAYMENT_FINANCE_PDF_READ");
+ assert.equal(events[0].actorOffice,"Finance");
+ assert.equal(events[0].actorUid,"finance-office-holder");
+ assert.equal(events[0].capacity,"DESIGNATED_FINANCE_OFFICE");
+ assert.equal(events[0].recordOrigin,"TRIAL");
+ assert.equal(events[0].confidentialityLevel,"L2");
+ assert.ok(!["amount","signerName","particulars","accountNumber","mobileNumber"].some(key=>Object.hasOwn(events[0],key)));
+});
