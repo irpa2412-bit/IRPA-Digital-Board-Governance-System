@@ -1,0 +1,27 @@
+import { defineConfig } from "playwright/test";
+
+export default defineConfig({
+  testDir: "./tests/browser",
+  testMatch: ["payment-sheet-signing-mobile.spec.mjs"],
+  timeout: 90000,
+  expect: { timeout: 15000 },
+  reporter: [["list"]],
+  use: {
+    browserName: "chromium",
+    baseURL: "http://127.0.0.1:4175",
+    serviceWorkers: "block",
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure"
+  },
+  webServer: {
+    command: "npm run build && npm run preview -- --host 127.0.0.1 --port 4175 --strictPort",
+    url: "http://127.0.0.1:4175/",
+    env: {
+      VITE_USE_FIREBASE_EMULATORS: "true",
+      VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS: "true",
+      VITE_GOOGLE_DRIVE_GATEWAY_URL: "http://127.0.0.1:4175/__irpa_gateway"
+    },
+    reuseExistingServer: false,
+    timeout: 180000
+  }
+});
