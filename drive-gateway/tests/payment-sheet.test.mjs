@@ -435,7 +435,7 @@ test("payment-sheet provenance defaults to TRIAL unless the Gateway actual-data 
 
 test("owner audit retrieval and cleanup are restricted to trial records and retain the audit trail", async () => {
   const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2026-12-26T09:00:00Z")});
-  const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
+  const input=preparedManifest("TRIAL_OWNER_FIXTURE"),source=await sourcePdf(1),pages=preparedPngPages(input,1);
   const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"TRIAL_OWNER_FIXTURE"},preparedPages:pages});
   const record=await meta.get("paymentSheets",prepared.id);
   assert.equal(record.recordOrigin,"TRIAL");
@@ -457,7 +457,7 @@ test("owner-only TRIAL cleanup removes payment data and preserves a minimal audi
  const original=await storage.put({path:"payment-sheets/synthetic/source.pdf",bytes:new Uint8Array([1,2,3]),contentType:"application/pdf"});
  const copy=await storage.put({path:"payment-sheets/synthetic/signer-copy.pdf",bytes:new Uint8Array([4,5,6]),contentType:"application/pdf"});
  const signed=await storage.put({path:"payment-sheets/synthetic/signed.pdf",bytes:new Uint8Array([7,8,9]),contentType:"application/pdf"});
- await meta.create("paymentSheets","synthetic-sheet",{id:"synthetic-sheet",recordOrigin:"TRIAL",environment:"TRIAL",trialData:true,fixture:true,fixtureRunId:"synthetic-run",requesterUid:"owner-test",documentOwnerUid:"owner-test",originalStorageId:original.id,signerCopies:[{storageId:copy.id}],signers:[{signedStorageId:signed.id}]});
+ await meta.create("paymentSheets","synthetic-sheet",{id:"synthetic-sheet",recordOrigin:"TRIAL",environment:"TRIAL",trialData:true,fixture:true,fixtureRunId:"synthetic-sheet",confidentialityLevel:"L2",requesterUid:"owner-test",documentOwnerUid:"owner-test",originalStorageId:original.id,signerCopies:[{storageId:copy.id}],signers:[{signedStorageId:signed.id}]});
  const service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2026-12-26T08:00:00Z")});
  const result=await service.cleanupTrial({id:"synthetic-sheet",actor:{uid:"owner-test"}});
  assert.equal(result.status,"TRIAL_CLEANED");
@@ -470,7 +470,7 @@ test("owner-only TRIAL cleanup removes payment data and preserves a minimal audi
 });
 test("TRIAL cleanup rejects non-owner and ACTUAL-data gate",async()=>{
  const meta=memoryMeta(),storage=memoryStorage();
- await meta.create("paymentSheets","synthetic-sheet",{id:"synthetic-sheet",environment:"TRIAL",trialData:true,fixture:true,requesterUid:"owner-test",documentOwnerUid:"owner-test"});
+ await meta.create("paymentSheets","synthetic-sheet",{id:"synthetic-sheet",recordOrigin:"TRIAL",environment:"TRIAL",trialData:true,fixture:true,fixtureRunId:"synthetic-sheet",confidentialityLevel:"L2",requesterUid:"owner-test",documentOwnerUid:"owner-test"});
  const service=createPaymentSheetService({meta,storage,env:{},resolveActualDataGate:async()=>true});
  await assert.rejects(()=>service.cleanupTrial({id:"synthetic-sheet",actor:{uid:"owner-test"}}),e=>e.code==="PAYMENT_SHEET_TRIAL_CLEANUP_ACTUAL_GATE_OPEN");
  const blocked=createPaymentSheetService({meta,storage,env:{},resolveActualDataGate:async()=>false});
