@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from "react";
-import {collection,getDocs,limit,orderBy,query} from "firebase/firestore";
+import {collection,onSnapshot} from "firebase/firestore";
 import {auth,db} from "../firebase/config";
 
 export default function GrantOpportunityNotifications(){
@@ -11,21 +11,17 @@ export default function GrantOpportunityNotifications(){
   let active=true;
   const key="irpa-grant-notifications-seen:"+uid;
   const readSeen=()=>{try{return new Set(JSON.parse(localStorage.getItem(key)||"[]"))}catch{return new Set()}};
-  const load=async()=>{
-   try{
-    const snapshot=await getDocs(query(collection(db,"grantOpportunities"),orderBy("createdAt","desc"),limit(50)));
-    if(!active)return;
-    const seen=readSeen();
-    const recent=snapshot.docs.map(d=>({id:d.id,...d.data()})).filter(item=>{
-     const raw=item.createdAt?.toDate?item.createdAt.toDate():new Date(item.createdAt||0);
-     return item.id&&!seen.has(item.id)&&Number.isFinite(raw.getTime())&&(Date.now()-raw.getTime())<14*24*60*60*1000;
-    }).sort((a,b)=>millis(b.createdAt)-millis(a.createdAt));
-    setQueue(recent);
-    setCurrent(recent[0]||null);
-   }catch(error){console.warn("Grant update notification feed unavailable",error)}
-  };
-  load();
-  return()=>{active=false};
+  const unsubscribe=onSnapshot(collection(db,"grantOpportunities"),snapshot=>{
+   if(!active)return;
+   const seen=readSeen();
+   const recent=snapshot.docs.map(d=>({id:d.id,...d.data()})).filter(item=>{
+    const raw=item.createdAt?.toDate?item.createdAt.toDate():new Date(item.createdAt||0);
+    return item.id&&!seen.has(item.id)&&Number.isFinite(raw.getTime())&&(Date.now()-raw.getTime())<14*24*60*60*1000;
+   }).sort((a,b)=>millis(b.createdAt)-millis(a.createdAt));
+   setQueue(recent);
+   setCurrent(recent[0]||null);
+  },err=>console.warn("Grant update notification feed unavailable",err));
+  return()=>{active=false;unsubscribe()};
  },[uid]);
  function dismiss(){
   if(!current)return;
