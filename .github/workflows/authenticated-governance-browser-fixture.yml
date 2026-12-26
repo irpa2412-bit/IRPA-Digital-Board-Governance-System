@@ -25,6 +25,7 @@ on:
       - "tests/browser/**"
       - "package.json"
       - "package-lock.json"
+      - "vite.config.js"
       - "scripts/seed-authenticated-browser-fixture.cjs"
       - "scripts/seed-startup-crash-fixtures.cjs"
       - "playwright.authenticated-governance.config.mjs"
@@ -131,7 +132,7 @@ jobs:
           set -euo pipefail
           npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "
             node scripts/seed-authenticated-browser-fixture.cjs &&
-            npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/document-issue-workspace-tdz.spec.mjs --workers=1
+            npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/document-issue-workspace-tdz.spec.mjs tests/browser/payment-sheet-signing-mobile.spec.mjs --workers=1
           "
       - name: Run cross-portal viewport matrix when applicable
         if: ${{ github.event_name != 'pull_request' || steps.browser-scope.outputs.cross_portal_matrix == 'true' }}
