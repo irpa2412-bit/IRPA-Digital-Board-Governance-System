@@ -133,6 +133,7 @@ test("owner collection page fits a phone viewport and keeps rows readable",async
  await expect(page.locator("tbody tr").nth(0).locator("td").nth(1)).toHaveText("Signed");
  await expect(page.locator("tbody tr").nth(1).locator("td").nth(1)).toHaveText("Pending");
  await expect(page.locator("tbody tr").nth(2).locator("td").nth(1)).toHaveText("Pending");
+ await page.screenshot({path:test.info().outputPath("owner-collection-three-signer-statuses.png"),fullPage:true});
  const signedDownloadPromise=page.waitForEvent("download");
  await page.getByRole("button",{name:"Download signed document"}).click();
  expect((await signedDownloadPromise).suggestedFilename()).toBe("IRPA-signed-payment-document.pdf");
