@@ -2,9 +2,11 @@ import React,{useCallback,useEffect,useState} from "react";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmationPad.jsx";
+import { getPaymentSheetPollingPolicy } from "./paymentSheetPollingPolicy.mjs";
 
 const panel={width:"calc(100% - 24px)",maxWidth:900,boxSizing:"border-box",margin:"12px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--panel, #fff)"};
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
+const paymentSheetPollingPolicy=getPaymentSheetPollingPolicy(import.meta.env.VITE_PAYMENT_SHEET_REDUCED_POLLING_ENABLED);
 export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}){
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[needsVerification,setNeedsVerification]=useState(false),[sendingVerification,setSendingVerification]=useState(false);
  const [signer,setSigner]=useState(null),[sessionToken,setSessionToken]=useState(""),[pdfUrl,setPdfUrl]=useState(""),[signature,setSignature]=useState(""),[showSignaturePad,setShowSignaturePad]=useState(false),[consent,setConsent]=useState(false),[submitting,setSubmitting]=useState(false),[signed,setSigned]=useState(false),[collection,setCollection]=useState(null),[ownerSessionToken,setOwnerSessionToken]=useState(""),[ownerSourceUrl,setOwnerSourceUrl]=useState(""),[ownerCompiledUrl,setOwnerCompiledUrl]=useState(""),[particulars,setParticulars]=useState({}),[particularsReady,setParticularsReady]=useState(false),[confirmParticulars,setConfirmParticulars]=useState(false);
@@ -66,8 +68,8 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
   finally{setLoading(false);}
  },[gateway,ownerSheetId,signerToken,ownerSessionToken]);
  useEffect(()=>{refresh();},[refresh]);
- useEffect(()=>{if(!signerToken||!signer||particularsReady)return;const refreshIfVisible=()=>{if(document.visibilityState==="visible")refresh({silent:true})};const timer=setInterval(()=>{if(document.visibilityState==="visible")refresh({silent:true})},30000);document.addEventListener("visibilitychange",refreshIfVisible);return()=>{clearInterval(timer);document.removeEventListener("visibilitychange",refreshIfVisible)};},[signerToken,signer?.signerId,particularsReady,refresh]);
- useEffect(()=>{if(!ownerSheetId)return;const refreshIfVisible=()=>{if(document.visibilityState==="visible")refresh({silent:true})};const timer=setInterval(()=>{if(document.visibilityState==="visible")refresh({silent:true})},30000);document.addEventListener("visibilitychange",refreshIfVisible);return()=>{clearInterval(timer);document.removeEventListener("visibilitychange",refreshIfVisible)};},[ownerSheetId,refresh]);
+ useEffect(()=>{if(!signerToken||!signer||particularsReady)return;const poll=()=>{if(!paymentSheetPollingPolicy.pauseWhenHidden||document.visibilityState==="visible")refresh({silent:true})};const refreshIfVisible=()=>{if(paymentSheetPollingPolicy.pauseWhenHidden&&document.visibilityState==="visible")refresh({silent:true})};const timer=setInterval(poll,paymentSheetPollingPolicy.intervalMs);if(paymentSheetPollingPolicy.pauseWhenHidden)document.addEventListener("visibilitychange",refreshIfVisible);return()=>{clearInterval(timer);if(paymentSheetPollingPolicy.pauseWhenHidden)document.removeEventListener("visibilitychange",refreshIfVisible)};},[signerToken,signer?.signerId,particularsReady,refresh]);
+ useEffect(()=>{if(!ownerSheetId)return;const poll=()=>{if(!paymentSheetPollingPolicy.pauseWhenHidden||document.visibilityState==="visible")refresh({silent:true})};const refreshIfVisible=()=>{if(paymentSheetPollingPolicy.pauseWhenHidden&&document.visibilityState==="visible")refresh({silent:true})};const timer=setInterval(poll,paymentSheetPollingPolicy.intervalMs);if(paymentSheetPollingPolicy.pauseWhenHidden)document.addEventListener("visibilitychange",refreshIfVisible);return()=>{clearInterval(timer);if(paymentSheetPollingPolicy.pauseWhenHidden)document.removeEventListener("visibilitychange",refreshIfVisible)};},[ownerSheetId,refresh]);
  useEffect(()=>()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl);if(ownerSourceUrl)URL.revokeObjectURL(ownerSourceUrl);if(ownerCompiledUrl)URL.revokeObjectURL(ownerCompiledUrl)},[pdfUrl,ownerSourceUrl,ownerCompiledUrl]);
  const sendVerification=async()=>{
   setSendingVerification(true);setError("");
