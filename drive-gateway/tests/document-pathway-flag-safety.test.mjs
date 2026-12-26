@@ -93,28 +93,21 @@ test("Gateway health exposes the V2 boolean, mode and numeric canary count witho
   assert.doesNotMatch(health, /canaryUids|CANARY_UIDS|uidAllowlist/i);
 });
 
-test("fixture checks require the exact expected mode and UID count for their release path", () => {
+test("production deploy gates preserve disabled health state and contain no authenticated Firestore fixture", () => {
   const root = new URL("../../", import.meta.url);
-  const canaryWorkflow = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");
-  const noSecretSync = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
-  assert.match(canaryWorkflow, /id: fixture[\s\S]*?if: steps\.health\.outcome == 'success' && steps\.health\.outputs\.document_pathway_v2 == 'true' && steps\.health\.outputs\.canary_count == '1'/);
-  assert.match(noSecretSync, /id: document-fixture-canary[\s\S]*?if: steps\.preflight\.outputs\.already_deployed != 'true' && steps\.recheck\.outputs\.already_deployed != 'true' && steps\.health\.outcome == 'success' && steps\.health\.outputs\.document_pathway_v2 == 'true' && steps\.health\.outputs\.document_pathway_v2_mode == 'all-users' && steps\.health\.outputs\.canary_count == '0'/);
-  assert.match(noSecretSync, /Five category refusals|restricted-administrative/);
-  assert.doesNotMatch(noSecretSync, /shared-documents\/send-to-signature/);
+  const readOnly = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");
+  const gateway = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
+  assert.match(readOnly, /workflow_dispatch:/);
+  assert.doesNotMatch(readOnly, /^\s{2}(push|schedule):/m);
+  assert.match(readOnly, /Read public production Gateway health without authentication/);
+  assert.doesNotMatch(readOnly, /firebase-admin|getAuth\(|getFirestore\(|createUser\(|profileRef|npx wrangler deploy|shared-documents\/upload/);
+  assert.match(gateway, /Verify live production health reports the disabled pathway state/);
+  assert.match(gateway, /Verify and record active Gateway version and exact live commit/);
+  assert.doesNotMatch(gateway, /id: document-fixture-canary|firebase-admin\/firestore|withFirestoreQuotaRetry|profileRef\.get\(|profileRef\.create\(/);
+  assert.doesNotMatch(gateway, /shared-documents\/send-to-signature/);
 });
 
-test("canary deploy preserves existing vars and resets the allowlist after successful fixture verification", () => {
-  const root = new URL("../../", import.meta.url);
-  const canaryWorkflow = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");
-  assert.match(canaryWorkflow, /push:\s*\n\s+branches: \[main\]/);
-  assert.equal((canaryWorkflow.match(/npx wrangler deploy --keep-vars --config wrangler\.toml/g) || []).length, 3);
-  assert.match(canaryWorkflow, /Reset V2 and empty canary allowlist after successful fixture verification/);
-  assert.match(canaryWorkflow, /if: success\(\) && steps\.fixture\.outcome == 'success'/);
-  assert.match(canaryWorkflow, /documentPathwayV2Enabled !== false/);
-  assert.match(canaryWorkflow, /documentPathwayV2CanaryCount !== 0/);
-});
-
-test("V2 deployment settings are confined to the two Gateway deploys, frontend deploy and fixture canary", () => {
+test("V2 deployment settings are confined to the Gateway and frontend deploy workflows", () => {
   const workflowDir = new URL("../../.github/workflows/", import.meta.url);
   const pathwayWorkflows = fs.readdirSync(workflowDir)
     .filter(name => name.endsWith(".yml"))
@@ -131,19 +124,14 @@ test("V2 deployment settings are confined to the two Gateway deploys, frontend d
   ]);
 });
 
-test("canary cleanup also runs when the job is cancelled before successful reset", () => {
-  const root = new URL("../../.github/workflows/cloudflare-document-pathway-canary.yml", import.meta.url);
-  const canaryWorkflow = fs.readFileSync(root, "utf8");
-  assert.match(canaryWorkflow, /if: always\(\) && steps\.deploy\.outcome != 'skipped' && steps\.success_reset\.outcome != 'success'/);
-});
-
-
-
-test("canary production job has only the permissions needed for checkout and deployment tracking", () => {
+test("read-only documents pathway health workflow has no production data or deployment side effects", () => {
   const root = new URL("../../.github/workflows/cloudflare-document-pathway-canary.yml", import.meta.url);
   const source = fs.readFileSync(root, "utf8");
-  const canaryJob = source.slice(source.indexOf("  canary:"));
-  assert.ok(canaryJob.includes("    permissions:\n      contents: read\n      deployments: write\n    environment: production"));
+  assert.match(source, /permissions:\n  contents: read/);
+  assert.doesNotMatch(source, /deployments: write|environment: production|secrets\./);
+  assert.doesNotMatch(source, /steps\.deploy|success_reset|if: always\(\)|wrangler deploy|firebase-admin|createUser\(|getFirestore\(|getAuth\(|profileRef/);
+  assert.match(source, /documentPathwayV2Enabled !== false/);
+  assert.match(source, /documentPathwayV2CanaryCount !== 0/);
 });
 
 test("protected Gateway deployment keeps production environment and minimum deployment permission", () => {
