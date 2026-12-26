@@ -690,9 +690,10 @@
       "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
       "tests/signature-gateway-signing-pathway.test.mjs",
       "src/firebase/signaturePlatform.js",
-      "src/utils/signature/signature-portal.css"
+      "src/utils/signature/signature-portal.css",
+      "src/pages/SignaturePlatform.jsx"
     ],
-    "expectedEffect": "The Gateway keeps its existing authenticated session and signing workflow, displays a white interface with a visible leave-session control, constrains signature previews to assigned boxes, requires every assigned Signature/Initials/Text/Number/Comment/Remarks/Name/Title/Checkbox/Date field to be complete before submission, sends a date value that the Gateway replaces with its authoritative server timestamp, persists all completed signer field values for PDF finalization, and rejects incomplete submissions server-side.",
+    "expectedEffect": "The Gateway keeps its existing authenticated session and signing workflow, displays a white interface with a visible leave-session control, constrains signature previews to assigned boxes, requires every assigned Signature/Initials/Text/Number/Comment/Remarks/Name/Title/Checkbox/Date field to be complete before submission, sends a date value that the Gateway replaces with its authoritative server timestamp, persists all completed signer field values for PDF finalization, and rejects incomplete submissions server-side. This PR also adds a distinct confidential-document declaration to the Signature Portal's Prepare Envelope workflow: the authenticated document owner must acknowledge the declaration before a confidential draft is accepted; the version, declaration text, timestamp and actor UID are persisted and restored, and Gateway independently validates the acknowledgement. Existing ordinary signing, payment-sheet masking declarations and external-signature prerequisite declarations remain separate.",
     "prohibitedChanges": [
       "Do not change Gateway token format, authentication, signer identity, assignment, signing order, session validation, consent or submission authorization.",
       "Do not change the 100% per-page signature setting, PDF stamping geometry, hashes, certificates, audit chain, archive or distribution semantics; only ensure all assigned completed field values reach the existing PDF finalizer.",
@@ -700,7 +701,10 @@
       "Do not weaken profile-based server authorization, document classification/owner/department/role checks or download SHA-256 verification.",
       "Do not change Firestore rules, Worker routes, secrets, environment variables, SMTP settings, Worker bindings or production data.",
       "Do not weaken required tests, portal-protection checks, branch protection, production canaries or rollback controls.",
-      "Shared shell, organisational relationship, authorisation workflow and Firestore dependency files are listed for inherited cross-portal governance coverage only; do not modify them in this repair."
+      "Shared shell, organisational relationship, authorisation workflow and Firestore dependency files are listed for inherited cross-portal governance coverage only; do not modify them in this repair.",
+      "Do not change ordinary signing identity, signer assignment, signing order, tokens, sessions, signatures, PDF stamping, hashes, certificates, archive or distribution semantics.",
+      "Do not merge the confidential-document declaration with the separate confidential payment-sheet masking declaration or external-signature prerequisite declaration.",
+      "Do not change Firestore rules, secrets, environment variables, Worker bindings, production flags, actual-data access settings or production data."
     ],
     "lockTests": [
       "tests/signature-gateway-signing-pathway.test.mjs",
@@ -721,6 +725,30 @@
           "src/firebase/signaturePlatform.js"
         ],
         "reason": "The Signature Platform fetch layer propagates the selected access-authority session to Gateway requests used by the D56 office-profile signing pathway. This file is already within the existing Signature Portal repair-window scope. The shared storage helper is unchanged; no portal guard, repair window, registry, signing authority, Firestore rules, secrets, tokens, signed documents or deployment configuration is changed."
+      },
+      {
+        "prNumber": 1607,
+        "operation": "Confidential document signing declaration",
+        "affectedPortals": [
+          "Signature Portal"
+        ],
+        "files": [
+          "src/pages/SignaturePlatform.jsx",
+          "src/firebase/signaturePlatform.js",
+          "drive-gateway/src/index.js"
+        ],
+        "reason": "Owner instruction to continue PR #1607. Add an explicit confidential-document choice and owner acknowledgement to the Signature Portal signing-draft workflow; persist and restore the declaration and enforce the authenticated owner's acknowledgement in Gateway. The shared SignaturePlatform page is co-owned by Meeting Portal; its independent record and lock tests remain applicable. Ordinary signing, payment-sheet masking and external-signature prerequisite declarations remain separate.",
+        "expectedEffect": "Confidential documents cannot enter signing-draft preparation without an explicit acknowledgement from the authenticated document owner. The exact declaration version and text, acceptance timestamp and actor UID are retained and audited; reopening a draft restores the acknowledgement state.",
+        "prohibitedChanges": [
+          "No changes to ordinary signing semantics, signer identity, assignment, signing order, token/session lifecycle, PDF stamping, hashes, certificates, archive or distribution.",
+          "No Firestore rules, secrets, environment variables, Worker bindings, production flags, actual-data settings or production data changes.",
+          "No assistant-run signing/payment trials, invitations, signer or owner link opening, or production login."
+        ],
+        "lockTests": [
+          "tests/signature-confidentiality-declaration.test.mjs",
+          "tests/signature-workflow-policy.test.mjs",
+          "tests/meeting-portal-protection.test.mjs"
+        ]
       }
     ]
   },
