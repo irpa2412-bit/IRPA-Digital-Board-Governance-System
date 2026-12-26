@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import { PDFDocument, PDFName, StandardFonts } from "pdf-lib";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
-import { createPaymentSheetService, decodeAndValidateMaskedPaymentPng, sha256Hex, createFinancePaymentPdf } from "../src/paymentSheet.mjs";
+import { createPaymentSheetService, decodeAndValidateMaskedPaymentPng, sha256Hex, createFinancePaymentPdf, validatePreparedPaymentInput } from "../src/paymentSheet.mjs";
 import { dispatchFeatureModule } from "../src/featureModuleDispatcher.mjs";
 import {
   encryptPaymentParticulars,decryptPaymentParticulars,validatePaymentSheetConfiguration,
@@ -42,6 +42,15 @@ test("payer-controlled amount, currency and method cannot be changed by signer",
  assert.throws(()=>assertPayerControlledTermsUnchanged(row,{amount:1}),e=>e.code==="PAYMENT_TERMS_LOCKED");
  assert.throws(()=>assertPayerControlledTermsUnchanged(row,{paymentMethod:"bank_account"}),e=>e.code==="PAYMENT_TERMS_LOCKED");
  assert.equal(assertPayerControlledTermsUnchanged(row,{particulars:{mobileNumber:"x"}}),true);
+});
+
+test("Gateway rejects shared or cross-signer regions that overlap private payment rows",()=>{
+ const sharedOverlap=preparedManifest();
+ sharedOverlap.sharedRegions.push({category:"extra-shared",page:1,x:15,y:32,width:2,height:2});
+ assert.throws(()=>validatePreparedPaymentInput(sharedOverlap),error=>error.code==="PAYMENT_SHEET_MASK_REGION_OVERLAP");
+ const signerOverlap=preparedManifest();
+ signerOverlap.signers[1].rowRegion={...signerOverlap.signers[0].rowRegion,x:15};
+ assert.throws(()=>validatePreparedPaymentInput(signerOverlap),error=>error.code==="PAYMENT_SHEET_MASK_REGION_OVERLAP");
 });
 
 test("mobile rows require manual number and registered-name verification before payment",()=>{
