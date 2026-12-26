@@ -408,7 +408,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
 
  const record=await meta.get("paymentSheets",id);
  for(const signer of record.signers){
-  const signedPdf=await PDFDocument.load(await storage.get(signer.signedStorageId));
+  const signedPdf=await PDFDocument.load(await storage.get(signer.signedStorageId),{updateMetadata:false});
   assert.equal(signedPdf.getTitle()||"","");assert.equal(signedPdf.getAuthor()||"","");assert.equal(signedPdf.getSubject()||"","");assert.equal(signedPdf.getCreator()||"","");assert.equal(signedPdf.getProducer()||"","");assert.deepEqual(signedPdf.getKeywords()||[],[]);
  }
  const financeBytes=await createFinancePaymentPdf({record,rows:[]});
