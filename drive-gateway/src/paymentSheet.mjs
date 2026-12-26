@@ -587,7 +587,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       try{
         signedStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/signed.pdf",signedBytes);
         const paymentParticulars=await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId});
-        const requesterPaymentDetailsBytes=await createFinancePaymentPdf({record,rows:[{...row,particulars}]});
+        const requesterPaymentDetailsBytes=await createFinancePaymentPdf({record,rows:[{...row,status:"SIGNED",confirmed:true,particulars}]});
         requesterPaymentDetailsStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/requester-payment-details.pdf",requesterPaymentDetailsBytes);
         requesterPaymentDetailsHash=await sha256Hex(requesterPaymentDetailsBytes);
         signatureStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/signature.json",signaturePayload,"application/json");
