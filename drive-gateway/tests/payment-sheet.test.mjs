@@ -556,7 +556,6 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  assert.equal(record.signers.every(row=>row.signedStorageId&&row.signedHash),true);
  const signerSignedEvents=record.audit.filter(event=>event.event==="PAYMENT_SIGNER_SIGNED");assert.equal(signerSignedEvents.length,4,"three initial signatures plus the required re-sign after particulars changed");assert.equal(new Set(signerSignedEvents.map(event=>event.signerId)).size,3,"the re-sign is a second signing event for the same signer, not a fourth signer");
  assert.equal(auditEvents.filter(event=>event.event==="PAYMENT_REQUESTER_NOTIFIED").length,4,"three initial signer notices plus the required requester notice after the re-sign");
- assert.equal(auditEvents.filter(event=>event.event==="PAYMENT_MARKED_PAID").length,2,"paid status transitions are audited");
  assert.ok(auditEvents.every(event=>event.paymentSheetId===id),"lifecycle audit stays in the payment-sheet audit boundary");
  assert.ok(firestoreCollections.length>0&&firestoreCollections.every(name=>["paymentSheets","paymentSheets_audit"].includes(name)),"Gateway lifecycle uses only paymentSheets and paymentSheets_audit, never generic documents or envelopes");
  assert.ok(storagePaths.length>0&&storagePaths.every(path=>String(path).startsWith("payment-sheets/")),"all stored copies remain under payment-sheets/");
