@@ -1014,8 +1014,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const index=record.signers.findIndex(row=>row.signerId===String(signerId));
       if(index<0)throw fail("Signer row not found.",404);
       const row=record.signers[index],input=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes||[]);
-      if(row.status!=="SIGNED")throw fail("Verification document can be attached only to an individually signed row awaiting payment.",409,"FINANCE_VERIFICATION_DOCUMENT_SIGNED_ROW_REQUIRED");
-      if(row.verificationDocumentStorageId)throw fail("A verification document is already attached to this signer. The existing proof must be reviewed before payment.",409,"FINANCE_VERIFICATION_DOCUMENT_ALREADY_ATTACHED");
+      if(row.status!=="SIGNED")throw fail("Verification document can be attached only to an individually signed row.",409,"FINANCE_VERIFICATION_DOCUMENT_SIGNED_ROW_REQUIRED");
+      if(row.verificationDocumentStorageId)throw fail("A verification document is already attached to this signer. The this attachment is retained for verification only.",409,"FINANCE_VERIFICATION_DOCUMENT_ALREADY_ATTACHED");
       if(!input.length||input.length>10*1024*1024)throw fail("Verification document must be a non-empty file no larger than 10 MB.",413,"FINANCE_VERIFICATION_DOCUMENT_INVALID_SIZE");
       const type=String(contentType||"").toLowerCase();
       const valid=(type==="application/pdf"&&input[0]===37&&input[1]===80&&input[2]===68&&input[3]===70)||
@@ -1024,12 +1024,12 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!valid)throw fail("Verification document must be a valid PDF, PNG or JPEG attachment.",422,"FINANCE_VERIFICATION_DOCUMENT_FORMAT_INVALID");
       const extension=type==="application/pdf"?"pdf":type==="image/png"?"png":"jpg";
       const safeName=String(fileName||"verification-document."+extension).replace(/[^A-Za-z0-9._-]/g,"_").slice(0,120)||("verification-document."+extension);
-      const storageId=await privatePut("payment-sheets/"+id+"/proof/"+row.signerId+"/verification."+extension,input,type);
+      const storageId=await privatePut("payment-sheets/"+id+"/verification/"+row.signerId+"/verification."+extension,input,type);
       const hash=await sha256Hex(input),at=now().toISOString();
       record.signers[index]={...row,verificationDocumentStorageId:storageId,verificationDocumentHash:hash,verificationDocumentContentType:type,verificationDocumentFileName:safeName,verificationDocumentUploadedAt:at,verificationDocumentUploadedByUid:String(actor.uid)};
-      await appendAudit(record,{event:"FINANCE_VERIFICATION_DOCUMENT_ATTACHED",actorUid:String(actor.uid),signerId:row.signerId,at,proofHash:hash});
+      await appendAudit(record,{event:"FINANCE_VERIFICATION_DOCUMENT_ATTACHED",actorUid:String(actor.uid),signerId:row.signerId,at,documentHash:hash});
       await saveRecord(record);
-      return {ok:true,signerId:row.signerId,proofAttached:true,proofHash:hash,uploadedAt:at};
+      return {ok:true,signerId:row.signerId,verificationDocumentAttached:true,documentHash:hash,uploadedAt:at};
     },
     async getVerificationDocument({id,signerId,actor}) {
       const record=await getRecord(id);
@@ -1045,7 +1045,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async financeOverview({id,actor}) {
       const record=await getRecord(id);
       const financeAuthorized=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
-      if(!financeAuthorized)throw fail("Finance payment records are restricted to the designated Finance office.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+      if(!financeAuthorized)throw fail("Finance verification records are restricted to the designated Finance office.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       const rows=[];
       for(const row of record.signers){
         const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):{};
