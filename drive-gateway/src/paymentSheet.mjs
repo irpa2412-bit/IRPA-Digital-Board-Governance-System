@@ -382,6 +382,48 @@ function stripPaymentPdfMetadata(pdf) {
   return pdf;
 }
 
+export function createRequesterPaymentDetailsPdf({record,row,particulars}) {
+  if(!record||!row||!particulars||typeof particulars!=="object")throw fail("Confirmed signer payment particulars are required.",422,"PAYMENT_REQUESTER_PAYMENT_DETAILS_UNAVAILABLE");
+  const method=String(row.paymentMethod||"");
+  if(!METHODS.has(method))throw fail("Requester-declared payment method is invalid.",422,"PAYMENT_METHOD_INVALID");
+  if(method==="bank_account"&&(!clean(particulars.bankName)||!clean(particulars.accountName)||!clean(particulars.accountNumber)))throw fail("Bank account details are incomplete.",422,"PAYMENT_PARTICULARS_INCOMPLETE");
+  if(method==="mobile_money"&&(!clean(particulars.provider)||!clean(particulars.mobileNumber)||!clean(particulars.registeredName)))throw fail("Mobile-money details are incomplete.",422,"PAYMENT_PARTICULARS_INCOMPLETE");
+  return (async()=>{
+    const pdf=stripPaymentPdfMetadata(await PDFDocument.create({updateMetadata:false}));
+    const page=pdf.addPage([595.28,841.89]),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+    let y=790;
+    const line=(label,value,strong=false)=>{
+      page.drawText(String(label||"").slice(0,72),{x:42,y,size:strong?12:9,font:strong?bold:font,color:rgb(.12,.16,.14)});
+      y-=18;
+      if(value!==undefined&&value!==null&&String(value)!==""){
+        page.drawText(String(value).slice(0,120),{x:58,y,size:9,font,color:rgb(.12,.16,.14)});y-=19;
+      }
+    };
+    line("IRPA CONFIDENTIAL PAYMENT PARTICULARS",null,true);
+    line("Payment sheet reference",record.id);
+    line("Document",record.title);
+    line("Signer / account beneficiary",row.signerName);
+    line("Amount authorised by requester",String(row.amount)+" "+String(row.currency));
+    line("Payment mode declared by requester",method==="bank_account"?"Bank transfer":"Mobile money");
+    if(method==="bank_account"){
+      line("Bank",particulars.bankName);
+      line("Account name",particulars.accountName);
+      line("Account number",particulars.accountNumber);
+      if(particulars.branch)line("Branch",particulars.branch);
+      if(particulars.swiftCode)line("SWIFT / BIC",particulars.swiftCode);
+    }else{
+      line("Mobile-money provider",particulars.provider);
+      line("Registered account name",particulars.registeredName);
+      line("Mobile number",particulars.mobileNumber);
+    }
+    line("Signature status","SIGNED");
+    line("Prepared by","IRPA Payment Sheet Gateway");
+    line("Confidentiality","Requester-only document for effecting the authorised payment.");
+    stripPaymentPdfMetadata(pdf);
+    return pdf.save({updateMetadata:false});
+  })();
+}
+
 export function createFinancePaymentPdf({record,rows}) {
   const eligible=rows.filter(row=>["SIGNED","PAID"].includes(row.status)&&row.confirmed===true&&row.flagged!==true&&
     (row.paymentMethod!=="mobile_money"||row.mobileNumberVerified===true));
@@ -588,7 +630,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       try{
         signedStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/signed.pdf",signedBytes);
         const paymentParticulars=await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId});
-        const requesterPaymentDetailsBytes=await createFinancePaymentPdf({record,rows:[{...row,status:"SIGNED",confirmed:true,particulars}]});
+        const requesterPaymentDetailsBytes=await createRequesterPaymentDetailsPdf({record,row,particulars});
         requesterPaymentDetailsStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/requester-payment-details.pdf",requesterPaymentDetailsBytes);
         requesterPaymentDetailsHash=await sha256Hex(requesterPaymentDetailsBytes);
         signatureStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/signature.json",signaturePayload,"application/json");
