@@ -13,23 +13,32 @@ test("payment masking requires all shared regions and each signer's own row and 
  assert.equal(validatePaymentMaskPlan(fullPlan,signers).ok,true);
  assert.match(validatePaymentMaskPlan(fullPlan.filter(r=>r.category!=="declaration"),signers).errors.join(" "),/declaration/);
  assert.match(validatePaymentMaskPlan(fullPlan.filter(r=>!(r.signerUid==="b"&&r.category==="signature")),signers).errors.join(" "),/B's signature field/);
+ const overbroad=[...fullPlan,{category:"too-wide",signerUid:null,page:1,x:0,y:0,width:1,height:.8}];
+ assert.match(validatePaymentMaskPlan(overbroad,signers).errors.join(" "),/cover more than 70%/);
 });
-test("signer copy starts fully black and copies only shared plus that signer's pixels",()=>{
+test("signer copy starts fully black and clips source pixels to only shared plus that signer's regions",()=>{
  const calls=[];
- const source={width:100,height:100};
- const dest={width:100,height:100,getContext:()=>({set fillStyle(v){calls.push(["fillStyle",v])},fillRect(...a){calls.push(["fillRect",...a])},drawImage(...a){calls.push(["drawImage",...a])}})};
- copyAllowedPaymentRegions(source,dest,fullPlan,"a",1);
- assert.deepEqual(calls[0],["fillStyle","#000000"]);
- assert.deepEqual(calls[1],["fillRect",0,0,100,100]);
- const draws=calls.filter(c=>c[0]==="drawImage");
- assert.equal(draws.length,7);
- assert.equal(draws.some(c=>c[2]===50),false);
+ const dest={width:100,height:100,getContext:()=>({
+  save(){calls.push(["save"])},restore(){calls.push(["restore"])},setTransform(...a){calls.push(["setTransform",...a])},
+  set globalAlpha(v){calls.push(["globalAlpha",v])},set globalCompositeOperation(v){calls.push(["globalCompositeOperation",v])},
+  set fillStyle(v){calls.push(["fillStyle",v])},fillRect(...a){calls.push(["fillRect",...a])},
+  beginPath(){calls.push(["beginPath"])},rect(...a){calls.push(["rect",...a])},clip(){calls.push(["clip"])},drawImage(...a){calls.push(["drawImage",...a])}
+ })};
+ copyAllowedPaymentRegions({width:100,height:100},dest,fullPlan,"a",1);
+ assert.ok(calls.some(c=>c[0]==="fillStyle"&&c[1]==="#000000"));
+ assert.ok(calls.some(c=>c[0]==="fillRect"&&c[1]===0&&c[2]===0&&c[3]===100&&c[4]===100));
+ const rectangles=calls.filter(c=>c[0]==="rect");
+ assert.equal(rectangles.length,7,"five shared plus the selected signer's row and signature are clipped");
+ assert.equal(rectangles.some(c=>c[1]===50),false,"the other signer's row is excluded from the clipping path");
+ assert.equal(calls.filter(c=>c[0]==="drawImage").length,1,"the source is drawn once under the allow-list clip");
  const totalsPlan=[...fullPlan,{category:"totals",signerUid:null,page:1,x:.8,y:.8,width:.1,height:.1}];
- const totalsDest={...dest};
  const totalsCalls=[];
- totalsDest.getContext=()=>({set fillStyle(v){totalsCalls.push(["fillStyle",v])},fillRect(...a){totalsCalls.push(["fillRect",...a])},drawImage(...a){totalsCalls.push(["drawImage",...a])}});
- copyAllowedPaymentRegions(source,totalsDest,totalsPlan,"a",1);
- const totalsDraws=totalsCalls.filter(c=>c[0]==="drawImage");
- assert.equal(totalsDraws.length,8);
- assert.equal(totalsDraws.some(c=>c[2]===80),true);
+ const totalsDest={width:100,height:100,getContext:()=>({
+  save(){},restore(){},setTransform(){},set globalAlpha(v){},set globalCompositeOperation(v){},
+  set fillStyle(v){totalsCalls.push(["fillStyle",v])},fillRect(...a){totalsCalls.push(["fillRect",...a])},
+  beginPath(){},rect(...a){totalsCalls.push(["rect",...a])},clip(){},drawImage(){totalsCalls.push(["drawImage"])}
+ })};
+ copyAllowedPaymentRegions({width:100,height:100},totalsDest,totalsPlan,"a",1);
+ assert.equal(totalsCalls.filter(c=>c[0]==="rect").length,8,"explicit totals opt-in adds only its own rectangle");
 });
+
