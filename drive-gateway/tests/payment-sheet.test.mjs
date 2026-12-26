@@ -470,3 +470,15 @@ test("TRIAL cleanup rejects non-owner and ACTUAL-data gate",async()=>{
  await assert.rejects(()=>blocked.cleanupTrial({id:"synthetic-sheet",actor:{uid:"other"}}),e=>e.code==="PAYMENT_SHEET_TRIAL_CLEANUP_OWNER_REQUIRED");
  assert.ok(await meta.get("paymentSheets","synthetic-sheet"));
 });
+
+test("non-owner signer copies must be flattened, image-only and metadata-free", async () => {
+  const { assertSanitizedRasterPaymentPdf } = await import("../src/paymentSheet.mjs");
+  const raster=await PDFDocument.create(),page=raster.addPage([32,32]),image=await raster.embedPng(makePng(32,32));
+  page.drawImage(image,{x:0,y:0,width:32,height:32});
+  const rasterBytes=new Uint8Array(await raster.save({useObjectStreams:false}));
+  assert.equal(await assertSanitizedRasterPaymentPdf(rasterBytes),true);
+  const textPdf=await PDFDocument.create(),textPage=textPdf.addPage([32,32]),font=await textPdf.embedFont(StandardFonts.Helvetica);
+  textPage.drawText("hidden source text",{x:1,y:1,font,size:6});
+  const textBytes=new Uint8Array(await textPdf.save({useObjectStreams:false}));
+  await assert.rejects(()=>assertSanitizedRasterPaymentPdf(textBytes),error=>error.code==="PAYMENT_SHEET_COPY_SANITIZATION_FAILED");
+});
