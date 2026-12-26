@@ -584,6 +584,21 @@ test("Finance PDF access is granted only to the office designated on that sheet 
  assert.ok(!["amount","signerName","particulars","accountNumber","mobileNumber"].some(key=>Object.hasOwn(events[0],key)));
 });
 
+test("an assigned signer cannot retrieve source or compiled PDFs even with an oversight role",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage();
+ const bytes=await sourcePdf(1),stored=await storage.put({path:"payment-sheets/signed-sheet/source.pdf",bytes,contentType:"application/pdf"});
+ await meta.create("paymentSheets","signed-sheet",{id:"signed-sheet",requesterUid:"owner-uid",documentOwnerUid:"owner-uid",originalStorageId:stored.id,originalHash:await sha256Hex(bytes),signers:[{signerId:"signer-one",uid:"signer-uid",status:"SIGNED"}]});
+ const service=createPaymentSheetService({meta,storage,env:{}});
+ await assert.rejects(
+  ()=>service.getFullSheetAsset({id:"signed-sheet",user:{uid:"signer-uid"},oversightRole:"Executive Director",asset:"source"}),
+  error=>error.code==="PAYMENT_SHEET_SIGNER_FULL_DOCUMENT_FORBIDDEN"
+ );
+ await assert.rejects(
+  ()=>service.getFullSheetAsset({id:"signed-sheet",user:{uid:"signer-uid"},oversightRole:"Director Internal Oversight",asset:"compiled"}),
+  error=>error.code==="PAYMENT_SHEET_SIGNER_FULL_DOCUMENT_FORBIDDEN"
+ );
+});
+
 test("owner and oversight full-sheet/source reads append data-minimal payment audit events",async()=>{
  const meta=memoryMeta(),storage=memoryStorage();
  const sourceBytes=new Uint8Array([1,2,3,4]),compiledBytes=new Uint8Array([5,6,7,8]);
