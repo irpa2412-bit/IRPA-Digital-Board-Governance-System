@@ -528,7 +528,9 @@ test("confidential payment requester completion submits explicit parallel signat
  assert.match(palette,/Select bank account or mobile phone account for /);
  assert.ok(workspace.includes("There is no signing hierarchy or waiting order"));
  assert.ok(workspace.includes('type="file" accept=".pdf,application/pdf"'),"payment-only PDF upload must not depend on the generic archive-save flow");
- assert.ok(workspace.includes("paymentPaletteReady=paymentMode&&Boolean(paymentSource?.url)&&paymentSigners.length>0"));
+ assert.ok(workspace.includes("paymentPaletteReady=paymentMode&&confidentialityDeclared&&ownerEmailConfirmed"),"masking must remain gated by the confidentiality declaration and confirmed owner email");
+ assert.ok(workspace.includes("paymentPaletteInputsReady=Boolean(sourceUrl)&&paymentSigners.length>0"),"a source PDF and at least one signer must also be present before opening the palette");
+ assert.ok(workspace.includes("{paymentPaletteReady&&paymentPaletteInputsReady?"),"all readiness gates must be enforced together at the palette entry point");
  assert.ok(palette.includes('data-testid="payment-sheet-final-submission"'));
  assert.ok(palette.includes('data-testid="payment-sheet-send-requests"'));
  assert.ok(palette.includes("const sendActionReady=Boolean(gatewayResult?.id&&copies.length>0"));
