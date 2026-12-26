@@ -1,6 +1,6 @@
 import React from "react";
 import * as pdfjsLib from "pdfjs-dist";
-import PdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker&inline";
+import PdfWorker from "../../src/utils/paymentSheetPdfWorker.mjs?worker&inline";
 import {PDFDocument,rgb} from "pdf-lib";
 import {createRoot} from "react-dom/client";
 import {auth} from "../../src/firebase/config.js";
