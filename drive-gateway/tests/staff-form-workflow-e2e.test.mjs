@@ -326,15 +326,15 @@ test("stage-owned fields are deferred from applicant entry and editable only by 
  assert.equal(result.data.request.assignedUid,"finance-1");
 });
 
-test("same active employee may hold multiple route stages but no more than three assigned fields",async()=>{
+test("same active employee may hold multiple route stages and authorise all assigned fields",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
  const base={stageName:"Review",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]};
  let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{...base,fieldNames:["amount","currency"]},{...base,stageName:"Final authorisation",fieldNames:["period"]}],financeAssigneeUid:"finance-1"});
  assert.equal(result.response.status,200,JSON.stringify(result.data));
  assert.equal(result.data.config.stages[1].finalAuthorisingStage,true);
  result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{...base,fieldNames:["amount","currency"]},{...base,stageName:"Final authorisation",fieldNames:["period","justification"]}],financeAssigneeUid:"finance-1"});
- assert.equal(result.response.status,422);
- assert.equal(result.data.code,"OFFICER_FIELD_LIMIT_EXCEEDED");
+ assert.equal(result.response.status,200,JSON.stringify(result.data));
+ assert.equal(result.data.config.stages[1].finalAuthorisingStage,true);
 });
 
 test("Finance-owned Funds Availability fields cannot be supplied by an applicant",async()=>{
