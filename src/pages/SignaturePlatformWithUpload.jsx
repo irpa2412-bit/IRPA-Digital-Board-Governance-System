@@ -6,6 +6,7 @@ import ConfidentialPaymentSheetPalette from "./ConfidentialPaymentSheetPalette";
 import PaymentSheetSigningPage from "./PaymentSheetSigningPage";
 import PaymentSheetOversightPage from "./PaymentSheetOversightPage";
 import { resolvePaymentSheetRoute } from "../utils/signature/paymentSheetRoute.mjs";
+import "../utils/signature/signature-portal.css";
 function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeId=null}){
  const [doc,setDoc]=useState(null);
  const [paymentMode,setPaymentMode]=useState(false);
@@ -33,7 +34,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
  const ownerEmailConfirmed=ownerEmailValid&&normalizedOwnerCollectionEmail===normalizedOwnerCollectionEmailConfirmation;
  const paymentPaletteReady=paymentMode&&confidentialityDeclared&&ownerEmailConfirmed;
 
- return <div>
+ return <div className="signature-portal-scope">
   {!signerOnly&&<>
    <ControlledDocumentUpload
     purpose="Signature Source Document"
