@@ -277,7 +277,13 @@ function stripPaymentPdfMetadata(pdf) {
   pdf.setProducer("");
   pdf.setKeywords([]);
   pdf.setLanguage("");
-  pdf.context.trailerInfo.Info=undefined;
+  pdf.context.trailerInfo.delete(PDFName.of("Info"));
+  for(const key of ["Metadata","AcroForm","Names","OCProperties","OpenAction","AA"])pdf.catalog.delete(PDFName.of(key));
+  for(const page of pdf.getPages()){
+    page.node.delete(PDFName.of("Annots"));
+    const resources=page.node.Resources?.();
+    resources?.delete?.(PDFName.of("Properties"));
+  }
   return pdf;
 }
 
