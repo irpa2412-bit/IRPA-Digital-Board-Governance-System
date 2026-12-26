@@ -100,7 +100,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
      {paymentPaletteReady
       ? <ConfidentialPaymentSheetPalette sourceUrl={sourceUrl} documentId={doc.id} recipients={paymentSigners} ownerCollectionEmail={normalizedOwnerCollectionEmail}/>
       : <p className="signature-confidential-payment-locked" role="status">{!confidentialityDeclared?"Accept the confidentiality declaration to open the existing payment-sheet masking palette.": "Confirm the owner's collection email to open the existing payment-sheet masking palette."}</p>}
-     <p className="muted">After every signer copy is reviewed and Gateway-validated, dispatch the parallel signer invitations and owner collection link. Payment status, requester compilation and authorised oversight remain within this payment-only workflow.</p>
+     <p className="muted">After every signer copy is reviewed and Gateway-validated, the requester completes submission to send all signature requests together. There is no signer hierarchy or waiting order; each signer may sign their own masked copy independently. The owner collection link is sent with the requests.</p>
     </>}
    </section>}
   </>}
