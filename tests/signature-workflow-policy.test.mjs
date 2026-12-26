@@ -516,3 +516,16 @@ test("Create Draft Envelope has a direct click action and retains keyboard form 
   assert.ok(handler.includes("finally{setBusy(false);}"));
   assert.ok(handler.includes("Draft envelope saved. No invitations have been sent."));
 });
+
+test("confidential payment requester completion submits explicit parallel signature requests",()=>{
+ const palette=fs.readFileSync(new URL("../src/pages/ConfidentialPaymentSheetPalette.jsx",import.meta.url),"utf8");
+ const workspace=fs.readFileSync(new URL("../src/pages/SignaturePlatformWithUpload.jsx",import.meta.url),"utf8");
+ const gateway=fs.readFileSync(new URL("../drive-gateway/src/paymentSheet.mjs",import.meta.url),"utf8");
+ assert.match(palette,/Complete submission and send signature requests/);
+ assert.match(palette,/value\.paymentMethod\|\|""/);
+ assert.doesNotMatch(palette,/value\.paymentMethod\|\|"mobile_money"/);
+ assert.match(palette,/Select bank account or mobile phone account for /);
+ assert.match(workspace,/There is no signer hierarchy or waiting order/);
+ assert.match(gateway,/const signerTasks=record\.signers\.map\(async row=>/);
+ assert.match(gateway,/Promise\.all\(\[Promise\.all\(signerTasks\),ownerTask\]\)/);
+});
