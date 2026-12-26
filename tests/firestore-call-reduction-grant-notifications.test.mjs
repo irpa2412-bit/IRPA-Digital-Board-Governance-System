@@ -4,17 +4,14 @@ import { readFileSync } from "node:fs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
-test("grant notifications consume the grant portal's existing snapshot instead of opening a duplicate listener", () => {
+test("grant notifications are portal-scoped and use a bounded one-shot read", () => {
   const app = read("../src/App.jsx");
-  const grant = read("../src/pages/GrantIntelligencePortal.jsx");
   const notifications = read("../src/components/GrantOpportunityNotifications.jsx");
 
   assert.doesNotMatch(app, /import GrantOpportunityNotifications from/);
-  assert.doesNotMatch(app, /<GrantOpportunityNotifications\s*\/>/);
-  assert.match(grant, /import GrantOpportunityNotifications from ["']\.\.\/components\/GrantOpportunityNotifications(?:\.jsx)?["']/);
-  assert.match(grant, /<GrantOpportunityNotifications\s+opportunities=\{records\}\s+uid=\{uid\}\s*\/>/);
-  assert.doesNotMatch(notifications, /from ["']firebase\/firestore["']/);
-  assert.doesNotMatch(notifications, /onSnapshot\s*\(/);
-  assert.match(notifications, /function GrantOpportunityNotifications\(\{\s*opportunities\s*=\s*\[\]\s*,\s*uid\s*=\s*""\s*\}/);
-  assert.match(notifications, /\[uid,\s*opportunities\]/);
+  assert.match(app, /active==="Grant Intelligence & Funding Opportunities"&&<GrantOpportunityNotifications\\s*\\/>/);
+  assert.match(notifications, /getDocs\\(query\\(collection\\(db,"grantOpportunities"\\),orderBy\\("createdAt","desc"\\),limit\\(50\\)\\)\\)/);
+  assert.doesNotMatch(notifications, /onSnapshot\\s*\\(/);
+  assert.doesNotMatch(notifications, /setInterval\\s*\\(/);
+  assert.match(notifications, /\\[uid\\]/);
 });
