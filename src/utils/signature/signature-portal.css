@@ -71,3 +71,45 @@
   color: #7c2d12;
   font-weight: 700;
 }
+.signature-portal-scope .signature-confidential-payment-file {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #c2410c;
+  border-radius: 8px;
+  background: #ffedd5;
+  color: #431407;
+  font-weight: 700;
+}
+.signature-portal-scope .signature-confidential-payment-file input[type="file"] {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px;
+  border: 1px solid #9a3412;
+  border-radius: 6px;
+  background: #fff;
+  color: #431407;
+}
+.signature-portal-scope .payment-final-submission {
+  border-color: #c2410c !important;
+  background: #ffedd5;
+  color: #431407;
+}
+.signature-portal-scope .payment-final-submission button[data-testid="payment-sheet-send-requests"] {
+  min-height: 46px;
+  padding: 10px 16px;
+  border: 1px solid #7c2d12;
+  border-radius: 7px;
+  background: #9a3412;
+  color: #fff7ed;
+  font-weight: 800;
+  cursor: pointer;
+}
+.signature-portal-scope .payment-final-submission button[data-testid="payment-sheet-send-requests"]:disabled {
+  opacity: 1;
+  background: #7c2d12;
+  color: #fff7ed;
+  cursor: progress;
+}
+
