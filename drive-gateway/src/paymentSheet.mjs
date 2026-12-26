@@ -908,7 +908,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           requesterUid:String(requester.uid),documentOwnerUid:String(input.documentOwnerUid),
           originalHash,originalStorageId,sharedRegions:config.sharedRegions,
           totalsRevealed:config.sharedRegions.some(region=>region.category==="totals"),signingMode:"PARALLEL",status:"PREPARED",
-          termsVersion:null,termsAcceptedAt:null,termsAcceptedByUid:null,createdAt:now().toISOString(),
+          createdAt:now().toISOString(),
           signers:config.signers.map(signer=>({
             signerId:String(signer.signerId),signerName:String(signer.signerName||"").slice(0,120),
             email:String(signer.email).trim().toLowerCase(),uid:null,rowRegion:signer.rowRegion,signatureField:signer.signatureField,
