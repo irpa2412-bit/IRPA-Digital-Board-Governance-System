@@ -101,7 +101,7 @@ export function expectedPaymentPagePixels(page){
  return {width:Math.ceil((rotated?crop.height:crop.width)*2),height:Math.ceil((rotated?crop.width:crop.height)*2),pageWidth:rotated?crop.height:crop.width,pageHeight:rotated?crop.width:crop.height};
 }
 export async function createPaymentPdfFromPngPages(pages,pageSizes){
- const pdf=await PDFDocument.create();pdf.setTitle("");pdf.setAuthor("");pdf.setSubject("");pdf.setCreator("");pdf.setProducer("");pdf.setKeywords([]);
+ const pdf=await PDFDocument.create({updateMetadata:false});
  for(let index=0;index<pages.length;index++){
   const image=await pdf.embedPng(pages[index].bytes),size=pageSizes[index],page=pdf.addPage([size.pageWidth,size.pageHeight]);
   page.drawImage(image,{x:0,y:0,width:size.pageWidth,height:size.pageHeight});
@@ -285,8 +285,8 @@ export function assertSignerCannotAccessOriginal({requestedAsset,signerId,record
 
 
 function stripPaymentPdfMetadata(pdf) {
-  const trailerInfo=pdf.context.trailerInfo;
-  if(trailerInfo&&Object.prototype.hasOwnProperty.call(trailerInfo,"Info"))delete trailerInfo.Info;
+  const trailerInfo=pdf.context.trailerInfo||{};
+  pdf.context.trailerInfo=Object.fromEntries(Object.entries(trailerInfo).filter(([key])=>key!=="Info"));
   for(const key of ["Metadata","AcroForm","Names","OCProperties","OpenAction","AA","AF"])pdf.catalog.delete(PDFName.of(key));
   for(const page of pdf.getPages()){
     for(const name of ["Annots","Metadata","OC","AA","AF"])page.node.delete(PDFName.of(name));
@@ -482,6 +482,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         const font=await pdf.embedFont(StandardFonts.HelveticaOblique),size=Math.max(7,Math.min(18,h*0.6));
         page.drawText(checked.value,{x,y:y+Math.max(1,(h-size)/2),size,font,maxWidth:w,color:rgb(0,0,0)});
       }
+      stripPaymentPdfMetadata(pdf);
       const signedBytes=new Uint8Array(await pdf.save({useObjectStreams:false,addDefaultPage:false,updateMetadata:false}));
       if(signedBytes.length>15*1024*1024)throw fail("Signed payment-sheet copy exceeds the 15 MB limit.",413,"PAYMENT_SHEET_SIGNED_COPY_TOO_LARGE");
       const signedHash=await sha256Hex(signedBytes),at=now().toISOString(),signaturePayload=new TextEncoder().encode(JSON.stringify({type:checked.type,value:checked.value}));
