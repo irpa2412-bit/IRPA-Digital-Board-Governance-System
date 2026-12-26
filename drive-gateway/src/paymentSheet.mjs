@@ -726,6 +726,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           let pdf;
           try{pdf=await PDFDocument.load(bytes,{updateMetadata:false});}catch{throw fail("Gateway-generated signer PDF is invalid.",422,"PAYMENT_SHEET_COPY_INVALID");}
           if(pdf.getPageCount()!==pageCount)throw fail("Gateway-generated signer PDF page count does not match the original.",422,"PAYMENT_SHEET_COPY_PAGE_COUNT");
+          await assertSanitizedRasterPaymentPdf(bytes);
           const storageId=await privatePut("payment-sheets/"+id+"/signers/"+signer.signerId+"/masked.pdf",bytes);
           stored.push(storageId);
           signerCopies.push({signerId:String(signer.signerId),storageId,copyHash:String(artifact.copyHash).toLowerCase(),originalHash,pageCount});
