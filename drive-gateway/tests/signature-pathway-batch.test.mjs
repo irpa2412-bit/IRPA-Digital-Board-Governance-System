@@ -9,7 +9,15 @@ const authEnd = workerSource.indexOf("async function assertActivatedPortalUser",
 const authSource = workerSource.slice(authStart, authEnd);
 
 test("18-document mocked Worker batch sends one document per request, caps concurrency at 3, retries at most 3 times, and stays within 8 subrequests", async () => {
-  assert.match(authSource, /getFirebaseJwks\(\)/, "Firebase ID-token signature verification uses one cold JWKS fetch");
+  assert.match(authSource, /getFirebaseJwks\(env\)/, "Firebase ID-token signature verification uses the request environment's JWKS source");
+  const jwksStart = workerSource.indexOf("async function getFirebaseJwks(env)");
+  const jwksEnd = workerSource.indexOf("\n}", jwksStart);
+  const jwksSource = workerSource.slice(jwksStart, jwksEnd);
+  assert.match(jwksSource, /LOCAL_TEST_MODE === "true"/, "test JWKS is available only in explicit local test mode");
+  assert.match(jwksSource, /IRPA_ENVIRONMENT === "staging"/, "test JWKS is restricted to staging");
+  assert.match(jwksSource, /startsWith\("demo-"\)/, "test JWKS is restricted to Firebase demo projects");
+  assert.match(jwksSource, /LOCAL_TEST_JWKS/, "test JWKS must be supplied explicitly by the emulator fixture");
+  assert.match(jwksSource, /www\.googleapis\.com\/service_accounts\/v1\/jwk\/securetoken/, "production and normal staging continue to use Google's Firebase signing keys");
   assert.match(authSource, /assertActivatedPortalUser\(claims, env\)/, "authentication performs the activation-profile Firestore read");
   assert.match(workerSource, /import \{[^}]*resolveActivatedIdentity[^}]*\} from "\.\/identityResolver\.mjs"/, "Gateway middleware imports the shared activated identity resolver");
   assert.match(workerSource, /const identity = await resolveActivatedIdentity\(/, "Gateway activation uses the shared resolver");

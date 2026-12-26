@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
+import { SignJWT } from "jose";
+import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { existsSync, unlinkSync, writeFileSync } from "node:fs";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
@@ -9,6 +11,21 @@ const FIRESTORE = "http://127.0.0.1:8080";
 const PROJECT = "demo-irpa-staging";
 const WORKER = `http://127.0.0.1:${PORT}`;
 const DEV_VARS = `${GATEWAY}/.dev.vars.staging`;
+const { publicKey: localTestPublicKey, privateKey: localTestPrivateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const localTestJwk = { ...localTestPublicKey.export({ format: "jwk" }), kid: "local-test-key", use: "sig", alg: "RS256" };
+const localTestJwks = JSON.stringify({ keys: [localTestJwk] });
+let firestoreTestEnvironment = null;
+
+async function makeTestIdToken(uid, email) {
+  return new SignJWT({ email, user_id: uid, email_verified: true })
+    .setProtectedHeader({ alg: "RS256", kid: "local-test-key", typ: "JWT" })
+    .setIssuer(`https://securetoken.google.com/${PROJECT}`)
+    .setAudience(PROJECT)
+    .setSubject(uid)
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .sign(localTestPrivateKey);
+}
 
 function log(label, value) {
   console.log(JSON.stringify({ step: label, ...value }));
@@ -29,7 +46,7 @@ async function waitFor(url, timeoutMs = 30000) {
 async function firestore(path, init = {}) {
   const response = await fetch(`${FIRESTORE}/v1/projects/${PROJECT}/databases/(default)/documents/${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...(init.headers || {}) }
+    headers: { Authorization: "Bearer owner", "Content-Type": "application/json", ...(init.headers || {}) }
   });
   const body = await response.text();
   let parsed = {};
@@ -42,14 +59,22 @@ function stringValue(value) { return { stringValue: String(value) }; }
 function boolValue(value) { return { booleanValue: Boolean(value) }; }
 function arrayValue(values) { return { arrayValue: { values: values.map(stringValue) } }; }
 
+function decodeFirestoreValue(value) {
+  if (Object.hasOwn(value, "stringValue")) return value.stringValue;
+  if (Object.hasOwn(value, "booleanValue")) return value.booleanValue;
+  if (Object.hasOwn(value, "integerValue")) return Number(value.integerValue);
+  if (Object.hasOwn(value, "doubleValue")) return value.doubleValue;
+  if (Object.hasOwn(value, "arrayValue")) return (value.arrayValue.values || []).map(decodeFirestoreValue);
+  if (Object.hasOwn(value, "mapValue")) return Object.fromEntries(Object.entries(value.mapValue.fields || {}).map(([key, nested]) => [key, decodeFirestoreValue(nested)]));
+  throw new Error("Unsupported Firestore emulator fixture value.");
+}
+
 async function setDoc(collection, id, fields) {
-  const response = await fetch(`${FIRESTORE}/v1/projects/${PROJECT}/databases/(default)/documents/${collection}?documentId=${encodeURIComponent(id)}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fields })
+  if (!firestoreTestEnvironment) throw new Error("Firestore emulator test environment is not initialized.");
+  const decoded = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, decodeFirestoreValue(value)]));
+  await firestoreTestEnvironment.withSecurityRulesDisabled(async context => {
+    await context.firestore().collection(collection).doc(id).set(decoded);
   });
-  const body = await response.text();
-  if (!response.ok) throw new Error(`Firestore seed ${response.status}: ${body}`);
 }
 
 function makePdf(size) {
@@ -63,10 +88,11 @@ function makePdf(size) {
 }
 
 async function request(path, { uid = "authorized-user", email = "authorized@example.test", body, headers = {}, method = "POST" } = {}) {
+  const idToken = await makeTestIdToken(uid, email);
   const response = await fetch(`${WORKER}${path}`, {
     method,
     headers: {
-      Authorization: `Bearer test:${uid}:${email}`,
+      Authorization: `Bearer ${idToken}`,
       "Content-Type": "application/json",
       ...headers
     },
@@ -78,7 +104,7 @@ async function request(path, { uid = "authorized-user", email = "authorized@exam
   return { status: response.status, body: parsed };
 }
 
-const workerEnv = `DRIVE_MOCK="true"\nLOCAL_TEST_MODE="true"\nFIREBASE_PROJECT_ID="${PROJECT}"\nFIRESTORE_EMULATOR_HOST="127.0.0.1:8080"\nFIRESTORE_COLLECTION_PREFIX="staging_"\nDRIVE_ROOT_FOLDER_NAME="IRPA Governance System - STAGING"\n`;
+const workerEnv = `DRIVE_MOCK="true"\nLOCAL_TEST_MODE="true"\nIRPA_ENVIRONMENT="staging"\nLOCAL_TEST_JWKS=${localTestJwks}\nFIREBASE_PROJECT_ID="${PROJECT}"\nFIRESTORE_EMULATOR_HOST="127.0.0.1:8080"\nFIRESTORE_COLLECTION_PREFIX="staging_"\nDRIVE_ROOT_FOLDER_NAME="IRPA Governance System - STAGING"\n`;
 writeFileSync(DEV_VARS, workerEnv);
 
 const worker = spawn("npx", ["wrangler", "dev", "--config", "wrangler.toml", "--env", "staging", "--local", "--test-scheduled", "--port", String(PORT), "--log-level", "error"], {
@@ -91,6 +117,7 @@ worker.stderr.on("data", chunk => process.stderr.write(`[wrangler] ${chunk}`));
 
 try {
   await waitFor(`${WORKER}/health`);
+  firestoreTestEnvironment = await initializeTestEnvironment({ projectId: PROJECT, firestore: { host: "127.0.0.1", port: 8080 } });
   log("worker-ready", { status: 200 });
 
   await fetch(`${FIRESTORE}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: "DELETE" });
@@ -179,8 +206,51 @@ try {
   log("cleanup-job-finds-and-removes-pending-record", { httpStatus: cleanup.status, response: cleanupText, stateAfter: cleanupState.body });
   if (!cleanup.ok || (cleanupState.body?.pending || []).length !== 0) throw new Error("Cleanup job did not clear the pending rollback.");
 
+  const cashUid="dio-cash-receipt-e2e";
+  const cashEmail="dio-cash-receipt-e2e@example.test";
+  const cashRole="Director of Internal Oversight";
+  await setDoc("staging_employees",cashUid,{
+    uid:stringValue(cashUid),
+    email:stringValue(cashEmail),
+    name:stringValue("DIO Cash Receipt Emulator"),
+    role:stringValue(cashRole),
+    status:stringValue("Active"),
+    accountActivated:boolValue(true)
+  });
+  const authority=await request("/api/auth/access-authority-session",{uid:cashUid,email:cashEmail,body:{authorityRole:cashRole}});
+  log("cash-receipt-emulator-authority-session",{httpStatus:authority.status,response:authority.body});
+  if(authority.status!==200||!authority.body?.sessionId)throw new Error("DIO emulator authority session could not be verified.");
+  const authorityHeaders={"x-irpa-access-session":authority.body.sessionId};
+
+  const cashAuthorisers=await request("/api/document-governance/authorisers?documentType=CASH_RECEIPT",{uid:cashUid,email:cashEmail,headers:authorityHeaders,method:"GET"});
+  log("cash-receipt-authorisers-not-required",{httpStatus:cashAuthorisers.status,response:cashAuthorisers.body});
+  if(cashAuthorisers.status!==200||cashAuthorisers.body?.required!==false||(cashAuthorisers.body?.authorisers||[]).length!==0)throw new Error("Cash Receipt must not enter the authorisation-request workflow.");
+
+  const cashRequest=await request("/api/document-governance/requests",{uid:cashUid,email:cashEmail,headers:authorityHeaders,body:{documentType:"CASH_RECEIPT",details:{payer:"Emulator payer",amount:2500,currency:"TZS"}}});
+  log("cash-receipt-request-rejected",{httpStatus:cashRequest.status,response:cashRequest.body});
+  if(cashRequest.status!==400||cashRequest.body?.code!=="DOCUMENT_AUTHORIZATION_NOT_REQUIRED")throw new Error("Cash Receipt request path was not rejected before any approval record could be created.");
+
+  const cashIssue=await request("/api/document-lifecycle/issue",{uid:cashUid,email:cashEmail,headers:authorityHeaders,body:{documentType:"CASH_RECEIPT",fields:{date:"2026-12-20",payer:"Emulator payer",amount:"2500",currency:"TZS",paymentMethod:"BANK_TRANSFER",sourceReference:"EMULATOR-CR-001"}}});
+  log("cash-receipt-direct-issue",{httpStatus:cashIssue.status,response:cashIssue.body});
+  if(cashIssue.status!==201||!cashIssue.body?.documentId||!cashIssue.body?.reference||!cashIssue.body?.verificationToken)throw new Error("Authorised DIO direct Cash Receipt issue failed.");
+  if(cashIssue.body.authorisation!==null||cashIssue.body.officialStampRequired!==false||cashIssue.body.issuerAuthorityRole!==cashRole||cashIssue.body.issuerSignatureVerified!==true||cashIssue.body.reconciliationStatus!=="PENDING")throw new Error("Cash Receipt direct issue metadata, QR or no-stamp policy failed.");
+
+  const storedCash=await firestore("staging_documents/"+encodeURIComponent(cashIssue.body.documentId));
+  if(!storedCash.fields?.issuerSignatureVerified?.booleanValue||storedCash.fields?.reconciliationStatus?.stringValue!=="PENDING"||Object.hasOwn(storedCash.fields||{},"stampId")||Object.hasOwn(storedCash.fields||{},"officialStampRequired"))throw new Error("Cash Receipt emulator record lacks verified issuer/reconciliation metadata or contains stamp metadata.");
+
+  const cashPdf=Buffer.from(makePdf(4096)).toString("base64");
+  const cashWorkbook=Buffer.from("PK\\x03\\x04IRPA-EMULATOR-XLSX","binary").toString("base64");
+  const attached=await request("/api/document-lifecycle/attach-issued-pdf",{uid:cashUid,email:cashEmail,headers:authorityHeaders,body:{documentId:cashIssue.body.documentId,base64:cashPdf,workbookBase64:cashWorkbook}});
+  log("cash-receipt-pdf-and-workbook-attached",{httpStatus:attached.status,response:attached.body});
+  if(attached.status!==200||attached.body?.issuanceStatus!=="ISSUED"||!attached.body?.fileId||!attached.body?.workbookFileId)throw new Error("Cash Receipt final PDF/Excel archive attachment failed without a stamp.");
+
+  const verified=await request("/api/document-lifecycle/verify?token="+encodeURIComponent(cashIssue.body.verificationToken),{uid:cashUid,email:cashEmail,method:"GET"});
+  log("cash-receipt-qr-verification",{httpStatus:verified.status,response:verified.body});
+  if(verified.status!==200||verified.body?.valid!==true||verified.body?.authenticityStatus!=="VALID"||verified.body?.reference!==cashIssue.body.reference||verified.body?.documentType!=="CASH_RECEIPT")throw new Error("Cash Receipt QR verification did not resolve to the issued document.");
+
   console.log("E2E RESULT: PASS");
 } finally {
   worker.kill("SIGTERM");
+  if (firestoreTestEnvironment) await firestoreTestEnvironment.cleanup();
   if (existsSync(DEV_VARS)) unlinkSync(DEV_VARS);
 }
