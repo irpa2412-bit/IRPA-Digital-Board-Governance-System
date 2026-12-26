@@ -16,7 +16,13 @@ export default defineConfig(({ mode }) => {
   const assetBuildId = String(process.env.GITHUB_SHA || process.env.VITE_BUILD_COMMIT || process.env.VITE_BUILD_STAMP || "local")
     .replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 12);
   const fixtureInputs = authenticatedBrowserFixture
-    ? { input: { main: resolve(process.cwd(), "index.html"), fundraisingRegistryHarness: resolve(process.cwd(), "tests/browser/fundraising-registry-harness.html") } }
+    ? {
+        input: {
+          main: resolve(process.cwd(), "index.html"),
+          fundraisingRegistryHarness: resolve(process.cwd(), "tests/browser/fundraising-registry-harness.html"),
+          paymentSheetSigningHarness: resolve(process.cwd(), "tests/browser/payment-sheet-signing-harness.html")
+        }
+      }
     : {};
 
   if (stagingBuild && !configuredGatewayUrl) {

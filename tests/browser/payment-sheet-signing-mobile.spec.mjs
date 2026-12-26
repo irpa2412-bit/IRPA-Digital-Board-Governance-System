@@ -3,13 +3,40 @@ import {createHash} from "node:crypto";
 const gateway="**/api/payment-sheets/PAY-test1234";
 const pdf="%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF";
 const pdfHash=createHash("sha256").update(pdf).digest("hex");
+test("payment signer raster reveals only shared fields and the assigned signer's own row",async({page})=>{
+ await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=mask-probe");
+ await expect.poll(()=>page.evaluate(()=>typeof window.__paymentSheetMaskPixelProbe)).toBe("function");
+ const pixels=await page.evaluate(()=>window.__paymentSheetMaskPixelProbe());
+ expect(pixels.shared).toEqual([0,204,68,255]);
+ expect(pixels.ownRow).toEqual([34,85,238,255]);
+ expect(pixels.ownSignature).toEqual([187,34,221,255]);
+ expect(pixels.otherSignerRow).toEqual([0,0,0,255]);
+ expect(pixels.unmarkedField).toEqual([0,0,0,255]);
+ expect(pixels.pageCorner).toEqual([0,0,0,255]);
+});
+
+test("actual PDF.js source rendering is raster-masked before Gateway PDF creation",async({page})=>{
+ await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=mask-probe");
+ await expect.poll(()=>page.evaluate(()=>typeof window.__paymentSheetRenderedPdfMaskProbe)).toBe("function");
+ const pixels=await page.evaluate(()=>window.__paymentSheetRenderedPdfMaskProbe());
+ expect(pixels.width).toBe(200);expect(pixels.height).toBe(200);
+ const near=(actual,expected,tolerance=8)=>actual.slice(0,3).every((value,index)=>Math.abs(value-expected[index])<=tolerance)&&actual[3]===255;
+ expect(near(pixels.shared,[0,204,51])).toBe(true);
+ expect(near(pixels.ownRow,[33,84,237])).toBe(true);
+ expect(near(pixels.ownSignature,[186,33,222])).toBe(true);
+ expect(pixels.otherSignerRow).toEqual([0,0,0,255]);
+ expect(pixels.unmarkedField).toEqual([0,0,0,255]);
+ expect(pixels.pageCorner).toEqual([0,0,0,255]);
+});
+
 test("owner collection page fits a phone viewport and keeps rows readable",async({page})=>{
  await page.setViewportSize({width:360,height:800});
  const ownerAssetSessionHeaders=[];
- await page.route(/\/api\/payment-sheets\/PAY-test1234\/(?:collection|source\.pdf|compiled\.pdf)(?:\?.*)?$/,async route=>{
+ await page.route(/\/api\/payment-sheets\/PAY-test1234\/(?:collection|source\.pdf|compiled\.pdf|requester-signed\/s1\.pdf|requester-payment-details\/s1\.pdf)(?:\?.*)?$/,async route=>{
   const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET, OPTIONS","access-control-allow-headers":"authorization, x-payment-session, content-type","access-control-expose-headers":"x-document-sha256"};
   if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers:cors});
   const url=new URL(route.request().url());
+  if(url.pathname.endsWith("/requester-signed/s1.pdf")||url.pathname.endsWith("/requester-payment-details/s1.pdf"))return route.fulfill({status:200,contentType:"application/pdf",headers:cors,body:pdf});
   if(url.pathname.endsWith("/collection")){
    expect(url.searchParams.has("session")).toBe(false);
    return route.fulfill({status:200,contentType:"application/json",headers:cors,body:JSON.stringify({ok:true,id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"IN_PROGRESS",sessionToken:"owner-session",sourceHash:pdfHash,compiledSheetHash:pdfHash,rows:[{signerId:"s1",signerName:"Signer One",status:"SIGNED",signedAt:"2026-12-25T10:00:00Z"},{signerId:"s2",signerName:"Signer Two",status:"PENDING",signedAt:null},{signerId:"s3",signerName:"Signer Three",status:"PENDING",signedAt:null}]})});
@@ -24,6 +51,12 @@ test("owner collection page fits a phone viewport and keeps rows readable",async
  await expect(page.locator("tbody tr").nth(0).locator("td").nth(1)).toHaveText("Signed");
  await expect(page.locator("tbody tr").nth(1).locator("td").nth(1)).toHaveText("Pending");
  await expect(page.locator("tbody tr").nth(2).locator("td").nth(1)).toHaveText("Pending");
+ const signedDownloadPromise=page.waitForEvent("download");
+ await page.getByRole("button",{name:"Download signed document"}).click();
+ expect((await signedDownloadPromise).suggestedFilename()).toBe("IRPA-signed-payment-document.pdf");
+ const detailsDownloadPromise=page.waitForEvent("download");
+ await page.getByRole("button",{name:"Download Gateway payment details"}).click();
+ expect((await detailsDownloadPromise).suggestedFilename()).toBe("IRPA-payment-particulars.pdf");
  await expect.poll(()=>ownerAssetSessionHeaders.includes("owner-session")).toBe(true);
  const dimensions=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));
  expect(dimensions.document,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
@@ -46,6 +79,7 @@ test("signer page fits a phone viewport and completes a signing interaction in u
  await page.getByLabel("I consent to sign this payment sheet electronically.").check();
  await page.getByRole("button",{name:"Sign this payment sheet"}).click();
  await expect(page.getByText("Your signature has been recorded.")).toBeVisible({timeout:15000});
+ await expect(page.getByTitle("Your masked payment-sheet copy")).toHaveCount(0);
  const signingMs=Date.now()-started;console.log("[PAYMENT_SHEET_SIGNING_TIME_MS] "+signingMs);
  expect(signingMs).toBeLessThan(60000);
  const dimensions=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));

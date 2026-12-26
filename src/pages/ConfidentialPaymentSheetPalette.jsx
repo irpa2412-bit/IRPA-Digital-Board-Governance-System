@@ -1,11 +1,12 @@
 import React,{useCallback,useEffect,useMemo,useRef,useState} from "react";
 import * as pdfjsLib from "pdfjs-dist";
-import PdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker&inline";
+import PdfWorker from "../utils/paymentSheetPdfWorker.mjs?worker&inline";
 import { downloadControlledDocumentBytes } from "../firebase/signatureStorage";
 import { auth } from "../firebase/config";
 import { getGoogleDriveGatewayUrl } from "../firebase/gatewayUrl";
-import { copyAllowedPaymentRegions, validatePaymentMaskPlan } from "../utils/paymentSheetRaster.mjs";
+import { copyAllowedPaymentRegions, ensurePaymentPdfJsMapCompatibility, validatePaymentMaskPlan } from "../utils/paymentSheetRaster.mjs";
 
+ensurePaymentPdfJsMapCompatibility();
 pdfjsLib.GlobalWorkerOptions.workerPort=new PdfWorker();
 const clean=value=>String(value??"").trim();
 const categories=[
@@ -108,7 +109,7 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
     const rect=r=>({...r,x:r.x*100,y:r.y*100,width:r.width*100,height:r.height*100});
     if(!row||!signature)throw new Error("Mark both the row and signature field for "+signer.name+".");
     const terms=signerPayment[signer.uid]||{};
-    return {signerId:signer.uid,signerName:signer.name,email:signer.email,rowRegion:rect(row),signatureField:rect(signature),amount:Number(terms.amount||0),currency:String(terms.currency||"TZS").toUpperCase(),paymentMethod:terms.paymentMethod||"mobile_money",signerFillsOwnParticulars:terms.particularsMode==="signer"};
+    return {signerId:signer.uid,signerName:signer.name,email:signer.email,rowRegion:rect(row),signatureField:rect(signature),amount:Number(terms.amount||0),currency:String(terms.currency||"TZS").toUpperCase(),paymentMethod:terms.paymentMethod||"mobile_money",signerFillsOwnParticulars:true};
    });
    const manifest={documentType:"PAYMENT_SHEET",title:sheetTitle.trim(),period:period.trim(),requesterUid:auth.currentUser.uid,documentOwnerUid:auth.currentUser.uid,ownerCollectionEmail:ownerEmail,sharedRegions,signers:signerManifest};
    const form=new FormData();form.append("manifest",JSON.stringify(manifest));
@@ -210,6 +211,17 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
    const url=URL.createObjectURL(await response.blob()),link=document.createElement("a");link.href=url;link.download="IRPA-payment-finance-report.pdf";link.click();URL.revokeObjectURL(url);
   }catch(e){setManageError(e?.message||"Finance PDF could not be downloaded.");}
  };
+ const downloadRequesterDocument=async(row,kind)=>{
+  try{
+   if(!gatewayResult?.id||!auth.currentUser)throw new Error("The authenticated requester session is required.");
+   const token=await auth.currentUser.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
+   const route=kind==="signed"?"requester-signed":"requester-payment-details";
+   const filename=kind==="signed"?"IRPA-signed-payment-document.pdf":"IRPA-payment-particulars.pdf";
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(gatewayResult.id)+"/"+route+"/"+encodeURIComponent(row.signerId)+".pdf",{headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store"});
+   if(!response.ok){const result=await response.json().catch(()=>({}));throw new Error(result.error||"The requester document is not available.");}
+   const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(e){setManageError(e?.message||"The requester document could not be downloaded.");}
+ };
  const sendInvitations=async()=>{
   setError("");setDispatchBusy(true);
   try{
@@ -225,22 +237,44 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
  };
  const markReviewed=(uid,value)=>{const next=copies.map(copy=>copy.signerUid===uid?{...copy,reviewed:value}:copy);setReviewed(prev=>({...prev,[uid]:value}));setCopies(next);onCopiesReady(next.length>0&&next.every(copy=>copy.reviewed)?next:[]);};
  return <section className="panel" data-payment-sheet-palette="true" style={{margin:"16px 0",border:"2px solid var(--border)"}}>
+  <style>{`
+   [data-payment-sheet-palette] .payment-assignment-pane{margin-top:14px;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--surface-raised,rgba(15,118,110,.055));box-shadow:inset 0 1px 0 rgba(255,255,255,.55)}
+   [data-payment-sheet-palette] .payment-assignment-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+   [data-payment-sheet-palette] .payment-assignment-heading h4{margin:0 0 4px;font-size:1rem;font-weight:750;letter-spacing:.01em}
+   [data-payment-sheet-palette] .payment-assignment-heading p{margin:0;max-width:720px;font-size:.88rem;line-height:1.45}
+   [data-payment-sheet-palette] .payment-assignment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;align-items:end}
+   [data-payment-sheet-palette] .payment-assignment-field{display:grid;align-content:start;gap:7px;min-width:0;padding:11px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface,#fff);font-size:.84rem;font-weight:700;color:var(--text)}
+   [data-payment-sheet-palette] .payment-assignment-field input,[data-payment-sheet-palette] .payment-assignment-field select{width:100%;min-width:0;min-height:42px;margin:0;padding:9px 10px;border:1px solid var(--input-border,var(--border));border-radius:7px;background:var(--input-bg,var(--surface,#fff));color:var(--text);font:inherit;font-weight:500}
+   [data-payment-sheet-palette] .payment-assignment-field:focus-within{border-color:var(--accent,#0f766e);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent,#0f766e) 18%,transparent)}
+   [data-payment-sheet-palette] .payment-assignment-field select{cursor:pointer}
+   [data-payment-sheet-palette] .payment-assignment-paging{display:flex;gap:8px;align-items:center;justify-content:flex-start;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface,#fff)}
+   [data-payment-sheet-palette] .payment-assignment-paging strong{font-variant-numeric:tabular-nums}
+   [data-payment-sheet-palette] .payment-assignment-context{display:flex;align-items:flex-start;gap:9px;margin-top:12px;padding:10px 12px;border-left:3px solid var(--accent,#0f766e);border-radius:6px;background:var(--surface,#fff);font-size:.84rem;line-height:1.45}
+   [data-payment-sheet-palette] .payment-assignment-context strong{white-space:nowrap}
+   @media(max-width:560px){[data-payment-sheet-palette] .payment-assignment-pane{padding:11px}[data-payment-sheet-palette] .payment-assignment-heading{display:block}[data-payment-sheet-palette] .payment-assignment-context{display:block}[data-payment-sheet-palette] .payment-assignment-context strong{display:block;margin-bottom:3px}}
+  `}</style>
   <div className="panel-heading"><div><span className="eyebrow">PAYMENT-ONLY REDACTION WORKSPACE</span><h3>Mark shared regions and each signer’s own row</h3><p className="muted">Only marked shared content and the selected signer’s row/signature pixels are copied into that signer’s PNG pages. Every other pixel is replaced with solid black before Gateway PDF creation. Totals remain hidden unless explicitly marked as a shared region.</p></div></div>
-  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10}}><label>Payment sheet title<input value={sheetTitle} onChange={e=>{setSheetTitle(e.target.value);setGatewayResult(null)}}/></label><label>Payment period<input value={period} onChange={e=>{setPeriod(e.target.value);setGatewayResult(null)}} placeholder="e.g. December 2026"/></label>
-   <label>Region type<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
-   <label>Signer<select value={signerUid} onChange={e=>setSignerUid(e.target.value)}>{signers.map(s=><option key={s.uid} value={s.uid}>{s.name}</option>)}</select></label>
-   <div style={{display:"flex",gap:8,alignItems:"end"}}><button type="button" className="secondary-button" disabled={pageNumber<=1} onClick={()=>changePage(pageNumber-1)}>Previous page</button><span>Page {pageNumber}/{pageCount||"—"}</span><button type="button" className="secondary-button" disabled={pageNumber>=pageCount} onClick={()=>changePage(pageNumber+1)}>Next page</button></div>
+  <div className="payment-assignment-pane" aria-labelledby="payment-assignment-title">
+   <div className="payment-assignment-heading"><div><h4 id="payment-assignment-title">Field assignment</h4><p className="muted">Set the document details, choose what this marked area represents, then assign signer-specific areas to the correct person.</p></div></div>
+   <div className="payment-assignment-grid">
+    <label className="payment-assignment-field">Payment sheet title<input value={sheetTitle} onChange={e=>{setSheetTitle(e.target.value);setGatewayResult(null)}}/></label>
+    <label className="payment-assignment-field">Payment period<input value={period} onChange={e=>{setPeriod(e.target.value);setGatewayResult(null)}} placeholder="e.g. December 2026"/></label>
+    <label className="payment-assignment-field">Region type<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select></label>
+    <label className="payment-assignment-field">Signer<select value={signerUid} onChange={e=>setSignerUid(e.target.value)} disabled={["title","period","currency","headings","declaration","totals"].includes(category)}>{signers.map(s=><option key={s.uid} value={s.uid}>{s.name}</option>)}</select></label>
+    <div className="payment-assignment-paging"><button type="button" className="secondary-button" disabled={pageNumber<=1} onClick={()=>changePage(pageNumber-1)}>Previous page</button><strong>Page {pageNumber}/{pageCount||"—"}</strong><button type="button" className="secondary-button" disabled={pageNumber>=pageCount} onClick={()=>changePage(pageNumber+1)}>Next page</button></div>
+   </div>
+   <div className="payment-assignment-context"><strong>Assignment rule</strong><span>{["title","period","currency","headings","declaration","totals"].includes(category)?"This is shared content: it will be visible to every signer whose copy includes this shared region.":"This is private signer content: only the selected signer will receive this marked row or signature area."}</span></div>
   </div>
   <section style={{marginTop:16,border:"1px solid var(--border)",borderRadius:8,padding:12}}>
-   <h4>Payment allocation and entry responsibility</h4>
-   <p className="muted">Set the payer-authorised amount, currency and payment method for each signer. Particulars are encrypted in Gateway storage; they are not placed in invitation or notification emails.</p>
+   <h4>Requester-declared payment instructions</h4>
+   <p className="muted">The requester sets the authorised amount, currency and payment method under IRPA policy. Each signer supplies their own receiving bank or mobile-money particulars for that declared method. Gateway encrypts those particulars and keeps them out of invitations and notification emails.</p>
    <div style={{display:"grid",gap:10}}>
     {signers.map(signer=>{const value=signerPayment[signer.uid]||{};return <article key={signer.uid} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:8,padding:10,border:"1px solid var(--border)",borderRadius:8}}>
      <strong style={{gridColumn:"1/-1"}}>{signer.name}</strong>
      <label>Amount<input type="number" min="0.01" step="0.01" disabled={!!gatewayResult} value={value.amount||""} onChange={e=>updateSignerPayment(signer.uid,"amount",e.target.value)}/></label>
      <label>Currency<input maxLength="3" disabled={!!gatewayResult} value={value.currency||"TZS"} onChange={e=>updateSignerPayment(signer.uid,"currency",e.target.value.toUpperCase())}/></label>
      <label>Payment method<select disabled={!!gatewayResult} value={value.paymentMethod||"mobile_money"} onChange={e=>updateSignerPayment(signer.uid,"paymentMethod",e.target.value)}><option value="mobile_money">Mobile money</option><option value="bank_account">Bank account</option></select></label>
-     <label>Who enters particulars?<select disabled={!!gatewayResult} value={value.particularsMode||"assigner"} onChange={e=>updateSignerPayment(signer.uid,"particularsMode",e.target.value)}><option value="assigner">Payer enters</option><option value="signer">Signer enters</option></select></label>
+     <p className="muted" style={{gridColumn:"1/-1",margin:0}}>Receiving particulars: entered by the assigned signer.</p>
     </article>})}
    </div>
   </section>
@@ -266,6 +300,10 @@ export default function PaymentSheetPalette({sourceUrl,documentId,recipients=[],
     <div style={{overflowX:"auto",marginTop:10}}><table style={{width:"100%",minWidth:640,borderCollapse:"collapse"}}><thead><tr><th>Signer</th><th>Signature</th><th>Payment</th><th>Paid at</th></tr></thead><tbody>{payerRows.map(row=><tr key={row.signerId}><td>{row.signerName}<div className="table-subtext">{row.amount} {row.currency}</div></td><td>{row.status==="PAID"?"SIGNED":row.status}</td><td>{row.status==="PAID"?"PAID":row.paymentMethod==="mobile_money"&&!row.mobileNumberVerified?"Mobile verification pending":"Pending payment"}</td><td>{row.paidAt||"—"}</td></tr>)}</tbody></table></div>
     {payerRows.map(row=><article key={row.signerId} style={{marginTop:12,padding:12,border:"1px solid var(--border)",borderRadius:8}}>
      <strong>{row.signerName} — {row.status}</strong>
+     {row.status==="SIGNED"||row.status==="PAID"?<div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:8}}>
+      <button type="button" onClick={()=>downloadRequesterDocument(row,"signed")}>Download signed document</button>
+      <button type="button" onClick={()=>downloadRequesterDocument(row,"details")}>Download Gateway bank / payment details</button>
+     </div>:null}
      {row.particularsMode==="signer"&&row.particulars&&<p style={{margin:"8px 0"}}>{row.paymentMethod==="mobile_money"?[row.particulars.provider,row.particulars.mobileNumber,row.particulars.registeredName].filter(Boolean).join(" · "):[row.particulars.bankName,row.particulars.accountName,row.particulars.accountNumber,row.particulars.branchOrSwift].filter(Boolean).join(" · ")}</p>}
      {row.particularsMode==="assigner"&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:8,marginTop:8}}>
       {row.paymentMethod==="mobile_money"?<><label>Mobile provider<input value={row.particulars?.provider||""} onChange={e=>updatePayerParticular(row.signerId,"provider",e.target.value)}/></label><label>Mobile number<input value={row.particulars?.mobileNumber||""} onChange={e=>updatePayerParticular(row.signerId,"mobileNumber",e.target.value)}/></label><label>Registered name<input value={row.particulars?.registeredName||""} onChange={e=>updatePayerParticular(row.signerId,"registeredName",e.target.value)}/></label></>:<><label>Bank name<input value={row.particulars?.bankName||""} onChange={e=>updatePayerParticular(row.signerId,"bankName",e.target.value)}/></label><label>Account name<input value={row.particulars?.accountName||""} onChange={e=>updatePayerParticular(row.signerId,"accountName",e.target.value)}/></label><label>Account number<input value={row.particulars?.accountNumber||""} onChange={e=>updatePayerParticular(row.signerId,"accountNumber",e.target.value)}/></label><label>Branch / SWIFT<input value={row.particulars?.branchOrSwift||""} onChange={e=>updatePayerParticular(row.signerId,"branchOrSwift",e.target.value)}/></label></>}
