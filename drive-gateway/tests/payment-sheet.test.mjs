@@ -507,3 +507,19 @@ test("Finance PDF access is granted only to the office designated on that sheet 
  assert.equal(events[0].confidentialityLevel,"L2");
  assert.ok(!["amount","signerName","particulars","accountNumber","mobileNumber"].some(key=>Object.hasOwn(events[0],key)));
 });
+
+test("owner and oversight full-sheet/source reads append data-minimal payment audit events",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage();
+ const sourceBytes=new Uint8Array([1,2,3,4]),compiledBytes=new Uint8Array([5,6,7,8]);
+ const source=await storage.put({path:"payment-sheets/synthetic/source.pdf",bytes:sourceBytes,contentType:"application/pdf"});
+ const compiled=await storage.put({path:"payment-sheets/synthetic/compiled.pdf",bytes:compiledBytes,contentType:"application/pdf"});
+ await meta.create("paymentSheets","synthetic-audit-sheet",{id:"synthetic-audit-sheet",recordOrigin:"TRIAL",environment:"TRIAL",trialData:true,fixture:true,fixtureRunId:"synthetic-audit-run",confidentialityLevel:"L2",requesterUid:"owner-test",documentOwnerUid:"owner-test",originalStorageId:source.id,originalHash:await sha256Hex(sourceBytes),compiledSheetStorageId:compiled.id,compiledSheetHash:await sha256Hex(compiledBytes),signers:[]});
+ const service=createPaymentSheetService({meta,storage,env:{}});
+ await service.getFullSheetAsset({id:"synthetic-audit-sheet",user:{uid:"owner-test"},asset:"source"});
+ await service.getFullSheetAsset({id:"synthetic-audit-sheet",user:{uid:"owner-test"},asset:"compiled"});
+ await service.oversightOverview({id:"synthetic-audit-sheet",user:{uid:"oversight-test"},oversightRole:"Director Internal Oversight"});
+ const events=await meta.list("paymentSheets_audit");
+ assert.deepEqual(events.map(event=>event.event),["PAYMENT_SOURCE_PDF_READ","PAYMENT_FULL_SHEET_PDF_READ","PAYMENT_FULL_SHEET_OVERSIGHT_READ"]);
+ assert.ok(events.every(event=>event.actorOffice&&event.actorUid&&event.capacity&&event.at));
+ assert.ok(events.every(event=>!["amount","signerName","name","email","particulars","accountNumber","mobileNumber"].some(key=>Object.hasOwn(event,key))));
+});
