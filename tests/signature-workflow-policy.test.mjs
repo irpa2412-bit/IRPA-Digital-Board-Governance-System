@@ -532,6 +532,9 @@ test("confidential payment requester completion submits explicit parallel signat
  assert.ok(palette.includes('data-testid="payment-sheet-final-submission"'));
  assert.ok(palette.includes('data-testid="payment-sheet-send-requests"'));
  assert.ok(palette.includes("const sendActionReady=Boolean(gatewayResult?.id&&copies.length>0"));
+ const browserSpec=fs.readFileSync(new URL("./browser/payment-sheet-signing-mobile.spec.mjs",import.meta.url),"utf8");
+ assert.match(browserSpec,/getByRole\("textbox",\{name:"Payment period"\}\)/);
+ assert.match(browserSpec,/requester can upload a payment PDF, generate masked copies and send parallel requests/);
  assert.ok(palette.includes("Masking instructions: choose a region type above"));
  assert.match(gateway,/const signerTasks=record\.signers\.map\(async row=>/);
  assert.match(gateway,/Promise\.all\(\[Promise\.all\(signerTasks\),ownerTask\]\)/);
