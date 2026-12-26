@@ -276,7 +276,7 @@ test("real Gateway routes complete payment-only send, three verified signer sign
  const ctx={
   authenticate:async request=>identities[request.headers.get("x-test-user")]||null,
   verifyFreshEmail:async user=>{if(user?.emailVerified!==true)throw Object.assign(new Error("email verification required"),{status:403});return user;},
-  firestore:{get:(c,id)=>{firestoreCollections.push(c);return meta.get(c,id);},create:(c,id,v)=>{firestoreCollections.push(c);return meta.create(c,id,v);},update:(c,id,v)=>{firestoreCollections.push(c);return meta.update(c,id,v);}},
+  firestore:{get:(c,id)=>{firestoreCollections.push(c);return meta.get(c,id);},list:(c,field,value,limit)=>{firestoreCollections.push(c);return meta.list(c,field,value,limit);},create:(c,id,v)=>{firestoreCollections.push(c);return meta.create(c,id,v);},update:(c,id,v)=>{firestoreCollections.push(c);return meta.update(c,id,v);}},
   storage:{put:item=>{storagePaths.push(item.path);return storage.put(item);},get:(path,id)=>{storagePaths.push(path);return storage.get(id);},delete:(path,id)=>{storagePaths.push(path);return storage.delete(id);}},
   audit:{write:async(id,event)=>{firestoreCollections.push("paymentSheets_audit");auditEvents.push(event);return{ok:true};}},
   mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}},
@@ -482,12 +482,17 @@ test("non-owner signer copies must be flattened, image-only and metadata-free", 
   const { assertSanitizedRasterPaymentPdf } = await import("../src/paymentSheet.mjs");
   const raster=await PDFDocument.create(),page=raster.addPage([32,32]),image=await raster.embedPng(makePng(32,32));
   page.drawImage(image,{x:0,y:0,width:32,height:32});
-  const rasterBytes=new Uint8Array(await raster.save({useObjectStreams:false}));
+  raster.setTitle("");raster.setAuthor("");raster.setSubject("");raster.setCreator("");raster.setProducer("");raster.setKeywords([]);raster.setLanguage("");
+  const rasterBytes=new Uint8Array(await raster.save({useObjectStreams:false,updateMetadata:false}));
   assert.equal(await assertSanitizedRasterPaymentPdf(rasterBytes),true);
+  const metadataPdf=await PDFDocument.create(),metadataPage=metadataPdf.addPage([32,32]),metadataImage=await metadataPdf.embedPng(makePng(32,32));
+  metadataPage.drawImage(metadataImage,{x:0,y:0,width:32,height:32});
+  const metadataBytes=new Uint8Array(await metadataPdf.save({useObjectStreams:false}));
+  await assert.rejects(()=>assertSanitizedRasterPaymentPdf(metadataBytes),error=>error.code==="PAYMENT_SHEET_COPY_SANITIZATION_FAILED"&&String(error.message).includes("document-metadata"));
   const textPdf=await PDFDocument.create(),textPage=textPdf.addPage([32,32]),font=await textPdf.embedFont(StandardFonts.Helvetica);
   textPage.drawText("hidden source text",{x:1,y:1,font,size:6});
-  const textBytes=new Uint8Array(await textPdf.save({useObjectStreams:false}));
-  await assert.rejects(()=>assertSanitizedRasterPaymentPdf(textBytes),error=>error.code==="PAYMENT_SHEET_COPY_SANITIZATION_FAILED");
+  const textBytes=new Uint8Array(await textPdf.save({useObjectStreams:false,updateMetadata:false}));
+  await assert.rejects(()=>assertSanitizedRasterPaymentPdf(textBytes),error=>error.code==="PAYMENT_SHEET_COPY_SANITIZATION_FAILED"&&String(error.message).includes("font-resource"));
 });
 
 test("Finance PDF access is granted only to the office designated on that sheet and is audited",async()=>{
