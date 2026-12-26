@@ -248,7 +248,7 @@ export async function assertSanitizedRasterPaymentPdf(bytes) {
     const entries=xObjects&&typeof xObjects.entries==="function"?xObjects.entries():[];
     const imageOnly=entries.length===1&&entries.every(([,reference])=>{
       const object=pdf.context.lookup(reference);
-      return object?.get?.(PDFName.of("Subtype"))?.toString()==="/Image";
+      return object?.dict?.get?.(PDFName.of("Subtype"))?.toString()==="/Image"||object?.get?.(PDFName.of("Subtype"))?.toString()==="/Image";
     });
     if(!imageOnly||(fonts&&typeof fonts.entries==="function"&&fonts.entries().length>0)||page.node.Annots()!==undefined||page.node.Contents()===undefined){
       throw fail("The non-owner payment PDF is not a flattened image-only copy.",422,"PAYMENT_SHEET_COPY_SANITIZATION_FAILED");
