@@ -55,8 +55,6 @@ export async function handlePaymentSheetRoute(request,ctx){
  const previewMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-preview\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const manageMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/manage$/);
  const particularsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/particulars$/);
- const mobileMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/mobile-verification$/);
- const paidMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/paid$/);
  const proofMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/proof$/);
  const financeOverviewMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance$/);
  const requesterSignedMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-signed\/([A-Za-z0-9_-]{1,100})\.pdf$/);
@@ -150,11 +148,6 @@ export async function handlePaymentSheetRoute(request,ctx){
    const result=await withPaymentSheetLock(ctx,particularsMatch[1],()=>service.saveParticulars({id:particularsMatch[1],signerId:particularsMatch[2],particulars:body.particulars,actor:user,sendSignerNotice,appUrl:ctx.appUrl}));
    return json(result,200,{"cache-control":"no-store",...headers});
   }
-  if(method==="POST"&&mobileMatch){
-   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Mobile verification result is required.");}
-   const result=await withPaymentSheetLock(ctx,mobileMatch[1],()=>service.verifyMobile({id:mobileMatch[1],signerId:mobileMatch[2],actor:user,numberMatched:body.numberMatched===true,registeredNameMatched:body.registeredNameMatched===true}));
-   return json(result,200,{"cache-control":"no-store",...headers});
-  }
   if(method==="POST"&&proofMatch){
    const user=await requireFreshUser(ctx,request);
    let form;try{form=await request.formData();}catch{throw fail("Payment proof must be uploaded as a multipart attachment.",422,"PAYMENT_PROOF_FORMAT_INVALID");}
@@ -172,11 +165,6 @@ export async function handlePaymentSheetRoute(request,ctx){
    const result=await service.getPaymentProof({id:proofMatch[1],signerId:proofMatch[2],actor:user});
    const safeName=String(result.fileName||"payment-proof").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,120);
    return new Response(result.bytes,{status:200,headers:{"content-type":result.contentType,"content-disposition":'attachment; filename="'+safeName+'"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers}});
-  }
-  if(method==="POST"&&paidMatch){
-   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{body={};}
-   const result=await withPaymentSheetLock(ctx,paidMatch[1],()=>service.markPaid({id:paidMatch[1],signerId:paidMatch[2],actor:user,idempotencyKey:String(request.headers.get("Idempotency-Key")||body.idempotencyKey||"")}));
-   return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="GET"&&requesterSignedMatch){
    const user=await requireFreshUser(ctx,request);
