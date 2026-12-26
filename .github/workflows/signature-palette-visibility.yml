@@ -5,6 +5,8 @@ on:
     paths:
       - "src/components/SignatureFieldConfirmationPad.jsx"
       - "src/pages/SignaturePlatform.jsx"
+      - "src/pages/SignaturePlatformWithUpload.jsx"
+      - "src/utils/signature/signature-portal.css"
       - "src/pages/GatewaySigningPortal.jsx"
       - "tests/fixtures/signature-palette-harness.*"
       - "tests/fixtures/signature-envelope-content-harness.*"
