@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useMemo,useRef,useState} from "react";
 import * as pdfjsLib from "pdfjs-dist";
-import PdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker&inline";
+import PdfWorker from "../utils/paymentSheetPdfWorker.mjs?worker&inline";
 import { downloadControlledDocumentBytes } from "../firebase/signatureStorage";
 import { auth } from "../firebase/config";
 import { getGoogleDriveGatewayUrl } from "../firebase/gatewayUrl";
