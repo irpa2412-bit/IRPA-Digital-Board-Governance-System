@@ -222,7 +222,7 @@ test("dispatch sends the requester-signer invitation with the other signers",asy
  const source=await sourcePdf(1),pages=preparedPngPages(input,1);
  const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1"},preparedPages:pages});
  const delivered=[];
- const result=await service.dispatchInvitations({id:prepared.id,actor:{uid:"owner-1",email:"owner@example.org"},appUrl:"https://irpa.example.org",sendLink:async message=>{delivered.push(message.email);return{accepted:true};}});
+ const result=await service.dispatchInvitations({id:prepared.id,actor:{uid:"owner-1",email:"owner@example.org"},appUrl:"https://irpa.example.org",sendLink:async message=>{if(message.kind==="signer")delivered.push(message.email);return{accepted:true};}});
  assert.equal(result.status,"INVITATIONS_SENT");assert.ok(delivered.includes("owner@example.org"),"the owner receives the signer invitation at the same email address");
  assert.equal(delivered.length,input.signers.length);
  assert.equal((await meta.get("paymentSheets",prepared.id)).status,"INVITATIONS_SENT");
@@ -513,7 +513,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const mobileTwo=await call("/api/payment-sheets/"+id+"/signers/preview-two/mobile-verification",{method:"POST",user:"finance-uid",body:{numberMatched:true,registeredNameMatched:true}});assert.equal(mobileTwo.status,200);
  const changedParticulars=await call("/api/payment-sheets/"+id+"/signers/preview-one/particulars",{method:"POST",user:"owner-as-signer",body:{particulars:{provider:"Synthetic Mobile",mobileNumber:"+255700000099",registeredName:"Synthetic Signer One Updated"}}});
  assert.equal(changedParticulars.status,200);const changedData=await changedParticulars.json();assert.equal(changedData.requiresResigning,true);assert.equal(changedData.status,"RESIGN_REQUIRED");assert.equal(changedData.notificationStatus,"SENT");
- const afterChange=await call("/api/payment-sheets/"+id+"/manage",{user:"owner-1"});const afterChangeData=await afterChange.json();assert.equal(afterChangeData.rows[0].mobileNumberVerified,false,"changing particulars invalidates prior mobile verification");
+ const afterChange=await call("/api/payment-sheets/"+id+"/manage",{user:"owner-1"});const afterChangeData=await afterChange.json();assert.equal(afterChangeData.rows[0].mobileNumberVerified,undefined,"requester view must hide Finance-only mobile verification");const financeAfterChange=await call("/api/payment-sheets/"+id+"/finance",{user:"finance-uid"});assert.equal(financeAfterChange.status,200);const financeAfterChangeData=await financeAfterChange.json();assert.equal(financeAfterChangeData.rows[0].mobileNumberVerified,false,"changing particulars invalidates prior mobile verification in the Finance-only record");
  const reissue=mail.filter(message=>message.kind==="signer"&&message.email==="one@example.org").at(-1);assert.ok(reissue,"changed signed particulars trigger a fresh signer invitation");
  const reissueToken=new URL(reissue.link).searchParams.get("paymentSignerToken");
  const reopen=await call("/api/payment-sheets/"+id+"/signers/preview-one/open",{method:"POST",user:"owner-as-signer",body:{token:reissueToken}});
