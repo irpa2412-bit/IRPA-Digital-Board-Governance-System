@@ -407,7 +407,7 @@ test("each synthetic signer sees only their own PDF, enters bank or mobile parti
   expect(savedPayload?.particulars).toBeTruthy();
   const responseValues=JSON.stringify(savedPayload);
   expect(responseValues).toContain("Synthetic");
-  const browserStorage=await page.evaluate(()=>JSON.stringify({local:Object.values(localStorage),session:Object.values(sessionStorage)}));
+  const browserStorage=await page.evaluate(()=>JSON.stringify({local:Object.values(localStorage),session:Object.values(window.sessionStorage)}));
   expect(browserStorage).not.toContain("90000000000");
   await page.getByLabel("I confirm that these payment particulars are correct.").check();
   await page.getByRole("button",{name:"Draw or type signature"}).click();
