@@ -19,36 +19,12 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
  const [signingType,setSigningType]=useState("");
  const [declarationAccepted,setDeclarationAccepted]=useState(false);
  const [declarationAcceptedAt,setDeclarationAcceptedAt]=useState("");
- const [paletteAccess,setPaletteAccess]=useState({status:"checking"});
- const paymentSheetPaletteAllowed=paletteAccess.status==="allowed";
+ const [signedIn,setSignedIn]=useState(false);
+ const paymentSheetPaletteAllowed=signedIn;
  useEffect(()=>{
-  let active=true,requestVersion=0;
-  const checkAuthority=async(current,version)=>{
-   setPaletteAccess({status:"checking"});
-   if(!current){if(active&&version===requestVersion)setPaletteAccess({status:"denied"});return;}
-   try{
-    let gateway=String(getGoogleDriveGatewayUrl()||"");
-    while(gateway.endsWith("/"))gateway=gateway.slice(0,-1);
-    if(!gateway)throw new Error("Gateway unavailable");
-    const response=await fetch(gateway+"/api/payment-sheets/palette-access",{headers:{Authorization:"Bearer "+await current.getIdToken(),Accept:"application/json"},credentials:"omit",cache:"no-store"});
-    const result=await response.json().catch(()=>({}));
-    if(!response.ok||result.ok!==true)throw new Error("Authority check failed");
-    if(active&&version===requestVersion)setPaletteAccess({status:result.allowed===true?"allowed":"denied"});
-   }catch{
-    if(active&&version===requestVersion)setPaletteAccess({status:"denied"});
-   }
-  };
-  const unsubscribe=onAuthStateChanged(auth,current=>{
-   const version=++requestVersion;
-   void checkAuthority(current,version);
-  });
-  return()=>{active=false;unsubscribe();};
+  const unsubscribe=onAuthStateChanged(auth,current=>setSignedIn(Boolean(current?.uid)));
+  return unsubscribe;
  },[]);
- useEffect(()=>{
-  if(paletteAccess.status!=="allowed"&&signingType==="PAYMENT_SHEET"){
-   setSigningType("");
-  }
- },[paletteAccess.status,signingType]);
 
  return <div className="signature-portal-scope">
   {!signerOnly&&<>
@@ -104,8 +80,6 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
          </span>
         </label>}
        </div>
-       {paletteAccess.status==="checking"&&<p className="signature-confidential-payment-locked" role="status">Checking access to the Payment Sheet palette…</p>}
-       {paletteAccess.status==="denied"&&<p className="signature-confidential-payment-locked" role="status">The Payment Sheet palette is restricted to the Executive Director, Director of Internal Oversight and registered Finance Persons. This account is not authorised; NORMAL signing remains available.</p>}
        {signingType&&<p className="signature-type-choice-group__selected" role="status" aria-live="polite">{signingType==="NORMAL"?"Selected: NORMAL — standard document-signing workflow.":"Selected: PAYMENT SHEET — individual payee signing documents."}</p>}
       </fieldset>}
   </section>
