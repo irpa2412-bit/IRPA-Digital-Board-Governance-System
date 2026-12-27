@@ -5,7 +5,7 @@ import PdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import {PDFDocument,rgb} from "pdf-lib";
 import {createRoot} from "react-dom/client";
 import {createUserWithEmailAndPassword,signInWithEmailAndPassword} from "firebase/auth";
-import {auth} from "../../src/firebase/config.js";
+import {auth,firebaseConfig} from "../../src/firebase/config.js";
 import PaymentSheetSigningPage from "../../src/pages/PaymentSheetSigningPage.jsx";
 import {copyAllowedPaymentRegions,ensurePaymentPdfJsMapCompatibility} from "../../src/utils/paymentSheetRaster.mjs";
 ensurePaymentPdfJsMapCompatibility();
@@ -69,10 +69,16 @@ async function authenticateEmulatorUser(){
  let credential;
  try{credential=await createUserWithEmailAndPassword(auth,syntheticEmail,syntheticPassword);}
  catch(error){if(error?.code!=="auth/email-already-in-use")throw error;credential=await signInWithEmailAndPassword(auth,syntheticEmail,syntheticPassword);}
- const idToken=await credential.user.getIdToken(true);
- const update=await fetch("http://127.0.0.1:4176/__test/verify-email",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({idToken})});
- if(!update.ok)throw new Error((await update.json().catch(()=>({}))).error||"Firebase Auth emulator could not verify the synthetic account.");
- await credential.user.reload();
+ if(credential.user.emailVerified!==true){
+  await credential.user.sendEmailVerification();
+  const codesResponse=await fetch("http://127.0.0.1:9099/emulator/v1/projects/demo-irpa-dgbs/oobCodes");
+  const codes=await codesResponse.json().catch(()=>({}));
+  const code=(codes.oobCodes||[]).filter(item=>item.requestType==="VERIFY_EMAIL"&&String(item.email||"").toLowerCase()===syntheticEmail.toLowerCase()).at(-1);
+  if(!code?.oobCode)throw new Error("Firebase Auth emulator did not expose the synthetic verification code.");
+  const applied=await fetch("http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key="+encodeURIComponent(firebaseConfig.apiKey),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({oobCode:code.oobCode,returnSecureToken:true})});
+  if(!applied.ok)throw new Error("Firebase Auth emulator rejected the synthetic verification code.");
+  await credential.user.reload();
+ }
  if(credential.user.emailVerified!==true)throw new Error("Synthetic payment-sheet browser account is not email-verified.");
  return credential.user;
 }

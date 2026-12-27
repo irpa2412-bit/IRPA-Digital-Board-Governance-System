@@ -21,18 +21,12 @@ export default defineConfig({
       timeout: 120000
     },
     {
-      command: "node tests/fixtures/payment-sheet-gateway-server.mjs",
-      url: "http://127.0.0.1:4176/health",
-      reuseExistingServer: false,
-      timeout: 30000
-    },
-    {
       command: "npm run dev -- --host 127.0.0.1 --port 4175 --strictPort",
       url: "http://127.0.0.1:4175/",
       env: {
         VITE_USE_FIREBASE_EMULATORS: "true",
         VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS: "true",
-        VITE_GOOGLE_DRIVE_GATEWAY_URL: "http://127.0.0.1:4176"
+        VITE_GOOGLE_DRIVE_GATEWAY_URL: "http://127.0.0.1:4175"
       },
       reuseExistingServer: false,
       timeout: 180000
