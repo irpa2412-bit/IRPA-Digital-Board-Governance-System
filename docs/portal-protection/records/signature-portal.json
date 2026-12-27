@@ -196,6 +196,36 @@
         "path": "tests/payment-sheet-route.test.mjs",
         "expectedEffect": "Verifies ordinary Signature Portal navigation, signer invitation routing, owner collection routing and fail-closed handling of ambiguous links."
       }
+    ],
+    "scopeAmendments": [
+      {
+        "id": "payment-sheet-stage2-per-signer-authorisation-2026-12-27",
+        "ownerInstructionDate": "2026-12-27",
+        "affectedPortals": [
+          "Signature Portal"
+        ],
+        "operation": "Confidential Payment Sheet Stage 2 — per-signer email-link signing and authorisation",
+        "ownerDecision": {
+          "dispatch": "Use the existing IRPA email-link e-signature request path; do not introduce payment-specific OTP/code dispatch.",
+          "lifecycle": [
+            "SENT",
+            "SIGNED",
+            "AUTHORISED",
+            "REJECTED"
+          ],
+          "authoriser": "Executive Director is the default institutional AUTHORISER and is vested with delegation powers. Resolve the current office-holder and any valid delegation from institutional authority records at decision time; do not hard-code job-title qualification lists.",
+          "separation": "A person cannot authorise a payment sheet/request they initiated. If the ED initiated it, an effective delegated alternate must decide.",
+          "rejection": "A rejection requires a reason."
+        },
+        "expectedEffect": "Replace the earlier payment PDF/raster-masking design with row-isolated per-signer email-link signing and an auditable AUTHORISED/REJECTED decision for signed rows. Preserve requester-as-signer support, ED full-sheet view without document creation, DIO read/comment-only access, Implementer/Finance delivery, immutable audit and TRIAL/ACTUAL separation.",
+        "prohibitions": [
+          "No merge, deployment, rules/index publication, production data change, flag or secret change under this Stage 2 amendment.",
+          "Do not add payment execution/disbursement or a paid status.",
+          "Do not introduce OTP/code dispatch or change existing non-payment email-link signing.",
+          "Do not permit self-authorisation or a rejection without a reason.",
+          "Do not hard-code additional AUTHORISER job-title/post qualification lists."
+        ]
+      }
     ]
   },
   "baseline": {
