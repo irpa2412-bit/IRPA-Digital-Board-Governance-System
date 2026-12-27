@@ -1,4 +1,5 @@
 import React,{useEffect,useState}from"react";
+import {onAuthStateChanged} from "firebase/auth";
 import SignaturePlatform from"./SignaturePlatform";
 import ControlledDocumentUpload from"../components/ControlledDocumentUpload";
 import SignatureRecoveryOwnerEnvelopes from"./SignatureRecoveryOwnerEnvelopes";
@@ -28,25 +29,27 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
  const [paletteAuthority,setPaletteAuthority]=useState({status:"checking",role:""});
  const confidentialPaletteAllowed=paletteAuthority.status==="allowed";
  useEffect(()=>{
-  let active=true;
-  const checkAuthority=async()=>{
+  let active=true,requestVersion=0;
+  const checkAuthority=async(current,version)=>{
+   setPaletteAuthority({status:"checking",role:""});
+   if(!current){if(active&&version===requestVersion)setPaletteAuthority({status:"denied",role:""});return;}
    try{
-    await auth.authStateReady?.();
-    const current=auth.currentUser;
-    if(!current){if(active)setPaletteAuthority({status:"denied",role:""});return;}
     let gateway=String(getGoogleDriveGatewayUrl()||"");
     while(gateway.endsWith("/"))gateway=gateway.slice(0,-1);
     if(!gateway)throw new Error("Gateway unavailable");
     const response=await fetch(gateway+"/api/payment-sheets/palette-access",{headers:{Authorization:"Bearer "+await current.getIdToken(),Accept:"application/json"},credentials:"omit",cache:"no-store"});
     const result=await response.json().catch(()=>({}));
     if(!response.ok||result.ok!==true)throw new Error("Authority check failed");
-    if(active)setPaletteAuthority({status:result.allowed===true?"allowed":"denied",role:String(result.authorityRole||"")});
+    if(active&&version===requestVersion)setPaletteAuthority({status:result.allowed===true?"allowed":"denied",role:String(result.authorityRole||"")});
    }catch{
-    if(active)setPaletteAuthority({status:"denied",role:""});
+    if(active&&version===requestVersion)setPaletteAuthority({status:"denied",role:""});
    }
   };
-  void checkAuthority();
-  return()=>{active=false;};
+  const unsubscribe=onAuthStateChanged(auth,current=>{
+   const version=++requestVersion;
+   void checkAuthority(current,version);
+  });
+  return()=>{active=false;unsubscribe();};
  },[]);
  useEffect(()=>{
   if(paletteAuthority.status!=="allowed"&&signingType==="CONFIDENTIAL"){
