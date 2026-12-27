@@ -1152,7 +1152,7 @@ table td{color:var(--text)}
   --irpa-ia-blue: #075b9b;
 }
 #root .app-shell .main-area > .content-area:not(.dashboard-content-area) {
-  background: var(--irpa-ia-canvas) !important;
+  background: var(--irpa-readable-workspace, var(--irpa-ia-canvas)) !important;
   color: var(--irpa-ia-ink) !important;
 }
 #root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content {
