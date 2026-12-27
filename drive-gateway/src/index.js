@@ -82,6 +82,7 @@ async function getFirebaseJwks() {
   return jwksCache;
 }
 import { buildMailMimeMessage, escapeHtml as escapeMailHtml, normalizeRecipientEmail, recipientDomain, safeMailError, sendWithRetry, validateMailHeader } from "./mailDelivery.js";
+import { buildPaymentSheetEmail } from "./paymentSheetEmail.mjs";
 
 import { classifySmtpReplyCategory } from "./invitationEmail.mjs";
 import { sendInvitationEmail, sendEmailSigningInvitation, buildInvitationMessage, buildSmtpRecipientEnvelope, buildSignerInvitationSubject, buildSigningInvitationAuditMessage, validateRecipient, runEmailStage, isInvitationQueueActive, handleSendInvitationEmail, sendWithRetry as sendInvitationWithRetry } from "./invitationEmail.mjs";
@@ -1290,23 +1291,24 @@ async function createFeatureModuleContext(moduleName, env) {
       }),
       ...(moduleName === "payment-sheet" ? {sendPaymentSheetLink: async message => {
         const recipient=validateRecipient(message?.email);
+        const kind=String(message?.kind||"");
+        if(!recipient)throw new Error("Payment-sheet email recipient is invalid.");
+        if(kind==="signer-code"){
+          const code=String(message?.code||"");
+          if(!/^\d{6}$/.test(code))throw new Error("Payment-sheet verification code is invalid.");
+          const email=buildPaymentSheetEmail({kind,code,expiresInMinutes:message?.expiresInMinutes||10});
+          const result=await smtpSend(env,{to:recipient,subject:email.subject,text:email.text,html:email.html,fromName:"IRPA Digital Signing"});
+          return {accepted:true,result:String(result||"").slice(0,120)};
+        }
         const link=String(message?.link||"");
         const expectedOrigin=new URL(String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app")).origin;
         let parsed;
         try{parsed=new URL(link);}catch{throw new Error("Payment-sheet email link is invalid.");}
-        if(!recipient||parsed.protocol!=="https:"||parsed.origin!==expectedOrigin||/[\r\n]/.test(link))throw new Error("Payment-sheet email recipient or secure link is invalid.");
-        const kind=String(message?.kind||"");
-        const introduction=kind==="owner"
-          ?"You are receiving this link as the requester and payer. It is a confirmation step before the intended payment to the payee's account. Open the confidential sheet to review the payment record and confirm the payee's receiving particulars before proceeding. This link does not approve or execute a bank or mobile-money transfer."
-          :kind==="signer"
-            ?"You are receiving this link as the payee. Review your assigned payment details, enter your own receiving particulars and sign. The requester has selected the payment method; you cannot change it from this link. Signing records confirmation only and does not execute a transfer."
-            :"A payment-sheet signing update is available. Open the secure IRPA link to review it.";
-        const html='<p>'+escapeMailHtml(introduction)+'</p><p><a href="'+escapeMailHtml(link)+'">Open the secure payment-sheet link</a></p>';
-        const subject=kind==="signer"?"Payment details — payee signature requested":kind==="owner"?"Payment confirmation — requester action required":"Payment sheet signature update";
-        const text=introduction+"\n\nOpen the secure payment-sheet link: "+link;
-        const result=await smtpSend(env,{to:recipient,subject,text,html,fromName:"IRPA Digital Signing"});
+        if(parsed.protocol!=="https:"||parsed.origin!==expectedOrigin||/[\r\n]/.test(link))throw new Error("Payment-sheet email recipient or secure link is invalid.");
+        const email=buildPaymentSheetEmail({kind,link});
+        const result=await smtpSend(env,{to:recipient,subject:email.subject,text:email.text,html:email.html,fromName:"IRPA Digital Signing"});
         return {accepted:true,result:String(result||"").slice(0,120)};
-      }} : {})    }),
+      } : {})    }),
     appUrl:String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\/$/,""),
     clock: () => new Date(),
     id: () => crypto.randomUUID(),
