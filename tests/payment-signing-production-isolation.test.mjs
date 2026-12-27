@@ -60,17 +60,17 @@ test("Gateway and browser signing tests contain no production endpoint literals"
 
 test("PDF/e-signature CI is read-only test execution and has no production credentials or deployment commands", () => {
   assert.match(workflow, /pull_request:/);
-  assert.match(workflow, /cloudflare-production-gateway-no-secret-sync\\.yml/);
+  assert.match(workflow, /cloudflare-production-gateway-no-secret-sync\.yml/);
   assert.match(workflow, /permissions:\s*\n\s+contents:\s*read/);
   assert.match(workflow, /Fail closed if payment signing tests target production/);
   assert.match(workflow, /node --test tests\/payment-signing-production-isolation\.test\.mjs/);
   assert.match(workflow, /Run Gateway PDF and e-signature regression suite/);
-  const gatewayTestStep = gatewayDeployWorkflow.match(/- name: Run Gateway test gate on exact target commit[\\s\\S]*?(?=\\n      - name:|$)/)?.[0] || "";
+  const gatewayTestStep = gatewayDeployWorkflow.match(/- name: Run Gateway test gate on exact target commit[\s\S]*?(?=\n      - name:|$)/)?.[0] || "";
   assert.ok(gatewayTestStep, "production Gateway workflow must expose a separate test gate");
   assert.match(gatewayTestStep, /IRPA_PAYMENT_SHEET_TEST_ISOLATION: "1"/);
-  assert.match(gatewayTestStep, /NODE_OPTIONS: --import=\\.\\.\\/tests\\/payment-sheet-fixtures\\/deny-production-network\\.mjs/);
-  assert.doesNotMatch(gatewayTestStep, /secrets\\./);
-  assert.doesNotMatch(gatewayTestStep, /wrangler deploy|firebase deploy|curl .*workers\\.dev/i);
+  assert.match(gatewayTestStep, /NODE_OPTIONS: --import=\.\.\/tests\/payment-sheet-fixtures\/deny-production-network\.mjs/);
+  assert.doesNotMatch(gatewayTestStep, /secrets\./);
+  assert.doesNotMatch(gatewayTestStep, /wrangler deploy|firebase deploy|curl .*workers\.dev/i);
   assert.match(workflow, /IRPA_PAYMENT_SHEET_TEST_ISOLATION: "1"/);
   assert.match(workflow, /NODE_OPTIONS: --import=\.\.\/tests\/payment-sheet-fixtures\/deny-production-network\.mjs/);
   assert.match(workflow, /NODE_OPTIONS: --import=\.\/tests\/payment-sheet-fixtures\/deny-production-network\.mjs/);
