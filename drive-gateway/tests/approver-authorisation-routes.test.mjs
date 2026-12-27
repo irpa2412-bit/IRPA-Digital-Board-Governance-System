@@ -148,3 +148,35 @@ test("ED can delegate the dedicated form-template authorisation scope to a curre
  const response=await h.route(request("POST",{employeeUid:"dir-1",portal:"DOCUMENTS",docTypes:["FORM_TEMPLATE_AUTHORISATION"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
  const result=await json(response);assert.equal(response.status,201);assert.deepEqual(result.record.docTypes,["FORM_TEMPLATE_AUTHORISATION"]);
 });
+
+
+test("current ED appointment grants direct initiator portals without a self-delegation record",async()=>{
+ const edArray=employee("ed-array","Employee",{
+  currentAppointment:{title:"Programme Officer",current:false,effectiveFrom:today,effectiveTo:future},
+  appointments:[{title:"Executive Director",current:true,effectiveFrom:today,effectiveTo:future}]
+ });
+ const h=makeHarness({actor:edArray,sessionRole:"Executive Director",staff:[edArray]});
+ const response=await h.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/my/initiator-portals");
+ const result=await json(response);
+ assert.equal(response.status,200);
+ assert.deepEqual(new Set(result.portals),new Set(["DOCUMENTS","FINANCE","PROCUREMENT"]));
+ assert.equal(result.authoritySource,"CURRENT_EXECUTIVE_DIRECTOR_APPOINTMENT");
+ assert.ok(result.documentTypes.includes("EXPENSE_CLAIM"));
+});
+
+test("ED-originated Finance approver options retain a current DIO title alias",async()=>{
+ const edArray=employee("ed-array","Employee",{
+  currentAppointment:{title:"Programme Officer",current:false,effectiveFrom:today,effectiveTo:future},
+  appointments:[{title:"Executive Director",current:true,effectiveFrom:today,effectiveTo:future}]
+ });
+ const dioArray=employee("dio-array","Employee",{
+  currentAppointment:{title:"Programme Officer",current:false,effectiveFrom:today,effectiveTo:future},
+  appointments:[{title:"Director of Internal Oversight",current:true,effectiveFrom:today,effectiveTo:future}]
+ });
+ const h=makeHarness({actor:edArray,sessionRole:"Executive Director",staff:[edArray,dioArray]});
+ const req=new Request("https://worker.test/api/authorization/approver-options?portal=FINANCE&docType=PAYMENT_VOUCHER&initiatorUid=ed-array",{method:"GET"});
+ const response=await h.route(req,{FIREBASE_PROJECT_ID:"mock"},"/api/authorization/approver-options");
+ const result=await json(response);
+ assert.equal(response.status,200);
+ assert.deepEqual(result.approvers.map(item=>item.uid),["dio-array"]);
+});
