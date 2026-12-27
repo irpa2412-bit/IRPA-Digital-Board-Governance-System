@@ -914,7 +914,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         throw fail("A payment-row decision is final. Create a corrected payment sheet for a new decision.",409,"PAYMENT_SHEET_AUTHORISATION_FINAL");
       }
       if(String(row.status)!=="SIGNED"||row.confirmed!==true)throw fail("A payment row must be signed and confirmed before authorisation or rejection.",409,"PAYMENT_SHEET_SIGNING_INCOMPLETE");
-      if(row.flagged===true)throw fail("A flagged payment row cannot be authorised or rejected for payment.",409,"PAYMENT_SHEET_FLAGGED_ROW");
+      if(choice==="AUTHORISED"&&row.flagged===true)throw fail("A flagged payment row cannot be authorised for payment.",409,"PAYMENT_SHEET_FLAGGED_ROW");
       if(choice==="AUTHORISED"&&row.paymentMethod==="mobile_money"&&row.mobileNumberVerified!==true)throw fail("Mobile-money particulars must be verified before authorisation.",409,"PAYMENT_SHEET_MOBILE_VERIFICATION_REQUIRED");
       if(choice==="REJECTED"&&(reason.length<5||reason.length>1000))throw fail("A rejection reason between 5 and 1,000 characters is required.",422,"PAYMENT_SHEET_REJECTION_REASON_REQUIRED");
       const at=now().toISOString();
