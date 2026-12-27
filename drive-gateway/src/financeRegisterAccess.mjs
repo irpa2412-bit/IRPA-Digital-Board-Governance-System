@@ -1,7 +1,7 @@
 import { gatewayAuthorityCandidates, normalizeGatewayAuthority } from "./signatureAuthority.mjs";
 export const FINANCE_REGISTER_ROLES=Object.freeze([
  "Finance Personnel","Finance Person","Finance","Finance Department","Finance Team",
- "Finance Manager","Finance Officer","Finance Assistant","Finance Administrator",
+ "Finance Manager","Finance Officer","Finance Assistant","Finance Administrator","Finance Accountant",
  "Finance Clerk","Finance Attendant","Accountant","Accounts Officer","Accounts Assistant",
  "Treasurer","Director Finance & Administration","Director of Finance and Administration",
  "Director Finance and Administration","Director of Finance & Administration"
