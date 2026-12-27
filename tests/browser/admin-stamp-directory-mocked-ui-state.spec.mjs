@@ -53,6 +53,11 @@ const stampPng = Buffer.from(
 );
 
 async function signInAsExecutiveDirector(page) {
+  await page.route("**/api/my/initiator-portals", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ ok: true, portals: [], documentTypes: [] })
+  }));
   await mockAccessAuthoritySession(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
@@ -97,7 +102,11 @@ async function selectStampFile(page) {
     mimeType: "image/png",
     buffer: stampPng
   });
-  await expect(page.getByRole("status")).toContainText("Ready to upload: fixture-ed-stamp.png");
+  const stampPanel = page.locator(".panel").filter({
+    has: page.getByRole("heading", { name: "Executive Director electronic stamp", exact: true })
+  }).first();
+  await expect(stampPanel.locator('.success-message[role="status"]'))
+    .toContainText("Ready to upload: fixture-ed-stamp.png");
 }
 
 test("MOCKED UI STATE ONLY: ED stamp upload progress and preview state", async ({ page }) => {
