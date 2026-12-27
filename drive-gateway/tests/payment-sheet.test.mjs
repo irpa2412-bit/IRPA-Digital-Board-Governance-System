@@ -279,7 +279,6 @@ test("legacy Gateway prepare route is retired before processing PNG uploads",asy
   form.append("copy:preview-one",new Blob([await sourcePdf(1)],{type:"application/pdf"}),"signer.pdf");
   const ctx={
    authenticate:async()=>({uid:"owner-1",email:"owner@example.org",emailVerified:true}),
-   resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
    firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
    storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
    clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
@@ -294,7 +293,6 @@ test("legacy Gateway prepare route is retired before processing PNG uploads",asy
   const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),pages=preparedPngPages(input,3);
   const ctx={
    authenticate:async()=>({uid:"owner-1",email:"owner@example.org",emailVerified:true}),
-   resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
    firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
    storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
    clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
