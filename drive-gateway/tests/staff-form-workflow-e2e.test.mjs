@@ -21,7 +21,7 @@ function harness(){
   getFirestoreAdminAccessToken:async()=>"test-token",
   getFirestoreDocumentsByField:async(_env,collection,field,value)=>{
    const source=collection==="employees"?profiles:collection==="administrativeProfiles"?adminProfiles:collection==="staffFormWorkflowRequests"?[...records.values()]:collection==="departmentArchives"?[{id:"archive-1",name:"TRIAL Staff Records",departmentId:"dept-trial",departmentName:"TRIAL Administration",classification:"Internal",archiveType:"Departmental Records",status:"Active"}]:[];
-   return source.filter(row=>String(row[field]??"")===String(value)).map(row=>({name:"projects/test/databases/(default)/documents/"+collection+"/"+(row.id||row.uid||row.subjectUid),data:row}));
+   return source.filter(row=>String(row[field]??"")===String(value)).map(row=>({name:"projects/test/databases/(default)/documents/"+collection+"/"+(row.id||row.uid||row.subjectUid),data:collection==="departmentArchives"?Object.fromEntries(Object.entries(row).filter(([key])=>key!=="id")):row}));
   },
   firestoreDocumentToPlain:doc=>doc?.data||null,
   createStaffFormSignatureEnvelope:async({request,actorUid})=>{const value={envelopeId:"TRIAL-ENVELOPE-"+request.id,externalReference:"STAFFFORM-"+request.id,status:"Sent"};envelopes.push({requestId:request.id,actorUid,...value});return value;},
@@ -32,7 +32,7 @@ function harness(){
    assert.ok(match,"Expected Firestore document URL");
    const [,collection,pathId]=match;const id=pathId||decodeURIComponent(parsed.searchParams.get("documentId")||"");
    if((init.method||"GET")==="GET"){
-    const row=(collection==="staffFormWorkflowConfigs"?records.get("config:"+id):collection==="staffFormWorkflowRequests"?records.get(id):collection==="staffFormWorkflowAudit"?audit.get(id):collection==="departmentArchives"&&id==="archive-1"?{id:"archive-1",name:"TRIAL Staff Records",departmentId:"dept-trial",departmentName:"TRIAL Administration",classification:"Internal",archiveType:"Departmental Records",status:"Active"}:null);
+    const row=(collection==="staffFormWorkflowConfigs"?records.get("config:"+id):collection==="staffFormWorkflowRequests"?records.get(id):collection==="staffFormWorkflowAudit"?audit.get(id):collection==="departmentArchives"&&id==="archive-1"?{name:"TRIAL Staff Records",departmentId:"dept-trial",departmentName:"TRIAL Administration",classification:"Internal",archiveType:"Departmental Records",status:"Active"}:null);
     if(!row)return new Response("{}",{status:404});
     return Response.json({fields:Object.fromEntries(Object.entries(row).filter(([k])=>k!=="_updateTime").map(([k,v])=>[k,encode(v)])),updateTime:row._updateTime||"2026-12-19T00:00:00Z"});
    }
@@ -396,4 +396,12 @@ test("archive selection is mandatory, server-resolved, audited and independent o
  const submitted=[...h.audit.values()].find(event=>event.event==="SUBMITTED");
  assert.equal(submitted.archiveId,"archive-1");
  assert.equal(submitted.archiveName,"TRIAL Staff Records");
+});
+
+test("archive choices use Firestore document IDs even when the stored archive data has no id field",async()=>{
+ const h=harness();
+ const result=await call(h,"requester-1","/api/staff-form-workflow/archives");
+ assert.equal(result.response.status,200);
+ assert.deepEqual(result.data.archives.map(item=>item.id),["archive-1"]);
+ assert.equal(result.data.archives[0].name,"TRIAL Staff Records");
 });
