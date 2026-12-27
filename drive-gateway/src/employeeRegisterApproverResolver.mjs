@@ -222,8 +222,13 @@ export async function canInitiate({ portal, docType, employeeId, deps, env = {},
     deps.getFirestoreDocumentsByField(env,"employees","employmentStatus","Active",token,500),
     deps.getFirestoreDocumentsByField(env,"employees","registrationStatus","Activated",token,500)
   ]);
-  const rows = [...new Map([...a,...b,...c].map(deps.firestoreDocumentToPlain)
-    .filter(row => row?.uid && row.fixture !== true &&
+  const rows = [...new Map([...a,...b,...c].map(raw => {
+    const row = deps.firestoreDocumentToPlain(raw);
+    if (!row) return null;
+    const documentId = String(raw?.name || "").split("/").pop() || String(row.id || "");
+    const identityUid = String(row.uid || row.firebaseAuthUid || row.authUid || documentId || "").trim();
+    return identityUid ? { ...row, id: documentId || row.id || identityUid, uid: identityUid } : null;
+  }).filter(row => row && row.fixture !== true &&
       String(row.recordOrigin || "PRODUCTION").toUpperCase() !== "TRIAL" &&
       row.trialData !== true && row.isTrial !== true)
     .map(row => [String(row.uid),row])).values()];
