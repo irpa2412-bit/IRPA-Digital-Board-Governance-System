@@ -161,5 +161,5 @@ test("Finance register roles are recognised consistently in the shell, portal, G
  assert.match(finance,/FINANCE_STAFF_ROLE_KEYS/);
  assert.match(finance,/roleAssignments/);
  assert.match(gateway,/expected==="finance"&&hasFinanceRegisterRole\(member,employee\)/);
- assert.match(rules,/function financeRegisterStaffRole\(\)\{return \(activeMember\(\)&&recordHasRole/);
+ assert.match(rules,/function financeRegisterStaffRole\\(\\)\\{return \\(activeMember\\(\\)&&financeRegisterRecordRole/);
 });
