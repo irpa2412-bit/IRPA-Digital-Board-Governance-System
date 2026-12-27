@@ -1093,12 +1093,15 @@ test("Finance data rules recognise Finance roles stored in structured register a
  await testEnv.withSecurityRulesDisabled(async context=>{
   const db=context.firestore();
   await db.doc("employees/finance-role-assignment").set({uid:"finance-role-assignment",status:"Active",roleAssignments:[{role:"Finance Personnel",status:"Active"}]});
-  await db.doc("employees/finance-role-appointment").set({uid:"finance-role-appointment",status:"Active",appointments:[{title:"Finance Manager",current:true}]});
+  await db.doc("employees/finance-role-appointment").set({uid:"finance-role-appointment",status:"Active",appointments:[{title:"Finance Manager",current:true,status:"Active"}]});
+  await db.doc("employees/finance-role-inactive-assignment").set({uid:"finance-role-inactive-assignment",status:"Active",roleAssignments:[{role:"Finance Personnel",status:"Inactive"}]});
  });
  const assigned=testEnv.authenticatedContext("finance-role-assignment").firestore();
  const appointed=testEnv.authenticatedContext("finance-role-appointment").firestore();
+ const inactive=testEnv.authenticatedContext("finance-role-inactive-assignment").firestore();
  await assertSucceeds(assigned.doc("financeTransactions/tx-1").get());
  await assertSucceeds(appointed.doc("financeTransactions/tx-1").get());
+ await assertFails(inactive.doc("financeTransactions/tx-1").get());
  await assertSucceeds(assigned.doc("financeChartOfAccounts/assignment-role").set({code:"5901",name:"Assignment role draft",type:"Expense",normal:"Debit",status:"Draft",approvalStatus:"Draft",createdByUid:"finance-role-assignment",initiatorUid:"finance-role-assignment"}));
  await assertSucceeds(appointed.doc("financeChartOfAccounts/appointment-role").set({code:"5902",name:"Appointment role draft",type:"Expense",normal:"Debit",status:"Draft",approvalStatus:"Draft",createdByUid:"finance-role-appointment",initiatorUid:"finance-role-appointment"}));
 });
