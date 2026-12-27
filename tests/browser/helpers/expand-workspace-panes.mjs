@@ -160,13 +160,33 @@ export async function expandAllWorkspacePanes(page) {
       });
       element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
       const rootScroller = document.scrollingElement || document.documentElement;
-      const finalRect = element.getBoundingClientRect();
-      if (finalRect.top < 0) rootScroller.scrollTop = Math.max(0, rootScroller.scrollTop + finalRect.top - 12);
-      else if (finalRect.bottom > window.innerHeight) {
-        rootScroller.scrollTop = Math.min(rootScroller.scrollHeight - rootScroller.clientHeight,
-          rootScroller.scrollTop + finalRect.bottom - window.innerHeight + 12);
+      let finalRect = element.getBoundingClientRect();
+      const desiredViewportTop = Math.max(80, Math.round(window.innerHeight * 0.35));
+      if (finalRect.top < desiredViewportTop || finalRect.bottom > window.innerHeight - 24) {
+        const nextTop = Math.max(0, window.scrollY + finalRect.top - desiredViewportTop);
+        window.scrollTo({ top: nextTop, left: window.scrollX, behavior: "instant" });
+        rootScroller.scrollTop = nextTop;
+        if (document.body && document.body !== rootScroller) document.body.scrollTop = nextTop;
+      }
+      // Repeat the ancestor adjustment after moving the document scroller. A
+      // nested portal may itself be vertically scrollable and still clip the
+      // control after the outer page has moved.
+      for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+        const style = window.getComputedStyle(ancestor);
+        const canScrollY = /(auto|scroll|overlay|hidden)/.test(style.overflowY)
+          && ancestor.scrollHeight > ancestor.clientHeight + 1;
+        if (!canScrollY) continue;
+        const targetRect = element.getBoundingClientRect();
+        const ancestorRect = ancestor.getBoundingClientRect();
+        if (targetRect.top < ancestorRect.top + 8) ancestor.scrollTop -= ancestorRect.top + 8 - targetRect.top;
+        else if (targetRect.bottom > ancestorRect.bottom - 8) ancestor.scrollTop += targetRect.bottom - ancestorRect.bottom + 8;
       }
       element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      finalRect = element.getBoundingClientRect();
+      if (finalRect.top < 0 || finalRect.bottom > window.innerHeight) {
+        const scrollDelta = finalRect.top < 0 ? finalRect.top - 12 : finalRect.bottom - window.innerHeight + 12;
+        window.scrollTo({ top: Math.max(0, window.scrollY + scrollDelta), left: window.scrollX, behavior: "instant" });
+      }
     });
     await toggle.scrollIntoViewIfNeeded();
     await expect(toggle, "the pane's real EXPAND control must be inside the viewport").toBeInViewport();
