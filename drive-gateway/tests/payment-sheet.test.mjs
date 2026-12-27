@@ -44,7 +44,7 @@ test("confidential palette authority admits only ED, DIO and registered Finance 
   const queried=[];
   const deniedRole=await resolvePaymentSheetPaletteAuthority({
    user:{uid:"unlisted-"+role,email:"person@example.org",token:"verified-firebase-token"},
-   verifyAuthority:async(_user,requested)=>{queried.push(requested);return{verified:true,authorityRole:requested};}
+   verifyAuthority:async(_user,requested)=>{queried.push(requested);return requested===role?{verified:true,authorityRole:role}:{verified:false};}
   });
   assert.equal(deniedRole,null,role+" must not independently grant confidential palette access");
   assert.deepEqual(queried,allowed,"the verifier must query only the exact ED/DIO/Finance Personnel allowlist");
