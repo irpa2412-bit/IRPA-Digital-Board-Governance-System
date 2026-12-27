@@ -340,7 +340,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    <h3>Delegation powers catalogue</h3>
    <p>Catalogue entries below are derived from the Worker-provided document types and the existing APPROVER / INITIATOR delegation model. Creating, editing, ending and revoking remains restricted to the active Executive Director authority.</p>
    <div className="table-responsive"><table><thead><tr><th>Power</th><th>Portal</th><th>Scope</th><th>Delegation</th></tr></thead><tbody>
-    {approverDocumentTypes.filter(item=>["PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","DONOR_INVOICE","INVOICE","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT"].includes(item.value)).map(item=><React.Fragment key={item.value}>
+    {approverDocumentTypes.filter(item=>["PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","PAYMENT_VOUCHER","PAYMENT_SHEET","DONOR_INVOICE_FUND_REQUEST","DONOR_INVOICE","INVOICE","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT"].includes(item.value)).map(item=><React.Fragment key={item.value}>
      {item.value!=="INVOICE"&&<tr><td>{item.portal==="DOCUMENTS"?"Document issuance approval":item.portal==="FINANCE"?"Finance approval / payment":item.portal==="PROCUREMENT"?"Procurement review / PO approval":"Management approval"} — {item.label}</td><td>{item.portal}</td><td>{item.value}</td><td>APPROVER — enabled</td></tr>}
      {(item.portal==="FINANCE"||item.value==="DONOR_INVOICE"||item.value==="INVOICE")&&<tr><td>Initiate financial issuance — {item.label}</td><td>{item.portal}</td><td>{item.value}</td><td>INITIATOR — enabled</td></tr>}
     </React.Fragment>)}
