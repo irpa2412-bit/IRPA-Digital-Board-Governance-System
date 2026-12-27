@@ -142,7 +142,11 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  const signRow=async({index,user,email})=>{
   const row=createdData.signers[index],invite=mail.find(item=>item.kind==="signer"&&item.email===email);
   assert.ok(invite,"signer has a delivered email-link request");
-  const token=new URL(invite.link).searchParams.get("paymentSignerToken");
+  const invitationToken=new URL(invite.link).searchParams.get("emailSignToken")||"";
+  assert.ok(invitationToken.startsWith("irpa-payment-signer."),"signer opens the existing email-signature invitation route");
+  const tokenParts=invitationToken.slice("irpa-payment-signer.".length).split(".");
+  assert.equal(tokenParts.length,3,"payment signer invitation contains sheet, signer and existing email-link token");
+  const token=tokenParts[2];
   const opened=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/open",{method:"POST",user,body:{token}});
   assert.equal(opened.status,200);
   const openedData=await opened.json();
