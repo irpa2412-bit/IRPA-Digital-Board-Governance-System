@@ -951,9 +951,10 @@ test("Payment Sheet authoriser comes from the fresh Employee Register resolver a
  };
  const service=createPaymentSheetServiceImpl({
   meta,storage,env:{},resolvePaymentSheetAuthoriserCandidates:async requesterUid=>candidates.filter(item=>item.uid!==requesterUid),
-  assertPaymentSheetAuthoriserEligible:assertCurrent
+  assertPaymentSheetAuthoriserEligible:assertCurrent,
+  resolvePaymentSheetFinanceAttendant:async uid=>uid==="finance-attendant-dynamic"?{uid,sourceCollection:"employees",sourceRecordId:uid,displayName:"Dynamic Finance Attendant"}:null
  });
- const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-1",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-1"},signers:[{email:"signer@example.invalid",paymentMethod:"bank_account",dailyAmount:25000,days:2}]};
+ const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-1",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",financeAttendantUid:"finance-attendant-dynamic",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-1"},signers:[{email:"signer@example.invalid",paymentMethod:"bank_account",dailyAmount:25000,days:2}]};
  const created=await service.createStructured({input,requester:{uid:"requester-1",email:"requester@example.org"}});
  let record=await meta.get("paymentSheets",created.id);
  assert.equal(record.authoriser.uid,"ed-current");
@@ -994,9 +995,10 @@ test("flagged signed payment rows can be rejected with a reason but cannot be au
  const service=createPaymentSheetServiceImpl({
   meta,storage,env:{},
   resolvePaymentSheetAuthoriserCandidates:async requesterUid=>requesterUid===candidate.uid?[]:[candidate],
-  assertPaymentSheetAuthoriserEligible:async ({requesterUid,authoriserUid})=>authoriserUid===candidate.uid&&requesterUid!==candidate.uid?candidate:(()=>{throw Object.assign(new Error("Not eligible"),{status:403,code:"APPROVER_NOT_ELIGIBLE"});})()
+  assertPaymentSheetAuthoriserEligible:async ({requesterUid,authoriserUid})=>authoriserUid===candidate.uid&&requesterUid!==candidate.uid?candidate:(()=>{throw Object.assign(new Error("Not eligible"),{status:403,code:"APPROVER_NOT_ELIGIBLE"});})(),
+  resolvePaymentSheetFinanceAttendant:async uid=>uid==="finance-attendant-flagged"?{uid,sourceCollection:"employees",sourceRecordId:uid,displayName:"Flagged Test Attendant"}:null
  });
- const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"flagged-requester",title:"Flagged row",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"flagged-requester"},signers:[{email:"flagged-payee@example.invalid",paymentMethod:"bank_account",dailyAmount:12000,days:1}]};
+ const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"flagged-requester",title:"Flagged row",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",financeAttendantUid:"finance-attendant-flagged",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"flagged-requester"},signers:[{email:"flagged-payee@example.invalid",paymentMethod:"bank_account",dailyAmount:12000,days:1}]};
  const created=await service.createStructured({input,requester:{uid:"flagged-requester",email:"requester@example.org"}});
  const record=await meta.get("paymentSheets",created.id),row=record.signers[0];
  row.status="SIGNED";row.workflowStatus="SIGNED";row.confirmed=true;row.flagged=true;row.signedAt="2026-12-27T06:10:00.000Z";
