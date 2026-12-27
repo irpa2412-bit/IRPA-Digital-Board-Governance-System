@@ -145,6 +145,8 @@ async function renderFinancePdf({spec,fields,issued}){
   row("Review record","No review-stage record was returned by the issuing service.");
  }
  const approved=String(issued.approvalStatus||"").toUpperCase()==="APPROVED"&&Boolean(issued.approvedAt)&&Boolean(issued.approvedByUid);
+ // Reserve the release section and QR together so the QR cannot be stranded on a nearly blank page.
+ ensure(mm(100));
  if(approved){
   section("Final release and archive");
   row("Release status","APPROVED",{strong:true});
@@ -159,7 +161,6 @@ async function renderFinancePdf({spec,fields,issued}){
   row("Release status","Awaiting completed server-side approval; this copy is not an approved final release.");
   row("Document UID",issued.documentId||"UID not returned");
  }
- ensure(mm(34));
  const qrSize=mm(25),quiet=4,modules=qr.length,module=qrSize/(modules+quiet*2);
  const qrBlockHeight=mm(30);
  if(y-qrBlockHeight<bottom)newPage();
