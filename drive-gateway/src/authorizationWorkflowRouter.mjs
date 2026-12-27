@@ -36,12 +36,13 @@ export function createAuthorizationWorkflowRouter(deps){
   const sessionId=clean(request.headers.get("x-irpa-access-session")),session=await readAccessAuthoritySession(env,uid,sessionId);
   if(!session?.authorityRole)fail(403,"ACCESS_AUTHORITY_REQUIRED","Select a verified access authority.");
   const token=await getFirestoreAdminAccessToken(env);
-  const rows=await getFirestoreDocumentsByField(env,"employees","uid",uid,token,10);
-  const profile=(rows||[]).map(firestoreDocumentToPlain).find(p=>String(p?.uid||"")===uid);
-  if(!profile||!active(profile)||!current(profile))fail(403,"ACTIVE_EMPLOYEE_PROFILE_REQUIRED","A current active Employee Register appointment is required.");
+  const employeeRows=await getFirestoreDocumentsByField(env,"employees","uid",uid,token,10);
+  let profile=(employeeRows||[]).map(firestoreDocumentToPlain).find(p=>String(p?.uid||"")===uid),identitySource="employees";
+  if(!profile||!active(profile)||!current(profile)){const memberRows=await getFirestoreDocumentsByField(env,"members","uid",uid,token,10);profile=(memberRows||[]).map(firestoreDocumentToPlain).find(p=>String(p?.uid||"")===uid);identitySource="members";}
+  if(!profile||!active(profile)||!current(profile))fail(403,"ACTIVE_MEMBER_OR_EMPLOYEE_PROFILE_REQUIRED","A current active Member or Employee Register identity is required.");
   const held=[title(profile),...(Array.isArray(profile.roles)?profile.roles:[])].map(norm);
   if(!held.includes(norm(session.authorityRole)))fail(403,"SELECTED_AUTHORITY_MISMATCH","The selected access authority does not match the current Employee Register appointment.");
-  return{uid,claims,session,token,profile,email:clean(claims.email||profile.email||profile.emailAddress)};
+  return{uid,claims,session,token,profile,identitySource,email:clean(claims.email||profile.email||profile.emailAddress)};
  }
  async function listArchives(env,token){
   const all=[];let pageToken="";
