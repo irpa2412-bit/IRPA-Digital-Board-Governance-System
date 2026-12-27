@@ -28,7 +28,7 @@ const config=()=>validatePaymentSheetConfiguration({
 
 test("confidential palette authority admits only ED, DIO and registered Finance Personnel",async()=>{
  assert.deepEqual(PAYMENT_SHEET_PALETTE_FINANCE_ROLES,["Finance Personnel"],"Finance job titles alone must not broaden the Finance Personnel authority");
- const allowed=["Executive Director","Director Internal Oversight",...PAYMENT_SHEET_PALETTE_FINANCE_ROLES];
+ const allowed=["Executive Director","Director of Internal Oversight","Director Internal Oversight",...PAYMENT_SHEET_PALETTE_FINANCE_ROLES];
  for(const role of allowed){
   const calls=[];
   const resolved=await resolvePaymentSheetPaletteAuthority({
