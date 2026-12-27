@@ -4,7 +4,7 @@ import PdfWorker from "../../src/utils/paymentSheetPdfWorker.mjs?worker&inline";
 import PdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import {PDFDocument,rgb} from "pdf-lib";
 import {createRoot} from "react-dom/client";
-import {createUserWithEmailAndPassword,signInWithEmailAndPassword} from "firebase/auth";
+import {createUserWithEmailAndPassword,sendEmailVerification,signInWithEmailAndPassword} from "firebase/auth";
 import {auth,firebaseConfig} from "../../src/firebase/config.js";
 import PaymentSheetSigningPage from "../../src/pages/PaymentSheetSigningPage.jsx";
 import {copyAllowedPaymentRegions,ensurePaymentPdfJsMapCompatibility} from "../../src/utils/paymentSheetRaster.mjs";
@@ -70,7 +70,7 @@ async function authenticateEmulatorUser(){
  try{credential=await createUserWithEmailAndPassword(auth,syntheticEmail,syntheticPassword);}
  catch(error){if(error?.code!=="auth/email-already-in-use")throw error;credential=await signInWithEmailAndPassword(auth,syntheticEmail,syntheticPassword);}
  if(credential.user.emailVerified!==true){
-  await credential.user.sendEmailVerification();
+  await sendEmailVerification(credential.user);
   const codesResponse=await fetch("http://127.0.0.1:9099/emulator/v1/projects/demo-irpa-dgbs/oobCodes");
   const codes=await codesResponse.json().catch(()=>({}));
   const code=(codes.oobCodes||[]).filter(item=>item.requestType==="VERIFY_EMAIL"&&String(item.email||"").toLowerCase()===syntheticEmail.toLowerCase()).at(-1);

@@ -1,5 +1,6 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {auth} from "../firebase/config";
+import {sendEmailVerification} from "firebase/auth";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 import SignatureFieldConfirmationPad from "../components/PaymentSheetSignaturePad.jsx";
 import bankDirectoryData from "../data/payment/east-africa-bank-directory.json";
@@ -111,7 +112,7 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
  };
  const sendVerification=async()=>{
   setSendingVerification(true);setError("");
-  try{const current=auth.currentUser;if(!current)throw new Error("Sign in before verifying your email.");await current.sendEmailVerification();setError("A Firebase verification email was sent. Open it, then return here and refresh.");}
+  try{const current=auth.currentUser;if(!current)throw new Error("Sign in before verifying your email.");await sendEmailVerification(current);setError("A Firebase verification email was sent. Open it, then return here and refresh.");}
   catch(e){setError(e?.message||"The verification email could not be sent.");}
   finally{setSendingVerification(false);}
  };
