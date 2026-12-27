@@ -154,6 +154,7 @@ import { createExternalFormsRouter, runExternalFormReminders } from "./externalF
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
 import { createPaymentSheetAuthoriserResolver, createPaymentSheetAuthoriserEmailResolver } from "./paymentSheetAuthorisation.mjs";
+import { hasFinanceRegisterRole } from "./financeRegisterAccess.mjs";
 
 async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice) {
       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
@@ -178,6 +179,7 @@ async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice
       const expected=normalise(designatedOffice);
       if(!expected)return false;
       const assignedOffices=[member.office,member.department,member.departmentName,member.unit,member.unitName,employee.office,employee.department,employee.departmentName,employee.unit,employee.unitName].map(normalise).filter(Boolean);
+      if(expected==="finance"&&hasFinanceRegisterRole(member,employee))return true;
       return assignedOffices.includes(expected);
     }
 
