@@ -6,6 +6,12 @@ const MAX_PNG_TOTAL_BYTES=20*1024*1024;
 const fail=(message,status=400,code="PAYMENT_SHEET_REQUEST_INVALID")=>Object.assign(new Error(message),{status,code});
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers});
 async function requireFreshUser(ctx,request){const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");if(typeof ctx.verifyFreshEmail!=="function")throw fail("Fresh Firebase email verification is unavailable.",503,"PAYMENT_SHEET_EMAIL_VERIFICATION_UNAVAILABLE");return ctx.verifyFreshEmail(user);}
+async function requireRegisteredRequester(ctx,user){
+ if(typeof ctx.resolvePaymentSheetRequester!=="function")throw fail("The active Member/Employee register resolver is unavailable.",503,"PAYMENT_SHEET_REQUESTER_REGISTER_UNAVAILABLE");
+ const registered=await ctx.resolvePaymentSheetRequester(user);
+ if(registered?.active!==true)throw fail("An active IRPA Member or Employee register record is required to prepare and send a Payment Sheet.",403,"PAYMENT_SHEET_REQUESTER_REGISTER_REQUIRED");
+ return {...user,paymentSheetRequesterRole:String(registered.role|| (registered.sourceCollection==="employees"?"Employee":"Member")),paymentSheetRequesterSource:String(registered.sourceCollection||"")};
+}
 function serviceFor(ctx){
  const meta={get:(collection,id)=>ctx.firestore.get(collection,id),list:(collection,field,value,limit)=>ctx.firestore.list(collection,field,value,limit),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record),delete:(collection,id)=>{if(collection!=="paymentSheets"||typeof ctx.firestore.delete!=="function")throw fail("Only owner-approved TRIAL payment-sheet records can be deleted.",403,"PAYMENT_SHEET_TRIAL_CLEANUP_UNAVAILABLE");return ctx.firestore.delete(collection,id);}};
  const storage={put:item=>ctx.storage.put(item),get:id=>ctx.storage.get("payment-sheets/",String(id)),delete:id=>ctx.storage.delete?.("payment-sheets/",String(id))};
@@ -114,12 +120,15 @@ export async function handlePaymentSheetRoute(request,ctx){
   }
   if(method==="GET"&&path==="/api/payment-sheets/palette-access"){
    const user=await requireFreshUser(ctx,request);
-   return json({ok:true,allowed:true,authorityRole:null},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+   if(typeof ctx.resolvePaymentSheetRequester!=="function")throw fail("The active Member/Employee register resolver is unavailable.",503,"PAYMENT_SHEET_REQUESTER_REGISTER_UNAVAILABLE");
+   const registered=await ctx.resolvePaymentSheetRequester(user);
+   return json({ok:true,allowed:registered?.active===true,requesterRole:registered?.active===true?String(registered.role||""):""},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="POST"&&path==="/api/payment-sheets/structured"){
    const user=await requireFreshUser(ctx,request);
+   const requester=await requireRegisteredRequester(ctx,user);
    let body;try{body=await request.json();}catch{throw fail("Structured payment-sheet entries are invalid.");}
-   const result=await service.createStructured({input:body,requester:user});
+   const result=await service.createStructured({input:body,requester});
    return json(result,201,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&preparePath){
@@ -250,8 +259,9 @@ export async function handlePaymentSheetRoute(request,ctx){
   }
   if(method==="POST"&&sendMatch){
    const user=await requireFreshUser(ctx,request);
+   const requester=await requireRegisteredRequester(ctx,user);
    const sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
-   const result=await withPaymentSheetLock(ctx,sendMatch[1],()=>service.dispatchInvitations({id:sendMatch[1],actor:user,appUrl:ctx.appUrl,sendLink}));
+   const result=await withPaymentSheetLock(ctx,sendMatch[1],()=>service.dispatchInvitations({id:sendMatch[1],actor:requester,appUrl:ctx.appUrl,sendLink}));
    return json({ok:true,...result},200,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&openMatch){
