@@ -267,6 +267,7 @@ test("returned external-signature request retains its declaration and validates 
  assert.equal(result.response.status,201);
  assert.equal(result.data.request.externalSignatureDeliveryStatus,"AWAITING_EXTERNAL_DELIVERY");
  const id=result.data.request.id;
+ const originalArchiveReference=result.data.request.archiveReference;
  const historicalDeclaration={type:"Requires external signature",externalSignerName:"Historical Signer",externalSignerRole:"Partner",externalSignerEmail:"historical@example.org"};
  h.records.set(id,{...h.records.get(id),signatureDeclaration:historicalDeclaration});
  result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/review","POST",{});
@@ -275,9 +276,10 @@ test("returned external-signature request retains its declaration and validates 
  assert.equal(result.response.status,200);
  assert.equal(result.data.request.status,"RETURNED_TO_REQUESTER");
  const correctedPayload={...originalPayload,period:"January 2027",justification:"Corrected request after return"};
- result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/resubmit","POST",{payload:correctedPayload});
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/resubmit","POST",{payload:correctedPayload,archiveId:"unregistered-archive"});
  assert.equal(result.response.status,200);
  assert.deepEqual(result.data.request.signatureDeclaration,historicalDeclaration);
+ assert.deepEqual(result.data.request.archiveReference,originalArchiveReference,"resubmission must retain the original archive snapshot and ignore a replacement archive ID");
  assert.equal(result.data.request.externalSignatureDeliveryStatus,"AWAITING_EXTERNAL_DELIVERY");
  assert.deepEqual(result.data.request.payload,correctedPayload);
  assert.equal(result.data.request.status,"PENDING_APPROVAL");
