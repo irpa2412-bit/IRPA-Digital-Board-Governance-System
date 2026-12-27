@@ -26,7 +26,7 @@ async function requirePaymentSheetCreator(ctx,user){
  if(isOversightRole(oversightRole)){
   throw fail("The Executive Director and Director of Internal Oversight have oversight access only; they cannot create or prepare payment documents.",403,"PAYMENT_SHEET_OVERSIGHT_CANNOT_CREATE");
  }
- return true;
+ return role;
 }
 function serviceFor(ctx){
  const meta={get:(collection,id)=>ctx.firestore.get(collection,id),list:(collection,field,value,limit)=>ctx.firestore.list(collection,field,value,limit),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record),delete:(collection,id)=>{if(collection!=="paymentSheets"||typeof ctx.firestore.delete!=="function")throw fail("Only owner-approved TRIAL payment-sheet records can be deleted.",403,"PAYMENT_SHEET_TRIAL_CLEANUP_UNAVAILABLE");return ctx.firestore.delete(collection,id);}};
