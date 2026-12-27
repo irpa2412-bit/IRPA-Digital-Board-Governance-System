@@ -863,8 +863,10 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         };
         row.status=choice;
         row.authorisation={...evidence};
-        row.authorisedByUid=uid;
-        row.authorisedAt=at;
+        row.decisionByUid=uid;
+        row.decisionAt=at;
+        row.authorisedByUid=choice==="AUTHORISED"?uid:null;
+        row.authorisedAt=choice==="AUTHORISED"?at:null;
         row.authoriserAuthorityRole=evidence.authorityRole;
         row.authoriserDelegationId=evidence.delegationId;
         row.rejectionReason=choice==="REJECTED"?reason:null;
