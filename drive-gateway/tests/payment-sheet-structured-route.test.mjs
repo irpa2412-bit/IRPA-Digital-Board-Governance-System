@@ -108,6 +108,9 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  assert.equal(sent.status,200);
  assert.equal(mail.filter(item=>item.kind==="signer").length,2);
  assert.equal(mail.filter(item=>item.kind==="owner").length,1);
+ const earlyAssignment=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"ed@example.org"}});
+ assert.equal(earlyAssignment.status,409,"the requester cannot nominate an authoriser before a payee signs");
+ assert.equal((await earlyAssignment.json()).code,"PAYMENT_SHEET_AUTHORISER_REASSIGN_AFTER_SIGNING");
  let current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["SENT","SENT"]);
 
@@ -165,6 +168,8 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  current=await meta.get("paymentSheets",sheetId);
  assert.equal(current.authoriserEmail,"ed@example.org");
  assert.equal(current.authoriserUid,"ed-uid");
+ const assignedRegister=await call("/api/payment-sheets/"+sheetId+"/manage");
+ assert.equal((await assignedRegister.json()).canReassignAuthoriser,false,"a valid authoriser removes the reassignment prompt");
 
  const tasks=await call("/api/payment-sheets/authorisation-tasks",{user:"ed-uid"});
  assert.equal(tasks.status,200);
