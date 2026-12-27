@@ -19,6 +19,15 @@ const NEVER_COLLAPSE_SELECTOR = [
   ".portal-identity", ".portal-metadata", ".portal-overview",
   ".portal-label", "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
 ].join(",");
+const KEEP_VISIBLE_CONTENT_SELECTOR = [
+  ".welcome-panel", ".page-header", ".portal-header", ".portal-intro",
+  ".portal-information", ".portal-information-label", ".portal-info",
+  ".portal-context", ".portal-summary", ".portal-description",
+  ".portal-identity", ".portal-metadata", ".portal-overview", ".portal-label",
+  ".portal-info-card", ".portal-information-card", ".portal-context-card",
+  ".portal-summary-card", ".portal-identity-card", ".portal-metadata-card",
+  "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
+].join(",");
 
 /**
  * Open every reachable collapsed pane in the active portal.
@@ -31,7 +40,7 @@ export async function expandAllWorkspacePanes(page) {
   let idlePasses = 0;
 
   while (expanded < 200) {
-    const state = await page.evaluate(({ paneSelector, skipSelector, neverCollapseSelector }) => {
+    const state = await page.evaluate(({ paneSelector, skipSelector, neverCollapseSelector, keepVisibleContentSelector }) => {
       const workspaces = [...document.querySelectorAll("[data-active-portal-content]")];
       const workspace = workspaces.find((element) => {
         const style = window.getComputedStyle(element);
@@ -43,7 +52,7 @@ export async function expandAllWorkspacePanes(page) {
 
       const panes = [...workspace.querySelectorAll(paneSelector)];
       const eligible = panes.filter((pane) => {
-        if (pane.matches(skipSelector) || pane.closest("[data-irpa-no-collapse]") || pane.closest(neverCollapseSelector)) return false;
+        if (pane.matches(skipSelector) || pane.closest("[data-irpa-no-collapse]") || pane.closest(neverCollapseSelector) || pane.querySelector(keepVisibleContentSelector)) return false;
         const labelledBy = (pane.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean);
         const labelledHeading = labelledBy
           .map((id) => document.getElementById(id))
@@ -95,7 +104,7 @@ export async function expandAllWorkspacePanes(page) {
         unhiddenUnreachableCount: inspected.filter((item) => !item.reachable && !item.hiddenReason).length,
         unenhancedPaneCount
       };
-    }, { paneSelector: PANE_SELECTOR, skipSelector: SKIP_SELECTOR, neverCollapseSelector: NEVER_COLLAPSE_SELECTOR });
+    }, { paneSelector: PANE_SELECTOR, skipSelector: SKIP_SELECTOR, neverCollapseSelector: NEVER_COLLAPSE_SELECTOR, keepVisibleContentSelector: KEEP_VISIBLE_CONTENT_SELECTOR });
 
     if (!state.ready) {
       if (idlePasses < 3) {
