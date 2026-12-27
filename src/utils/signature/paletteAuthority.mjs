@@ -1,5 +1,5 @@
 export async function requestPaymentPaletteAuthority({gateway,token,fetchImpl=fetch,timeoutMs=8000}={}) {
- const origin=String(gateway||"").replace(/\\/+$/,"");
+ const origin=String(gateway||"").replace(/\/+$/,"");
  if(!origin)throw Object.assign(new Error("The secure Gateway URL is not configured."),{code:"PAYMENT_SHEET_GATEWAY_UNAVAILABLE"});
  if(!String(token||"").trim())throw Object.assign(new Error("A signed-in account is required to verify confidential palette access."),{code:"PAYMENT_SHEET_AUTH_REQUIRED"});
  const controller=new AbortController();
