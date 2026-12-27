@@ -69,6 +69,7 @@ export async function handlePaymentSheetRoute(request,ctx){
  const preparePath=path==="/api/payment-sheets/prepare";
  const authorisationTasksPath=path==="/api/payment-sheets/authorisation-tasks";
  const authorisationMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authorisation$/);
+ const authoriserAssignmentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser$/);
  const sendMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/send$/);
  const legacyCopyMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signer-copy\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const openMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/open$/);
@@ -104,7 +105,7 @@ export async function handlePaymentSheetRoute(request,ctx){
     ctx.firestore.list("paymentSheets","status","AWAITING_AUTHORISATION",100)
    ]);
    const unique=[...new Map([...inProgress,...signed,...awaiting].map(record=>[String(record.id),record])).values()];
-   const tasks=unique.filter(record=>record?.documentType==="PAYMENT_SHEET"&&String(record.requesterUid||"")!==String(user.uid||""))
+   const tasks=unique.filter(record=>record?.documentType==="PAYMENT_SHEET"&&record.authoriserStatus==="ASSIGNED"&&String(record.authoriserUid||"")===String(user.uid||"")&&String(record.authoriserEmail||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(record.requesterUid||"")!==String(user.uid||""))
     .map(record=>({
      id:String(record.id),
      title:String(record.title||"Confidential Payment Sheet"),
@@ -117,6 +118,16 @@ export async function handlePaymentSheetRoute(request,ctx){
     .filter(task=>task.rows.length>0);
    return json({ok:true,authority:{role:authority.authorityRole,capacity:authority.capacity},tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
+  if(method==="POST"&&authoriserAssignmentMatch){
+   const user=await requireFreshUser(ctx,request);
+   let body;try{body=await request.json();}catch{throw fail("An authoriser email is required.");}
+   let authoriserResolution=null;
+   if(typeof ctx.resolvePaymentSheetAuthoriserEmail==="function"){
+    try{authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(body.email);}catch{authoriserResolution=null;}
+   }
+   const result=await withPaymentSheetLock(ctx,authoriserAssignmentMatch[1],()=>service.assignAuthoriser({id:authoriserAssignmentMatch[1],actor:user,email:body.email,authoriserResolution}));
+   return json(result,200,{"cache-control":"no-store",...headers});
+  }
   if(method==="GET"&&path==="/api/payment-sheets/palette-access"){
    const user=await requireFreshUser(ctx,request);
    const authorityRole=await resolvePaletteAuthority(ctx,user);
@@ -126,7 +137,11 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);
    await requirePaymentSheetCreator(ctx,user);
    let body;try{body=await request.json();}catch{throw fail("Structured payment-sheet entries are invalid.");}
-   const result=await service.createStructured({input:body,requester:user});
+   let authoriserResolution=null;
+   if(typeof ctx.resolvePaymentSheetAuthoriserEmail==="function"){
+    try{authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(body.authoriserEmail);}catch{authoriserResolution=null;}
+   }
+   const result=await service.createStructured({input:body,requester:user,authoriserResolution});
    return json(result,201,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&preparePath){
