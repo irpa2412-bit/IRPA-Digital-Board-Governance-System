@@ -30,20 +30,24 @@ function unwrap(raw,convert){
  if(!value||typeof value!=="object")return null;
  return {...value,uid:rowUid(value)||String(raw?.name||"").split("/").pop()};
 }
-function validDelegation(grant,{uid,edUid,now}){
+function validDelegation(grant,{uid,edUid,appointment,now}){
  const status=clean(grant?.status).toUpperCase();
  const type=clean(grant?.grantType||"APPROVER").toUpperCase();
  const portal=clean(grant?.portal).toUpperCase();
  const documentTypes=Array.isArray(grant?.docTypes)?grant.docTypes.map(value=>clean(value).toUpperCase()):[];
- const from=date(grant?.effectiveFrom),to=endDate(grant?.effectiveTo);
- return rowUid(grant)===uid
-  &&String(grant?.employeeUid||"")===uid
+ const from=date(grant?.effectiveFrom||grant?.effectiveFromAt),to=endDate(grant?.effectiveTo||grant?.effectiveToAt);
+ const grantedAppointment=normalized(grant?.appointmentTitle);
+ const currentAppointment=normalized(appointment);
+ const boardSecretaryOnly=currentAppointment==="boardsecretary";
+ return String(grant?.employeeUid||"")===uid
   &&String(grant?.edUid||"")===edUid
   &&type==="APPROVER"
   &&["ACTIVE","APPROVED"].includes(status)
   &&grant?.revoked!==true&&!grant?.revokedAt&&!grant?.endedAt&&!grant?.revokedByUid
   &&["FINANCE","BOTH"].includes(portal)
   &&(documentTypes.includes("*")||documentTypes.includes("PAYMENT_SHEET"))
+  &&(!grantedAppointment||grantedAppointment===currentAppointment)
+  &&!boardSecretaryOnly
   &&Boolean(from)&&from<=now&&(!to||to>=now);
 }
 
@@ -89,6 +93,7 @@ export function createPaymentSheetAuthoriserResolver({
    return {uid,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,delegationId:null,appointmentTitle:"Executive Director",resolvedAt:at.toISOString()};
   }
   const delegationRows=await getFirestoreDocumentsByField("approverDelegations","employeeUid",uid,token,500);
+  const currentAppointment=currentAppointments(actor,at).map(item=>appointmentTitle(item,actor)).find(Boolean)||"";
   const grants=delegationRows.map(raw=>{
    const value=unwrap(raw,firestoreDocumentToPlain)||{};
    return {...value,id:String(raw?.name||"").split("/").pop()||String(value.id||"")};
