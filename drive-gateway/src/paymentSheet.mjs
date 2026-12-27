@@ -493,7 +493,7 @@ export function createRequesterPaymentDetailsPdf({record,row,particulars}) {
 }
 
 export function createFinancePaymentPdf({record,rows}) {
-  const eligible=rows.filter(row=>["SIGNED","PAID"].includes(row.status)&&row.confirmed===true&&row.flagged!==true&&
+  const eligible=rows.filter(row=>(row.authorisation?row.status==="AUTHORISED":["SIGNED","PAID"].includes(row.status))&&row.confirmed===true&&row.flagged!==true&&
     (row.paymentMethod!=="mobile_money"||row.mobileNumberVerified===true));
   return (async()=>{
     const pdf=stripPaymentPdfMetadata(await PDFDocument.create({updateMetadata:false}));
@@ -1332,7 +1332,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(financeAuthorized!==true)throw fail("Finance payment PDF access is restricted to the designated Finance office for this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       const rows=[];
       for(const row of record.signers) {
-        if(!["SIGNED","PAID"].includes(row.status)||row.confirmed!==true||row.flagged===true||(row.paymentMethod==="mobile_money"&&row.mobileNumberVerified!==true))continue;
+        if((row.authorisation?row.status!=="AUTHORISED":!["SIGNED","PAID"].includes(row.status))||row.confirmed!==true||row.flagged===true||(row.paymentMethod==="mobile_money"&&row.mobileNumberVerified!==true))continue;
         const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):{};
         rows.push({...row,particulars});
       }
