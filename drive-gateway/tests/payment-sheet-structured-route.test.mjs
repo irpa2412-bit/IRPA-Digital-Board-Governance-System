@@ -11,9 +11,8 @@ test("structured create route persists calculated rows through the real Gateway 
  const meta=memoryMeta(),storage=memoryStorage(),mail=[];
  const ctx={
   firestore:meta,storage,
-  authenticate:async()=>({uid:"requester-uid",email:"requester@example.org",emailVerified:true}),
+  authenticate:async()=>({uid:"ordinary-member",email:"member@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
-  resolvePaymentPaletteAuthority:async user=>user?.uid==="requester-uid"?"Finance Personnel":null,
   corsHeaders:()=>({}),
   paymentSheetEncryptionKey:"",
   paymentSheetActualDataGate:async()=>false,
@@ -22,9 +21,9 @@ test("structured create route persists calculated rows through the real Gateway 
  };
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
-   documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",title:"Field allowance",period:"December 2026",
+   documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"ordinary-member",title:"Field allowance",period:"December 2026",
    ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",
-   paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"},
+   paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"ordinary-member"},
    signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:3}]
   })
  }),ctx);
@@ -40,7 +39,7 @@ test("structured create route persists calculated rows through the real Gateway 
  assert.equal(record.signers[0].paymentMethod,"bank_account","the payer selects and locks the payee method before invitation dispatch");
  assert.equal(record.signers[0].invitationStatus,"NOT_SENT");
  assert.equal(record.paymentSheetDeclaration.accepted,true);
- assert.equal(record.paymentSheetDeclaration.actorUid,"requester-uid");
+ assert.equal(record.paymentSheetDeclaration.actorUid,"ordinary-member");
  assert.equal(record.authoriserStatus,"NO_AUTHORISER");
  assert.equal(record.authoriserEmail,"");
  assert.equal(record.authoriserUid,null,"authoriser assignment is deferred until a payee signs");
@@ -247,45 +246,20 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  assert.notEqual((await meta.get("paymentSheets",sheetId)).status,"PAID");
 });
 
-test("palette access endpoint returns only the authenticated account's registered role result",async()=>{
+test("palette access is available to every signed-in member without an office-role lookup",async()=>{
  const ctx={
   authenticate:async request=>({uid:request.headers.get("x-test-uid")||"ordinary-member",email:"person@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
-  resolvePaymentPaletteAuthority:async user=>({
-   "ed-user":"Executive Director",
-   "dio-user":"Director Internal Oversight",
-   "finance-user":"Finance Personnel"
-  }[user.uid]||null),
   corsHeaders:()=>({})
  };
- for(const [uid,role] of [["ed-user","Executive Director"],["dio-user","Director Internal Oversight"],["finance-user","Finance Personnel"]]){
+ for(const uid of ["ed-user","dio-user","finance-user","ordinary-member"]){
   const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/palette-access",{headers:{"x-test-uid":uid}}),ctx);
   assert.equal(response.status,200);
-  assert.deepEqual(await response.json(),{ok:true,allowed:true,authorityRole:role});
+  assert.deepEqual(await response.json(),{ok:true,allowed:true,authorityRole:null});
  }
- const denied=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/palette-access",{headers:{"x-test-uid":"ordinary-member"}}),ctx);
- assert.equal(denied.status,200);
- assert.deepEqual(await denied.json(),{ok:true,allowed:false,authorityRole:null});
 });
 
-test("unlisted roles cannot create a structured Payment Sheet",async()=>{
- const meta=memoryMeta(),storage=memoryStorage();
- const ctx={
-  firestore:meta,storage,
-  authenticate:async()=>({uid:"ordinary-member",email:"member@example.org",emailVerified:true}),
-  verifyFreshEmail:async user=>user,
-  resolvePaymentPaletteAuthority:async()=>null,
-  corsHeaders:()=>({}),
-  paymentSheetEncryptionKey:"",
-  paymentSheetActualDataGate:async()=>false
- };
- const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
-  method:"POST",headers:{"content-type":"application/json"},body:"{}"
- }),ctx);
- assert.equal(response.status,403);
- assert.equal((await response.json()).code,"PAYMENT_SHEET_PALETTE_FORBIDDEN");
- assert.deepEqual(await meta.list("paymentSheets"),[],"denied requests create no payment-sheet records");
-});
+
 
 test("the superseded PDF/raster-masking preparation route is retired for all callers",async()=>{
  const ctx={
