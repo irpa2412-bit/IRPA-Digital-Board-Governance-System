@@ -159,6 +159,16 @@
       "command": "renew",
       "reason": "72-hour repair window for the mandatory staff-form completion / external-signature declaration repair. Include the Gateway staff-form router and its TRIAL lifecycle/contract tests in the authorised scope. Preserve approval routes, authority checks, self-approval prevention and audit. Keep all external-delivery flags OFF. No Firestore rules changes or rules deployment.",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-27T07:03:26.493Z",
+      "expiresAt": "2026-12-30T07:03:26.493Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Members and Employees Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114428305",
+      "command": "renew",
+      "reason": "Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "prNumber": null
     }
   ],
   "activeAmendment": {
