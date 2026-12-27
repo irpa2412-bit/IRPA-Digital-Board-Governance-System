@@ -15,6 +15,17 @@ function authenticatedClaims(headers) {
 }
 
 export async function mockLoginContext(page) {
+  // These endpoints are outside the scope of the browser UI fixture. Keep the
+  // emulator identity isolated and prevent synthetic tokens from reaching a
+  // remote Gateway when the shell initializes its initiator/request registers.
+  await page.route("**/api/my/initiator-portals", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ ok: true, portals: [], documentTypes: [] })
+  }));
+  await page.route("**/api/authorization/approver-options", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ ok: true, approvers: [] })
+  }));
   await page.route("**/api/auth/login-context", async route => {
     const claims = authenticatedClaims(route.request().headers());
     const uid = String(claims.user_id || claims.sub || "").trim();
