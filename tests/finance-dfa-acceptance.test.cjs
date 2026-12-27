@@ -150,8 +150,8 @@ test("Financial journals and ledger administration remain restricted to authoris
   assert.match(ledger[1], /allow create:if \(false\)/);
   assert.match(ledger[1], /allow update:if \(false\)/);
   assert.match(rules, /function financePortfolioViewer\(\)\{return !admin\(\)&&\(financeRoleClaim/);
-  assert.match(rules, /function financeRegisterStaffRole\\(\\)\\{return \\(activeMember\\(\\)&&financeRegisterRecordRole/);
-  assert.match(rules, /function financePersonnel\\(\\)\\{return !admin\\(\\)&&\\(financeDirector\\(\\)\\|\\|financeDepartmentMember\\(\\)\\|\\|financeRegisterStaffRole\\(\\)\\)/);
+  assert.match(rules, /function financeRegisterStaffRole\(\)\{return \(activeMember\(\)&&financeRegisterRecordRole/);
+  assert.match(rules, /function financePersonnel\(\)\{return !admin\(\)&&\(financeDirector\(\)\|\|financeDepartmentMember\(\)\|\|financeRegisterStaffRole\(\)\)/);
   assert.match(finance, /FINANCE_STAFF_ROLE_KEYS/);
   assert.match(finance, /roleAssignments/);
   assert.match(app, /function financeRegisterRoles\(record\)/);
@@ -165,5 +165,5 @@ test("Finance register roles are recognised consistently in the shell, portal, G
  assert.match(finance,/FINANCE_STAFF_ROLE_KEYS/);
  assert.match(finance,/roleAssignments/);
  assert.match(gateway,/expected==="finance"&&hasFinanceRegisterRole\(member,employee\)/);
- assert.match(rules,/function financeRegisterStaffRole\\(\\)\\{return \\(activeMember\\(\\)&&financeRegisterRecordRole/);
+ assert.match(rules,/function financeRegisterStaffRole\(\)\{return \(activeMember\(\)&&financeRegisterRecordRole/);
 });
