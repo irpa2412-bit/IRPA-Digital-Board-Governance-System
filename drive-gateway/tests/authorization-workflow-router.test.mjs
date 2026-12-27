@@ -20,7 +20,7 @@ function setup(archives=[],identity="employee"){
  });
  return{router,calls};
 }
-const request=(path,body)=>new Request("https://gateway.example"+path,{method:body?"POST":"GET",headers:{"content-type":"application/json","x-irpa-access-session":"session-1234567890123456"},...(body?{body:JSON.stringify(body)}:{})});
+const request=(path,body,headers={})=>new Request("https://gateway.example"+path,{method:body?"POST":"GET",headers:{"content-type":"application/json","x-irpa-access-session":"session-1234567890123456","Idempotency-Key":"test-request-key-0001",...headers},...(body?{body:JSON.stringify(body)}:{})});
 
 test("archive choices expose only active registered archive records with canonical document IDs",async()=>{
  const {router}=setup([archive("active-one"),archive("inactive-one","Inactive"),{name:"projects/demo/databases/(default)/documents/departmentArchives/malformed",fields:{status:encode("Active"),name:encode("Missing department")}}]);
@@ -65,4 +65,14 @@ test("active Member Register identities can use the Authorization Gateway withou
  const result=await response.json();
  assert.equal(response.status,200);
  assert.deepEqual(result.archives.map(x=>x.id),["active-one"]);
+});
+
+
+test("Authorization creation rejects requests without an idempotency key",async()=>{
+ const {router,calls}=setup([]);
+ const response=await router(request("/api/authorization-workflow/create",{input:{title:"Field activity",justification:"Need approval",archiveId:"active-one"}},{"Idempotency-Key":""}),{FIREBASE_PROJECT_ID:"demo"});
+ const result=await response.json();
+ assert.equal(response.status,422);
+ assert.equal(result.code,"ARCHIVE_REQUIRED");
+ assert.equal(calls.some(x=>x.url.includes(":commit")),false);
 });
