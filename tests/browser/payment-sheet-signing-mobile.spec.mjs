@@ -1,10 +1,40 @@
 import {test,expect} from "playwright/test";
 import {createHash} from "node:crypto";
 import {mkdirSync} from "node:fs";
+import {buildPaymentSheetEmail} from "../../drive-gateway/src/paymentSheetEmail.mjs";
 mkdirSync("artifacts",{recursive:true});
 const gateway="**/api/payment-sheets/PAY-test1234";
 const pdf="%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF";
 const pdfHash=createHash("sha256").update(pdf).digest("hex");
+const responsiveViewport=async page=>page.evaluate(()=>({viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));
+test("IRPA signer invitation email is readable on phone and desktop",async({page})=>{
+ const email=buildPaymentSheetEmail({kind:"signer",link:"https://irpa.example.org/?emailSignToken=synthetic"});
+ await page.setViewportSize({width:390,height:844});
+ await page.setContent(email.html);
+ await expect(page.getByText("Your payment-sheet signature is requested")).toBeVisible();
+ let size=await responsiveViewport(page);
+ expect(size.document).toBeLessThanOrEqual(size.viewport);expect(size.body).toBeLessThanOrEqual(size.viewport);
+ await page.screenshot({path:"artifacts/payment-sheet-invitation-email-phone.png",fullPage:true});
+ await page.setViewportSize({width:1440,height:900});
+ size=await responsiveViewport(page);
+ expect(size.document).toBeLessThanOrEqual(size.viewport);expect(size.body).toBeLessThanOrEqual(size.viewport);
+ await page.screenshot({path:"artifacts/payment-sheet-invitation-email-desktop.png",fullPage:true});
+});
+test("IRPA one-time-code email is readable on phone and desktop and contains no sign-in link",async({page})=>{
+ const email=buildPaymentSheetEmail({kind:"signer-code",code:"482917",expiresInMinutes:10});
+ await page.setViewportSize({width:390,height:844});
+ await page.setContent(email.html);
+ await expect(page.getByText("482917")).toBeVisible();
+ await expect(page.locator("a")).toHaveCount(0);
+ let size=await responsiveViewport(page);
+ expect(size.document).toBeLessThanOrEqual(size.viewport);expect(size.body).toBeLessThanOrEqual(size.viewport);
+ await page.screenshot({path:"artifacts/payment-sheet-email-code-phone.png",fullPage:true});
+ await page.setViewportSize({width:1440,height:900});
+ size=await responsiveViewport(page);
+ expect(size.document).toBeLessThanOrEqual(size.viewport);expect(size.body).toBeLessThanOrEqual(size.viewport);
+ await page.screenshot({path:"artifacts/payment-sheet-email-code-desktop.png",fullPage:true});
+});
+
 test("payment signer raster reveals only shared fields and the assigned signer's own row",async({page})=>{
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=mask-probe");
  await expect.poll(()=>page.evaluate(()=>typeof window.__paymentSheetMaskPixelProbe)).toBe("function");
