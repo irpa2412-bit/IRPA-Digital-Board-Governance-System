@@ -720,6 +720,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const inspected=await inspectEmailSigningLink({token,envelope:{id,status:"InProgress"},signer:{id:row.signerId,status:row.status,tokenHash:row.tokenHash,emailLinkStatus:row.emailLinkStatus,paymentInvitationExpiresAt:row.paymentInvitationExpiresAt,emailLinkTokenHistory:row.emailLinkTokenHistory||[]},now:now()});
       if(!inspected.ok||inspected.tokenKind!=="invitation")throw fail("This signer invitation is unavailable.",401,"PAYMENT_SHEET_SIGNER_LINK_INVALID");
       const challenge=row.emailCodeChallenge;
+      if(challenge?.status==="locked"||Number(challenge?.attempts||0)>=Number(challenge?.maxAttempts||5))throw fail("Too many incorrect codes. The code is locked; contact the document owner for a fresh invitation.",429,"PAYMENT_SHEET_EMAIL_CODE_ATTEMPTS_EXCEEDED");
       if(!challenge||challenge.status!=="sent"||challenge.invitationTokenHash!==String(row.tokenHash||"")||!challenge.codeHash)throw fail("Request a new one-time code from the original invitation email.",409,"PAYMENT_SHEET_EMAIL_CODE_USED");
       if(Date.parse(String(challenge.expiresAt||""))<=now().getTime()){
         challenge.status="expired";challenge.codeHash=null;await saveRecord(record);
@@ -1232,8 +1233,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const record=await getRecord(id),index=record.signers.findIndex(row=>row.signerId===String(signerId));
       if(index<0)throw fail("Signer row not found.",404);
       const row=record.signers[index],sessionAccepted=sessionToken?await signerSessionValid({id,signerId,row,sessionToken}):false;
-      if(!sessionAccepted)throw fail("Only the assigned signer with an active one-time-email-verified session may provide receiving particulars.",403,"PAYMENT_PARTICULARS_SIGNER_ONLY");
-      const actorUid="EMAIL_INVITATION_SIGNER";
+      const ownerAccepted=row.status==="SIGNED"&&Boolean(actor?.uid)&&[record.documentOwnerUid,record.requesterUid].filter(Boolean).map(String).includes(String(actor.uid));
+      if(!sessionAccepted&&!ownerAccepted)throw fail("Only the assigned signer with an active one-time-email-verified session, or the payer updating an already signed row, may provide receiving particulars.",403,"PAYMENT_PARTICULARS_SIGNER_ONLY");
+      const actorUid=sessionAccepted?"EMAIL_INVITATION_SIGNER":String(actor.uid);
       if(row.particularsMode!=="signer")throw fail("Signer-provided receiving details are required.",409,"PAYMENT_PARTICULARS_ENTRY_FORBIDDEN");
       if(!particulars||typeof particulars!=="object"||Array.isArray(particulars))throw fail("Payment particulars are required.");
       if(row.status==="PAID")throw fail("Paid payment particulars are locked; a paid row cannot be reopened.",409,"PAYMENT_PARTICULARS_LOCKED");
