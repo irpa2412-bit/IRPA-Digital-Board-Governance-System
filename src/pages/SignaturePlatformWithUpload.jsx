@@ -14,6 +14,17 @@ import "../utils/signature/signature-portal.css";
 
 function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeId=null}){
  const [doc,setDoc]=useState(null);
+ const [signingType,setSigningType]=useState("");
+ const [declarationAccepted,setDeclarationAccepted]=useState(false);
+ // Preserve the existing PDF-based confidential workflow as a separate, explicitly selected path.
+ const [showLegacyPaymentWorkflow,setShowLegacyPaymentWorkflow]=useState(false);
+ const [paymentMode,setPaymentMode]=useState(false);
+ const [paymentSigners,setPaymentSigners]=useState([]);
+ const [signerName,setSignerName]=useState("");
+ const [signerEmail,setSignerEmail]=useState("");
+ const [ownerCollectionEmail,setOwnerCollectionEmail]=useState("");
+ const [ownerCollectionEmailConfirmation,setOwnerCollectionEmailConfirmation]=useState("");
+ const [confidentialityDeclared,setConfidentialityDeclared]=useState(false);
  const [paletteAuthority,setPaletteAuthority]=useState({status:"checking",role:""});
  const confidentialPaletteAllowed=paletteAuthority.status==="allowed";
  useEffect(()=>{
@@ -23,7 +34,8 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
     await auth.authStateReady?.();
     const current=auth.currentUser;
     if(!current){if(active)setPaletteAuthority({status:"denied",role:""});return;}
-    const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\\/$/,"");
+    let gateway=String(getGoogleDriveGatewayUrl()||"");
+    while(gateway.endsWith("/"))gateway=gateway.slice(0,-1);
     if(!gateway)throw new Error("Gateway unavailable");
     const response=await fetch(gateway+"/api/payment-sheets/palette-access",{headers:{Authorization:"Bearer "+await current.getIdToken(),Accept:"application/json"},credentials:"omit",cache:"no-store"});
     const result=await response.json().catch(()=>({}));
@@ -44,17 +56,6 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
    setConfidentialityDeclared(false);
   }
  },[paletteAuthority.status,signingType]);
- const [signingType,setSigningType]=useState("");
- const [declarationAccepted,setDeclarationAccepted]=useState(false);
- // Preserve the existing PDF-based confidential workflow as a separate, explicitly selected path.
- const [showLegacyPaymentWorkflow,setShowLegacyPaymentWorkflow]=useState(false);
- const [paymentMode,setPaymentMode]=useState(false);
- const [paymentSigners,setPaymentSigners]=useState([]);
- const [signerName,setSignerName]=useState("");
- const [signerEmail,setSignerEmail]=useState("");
- const [ownerCollectionEmail,setOwnerCollectionEmail]=useState("");
- const [ownerCollectionEmailConfirmation,setOwnerCollectionEmailConfirmation]=useState("");
- const [confidentialityDeclared,setConfidentialityDeclared]=useState(false);
 
  const addPaymentSigner=async()=>{
   const name=signerName.trim(),email=signerEmail.trim().toLowerCase();
