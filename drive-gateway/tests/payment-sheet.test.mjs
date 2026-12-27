@@ -284,74 +284,72 @@ test("realistic Letter-size upload budgets stay within the Free request and memo
  assert.equal(maxSinglePageRgbaBytes<128*1024*1024,true,"one-at-a-time page decoding stays below the 128 MB isolate memory ceiling");
  console.log("[PAYMENT_SHEET_UPLOAD_BUDGET] uploadBytes="+uploadBytes+" pagePixels="+pagePixels+" totalPixels="+totalPixels+" singlePageRgbaBytes="+maxSinglePageRgbaBytes);
 });
-test("real Gateway prepare route accepts multi-page PNG uploads and stores Gateway-created PDFs",async()=>{
- const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),pages=preparedPngPages(input,3);
- const ctx={
-  authenticate:async request=>{const uid=request.headers.get("x-test-user")||"owner-1";return uid==="owner-1"?{uid,email:"owner@example.org",emailVerified:true}:uid==="one-uid"?{uid,email:"one@example.org",emailVerified:true}:{uid,email:"two@example.org",emailVerified:true};},
-  firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
-  storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
-  verifyFreshEmail:async user=>user,
-  resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
-  clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
- };
- const form=appendPngUploads(new FormData(),input,pages,source);
- const response=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",headers:{"x-test-user":"owner-1"},body:form}),{PAYMENT_SHEET_MODULE_ENABLED:"true"},undefined,async()=>ctx);
- assert.equal(response.status,201);const result=await response.json();
- assert.equal(result.ok,true);assert.equal(result.status,"PREPARED");assert.equal(result.signers.length,2);
- assert.equal(storage.objs.size,3);
- const preview=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/"+result.id+"/requester-preview/preview-one.pdf",{headers:{"x-test-user":"owner-1"}}),{PAYMENT_SHEET_MODULE_ENABLED:"true"},undefined,async()=>ctx);
- assert.equal(preview.status,200);assert.equal(preview.headers.get("content-type"),"application/pdf");
- assert.equal(preview.headers.get("x-document-sha256"),result.signers[0].copyHash);
- assert.equal((await PDFDocument.load(new Uint8Array(await preview.arrayBuffer()))).getPageCount(),3);
-});
-test("real Gateway prepare route rejects every signer PDF upload",async()=>{
- const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),form=new FormData();
- form.append("manifest",JSON.stringify(input));form.append("source",new Blob([source],{type:"application/pdf"}),"source.pdf");
- form.append("copy:preview-one",new Blob([await sourcePdf(1)],{type:"application/pdf"}),"signer.pdf");
- const ctx={
-  authenticate:async()=>({uid:"owner-1",email:"owner@example.org",emailVerified:true}),
-  resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
-  firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
-  storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
-  clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
- };
- const response=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",headers:{"x-test-user":"owner-1"},body:form}),{PAYMENT_SHEET_MODULE_ENABLED:"true"},undefined,async()=>ctx);
- assert.equal(response.status,422);assert.equal((await response.json()).code,"PAYMENT_SHEET_SIGNER_PDF_FORBIDDEN");
- assert.equal(storage.objs.size,0);
-});
-test("real Gateway dispatcher keeps PNG preparation behind the dedicated payment-sheet module gate",async()=>{
- const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),pages=preparedPngPages(input,3),form=appendPngUploads(new FormData(),input,pages,source);
- const ctx={
-  authenticate:async()=>({uid:"owner-1",email:"owner@example.org",emailVerified:true}),
-  resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
-  firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
-  storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
-  clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
- };
- const request=new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",body:form});
- const disabled=await dispatchFeatureModule(request,{PAYMENT_SHEET_MODULE_ENABLED:"false"},undefined,async()=>ctx);
- assert.equal(disabled.status,404);
- const enabledForm=appendPngUploads(new FormData(),input,pages,source);
- const response=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",body:enabledForm}),{PAYMENT_SHEET_MODULE_ENABLED:"true"},undefined,async moduleName=>{assert.equal(moduleName,"payment-sheet");return ctx;});
- assert.equal(response.status,201);
- const result=await response.json(),record=await meta.get("paymentSheets",result.id);
- assert.equal(record.signerCopies.length,2);assert.equal(record.signers.every(signer=>signer.invitationStatus==="NOT_SENT"),true);
-});
-test("legacy unbound payment signer-copy URLs are denied after invitation-session migration",async()=>{
- const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),pages=preparedPngPages(input,3),form=appendPngUploads(new FormData(),input,pages,source);
- const ctx={
-  authenticate:async request=>{const uid=request.headers.get("x-test-user")||"owner-1";return uid==="owner-1"?{uid,email:"owner@example.org",emailVerified:true}:{uid:"one-uid",email:"one@example.org",emailVerified:true};},
-  verifyFreshEmail:async user=>user,
-  resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
-  firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
-  storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
-  clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
- };
- const prepared=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",headers:{"x-test-user":"owner-1"},body:form}),{PAYMENT_SHEET_MODULE_ENABLED:"true"},undefined,async()=>ctx);
- assert.equal(prepared.status,201);const result=await prepared.json();
- const legacy=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/"+result.id+"/signer-copy/preview-one.pdf",{headers:{"x-test-user":"one-uid"}}),{PAYMENT_SHEET_MODULE_ENABLED:"true"},undefined,async()=>ctx);
- assert.equal(legacy.status,403);assert.equal((await legacy.json()).code,"PAYMENT_SHEET_SIGN_SESSION_REQUIRED");
-});
+test("legacy Gateway prepare route is retired before processing PNG uploads",async()=>{
+  const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),pages=preparedPngPages(input,3);
+  const ctx={
+   authenticate:async()=>({uid:"owner-1",email:"owner@example.org",emailVerified:true}),
+   verifyFreshEmail:async user=>user,
+   resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
+   firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
+   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+   clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
+  };
+  const form=appendPngUploads(new FormData(),input,pages,source);
+  const response=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",body:form}),{PAYMENT_SHEET_MODULE_ENABLED:"true"},undefined,async()=>ctx);
+  assert.equal(response.status,410);
+  assert.equal((await response.json()).code,"PAYMENT_SHEET_LEGACY_MASKING_RETIRED");
+  assert.deepEqual(await meta.list("paymentSheets"),[],"the retired route creates no payment-sheet record");
+  assert.equal(storage.objs.size,0,"the retired route stores no PDF assets");
+ });
+ test("legacy Gateway signer-PDF upload is rejected by the retired preparation route",async()=>{
+  const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),form=new FormData();
+  form.append("manifest",JSON.stringify(input));form.append("source",new Blob([source],{type:"application/pdf"}),"source.pdf");
+  form.append("copy:preview-one",new Blob([await sourcePdf(1)],{type:"application/pdf"}),"signer.pdf");
+  const ctx={
+   authenticate:async()=>({uid:"owner-1",email:"owner@example.org",emailVerified:true}),
+   resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
+   firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
+   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+   clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
+  };
+  const response=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",body:form}),{PAYMENT_SHEET_MODULE_ENABLED:"true"},undefined,async()=>ctx);
+  assert.equal(response.status,410);
+  assert.equal((await response.json()).code,"PAYMENT_SHEET_LEGACY_MASKING_RETIRED");
+  assert.deepEqual(await meta.list("paymentSheets"),[]);
+  assert.equal(storage.objs.size,0);
+ });
+ test("real Gateway dispatcher retains the Payment Sheet module gate for the retired prepare route",async()=>{
+  const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),pages=preparedPngPages(input,3);
+  const ctx={
+   authenticate:async()=>({uid:"owner-1",email:"owner@example.org",emailVerified:true}),
+   resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
+   firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
+   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+   clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
+  };
+  const request=new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",body:appendPngUploads(new FormData(),input,pages,source)});
+  const disabled=await dispatchFeatureModule(request,{PAYMENT_SHEET_MODULE_ENABLED:"false"},undefined,async()=>ctx);
+  assert.equal(disabled.status,404);
+  const enabled=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",body:appendPngUploads(new FormData(),input,pages,source)}),{PAYMENT_SHEET_MODULE_ENABLED:"true"},undefined,async moduleName=>{assert.equal(moduleName,"payment-sheet");return ctx;});
+  assert.equal(enabled.status,410);
+  assert.equal((await enabled.json()).code,"PAYMENT_SHEET_LEGACY_MASKING_RETIRED");
+  assert.deepEqual(await meta.list("paymentSheets"),[]);
+  assert.equal(storage.objs.size,0);
+ });
+ test("legacy unbound payment signer-copy URLs remain denied after invitation-session migration",async()=>{
+  const meta=memoryMeta(),storage=memoryStorage();
+  const ctx={
+   authenticate:async()=>({uid:"one-uid",email:"one@example.org",emailVerified:true}),
+   verifyFreshEmail:async user=>user,
+   resolvePaymentPaletteAuthority:async()=>null,
+   firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
+   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+   clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
+  };
+  const legacy=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/PAY-LEGACY-12345678/signer-copy/preview-one.pdf",{headers:{"x-test-user":"one-uid"}}),{PAYMENT_SHEET_MODULE_ENABLED:"true"},undefined,async()=>ctx);
+  assert.equal(legacy.status,403);
+  assert.equal((await legacy.json()).code,"PAYMENT_SHEET_SIGN_SESSION_REQUIRED");
+ });
 test("Gateway rejects the superseded PDF/raster-masking Payment Sheet preparation endpoint",async()=>{
  const meta=memoryMeta(),storage=memoryStorage();
  const ctx={
