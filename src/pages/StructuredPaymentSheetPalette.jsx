@@ -2,7 +2,7 @@ import React,{useState} from "react";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 
-const panel={border:"1px solid var(--border)",borderRadius:12,padding:16,margin:"14px 0",background:"var(--panel, #fff)"};
+const panel={border:"1px solid var(--border)",borderRadius:12,padding:16,margin:"14px 0",background:"var(--surface-raised)",color:"var(--text)"};
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
 const emailPattern=/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const CURRENCY="TZS";
@@ -72,13 +72,13 @@ export default function StructuredPaymentSheetPalette(){
     <strong style={{gridColumn:"1 / -1"}} data-testid={"payment-sheet-row-total-"+(index+1)}>Calculated total: {rowTotalMinor(row)>0?moneyFromMinor(rowTotalMinor(row)):"—"} TZS</strong>
    </div>)}
   </div>
-  {hasDuplicateEmails&&<p role="alert" style={{color:"var(--danger,#b91c1c)"}}>Each signer must have a unique email address.</p>}
+  {hasDuplicateEmails&&<p role="alert" style={{color:"var(--error,var(--text))"}}>Each signer must have a unique email address.</p>}
   <p data-testid="payment-sheet-grand-total"><strong>Overall calculated total: {moneyFromMinor(sheetTotalMinor)} TZS</strong></p>
   <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
    <button type="button" style={button} disabled={rows.length>=10||busy} onClick={addRow}>Add payee</button>
    {rowsReady&&<button type="button" style={button} data-testid="payment-sheet-send" disabled={busy||!totalsSafe||!declaration||(dataMode==="ACTUAL"&&!actualConfirmed)} onClick={submit}>{busy?"Creating and sending…":"Send signature requests"}</button>}
   </div>
-  {error&&<p role="alert" style={{color:"var(--danger,#b91c1c)"}}>{error}</p>}
+  {error&&<p role="alert" style={{color:"var(--error,var(--text))"}}>{error}</p>}
   {result&&<div role="status"><strong>Signature requests submitted.</strong><p>Overall total: {moneyFromMinor(Number.isSafeInteger(Number(result.totalAmountMinorUnits))?Number(result.totalAmountMinorUnits):Math.round(Number(result.totalAmount??0)*100)||sheetTotalMinor)} TZS</p><p>Payment sheet: {result.id}</p><p>Dispatch: {result.dispatch?.status||"submitted"}</p><ul>{result.signers?.map(row=><li key={row.signerId}>{row.email}: {row.dailyAmount} × {row.days} = {row.total} TZS</li>)}</ul></div>}
  </section>;
 }

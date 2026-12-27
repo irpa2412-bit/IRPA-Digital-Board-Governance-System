@@ -1,4 +1,51 @@
 import {test,expect} from "playwright/test";
+
+async function assertPaymentSheetContrast(page,label){
+ const inspect=()=>page.evaluate(()=>{
+  const parse=value=>{const m=String(value).match(/[\\d.]+/g)||[];return m.length>=3?m.slice(0,3).map(Number):null;};
+  const luminance=rgb=>{const c=rgb.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2];};
+  const ratio=(fg,bg)=>{const a=luminance(fg),b=luminance(bg);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
+  const panel=document.querySelector('[data-payment-sheet-signing-page],[data-payment-sheet-requester-page],[data-payment-sheet-oversight],[data-payment-sheet-palette]');
+  if(!panel)throw new Error("Payment Sheet page root was not found");
+  const background=parse(getComputedStyle(panel).backgroundColor),foreground=parse(getComputedStyle(panel).color);
+  const report={panel:ratio(foreground,background),buttons:[],inputs:[],placeholders:[],errors:[]};
+  for(const el of panel.querySelectorAll('button')){
+   if(!el.getClientRects().length)continue;
+   const bg=parse(getComputedStyle(el).backgroundColor),fg=parse(getComputedStyle(el).color);
+   if(bg&&fg)report.buttons.push({text:(el.innerText||el.getAttribute('aria-label')||'button').slice(0,60),ratio:ratio(fg,bg)});
+  }
+  for(const el of panel.querySelectorAll('input:not([type=checkbox]):not([type=radio]),select,textarea')){
+   if(!el.getClientRects().length)continue;
+   const css=getComputedStyle(el),bg=parse(css.backgroundColor),fg=parse(css.color);
+   if(bg&&fg)report.inputs.push({name:el.getAttribute('aria-label')||el.name||el.tagName,ratio:ratio(fg,bg)});
+   const placeholder=parse(getComputedStyle(el,'::placeholder').color);
+   if(bg&&placeholder)report.placeholders.push({name:el.getAttribute('aria-label')||el.name||el.tagName,ratio:ratio(placeholder,bg)});
+  }
+  for(const el of panel.querySelectorAll('[role=alert]')){
+   if(!el.getClientRects().length)continue;
+   const fg=parse(getComputedStyle(el).color);
+   if(fg)report.errors.push({text:(el.innerText||'').slice(0,60),ratio:ratio(fg,background)});
+  }
+  return report;
+ });
+ const check=async theme=>{
+  const root=page.locator('[data-payment-sheet-signing-page],[data-payment-sheet-requester-page],[data-payment-sheet-oversight],[data-payment-sheet-palette]').first();
+  await root.evaluate((el,mode)=>el.classList.toggle('surface-light',mode==='light'),theme);
+  const report=await inspect();
+  expect(report.panel,label+' panel '+theme).toBeGreaterThanOrEqual(4.5);
+  for(const kind of ['buttons','inputs','placeholders','errors']){
+   for(const item of report[kind])expect(item.ratio,label+' '+kind+' '+(item.text||item.name||'')+' '+theme).toBeGreaterThanOrEqual(4.5);
+  }
+ };
+ await check('dark');
+ await page.screenshot({path:test.info().outputPath(label+'-phone-dark.png'),fullPage:true});
+ await page.setViewportSize({width:1440,height:900});
+ await check('light');
+ await page.screenshot({path:test.info().outputPath(label+'-laptop-light.png'),fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('[data-payment-sheet-signing-page],[data-payment-sheet-requester-page],[data-payment-sheet-oversight],[data-payment-sheet-palette]').first().evaluate(el=>el.classList.remove('surface-light'));
+}
+
 import {writeFile} from "node:fs/promises";
 
 test("sender creates structured sheet, one signer signs, sender receives signed row through real Gateway routes",async({page,request})=>{
@@ -9,6 +56,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.setViewportSize({width:390,height:844});
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender");
  await expect(page.getByRole("heading",{name:"Payment Sheet"})).toBeVisible();
+ await assertPaymentSheetContrast(page,"palette");
  await expect(page.getByLabel("Payment sheet title")).toHaveCount(0);
  await expect(page.getByLabel("Payment period")).toHaveCount(0);
  await expect(page.getByLabel("Payee payment method 1")).toBeVisible(); // The payer chooses the method; it is not a payee control.
@@ -41,6 +89,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await expect(page.getByLabel("Payee / signer email 2")).toHaveCount(0);
  await page.getByRole("button",{name:"Add payee"}).click();
  await page.getByLabel("Payee / signer email 2").fill(signer1Email);
+ await assertPaymentSheetContrast(page,"palette-duplicate-error");
  await page.getByLabel("Daily amount 2").fill("18000");
  await page.getByLabel("Days 2").fill("3");
  await page.getByLabel("Payee payment method 2").selectOption("mobile_money");
@@ -89,6 +138,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  });
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=signer&paymentSignerToken="+encodeURIComponent(signerToken));
  await expect(page.getByText("Your assigned copy")).toBeVisible({timeout:20000});
+ await assertPaymentSheetContrast(page,"signer");
  await expect(page.getByText(/Daily amount:/)).toContainText("25000");
  await expect(page.getByText(/Days:/)).toContainText("4");
  await expect(page.getByText(/Total:/)).toContainText("100000");
@@ -191,6 +241,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.screenshot({path:test.info().outputPath("14-third-signer-isolated-copy.png"),fullPage:true});
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender&paymentRequesterSheet="+encodeURIComponent(createdId));
  await expect(page.getByRole("heading",{name:"Payment Sheet — requester register"})).toBeVisible();
+ await assertPaymentSheetContrast(page,"requester");
  await expect(page.locator("tbody tr")).toHaveCount(3);
  await expect(page.locator("tbody tr").nth(0).locator("td").nth(1)).toHaveText("Signed",{timeout:20000});
  await expect(page.locator("tbody tr").nth(1).locator("td").nth(1)).toHaveText("Pending");
@@ -214,10 +265,12 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  const ownerEmailToken=ownerUrl.searchParams.get("emailSignToken");
  const ownerSheet=String(ownerEmailToken||"").replace(/^irpa-payment-owner\./,"");
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender&paymentOwnerSheet="+encodeURIComponent(ownerSheet));
+ await page.setViewportSize({width:390,height:844});
  await expect(page.locator("tbody tr")).toHaveCount(3);
  await expect(page.locator("tbody tr").nth(0).locator("td").nth(1)).toHaveText("Signed",{timeout:20000});
  await expect(page.locator("tbody tr").nth(1).locator("td").nth(1)).toHaveText("Pending");
  await expect(page.locator("tbody tr").nth(2).locator("td").nth(1)).toHaveText("Pending");
+ await assertPaymentSheetContrast(page,"owner");
  await page.screenshot({path:test.info().outputPath("16-owner-collection-signed-and-pending.png"),fullPage:true});
  const ownerTestRows=[
   ["sheetId","signerEmail","dailyAmountTZS","days","rowTotalTZS","ownerStatus","typedBankName","acceptedSuggestedBIC","savedManualBIC"],
