@@ -132,6 +132,16 @@
       "command": "renew",
       "reason": "I am authorizing the extension of 72 more hours for PR #1369",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-26T09:58:33.433Z",
+      "expiresAt": "2026-12-29T09:58:33.433Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Communication and Media Portal 72-hour co-owner renewal for PR #1610 only: permit removal of the globally mounted Grant Opportunity Notifications import from the shared src/App.jsx and its paired Grant notification listener read-budget regression. Preserve this portal's existing source scope, routes, permissions, records, workflows, data, and lock tests. No other portal source changes, Firestore rules, indexes, deployments, feature-flag changes, or CI-policy changes.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1610#issuecomment-8090254804",
+      "command": "renew",
+      "reason": "72-hour co-owner renewal for PR #1610 only: permit removal of the globally mounted Grant Opportunity Notifications import from the shared src/App.jsx and its paired Grant notification listener read-budget regression. Preserve this portal's existing source scope, routes, permissions, records, workflows, data, and lock tests. No other portal source changes, Firestore rules, indexes, deployments, feature-flag changes, or CI-policy changes.",
+      "prNumber": null
     }
   ],
   "activeAmendment": {
