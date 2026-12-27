@@ -85,12 +85,13 @@ export default defineConfig(({ mode }) => {
       }
     },
     server: { port: 5173 },
-    // The authenticated browser fixture uses a same-origin local proxy to the
-    // production Gateway. This avoids changing the production CORS allowlist.
+    // Emulator-backed browser fixtures must never send synthetic Firebase
+    // tokens to production. Unmocked read-only requests use the isolated staging
+    // Gateway; payment-sheet route tests use their local fixture Gateway.
     preview: authenticatedBrowserFixture ? {
       proxy: {
         "/__irpa_gateway": {
-          target: PRODUCTION_GATEWAY_URL,
+          target: STAGING_GATEWAY_URL,
           changeOrigin: true,
           rewrite: path => path.startsWith("/__irpa_gateway") ? path.slice("/__irpa_gateway".length) : path
         }
