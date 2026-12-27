@@ -66,7 +66,7 @@ export function createPaymentSheetAuthoriserResolver({getFirestoreAdminAccessTok
  const findGrants=createGrantLookup({getFirestoreDocumentsByField,firestoreDocumentToPlain});
  return async function resolvePaymentSheetAuthoriser(user){
   const uid=clean(user?.uid),email=emailNormalized(user?.email);
-  if(!uid||user?.emailVerified!==true||!email)throw fail("A freshly verified account is required to authorise a confidential Payment Sheet.",401,"PAYMENT_SHEET_AUTHORISER_IDENTITY_REQUIRED");
+  if(!uid||user?.emailVerified!==true||!email)throw fail("A freshly verified account is required to authorise a Payment Sheet.",401,"PAYMENT_SHEET_AUTHORISER_IDENTITY_REQUIRED");
   const {at,token,currentEmployees}=await read(),eds=currentEmployees.filter(row=>currentAppointments(row,at).some(item=>normalized(appointmentTitle(item,row))==="executivedirector"));
   if(eds.length!==1)throw fail("A single current Executive Director appointment could not be verified; authorisation is blocked.",503,"PAYMENT_SHEET_ED_REGISTER_AMBIGUOUS");
   const ed=eds[0],edUid=String(ed.uid),actor=currentEmployees.find(row=>String(row.uid)===uid);
@@ -80,7 +80,7 @@ export function createPaymentSheetAuthoriserResolver({getFirestoreAdminAccessTok
    return {uid,authoriserEmail:email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,delegationId:null,appointmentTitle:"Executive Director",resolvedAt:at.toISOString()};
   }
   const {grants,appointment}=await findGrants(uid,edUid,actor,at,token);
-  if(!grants.length)throw fail("No current, approved Executive Director delegation covers confidential Payment Sheet authorisation.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+  if(!grants.length)throw fail("No current, approved Executive Director delegation covers Payment Sheet authorisation.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
   if(grants.length>1)throw fail("More than one current delegation covers this Payment Sheet; resolve the overlapping delegation records before proceeding.",409,"PAYMENT_SHEET_ED_DELEGATION_AMBIGUOUS");
   const grant=grants[0];
   return {uid,authoriserEmail:email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid,delegationId:grant.id,delegationScope:{portal:grant.portal,docTypes:grant.docTypes,effectiveFrom:grant.effectiveFrom,effectiveTo:grant.effectiveTo||null},appointmentTitle:appointment,resolvedAt:at.toISOString()};
