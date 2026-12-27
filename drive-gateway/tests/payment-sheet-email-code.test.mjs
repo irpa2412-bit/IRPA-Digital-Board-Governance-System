@@ -11,7 +11,7 @@ const fixed="2026-12-27T09:00:00.000Z";
 const makeFixture=async({invitationExpiry=new Date(Date.parse(fixed)+7*86400000).toISOString(),status="PENDING",paymentMethod="bank_account"}={})=>{
  let clock=new Date(fixed);
  const meta=memoryMeta(),storage=memoryStorage();
- const issued=await issueEmailSigningLink({envelopeId:id,signerId,email,now:clock,secret:"a".repeat(64),expiresAt:invitationExpiry});
+ const issued=await issueEmailSigningLink({envelopeId:id,signerId,email,now:clock,secret:"a".repeat(64),expiresAt:new Date(Date.parse(fixed)+7*86400000).toISOString()});
  const row={signerId,email,status,invitationStatus:"SENT",paymentMethod,particularsMode:"signer",emailLinkStatus:"issued",paymentInvitationExpiresAt:invitationExpiry,tokenHash:issued.record.tokenHash,emailHash:issued.record.emailHash,emailLinkTokenHistory:[],emailLinkSessions:[],particularsCiphertext:null,particularsVersion:0,audit:[]};
  const record={id,documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",audit:[],signers:[row],signerCopies:[],originalHash:"a".repeat(64)};
  await meta.create("paymentSheets",id,record);
