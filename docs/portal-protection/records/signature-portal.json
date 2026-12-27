@@ -724,7 +724,8 @@
       "tests/browser/signature-type-palette-gate.spec.mjs",
       "tests/browser/signature-type-palette-harness.jsx",
       "tests/payment-sheet-fixtures/gateway-server.mjs",
-      "docs/portal-protection/portal-register.json"
+      "docs/portal-protection/portal-register.json",
+      "docs/approvals.md"
     ],
     "expectedEffect": "The Gateway keeps its existing authenticated session and signing workflow, displays a white interface with a visible leave-session control, constrains signature previews to assigned boxes, requires every assigned Signature/Initials/Text/Number/Comment/Remarks/Name/Title/Checkbox/Date field to be complete before submission, sends a date value that the Gateway replaces with its authoritative server timestamp, persists all completed signer field values for PDF finalization, and rejects incomplete submissions server-side. This PR also adds a distinct confidential-document declaration to the Signature Portal's Prepare Envelope workflow: the authenticated document owner must acknowledge the declaration before a confidential draft is accepted; the version, declaration text, timestamp and actor UID are persisted and restored, and Gateway independently validates the acknowledgement. Existing ordinary signing, payment-sheet masking declarations and external-signature prerequisite declarations remain separate. The Payment Sheet authorisation pane remains visible when no rows are waiting and explains whether the signed-in user lacks current ED/delegation authority or there are simply no signed rows. Payment Sheet palette access and create/send are resolved against an active Member/Employee register identity; the role recorded for the requester is taken from that register, including IT Specialist, with no person/email allowlist. Existing requester roles, signer privacy, authoriser workflow and email-link routes remain unchanged.",
     "prohibitedChanges": [
@@ -963,7 +964,8 @@
         "tests/browser/signature-type-palette-gate.spec.mjs",
         "tests/browser/signature-type-palette-harness.jsx",
         "tests/payment-sheet-fixtures/gateway-server.mjs",
-        "docs/portal-protection/portal-register.json"
+        "docs/portal-protection/portal-register.json",
+        "docs/approvals.md"
       ],
       "reason": "Owner instruction on 28 December 2026: keep the Payment Sheet authorisation pane visible with a clear empty-state reason; admit active registered Member/Employee requesters including IT Specialist by register role rather than person/email; preserve all existing requester roles, signer privacy, authoriser steps and email-link signing.",
       "expectedEffect": "Active registered Member/Employee accounts can prepare and dispatch structured Payment Sheets, and the requester role/source is recorded from the authoritative register. The IT Specialist test completes creation and dispatch, existing email-link signer signing, and authoriser decision. The authorisation pane remains mounted and explains the no-items reason.",
