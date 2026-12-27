@@ -29,6 +29,9 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
   if(!copy.ok)throw new Error("Your assigned signer copy is unavailable or the session has expired.");
   const bytes=new Uint8Array(await copy.arrayBuffer());
   if(bytes.length<5||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("The Gateway did not return a valid signer PDF.");
+  const expectedHash=String(copy.headers.get("x-document-sha256")||"").toLowerCase();
+  const digest=await crypto.subtle.digest("SHA-256",bytes),actualHash=[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");
+  if(!/^[a-f0-9]{64}$/.test(expectedHash)||actualHash!==expectedHash)throw new Error("The assigned signer-copy integrity check failed.");
   const nextUrl=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
   setPdfUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return nextUrl;});
   const method=String(data.signer.paymentMethod||data.signer.particulars?.paymentMethod||"").toLowerCase();
