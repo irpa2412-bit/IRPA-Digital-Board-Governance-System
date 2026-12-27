@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {resolveApprovers,assertApproverEligible,APPROVER_RULE_VERSION} from "../src/employeeRegisterApproverResolver.mjs";
+import {resolveApprovers,assertApproverEligible,canInitiate,currentEmployeeAppointments,APPROVER_RULE_VERSION} from "../src/employeeRegisterApproverResolver.mjs";
 const NOW=new Date("2026-12-17T10:00:00Z");
 const row=(uid,role,extra={})=>({uid,name:uid,status:"Active",position:role,appointmentStartDate:"2025-01-01",...extra});
 function fixture(rows){
@@ -195,4 +195,22 @@ test("ED-originated Finance requests use an active ED-delegated authorizer only 
 test("ED-originated Finance requests fail closed when DIO is absent and no valid ED delegate exists",async()=>{
  const result=await resolve([row("ed","Executive Director"),row("dfa","Director Finance & Administration")],{portal:"FINANCE",docType:"PAYMENT_VOUCHER",requesterId:"ed",delegations:[]});
  assert.deepEqual(result,[]);
+});
+
+
+test("current appointments in the Employee Register appointments array are authoritative when currentAppointment is stale",async()=>{
+ const ed=row("ed","Employee",{currentAppointment:{title:"Programme Officer",current:false,effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"},appointments:[{title:"Executive Director",current:true,effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"}]});
+ const dio=row("dio","Employee",{currentAppointment:{title:"Programme Officer",current:false,effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"},appointments:[{title:"Director of Internal Oversight",current:true,effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"}]});
+ const result=await resolve([ed,dio],{portal:"FINANCE",docType:"EXPENSE_CLAIM",requesterId:"ed",delegations:[]});
+ assert.deepEqual(result.map(item=>item.uid),["dio"],"an ED-originated Finance request must resolve to the current DIO appointment");
+ assert.equal(result[0].authorityRole,"Director of Internal Oversight");
+ assert.equal(currentEmployeeAppointments(ed,NOW).some(item=>item.title==="Executive Director"),true);
+});
+
+test("Executive Director may initiate from a current appointments-array record without a self-grant",async()=>{
+ const ed=row("ed","Employee",{currentAppointment:{title:"Programme Officer",current:false,effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"},appointments:[{title:"Executive Director",current:true,effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"}]});
+ const result=await canInitiate({portal:"FINANCE",docType:"EXPENSE_CLAIM",employeeId:"ed",deps:fixture([ed]),now:NOW,delegations:[]});
+ assert.equal(result.allowed,true);
+ assert.equal(result.grantId,null);
+ assert.equal(result.appointmentTitle,"Executive Director");
 });

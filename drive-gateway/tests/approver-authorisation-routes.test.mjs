@@ -57,7 +57,7 @@ test("grant writes dated scoped delegation and immutable audit with ED and appro
 test("expired delegation is ignored by shared resolver",async()=>{
  const rows=[ed,director];const delegation={id:"expired",employeeUid:"dir-1",edUid:"ed-1",status:"ACTIVE",portal:"FINANCE",docTypes:["INVOICE"],appointmentTitle:"Delegated Director",effectiveFrom:"2025-01-01",effectiveTo:"2025-02-01"};
  const deps={getFirestoreAdminAccessToken:async()=>"mock",getFirestoreDocumentsByField:async(_e,c,f,v)=>c==="employees"&&f==="status"?rows.filter(x=>x.status===v).map(data=>({data})):c==="approverDelegations"?[delegation].filter(x=>x.status===v).map(data=>({data})):[],firestoreDocumentToPlain:x=>x.data};
- const resolved=await resolveApprovers({portal:"FINANCE",docType:"INVOICE",requesterId:"requester",deps,now:new Date("2026-12-17T00:00:00Z")});
+ const resolved=await resolveApprovers({portal:"FINANCE",docType:"INVOICE",requesterId:"requester",deps,now:new Date(Date.now()+1000)});
  assert.equal(resolved.some(item=>item.uid==="dir-1"),false);assert.equal(resolved.some(item=>item.uid==="ed-1"),true);
 });
 test("revoke takes effect immediately in persisted config and resolver",async()=>{
@@ -147,4 +147,36 @@ test("ED can delegate the dedicated form-template authorisation scope to a curre
  assert.ok(data.documentTypes.some(item=>item.value==="FORM_TEMPLATE_AUTHORISATION"&&item.portal==="DOCUMENTS"));
  const response=await h.route(request("POST",{employeeUid:"dir-1",portal:"DOCUMENTS",docTypes:["FORM_TEMPLATE_AUTHORISATION"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
  const result=await json(response);assert.equal(response.status,201);assert.deepEqual(result.record.docTypes,["FORM_TEMPLATE_AUTHORISATION"]);
+});
+
+
+test("current ED appointment grants direct initiator portals without a self-delegation record",async()=>{
+ const edArray=employee("ed-array","Employee",{
+  currentAppointment:{title:"Programme Officer",current:false,effectiveFrom:today,effectiveTo:future},
+  appointments:[{title:"Executive Director",current:true,effectiveFrom:today,effectiveTo:future}]
+ });
+ const h=makeHarness({actor:edArray,sessionRole:"Executive Director",staff:[edArray]});
+ const response=await h.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/my/initiator-portals");
+ const result=await json(response);
+ assert.equal(response.status,200);
+ assert.deepEqual(new Set(result.portals),new Set(["DOCUMENTS","FINANCE","PROCUREMENT"]));
+ assert.equal(result.authoritySource,"CURRENT_EXECUTIVE_DIRECTOR_APPOINTMENT");
+ assert.ok(result.documentTypes.includes("EXPENSE_CLAIM"));
+});
+
+test("ED-originated Finance approver options retain a current DIO title alias",async()=>{
+ const edArray=employee("ed-array","Employee",{
+  currentAppointment:{title:"Programme Officer",current:false,effectiveFrom:today,effectiveTo:future},
+  appointments:[{title:"Executive Director",current:true,effectiveFrom:today,effectiveTo:future}]
+ });
+ const dioArray=employee("dio-array","Employee",{
+  currentAppointment:{title:"Programme Officer",current:false,effectiveFrom:today,effectiveTo:future},
+  appointments:[{title:"Director of Internal Oversight",current:true,effectiveFrom:today,effectiveTo:future}]
+ });
+ const h=makeHarness({actor:edArray,sessionRole:"Executive Director",staff:[edArray,dioArray]});
+ const req=new Request("https://worker.test/api/authorization/approver-options?portal=FINANCE&docType=PAYMENT_VOUCHER&initiatorUid=ed-array",{method:"GET"});
+ const response=await h.route(req,{FIREBASE_PROJECT_ID:"mock"},"/api/authorization/approver-options");
+ const result=await json(response);
+ assert.equal(response.status,200);
+ assert.deepEqual(result.approvers.map(item=>item.uid),["dio-array"]);
 });

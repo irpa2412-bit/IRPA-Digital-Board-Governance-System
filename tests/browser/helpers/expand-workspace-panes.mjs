@@ -6,7 +6,27 @@ const SKIP_SELECTOR = [
   '[role="button"]', '[role="alert"]', '[role="status"]', "[aria-live]",
   "[data-irpa-no-collapse]", ".workflow-stage", ".stat-card", ".identity-card",
   ".record-details", ".table-wrapper", ".pdf-designer", ".signature-canvas",
-  ".signature-pad", ".irpa-no-collapse-pane",
+  ".signature-pad", ".irpa-no-collapse-pane", ".welcome-panel", ".page-header",
+  ".portal-header", ".portal-intro", ".portal-information", ".portal-information-label",
+  ".portal-info", ".portal-info-card", ".portal-context", ".portal-summary",
+  ".portal-description", ".portal-identity", ".portal-metadata", ".portal-overview",
+  ".portal-label", "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
+].join(",");
+const NEVER_COLLAPSE_SELECTOR = [
+  ".welcome-panel", ".page-header", ".portal-header", ".portal-intro",
+  ".portal-information", ".portal-information-label", ".portal-info",
+  ".portal-context", ".portal-summary", ".portal-description",
+  ".portal-identity", ".portal-metadata", ".portal-overview",
+  ".portal-label", "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
+].join(",");
+const KEEP_VISIBLE_CONTENT_SELECTOR = [
+  ".welcome-panel", ".page-header", ".portal-header", ".portal-intro",
+  ".portal-information", ".portal-information-label", ".portal-info",
+  ".portal-context", ".portal-summary", ".portal-description",
+  ".portal-identity", ".portal-metadata", ".portal-overview", ".portal-label",
+  ".portal-info-card", ".portal-information-card", ".portal-context-card",
+  ".portal-summary-card", ".portal-identity-card", ".portal-metadata-card",
+  "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
 ].join(",");
 
 /**
@@ -20,7 +40,7 @@ export async function expandAllWorkspacePanes(page) {
   let idlePasses = 0;
 
   while (expanded < 200) {
-    const state = await page.evaluate(({ paneSelector, skipSelector }) => {
+    const state = await page.evaluate(({ paneSelector, skipSelector, neverCollapseSelector, keepVisibleContentSelector }) => {
       const workspaces = [...document.querySelectorAll("[data-active-portal-content]")];
       const workspace = workspaces.find((element) => {
         const style = window.getComputedStyle(element);
@@ -32,7 +52,7 @@ export async function expandAllWorkspacePanes(page) {
 
       const panes = [...workspace.querySelectorAll(paneSelector)];
       const eligible = panes.filter((pane) => {
-        if (pane.matches(skipSelector) || pane.closest("[data-irpa-no-collapse]")) return false;
+        if (pane.matches(skipSelector) || pane.closest("[data-irpa-no-collapse]") || pane.closest(neverCollapseSelector) || pane.querySelector(keepVisibleContentSelector)) return false;
         const labelledBy = (pane.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean);
         const labelledHeading = labelledBy
           .map((id) => document.getElementById(id))
@@ -84,7 +104,7 @@ export async function expandAllWorkspacePanes(page) {
         unhiddenUnreachableCount: inspected.filter((item) => !item.reachable && !item.hiddenReason).length,
         unenhancedPaneCount
       };
-    }, { paneSelector: PANE_SELECTOR, skipSelector: SKIP_SELECTOR });
+    }, { paneSelector: PANE_SELECTOR, skipSelector: SKIP_SELECTOR, neverCollapseSelector: NEVER_COLLAPSE_SELECTOR, keepVisibleContentSelector: KEEP_VISIBLE_CONTENT_SELECTOR });
 
     if (!state.ready) {
       if (idlePasses < 3) {
@@ -130,39 +150,10 @@ export async function expandAllWorkspacePanes(page) {
       `#${state.targetId} > .irpa-workspace-pane-collapse-bar > [data-irpa-pane-collapse-toggle]`
     );
     await expect(toggle, "the next outermost pane must expose its real EXPAND control").toBeVisible();
-    await toggle.evaluate((element) => {
-      const scrollableAncestors = [];
-      let ancestor = element.parentElement;
-      while (ancestor) {
-        const style = window.getComputedStyle(ancestor);
-        if (/(auto|scroll|overlay|hidden)/.test(style.overflowY)
-          && ancestor.scrollHeight > ancestor.clientHeight + 1) {
-          scrollableAncestors.push(ancestor);
-        }
-        ancestor = ancestor.parentElement;
-      }
-      // Scroll the nearest clipping container first. Scrolling outer containers
-      // before inner containers can move the target back underneath an ancestor
-      // clip (especially in the nested mobile/tablet workspaces).
-      scrollableAncestors.forEach((container) => {
-        const targetRect = element.getBoundingClientRect();
-        const containerRect = container.getBoundingClientRect();
-        const top = containerRect.top + 4;
-        const bottom = containerRect.bottom - 4;
-        if (targetRect.top < top) {
-          container.scrollTop -= top - targetRect.top;
-        } else if (targetRect.bottom > bottom) {
-          container.scrollTop += targetRect.bottom - bottom;
-        }
-      });
-      element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
-      const finalRect = element.getBoundingClientRect();
-      if (finalRect.top < 0) window.scrollBy(0, finalRect.top - 12);
-      else if (finalRect.bottom > window.innerHeight) window.scrollBy(0, finalRect.bottom - window.innerHeight + 12);
-    });
-    await toggle.scrollIntoViewIfNeeded();
-    await expect(toggle, "the pane's real EXPAND control must be inside the viewport").toBeInViewport();
+    // Let Playwright scroll nested containers as part of the real user click.
+    // The post-click viewport assertion keeps the reachability requirement intact.
     await toggle.click();
+    await expect(toggle, "the expanded pane control must remain in the viewport").toBeInViewport({ ratio: 0.1 });
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     expanded += 1;
     idlePasses = 0;

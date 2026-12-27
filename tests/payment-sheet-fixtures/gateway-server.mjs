@@ -24,7 +24,7 @@ const ctx={
  firestore:meta,storage,authenticate,
  verifyFreshEmail:async user=>{const age=Date.now()/1000-Number(user?.authTime);if(user?.emailVerified!==true||!Number.isFinite(age)||age<0||age>600)throw new Error("A fresh email-verified Firebase Auth emulator session is required.");return user;},
  corsHeaders:()=>({
-  "access-control-allow-origin":"http://127.0.0.1:4175",
+  "access-control-allow-origin":"*",
   "access-control-allow-methods":"GET, POST, OPTIONS",
   "access-control-allow-headers":"authorization, content-type, x-payment-session",
   "access-control-expose-headers":"x-document-sha256",
@@ -45,7 +45,7 @@ const server=http.createServer(async(req,res)=>{
    const idToken=String(payload.idToken||"");
    const lookup=await fetch("http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:lookup?key=fake-api-key",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({idToken})});
    const account=(await lookup.json().catch(()=>({}))).users?.[0];if(!lookup.ok||!account)throw new Error("Synthetic Firebase emulator account lookup failed.");
-   if(account.emailVerified===true){res.writeHead(200,{"content-type":"application/json","access-control-allow-origin":"http://127.0.0.1:4175"});res.end(JSON.stringify({ok:true,alreadyVerified:true}));return;}
+   if(account.emailVerified===true){res.writeHead(200,{"content-type":"application/json","access-control-allow-origin":"*"});res.end(JSON.stringify({ok:true,alreadyVerified:true}));return;}
    const sent=await fetch("http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=fake-api-key",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({requestType:"VERIFY_EMAIL",idToken})});
    if(!sent.ok)throw new Error("Firebase Auth emulator could not issue the email verification code.");
    const codesResponse=await fetch("http://127.0.0.1:9099/emulator/v1/projects/demo-irpa-dgbs/oobCodes");
@@ -54,8 +54,8 @@ const server=http.createServer(async(req,res)=>{
    if(!code?.oobCode)throw new Error("Firebase Auth emulator did not expose the synthetic email verification code.");
    const applied=await fetch("http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key=fake-api-key",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({oobCode:code.oobCode,returnSecureToken:true})});
    if(!applied.ok)throw new Error("Firebase Auth emulator rejected the synthetic email verification code.");
-   res.writeHead(200,{"content-type":"application/json","access-control-allow-origin":"http://127.0.0.1:4175"});res.end(JSON.stringify({ok:true,verified:true}));
-  }catch(error){res.writeHead(400,{"content-type":"application/json","access-control-allow-origin":"http://127.0.0.1:4175"});res.end(JSON.stringify({ok:false,error:error?.message||"Test email verification failed"}));}
+   res.writeHead(200,{"content-type":"application/json","access-control-allow-origin":"*"});res.end(JSON.stringify({ok:true,verified:true}));
+  }catch(error){res.writeHead(400,{"content-type":"application/json","access-control-allow-origin":"*"});res.end(JSON.stringify({ok:false,error:error?.message||"Test email verification failed"}));}
   return;
  }
 

@@ -1152,8 +1152,23 @@ table td{color:var(--text)}
   --irpa-ia-blue: #075b9b;
 }
 #root .app-shell .main-area > .content-area:not(.dashboard-content-area) {
-  background: var(--irpa-ia-canvas) !important;
+  background: var(--irpa-readable-workspace, #f8faf9) !important;
   color: var(--irpa-ia-ink) !important;
+}
+
+/* Keep pane controls readable before the workspace enhancement observer runs. */
+#root .app-shell .main-area > :is(.content-area, .dashboard-content-area) button.irpa-workspace-pane-collapse-toggle[aria-expanded="true"] {
+  background-color: #155b3b !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+#root .app-shell .main-area > :is(.content-area, .dashboard-content-area) button.irpa-workspace-pane-collapse-toggle[aria-expanded="false"] {
+  background-color: #ffffff !important;
+  background-image: none !important;
+  color: #123d2c !important;
+  -webkit-text-fill-color: #123d2c !important;
+  border-color: #155b3b !important;
 }
 #root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content {
   color: var(--irpa-ia-ink) !important;

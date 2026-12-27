@@ -16,16 +16,24 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure"
   },
-  webServer: {
-    command: "npm run build && node --test tests/authority-selection-bundle-symbol.test.mjs && npm run preview -- --host 127.0.0.1 --port 4174 --strictPort",
-    url: "http://127.0.0.1:4174/",
-    env: {
-      VITE_USE_FIREBASE_EMULATORS: "true",
-      VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS: "true",
-      VITE_GOOGLE_DRIVE_GATEWAY_URL: "http://127.0.0.1:4174/__irpa_gateway",
-      VITE_DIAGNOSTIC_UNMINIFIED: "true"
+  webServer: [
+    {
+      command: "node tests/payment-sheet-fixtures/gateway-server.mjs",
+      url: "http://127.0.0.1:4176/health",
+      reuseExistingServer: false,
+      timeout: 60000
     },
-    reuseExistingServer: false,
-    timeout: 180000
-  }
+    {
+      command: "npm run build && node --test tests/authority-selection-bundle-symbol.test.mjs && npm run preview -- --host 127.0.0.1 --port 4174 --strictPort",
+      url: "http://127.0.0.1:4174/",
+      env: {
+        VITE_USE_FIREBASE_EMULATORS: "true",
+        VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS: "true",
+        VITE_GOOGLE_DRIVE_GATEWAY_URL: "http://127.0.0.1:4176",
+        VITE_DIAGNOSTIC_UNMINIFIED: "true"
+      },
+      reuseExistingServer: false,
+      timeout: 180000
+    }
+  ]
 });

@@ -26,6 +26,17 @@ const active = row => {
 };
 const date = value => {
   if (!value) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  if (typeof value?.toDate === "function") {
+    const converted = value.toDate();
+    return converted instanceof Date && !Number.isNaN(converted.getTime()) ? converted : null;
+  }
+  if (typeof value === "object" && Number.isFinite(Number(value.seconds ?? value._seconds))) {
+    const seconds = Number(value.seconds ?? value._seconds);
+    const nanos = Number(value.nanoseconds ?? value._nanoseconds ?? 0);
+    const converted = new Date(seconds * 1000 + nanos / 1e6);
+    return Number.isNaN(converted.getTime()) ? null : converted;
+  }
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 };
@@ -34,16 +45,16 @@ const endDate = value => {
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return new Date(raw + "T23:59:59.999Z");
   return date(value);
 };
-function appointmentOf(row) {
-  const appointment = row?.currentAppointment && typeof row.currentAppointment === "object"
-    ? row.currentAppointment : row;
-  const title = appointment.title || appointment.position || appointment.designation || appointment.institutionalDesignation || row?.role || row?.position || "";
+function appointmentOf(row, now = new Date()) {
+  const current = currentAppointmentRows(row, now);
+  const appointment = current.find(item => norm(item.title) === "executivedirector")
+    || current.find(item => ["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(norm(item.title)))
+    || current[0] || row || {};
+  const title = appointment.title || appointment.position || appointment.designation
+    || appointment.institutionalDesignation || row?.role || row?.position || "";
   const start = date(appointment.effectiveFrom || appointment.startDate || row?.appointmentStartDate || row?.startDate);
   const end = endDate(appointment.effectiveTo || appointment.endDate || row?.appointmentEndDate || row?.endDate);
-  const now = new Date();
-  const current = appointment.current === false || row?.appointmentCurrent === false ? false :
-    !!start && start <= now && (!end || end >= now);
-  return { title: String(title), current, start, end };
+  return { title: String(title), current: current.length > 0, start, end };
 }
 function delegationFor(row, portal, docType, now, delegations = INSTITUTIONAL_APPROVER_DELEGATIONS) {
   return delegations.find(item =>
@@ -53,7 +64,7 @@ function delegationFor(row, portal, docType, now, delegations = INSTITUTIONAL_AP
     item.revoked !== true && !item.revokedAt && !item.endedAt && !item.revokedByUid &&
     (!item.portal || String(item.portal).toUpperCase() === portal || String(item.portal).toUpperCase() === "BOTH" || (portal === "PROCUREMENT" && String(item.portal).toUpperCase() === "DOCUMENTS")) &&
     (!Array.isArray(item.docTypes) || item.docTypes.includes(docType) || item.docTypes.includes("*")) &&
-    (!item.appointmentTitle || norm(item.appointmentTitle) === norm(appointmentOf(row).title)) &&
+    (!item.appointmentTitle || norm(item.appointmentTitle) === norm(appointmentOf(row, now).title)) &&
     date(item.effectiveFrom) && date(item.effectiveFrom) <= now &&
     (!item.effectiveTo || (endDate(item.effectiveTo) && endDate(item.effectiveTo) >= now))
   ) || null;
@@ -97,19 +108,23 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
       String(row.recordOrigin || "PRODUCTION").toUpperCase() !== "TRIAL" &&
       row.trialData !== true && row.isTrial !== true)
     .map(row => [String(row.uid),row])).values()];
-  const currentExecutiveDirectorUids = rows.filter(row => active(row) && appointmentOf(row).current && norm(appointmentOf(row).title) === "executivedirector").map(row => String(row.uid));
+  const currentExecutiveDirectorUids = rows.filter(row => active(row) && currentAppointmentRows(row, now).some(item => norm(item.title) === "executivedirector")).map(row => String(row.uid));
   delegations = delegations.filter(item => item.edUid && currentExecutiveDirectorUids.includes(String(item.edUid)));
-  const isInternalOversightDirector = row => ["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(norm(appointmentOf(row).title));
-  const requesterIsExecutiveDirector = rows.some(row => String(row.uid) === String(requesterId || "") && active(row) && appointmentOf(row).current && norm(appointmentOf(row).title) === "executivedirector");
-  const activeInternalOversightDirectorExists = rows.some(row => active(row) && appointmentOf(row).current && isInternalOversightDirector(row));
+  const isInternalOversightDirector = row => currentAppointmentRows(row, now).some(item => ["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(norm(item.title)));
+  const hasCurrentExecutiveDirectorAppointment = row => currentAppointmentRows(row, now).some(item => norm(item.title) === "executivedirector");
+  const requesterIsExecutiveDirector = rows.some(row => String(row.uid) === String(requesterId || "") && active(row) && hasCurrentExecutiveDirectorAppointment(row));
+  const activeInternalOversightDirectorExists = rows.some(row => active(row) && isInternalOversightDirector(row));
   const resolved = [];
   for (const row of rows) {
-    const appointment = appointmentOf(row);
-    const isExecutiveDirector = norm(appointment.title) === "executivedirector";
+    const appointments = currentAppointmentRows(row, now);
+    const edAppointment = appointments.find(item => norm(item.title) === "executivedirector");
+    const dioAppointment = appointments.find(item => ["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(norm(item.title)));
+    const appointment = edAppointment || dioAppointment || appointments[0] || appointmentOf(row, now);
+    const isExecutiveDirector = Boolean(edAppointment);
     // ED management authority is inherent in the current ED appointment. Other
     // employees retain every existing eligibility flag and restriction.
     if (!active(row) || (!isExecutiveDirector && (row.documentApprovalAvailable === false || row.approvalEligible === false))) continue;
-    if (!appointment.current) continue;
+    if (!appointments.length) continue;
     // A Board Secretary appointment is never an approval basis. If the same
     // person also holds ED, the ED appointment alone is considered.
     const appointmentTitle = appointment.title;
@@ -169,19 +184,32 @@ export async function assertApproverEligible({ portal, docType, requesterId, app
 
 /** Resolve initiation authority from the live Employee Register and ED grants. */
 export const INITIATOR_RULE_VERSION = "IRPA-EMPLOYEE-INITIATOR-V1";
-const currentAppointmentRows = row => {
+const currentAppointmentRows = (row, now = new Date()) => {
   const rows = Array.isArray(row?.appointments) ? row.appointments : [];
   const current = row?.currentAppointment && typeof row.currentAppointment === "object" ? [row.currentAppointment] : [];
-  const base = current.length ? current : rows.length ? rows : [row];
-  return base.filter(a => {
-    const title = String(a?.title || a?.position || a?.designation || a?.institutionalDesignation || row?.role || row?.position || "");
-    const start = date(a?.effectiveFrom || a?.startDate || row?.appointmentStartDate || row?.startDate);
-    const end = endDate(a?.effectiveTo || a?.endDate || row?.appointmentEndDate || row?.endDate);
-    return title && a?.current !== false && row?.appointmentCurrent !== false && !!start && start <= new Date() && (!end || end >= new Date());
-  });
+  const candidates = current.length || rows.length ? [...current, ...rows] : [row];
+  const seen = new Set();
+  return candidates.map(appointment => {
+    const title = String(appointment?.title || appointment?.position || appointment?.designation
+      || appointment?.institutionalDesignation || row?.role || row?.position || "").trim();
+    return { ...appointment, title };
+  }).filter(appointment => {
+    const title = appointment.title;
+    const start = date(appointment?.effectiveFrom || appointment?.startDate || row?.appointmentStartDate || row?.startDate);
+    const end = endDate(appointment?.effectiveTo || appointment?.endDate || row?.appointmentEndDate || row?.endDate);
+    if (!title || appointment?.current === false || row?.appointmentCurrent === false
+      || !start || start > now || (end && end < now)) return false;
+    const key = [norm(title), start.toISOString(), end?.toISOString() || ""].join("|");
+    if (seen.has(key)) return false;
+    seen.add(key);
+    appointment._effectiveStart = start;
+    return true;
+  }).sort((a,b) => Number(b.current === true) - Number(a.current === true)
+    || date(b._effectiveStart) - date(a._effectiveStart));
 };
-const hasOnlyBoardSecretaryAppointment = row => {
-  const current = currentAppointmentRows(row);
+export const currentEmployeeAppointments = currentAppointmentRows;
+const hasOnlyBoardSecretaryAppointment = (row, now = new Date()) => {
+  const current = currentAppointmentRows(row, now);
   return current.length > 0 && current.every(a => boardSecretary(a.title || a.position || a.designation || a.institutionalDesignation || row?.role || row?.position));
 };
 const initiatorGrantFor = (row, portal, docType, now, delegations) => delegations.find(item =>
@@ -218,9 +246,9 @@ export async function canInitiate({ portal, docType, employeeId, deps, env = {},
   const employee = rows.find(row => String(row.uid) === uid);
   // Initiation is distinct from approval. Owner-granted INITIATOR authority
   // must not be suppressed by approval-only eligibility flags.
-  if (!employee || !active(employee) || hasOnlyBoardSecretaryAppointment(employee))
+  if (!employee || !active(employee) || hasOnlyBoardSecretaryAppointment(employee, now))
     return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"INITIATOR_NOT_ELIGIBLE"};
-  const appointments = currentAppointmentRows(employee);
+  const appointments = currentAppointmentRows(employee, now);
   if (!appointments.length) return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"CURRENT_APPOINTMENT_REQUIRED"};
   // The Executive Director may initiate on the strength of the current ED appointment.
   const hasEdAppointment = appointments.some(a => norm(a.title || a.position || a.designation || a.institutionalDesignation || employee.role || employee.position) === "executivedirector");

@@ -25,10 +25,9 @@ test("production minified bundle completes authenticated Create Drive file with 
   await page.route("**/*", async route => {
     const url = new URL(route.request().url());
     const isLocalApplicationRequest = ["localhost", "127.0.0.1"].includes(url.hostname)
-      && !url.pathname.startsWith("/__irpa_gateway/");
-    // The preview server proxies /__irpa_gateway to the production Worker.
-    // Never continue those requests: mock the Gateway routes below and abort
-    // any unrecognised Gateway path at the final fallback.
+      && url.port === "4174";
+    // Keep Vite assets local. All Gateway requests use the isolated fixture on
+    // port 4176 and are either explicitly mocked below or aborted.
     if (isLocalApplicationRequest) return route.continue();
 
     const gatewayPath = url.pathname.replace(/^\/__irpa_gateway/, "");
@@ -115,6 +114,18 @@ test("production minified bundle completes authenticated Create Drive file with 
   await expect(page.locator(".topbar h2")).toContainText("Authorization", { timeout: 45000 });
   await expandAllWorkspacePanes(page);
   await expect(page.getByText("CONTROLLED DOCUMENT UPLOAD")).toBeVisible({ timeout: 30000 });
+
+  // Confirm TRIAL on the first data-entry focus, before entering document details.
+  const fieldGate = page.locator("[data-irpa-field-gate]");
+  if (!(await fieldGate.isVisible().catch(() => false))) {
+    await page.getByPlaceholder("Enter document title").click();
+  }
+  await expect(fieldGate).toBeVisible({ timeout: 15000 });
+  await fieldGate.getByRole("radio", { name: /Documents, correspondence and files/ }).check();
+  await fieldGate.getByRole("radio", { name: /Trial data — testing and demonstrations/ }).check();
+  await fieldGate.getByRole("button", { name: "Confirm environment and continue" }).click();
+  await expect(fieldGate).toHaveCount(0);
+
   await page.getByPlaceholder("Enter document title").fill("Upload Runtime Browser Fixture");
   await page.getByLabel("Document Type").selectOption("Governance");
   await page.getByLabel("Select document file").setInputFiles({
@@ -122,18 +133,7 @@ test("production minified bundle completes authenticated Create Drive file with 
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.7\n")
   });
-  // Dispatch the initial click as an event rather than a pointer action: the shared
-  // capture-phase gate intentionally prevents it, opens its modal, and replays it
-  // after the user confirms the portal's data environment.
-  await page.locator(".controlled-document-upload-panel").getByRole("button", { name: "Upload Document", exact: true }).dispatchEvent("click");
-
-  // Complete the real TRIAL confirmation; this does not grant ACTUAL-data access.
-  const fieldGate = page.locator("[data-irpa-field-gate]");
-  await expect(fieldGate).toBeVisible({ timeout: 15000 });
-  await fieldGate.getByRole("radio", { name: /Documents, correspondence and files/ }).check();
-  await fieldGate.getByRole("radio", { name: /Trial data — testing and demonstrations/ }).check();
-  await fieldGate.getByRole("button", { name: "Confirm environment and continue" }).click();
-  await expect(fieldGate).toHaveCount(0);
+  await page.locator(".controlled-document-upload-panel").getByRole("button", { name: "Upload Document", exact: true }).click();
 
   try {
     await expect.poll(() => gatewayCalls.filter(call => call.path === "/api/upload-controlled-document").length,

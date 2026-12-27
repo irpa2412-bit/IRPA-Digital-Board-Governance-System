@@ -305,9 +305,37 @@ test("Finance approval inbox batches status reads and reuses Employee Register s
  assert.equal(new Set(registerReads.map(call=>call.collection)).size,16,"each Finance register is queried once");
  assert.ok(registerReads.every(call=>call.field==="status"&&call.values.length===4),"the one query includes all four awaiting statuses");
  const authorityReads=h.queryCalls.filter(call=>call.kind==="equal");
- assert.equal(authorityReads.length,5,"Employee Register and delegation snapshots are read once per Worker invocation");
- assert.equal(authorityReads.filter(call=>call.collection==="employees").length,3);
+ assert.equal(authorityReads.length,6,"the authenticated authority identity, Employee Register and delegation snapshots are read once per Worker invocation");
+ assert.equal(authorityReads.filter(call=>call.collection==="employees").length,4);
  assert.equal(authorityReads.filter(call=>call.collection==="approverDelegations").length,2);
- assert.ok(h.queryCalls.length<=21,"inbox read stays within the Worker subrequest budget");
+ assert.ok(h.queryCalls.length<=22,"inbox read stays within the Worker subrequest budget");
  assert.equal(h.adminTokenCalls,1,"one Firestore admin token is acquired and reused across all record resolutions");
+});
+
+
+test("ED-originated Finance tasks resolve to DIO even when createdByUid differs from requestedByUid",async()=>{
+ const ed=employee("ed","Executive Director");
+ const dio=employee("dio","Director of Internal Oversight");
+ const record={id:"ed-expense",status:"Pending Approval",transactionType:"Expense Claim",requestedByUid:"ed",createdByUid:"finance-clerk",amount:250};
+ const h=harness({actor:"dio",employees:[ed,dio,employee("finance-clerk","Finance Officer")],collections:{financeTransactions:[record]}});
+ const response=await h.route(req("/api/finance/approval/tasks",null,"GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval/tasks");
+ const result=await response.json();
+ assert.equal(response.status,200);
+ assert.deepEqual(result.tasks.map(item=>item.id),["ed-expense"]);
+ assert.equal(result.tasks[0].reconciliationRequired,false);
+});
+
+test("Finance approval inbox exposes legacy and expired-initiator records to ED and DIO as read-only reconciliation items",async()=>{
+ const ed=employee("ed","Executive Director");
+ const dio=employee("dio","Director Internal Oversight");
+ const missing={id:"missing-initiator",status:"Pending Approval",transactionType:"Expense Claim",amount:100};
+ const expired={id:"expired-initiator",status:"Under Review",initiatorUid:"former",reassignmentRequired:true,initiatorEligibilityStatus:"REASSIGNMENT_REQUIRED",transactionType:"Expense Claim",amount:200};
+ const h=harness({actor:"dio",employees:[ed,dio],collections:{financeTransactions:[missing,expired]}});
+ const response=await h.route(req("/api/finance/approval/tasks",null,"GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval/tasks");
+ const result=await response.json();
+ assert.equal(response.status,200);
+ assert.deepEqual(result.tasks.map(item=>item.id).sort(),["expired-initiator","missing-initiator"]);
+ assert.ok(result.tasks.every(item=>item.reconciliationRequired===true));
+ assert.ok(result.tasks.every(item=>String(item.reconciliationReason).length>0));
+ assert.equal(h.writes.length,0,"GET must not mutate unsettled request records");
 });

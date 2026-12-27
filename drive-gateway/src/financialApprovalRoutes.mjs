@@ -1,8 +1,22 @@
-import { assertApproverEligible, assertInitiatorEligible, canInitiate, resolveApprovers, APPROVER_RULE_VERSION } from "./employeeRegisterApproverResolver.mjs";
+import { assertApproverEligible, assertInitiatorEligible, canInitiate, currentEmployeeAppointments, resolveApprovers, APPROVER_RULE_VERSION } from "./employeeRegisterApproverResolver.mjs";
 
 // Expense and payment requests are typed records in financeTransactions; do not invent a parallel collection.
 const FINANCE_COLLECTIONS = new Set(["financeTransactions","financeApprovals","financeReports","financeJournalBatches","financeBudgets","financeFunding","financeGrants","financeCommitments","financeChartOfAccounts","financePeriods","financeLedgerJournals","financeLedgerEntries","financePaymentMatches","financePaymentTrace","donorFunders","grantReportingObligations"]);
 const clean = value => String(value ?? "").trim();
+const financeInitiatorUid = record => clean(record?.initiatorUid || record?.requestedByUid
+  || record?.submittedByUid || record?.createdByUid || record?.ownerUid);
+const activeEmployee = row => {
+  const values = [row?.status,row?.employmentStatus,row?.registrationStatus]
+    .filter(value => value !== null && value !== undefined && String(value).trim() !== "")
+    .map(value => String(value).trim().toLowerCase());
+  return values.some(value => ["active","activated","registered"].includes(value))
+    && !values.some(value => ["inactive","suspended","former","terminated","archived"].includes(value));
+};
+const financeOversightActor = row => activeEmployee(row) && currentEmployeeAppointments(row).some(appointment => {
+  const role = clean(appointment?.title || appointment?.position || appointment?.designation)
+    .toLowerCase().replace(/[^a-z]/g,"");
+  return ["executivedirector","directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(role);
+});
 const safeId = value => /^[A-Za-z0-9_-]{1,160}$/.test(String(value || "")) ? String(value) : "";
 const encode = value => value === null || value === undefined ? {nullValue:null}
   : typeof value === "boolean" ? {booleanValue:value}
@@ -68,6 +82,9 @@ export function createFinancialApprovalRouter(deps) {
           return resolverReadCache.get(cacheKey);
         }
       };
+      const actorRows=await getFirestoreDocumentsByField(env,"employees","uid",uid,token,10);
+      const actorEmployee=(actorRows||[]).map(firestoreDocumentToPlain).find(row=>String(row?.uid||"")===uid)||null;
+      const oversightActor=financeOversightActor(actorEmployee);
       const collections=[...FINANCE_COLLECTIONS];
       const collectionResults=await Promise.all(collections.map(async collection=>{
         const docs=typeof deps.getFirestoreDocumentsByFieldIn==="function"
@@ -81,9 +98,21 @@ export function createFinancialApprovalRouter(deps) {
           const id=String(raw?.name||"").split("/").pop()||String(record.id||"");
           if(!id||seen.has(collection+"/"+id)||String(record.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL")continue;
           const docType=clean(record.documentType||record.docType||(collection==="financeTransactions"&&/expense|claim/i.test(String(record.transactionType||record.type||record.category||""))?"EXPENSE_CLAIM":collection==="financeReports"?"DONOR_FINANCIAL_REPORT":collection==="financeJournalBatches"?"FINANCE_JOURNAL":collection==="financeBudgets"?"FINANCE_BUDGET":collection==="financeFunding"?"FUND_RELEASE":collection==="financeCommitments"?"FINANCE_COMMITMENT":collection==="financeGrants"||collection==="donorFunders"?"DONOR_FUNDER_CHANGE":collection==="grantReportingObligations"?"REPORTING_DEADLINE_EXCEPTION":collection==="financeChartOfAccounts"||collection==="financePeriods"||collection==="financeLedgerJournals"||collection==="financeLedgerEntries"?"ACCOUNTING_CONTROL_CHANGE":"PAYMENT_VOUCHER")).toUpperCase();
-          const initiatorUid=clean(record.initiatorUid||record.createdByUid||record.submittedByUid||record.requestedByUid||record.ownerUid);
+          const initiatorUid=financeInitiatorUid(record);
+          const reconciliationRequired=!initiatorUid||record.reassignmentRequired===true
+            ||String(record.initiatorEligibilityStatus||"").toUpperCase()==="REASSIGNMENT_REQUIRED";
+          if(reconciliationRequired){
+            if(oversightActor){
+              seen.add(collection+"/"+id);
+              tasks.push({...record,id,collection,docType,workerApprovalTask:true,reconciliationRequired:true,
+                reconciliationReason:!initiatorUid
+                  ?"The recorded initiator is missing. Verify the original requester before assigning an approver."
+                  :"The original initiator's current appointment or grant is no longer valid. Reconcile the initiator before any approval decision."});
+            }
+            continue;
+          }
           const candidates=await resolveApprovers({portal:"FINANCE",docType,requesterId:initiatorUid,deps:financeResolverDeps,env,context:{initiatorUid,procurementInitiatorUid:record.sourceModule==="Procurement"?clean(record.poInitiatorUid||record.procurementInitiatorUid):"",poStageApproverUids:Array.isArray(record.poStageApproverUids)?record.poStageApproverUids:[record.authorizedByUid].filter(Boolean)}});
-          if(candidates.some(x=>x.uid===uid)){seen.add(collection+"/"+id);tasks.push({...record,id,collection,docType,workerApprovalTask:true});}
+          if(candidates.some(x=>x.uid===uid)){seen.add(collection+"/"+id);tasks.push({...record,id,collection,docType,workerApprovalTask:true,reconciliationRequired:false});}
         }
       }
       return json({ok:true,tasks},200,headers);
@@ -100,7 +129,7 @@ export function createFinancialApprovalRouter(deps) {
         const record=firestoreDocumentToPlain(raw)||{};
         if(String(record.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL"||record.trialData===true||record.isTrial===true)
           return json({ok:false,error:"Trial records must use the isolated trial workflow."},409,headers);
-        const initiatorUid=clean(record.initiatorUid||record.createdByUid||record.submittedByUid||record.requestedByUid||record.ownerUid);
+        const initiatorUid=financeInitiatorUid(record);
         if(record.initiatorGrantId&&initiatorUid){const live=await canInitiate({portal:"FINANCE",docType,employeeId:initiatorUid,deps:resolverDeps,env});if(!live.allowed){await patch(env,token,collection+"/"+recordId,{reassignmentRequired:true,initiatorEligibilityStatus:"REASSIGNMENT_REQUIRED",initiatorEligibilityCheckedAt:new Date().toISOString()});return json({ok:false,error:"The original initiator is no longer eligible. The request is flagged for reassignment; it has not been deleted.",code:"INITIATOR_REASSIGNMENT_REQUIRED"},409,headers);}}
         if(!initiatorUid)return json({ok:false,error:"This legacy Finance record has no recorded initiator. It must be reconciled before it can be submitted or approved; no approver will be guessed.",code:"FINANCE_INITIATOR_MISSING"},409,headers);
         const context={initiatorUid,procurementInitiatorUid:record.sourceModule==="Procurement"?clean(record.poInitiatorUid||record.procurementInitiatorUid||record.requestedByUid):"",poStageApproverUids:Array.isArray(record.poStageApproverUids)?record.poStageApproverUids:[record.poStageApproverUid,record.authorizedByUid].filter(Boolean),financeApproverUids:[]};
