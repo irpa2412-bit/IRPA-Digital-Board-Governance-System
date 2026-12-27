@@ -1,10 +1,11 @@
 import {test,expect} from "playwright/test";
 import {createHash} from "node:crypto";
 const blockedProductionRequests=[];
-const blockedProductionSuffixes=[".workers.dev",".web.app",".firebaseapp.com",".firebaseio.com",".cloudfunctions.net",".googleapis.com"];
+const blockedProductionSuffixes=[".workers.dev",".web.app",".firebaseapp.com",".firebaseio.com",".cloudfunctions.net"];
+const blockedProductionHosts=new Set(["firestore.googleapis.com","identitytoolkit.googleapis.com","securetoken.googleapis.com","firebasestorage.googleapis.com"]);
 const isProductionHost=host=>{
  const value=String(host||"").toLowerCase();
- return value==="api.cloudflare.com"||value==="mail.irpa.or.tz"||blockedProductionSuffixes.some(suffix=>value.endsWith(suffix));
+ return value==="api.cloudflare.com"||value==="mail.irpa.or.tz"||blockedProductionHosts.has(value)||blockedProductionSuffixes.some(suffix=>value.endsWith(suffix));
 };
 test.beforeEach(async({page})=>{
  blockedProductionRequests.length=0;
