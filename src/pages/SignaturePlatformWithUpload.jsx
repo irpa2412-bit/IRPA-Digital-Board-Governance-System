@@ -27,7 +27,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
    setPaletteAccess({status:"checking",reason:""});
    if(!current){if(active&&version===requestVersion)setPaletteAccess({status:"denied",reason:"Sign in with an active IRPA Member or Employee account to prepare a Payment Sheet."});return;}
    try{
-    const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\\/+$/,"");
+    const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
     if(!gateway)throw new Error("The secure Gateway URL is unavailable.");
     const response=await fetch(gateway+"/api/payment-sheets/palette-access",{headers:{Authorization:"Bearer "+await current.getIdToken(true),Accept:"application/json"},credentials:"omit",cache:"no-store"});
     const result=await response.json().catch(()=>({}));
