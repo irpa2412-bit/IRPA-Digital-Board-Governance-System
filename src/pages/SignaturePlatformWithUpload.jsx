@@ -62,7 +62,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
      setDeclarationAccepted(false);
     }}
    />
-   {doc&&<div className="success-message action-feedback">PDF uploaded: <strong>{doc.title}</strong>. It is available to the NORMAL signature workflow. The structured CONFIDENTIAL Payment Sheet does not use this PDF.</div>}
+   {doc&&<div className="success-message action-feedback">PDF uploaded: <strong>{doc.title}</strong>. It is available to the NORMAL signature workflow. The structured Payment Sheet does not use this PDF.</div>}
   </>}
   <section className="panel signature-type-selection" data-testid="signature-type-gate" aria-label="Signing declaration and type selection">
    <h3>Signing declaration and type</h3>
@@ -93,11 +93,11 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
         {paymentSheetPaletteAllowed&&<label className={"signature-type-choice"+(signingType==="PAYMENT_SHEET"?" is-selected":"")} data-testid="signature-type-payment-sheet-choice">
          <span className="signature-type-choice__card">
           <span className="signature-type-choice__topline">
-           <input type="radio" name="signatureType" value="PAYMENT_SHEET" checked={signingType==="PAYMENT_SHEET"} onChange={()=>setSigningType("CONFIDENTIAL")}/>
+           <input type="radio" name="signatureType" value="PAYMENT_SHEET" checked={signingType==="PAYMENT_SHEET"} onChange={()=>setSigningType("PAYMENT_SHEET")}/>
            <span className="signature-type-choice__eyebrow">PAYMENT SHEET</span>
            <span className="signature-type-choice__status">{signingType==="PAYMENT_SHEET"?"SELECTED":"SELECT"}</span>
           </span>
-          <strong className="signature-type-choice__title">CONFIDENTIAL</strong>
+          <strong className="signature-type-choice__title">PAYMENT SHEET</strong>
           <span className="signature-type-choice__description">Open the Payment Sheet palette. Each signer receives only the individual payment document prepared for them.</span>
          </span>
         </label>}
