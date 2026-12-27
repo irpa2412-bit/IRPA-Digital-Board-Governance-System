@@ -5,6 +5,7 @@ on:
     paths:
       - "drive-gateway/**"
       - ".github/workflows/pdf-esignature-tests.yml"
+      - ".github/workflows/cloudflare-production-gateway-no-secret-sync.yml"
       - "playwright.payment-sheet.config.mjs"
       - "tests/payment-sheet-fixtures/**"
       - "tests/browser/payment-sheet-signing-mobile.spec.mjs"
@@ -13,6 +14,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/pdf-esignature-tests.yml"
+      - ".github/workflows/cloudflare-production-gateway-no-secret-sync.yml"
       - "src/styles/portal-readability-standard.css"
       - "drive-gateway/**"
       - "playwright.payment-sheet.config.mjs"
