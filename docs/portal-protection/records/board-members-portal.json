@@ -163,6 +163,16 @@
       "command": "renew",
       "reason": "72-hour renewal solely to run required CI checks for PR #1600; preserve existing scope, gates, lock tests and prohibited-change boundaries; no Board Members Portal behaviour changes.",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-27T07:03:01.459Z",
+      "expiresAt": "2026-12-30T07:03:01.459Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114421426",
+      "command": "renew",
+      "reason": "Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "prNumber": null
     }
   ],
   "activeAmendment": {
