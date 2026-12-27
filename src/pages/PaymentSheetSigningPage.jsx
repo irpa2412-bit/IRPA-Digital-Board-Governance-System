@@ -18,7 +18,8 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
  const bankCountries=bankDirectoryData.countries||[];
  const [bankCountry,setBankCountry]=useState("TZ");
  const bankDirectory=bankDirectoryData.entries||[];
- const ownerAssetsRef=useRef({sourceHash:"",compiledHash:"",sourceUrl:"",compiledUrl:""}),refreshInFlightRef=useRef(false);
+ const ownerAssetsRef=useRef({sourceHash:"",compiledHash:"",sourceUrl:"",compiledUrl:""}),refreshInFlightRef=useRef(false),sessionTokenRef=useRef("");
+ useEffect(()=>{sessionTokenRef.current=sessionToken;},[sessionToken]);
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
  const mobileProviders=mobileMoneyProvidersData.countries.find(country=>country.code===bankCountry)?.providers||[];
  const installSignerSession=async(data,sheetId,signerId)=>{
@@ -98,9 +99,9 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
    }
    const parts=String(signerToken||"").split(".");
    if(parts.length!==3)throw new Error("The signer invitation link is invalid.");
-   const [sheetId,signerId]=parts;
-   if(silent&&sessionToken){
-    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/signers/"+encodeURIComponent(signerId)+"/session",{headers:{"X-Payment-Session":sessionToken,Accept:"application/json"},credentials:"omit",cache:"no-store"});
+   const [sheetId,signerId]=parts,activeSession=sessionTokenRef.current;
+   if(silent&&activeSession){
+    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/signers/"+encodeURIComponent(signerId)+"/session",{headers:{"X-Payment-Session":activeSession,Accept:"application/json"},credentials:"omit",cache:"no-store"});
     const data=await response.json().catch(()=>({}));
     if(!response.ok||data.ok!==true)throw new Error(data.error||"Your one-time-email-verified session has expired. Reopen the original invitation to request a new code.");
     setSigner(previous=>({...data.signer,sheetId,signerId}));
@@ -115,9 +116,9 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
    setAuthenticated(false);setSigner(null);setSessionToken("");setCodeChallenge(openData);setEmailCode("");
   }catch(e){
    setError(e?.message||"The payment-sheet link could not be opened.");
-   if(!ownerSheetId&&silent&&sessionToken){setSessionToken("");setAuthenticated(false);setCodeChallenge(null);}
+   if(!ownerSheetId&&silent&&sessionTokenRef.current){setSessionToken("");setAuthenticated(false);setCodeChallenge(null);}
   }finally{refreshInFlightRef.current=false;setLoading(false);}
- },[gateway,ownerSheetId,signerToken,ownerSessionToken,sessionToken]);
+ },[gateway,ownerSheetId,signerToken,ownerSessionToken]);
  useEffect(()=>{refresh();},[refresh]);
  const verifyEmailCode=async()=>{
   const parts=String(signerToken||"").split(".");
