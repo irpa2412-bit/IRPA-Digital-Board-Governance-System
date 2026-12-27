@@ -542,7 +542,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     const isExecutiveDirector=item=>[item.authorityRole,item.appointmentTitle].some(value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"")==="executivedirector");
     const chosen=candidates.find(isExecutiveDirector)||candidates[0];
     const email=clean(chosen.email).toLowerCase();
-    if(!email||!/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+$/.test(email))throw fail("The selected Employee Register authoriser has no valid registered email address for the existing e-signature email link.",503,"PAYMENT_SHEET_AUTHORISER_EMAIL_UNAVAILABLE");
+    if(!email||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email))throw fail("The selected Employee Register authoriser has no valid registered email address for the existing e-signature email link.",503,"PAYMENT_SHEET_AUTHORISER_EMAIL_UNAVAILABLE");
     return {uid:String(chosen.uid),displayName:String(chosen.displayName||chosen.uid),email,authorityRole:String(chosen.authorityRole||""),appointmentTitle:String(chosen.appointmentTitle||""),delegated:chosen.delegated===true,delegationId:chosen.delegationId||null,edUid:chosen.edUid||null,delegationScope:chosen.delegationScope||null,ruleVersion:String(chosen.ruleVersion||""),employeeRegisterId:String(chosen.employeeRegisterId||chosen.uid)};
   };
   const revalidateCurrentAuthoriser=async(record,actor)=>{
@@ -904,6 +904,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(String(current.uid)!==String(authoriser.uid))throw fail("The currently assigned AUTHORISER changed; refresh the assignment before deciding.",409,"PAYMENT_SHEET_AUTHORISER_CHANGED");
       const row=record.signers.find(item=>String(item.signerId)===String(signerId));
       if(!row)throw fail("Payment signer row not found.",404,"PAYMENT_SHEET_SIGNER_NOT_FOUND");
+      if(row.uid&&String(row.uid)===String(actor?.uid||""))throw fail("A payee cannot authorise or reject their own payment row.",403,"PAYMENT_SHEET_SIGNER_SELF_AUTHORISATION");
       const choice=String(decision||"").trim().toUpperCase(),reason=String(rejectionReason||"").trim();
       if(!["AUTHORISED","REJECTED"].includes(choice))throw fail("Select AUTHORISED or REJECTED.",422,"PAYMENT_SHEET_AUTHORISATION_DECISION_INVALID");
       const existing=String(row.authorisationStatus||"PENDING");
@@ -1349,6 +1350,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         throw fail("This signer payment has already been marked paid.",409,"PAYMENT_ALREADY_MARKED_PAID");
       }
       record.signers[index]=markPaymentRowPaid(existing,{actorUid:actor.uid,idempotencyKey:key,now:now()});
+      record.signers[index].workflowStatus="PAID";
       record.status=record.signers.every(row=>row.status==="PAID")?"PAID":record.signers.every(row=>["SIGNED","PAID"].includes(row.status))?"SIGNED":"IN_PROGRESS";
       await appendAudit(record,{event:"PAYMENT_MARKED_PAID",actorUid:String(actor.uid),signerId:String(signerId),at:record.signers[index].paidAt,idempotencyKey:key});
       await saveRecord(record);
