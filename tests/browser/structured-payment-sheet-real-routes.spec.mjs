@@ -102,8 +102,8 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  const changedSignerId=await request.get("http://127.0.0.1:4176/api/payment-sheets/"+encodeURIComponent(secondTokenParts[0])+"/signers/"+encodeURIComponent(secondTokenParts[1])+"/copy.pdf",{headers:{Authorization:"Bearer "+signer1Identity.token,"X-Payment-Session":signer1SessionToken}});
  expect(changedSignerId.status()).toBe(403);
  for(const payload of signerNetworkResponses){expect(payload).not.toContain(signer2Email);expect(payload).not.toContain(signer3Email);expect(payload).not.toContain("54000");expect(payload).not.toContain("24000");}
- await expect(page.locator('select[aria-label="Bank country"] option[value="TZ"]')).toHaveCount(1);
  await page.getByLabel("Payment method").selectOption("bank_account");
+ await expect(page.locator('select[aria-label="Bank country"] option[value="TZ"]')).toHaveCount(1);
  await page.getByLabel("Bank country").selectOption("TZ");
  await expect(page.getByText("East Africa; other banks: type manually")).toBeVisible();
  await expect(page.getByText("Check this SWIFT code with your bank before saving.")).toBeVisible();
