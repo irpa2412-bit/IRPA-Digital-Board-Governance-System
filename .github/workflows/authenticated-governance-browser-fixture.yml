@@ -143,6 +143,11 @@ jobs:
             node scripts/seed-authenticated-browser-fixture.cjs &&
             npx playwright test --config=playwright.authenticated-governance.config.mjs --grep-invert='Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs' --workers=1
           "
+      - name: Run Payment Sheet browser flows with the dedicated Auth and Gateway fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx playwright test --config=playwright.payment-sheet.config.mjs --workers=1
       - name: Write concise authenticated-browser failure summary
         if: failure()
         shell: bash
