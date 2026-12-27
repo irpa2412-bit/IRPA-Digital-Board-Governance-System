@@ -153,6 +153,7 @@ import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
+import { resolvePaymentSheetPaletteAuthority } from "./paymentSheet.mjs";
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -1173,6 +1174,10 @@ async function createFeatureModuleContext(moduleName, env) {
       }
       return null;
     },
+    resolvePaymentPaletteAuthority: async user => resolvePaymentSheetPaletteAuthority({
+      user,
+      verifyAuthority: (actor,role) => verifyGatewaySigningAuthority(env,actor,role)
+    }),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => {
       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
       const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
