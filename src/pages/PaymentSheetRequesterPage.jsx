@@ -53,14 +53,15 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
   {error&&<p role="alert">{error}</p>}
   {record&&<>
    <h3>{record.title} · {record.period}</h3>
-   <p>Signing status: <strong>{record.status}</strong></p>
+   <p>Payment Sheet status: <strong>{record.status}</strong></p>
+   {record.authoriser&&<p>Current AUTHORISER: <strong>{record.authoriser.displayName}</strong> · {record.authoriser.authorityRole}</p>}
    <div style={{display:"flex",gap:8,flexWrap:"wrap",margin:"10px 0"}}><button type="button" style={button} onClick={()=>downloadFullSheet("source")}>Download full source sheet</button><button type="button" style={button} onClick={()=>downloadFullSheet("compiled")}>Download compiled sheet</button></div>
    <div style={{overflowX:"auto"}}>
-    <table style={{width:"100%",minWidth:520,borderCollapse:"collapse"}}>
+    <table style={{width:"100%",minWidth:620,borderCollapse:"collapse"}}>
      <thead><tr><th style={{textAlign:"left",padding:8}}>Signer</th><th style={{textAlign:"left",padding:8}}>Signature</th><th style={{textAlign:"left",padding:8}}>Signed at</th><th style={{textAlign:"left",padding:8}}>Requester documents</th></tr></thead>
      <tbody>{(record.rows||[]).map(row=><tr key={row.signerId} data-testid={"requester-row-"+row.signerId}>
-      <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signerName}</td>
-      <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="PAID"?"Paid":row.status==="SIGNED"?"Signed":"Pending"}</td>
+       <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.workflowStatus||row.status}</td>
+       <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.authorisationStatus||"PENDING"}{row.rejectionReason&&<p>{row.rejectionReason}</p>}</td>
       <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signedAt||"—"}</td>
       <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.requesterSignedDocumentAvailable?<div style={{display:"grid",gap:6}}>
        <button type="button" style={button} onClick={()=>download(row,"signed")}>Download signed document</button>
