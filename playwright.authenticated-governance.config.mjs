@@ -29,7 +29,7 @@ export default defineConfig({
       env: {
         VITE_USE_FIREBASE_EMULATORS: "true",
         VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS: "true",
-        VITE_GOOGLE_DRIVE_GATEWAY_URL: "http://127.0.0.1:4174/__irpa_gateway",
+        VITE_GOOGLE_DRIVE_GATEWAY_URL: "http://127.0.0.1:4176",
         VITE_DIAGNOSTIC_UNMINIFIED: "true"
       },
       reuseExistingServer: false,
