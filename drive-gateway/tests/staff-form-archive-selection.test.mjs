@@ -10,6 +10,8 @@ test("staff forms require a registered active archive and resolve its canonical 
  const gateway=await read("src/index.js");
  assert.match(router,/\/api\/staff-form-workflow\/archives/);
  assert.match(router,/getFirestoreDocumentsByField\(env,"departmentArchives","status","Active"/);
+ assert.match(router,/getFirestoreDocumentsByFieldIn\(env,"departmentArchives","status",\["Active","active","ACTIVE"\],who\.token,1000\)/);
+ assert.match(gateway,/createStaffFormWorkflowRouter\(\{[^}]*getFirestoreDocumentsByFieldIn/);
  assert.match(router,/ARCHIVE_SELECTION_REQUIRED/);
  assert.match(router,/ARCHIVE_SELECTION_INVALID/);
  assert.match(router,/get\(env,who\.token,"departmentArchives",archiveId\)/);
