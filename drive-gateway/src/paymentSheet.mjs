@@ -673,30 +673,82 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await saveRecord(record);
       return {id,status:record.status,signers:deliveries,ownerCollectionLinkStatus:record.ownerCollectionLinkStatus,signingMode:"PARALLEL"};
     },
-    async openSigner({id,signerId,token,user}) {
+    async openSigner({id,signerId,token,sendCode}) {
       const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
-      if(!row||row.invitationStatus!=="SENT"||!signerSessionUserBound(row,user))throw fail("This signer invitation is unavailable to this recipient.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
-      if(row.emailHash&&await sha256Hex(new TextEncoder().encode(clean(row.email).toLowerCase()))!==String(row.emailHash))throw fail("The invitation recipient no longer matches the email address recorded when the link was issued.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
-      if(["SIGNED","PAID"].includes(String(row.status)))throw fail("This payment row has already been signed. Signed document copies are available only to the document owner, never to a signer.",409,"PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
+      if(!row||row.invitationStatus!=="SENT")throw fail("This signer invitation is unavailable.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+      if(["SIGNED","PAID"].includes(String(row.status)))throw fail("This payment row has already been signed.",409,"PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
+      if(row.emailHash&&await sha256Hex(new TextEncoder().encode(clean(row.email).toLowerCase()))!==String(row.emailHash))throw fail("The invited email address no longer matches the payment-sheet record.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
       const invitationExpiry=Date.parse(String(row.paymentInvitationExpiresAt||""));
-      if(!Number.isFinite(invitationExpiry)||invitationExpiry<=now().getTime())throw fail("This payment-sheet invitation has expired or has no expiry. Contact the document owner for a new invitation.",410,"PAYMENT_SHEET_INVITATION_EXPIRED");
+      if(!Number.isFinite(invitationExpiry)||invitationExpiry<=now().getTime())throw fail("This signer invitation has expired. Contact the document owner for a new invitation.",410,"PAYMENT_SHEET_INVITATION_EXPIRED");
       const inspected=await inspectEmailSigningLink({token,envelope:{id,status:"InProgress"},signer:{id:row.signerId,status:row.status,identityType:"email-link",tokenHash:row.tokenHash,emailLinkStatus:row.emailLinkStatus,paymentInvitationExpiresAt:row.paymentInvitationExpiresAt,emailLinkTokenHistory:row.emailLinkTokenHistory||[]},now:now()});
-      if(!inspected.ok)throw fail("This signer invitation is unavailable.",401,"PAYMENT_SHEET_SIGNER_LINK_INVALID");
-      if(user?.uid&&row.uid&&String(row.uid)!==String(user.uid))throw fail("This signer invitation is bound to another account.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
-      if(user?.uid)row.uid=String(user.uid);
+      if(!inspected.ok||inspected.tokenKind!=="invitation")throw fail("This signer invitation is unavailable.",401,"PAYMENT_SHEET_SIGNER_LINK_INVALID");
+      if(typeof sendCode!=="function")throw fail("The invited-email verification service is unavailable.",503,"PAYMENT_SHEET_EMAIL_CODE_UNAVAILABLE");
+      const instant=now().getTime(),rate=row.emailCodeRate||{},windowStart=Date.parse(String(rate.windowStartedAt||""));
+      const withinWindow=Number.isFinite(windowStart)&&instant-windowStart<60*60*1000;
+      const sendCount=withinWindow?Number(rate.sendCount||0):0,lastSent=Date.parse(String(rate.lastSentAt||""));
+      if(sendCount>=3)throw fail("Too many verification codes were requested. Contact the document owner for a fresh invitation.",429,"PAYMENT_SHEET_EMAIL_CODE_RATE_LIMIT");
+      if(Number.isFinite(lastSent)&&instant-lastSent<60*1000&&row.emailCodeChallenge?.status==="sent"&&Date.parse(String(row.emailCodeChallenge.expiresAt||""))>instant){
+        const [local,domain]=clean(row.email).toLowerCase().split("@");
+        return {ok:true,requiresCode:true,maskedEmail:local.slice(0,1)+"•••@"+domain,codeExpiresAt:row.emailCodeChallenge.expiresAt,attemptsRemaining:Math.max(0,5-Number(row.emailCodeChallenge.attempts||0)),resent:false};
+      }
+      const code=String(parseInt(randomHex(4).slice(0,8),16)%1000000).padStart(6,"0");
+      const salt=randomHex(16),codeHash=await sha256Hex(new TextEncoder().encode([id,signerId,String(row.tokenHash||""),salt,code].join(":")));
+      const expiresAt=new Date(instant+10*60*1000).toISOString();
+      row.emailCodeChallenge={status:"sent",invitationTokenHash:String(row.tokenHash||""),salt,codeHash,expiresAt,attempts:0,maxAttempts:5,createdAt:now().toISOString()};
+      row.emailCodeRate={windowStartedAt:withinWindow?rate.windowStartedAt:now().toISOString(),sendCount:sendCount+1,lastSentAt:now().toISOString()};
+      await saveRecord(record);
+      try{
+        const delivered=await sendCode({email:row.email,code,kind:"signer-code",expiresInMinutes:10});
+        if(delivered?.accepted!==true)throw new Error("Email verification code was not accepted by SMTP.");
+      }catch(error){
+        row.emailCodeChallenge={status:"delivery_failed",invitationTokenHash:String(row.tokenHash||""),expiresAt,attempts:0,maxAttempts:5};
+        await appendAudit(record,{event:"PAYMENT_SIGNER_EMAIL_CODE_DELIVERY_FAILED",actorUid:"SYSTEM",signerId:row.signerId,at:now().toISOString(),code:String(error?.code||"MAIL_DELIVERY_FAILED")});
+        await saveRecord(record);
+        throw fail("The verification code could not be delivered to the invited email address. Try again later.",503,"PAYMENT_SHEET_EMAIL_CODE_DELIVERY_FAILED");
+      }
+      await appendAudit(record,{event:"PAYMENT_SIGNER_EMAIL_CODE_SENT",actorUid:"SYSTEM",signerId:row.signerId,at:now().toISOString(),expiresAt,attemptLimit:5});
+      await saveRecord(record);
+      const [local,domain]=clean(row.email).toLowerCase().split("@");
+      return {ok:true,requiresCode:true,maskedEmail:local.slice(0,1)+"•••@"+domain,codeExpiresAt:expiresAt,attemptsRemaining:5,resent:true};
+    },
+    async verifySignerCode({id,signerId,token,code}) {
+      const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
+      if(!row||row.invitationStatus!=="SENT"||["SIGNED","PAID"].includes(String(row.status)))throw fail("This signer invitation is unavailable or already completed.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+      const invitationExpiry=Date.parse(String(row.paymentInvitationExpiresAt||""));
+      if(!Number.isFinite(invitationExpiry)||invitationExpiry<=now().getTime())throw fail("This signer invitation has expired. Contact the document owner for a new invitation.",410,"PAYMENT_SHEET_INVITATION_EXPIRED");
+      const inspected=await inspectEmailSigningLink({token,envelope:{id,status:"InProgress"},signer:{id:row.signerId,status:row.status,tokenHash:row.tokenHash,emailLinkStatus:row.emailLinkStatus,paymentInvitationExpiresAt:row.paymentInvitationExpiresAt,emailLinkTokenHistory:row.emailLinkTokenHistory||[]},now:now()});
+      if(!inspected.ok||inspected.tokenKind!=="invitation")throw fail("This signer invitation is unavailable.",401,"PAYMENT_SHEET_SIGNER_LINK_INVALID");
+      const challenge=row.emailCodeChallenge;
+      if(!challenge||challenge.status!=="sent"||challenge.invitationTokenHash!==String(row.tokenHash||"")||!challenge.codeHash)throw fail("Request a new one-time code from the original invitation email.",409,"PAYMENT_SHEET_EMAIL_CODE_USED");
+      if(Date.parse(String(challenge.expiresAt||""))<=now().getTime()){
+        challenge.status="expired";challenge.codeHash=null;await saveRecord(record);
+        throw fail("The one-time code has expired. Request a new code.",410,"PAYMENT_SHEET_EMAIL_CODE_EXPIRED");
+      }
+      if(Number(challenge.attempts||0)>=Number(challenge.maxAttempts||5))throw fail("The one-time code is locked after five unsuccessful attempts. Contact the document owner for a fresh invitation.",429,"PAYMENT_SHEET_EMAIL_CODE_ATTEMPTS_EXCEEDED");
+      const supplied=String(code||"").trim();
+      const expected=await sha256Hex(new TextEncoder().encode([id,signerId,String(row.tokenHash||""),String(challenge.salt||""),supplied].join(":")));
+      if(!/^\d{6}$/.test(supplied)||expected!==String(challenge.codeHash||"")){
+        challenge.attempts=Number(challenge.attempts||0)+1;
+        if(challenge.attempts>=Number(challenge.maxAttempts||5)){challenge.status="locked";challenge.codeHash=null;}
+        await appendAudit(record,{event:"PAYMENT_SIGNER_EMAIL_CODE_REJECTED",actorUid:"SYSTEM",signerId:row.signerId,at:now().toISOString(),attempts:challenge.attempts,locked:challenge.status==="locked"});
+        await saveRecord(record);
+        throw fail(challenge.status==="locked"?"Too many incorrect codes. The code is locked; contact the document owner for a fresh invitation.":"That one-time code is incorrect. Check the email and try again.",challenge.status==="locked"?429:401,challenge.status==="locked"?"PAYMENT_SHEET_EMAIL_CODE_ATTEMPTS_EXCEEDED":"PAYMENT_SHEET_EMAIL_CODE_INVALID");
+      }
+      challenge.status="consumed";challenge.codeHash=null;challenge.consumedAt=now().toISOString();
       const session=createFreshSigningSession({envelopeId:id,signerId:row.signerId});
-      const sessionHash=await sha256Hex(session.secret),expiresAt=new Date(now().getTime()+15*60*1000).toISOString();
+      const sessionHash=await sha256Hex(new TextEncoder().encode(session.secret));
+      const sessionExpiry=new Date(now().getTime()+15*60*1000).toISOString();
       row.emailLinkStatus="opened";
-      row.emailLinkSessions=[...(row.emailLinkSessions||[]).filter(item=>item.status==="active"),{tokenHash:sessionHash,status:"active",createdAt:now().toISOString(),expiresAt}];
-      row.sessionTokenHash=sessionHash;row.sessionExpiresAt=expiresAt;
-      await appendAudit(record,{event:"PAYMENT_SIGNER_INVITATION_OPENED",actorUid:signerAuditActor(user),signerId:row.signerId,at:now().toISOString(),accessMode:user?.uid?"VERIFIED_ACCOUNT":"SECURE_EMAIL_LINK"});
+      row.emailLinkSessions=[{tokenHash:sessionHash,status:"active",createdAt:now().toISOString(),expiresAt:sessionExpiry}];
+      row.sessionTokenHash=sessionHash;row.sessionExpiresAt=sessionExpiry;
+      await appendAudit(record,{event:"PAYMENT_SIGNER_EMAIL_CODE_VERIFIED",actorUid:"EMAIL_INVITATION_SIGNER",signerId:row.signerId,at:now().toISOString(),sessionExpiresAt:sessionExpiry});
       await saveRecord(record);
       const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):null;
-      return {ok:true,id,signer:{signerId:row.signerId,name:row.signerName,status:row.status,signatureField:row.signatureField,amount:row.amount,dailyAmount:row.dailyAmount,days:row.days,currency:row.currency,paymentMethod:row.paymentMethod,particularsMode:row.particularsMode,particulars,particularsVersion:Number(row.particularsVersion||0),particularsReady:Boolean(row.particularsCiphertext),sessionToken:session.token,sessionExpiresAt:expiresAt}};
+      return {ok:true,id,signer:{signerId:row.signerId,name:row.signerName,status:row.status,signatureField:row.signatureField,amount:row.amount,dailyAmount:row.dailyAmount,days:row.days,currency:row.currency,paymentMethod:row.paymentMethod,particularsMode:row.particularsMode,particulars,particularsVersion:Number(row.particularsVersion||0),particularsReady:Boolean(row.particularsCiphertext),sessionToken:session.token,sessionExpiresAt:sessionExpiry}};
     },
-    async getSignerSession({id,signerId,sessionToken,user}) {
+    async getSignerSession({id,signerId,sessionToken}) {
       const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
-      if(!row||["SIGNED","PAID"].includes(String(row.status))||!await signerSessionValid({id,signerId,row,sessionToken})||!signerSessionUserBound(row,user))throw fail("This payment-sheet signing session is unavailable or has expired.",403,"PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN");
+      if(!row||["SIGNED","PAID"].includes(String(row.status))||!await signerSessionValid({id,signerId,row,sessionToken}))throw fail("This payment-sheet signing session is unavailable or has expired.",403,"PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN");
       const parts=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):null;
       return {ok:true,id,signer:{signerId:row.signerId,name:row.signerName,status:row.status,signatureField:row.signatureField,amount:row.amount,dailyAmount:row.dailyAmount,days:row.days,currency:row.currency,paymentMethod:row.paymentMethod,particularsMode:row.particularsMode,particulars:parts,particularsVersion:Number(row.particularsVersion||0),particularsReady:Boolean(row.particularsCiphertext),sessionToken,sessionExpiresAt:row.sessionExpiresAt}};
     },
@@ -717,8 +769,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const record=await getRecord(id),index=record.signers.findIndex(item=>item.signerId===String(signerId));
       if(index<0)throw fail("Signer assignment not found.",404,"PAYMENT_SHEET_SIGNER_NOT_FOUND");
       const row=record.signers[index];
-      if(!await signerSessionValid({id,signerId,row,sessionToken})||!signerSessionUserBound(row,user))throw fail("An active payment-sheet invitation session is required.",403,"PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN");
-      if(row.status==="SIGNED")return {ok:true,idempotent:true,status:"SIGNED"};
+      if(["SIGNED","PAID"].includes(String(row.status)))throw fail("This payment row has already been signed and cannot be signed again.",409,"PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
+      if(!await signerSessionValid({id,signerId,row,sessionToken}))throw fail("An active one-time-email-verified invitation session is required.",403,"PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN");
       if(!["PENDING","RESIGN_REQUIRED"].includes(String(row.status)))throw fail("This signer row is not awaiting a signature.",409,"PAYMENT_SHEET_SIGN_STATE");
       if(!row.particularsCiphertext)throw fail("Payment particulars must be entered before signing.",409,"PAYMENT_SHEET_PARTICULARS_REQUIRED");
       if(Number(particularsVersion)!==Number(row.particularsVersion||0))throw fail("Payment particulars changed. Refresh and review them again before signing.",409,"PAYMENT_PARTICULARS_CHANGED");
@@ -756,7 +808,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           status:"SIGNED",confirmed:true,signedAt:at,signerName:signedName,signatureType:checked.type,
           signatureHash:await sha256Hex(checked.value),signedHash,signedStorageId,signatureStorageId,
           requesterPaymentDetailsStorageId,requesterPaymentDetailsHash,
-          sessionTokenHash:null,sessionExpiresAt:null
+          sessionTokenHash:null,sessionExpiresAt:null,emailLinkSessions:[]
         });
         record.status=record.signers.every(item=>item.status==="SIGNED"||item.status==="PAID")?"SIGNED":"IN_PROGRESS";
         const rebuildCompiledFromSource=row.status==="SIGNED"&&record.signers[index].signatureHistory?.length>0;
@@ -1179,17 +1231,17 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const record=await getRecord(id),index=record.signers.findIndex(row=>row.signerId===String(signerId));
       if(index<0)throw fail("Signer row not found.",404);
       const row=record.signers[index],sessionAccepted=sessionToken?await signerSessionValid({id,signerId,row,sessionToken}):false;
-      const accountAccepted=Boolean(actor?.uid)&&String(actor.uid)===String(row.uid||"");
-      if((!sessionAccepted&&!accountAccepted)||!signerSessionUserBound(row,actor))throw fail("Only the assigned signer with an active invitation session may provide receiving particulars.",403,"PAYMENT_PARTICULARS_SIGNER_ONLY");
-      const actorUid=signerAuditActor(actor);
+      if(!sessionAccepted)throw fail("Only the assigned signer with an active one-time-email-verified session may provide receiving particulars.",403,"PAYMENT_PARTICULARS_SIGNER_ONLY");
+      const actorUid="EMAIL_INVITATION_SIGNER";
       if(row.particularsMode!=="signer")throw fail("Signer-provided receiving details are required.",409,"PAYMENT_PARTICULARS_ENTRY_FORBIDDEN");
       if(!particulars||typeof particulars!=="object"||Array.isArray(particulars))throw fail("Payment particulars are required.");
       if(row.status==="PAID")throw fail("Paid payment particulars are locked; a paid row cannot be reopened.",409,"PAYMENT_PARTICULARS_LOCKED");
       const requestedPaymentMethod=clean(particulars.paymentMethod).toLowerCase();
-      const paymentMethod=clean(row.paymentMethod||requestedPaymentMethod).toLowerCase();
-      if(!METHODS.has(paymentMethod))throw fail("The requester has not selected a valid payment method for this payee.",422,"PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
-      if(row.paymentMethod&&requestedPaymentMethod&&requestedPaymentMethod!==paymentMethod)throw fail("The payment method is fixed by the requester and cannot be changed by the signer.",403,"PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
+      const paymentMethod=clean(row.paymentMethod).toLowerCase();
+      if(!METHODS.has(paymentMethod))throw fail("The payer must select a valid payment method before the payee can enter particulars.",409,"PAYMENT_SHEET_PAYER_METHOD_REQUIRED");
+      if(requestedPaymentMethod!==paymentMethod)throw fail("The payment method is fixed by the payer and cannot be changed by the signer.",403,"PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
       const normalizedParticulars={...particulars,paymentMethod};
+      if(paymentMethod==="bank_account")normalizedParticulars.swiftCode=normalizeOptionalSwiftBic(normalizedParticulars.swiftCode);
       if(paymentMethod==="mobile_money"&&(!clean(normalizedParticulars.provider)||!clean(normalizedParticulars.mobileNumber)||!clean(normalizedParticulars.registeredName)))throw fail("Mobile provider, mobile number and registered name are required.",422,"PAYMENT_PARTICULARS_INCOMPLETE");
       if(paymentMethod==="bank_account"&&(!clean(normalizedParticulars.bankName)||!clean(normalizedParticulars.accountName)||!clean(normalizedParticulars.accountNumber)))throw fail("Bank name, account name and account number are required.",422,"PAYMENT_PARTICULARS_INCOMPLETE");
       const existingParticulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):null;
