@@ -407,7 +407,8 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const terms=await call("/api/payment-sheets/"+id+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}});assert.equal(terms.status,200);
  const dispatched=await call("/api/payment-sheets/"+id+"/send",{method:"POST"});
  assert.equal(dispatched.status,200);assert.equal((await dispatched.json()).status,"INVITATIONS_SENT");
- assert.equal(mail.length,4,"three signer links and one owner collection link are dispatched");
+ assert.equal(mail.length,5,"three signer links, one owner link and the resolved authoriser link are dispatched");
+ assert.equal(mail.filter(message=>message.kind==="authoriser").length,1,"the current Employee Register authoriser receives the normal email-link request");
  assert.ok(mail.every(message=>Object.keys(message).sort().join(",")==="email,kind,link"),"payment emails carry only recipient, link and non-sensitive kind");
  assert.ok(mail.every(message=>!JSON.stringify(message).includes("125000")&&!JSON.stringify(message).includes("registeredName")),"payment amounts and particulars never enter email payloads");
  const ownerLink=mail.find(message=>message.kind==="owner").link;
@@ -756,7 +757,8 @@ test("failed payment-sheet invitations can be retried without resending already 
  assert.equal(second.status,"INVITATIONS_SENT");
  assert.deepEqual(second.signers.map(item=>item.status),["SENT","ALREADY_SENT"]);
  assert.equal(second.ownerCollectionLinkStatus,"SENT");
- assert.equal(attempts.length,5,"the successful signer is not sent a duplicate invitation on recovery");
+ assert.equal(attempts.length,6,"the successful signer and already-notified authoriser are not sent duplicate links on recovery");
+ assert.equal(attempts.filter(item=>item==="authoriser:authoriser@example.org").length,1);
  assert.equal(attempts.filter(item=>item==="signer:two@example.org").length,1);
  assert.equal(attempts.filter(item=>item==="signer:one@example.org").length,2);
  assert.equal(attempts.filter(item=>item==="owner:owner@example.org").length,2);
@@ -956,6 +958,7 @@ test("Payment Sheet authoriser comes from the fresh Employee Register resolver a
  await assert.rejects(()=>service.authorisationOverview({id:created.id,actor:{uid:"ed-current",email:"ed@example.invalid"}}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_FORBIDDEN");
  const overview=await service.authorisationOverview({id:created.id,actor:{uid:"ed-delegate-2",email:"delegate@example.invalid"}});
  assert.equal(overview.authoriser.uid,"ed-delegate-2","the record re-resolves when the Employee Register/delegation resolver changes");
+ await assert.rejects(()=>service.decideAuthorisation({id:created.id,signerId:record.signers[0].signerId,actor:{uid:"ed-delegate-2",email:"delegate@example.invalid"},decision:"REJECTED",rejectionReason:""}),error=>error.code==="PAYMENT_SHEET_REJECTION_REASON_REQUIRED");
  const rejected=await service.decideAuthorisation({id:created.id,signerId:record.signers[0].signerId,actor:{uid:"ed-delegate-2",email:"delegate@example.invalid"},decision:"REJECTED",rejectionReason:"Account particulars do not match the supporting record."});
  assert.equal(rejected.authorisationStatus,"REJECTED");
  assert.equal(rejected.workflowStatus,"REJECTED");
