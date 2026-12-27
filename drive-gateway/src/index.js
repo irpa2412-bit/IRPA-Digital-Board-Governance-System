@@ -1287,10 +1287,16 @@ async function createFeatureModuleContext(moduleName, env) {
         let parsed;
         try{parsed=new URL(link);}catch{throw new Error("Payment-sheet email link is invalid.");}
         if(!recipient||parsed.protocol!=="https:"||parsed.origin!==expectedOrigin||/[\r\n]/.test(link))throw new Error("Payment-sheet email recipient or secure link is invalid.");
-        const html='<p><a href="'+escapeMailHtml(link)+'">Open your secure IRPA link</a></p>';
         const kind=String(message?.kind||"");
-        const subject=kind==="signer"?"Secure signature invitation":kind==="owner"?"Payment sheet collection link":"Payment sheet signature update";
-        const result=await smtpSend(env,{to:recipient,subject,text:"Open your secure IRPA link: "+link,html,fromName:"IRPA Digital Signing"});
+        const introduction=kind==="owner"
+          ?"You are receiving this link as the requester and payer. It is a confirmation step before the intended payment to the payee's account. Open the confidential sheet to review the payment record and confirm the payee's receiving particulars before proceeding. This link does not approve or execute a bank or mobile-money transfer."
+          :kind==="signer"
+            ?"You are receiving this link as the payee. Review your assigned payment details, enter your own receiving particulars and sign. The requester has selected the payment method; you cannot change it from this link. Signing records confirmation only and does not execute a transfer."
+            :"A payment-sheet signing update is available. Open the secure IRPA link to review it.";
+        const html='<p>'+escapeMailHtml(introduction)+'</p><p><a href="'+escapeMailHtml(link)+'">Open the secure payment-sheet link</a></p>';
+        const subject=kind==="signer"?"Payment details — payee signature requested":kind==="owner"?"Payment confirmation — requester action required":"Payment sheet signature update";
+        const text=introduction+"\n\nOpen the secure payment-sheet link: "+link;
+        const result=await smtpSend(env,{to:recipient,subject,text,html,fromName:"IRPA Digital Signing"});
         return {accepted:true,result:String(result||"").slice(0,120)};
       }} : {})    }),
     appUrl:String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\/$/,""),
