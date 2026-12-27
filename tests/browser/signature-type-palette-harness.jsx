@@ -16,4 +16,4 @@ async function authenticate(){
  if(!credential.user.emailVerified)throw new Error("Synthetic signature test identity is not verified.");
 }
 const root=createRoot(document.getElementById("root"));
-authenticate().then(()=>root.render(<SignaturePlatformWithUpload signerOnly={true}/>)).catch(error=>root.render(<p role="alert">{error?.message||"Test identity setup failed."}</p>));
+authenticate().then(()=>root.render(<SignaturePlatformWithUpload signerOnly={new URLSearchParams(window.location.search).get("signerOnly")!=="false"}/>)).catch(error=>root.render(<p role="alert">{error?.message||"Test identity setup failed."}</p>));
