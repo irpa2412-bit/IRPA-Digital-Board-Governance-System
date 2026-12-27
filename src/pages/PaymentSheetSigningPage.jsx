@@ -196,6 +196,9 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
    const current=auth.currentUser;if(!current)throw new Error("Sign in again before saving particulars.");
    const submittedParticulars={...particulars,paymentMethod:String(signer?.paymentMethod||particulars.paymentMethod||"").toLowerCase()};
    if(!["bank_account","mobile_money"].includes(submittedParticulars.paymentMethod))throw new Error("The requester has not selected a valid payment method. Contact the requester before continuing.");
+   const swiftCode=String(submittedParticulars.swiftCode||"").trim().toUpperCase();
+   if(swiftCode&&!/^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}(?:[A-Z0-9]{3})?$/.test(swiftCode))throw new Error("SWIFT/BIC must contain 8 or 11 characters in the standard format. Leave it blank if the receiving bank does not require it.");
+   submittedParticulars.swiftCode=swiftCode;
    const idToken=await current.getIdToken(true);
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(signer.sheetId)+"/signers/"+encodeURIComponent(signer.signerId)+"/particulars",{method:"POST",headers:{Authorization:"Bearer "+idToken,"content-type":"application/json"},body:JSON.stringify({particulars:submittedParticulars}),credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));if(!response.ok||data.ok!==true)throw new Error(data.error||"Payment particulars could not be saved.");
