@@ -1,6 +1,5 @@
 import http from "node:http";
 import {handlePaymentSheetRoute} from "../../drive-gateway/src/paymentSheetRouter.mjs";
-import {resolvePaymentSheetPaletteAuthority} from "../../drive-gateway/src/paymentSheet.mjs";
 import {memoryMeta,memoryStorage} from "../../drive-gateway/src/adapters.mjs";
 
 const meta=memoryMeta(),objects=memoryStorage(),emails=[];
@@ -31,7 +30,7 @@ const ctx={
   "vary":"Origin"
  }),
  paymentSheetEncryptionKey:Buffer.alloc(32,9).toString("base64url"),
- resolvePaymentPaletteAuthority:user=>resolvePaymentSheetPaletteAuthority({user,verifyAuthority:async(candidate,role)=>({verified:String(candidate?.email||"").toLowerCase()==="irpa-test-sender@example.invalid"&&role==="Finance Personnel",authorityRole:role}),verifyOffice:async()=>false}),
+ resolvePaymentSheetRequester:user=>String(user?.email||"").toLowerCase()==="irpa-test-sender@example.invalid"?{active:true,role:"IT Specialist",sourceCollection:"employees"}:{active:false,role:null,sourceCollection:null},
  paymentSheetActualDataGate:async()=>false,
  appUrl:"https://test.irpa.example",
  mailer:{sendPaymentSheetLink:async message=>{emails.push({...message,at:new Date().toISOString()});return{accepted:true};}}
