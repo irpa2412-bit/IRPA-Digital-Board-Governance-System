@@ -131,7 +131,7 @@ test("production minified bundle completes authenticated Create Drive file with 
   await page.getByLabel("Select document file").setInputFiles({
     name: "irpa-upload-runtime-fixture.pdf",
     mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-1.7\\n")
+    buffer: Buffer.from("%PDF-1.7\n")
   });
   await page.locator(".controlled-document-upload-panel").getByRole("button", { name: "Upload Document", exact: true }).click();
 
