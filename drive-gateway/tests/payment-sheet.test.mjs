@@ -393,7 +393,7 @@ test("owner audit retrieval and cleanup are restricted to trial records and reta
   const record=await meta.get("paymentSheets",prepared.id);
   assert.equal(record.recordOrigin,"TRIAL");
   assert.equal(record.fixture,true);
-  assert.equal(record.confidentialityLevel,"L2");
+  assert.equal(record.confidentialityLevel,undefined,"new structured Payment Sheets do not carry a confidentiality classification");
   const audit=await service.getAudit({id:prepared.id,actor:{uid:"TRIAL_OWNER_FIXTURE"}});
   assert.ok(Array.isArray(audit.events));
   await assert.rejects(()=>service.cleanupTrial({id:prepared.id,actor:{uid:"OTHER_FIXTURE"}}),error=>error.code==="PAYMENT_SHEET_TRIAL_CLEANUP_OWNER_REQUIRED");
@@ -548,7 +548,7 @@ test("failed payment-sheet invitations can be retried without resending already 
 
 test("structured Payment Sheet calculates seven days at TZS 12,500.50 in integer minor units",async()=>{
  const meta=memoryMeta(),service=createPaymentSheetService({meta,storage:memoryStorage(),env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
- const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"owner",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"owner"},signers:[{email:"seven-days@example.org",paymentMethod:"mobile_money",dailyAmount:"12500.50",days:7}]};
+ const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"owner",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"owner"},signers:[{email:"seven-days@example.org",paymentMethod:"mobile_money",dailyAmount:"12500.50",days:7}]};
  const created=await service.createStructured({input,requester:{uid:"owner",email:"owner@example.org"}});
  const record=await meta.get("paymentSheets",created.id);
  assert.equal(record.signers[0].dailyAmountMinorUnits,1250050);
@@ -559,11 +559,11 @@ test("structured Payment Sheet calculates seven days at TZS 12,500.50 in integer
 test("structured Payment Sheet creation calculates totals and stores signer-isolated PDFs without source uploads or masks",async()=>{
  const meta=memoryMeta(),storage=memoryStorage();
  const service=createPaymentSheetService({meta,storage,env:{},resolveActualDataGate:async()=>false,now:()=>new Date("2026-12-27T06:00:00Z")});
- const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"structured-owner",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"structured-owner"},signers:[
+ const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"structured-owner",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"structured-owner"},signers:[
   {email:"first@example.org",paymentMethod:"bank_account",dailyAmount:25000,days:4},
   {email:"second@example.org",paymentMethod:"mobile_money",dailyAmount:18000,days:3}
  ]};
- const missingDeclaration={...input};delete missingDeclaration.confidentialityDeclaration;
+ const missingDeclaration={...input};delete missingDeclaration.paymentSheetDeclaration;
  await assert.rejects(()=>service.createStructured({input:missingDeclaration,requester:{uid:"structured-owner",email:"owner@example.org"}}),error=>error.code==="PAYMENT_SHEET_DECLARATION_REQUIRED");
  const mismatchedOwner={...input,ownerCollectionEmailConfirmation:"different@example.org"};
  await assert.rejects(()=>service.createStructured({input:mismatchedOwner,requester:{uid:"structured-owner",email:"owner@example.org"}}),error=>error.code==="PAYMENT_SHEET_OWNER_EMAIL_CONFIRMATION_REQUIRED");
@@ -574,9 +574,9 @@ test("structured Payment Sheet creation calculates totals and stores signer-isol
  assert.ok(result.originalHash);
  const record=await meta.get("paymentSheets",result.id);
  assert.equal(record.signingMode,"PARALLEL");
- assert.equal(record.confidentialityDeclaration.accepted,true);
- assert.equal(record.confidentialityDeclaration.actorUid,"structured-owner");
- assert.ok(record.audit.some(event=>event.event==="PAYMENT_SHEET_CONFIDENTIALITY_DECLARATION_ACCEPTED"));
+ assert.equal(record.paymentSheetDeclaration.accepted,true);
+ assert.equal(record.paymentSheetDeclaration.actorUid,"structured-owner");
+ assert.ok(record.audit.some(event=>event.event==="PAYMENT_SHEET_DECLARATION_ACCEPTED"));
  assert.equal(record.signers[0].signatureField.page,1);
  assert.ok(record.signers[0].nameField&&record.signers[0].dateField,"name and date positions are generated by the Gateway");
  assert.equal(record.signers[0].dailyAmount,25000);
@@ -599,7 +599,7 @@ test("structured Payment Sheet creation calculates totals and stores signer-isol
 
 test("requester fixes each payee method; payees enter only matching receiving particulars",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
- const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"bank-owner",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"bank-owner"},signers:[{email:"mobile-signer@example.org",paymentMethod:"mobile_money",dailyAmount:25000,days:2},{email:"bank-signer@example.org",paymentMethod:"bank_account",dailyAmount:18000,days:2}]};
+ const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"bank-owner",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"bank-owner"},signers:[{email:"mobile-signer@example.org",paymentMethod:"mobile_money",dailyAmount:25000,days:2},{email:"bank-signer@example.org",paymentMethod:"bank_account",dailyAmount:18000,days:2}]};
  const created=await service.createStructured({input,requester:{uid:"bank-owner",email:"owner@example.org"}});
  const record=await meta.get("paymentSheets",created.id),mobileId=record.signers[0].signerId,bankId=record.signers[1].signerId;
  record.signers[0].uid="mobile-signer-uid";record.signers[1].uid="bank-signer-uid";await meta.update("paymentSheets",created.id,record);
@@ -618,7 +618,7 @@ test("requester fixes each payee method; payees enter only matching receiving pa
 
 test("structured Payment Sheet rejects payee method changes, invalid methods and invalid day counts",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{}});
- const base={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"owner",title:"Field allowance",period:"December",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T04:00:00.000Z",actorUid:"owner"},signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:100,days:2}]};
+ const base={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"owner",title:"Field allowance",period:"December",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T04:00:00.000Z",actorUid:"owner"},signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:100,days:2}]};
  const created=await service.createStructured({input:base,requester:{uid:"owner",email:"owner@example.org"}});
  const record=await meta.get("paymentSheets",created.id),signerId=record.signers[0].signerId;record.signers[0].uid="signer-uid";await meta.update("paymentSheets",created.id,record);
  await assert.rejects(()=>service.saveParticulars({id:created.id,signerId,particulars:{paymentMethod:"mobile_money"},actor:{uid:"signer-uid"}}),e=>e.code==="PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
