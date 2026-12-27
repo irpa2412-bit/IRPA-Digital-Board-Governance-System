@@ -4,7 +4,8 @@ import PdfWorker from "../../src/utils/paymentSheetPdfWorker.mjs?worker&inline";
 import PdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import {PDFDocument,rgb} from "pdf-lib";
 import {createRoot} from "react-dom/client";
-import {auth} from "../../src/firebase/config.js";
+import {createUserWithEmailAndPassword,sendEmailVerification,signInWithEmailAndPassword} from "firebase/auth";
+import {auth,firebaseConfig} from "../../src/firebase/config.js";
 import PaymentSheetSigningPage from "../../src/pages/PaymentSheetSigningPage.jsx";
 import {copyAllowedPaymentRegions,ensurePaymentPdfJsMapCompatibility} from "../../src/utils/paymentSheetRaster.mjs";
 ensurePaymentPdfJsMapCompatibility();
@@ -61,8 +62,26 @@ window.__paymentSheetRenderedPdfMaskProbe=async()=>{
  return {width:masked.width,height:masked.height,shared:pixel(10,10),ownRow:pixel(30,70),ownSignature:pixel(30,130),otherSignerRow:pixel(130,70),unmarkedField:pixel(100,140),pageCorner:pixel(190,190)};
 };
 
-const fakeUser={uid:owner?"owner-test":"signer-test",email:owner?"owner@example.org":"signer@example.org",emailVerified:true,reload:async()=>{},getIdToken:async()=>"payment-sheet-browser-test-token",sendEmailVerification:async()=>{}};
+const role=owner?"owner":"signer";
+const syntheticEmail=["payment-sheet","browser",role].join("-")+"@example.invalid";
+const syntheticPassword=["IRPA","PaymentSheet",role,"Password","2026"].join("-");
+async function authenticateEmulatorUser(){
+ let credential;
+ try{credential=await createUserWithEmailAndPassword(auth,syntheticEmail,syntheticPassword);}
+ catch(error){if(error?.code!=="auth/email-already-in-use")throw error;credential=await signInWithEmailAndPassword(auth,syntheticEmail,syntheticPassword);}
+ if(credential.user.emailVerified!==true){
+  await sendEmailVerification(credential.user);
+  const codesResponse=await fetch("http://127.0.0.1:9099/emulator/v1/projects/demo-irpa-dgbs/oobCodes");
+  const codes=await codesResponse.json().catch(()=>({}));
+  const code=(codes.oobCodes||[]).filter(item=>item.requestType==="VERIFY_EMAIL"&&String(item.email||"").toLowerCase()===syntheticEmail.toLowerCase()).at(-1);
+  if(!code?.oobCode)throw new Error("Firebase Auth emulator did not expose the synthetic verification code.");
+  const applied=await fetch("http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:update?key="+encodeURIComponent(firebaseConfig.apiKey),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({oobCode:code.oobCode,returnSecureToken:true})});
+  if(!applied.ok)throw new Error("Firebase Auth emulator rejected the synthetic verification code.");
+  await credential.user.reload();
+ }
+ if(credential.user.emailVerified!==true)throw new Error("Synthetic payment-sheet browser account is not email-verified.");
+ return credential.user;
+}
 if(params.get("mode")!=="mask-probe"){
- Object.defineProperty(auth,"currentUser",{configurable:true,enumerable:true,get:()=>fakeUser});
- createRoot(document.getElementById("root")).render(owner?<PaymentSheetSigningPage ownerSheetId="PAY-test1234"/>:<PaymentSheetSigningPage signerToken="PAY-test1234.signer-one.test-token"/>);
+ authenticateEmulatorUser().then(()=>createRoot(document.getElementById("root")).render(owner?<PaymentSheetSigningPage ownerSheetId="PAY-test1234"/>:<PaymentSheetSigningPage signerToken="PAY-test1234.signer-one.test-token"/>)).catch(error=>createRoot(document.getElementById("root")).render(<p role="alert">{error?.message||"Synthetic Firebase authentication failed."}</p>));
 }
