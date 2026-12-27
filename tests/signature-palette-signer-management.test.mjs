@@ -95,6 +95,10 @@ test("structured Payment Sheet calculates row and grand totals and sends to the 
  assert.ok(signerPage.includes("Payment method selected by payer"));
  assert.ok(!signerPage.includes('<label>Payment method<select aria-label="Payment method"'),"the payee must not be offered a payment-method selector");
  assert.ok(signerPage.includes("submittedParticulars.paymentMethod"));
+ const gatewaySource=fs.readFileSync("drive-gateway/src/index.js","utf8");
+ assert.ok(gatewaySource.includes("confirmation step before the intended payment to the payee's account"));
+ assert.ok(gatewaySource.includes("You are receiving this link as the payee"));
+ assert.ok(gatewaySource.includes("This link does not approve or execute a bank or mobile-money transfer."));
  assert.ok(palette.includes("const rowTotalMinor="));
  assert.ok(palette.includes("const sheetTotalMinor="));
  assert.ok(palette.includes('data-testid="payment-sheet-grand-total"'));
