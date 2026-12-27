@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
+
+const sha256Hex=bytes=>createHash("sha256").update(bytes).digest("hex");
 import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 
