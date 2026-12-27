@@ -518,12 +518,12 @@ export function createRequesterPaymentDetailsPdf({record,row,particulars}) {
     drawRow("Amount",String(row.amount)+" "+String(row.currency||record.currency||"TZS"),{strong:true});
     drawRow("Payment method",method==="bank_account"?"Bank transfer":"Mobile money");
     if(method==="bank_account"){
-      row("Bank",particulars.bankName);row("Account name",particulars.accountName);row("Account number",particulars.accountNumber);
-      if(particulars.branch)row("Branch",particulars.branch);
-      if(particulars.swiftCode)row("SWIFT / BIC",particulars.swiftCode);
+      drawRow("Bank",particulars.bankName);drawRow("Account name",particulars.accountName);drawRow("Account number",particulars.accountNumber);
+      if(particulars.branch)drawRow("Branch",particulars.branch);
+      if(particulars.swiftCode)drawRow("SWIFT / BIC",particulars.swiftCode);
     }else{
-      row("Mobile-money provider",particulars.provider);row("Registered account name",particulars.registeredName);row("Mobile number",particulars.mobileNumber);
-      row("Mobile verification","VERIFIED");
+      drawRow("Mobile-money provider",particulars.provider);drawRow("Registered account name",particulars.registeredName);drawRow("Mobile number",particulars.mobileNumber);
+      drawRow("Mobile verification","VERIFIED");
     }
     section("Signing and record integrity");
     drawRow("Signature status","SIGNED",{strong:true});
