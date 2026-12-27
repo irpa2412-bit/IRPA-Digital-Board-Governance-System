@@ -57,7 +57,7 @@ test("grant writes dated scoped delegation and immutable audit with ED and appro
 test("expired delegation is ignored by shared resolver",async()=>{
  const rows=[ed,director];const delegation={id:"expired",employeeUid:"dir-1",edUid:"ed-1",status:"ACTIVE",portal:"FINANCE",docTypes:["INVOICE"],appointmentTitle:"Delegated Director",effectiveFrom:"2025-01-01",effectiveTo:"2025-02-01"};
  const deps={getFirestoreAdminAccessToken:async()=>"mock",getFirestoreDocumentsByField:async(_e,c,f,v)=>c==="employees"&&f==="status"?rows.filter(x=>x.status===v).map(data=>({data})):c==="approverDelegations"?[delegation].filter(x=>x.status===v).map(data=>({data})):[],firestoreDocumentToPlain:x=>x.data};
- const resolved=await resolveApprovers({portal:"FINANCE",docType:"INVOICE",requesterId:"requester",deps,now:new Date("2026-12-17T00:00:00Z")});
+ const resolved=await resolveApprovers({portal:"FINANCE",docType:"INVOICE",requesterId:"requester",deps,now:new Date(Date.now()+1000)});
  assert.equal(resolved.some(item=>item.uid==="dir-1"),false);assert.equal(resolved.some(item=>item.uid==="ed-1"),true);
 });
 test("revoke takes effect immediately in persisted config and resolver",async()=>{
