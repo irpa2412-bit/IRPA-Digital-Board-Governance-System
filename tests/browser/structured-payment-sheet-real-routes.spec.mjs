@@ -5,7 +5,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  const syntheticEmail=role=>["irpa","test",role].join("-")+"@example.invalid";
  const senderEmail=syntheticEmail("sender"),signer1Email=syntheticEmail("signer"),signer2Email=syntheticEmail("signer2"),signer3Email=syntheticEmail("signer3");
  const externalRequests=[];
- page.on("request",requestEvent=>{const url=new URL(requestEvent.url());if(!["127.0.0.1","localhost"].includes(url.hostname))externalRequests.push(requestEvent.url());});
+ page.on("request",requestEvent=>{const url=new URL(requestEvent.url());if(url.protocol!=="blob:"&&!["127.0.0.1","localhost"].includes(url.hostname))externalRequests.push(requestEvent.url());});
  await page.setViewportSize({width:390,height:844});
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender");
  await expect(page.getByRole("heading",{name:"Payment Sheet"})).toBeVisible();
