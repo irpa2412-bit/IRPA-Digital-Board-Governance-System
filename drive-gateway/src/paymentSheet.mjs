@@ -714,6 +714,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async verifySignerCode({id,signerId,token,code}) {
       const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
       if(!row||row.invitationStatus!=="SENT"||["SIGNED","PAID"].includes(String(row.status)))throw fail("This signer invitation is unavailable or already completed.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+      if(row.emailHash&&await sha256Hex(new TextEncoder().encode(clean(row.email).toLowerCase()))!==String(row.emailHash))throw fail("The invited email address no longer matches the payment-sheet record.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
       const invitationExpiry=Date.parse(String(row.paymentInvitationExpiresAt||""));
       if(!Number.isFinite(invitationExpiry)||invitationExpiry<=now().getTime())throw fail("This signer invitation has expired. Contact the document owner for a new invitation.",410,"PAYMENT_SHEET_INVITATION_EXPIRED");
       const inspected=await inspectEmailSigningLink({token,envelope:{id,status:"InProgress"},signer:{id:row.signerId,status:row.status,tokenHash:row.tokenHash,emailLinkStatus:row.emailLinkStatus,paymentInvitationExpiresAt:row.paymentInvitationExpiresAt,emailLinkTokenHistory:row.emailLinkTokenHistory||[]},now:now()});
