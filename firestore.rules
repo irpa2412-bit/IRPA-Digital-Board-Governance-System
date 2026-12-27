@@ -90,7 +90,8 @@ service cloud.firestore {
   function financeDirector(){return anyInstitutionalRole(["Director Finance & Administration","Director Finance and Administration","Director of Finance and Administration","Director of Finance & Administration","DFA"]);}
   // Trusted claims are checked before profile lookups; live-register fallback remains available for current appointments.
   function financeRoleClaim(roles){return signedIn()&&(request.auth.token.get("irpaRoles",[]) is list&&request.auth.token.get("irpaRoles",[]).hasAny(roles));}
-  function financePersonnel(){return !admin()&&(financeDirector()||financeDepartmentMember());}
+  function financeRegisterStaffRole(){return anyInstitutionalRole(["Finance Personnel","Finance Person","Finance","Finance Department","Finance Team","Finance Manager","Finance Officer","Finance Assistant","Finance Administrator","Finance Clerk","Finance Attendant","Accountant","Accounts Officer","Accounts Assistant","Treasurer","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"]);}
+  function financePersonnel(){return !admin()&&(financeDirector()||financeDepartmentMember()||financeRegisterStaffRole());}
   function financeDataEntry(){return !admin()&&(financeRoleClaim(["Finance Manager","Accountant","Finance Officer","Finance Personnel"])||financePersonnel()||anyInstitutionalRole(["Finance Manager","Accountant","Finance Officer","Finance Personnel"]));}
   // Finance approval decisions are server-authoritative. Direct client status transitions are denied;
   // the authenticated Worker rechecks the ED appointment/delegation, SoD and audit before Admin SDK writes.
