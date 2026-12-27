@@ -12,7 +12,7 @@ const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",c
 async function paymentSheetFetch(input,init={},timeoutMs=15000){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),timeoutMs);
- try{return await paymentSheetFetch(input,{...init,signal:controller.signal});}
+ try{return await fetch(input,{...init,signal:controller.signal});}
  catch(error){
   if(error?.name==="AbortError")throw new Error("The payment service did not respond within 15 seconds. Retry the request; no authorization decision was made.");
   throw error;
