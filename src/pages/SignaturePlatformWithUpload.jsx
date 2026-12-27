@@ -1,4 +1,4 @@
-import React,{useState}from"react";
+import React,{useEffect,useState}from"react";
 import SignaturePlatform from"./SignaturePlatform";
 import ControlledDocumentUpload from"../components/ControlledDocumentUpload";
 import SignatureRecoveryOwnerEnvelopes from"./SignatureRecoveryOwnerEnvelopes";
@@ -8,10 +8,42 @@ import PaymentSheetSigningPage from "./PaymentSheetSigningPage";
 import PaymentSheetOversightPage from "./PaymentSheetOversightPage";
 import PaymentSheetRequesterPage from "./PaymentSheetRequesterPage";
 import { resolvePaymentSheetRoute } from "../utils/signature/paymentSheetRoute.mjs";
+import {auth} from "../firebase/config";
+import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 import "../utils/signature/signature-portal.css";
 
 function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeId=null}){
  const [doc,setDoc]=useState(null);
+ const [paletteAuthority,setPaletteAuthority]=useState({status:"checking",role:""});
+ const confidentialPaletteAllowed=paletteAuthority.status==="allowed";
+ useEffect(()=>{
+  let active=true;
+  const checkAuthority=async()=>{
+   try{
+    await auth.authStateReady?.();
+    const current=auth.currentUser;
+    if(!current){if(active)setPaletteAuthority({status:"denied",role:""});return;}
+    const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\\/$/,"");
+    if(!gateway)throw new Error("Gateway unavailable");
+    const response=await fetch(gateway+"/api/payment-sheets/palette-access",{headers:{Authorization:"Bearer "+await current.getIdToken(),Accept:"application/json"},credentials:"omit",cache:"no-store"});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||result.ok!==true)throw new Error("Authority check failed");
+    if(active)setPaletteAuthority({status:result.allowed===true?"allowed":"denied",role:String(result.authorityRole||"")});
+   }catch{
+    if(active)setPaletteAuthority({status:"denied",role:""});
+   }
+  };
+  void checkAuthority();
+  return()=>{active=false;};
+ },[]);
+ useEffect(()=>{
+  if(paletteAuthority.status!=="allowed"&&signingType==="CONFIDENTIAL"){
+   setSigningType("");
+   setShowLegacyPaymentWorkflow(false);
+   setPaymentMode(false);
+   setConfidentialityDeclared(false);
+  }
+ },[paletteAuthority.status,signingType]);
  const [signingType,setSigningType]=useState("");
  const [declarationAccepted,setDeclarationAccepted]=useState(false);
  // Preserve the existing PDF-based confidential workflow as a separate, explicitly selected path.
@@ -90,7 +122,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
           <span className="signature-type-choice__description">Use the existing Signature Invitation palette for ordinary document signing, signer assignments and signature fields.</span>
          </span>
         </label>
-        <label className={"signature-type-choice"+(signingType==="CONFIDENTIAL"?" is-selected":"")} data-testid="signature-type-confidential-choice">
+        {confidentialPaletteAllowed&&<label className={"signature-type-choice"+(signingType==="CONFIDENTIAL"?" is-selected":"")} data-testid="signature-type-confidential-choice">
          <span className="signature-type-choice__card">
           <span className="signature-type-choice__topline">
            <input type="radio" name="signatureType" value="CONFIDENTIAL" checked={signingType==="CONFIDENTIAL"} onChange={()=>setSigningType("CONFIDENTIAL")}/>
@@ -100,15 +132,17 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
           <strong className="signature-type-choice__title">CONFIDENTIAL</strong>
           <span className="signature-type-choice__description">Open the confidential Payment Sheet palette. Each signer receives only the content and row authorised for them.</span>
          </span>
-        </label>
+        </label>}
        </div>
+       {paletteAuthority.status==="checking"&&<p className="signature-confidential-payment-locked" role="status">Verifying authority to open the CONFIDENTIAL Payment Sheet palette…</p>}
+       {paletteAuthority.status==="denied"&&<p className="signature-confidential-payment-locked" role="status">The CONFIDENTIAL Payment Sheet palette is reserved for the Executive Director, Director of Internal Oversight and registered Finance Persons. This account is not authorised; NORMAL signing remains available.</p>}
        {signingType&&<p className="signature-type-choice-group__selected" role="status" aria-live="polite">{signingType==="NORMAL"?"Selected: NORMAL — standard document-signing workflow.":"Selected: CONFIDENTIAL — confidential Payment Sheet palette."}</p>}
       </fieldset>}
   </section>
   {declarationAccepted&&signingType==="NORMAL"&&<section data-testid="normal-signature-palette" aria-label="Normal signature palette">
    <SignaturePlatform signerOnly={signerOnly} signingEnvelopeId={signingEnvelopeId} initialDocument={doc}/>
   </section>}
-  {declarationAccepted&&signingType==="CONFIDENTIAL"&&<section data-testid="confidential-payment-sheet-palette" aria-label="Confidential Payment Sheet palette">
+  {declarationAccepted&&confidentialPaletteAllowed&&signingType==="CONFIDENTIAL"&&<section data-testid="confidential-payment-sheet-palette" aria-label="Confidential Payment Sheet palette">
    <StructuredPaymentSheetPalette/>
    {!signerOnly&&<section className="signature-confidential-payment-workspace" style={{marginTop:16}} data-testid="existing-pdf-confidential-workflow">
     <button type="button" className="text-button" onClick={()=>setShowLegacyPaymentWorkflow(value=>!value)}>
