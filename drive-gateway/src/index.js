@@ -182,6 +182,66 @@ async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice
       return assignedOffices.includes(expected);
     }
 
+function paymentAttendantStatusActive(value){
+  return ["active","activated"].includes(String(value||"").trim().toLowerCase());
+}
+function paymentAttendantDisplayName(record,uid){
+  return String(record?.displayName||record?.fullName||record?.name||[record?.firstName,record?.middleName,record?.lastName].filter(Boolean).join(" ")||uid).trim();
+}
+async function resolvePaymentSheetFinanceAttendantForUid(env,uidValue){
+  const uid=String(uidValue||"").trim();
+  if(!uid)return null;
+  const token=await getFirestoreAdminAccessToken(env);
+  const records=[];
+  for(const collection of ["employees","members"]){
+    const byId=await getFirestoreDocument(env,collection+"/"+uid,token);
+    const byUid=await getFirestoreDocumentsByField(env,collection,"uid",uid,token,5);
+    for(const raw of [byId,...byUid]){
+      if(!raw?.fields)continue;
+      const id=String(raw.name||"").split("/").pop()||uid;
+      const record=firestoreDocumentToPlain(raw)||{};
+      if(String(record.uid||id)!==uid)continue;
+      const active=collection==="employees"
+        ?([record.status,record.employmentStatus,record.registrationStatus].some(paymentAttendantStatusActive)&&record.accountActivated!==false)
+        :([record.status,record.registrationStatus].some(paymentAttendantStatusActive)||record.accountActivated===true);
+      if(!active)continue;
+      records.push({uid,sourceCollection:collection,sourceRecordId:id,displayName:paymentAttendantDisplayName(record,uid),email:String(record.email||record.emailAddress||"").trim().toLowerCase(),engagementType:String(record.engagementType||record.personnelType||record.engagementStatus||"").trim()||null,record});
+    }
+  }
+  const unique=[...new Map(records.map(item=>[item.sourceCollection+":"+item.sourceRecordId,item])).values()];
+  if(!unique.length)return null;
+  const employee=unique.find(item=>item.sourceCollection==="employees");
+  const chosen=employee||unique[0];
+  return {uid:chosen.uid,sourceCollection:chosen.sourceCollection,sourceRecordId:chosen.sourceRecordId,displayName:chosen.displayName,email:chosen.email,engagementType:chosen.engagementType};
+}
+async function listPaymentSheetFinanceAttendants(env){
+  const token=await getFirestoreAdminAccessToken(env);
+  const queries=[
+    ["employees","status","Active"],["employees","employmentStatus","Active"],["employees","registrationStatus","Activated"],
+    ["employees","status","Activated"],["members","status","Active"],["members","registrationStatus","Activated"],
+    ["members","status","Activated"]
+  ];
+  const documents=await Promise.all(queries.map(([collection,field,value])=>getFirestoreDocumentsByField(env,collection,field,value,token,250)));
+  const byId=new Map();
+  for(let i=0;i<queries.length;i++){
+    const [collection]=queries[i];
+    for(const raw of documents[i]||[]){
+      if(!raw?.fields)continue;
+      const id=String(raw.name||"").split("/").pop();
+      const record=firestoreDocumentToPlain(raw)||{},uid=String(record.uid||id).trim();
+      if(!uid||uid!==id)continue;
+      const active=collection==="employees"
+        ?([record.status,record.employmentStatus,record.registrationStatus].some(paymentAttendantStatusActive)&&record.accountActivated!==false)
+        :([record.status,record.registrationStatus].some(paymentAttendantStatusActive)||record.accountActivated===true);
+      if(!active)continue;
+      const key=collection+":"+id;
+      if(byId.has(key))continue;
+      byId.set(key,{uid,sourceCollection:collection,sourceRecordId:id,displayName:paymentAttendantDisplayName(record,uid),engagementType:String(record.engagementType||record.personnelType||record.engagementStatus||"").trim()||null});
+    }
+  }
+  return [...byId.values()].sort((a,b)=>a.displayName.localeCompare(b.displayName));
+}
+
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
   if (!projectId) throw new Error("FIREBASE_PROJECT_ID must be configured for this environment.");
@@ -1207,6 +1267,8 @@ async function createFeatureModuleContext(moduleName, env) {
       verifyOffice: (actor,office) => resolvePaymentFinanceAuthorityForOffice(env,actor,office)
     }),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
+    resolvePaymentSheetFinanceAttendant: async uid => resolvePaymentSheetFinanceAttendantForUid(env,uid),
+    listPaymentSheetFinanceAttendants: async () => listPaymentSheetFinanceAttendants(env),
     resolvePaymentSheetAuthoriserCandidates: async requesterUid => {
       const resolverDeps={getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain};
       return resolveApprovers({portal:"FINANCE",docType:"PAYMENT_SHEET",requesterId:String(requesterUid||""),deps:resolverDeps,env,context:{initiatorUid:String(requesterUid||"")}});
