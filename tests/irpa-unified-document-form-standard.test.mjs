@@ -23,7 +23,7 @@ test("every controlled issuance type renders through the V2 IRPA letterhead and 
     "approvedAt",
     "SCAN TO VERIFY IRPA DOCUMENT",
     '"Page "+(index+1)+" of "+pages.length',
-    "No review-stage record was returned by the issuing service.",
+    "No review-stage record returned by the issuing service.",
     "Awaiting completed server-side approval"
   ]) assert.ok(workspace.includes(required), "missing V2 document output element: "+required);
   assert.ok(workspace.includes("const amountValue=fields.amount??fields.estimatedAmount"));
