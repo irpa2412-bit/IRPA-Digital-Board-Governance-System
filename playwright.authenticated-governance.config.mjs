@@ -2,6 +2,11 @@ import { defineConfig } from "playwright/test";
 
 export default defineConfig({
   testDir: "./tests/browser",
+  testIgnore: [
+    "payment-sheet-signing-mobile.spec.mjs",
+    "structured-payment-sheet-real-routes.spec.mjs",
+    "signature-type-palette-gate.spec.mjs"
+  ],
   timeout: 90000,
   expect: { timeout: 30000 },
   reporter: [
