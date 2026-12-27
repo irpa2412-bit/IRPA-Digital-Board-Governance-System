@@ -81,18 +81,17 @@ test("declaration gates NORMAL and PAYMENT SHEET signing choices and their palet
  await expect(page.getByTestId("payment-sheet-palette")).toHaveCount(0);
 });
 
-test("unlisted authority cannot see or open the Payment Sheet palette",async({page})=>{
+test("any signed-in member can see and open the Payment Sheet palette",async({page})=>{
  await page.setViewportSize({width:390,height:844});
- await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:false,authorityRole:null})}));
  await page.goto("/tests/browser/signature-type-palette-harness.html");
  await page.getByTestId("signature-type-declaration").locator("input").check();
  const choices=page.getByTestId("signature-type-selection");
- await expect(choices.getByRole("radio")).toHaveCount(1);
- await expect(page.getByTestId("signature-type-normal-choice")).toBeVisible();
- await expect(page.getByTestId("signature-type-payment-sheet-choice")).toHaveCount(0);
- await expect(page.getByText(/restricted to the Executive Director, Director of Internal Oversight and registered Finance Persons/i)).toBeVisible();
- await expect(page.getByTestId("payment-sheet-palette")).toHaveCount(0);
- await page.getByTestId("signature-type-normal-choice").getByRole("radio").check();
- await expect(page.getByTestId("normal-signature-palette")).toBeVisible();
- await expect(page.getByTestId("payment-sheet-palette")).toHaveCount(0);
+ const normal=page.getByTestId("signature-type-normal-choice");
+ const confidential=page.getByTestId("signature-type-payment-sheet-choice");
+ await expect(choices.getByRole("radio")).toHaveCount(2);
+ await expect(normal).toBeVisible();
+ await expect(confidential).toBeVisible();
+ await confidential.getByRole("radio").check();
+ await expect(page.getByTestId("payment-sheet-palette")).toBeVisible();
+ await expect(page.getByTestId("payment-sheet-palette").getByRole("heading",{name:"Payment Sheet"})).toBeVisible();
 });
