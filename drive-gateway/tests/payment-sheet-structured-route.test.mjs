@@ -54,3 +54,29 @@ test("structured signer page displays the payer-selected method and never offers
  assert.match(signerPage,/mobile_money/);
  assert.match(signerPage,/bank_account/);
 });
+
+test("requester can set the missing method on an already-sent unsigned payee row",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage();
+ await meta.create("paymentSheets","PAY-LEGACY-12345678",{
+  id:"PAY-LEGACY-12345678",documentType:"PAYMENT_SHEET",requesterUid:"requester-uid",documentOwnerUid:"requester-uid",
+  ownerCollectionEmail:"requester@example.org",confidentialityDeclaration:{accepted:true},paymentMethod:"signer_selected",audit:[],
+  signers:[{signerId:"legacy-row",email:"one@example.org",status:"PENDING",invitationStatus:"SENT",paymentMethod:null,particularsCiphertext:null,particularsVersion:0}]
+ });
+ const ctx={
+  firestore:meta,storage,
+  authenticate:async()=>({uid:"requester-uid",email:"requester@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  paymentSheetEncryptionKey:"",
+  paymentSheetActualDataGate:async()=>false,
+  corsHeaders:()=>({}),
+  audit:{write:async()=>({ok:true})}
+ };
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/PAY-LEGACY-12345678/signers/legacy-row/payment-method",{
+  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({paymentMethod:"mobile_money"})
+ }),ctx);
+ assert.equal(response.status,200);
+ const payload=await response.json();assert.equal(payload.ok,true);assert.equal(payload.paymentMethod,"mobile_money");
+ const stored=await meta.get("paymentSheets","PAY-LEGACY-12345678");
+ assert.equal(stored.signers[0].paymentMethod,"mobile_money");
+ assert.equal(stored.paymentMethod,"requester_selected_per_payee");
+});
