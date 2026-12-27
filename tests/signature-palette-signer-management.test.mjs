@@ -108,15 +108,17 @@ test("structured Payment Sheet calculates row and grand totals and sends to the 
 
 test("both signature palettes are gated by the declaration before either can open",()=>{
   assert.ok(uploadSource.includes("const addPaymentSigner=async()=>{"),"existing signer registration helper must be preserved");
-  assert.ok(uploadSource.includes('import SelectionRoller from "../selection/SelectionRoller";'));
+  assert.ok(!uploadSource.includes("SelectionRoller"),"the Signature Portal no longer uses the generic plain roller for signing type selection");
   assert.ok(uploadSource.includes('data-testid="signature-type-gate"'));
   assert.ok(uploadSource.includes('data-testid="signature-type-declaration"'));
   assert.ok(uploadSource.includes('if(!event.target.checked)setSigningType("");'),"unchecking the declaration clears the signing-type choice");
   const declaration=uploadSource.indexOf('data-testid="signature-type-declaration"');
-  const roller=uploadSource.indexOf('data-testid="signature-type-selection-roller"');
+  const choices=uploadSource.indexOf('data-testid="signature-type-selection"');
   const normal=uploadSource.indexOf('data-testid="normal-signature-palette"');
   const confidential=uploadSource.indexOf('data-testid="confidential-payment-sheet-palette"');
-  assert.ok(declaration>=0&&declaration<roller&&roller<normal&&roller<confidential);
+  assert.ok(declaration>=0&&declaration<choices&&choices<normal&&choices<confidential);
+  assert.ok(uploadSource.includes('name="signatureType" value="NORMAL"'));
+  assert.ok(uploadSource.includes('name="signatureType" value="CONFIDENTIAL"'));
   assert.ok(uploadSource.includes('declarationAccepted&&signingType==="NORMAL"'));
   assert.ok(uploadSource.includes('declarationAccepted&&signingType==="CONFIDENTIAL"'));
 });
@@ -124,24 +126,27 @@ test("both signature palettes are gated by the declaration before either can ope
 test("NORMAL uses the existing SignaturePlatform unchanged and CONFIDENTIAL uses the structured Payment Sheet palette",()=>{
   assert.ok(uploadSource.includes('<SignaturePlatform signerOnly={signerOnly} signingEnvelopeId={signingEnvelopeId} initialDocument={doc}/>'));
   assert.ok(uploadSource.includes('<StructuredPaymentSheetPalette/>'));
-  assert.ok(uploadSource.includes('value:"NORMAL",label:"NORMAL — Existing signature palette"'));
-  assert.ok(uploadSource.includes('value:"CONFIDENTIAL",label:"CONFIDENTIAL — Payment Sheet palette"'));
+  assert.ok(uploadSource.includes('value="NORMAL" checked={signingType==="NORMAL"}'));
+  assert.ok(uploadSource.includes('value="CONFIDENTIAL" checked={signingType==="CONFIDENTIAL"}'));
+  assert.ok(uploadSource.includes("STANDARD DOCUMENT SIGNING"));
+  assert.ok(uploadSource.includes("CONFIDENTIAL PAYMENT SHEET"));
   const structured=uploadSource.indexOf("<StructuredPaymentSheetPalette/>");
  const legacy=uploadSource.indexOf('data-testid="existing-pdf-confidential-workflow"');
  const legacyPalette=uploadSource.indexOf("<ConfidentialPaymentSheetPalette");
  assert.ok(structured>=0&&legacy>structured&&legacyPalette>legacy,"the new structured palette is primary; the existing PDF workflow is separate");
-  const roller=fs.readFileSync("src/selection/SelectionRoller.jsx","utf8");
-  assert.ok(roller.includes('from "../selection/SelectionRoller"')===false);
-  assert.ok(roller.includes('role="listbox"'));
-  assert.ok(roller.includes('aria-selected={isSelected}'));
 });
 
-test("switching signing type uses the shared SelectionRoller and retains the pre-palette declaration gate",()=>{
-  assert.ok(uploadSource.includes('<SelectionRoller'));
-  assert.ok(uploadSource.includes('onChange={value=>setSigningType(value)}'));
-  assert.ok(uploadSource.includes('value={signingType}'));
+test("signing type uses visible native radio cards with responsive contrast and focus states",()=>{
+  assert.ok(uploadSource.includes('className="signature-type-choice-group"'));
+  assert.ok(uploadSource.includes('className="signature-type-choice-grid"'));
+  assert.ok(uploadSource.includes('role="status" aria-live="polite"'));
   assert.ok(uploadSource.includes('if(!event.target.checked)setSigningType("");'));
   assert.ok(uploadSource.includes('!declarationAccepted'));
+  const styles=fs.readFileSync("src/utils/signature/signature-portal.css","utf8");
+  assert.ok(styles.includes(".signature-type-choice-grid"));
+  assert.ok(styles.includes(".signature-type-choice:focus-within"));
+  assert.ok(styles.includes("grid-template-columns: minmax(0, 1fr)"));
+  assert.ok(styles.includes("background: #f0f7f2"));
 });
 
 test("PR 1607 confidential signing declaration and email-link routes remain intact",()=>{
