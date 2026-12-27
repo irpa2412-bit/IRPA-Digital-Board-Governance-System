@@ -150,41 +150,10 @@ export async function expandAllWorkspacePanes(page) {
       `#${state.targetId} > .irpa-workspace-pane-collapse-bar > [data-irpa-pane-collapse-toggle]`
     );
     await expect(toggle, "the next outermost pane must expose its real EXPAND control").toBeVisible();
-    await toggle.evaluate((element) => {
-      const scrollableAncestors = [];
-      let ancestor = element.parentElement;
-      while (ancestor) {
-        const style = window.getComputedStyle(ancestor);
-        if (/(auto|scroll|overlay|hidden)/.test(style.overflowY)
-          && ancestor.scrollHeight > ancestor.clientHeight + 1) {
-          scrollableAncestors.push(ancestor);
-        }
-        ancestor = ancestor.parentElement;
-      }
-      // Reveal the control from the innermost clipping container outward.
-      for (const container of scrollableAncestors) {
-        const targetRect = element.getBoundingClientRect();
-        const containerRect = container.getBoundingClientRect();
-        const top = containerRect.top + 12;
-        const bottom = containerRect.bottom - 12;
-        if (targetRect.top < top) container.scrollTop -= top - targetRect.top;
-        else if (targetRect.bottom > bottom) container.scrollTop += targetRect.bottom - bottom;
-      }
-      element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
-      const rect = element.getBoundingClientRect();
-      const scroller = document.scrollingElement;
-      if (scroller && (rect.top < 12 || rect.bottom > window.innerHeight - 12)) {
-        scroller.scrollTop += rect.top < 12
-          ? rect.top - 12
-          : rect.bottom - window.innerHeight + 12;
-      }
-    });
-    await toggle.scrollIntoViewIfNeeded();
-    await toggle.evaluate(element => new Promise(resolve =>
-      requestAnimationFrame(() => requestAnimationFrame(resolve))
-    ));
-    await expect(toggle, "the pane's real EXPAND control must be inside the viewport").toBeInViewport({ ratio: 0.1 });
+    // Let Playwright scroll nested containers as part of the real user click.
+    // The post-click viewport assertion keeps the reachability requirement intact.
     await toggle.click();
+    await expect(toggle, "the expanded pane control must remain in the viewport").toBeInViewport({ ratio: 0.1 });
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     expanded += 1;
     idlePasses = 0;
