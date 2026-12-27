@@ -359,7 +359,9 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  assert.ok(mail.every(message=>Object.keys(message).sort().join(",")==="email,kind,link"),"payment emails carry only recipient, link and non-sensitive kind");
  assert.ok(mail.every(message=>!JSON.stringify(message).includes("125000")&&!JSON.stringify(message).includes("registeredName")),"payment amounts and particulars never enter email payloads");
  const ownerLink=mail.find(message=>message.kind==="owner").link;
- assert.match(ownerLink,/paymentOwnerSheet=/);assert.equal(new URL(ownerLink).searchParams.get("portal"),"Signature Platform","owner collection links open the Signature Portal route");
+ const ownerEmailToken=new URL(ownerLink).searchParams.get("emailSignToken");
+ assert.match(ownerEmailToken,/^irpa-payment-owner\./);
+ assert.equal(ownerEmailToken.slice("irpa-payment-owner.".length),id,"payer collection uses the normal email-signature entrypoint");
  let ownerSessionToken="";
  const ownerRows=async user=>{const response=await call("/api/payment-sheets/"+id+"/collection",{user,sessionToken:ownerSessionToken});const data=await response.json();if(data.sessionToken)ownerSessionToken=data.sessionToken;return data;};
  const unverifiedOwner=await call("/api/payment-sheets/"+id+"/collection",{user:"owner-unverified"});assert.equal(unverifiedOwner.status,403,"owner collection requires verified email");
@@ -384,8 +386,10 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const signerOrder=[["preview-one","owner-as-signer","one@example.org"],["preview-two","two-uid","two@example.org"],["preview-three","three-uid","three@example.org"]];
  for(let index=0;index<signerOrder.length;index++){
   const [signerId,uid,email]=signerOrder[index],invite=mail.find(message=>message.kind==="signer"&&message.email===email);
-  assert.ok(invite,"the assigned signer received an invitation");assert.equal(new URL(invite.link).searchParams.get("portal"),"Signature Platform","signer invitations open the Signature Portal route");
-  const token=new URL(invite.link).searchParams.get("paymentSignerToken");
+  assert.ok(invite,"the assigned signer received an invitation");
+  const signerEmailToken=new URL(invite.link).searchParams.get("emailSignToken");
+  assert.match(signerEmailToken,/^irpa-payment-signer\./,"signer invitation uses the normal email-signature entrypoint");
+  const token=signerEmailToken.slice("irpa-payment-signer.".length);
   if(index===0){
    const requesterAsSigner=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:"owner-as-signer",body:{token}});
    assert.equal(requesterAsSigner.status,200,"the requester may sign when their verified email is explicitly assigned to that signer row");
@@ -408,7 +412,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
    assert.equal(crossCopy.status,403,signerId+" cannot read "+otherSigner+"'s masked copy");
    const otherInvite=mail.find(message=>message.kind==="signer"&&message.email===otherEmail);
    assert.ok(otherInvite,"each other signer has a separate controlled invitation");
-   const crossOpen=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/open",{method:"POST",user:uid,body:{token:new URL(otherInvite.link).searchParams.get("paymentSignerToken")}});
+   const crossOpen=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/open",{method:"POST",user:uid,body:{token:String(new URL(otherInvite.link).searchParams.get("emailSignToken")||"").replace(/^irpa-payment-signer\./,"")}});
    assert.equal(crossOpen.status,403,signerId+" cannot redeem "+otherSigner+"'s invitation");
   }
   for(const forbiddenUid of ["member-uid","stranger-uid"]){
@@ -484,7 +488,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  assert.equal(changedParticulars.status,200);const changedData=await changedParticulars.json();assert.equal(changedData.requiresResigning,true);assert.equal(changedData.status,"RESIGN_REQUIRED");assert.equal(changedData.notificationStatus,"SENT");
  const afterChange=await call("/api/payment-sheets/"+id+"/manage",{user:"owner-1"});const afterChangeData=await afterChange.json();assert.equal(afterChangeData.rows[0].mobileNumberVerified,false,"changing particulars invalidates prior mobile verification");
  const reissue=mail.filter(message=>message.kind==="signer"&&message.email==="one@example.org").at(-1);assert.ok(reissue,"changed signed particulars trigger a fresh signer invitation");
- const reissueToken=new URL(reissue.link).searchParams.get("paymentSignerToken");
+ const reissueToken=String(new URL(reissue.link).searchParams.get("emailSignToken")||"").replace(/^irpa-payment-signer\./,"");
  const reopen=await call("/api/payment-sheets/"+id+"/signers/preview-one/open",{method:"POST",user:"owner-as-signer",body:{token:reissueToken}});
  assert.equal(reopen.status,200);const reopenData=await reopen.json();assert.equal(reopenData.signer.status,"RESIGN_REQUIRED");
  const resigned=await call("/api/payment-sheets/"+id+"/signers/preview-one/sign",{method:"POST",user:"owner-as-signer",body:{sessionToken:reopenData.signer.sessionToken,signature:{type:"typed",value:"Synthetic Signer One Re-signed"},consent:true,confirmParticulars:true,particularsVersion:reopenData.signer.particularsVersion}});
