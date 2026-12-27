@@ -62,7 +62,9 @@
         "drive-gateway/tests/payment-sheet.test.mjs",
         "drive-gateway/tests/feature-module-dispatcher.test.mjs",
         "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs",
-        "drive-gateway/tests/payment-sheet-durable-object.workerd.test.mjs"
+        "drive-gateway/tests/payment-sheet-durable-object.workerd.test.mjs",
+        "tests/browser/signature-type-palette-harness.jsx",
+        "tests/payment-sheet-fixtures/gateway-server.mjs"
       ],
       "registeredAt": "2026-11-21T00:00:00Z",
       "guardMode": "protected",
@@ -76,7 +78,9 @@
         "drive-gateway/tests/payment-sheet.test.mjs",
         "drive-gateway/tests/feature-module-dispatcher.test.mjs",
         "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs",
-        "drive-gateway/tests/payment-sheet-durable-object.workerd.test.mjs"
+        "drive-gateway/tests/payment-sheet-durable-object.workerd.test.mjs",
+        "tests/browser/signature-type-palette-harness.jsx",
+        "tests/payment-sheet-fixtures/gateway-server.mjs"
       ]
     },
     "Board Members Portal": {
