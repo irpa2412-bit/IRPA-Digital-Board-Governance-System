@@ -518,34 +518,130 @@ export function createRequesterPaymentDetailsPdf({record,row,particulars}) {
 }
 
 export function createFinancePaymentPdf({record,rows}) {
-  const eligible=rows.filter(row=>(row.authorisation?row.status==="AUTHORISED":["SIGNED","PAID"].includes(row.status))&&row.confirmed===true&&row.flagged!==true&&
+  const eligible=rows.filter(row=>row.status==="AUTHORISED"&&row.confirmed===true&&row.flagged!==true&&
     (row.paymentMethod!=="mobile_money"||row.mobileNumberVerified===true));
   return (async()=>{
     const pdf=stripPaymentPdfMetadata(await PDFDocument.create({updateMetadata:false}));
-    let page=pdf.addPage([595.28,841.89]);
-    const font=await pdf.embedFont(StandardFonts.Helvetica);
-    const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
-    let y=790;
-    const line=(text,strong=false)=>{page.drawText(String(text||"").slice(0,100),{x:42,y,size:strong?11:9,font:strong?bold:font,color:rgb(.12,.16,.14)});y-=20;};
-    line("IRPA FINANCE PAYMENT SCHEDULE",true);
-    line("Reference: "+record.id);
-    line("Document: "+record.title);
-    line("Eligible signed rows: "+eligible.length,true);
-    for(const row of eligible){
-      if(y<90){const next=pdf.addPage([595.28,841.89]);y=790;page=next;}
-      line("Signer: "+row.signerName);
-      line("Amount: "+row.amount+" "+row.currency);
-      line("Method: "+row.paymentMethod);
-      line("Particulars: "+JSON.stringify(row.particulars||{}));
-      line("Mobile verified: "+(row.paymentMethod==="mobile_money"?"YES":"N/A"));
-      line("Status: "+(row.status==="PAID"?"PAID":"READY FOR PAYMENT"));
-      y-=6;
+    const regular=await pdf.embedFont(StandardFonts.TimesRoman);
+    const bold=await pdf.embedFont(StandardFonts.TimesRomanBold);
+    const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),rule=rgb(.68,.76,.71),green=rgb(.91,.95,.92),white=rgb(1,1,1);
+    const width=595.28,height=841.89,left=42,right=553,contentWidth=right-left,bottom=62;
+    let page=null,y=0,pageNumber=0;
+    const wrap=(value,font,size,maxWidth)=>{
+      const words=String(value??"—").split(/\s+/),lines=[];let current="";
+      for(const word of words){const next=current?current+" "+word:word;if(current&&font.widthOfTextAtSize(next,size)>maxWidth){lines.push(current);current=word;}else current=next;}
+      if(current)lines.push(current);return lines.length?lines:["—"];
+    };
+    const newPage=()=>{
+      page=pdf.addPage([width,height]);pageNumber++;y=790;
+      page.drawText("IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)",{x:left,y,size:10,font:bold,color:ink});
+      page.drawText("Pastoral Prosperity",{x:left,y:y-15,size:8,font:regular,color:muted});
+      page.drawText("PAYMENT SHEET",{x:left,y:y-42,size:17,font:bold,color:ink});
+      page.drawLine({start:{x:left,y:y-50},end:{x:right,y:y-50},color:rule,thickness:1});
+      y-=66;
+    };
+    const ensure=needed=>{if(!page||y-needed<bottom)newPage();};
+    const section=heading=>{
+      ensure(32);y-=2;
+      page.drawRectangle({x:left,y:y-18,width:contentWidth,height:18,color:green,borderColor:rule,borderWidth:.5});
+      page.drawText(String(heading).toUpperCase(),{x:left+7,y:y-12,size:8,font:bold,color:ink});
+      y-=24;
+    };
+    const row=(label,value,{strong=false}={})=>{
+      const labelWidth=145,valueWidth=contentWidth-labelWidth-12;
+      const labels=wrap(label,bold,7.5,labelWidth-8),values=wrap(value,regular,8,valueWidth-8);
+      const lineCount=Math.max(labels.length,values.length),rowHeight=Math.max(20,lineCount*10+8);
+      ensure(rowHeight);
+      page.drawRectangle({x:left,y:y-rowHeight,width:contentWidth,height:rowHeight,color:white,borderColor:rule,borderWidth:.35});
+      page.drawLine({start:{x:left+labelWidth,y},end:{x:left+labelWidth,y:y-rowHeight},color:rule,thickness:.35});
+      labels.forEach((lineText,index)=>page.drawText(lineText,{x:left+5,y:y-12-index*10,size:7.5,font:bold,color:muted}));
+      values.forEach((lineText,index)=>page.drawText(lineText,{x:left+labelWidth+6,y:y-12-index*10,size:8,font:strong?bold:regular,color:ink}));
+      y-=rowHeight;
+    };
+    const table=(columns,items)=>{
+      const drawLine=(values,header=false)=>{
+        const wrapped=columns.map(column=>wrap(values[column.key]||"—",header?bold:regular,header?6.5:7,column.width-8));
+        const rowHeight=Math.max(header?22:24,Math.max(...wrapped.map(lines=>lines.length))*9+8);
+        ensure(rowHeight);
+        let x=left;
+        columns.forEach((column,index)=>{
+          page.drawRectangle({x,y:y-rowHeight,width:column.width,height:rowHeight,color:header?green:white,borderColor:rule,borderWidth:.35});
+          wrapped[index].forEach((lineText,lineIndex)=>page.drawText(lineText,{x:x+4,y:y-12-lineIndex*9,size:header?6.5:7,font:header?bold:regular,color:header?ink:muted}));
+          x+=column.width;
+        });
+        y-=rowHeight;
+      };
+      drawLine(Object.fromEntries(columns.map(column=>[column.key,column.label])),true);
+      items.forEach(item=>drawLine(item,false));
+    };
+    newPage();
+    section("Document control");
+    row("Document reference",record.reference||record.id,{strong:true});
+    row("Document title",record.title||"Payment Sheet");
+    row("Payment period",record.period||"—");
+    row("Document status","AUTHORISED");
+    row("Prepared date",record.createdAt?new Date(record.createdAt).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam"}):"—");
+    row("Currency",record.currency||"TZS");
+    row("Authorised payee rows",String(eligible.length));
+    section("Authorised payment particulars");
+    const columns=[
+      {key:"number",label:"S/N",width:27},
+      {key:"payee",label:"Payee",width:112},
+      {key:"daily",label:"Daily rate",width:68},
+      {key:"days",label:"Days",width:36},
+      {key:"amount",label:"Total",width:82},
+      {key:"method",label:"Method",width:82},
+      {key:"status",label:"Status",width:104}
+    ];
+    table(columns,eligible.map((row,index)=>({
+      number:String(index+1),
+      payee:String(row.signerName||"Registered payee"),
+      daily:String(row.dailyAmount??"—")+" "+String(row.currency||record.currency||"TZS"),
+      days:String(row.days??"—"),
+      amount:String(row.amount??"—")+" "+String(row.currency||record.currency||"TZS"),
+      method:row.paymentMethod==="mobile_money"?"Mobile money":"Bank transfer",
+      status:"AUTHORISED"
+    })));
+    for(let index=0;index<eligible.length;index++){
+      const item=eligible[index],particulars=item.particulars||{};
+      section("Payee "+(index+1)+" — receiving particulars");
+      row("Payee / beneficiary",item.signerName||"Registered payee");
+      row("Payment method",item.paymentMethod==="mobile_money"?"Mobile money":"Bank transfer");
+      if(item.paymentMethod==="bank_account"){
+        row("Bank",particulars.bankName||"—");
+        row("Account name",particulars.accountName||"—");
+        row("Account number",particulars.accountNumber||"—");
+        if(particulars.branch)row("Branch",particulars.branch);
+        if(particulars.swiftCode)row("SWIFT / BIC",particulars.swiftCode);
+      }else{
+        row("Mobile-money provider",particulars.provider||"—");
+        row("Registered account name",particulars.registeredName||"—");
+        row("Mobile number",particulars.mobileNumber||"—");
+        row("Mobile verification","VERIFIED");
+      }
+      const decision=item.authorisation||{};
+      section("Row "+(index+1)+" — review and authorisation");
+      row("Decision","AUTHORISED",{strong:true});
+      row("Authorising UID",decision.authorisedByUid||decision.actorUid||item.authorisedByUid||"Recorded in audit trail");
+      row("Decision date and time (EAT)",decision.decidedAt||decision.authorisedAt||item.authorisedAt||"Timestamp recorded");
+      row("Decision note",decision.reason||decision.note||"No additional note recorded.");
     }
+    section("Final release and record integrity");
+    row("Release status","AUTHORISATION COMPLETE — supporting payment document only",{strong:true});
+    row("Requester UID",record.requesterUid||"Recorded in document audit");
+    row("Source document SHA-256",record.originalHash||"Not supplied");
+    row("This document does not execute or confirm a payment.","");
+    const pages=pdf.getPages();
+    pages.forEach((target,index)=>{
+      target.drawLine({start:{x:left,y:43},end:{x:right,y:43},color:rule,thickness:.45});
+      target.drawText("IRPA · PAYMENT SHEET · "+String(record.reference||record.id||"PENDING"),{x:left,y:30,size:6.5,font:regular,color:muted});
+      const label="Page "+(index+1)+" of "+pages.length,tw=regular.widthOfTextAtSize(label,6.5);
+      target.drawText(label,{x:right-tw,y:30,size:6.5,font:regular,color:muted});
+    });
     stripPaymentPdfMetadata(pdf);
     return pdf.save({updateMetadata:false});
   })();
 }
-
 
 
 export function resolvePaymentSheetRecordProvenance({input={},id="",actualDataGateOpen=false}={}) {
