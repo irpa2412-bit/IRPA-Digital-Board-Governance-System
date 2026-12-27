@@ -25,7 +25,7 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
  const assignAuthoriser=async()=>{
   setError("");setAuthoriserMessage("");
   const email=authoriserEmail.trim().toLowerCase();
-  if(!/^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+$/.test(email)){setError("Enter a valid authoriser email.");return;}
+  if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)){setError("Enter a valid authoriser email.");return;}
   setAuthoriserBusy(true);
   try{
    const current=auth.currentUser;if(!current)throw new Error("Sign in as the payment-sheet requester.");
