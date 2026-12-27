@@ -162,62 +162,29 @@
     }
   ],
   "activeAmendment": {
-    "id": "SHARED-APP-SHELL-2026-11-27",
-    "createdAt": "2026-11-27T17:41:34.000Z",
+    "id": "PAYMENT-SHEET-SIGNATURE-INTEGRATION-2026-12-27",
+    "createdAt": "2026-12-27T06:03:44.000Z",
     "affectedPortals": [
       "Members and Employees Portal"
     ],
-    "reason": "Owner-directed continuation of the Members and Employees Portal repair window: bind employee payment requests and Finance payroll traces to the exact registered Firebase Authentication UID. Preserve the existing GIS register classification and all portal-specific controls. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\n\nAdditional owner-authorised 72-hour Members and Employees Portal staff-form declaration repair (2026-12-24): Owner-authorised 72-hour repair: enforce the mandatory Internal completion / Requires external signature declaration on all registered staff forms through the shared Gateway. Verify awaiting external delivery, return and cancellation lifecycle behavior with TRIAL data. Keep external-delivery flags OFF; no Firestore rules or rules deployment.",
+    "reason": "Owner-authorized 72-hour repair renewal and exact-file scope amendment for the structured confidential Payment Sheet signing integration. Each portal retains independent authority, data, role and workflow boundaries.",
     "files": [
-      "src/App.jsx",
-      "scripts/meeting-portal-fixture-isolation-guard.sh",
-      "scripts/portal-protection-smoke.mjs",
-      "src/components/OrganisationalRelationshipSupport.jsx",
-      "firestore.rules",
-      "src/pages/OrganisationalWorkingRelationships.jsx",
-      "src/governance/organisationalRelationships.js",
-      "src/pages/AuthorizationWorkflow.jsx",
-      "src/firebase/authorizationWorkflow.js",
-      "src/firebase/workflowLinks.js",
-      "src/pages/Employees.jsx",
-      "docs/portal-protection/windows/members-and-employees-portal.json",
-      "docs/portal-protection/records/members-and-employees-portal.json",
-      "src/pages/EmployeePayments.jsx",
-      "src/components/SharedDocumentUpload.jsx",
-      "src/components/DocumentRetrievalAccessPoint.jsx",
-      "src/components/FinanceAccountingEngine.jsx",
-      "src/components/FinanceDonorControlCockpit.jsx",
-      "src/components/DonorFunderRelations.jsx",
-      "drive-gateway/src/staffFormWorkflowRouter.mjs",
-      "drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
-      "drive-gateway/tests/staff-form-workflow-router.test.mjs",
-      "tests/system-forms-d49-contract.test.mjs"
+      "src/components/PaymentSheetSignaturePad.jsx"
     ],
-    "expectedEffect": "Employee payment requests can be submitted only when the Members/Employees register UID matches the authenticated Firebase account. Finance cannot post payroll/staff payments without the originating registered employee UID; traces preserve the same UID. Existing member and employee register records and their activation UID-linking workflow remain unchanged. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\n\nAdditional effect: Every registered staff form submission and resubmission is validated by the Gateway regardless of the legacy UI flag. Requests requiring external signature remain explicitly AWAITING_EXTERNAL_DELIVERY and cannot be marked completed without verified signature completion. Requesters can cancel pending external-signature requests; authorised approvers can return/reject them through the existing route. No request is falsely marked sent or signed while external delivery remains disabled.",
+    "expectedEffect": "Permit the shared Payment Sheet signature-capture component used by the Signature Portal while preserving this portal's independent workflows, data, authority and permissions.",
     "prohibitedChanges": [
-      "Do not alter this portal's internal source, data model, business rules or role permissions.",
-      "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
-      "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
-      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests.",
-      "Do not modify any non-Finance collection rules, schema, or permissions.",
-      "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
-      "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
-      "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
-      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls.",
-      "Do not change Firestore rules or indexes or deploy them.",
-      "Do not enable EXTERNAL_FORM_DELIVERY_ENABLED, reminders, or any external-delivery flag.",
-      "Do not weaken approval routes, actor attribution, authority checks, self-approval prevention, or audit history.",
-      "Do not add browser-side direct writes for staff workflow transitions.",
-      "Do not change the 37 organisational workflows or their migration implementation.",
-      "Do not perform production E2E, real signer delivery, or production data mutation."
+      "Do not change this portal's authority, roles, permissions, data model or business workflows.",
+      "Do not change another portal's portal-specific source or behavior.",
+      "Do not weaken authentication, signer isolation, encryption, audit, retention or signature integrity.",
+      "Do not change Firestore rules, Gateway/Worker deployment, secrets, credentials, environment variables, SMTP settings or production flags.",
+      "Do not change CI policy, branch protection, protection guard logic or portal registry.",
+      "Do not skip, weaken or lower any registered lock tests."
     ],
     "lockTests": [
       "tests/org-structure-authority.test.mjs",
-      "tests/job-description-intranet-workflow.test.mjs",
-      "drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
-      "drive-gateway/tests/staff-form-workflow-router.test.mjs",
-      "tests/system-forms-d49-contract.test.mjs"
-    ]
+      "tests/job-description-intranet-workflow.test.mjs"
+    ],
+    "ownerInstruction": "CONTINUE. The authorization is granted to resolve the blockers be it through changing the rules, changing code or renewing the repair 72hrs window for associated PRs relevant to this build."
   },
   "amendmentHistory": [
     {
