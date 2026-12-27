@@ -52,7 +52,7 @@ test("structured create route persists calculated rows through the real Gateway 
 test("structured Payment Sheet uses existing email-link signing and per-row authorisation lifecycle",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),mail=[],secret=Buffer.alloc(32,7).toString("base64url");
  const identities={
-  "requester-uid":{uid:"requester-uid",email:"it-specialist@example.invalid",emailVerified:true,registeredRole:"IT Specialist"},
+  "requester-uid":{uid:"requester-uid",email:"requester@example.org",emailVerified:true,registeredRole:"IT Specialist"},
   "two-uid":{uid:"two-uid",email:"two@example.org",emailVerified:true},
   "ed-uid":{uid:"ed-uid",email:"ed@example.org",emailVerified:true},
   "dio-uid":{uid:"dio-uid",email:"dio@example.org",emailVerified:true}
@@ -106,6 +106,8 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  assert.equal(createdData.authoriserEmail,"");
  const initialRecord=await meta.get("paymentSheets",sheetId);
  assert.equal(initialRecord.paymentSheetDeclaration.accepted,true);
+ assert.equal(initialRecord.requesterRole,"IT Specialist","the active Employee Register role is carried into the payment-sheet record");
+ assert.equal(initialRecord.requesterRegisterCollection,"employees");
  assert.equal(initialRecord.authoriserStatus,"NO_AUTHORISER","the requester assigns an authoriser only after at least one payee signs");
  assert.equal(initialRecord.authoriserEmail,"");
  const terms=await call("/api/payment-sheets/"+sheetId+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}});
