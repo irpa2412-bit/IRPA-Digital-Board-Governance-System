@@ -50,3 +50,28 @@ test("issued records expose repeat downloads for the archived PDF and Finance Ex
   assert.match(workspace, /Download archived Excel workbook/);
   assert.match(workspace, /downloadLifecycleDocument\(issued\.documentId,issued\.workbookFileId\)/);
 });
+
+test("controlled-document destination portals remain aligned with the approved V4.1 inventory", async () => {
+  const { IRPA_DOCUMENT_TYPES } = await import("../src/documents/irpaDocumentTypes.mjs");
+  const destinations = {
+    PROCUREMENT_REQUEST: "Documents Portal",
+    REQUEST_FOR_QUOTATION: "Procurement Portal",
+    PURCHASE_ORDER: "Procurement Portal",
+    GOODS_SERVICES_RECEIVED_NOTE: "Procurement Portal",
+    DELIVERY_NOTE: "Procurement Portal",
+    PAYMENT_VOUCHER: "Finance Portfolio",
+    DONOR_INVOICE_FUND_REQUEST: "Finance Portfolio",
+    CASH_RECEIPT: "Finance Portfolio",
+    INVOICE: "Finance Portfolio",
+    DONOR_INVOICE: "Documents Portal",
+    EXPENSE_CLAIM_TRAVEL_AUTHORISATION: "Finance Portfolio",
+    PETTY_CASH_IMPREST_VOUCHER: "Finance Portfolio",
+    DONOR_FINANCIAL_REPORT: "Finance Portfolio"
+  };
+  for (const [type, expectedPortal] of Object.entries(destinations)) {
+    const spec = IRPA_DOCUMENT_TYPES[type];
+    assert.ok(spec, "missing controlled-document type: " + type);
+    assert.equal(spec.destinationPortal || spec.portal, expectedPortal, type + " destination");
+  }
+  assert.equal(IRPA_DOCUMENT_TYPES.DOCUMENT_REGISTER.registration, false, "Document Register remains read-only");
+});
