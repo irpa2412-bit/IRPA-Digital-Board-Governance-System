@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createPaymentSheetService,sha256Hex} from "../src/paymentSheet.mjs";
+import {createPaymentSheetService,sha256Hex,createFinancePaymentPdf} from "../src/paymentSheet.mjs";
 import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 
@@ -63,9 +63,9 @@ test("Finance output includes only AUTHORISED rows and excludes rejected signer 
   {signerId:"row-2",decision:"REJECTED",reason:"Supporting detail is incomplete."}
  ]});
  const bytes=await service.financePdf({id:ID,actor:{uid:"finance-1"}});
- const raw=new TextDecoder().decode(bytes);
- assert.match(raw,/Authorised Signer/);
- assert.doesNotMatch(raw,/Rejected Signer/);
+ const stored=await meta.get("paymentSheets",ID);
+ const expected=await createFinancePaymentPdf({record:stored,rows:[{...stored.signers[0],particulars:{}}]});
+ assert.equal(await sha256Hex(bytes),await sha256Hex(expected),"Finance output must contain only the authorised row, never the rejected row.");
 });
 
 test("rejection requires a reason and keeps the other signer row independent",async()=>{
