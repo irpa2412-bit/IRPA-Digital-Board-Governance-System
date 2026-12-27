@@ -10,7 +10,7 @@ const authority={uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_
 function record(overrides={}){
  return {
   id:ID,documentType:"PAYMENT_SHEET",requesterUid:"requester-1",documentOwnerUid:"requester-1",
-  title:"Field activity allowance",period:"December 2026",status:"IN_PROGRESS",audit:[],
+  title:"Field activity allowance",period:"December 2026",status:"IN_PROGRESS",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0"},audit:[],
   signers:[
    {signerId:"row-1",signerName:"Signer One",email:"one@example.org",status:"SIGNED",confirmed:true,flagged:false,signedStorageId:"signed-one",signedHash:HASH,signedAt:"2026-12-27T08:00:00.000Z"},
    {signerId:"row-2",signerName:"Signer Two",email:"two@example.org",status:"SIGNED",confirmed:true,flagged:false,signedStorageId:"signed-two",signedHash:"b".repeat(64),signedAt:"2026-12-27T08:05:00.000Z"}
@@ -138,6 +138,21 @@ test("authorisation fails closed when a stored signer PDF hash no longer matches
  assert.equal(after.signers[0].status,"SIGNED");
 });
 
+test("structured Payment Sheets cannot be marked PAID or interpreted as payment execution",async()=>{
+ const {service}=await setup();
+ await assert.rejects(()=>service.markPaid({
+  id:ID,signerId:"row-1",actor:{uid:"requester-1"},idempotencyKey:"paid-key"
+ }),error=>error.code==="PAYMENT_SHEET_NO_PAYMENT_EXECUTION");
+});
+
+test("the new authorisation operation rejects pre-Stage-2 PDF/masking records",async()=>{
+ const legacy=record();delete legacy.confidentialityDeclaration;
+ const {service}=await setup(legacy);
+ await assert.rejects(()=>service.authoriseRows({
+  id:ID,actor:{uid:"ed-1"},authority,decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
+ }),error=>error.code==="PAYMENT_SHEET_STAGE2_RECORD_REQUIRED");
+});
+
 test("duplicate rows and already-decided rows cannot be processed twice",async()=>{
  const {service}=await setup();
  await assert.rejects(()=>service.authoriseRows({
@@ -154,7 +169,7 @@ test("duplicate rows and already-decided rows cannot be processed twice",async()
 test("the Gateway exposes pending per-row authorisation tasks only to a current resolved authoriser",async()=>{
  const {meta,storage}=await setup();
  const ctx={
-  firestore:meta,storage,
+  firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   authenticate:async()=>({uid:"ed-1",email:"ed@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
   resolvePaymentSheetAuthoriser:async user=>user.uid==="ed-1"?authority:null,
