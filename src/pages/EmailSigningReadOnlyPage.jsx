@@ -6,6 +6,7 @@ import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmat
 import {getMySignatureProfile} from "../firebase/signaturePlatform.js";
 import {loginWithEmail,loginWithGoogle} from "../firebase/auth.js";
 import {auth} from "../firebase/config.js";
+import PaymentSheetSigningPage from "./PaymentSheetSigningPage.jsx";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 pdfjsLib.GlobalWorkerOptions.workerSrc=pdfWorker;
@@ -15,7 +16,7 @@ const inputStyle={width:"100%",boxSizing:"border-box",padding:10,border:"1px sol
 const buttonStyle={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:600,cursor:"pointer"};
 const fieldColors={Signature:"#6d5dfc",Initials:"#7c3aed",Date:"#0891b2",Name:"#2563eb",Title:"#1d4ed8",Text:"#0f766e",Number:"#db2777",Comment:"#0284c7",Remarks:"#ea580c",Checkbox:"#b45309"};
 
-export default function EmailSigningReadOnlyPage({token}){
+function EmailSigningDocumentPage({token}){
  const [record,setRecord]=useState(null),[signingToken,setSigningToken]=useState(""),[sessionActive,setSessionActive]=useState(false),[sessionOpening,setSessionOpening]=useState(false),[activeRoleAssignmentIndex,setActiveRoleAssignmentIndex]=useState(0);
  const [pdfDocument,setPdfDocument]=useState(null),[pageCount,setPageCount]=useState(0),[pageNum,setPageNum]=useState(1);
  const [pageSize,setPageSize]=useState({width:760,height:980}),[viewerWidth,setViewerWidth]=useState(760),[pageRendered,setPageRendered]=useState(false);
@@ -313,4 +314,28 @@ export default function EmailSigningReadOnlyPage({token}){
    </>}
   </section>
  </main>;
+}
+
+function resolvePaymentEmailSigningRoute(token){
+ const value=String(token||"").trim();
+ const ownerPrefix="irpa-payment-owner.";
+ const signerPrefix="irpa-payment-signer.";
+ if(value.startsWith(ownerPrefix)){
+  const ownerSheetId=value.slice(ownerPrefix.length);
+  return /^[A-Za-z0-9_-]{8,80}$/.test(ownerSheetId)?{mode:"owner",ownerSheetId}:{mode:"invalid"};
+ }
+ if(value.startsWith(signerPrefix)){
+  const parts=value.slice(signerPrefix.length).split(".");
+  if(parts.length!==3||!(/^[A-Za-z0-9_-]{8,80}$/.test(parts[0]))||!(/^[A-Za-z0-9_-]{1,100}$/.test(parts[1]))||!(/^[A-Za-z0-9_-]{16,256}$/.test(parts[2])))return {mode:"invalid"};
+  return {mode:"signer",signerToken:parts.join(".")};
+ }
+ return null;
+}
+
+export default function EmailSigningReadOnlyPage({token}){
+ const route=resolvePaymentEmailSigningRoute(token);
+ if(route?.mode==="owner")return <PaymentSheetSigningPage ownerSheetId={route.ownerSheetId}/>;
+ if(route?.mode==="signer")return <PaymentSheetSigningPage signerToken={route.signerToken}/>;
+ if(route?.mode==="invalid")return <main role="alert" style={{maxWidth:680,margin:"24px auto",padding:20}}>This payment-signing invitation is invalid. Request a new secure link from the payer.</main>;
+ return <EmailSigningDocumentPage token={token}/>;
 }
