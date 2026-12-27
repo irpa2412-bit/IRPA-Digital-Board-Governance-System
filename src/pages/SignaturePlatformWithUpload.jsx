@@ -11,6 +11,7 @@ import PaymentSheetRequesterPage from "./PaymentSheetRequesterPage";
 import { resolvePaymentSheetRoute } from "../utils/signature/paymentSheetRoute.mjs";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
+import {requestPaymentPaletteAuthority} from "../utils/signature/paletteAuthority.mjs";
 import "../utils/signature/signature-portal.css";
 
 function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeId=null}){
@@ -26,23 +27,19 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
  const [ownerCollectionEmail,setOwnerCollectionEmail]=useState("");
  const [ownerCollectionEmailConfirmation,setOwnerCollectionEmailConfirmation]=useState("");
  const [confidentialityDeclared,setConfidentialityDeclared]=useState(false);
- const [paletteAuthority,setPaletteAuthority]=useState({status:"checking",role:""});
+ const [paletteAuthority,setPaletteAuthority]=useState({status:"checking",role:"",message:""});
+ const [authorityRetry,setAuthorityRetry]=useState(0);
  const confidentialPaletteAllowed=paletteAuthority.status==="allowed";
  useEffect(()=>{
   let active=true,requestVersion=0;
   const checkAuthority=async(current,version)=>{
-   setPaletteAuthority({status:"checking",role:""});
-   if(!current){if(active&&version===requestVersion)setPaletteAuthority({status:"denied",role:""});return;}
+   setPaletteAuthority({status:"checking",role:"",message:""});
+   if(!current){if(active&&version===requestVersion)setPaletteAuthority({status:"unauthenticated",role:"",message:"Sign in with an authorised IRPA account to check confidential palette access."});return;}
    try{
-    let gateway=String(getGoogleDriveGatewayUrl()||"");
-    while(gateway.endsWith("/"))gateway=gateway.slice(0,-1);
-    if(!gateway)throw new Error("Gateway unavailable");
-    const response=await fetch(gateway+"/api/payment-sheets/palette-access",{headers:{Authorization:"Bearer "+await current.getIdToken(),Accept:"application/json"},credentials:"omit",cache:"no-store"});
-    const result=await response.json().catch(()=>({}));
-    if(!response.ok||result.ok!==true)throw new Error("Authority check failed");
-    if(active&&version===requestVersion)setPaletteAuthority({status:result.allowed===true?"allowed":"denied",role:String(result.authorityRole||"")});
-   }catch{
-    if(active&&version===requestVersion)setPaletteAuthority({status:"denied",role:""});
+    const result=await requestPaymentPaletteAuthority({gateway:getGoogleDriveGatewayUrl(),token:await current.getIdToken()});
+    if(active&&version===requestVersion)setPaletteAuthority({...result,message:""});
+   }catch(error){
+    if(active&&version===requestVersion)setPaletteAuthority({status:"error",role:"",message:error?.message||"The Gateway could not verify palette authority. Retry the check; access has not been denied."});
    }
   };
   const unsubscribe=onAuthStateChanged(auth,current=>{
@@ -50,7 +47,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
    void checkAuthority(current,version);
   });
   return()=>{active=false;unsubscribe();};
- },[]);
+ },[authorityRetry]);
  useEffect(()=>{
   if(paletteAuthority.status!=="allowed"&&signingType==="CONFIDENTIAL"){
    setSigningType("");
@@ -139,6 +136,8 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
         </label>}
        </div>
        {paletteAuthority.status==="checking"&&<p className="signature-confidential-payment-locked" role="status">Verifying authority to open the CONFIDENTIAL Payment Sheet palette…</p>}
+       {paletteAuthority.status==="error"&&<p className="signature-confidential-payment-locked" role="alert">{paletteAuthority.message} <button type="button" onClick={()=>setAuthorityRetry(value=>value+1)}>Retry authority check</button></p>}
+       {paletteAuthority.status==="unauthenticated"&&<p className="signature-confidential-payment-locked" role="status">{paletteAuthority.message}</p>}
        {paletteAuthority.status==="denied"&&<p className="signature-confidential-payment-locked" role="status">The CONFIDENTIAL Payment Sheet palette is reserved for the Executive Director, Director of Internal Oversight and registered Finance Persons. This account is not authorised; NORMAL signing remains available.</p>}
        {signingType&&<p className="signature-type-choice-group__selected" role="status" aria-live="polite">{signingType==="NORMAL"?"Selected: NORMAL — standard document-signing workflow.":"Selected: CONFIDENTIAL — confidential Payment Sheet palette."}</p>}
       </fieldset>}
