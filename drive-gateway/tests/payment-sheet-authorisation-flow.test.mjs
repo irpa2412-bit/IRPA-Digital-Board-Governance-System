@@ -258,7 +258,7 @@ test("Executive Director and every Internal Oversight role alias are read-only f
    firestore:memoryMeta(),storage:memoryStorage(),
    authenticate:async()=>({uid:"oversight-user",email:"oversight@example.org",emailVerified:true}),
    verifyFreshEmail:async user=>user,
-   resolvePaymentPaletteAuthority:async()=>role,
+   resolvePaymentSheetRequester:async()=>({active:true,role:"IT Specialist",sourceCollection:"employees"}),
    resolvePaymentOversightAuthority:async()=>oversightRole,
    corsHeaders:()=>({})
   };
@@ -274,7 +274,7 @@ test("Executive Director and DIO aliases cannot use the legacy PDF preparation e
  for(const role of ["Executive Director","Directorate of Internal Oversight","Internal Oversight Personnel","Director of Internal Oversight"]){
   const ctx={
    authenticate:async()=>({uid:"oversight-user",email:"oversight@example.org",emailVerified:true}),
-   resolvePaymentPaletteAuthority:async()=>role,
+   resolvePaymentSheetRequester:async()=>({active:true,role:"IT Specialist",sourceCollection:"employees"}),
    resolvePaymentOversightAuthority:async()=>null,
    corsHeaders:()=>({})
   };
