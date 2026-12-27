@@ -120,7 +120,7 @@ export function createStaffFormWorkflowRouter(deps){
    const who=await actor(request,env),url=new URL(request.url),body=request.method==="GET"?{}:await request.json().catch(()=>({}));
    const admin=norm(who.session.authorityRole)==="executivedirector"&&norm(currentTitle(who.profile))==="executivedirector";
    if(pathname==="/api/staff-form-workflow/archives"&&request.method==="GET"){
-    const rows=await getFirestoreDocumentsByField(env,"departmentArchives","status","Active",who.token,1000).catch(()=>[]);
+    const rows=await getFirestoreDocumentsByField(env,"departmentArchives","status","Active",who.token,1000);
     const archives=rows.map(firestoreDocumentToPlain).filter(item=>item&&String(item.status||"").toLowerCase()==="active"&&clean(item.name)&&clean(item.departmentId)).map(item=>({id:String(item.id),name:clean(item.name),departmentId:clean(item.departmentId),departmentName:clean(item.departmentName),classification:clean(item.classification)||"Internal",archiveType:clean(item.archiveType)||"Departmental Records"})).sort((a,b)=>a.departmentName.localeCompare(b.departmentName)||a.name.localeCompare(b.name));
     return json({ok:true,archives},200,headers);
    }
