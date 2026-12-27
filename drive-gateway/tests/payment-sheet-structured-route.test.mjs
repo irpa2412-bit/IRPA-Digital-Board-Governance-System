@@ -205,15 +205,15 @@ test("unlisted roles cannot create a structured confidential Payment Sheet",asyn
  assert.deepEqual(await meta.list("paymentSheets"),[],"denied requests create no payment-sheet records");
 });
 
-test("unlisted roles cannot submit the legacy PDF confidential palette preparation route",async()=>{
+test("the superseded PDF/raster-masking preparation route is retired for all callers",async()=>{
  const ctx={
-  authenticate:async()=>({uid:"board-secretary",email:"secretary@example.org",emailVerified:true}),
-  resolvePaymentPaletteAuthority:async()=>null,
+  authenticate:async()=>({uid:"finance-user",email:"finance@example.org",emailVerified:true}),
+  resolvePaymentPaletteAuthority:async()=>"Finance Personnel",
   corsHeaders:()=>({})
  };
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",body:""}),ctx);
- assert.equal(response.status,403);
- assert.equal((await response.json()).code,"PAYMENT_SHEET_PALETTE_FORBIDDEN");
+ assert.equal(response.status,410);
+ assert.equal((await response.json()).code,"PAYMENT_SHEET_LEGACY_MASKING_RETIRED");
 });
 
 test("signer particulars JSX keeps the account-holder label as a valid opening tag",()=>{
