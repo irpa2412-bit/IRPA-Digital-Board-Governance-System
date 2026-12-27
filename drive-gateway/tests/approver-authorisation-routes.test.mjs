@@ -121,7 +121,7 @@ test("All Documents cannot overlap another active delegation for the same employ
 });
 test("Administrative Profiles offers All Documents and derives individual choices from the document registry",async()=>{
  const source=await readFile(new URL("../../src/pages/AdministrativeProfiles.jsx",import.meta.url),"utf8");
- assert.ok(source.includes('approverDocumentTypes.filter(item=>item.value==="*"||'));
+ assert.ok(source.includes('approverDocumentTypes.filter(item=>!(approverForm.grantType==="INITIATOR"&&item.value==="PAYMENT_SHEET")&&(item.value==="*"||'));
  assert.ok(source.includes('item.label'));
  assert.ok(source.includes('setApproverDocumentTypes(result.documentTypes||[])'));
 });
