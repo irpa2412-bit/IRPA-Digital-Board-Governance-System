@@ -105,7 +105,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
         </label>}
        </div>
        {paletteAccess.status==="checking"&&<p className="signature-confidential-payment-locked" role="status">Checking access to the Payment Sheet palette…</p>}
-       {paletteAccess.status==="denied"&&<p className="signature-confidential-payment-locked" role="status">The Payment Sheet palette is unavailable. Verify your Signature Portal access and try again.</p>}
+       {paletteAccess.status==="denied"&&<p className="signature-confidential-payment-locked" role="status">The Payment Sheet palette is restricted to the Executive Director, Director of Internal Oversight and registered Finance Persons. This account is not authorised; NORMAL signing remains available.</p>}
        {signingType&&<p className="signature-type-choice-group__selected" role="status" aria-live="polite">{signingType==="NORMAL"?"Selected: NORMAL — standard document-signing workflow.":"Selected: PAYMENT SHEET — individual payee signing documents."}</p>}
       </fieldset>}
   </section>
