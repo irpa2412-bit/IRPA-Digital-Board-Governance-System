@@ -163,3 +163,19 @@ test("payee cannot change the payer-selected method through direct Gateway reque
  assert.equal(stored.signers[0].paymentMethod,"bank_account");
  assert.equal(stored.signers[0].particularsCiphertext,null);
 });
+
+test("palette authority lookup returns a bounded retryable timeout instead of leaving the request unsettled",async()=>{
+ const started=Date.now();
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/palette-access"),{
+  authenticate:async()=>({uid:"ed-user",email:"ed@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentPaletteAuthority:()=>new Promise(()=>{}),
+  paletteAuthorityTimeoutMs:25,
+  corsHeaders:()=>({})
+ });
+ const payload=await response.json();
+ assert.equal(response.status,503);
+ assert.equal(payload.code,"PAYMENT_SHEET_PALETTE_AUTHORITY_TIMEOUT");
+ assert.match(payload.error,/not an authorization denial/);
+ assert.ok(Date.now()-started<500,"Gateway authority check must settle within its configured test deadline");
+});
