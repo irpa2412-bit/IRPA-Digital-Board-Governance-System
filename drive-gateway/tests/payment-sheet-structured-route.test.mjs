@@ -11,8 +11,9 @@ test("structured create route persists calculated rows through the real Gateway 
  const meta=memoryMeta(),storage=memoryStorage(),mail=[];
  const ctx={
   firestore:meta,storage,
-  authenticate:async()=>({uid:"ordinary-member",email:"member@example.org",emailVerified:true}),
+  authenticate:async()=>({uid:"it-specialist-uid",email:"it-specialist@example.invalid",emailVerified:true}),
   verifyFreshEmail:async user=>user,
+  resolvePaymentSheetRequester:async user=>user?.uid==="it-specialist-uid"?{active:true,role:"IT Specialist",sourceCollection:"employees"}:{active:false},
   corsHeaders:()=>({}),
   paymentSheetEncryptionKey:"",
   paymentSheetActualDataGate:async()=>false,
@@ -21,9 +22,9 @@ test("structured create route persists calculated rows through the real Gateway 
  };
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
-   documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"ordinary-member",title:"Field allowance",period:"December 2026",
+   documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"it-specialist-uid",title:"Field allowance",period:"December 2026",
    ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",
-   paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"ordinary-member"},
+   paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"it-specialist-uid"},
    signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:3}]
   })
  }),ctx);
@@ -39,7 +40,9 @@ test("structured create route persists calculated rows through the real Gateway 
  assert.equal(record.signers[0].paymentMethod,"bank_account","the payer selects and locks the payee method before invitation dispatch");
  assert.equal(record.signers[0].invitationStatus,"NOT_SENT");
  assert.equal(record.paymentSheetDeclaration.accepted,true);
- assert.equal(record.paymentSheetDeclaration.actorUid,"ordinary-member");
+ assert.equal(record.paymentSheetDeclaration.actorUid,"it-specialist-uid");
+ assert.equal(record.requesterRole,"IT Specialist","the requester role is recorded from the active Employee Register identity");
+ assert.equal(record.requesterRegisterCollection,"employees");
  assert.equal(record.authoriserStatus,"NO_AUTHORISER");
  assert.equal(record.authoriserEmail,"");
  assert.equal(record.authoriserUid,null,"authoriser assignment is deferred until a payee signs");
@@ -49,7 +52,7 @@ test("structured create route persists calculated rows through the real Gateway 
 test("structured Payment Sheet uses existing email-link signing and per-row authorisation lifecycle",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),mail=[],secret=Buffer.alloc(32,7).toString("base64url");
  const identities={
-  "requester-uid":{uid:"requester-uid",email:"requester@example.org",emailVerified:true},
+  "requester-uid":{uid:"requester-uid",email:"it-specialist@example.invalid",emailVerified:true,registeredRole:"IT Specialist"},
   "two-uid":{uid:"two-uid",email:"two@example.org",emailVerified:true},
   "ed-uid":{uid:"ed-uid",email:"ed@example.org",emailVerified:true},
   "dio-uid":{uid:"dio-uid",email:"dio@example.org",emailVerified:true}
@@ -60,7 +63,7 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   authenticate:async request=>identities[request.headers.get("x-test-uid")||"requester-uid"]||null,
   verifyFreshEmail:async user=>user,
-  resolvePaymentPaletteAuthority:async user=>user?.uid==="requester-uid"?"Finance Personnel":null,
+  resolvePaymentSheetRequester:async user=>user?.registeredRole?{active:true,role:user.registeredRole,sourceCollection:"employees"}:{active:false},
   resolvePaymentSheetAuthoriserEmail:async email=>email==="ed@example.org"?{authorised:true,status:"ASSIGNED",uid:"ed-uid",email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"},
   resolvePaymentOversightAuthority:async user=>user?.uid==="ed-uid"?"Executive Director":user?.uid==="dio-uid"?"Director Internal Oversight":null,
   resolvePaymentFinanceAuthority:async()=>false,
@@ -246,17 +249,28 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  assert.notEqual((await meta.get("paymentSheets",sheetId)).status,"PAID");
 });
 
-test("palette access is available to every signed-in member without an office-role lookup",async()=>{
+test("active Member and Employee register roles can open the palette, including IT Specialist",async()=>{
+ const register={
+  "ed-user":{active:true,role:"Executive Director",sourceCollection:"employees"},
+  "dio-user":{active:true,role:"Director Internal Oversight",sourceCollection:"employees"},
+  "finance-user":{active:true,role:"Finance Personnel",sourceCollection:"employees"},
+  "it-specialist-user":{active:true,role:"IT Specialist",sourceCollection:"employees"},
+  "ordinary-member":{active:true,role:"Member",sourceCollection:"members"}
+ };
  const ctx={
   authenticate:async request=>({uid:request.headers.get("x-test-uid")||"ordinary-member",email:"person@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
+  resolvePaymentSheetRequester:async user=>register[user.uid]||{active:false},
   corsHeaders:()=>({})
  };
- for(const uid of ["ed-user","dio-user","finance-user","ordinary-member"]){
+ for(const [uid,role] of Object.entries(register)){
   const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/palette-access",{headers:{"x-test-uid":uid}}),ctx);
   assert.equal(response.status,200);
-  assert.deepEqual(await response.json(),{ok:true,allowed:true,authorityRole:null});
+  assert.deepEqual(await response.json(),{ok:true,allowed:true,requesterRole:role.role});
  }
+ const unregistered=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/palette-access",{headers:{"x-test-uid":"external-user"}}),ctx);
+ assert.equal(unregistered.status,200);
+ assert.deepEqual(await unregistered.json(),{ok:true,allowed:false,requesterRole:""});
 });
 
 
@@ -264,7 +278,7 @@ test("palette access is available to every signed-in member without an office-ro
 test("the superseded PDF/raster-masking preparation route is retired for all callers",async()=>{
  const ctx={
   authenticate:async()=>({uid:"finance-user",email:"finance@example.org",emailVerified:true}),
-  resolvePaymentPaletteAuthority:async()=>"Finance Personnel",
+  resolvePaymentSheetRequester:async()=>({active:true,role:"IT Specialist",sourceCollection:"employees"}),
   corsHeaders:()=>({})
  };
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",body:""}),ctx);
