@@ -28,7 +28,7 @@ async function setup(data=record()){
   if(priorHash===HASH||priorHash==="b".repeat(64))row.signedHash=await sha256Hex(bytes);
  }
  await meta.create("paymentSheets",ID,data);
- const service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2026-12-27T09:00:00.000Z")});
+ const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async()=>true,now:()=>new Date("2026-12-27T09:00:00.000Z")});
  return {meta,storage,service};
 }
 
@@ -49,6 +49,23 @@ test("authoriser can decide only complete signed rows and records the authority 
  assert.equal(stored.signers[0].authorisation.edUid,"ed-1");
  assert.equal(stored.signers[1].status,"SIGNED");
  assert.equal(stored.audit.at(-1).event,"PAYMENT_SIGNER_AUTHORISED");
+});
+
+test("Finance output includes only AUTHORISED rows and excludes rejected signer rows",async()=>{
+ const {meta,service}=await setup(record({
+  signers:[
+   {signerId:"row-1",signerName:"Authorised Signer",status:"SIGNED",confirmed:true,flagged:false,signedStorageId:"signed-one",signedHash:HASH,amount:100000,currency:"TZS",paymentMethod:"bank_account"},
+   {signerId:"row-2",signerName:"Rejected Signer",status:"SIGNED",confirmed:true,flagged:false,signedStorageId:"signed-two",signedHash:"b".repeat(64),amount:200000,currency:"TZS",paymentMethod:"bank_account"}
+  ]
+ }));
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1"},authority,decisions:[
+  {signerId:"row-1",decision:"AUTHORISED"},
+  {signerId:"row-2",decision:"REJECTED",reason:"Supporting detail is incomplete."}
+ ]});
+ const bytes=await service.financePdf({id:ID,actor:{uid:"finance-1"}});
+ const raw=new TextDecoder().decode(bytes);
+ assert.match(raw,/Authorised Signer/);
+ assert.doesNotMatch(raw,/Rejected Signer/);
 });
 
 test("rejection requires a reason and keeps the other signer row independent",async()=>{
