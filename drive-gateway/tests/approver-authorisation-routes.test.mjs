@@ -134,6 +134,48 @@ test("ED may delegate every Finance approval scope to an active Finance Officer"
  const grant=await h.route(request("POST",{employeeUid:"fin-1",portal:"FINANCE",docTypes:required,effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
  const result=await json(grant);assert.equal(grant.status,201);assert.equal(result.record.employeeUid,"fin-1");assert.deepEqual(result.record.docTypes,required);
 });
+test("Payment Sheet-only ED grants accept a current non-Board-Secretary employee without a post-title allowlist",async()=>{
+ const programmeOfficer=employee("programme-1","Programme Officer");
+ const h=makeHarness({staff:[ed,director,financeOfficer,programmeOfficer,bs]});
+ const env={FIREBASE_PROJECT_ID:"mock"};
+ const list=await json(await h.route(request("GET"),env,"/api/admin-profile/approver-authorisations"));
+ assert.ok(list.documentTypes.some(item=>item.value==="PAYMENT_SHEET"&&item.portal==="FINANCE"));
+ assert.ok(list.paymentSheetEmployees.some(item=>item.uid==="programme-1"));
+ assert.ok(!list.employees.some(item=>item.uid==="programme-1"),"the ordinary Finance approver picker remains unchanged");
+ assert.ok(!list.paymentSheetEmployees.some(item=>item.uid==="bs-only"),"Board Secretary-only appointments remain excluded");
+ const grant=await h.route(request("POST",{
+  employeeUid:"programme-1",grantType:"APPROVER",portal:"FINANCE",
+  docTypes:["PAYMENT_SHEET"],effectiveFrom:today,effectiveTo:future
+ }),env,"/api/admin-profile/approver-authorisations");
+ const result=await json(grant);
+ assert.equal(grant.status,201);
+ assert.equal(result.record.employeeUid,"programme-1");
+ assert.equal(result.record.docTypes[0],"PAYMENT_SHEET");
+ assert.equal(result.record.appointmentTitle,"Programme Officer");
+});
+
+test("Payment Sheet delegation scope cannot be issued as an INITIATOR grant",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const response=await h.route(request("POST",{
+  employeeUid:"dir-1",grantType:"INITIATOR",portal:"FINANCE",
+  docTypes:["PAYMENT_SHEET"],effectiveFrom:today,effectiveTo:future
+ }),env,"/api/admin-profile/approver-authorisations");
+ assert.equal(response.status,422);
+ assert.equal((await json(response)).code,"PAYMENT_SHEET_APPROVER_ONLY");
+});
+
+test("a Payment Sheet-only employee grant does not weaken other Finance approval scopes",async()=>{
+ const programmeOfficer=employee("programme-1","Programme Officer");
+ const h=makeHarness({staff:[ed,director,financeOfficer,programmeOfficer,bs]});
+ const env={FIREBASE_PROJECT_ID:"mock"};
+ const response=await h.route(request("POST",{
+  employeeUid:"programme-1",grantType:"APPROVER",portal:"FINANCE",
+  docTypes:["PAYMENT_VOUCHER"],effectiveFrom:today,effectiveTo:future
+ }),env,"/api/admin-profile/approver-authorisations");
+ assert.equal(response.status,422);
+ assert.equal((await json(response)).code,"DELEGATE_NOT_ELIGIBLE");
+});
+
 test("Board Secretary cannot receive Finance approval eligibility from office alone",async()=>{
  const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
  const response=await h.route(request("POST",{employeeUid:"bs-only",portal:"FINANCE",docTypes:["CASH_RECEIPT"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
