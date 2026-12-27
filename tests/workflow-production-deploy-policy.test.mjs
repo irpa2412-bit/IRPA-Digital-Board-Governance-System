@@ -305,6 +305,7 @@ test("rules-only production publisher is manual, owner-approved, rollback-captur
   assert.match(source, /environment: production/);
   assert.match(source, /PUBLISH RULES/);
   assert.match(source, /merge-base --is-ancestor/);
+  assert.match(source, /pulls\/\$APPROVAL_PR_NUMBER\/files/);
   assert.match(source, /later_rules_commits/);
   assert.match(source, /Capture and verify the previous live ruleset for rollback/);
   assert.match(source, /actions\/upload-artifact@v4/);
