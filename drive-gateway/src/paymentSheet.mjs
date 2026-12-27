@@ -1161,17 +1161,35 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(totalAmountMinorUnits>1000000000000000n)throw fail("Calculated payment-sheet total is outside the allowed range.",422,"PAYMENT_SHEET_AMOUNT_INVALID");
       const totalAmount=Number(totalAmountMinorUnits)/100;
       const pdf=await PDFDocument.create({updateMetadata:false}),page=pdf.addPage([612,792]),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
-      const drawHeader=(target,targetFont,targetBold)=>{target.drawText(title,{x:42,y:744,size:18,font:targetBold});target.drawText("Period: "+period,{x:42,y:718,size:11,font:targetFont});target.drawText("Payment method selected by requester for each payee",{x:42,y:700,size:10,font:targetFont});target.drawText("S/N   Signer email   Daily amount   Days   Total (TZS)",{x:42,y:668,size:9,font:targetBold});target.drawText("Each invitation is prepared individually for one payee.",{x:42,y:642,size:8,font:targetFont});};
+      const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),rule=rgb(.68,.76,.71),green=rgb(.91,.95,.92),white=rgb(1,1,1);
+      const drawHeader=(target,targetFont,targetBold)=>{
+        target.drawText("IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)",{x:42,y:760,size:10,font:targetBold,color:ink});
+        target.drawText("Pastoral Prosperity",{x:42,y:744,size:8,font:targetFont,color:muted});
+        target.drawText(title,{x:42,y:712,size:17,font:targetBold,color:ink});
+        target.drawLine({start:{x:42,y:700},end:{x:570,y:700},color:rule,thickness:1});
+        target.drawRectangle({x:42,y:674,width:528,height:18,color:green,borderColor:rule,borderWidth:.5});
+        target.drawText("DOCUMENT CONTROL",{x:49,y:680,size:8,font:targetBold,color:ink});
+        target.drawText("Period: "+period,{x:42,y:656,size:9,font:targetBold,color:ink});
+        target.drawText("Currency: TZS",{x:300,y:656,size:9,font:targetFont,color:ink});
+        target.drawText("Payment method is selected by the requester for each payee.",{x:42,y:638,size:8,font:targetFont,color:muted});
+        target.drawRectangle({x:42,y:600,width:528,height:22,color:green,borderColor:rule,borderWidth:.5});
+        const headers=[["S/N",48],["Payee / signer",80],["Daily amount",300],["Days",390],["Total (TZS)",445]];
+        headers.forEach(([label,x])=>target.drawText(label,{x,y:608,size:8,font:targetBold,color:ink}));
+        target.drawText("Each invitation is prepared individually for one payee.",{x:42,y:580,size:8,font:targetFont,color:muted});
+        target.drawLine({start:{x:42,y:38},end:{x:570,y:38},color:rule,thickness:.5});
+        target.drawText("IRPA · PAYMENT SHEET · Supporting document only",{x:42,y:25,size:7,font:targetFont,color:muted});
+      };
       drawHeader(page,font,bold);
       for(let index=0;index<signers.length;index++){
-        const row=signers[index],y=604-index*46;
-        page.drawText(String(index+1),{x:42,y,size:9,font});
-        page.drawText(row.email.slice(0,42),{x:75,y,size:9,font});
-        page.drawText(row.dailyAmount.toFixed(2),{x:300,y,size:9,font});
-        page.drawText(String(row.days),{x:390,y,size:9,font});
-        page.drawText(row.amount.toFixed(2),{x:445,y,size:9,font});
-        page.drawText("Method: "+(row.paymentMethod==="mobile_money"?"Mobile money":"Bank transfer"),{x:75,y:y-16,size:8,font});
-        page.drawText("Name: ____________________    Signature: ____________________    Date: __________",{x:75,y:y-32,size:8,font});
+        const row=signers[index],y=556-index*46;
+        page.drawRectangle({x:42,y:y-5,width:528,height:42,color:white,borderColor:rule,borderWidth:.35});
+        page.drawText(String(index+1),{x:48,y,size:9,font,color:ink});
+        page.drawText(row.email.slice(0,42),{x:80,y,size:9,font,color:ink});
+        page.drawText(row.dailyAmount.toFixed(2),{x:300,y,size:9,font,color:ink});
+        page.drawText(String(row.days),{x:390,y,size:9,font,color:ink});
+        page.drawText(row.amount.toFixed(2),{x:445,y,size:9,font,color:ink});
+        page.drawText("Method: "+(row.paymentMethod==="mobile_money"?"Mobile money":"Bank transfer"),{x:80,y:y-16,size:8,font,color:muted});
+        page.drawText("Name: ____________________    Signature: ____________________    Date: __________",{x:80,y:y-30,size:8,font,color:muted});
       }
       const original=new Uint8Array(await pdf.save({useObjectStreams:false,addDefaultPage:false,updateMetadata:false}));
       const originalHash=await sha256Hex(original),id="PAY-"+crypto.randomUUID(),stored=[];
@@ -1181,7 +1199,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         for(let index=0;index<signers.length;index++){
           const row=signers[index],copyPdf=await PDFDocument.create({updateMetadata:false}),copyPage=copyPdf.addPage([612,792]),copyFont=await copyPdf.embedFont(StandardFonts.Helvetica),copyBold=await copyPdf.embedFont(StandardFonts.HelveticaBold);
           drawHeader(copyPage,copyFont,copyBold);
-          const y=604-index*46;
+          const y=556;
           copyPage.drawText(String(index+1),{x:42,y,size:9,font:copyFont});
           copyPage.drawText(row.email.slice(0,42),{x:75,y,size:9,font:copyFont});
           copyPage.drawText(row.dailyAmount.toFixed(2),{x:300,y,size:9,font:copyFont});
