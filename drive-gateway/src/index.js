@@ -153,7 +153,6 @@ import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
-import { resolvePaymentSheetPaletteAuthority } from "./paymentSheet.mjs";
 import { createPaymentSheetAuthoriserResolver, createPaymentSheetAuthoriserEmailResolver } from "./paymentSheetAuthorisation.mjs";
 
 async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice) {
@@ -181,6 +180,19 @@ async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice
       const assignedOffices=[member.office,member.department,member.departmentName,member.unit,member.unitName,employee.office,employee.department,employee.departmentName,employee.unit,employee.unitName].map(normalise).filter(Boolean);
       return assignedOffices.includes(expected);
     }
+
+async function resolvePaymentSheetRequester(env,user) {
+  const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
+  const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
+  const employeeActive=identity?.employeeActive===true,memberActive=identity?.memberActivated===true;
+  if(!employeeActive&&!memberActive)return {active:false,role:null,sourceCollection:null};
+  const sourceCollection=employeeActive?"employees":"members";
+  const profile=firestoreDocumentToPlain(employeeActive?identity.employeeRecord:identity.memberRecord)||{};
+  const candidates=gatewayAuthorityCandidates(profile);
+  const itSpecialistRole=candidates.find(role=>normalizeGatewayAuthority(role)==="itspecialist");
+  const selectedRole=itSpecialistRole||candidates[0]||(employeeActive?"Employee":"Member");
+  return {active:true,role:resolveGatewayAuthorityLabel(profile,selectedRole)||selectedRole,sourceCollection};
+}
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -1213,11 +1225,7 @@ async function createFeatureModuleContext(moduleName, env) {
       }
       return null;
     },
-    resolvePaymentPaletteAuthority: async user => resolvePaymentSheetPaletteAuthority({
-      user,
-      verifyAuthority: (actor,role) => verifyGatewaySigningAuthority(env,actor,role),
-      verifyOffice: (actor,office) => resolvePaymentFinanceAuthorityForOffice(env,actor,office)
-    }),
+    resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
     ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail} : {}),
     verifyFreshEmail: async user => {
