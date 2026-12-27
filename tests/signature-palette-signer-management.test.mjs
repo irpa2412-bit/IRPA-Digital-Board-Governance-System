@@ -72,7 +72,7 @@ test("structured Payment Sheet is primary while the existing PDF confidential wo
 test("structured Payment Sheet declaration precedes the sender's only row-entry fields",()=>{
  const palette=fs.readFileSync("src/pages/StructuredPaymentSheetPalette.jsx","utf8");
  const declaration=palette.indexOf('data-testid="structured-payment-sheet-declaration"');
- const email=palette.indexOf('aria-label={"Signer email "+(index+1)}');
+ const email=palette.indexOf('aria-label={"Payee / signer email "+(index+1)}');
  const method=palette.indexOf('aria-label={"Payee payment method "+(index+1)}');
  const days=palette.indexOf('aria-label={"Days "+(index+1)}');
  const daily=palette.indexOf('aria-label={"Daily amount "+(index+1)}');
