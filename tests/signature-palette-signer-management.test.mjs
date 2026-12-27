@@ -73,9 +73,10 @@ test("structured Payment Sheet declaration precedes the sender's only row-entry 
  const palette=fs.readFileSync("src/pages/StructuredPaymentSheetPalette.jsx","utf8");
  const declaration=palette.indexOf('data-testid="structured-payment-sheet-declaration"');
  const email=palette.indexOf('aria-label={"Signer email "+(index+1)}');
+ const method=palette.indexOf('aria-label={"Payee payment method "+(index+1)}');
  const days=palette.indexOf('aria-label={"Days "+(index+1)}');
  const daily=palette.indexOf('aria-label={"Daily amount "+(index+1)}');
- assert.ok(declaration>=0&&declaration<email&&email<days&&days<daily,"declaration must precede signer email, days and daily amount");
+ assert.ok(declaration>=0&&declaration<email&&email<method&&method<days&&days<daily,"declaration must precede payer email, payment method, days and daily amount");
  assert.ok(!palette.includes('aria-label="Payment sheet title"'));
  assert.ok(!palette.includes('aria-label="Payment period"'));
  assert.ok(!palette.includes('aria-label="Payment method"'));
