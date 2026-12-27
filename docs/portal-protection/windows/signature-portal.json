@@ -86,7 +86,8 @@
     "tests/browser/signature-type-palette-gate.spec.mjs",
     "tests/browser/signature-type-palette-harness.jsx",
     "tests/payment-sheet-fixtures/gateway-server.mjs",
-    "docs/portal-protection/portal-register.json"
+    "docs/portal-protection/portal-register.json",
+    "docs/approvals.md"
   ],
   "activityLog": [
     {
