@@ -31,7 +31,8 @@ const productionDeployWorkflows = [
   ".github/workflows/grant-crawler-production.yml",
   ".github/workflows/deploy-grant-crawler.yml",
   ".github/workflows/cloudflare-interpreter-deploy.yml",
-  ".github/workflows/cloudflare-livekit-secrets.yml"
+  ".github/workflows/cloudflare-livekit-secrets.yml",
+  ".github/workflows/firestore-rules-only-manual.yml"
 ];
 
 test("production Firebase data mutations and Functions deployments require explicit owner dispatch approval", () => {
@@ -49,7 +50,7 @@ test("production Firebase data mutations and Functions deployments require expli
   assert.doesNotMatch(source, /--only\\s+[^\\n]*functions:/);
   assert.match(source, /- name: Deploy Firebase Hosting independently/);
 });
-test("dedicated production Firestore workflow is the sole confirmed rules publisher", () => {
+test("existing combined production Firestore workflow remains manual and separately guarded", () => {
   const source = readWorkflow(".github/workflows/firestore-production-no-billing.yml");
   assert.match(source, /confirm_production_firestore_rules_deployment:[\s\S]*?type: string/);
   assert.match(source, /CONFIRMATION/);
@@ -291,4 +292,28 @@ test("production Firestore publisher verifies PCU ED rules, source size and roll
     'request.resource.data.get("executiveDirectorReview",{}).get("note","").size()>0',
     'request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status","executiveDirectorReview","updatedAt"])'
   ]) assert.ok(source.includes(required), "production publisher must read back " + required);
+});
+
+
+test("rules-only production publisher is manual, owner-approved, rollback-captured, and never deploys indexes", () => {
+  const source = readWorkflow(".github/workflows/firestore-rules-only-manual.yml");
+  assert.match(source, /^  workflow_dispatch:/m);
+  assert.doesNotMatch(source, /^  (?:push|pull_request|pull_request_target|schedule):/m);
+  assert.match(source, /approval_pr_number/);
+  assert.match(source, /firestore-rules-approved/);
+  assert.match(source, /Firestore Rules Change Approval/);
+  assert.match(source, /environment: production/);
+  assert.match(source, /PUBLISH RULES/);
+  assert.match(source, /merge-base --is-ancestor/);
+  assert.match(source, /later_rules_commits/);
+  assert.match(source, /Capture and verify the previous live ruleset for rollback/);
+  assert.match(source, /actions\/upload-artifact@v4/);
+  assert.match(source, /previous_ruleset_sha256/);
+  assert.match(source, /Restore the captured previous ruleset if publication or readback fails/);
+  assert.match(source, /ROLLBACK_VERIFIED/);
+  assert.match(source, /firebaserules\.googleapis\.com/);
+  assert.match(source, /rulesets/);
+  assert.match(source, /releases\/cloud\.firestore/);
+  assert.doesNotMatch(source, /firestore:indexes|gcloud firestore indexes|firebase deploy|firebase-tools deploy/);
+  assert.match(source, /This workflow does not deploy Firestore indexes/);
 });
