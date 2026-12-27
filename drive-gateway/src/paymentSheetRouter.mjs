@@ -23,7 +23,7 @@ async function requirePaymentSheetCreator(ctx,user){
   const key=String(value||"").toLowerCase().replace(/[^a-z0-9]/g,"");
   return key==="executivedirector"||key.includes("internaloversight");
  };
- if(isOversightRole(oversightRole)){
+ if(isOversightRole(oversightRole)||isOversightRole(role)){
   throw fail("The Executive Director and Director of Internal Oversight have oversight access only; they cannot create or prepare payment documents.",403,"PAYMENT_SHEET_OVERSIGHT_CANNOT_CREATE");
  }
  return role;
