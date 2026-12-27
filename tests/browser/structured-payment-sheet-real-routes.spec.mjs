@@ -11,17 +11,17 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await expect(page.getByRole("heading",{name:"Payment Sheet"})).toBeVisible();
  await expect(page.getByLabel("Payment sheet title")).toHaveCount(0);
  await expect(page.getByLabel("Payment period")).toHaveCount(0);
- await expect(page.getByLabel("Payment method")).toHaveCount(0);
+ await expect(page.getByLabel("Payee payment method 1")).toBeVisible(); // The payer chooses the method; it is not a payee control.
  await expect(page.getByLabel("Owner collection email")).toHaveCount(0);
  await expect(page.getByLabel("Payment sheet currency")).toHaveValue("TZS");
  await expect(page.getByRole("button",{name:"Send signature requests"})).toHaveCount(0);
  await page.locator('[data-payment-sheet-palette="structured"] input[type="checkbox"]').check();
- await page.getByLabel("Signer email 1").fill("bad-email");
+ await page.getByLabel("Payee / signer email 1").fill("bad-email");
  await page.getByLabel("Daily amount 1").fill("25000");
  await page.getByLabel("Days 1").fill("4");
  await expect(page.getByRole("button",{name:"Send signature requests"})).toHaveCount(0);
  await page.screenshot({path:test.info().outputPath("01-invalid-email.png"),fullPage:true});
- await page.getByLabel("Signer email 1").fill(signer1Email);
+ await page.getByLabel("Payee / signer email 1").fill(signer1Email);
  await page.getByLabel("Daily amount 1").fill("0");
  await expect(page.getByRole("button",{name:"Send signature requests"})).toHaveCount(0);
  await page.screenshot({path:test.info().outputPath("02-zero-daily-amount.png"),fullPage:true});
@@ -30,25 +30,28 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await expect(page.getByRole("button",{name:"Send signature requests"})).toHaveCount(0);
  await page.screenshot({path:test.info().outputPath("03-negative-days.png"),fullPage:true});
  await page.getByLabel("Days 1").fill("4");
+ await page.getByLabel("Payee payment method 1").selectOption("bank_account");
  await expect(page.getByTestId("payment-sheet-row-total-1")).toContainText("100,000.00 TZS");
  await expect(page.getByTestId("payment-sheet-grand-total")).toContainText("100,000.00 TZS");
  await expect(page.getByRole("button",{name:"Send signature requests"})).toBeVisible();
  await expect(page.getByRole("button",{name:"Send signature requests"})).toBeEnabled();
- await page.getByRole("button",{name:"Add signer"}).click();
- await expect(page.getByLabel("Signer email 2")).toBeVisible();
+ await page.getByRole("button",{name:"Add payee"}).click();
+ await expect(page.getByLabel("Payee / signer email 2")).toBeVisible();
  await page.getByRole("button",{name:"Remove"}).nth(1).click();
- await expect(page.getByLabel("Signer email 2")).toHaveCount(0);
- await page.getByRole("button",{name:"Add signer"}).click();
- await page.getByLabel("Signer email 2").fill(signer1Email);
+ await expect(page.getByLabel("Payee / signer email 2")).toHaveCount(0);
+ await page.getByRole("button",{name:"Add payee"}).click();
+ await page.getByLabel("Payee / signer email 2").fill(signer1Email);
  await page.getByLabel("Daily amount 2").fill("18000");
  await page.getByLabel("Days 2").fill("3");
+ await page.getByLabel("Payee payment method 2").selectOption("mobile_money");
  await expect(page.getByTestId("payment-sheet-row-total-2")).toContainText("54,000.00 TZS");
  await expect(page.getByRole("button",{name:"Send signature requests"})).toHaveCount(0);
- await page.getByLabel("Signer email 2").fill(signer2Email);
- await page.getByRole("button",{name:"Add signer"}).click();
- await page.getByLabel("Signer email 3").fill(signer3Email);
+ await page.getByLabel("Payee / signer email 2").fill(signer2Email);
+ await page.getByRole("button",{name:"Add payee"}).click();
+ await page.getByLabel("Payee / signer email 3").fill(signer3Email);
  await page.getByLabel("Daily amount 3").fill("12000");
  await page.getByLabel("Days 3").fill("2");
+ await page.getByLabel("Payee payment method 3").selectOption("bank_account");
  await expect(page.getByTestId("payment-sheet-row-total-3")).toContainText("24,000.00 TZS");
  await expect(page.getByTestId("payment-sheet-grand-total")).toContainText("178,000.00 TZS");
  await expect(page.getByRole("button",{name:"Send signature requests"})).toBeEnabled();
@@ -70,11 +73,12 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  expect(ownerMail?.link).toBeTruthy();
  await page.screenshot({path:test.info().outputPath("02-sender-dispatch-confirmation.png"),fullPage:true});
  const signerUrl=new URL(signerMail.link);
- const signerToken=signerUrl.searchParams.get("paymentSignerToken");
- expect(signerToken).toBeTruthy();
+ const signerEmailToken=signerUrl.searchParams.get("emailSignToken");
+ expect(signerEmailToken).toMatch(/^irpa-payment-signer\./);
+ const signerToken=signerEmailToken.slice("irpa-payment-signer.".length);
  const secondMailForIsolation=mail.emails.find(item=>item.kind==="signer"&&item.email===signer2Email);
  expect(secondMailForIsolation?.link).toBeTruthy();
- const secondTokenForIsolation=new URL(secondMailForIsolation.link).searchParams.get("paymentSignerToken");
+ const secondTokenForIsolation=String(new URL(secondMailForIsolation.link).searchParams.get("emailSignToken")||"").replace(/^irpa-payment-signer\./,"");
  const secondTokenParts=secondTokenForIsolation.split(".");
  let signer1SessionToken="";
  let signerCopyText="";
@@ -102,7 +106,8 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  const changedSignerId=await request.get("http://127.0.0.1:4176/api/payment-sheets/"+encodeURIComponent(secondTokenParts[0])+"/signers/"+encodeURIComponent(secondTokenParts[1])+"/copy.pdf",{headers:{Authorization:"Bearer "+signer1Identity.token,"X-Payment-Session":signer1SessionToken}});
  expect(changedSignerId.status()).toBe(403);
  for(const payload of signerNetworkResponses){expect(payload).not.toContain(signer2Email);expect(payload).not.toContain(signer3Email);expect(payload).not.toContain("54000");expect(payload).not.toContain("24000");}
- await page.getByLabel("Payment method").selectOption("bank_account");
+ await expect(page.getByText(/Payment method selected by payer: Bank transfer/)).toBeVisible();
+ await expect(page.getByLabel("Payment method")).toHaveCount(0);
  await expect(page.locator('select[aria-label="Bank country"] option[value="TZ"]')).toHaveCount(1);
  await page.getByLabel("Bank country").selectOption("TZ");
  await expect(page.getByText("East Africa; other banks: type manually")).toBeVisible();
@@ -141,10 +146,11 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.screenshot({path:test.info().outputPath("12-signer-completion.png"),fullPage:true});
  const secondMail=mail.emails.find(item=>item.kind==="signer"&&item.email===signer2Email);
  expect(secondMail?.link).toBeTruthy();
- const secondToken=new URL(secondMail.link).searchParams.get("paymentSignerToken");
+ const secondToken=String(new URL(secondMail.link).searchParams.get("emailSignToken")||"").replace(/^irpa-payment-signer\./,"");
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=signer2&paymentSignerToken="+encodeURIComponent(secondToken));
  await expect(page.getByText("Your assigned copy")).toBeVisible({timeout:20000});
- await page.getByLabel("Payment method").selectOption("mobile_money");
+ await expect(page.getByText(/Payment method selected by payer: Mobile money/)).toBeVisible();
+ await expect(page.getByLabel("Payment method")).toHaveCount(0);
  await page.getByLabel("Mobile money country").selectOption("TZ");
  await page.getByLabel("Mobile provider").fill("Synthetic Mobile Provider");
  await page.getByLabel("Mobile number").fill("+255700000002");
@@ -152,7 +158,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  // Exercise the signer's 10-second status poll before saving: unsaved local
  // payment-method and receiving-particulars entries must survive the refresh.
  await page.waitForTimeout(10500);
- await expect(page.getByLabel("Payment method")).toHaveValue("mobile_money");
+ await expect(page.getByText(/Payment method selected by payer: Mobile money/)).toBeVisible();
  await expect(page.getByLabel("Mobile money country")).toBeVisible();
  await expect(page.getByLabel("Mobile provider")).toHaveValue("Synthetic Mobile Provider");
  await expect(page.getByLabel("Mobile number")).toHaveValue("+255700000002");
@@ -172,7 +178,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.screenshot({path:test.info().outputPath("13-second-signer-isolated-copy.png"),fullPage:true});
  const thirdMail=mail.emails.find(item=>item.kind==="signer"&&item.email===signer3Email);
  expect(thirdMail?.link).toBeTruthy();
- const thirdToken=new URL(thirdMail.link).searchParams.get("paymentSignerToken");
+ const thirdToken=String(new URL(thirdMail.link).searchParams.get("emailSignToken")||"").replace(/^irpa-payment-signer\./,"");
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=signer3&paymentSignerToken="+encodeURIComponent(thirdToken));
  await expect(page.getByText("Your assigned copy")).toBeVisible({timeout:20000});
  await expect(page.getByText(/Daily amount:/)).toContainText("12000");
@@ -205,7 +211,8 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  const detailsFile=await detailsDownload;
  expect(detailsFile.suggestedFilename()).toBe("IRPA-payment-particulars.pdf");
  const ownerUrl=new URL(ownerMail.link);
- const ownerSheet=ownerUrl.searchParams.get("paymentOwnerSheet");
+ const ownerEmailToken=ownerUrl.searchParams.get("emailSignToken");
+ const ownerSheet=String(ownerEmailToken||"").replace(/^irpa-payment-owner\./,"");
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender&paymentOwnerSheet="+encodeURIComponent(ownerSheet));
  await expect(page.locator("tbody tr")).toHaveCount(3);
  await expect(page.locator("tbody tr").nth(0).locator("td").nth(1)).toHaveText("Signed",{timeout:20000});

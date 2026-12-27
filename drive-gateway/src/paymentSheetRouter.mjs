@@ -1,4 +1,4 @@
-import { createPaymentSheetService } from "./paymentSheet.mjs";
+import { createPaymentSheetService, PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES } from "./paymentSheet.mjs";
 
 const MAX_UPLOAD_BYTES=30*1024*1024;
 const MAX_SOURCE_BYTES=10*1024*1024;
@@ -6,6 +6,16 @@ const MAX_PNG_TOTAL_BYTES=20*1024*1024;
 const fail=(message,status=400,code="PAYMENT_SHEET_REQUEST_INVALID")=>Object.assign(new Error(message),{status,code});
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers});
 async function requireFreshUser(ctx,request){const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");if(typeof ctx.verifyFreshEmail!=="function")throw fail("Fresh Firebase email verification is unavailable.",503,"PAYMENT_SHEET_EMAIL_VERIFICATION_UNAVAILABLE");return ctx.verifyFreshEmail(user);}
+async function resolvePaletteAuthority(ctx,user){
+ if(typeof ctx.resolvePaymentPaletteAuthority!=="function")throw fail("Confidential Payment Sheet authority verification is unavailable.",503,"PAYMENT_SHEET_PALETTE_AUTHORITY_UNAVAILABLE");
+ const role=await ctx.resolvePaymentPaletteAuthority(user);
+ return typeof role==="string"&&PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES.some(allowed=>allowed.toLowerCase()===role.trim().toLowerCase())?PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES.find(allowed=>allowed.toLowerCase()===role.trim().toLowerCase()):null;
+}
+async function requirePaletteAuthority(ctx,user){
+ const role=await resolvePaletteAuthority(ctx,user);
+ if(!role)throw fail("The CONFIDENTIAL Payment Sheet palette is restricted to the Executive Director, Director of Internal Oversight and registered Finance Persons.",403,"PAYMENT_SHEET_PALETTE_FORBIDDEN");
+ return role;
+}
 function serviceFor(ctx){
  const meta={get:(collection,id)=>ctx.firestore.get(collection,id),list:(collection,field,value,limit)=>ctx.firestore.list(collection,field,value,limit),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record),delete:(collection,id)=>{if(collection!=="paymentSheets"||typeof ctx.firestore.delete!=="function")throw fail("Only owner-approved TRIAL payment-sheet records can be deleted.",403,"PAYMENT_SHEET_TRIAL_CLEANUP_UNAVAILABLE");return ctx.firestore.delete(collection,id);}};
  const storage={put:item=>ctx.storage.put(item),get:id=>ctx.storage.get("payment-sheets/",String(id)),delete:id=>ctx.storage.delete?.("payment-sheets/",String(id))};
@@ -54,6 +64,7 @@ export async function handlePaymentSheetRoute(request,ctx){
  const previewMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-preview\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const termsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/terms$/);
  const manageMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/manage$/);
+ const payerMethodMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/payment-method$/);
  const particularsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/particulars$/);
  const mobileMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/mobile-verification$/);
  const paidMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/paid$/);
@@ -67,14 +78,22 @@ export async function handlePaymentSheetRoute(request,ctx){
  const cleanupMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/cleanup-trial$/);
  try{
   const service=serviceFor(ctx);
+  if(method==="GET"&&path==="/api/payment-sheets/palette-access"){
+   const user=await requireFreshUser(ctx,request);
+   const authorityRole=await resolvePaletteAuthority(ctx,user);
+   return json({ok:true,allowed:Boolean(authorityRole),authorityRole:authorityRole||null},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+  }
   if(method==="POST"&&path==="/api/payment-sheets/structured"){
-   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Structured payment-sheet entries are invalid.");}
+   const user=await requireFreshUser(ctx,request);
+   await requirePaletteAuthority(ctx,user);
+   let body;try{body=await request.json();}catch{throw fail("Structured payment-sheet entries are invalid.");}
    const result=await service.createStructured({input:body,requester:user});
    return json(result,201,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&preparePath){
    const length=Number(request.headers.get("content-length")||0);if(length>MAX_UPLOAD_BYTES)throw fail("Payment-sheet upload exceeds the 30 MB limit.",413,"PAYMENT_SHEET_UPLOAD_TOO_LARGE");
    const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");
+   await requirePaletteAuthority(ctx,user);
    if(ctx.paymentSheetProcessor?.idFromName){
     const uploadId=crypto.randomUUID(),stub=ctx.paymentSheetProcessor.get(ctx.paymentSheetProcessor.idFromName(uploadId));
     const processorHeaders=new Headers({"content-type":request.headers.get("content-type")||"","X-IRPA-Payment-Upload-Id":uploadId,"X-IRPA-Payment-Owner-Uid":String(user.uid)});
@@ -151,6 +170,11 @@ export async function handlePaymentSheetRoute(request,ctx){
    const oversightRole=typeof ctx.resolvePaymentOversightAuthority==="function"?await ctx.resolvePaymentOversightAuthority(user):null;
    const result=await withPaymentSheetLock(ctx,oversightCommentMatch[1],()=>service.appendOversightComment({id:oversightCommentMatch[1],actor:user,oversightRole,comment:body.comment}));
    return json(result,201,{"cache-control":"no-store",...headers});
+  }
+  if(method==="POST"&&payerMethodMatch){
+   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("The payer-selected payment method is required.");}
+   const result=await withPaymentSheetLock(ctx,payerMethodMatch[1],()=>service.setRequesterPaymentMethod({id:payerMethodMatch[1],signerId:payerMethodMatch[2],paymentMethod:body.paymentMethod,actor:user}));
+   return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&particularsMatch){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Payment particulars are required.");}

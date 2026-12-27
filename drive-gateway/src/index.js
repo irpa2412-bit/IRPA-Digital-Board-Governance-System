@@ -153,6 +153,33 @@ import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
+import { resolvePaymentSheetPaletteAuthority } from "./paymentSheet.mjs";
+
+async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice) {
+      const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
+      const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
+      const memberActive=identity?.memberActivated===true,employeeActive=identity?.employeeActive===true;
+      if(!memberActive&&!employeeActive)return false;
+      const unwrap=value=>{
+        if(!value||typeof value!=="object")return value;
+        if(Object.prototype.hasOwnProperty.call(value,"stringValue"))return value.stringValue;
+        if(Object.prototype.hasOwnProperty.call(value,"booleanValue"))return value.booleanValue;
+        if(Object.prototype.hasOwnProperty.call(value,"integerValue"))return Number(value.integerValue);
+        if(Object.prototype.hasOwnProperty.call(value,"doubleValue"))return Number(value.doubleValue);
+        if(Object.prototype.hasOwnProperty.call(value,"timestampValue"))return value.timestampValue;
+        if(Object.prototype.hasOwnProperty.call(value,"nullValue"))return null;
+        if(value.arrayValue)return (value.arrayValue.values||[]).map(unwrap);
+        if(value.mapValue)return unwrapRecord({fields:value.mapValue.fields||{}});
+        return value;
+      };
+      const unwrapRecord=record=>Object.fromEntries(Object.entries(record?.fields||record||{}).map(([key,value])=>[key,unwrap(value)]));
+      const member=memberActive?unwrapRecord(identity.memberRecord)||{}:{},employee=employeeActive?unwrapRecord(identity.employeeRecord)||{}:{};
+      const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
+      const expected=normalise(designatedOffice);
+      if(!expected)return false;
+      const assignedOffices=[member.office,member.department,member.departmentName,member.unit,member.unitName,employee.office,employee.department,employee.departmentName,employee.unit,employee.unitName].map(normalise).filter(Boolean);
+      return assignedOffices.includes(expected);
+    }
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -1173,31 +1200,12 @@ async function createFeatureModuleContext(moduleName, env) {
       }
       return null;
     },
-    resolvePaymentFinanceAuthority: async (user, designatedOffice) => {
-      const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
-      const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
-      const memberActive=identity?.memberActivated===true,employeeActive=identity?.employeeActive===true;
-      if(!memberActive&&!employeeActive)return false;
-      const unwrap=value=>{
-        if(!value||typeof value!=="object")return value;
-        if(Object.prototype.hasOwnProperty.call(value,"stringValue"))return value.stringValue;
-        if(Object.prototype.hasOwnProperty.call(value,"booleanValue"))return value.booleanValue;
-        if(Object.prototype.hasOwnProperty.call(value,"integerValue"))return Number(value.integerValue);
-        if(Object.prototype.hasOwnProperty.call(value,"doubleValue"))return Number(value.doubleValue);
-        if(Object.prototype.hasOwnProperty.call(value,"timestampValue"))return value.timestampValue;
-        if(Object.prototype.hasOwnProperty.call(value,"nullValue"))return null;
-        if(value.arrayValue)return (value.arrayValue.values||[]).map(unwrap);
-        if(value.mapValue)return unwrapRecord({fields:value.mapValue.fields||{}});
-        return value;
-      };
-      const unwrapRecord=record=>Object.fromEntries(Object.entries(record?.fields||record||{}).map(([key,value])=>[key,unwrap(value)]));
-      const member=memberActive?unwrapRecord(identity.memberRecord)||{}:{},employee=employeeActive?unwrapRecord(identity.employeeRecord)||{}:{};
-      const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
-      const expected=normalise(designatedOffice);
-      if(!expected)return false;
-      const assignedOffices=[member.office,member.department,member.departmentName,member.unit,member.unitName,employee.office,employee.department,employee.departmentName,employee.unit,employee.unitName].map(normalise).filter(Boolean);
-      return assignedOffices.includes(expected);
-    },
+    resolvePaymentPaletteAuthority: async user => resolvePaymentSheetPaletteAuthority({
+      user,
+      verifyAuthority: (actor,role) => verifyGatewaySigningAuthority(env,actor,role),
+      verifyOffice: (actor,office) => resolvePaymentFinanceAuthorityForOffice(env,actor,office)
+    }),
+    resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
       if(!uid)throw Object.assign(new Error("A verified Firebase account is required."),{status:401,code:"AUTH_REQUIRED"});
@@ -1287,10 +1295,16 @@ async function createFeatureModuleContext(moduleName, env) {
         let parsed;
         try{parsed=new URL(link);}catch{throw new Error("Payment-sheet email link is invalid.");}
         if(!recipient||parsed.protocol!=="https:"||parsed.origin!==expectedOrigin||/[\r\n]/.test(link))throw new Error("Payment-sheet email recipient or secure link is invalid.");
-        const html='<p><a href="'+escapeMailHtml(link)+'">Open your secure IRPA link</a></p>';
         const kind=String(message?.kind||"");
-        const subject=kind==="signer"?"Secure signature invitation":kind==="owner"?"Payment sheet collection link":"Payment sheet signature update";
-        const result=await smtpSend(env,{to:recipient,subject,text:"Open your secure IRPA link: "+link,html,fromName:"IRPA Digital Signing"});
+        const introduction=kind==="owner"
+          ?"You are receiving this link as the requester and payer. It is a confirmation step before the intended payment to the payee's account. Open the confidential sheet to review the payment record and confirm the payee's receiving particulars before proceeding. This link does not approve or execute a bank or mobile-money transfer."
+          :kind==="signer"
+            ?"You are receiving this link as the payee. Review your assigned payment details, enter your own receiving particulars and sign. The requester has selected the payment method; you cannot change it from this link. Signing records confirmation only and does not execute a transfer."
+            :"A payment-sheet signing update is available. Open the secure IRPA link to review it.";
+        const html='<p>'+escapeMailHtml(introduction)+'</p><p><a href="'+escapeMailHtml(link)+'">Open the secure payment-sheet link</a></p>';
+        const subject=kind==="signer"?"Payment details — payee signature requested":kind==="owner"?"Payment confirmation — requester action required":"Payment sheet signature update";
+        const text=introduction+"\n\nOpen the secure payment-sheet link: "+link;
+        const result=await smtpSend(env,{to:recipient,subject,text,html,fromName:"IRPA Digital Signing"});
         return {accepted:true,result:String(result||"").slice(0,120)};
       }} : {})    }),
     appUrl:String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\/$/,""),

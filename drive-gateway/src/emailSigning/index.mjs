@@ -9,11 +9,13 @@ export const EMAIL_SIGNING_RESEND_STATUSES = Object.freeze([
 const CLOSED_ENVELOPES = new Set(["Completed", "Voided", "Declined", "Cancelled", "Canceled"]);
 const normalizeEmail = value => String(value || "").trim().toLowerCase();
 
-export async function issueEmailSigningLink({ envelopeId, signerId, email, now = new Date(), secret = randomHex(32) }) {
+export async function issueEmailSigningLink({ envelopeId, signerId, email, now = new Date(), secret = randomHex(32), expiresAt = null }) {
   const normalized = normalizeEmail(email);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) throw new HttpError(400, "A valid signer email is required.");
   if (!/^[0-9a-f]{64}$/i.test(String(secret))) throw new HttpError(400, "Email signing links require a 256-bit secret.");
   const createdAt = new Date(now).toISOString();
+  const expiry = expiresAt == null ? null : new Date(expiresAt);
+  if (expiresAt != null && (!Number.isFinite(expiry.getTime()) || expiry.getTime() <= new Date(now).getTime())) throw new HttpError(400, "Email signing-link expiry must be a valid future time.");
   return {
     token: String(secret).toLowerCase(),
     record: {
@@ -22,7 +24,8 @@ export async function issueEmailSigningLink({ envelopeId, signerId, email, now =
       envelopeId: String(envelopeId),
       signerId: String(signerId),
       createdAt,
-      // Invitation tokens remain valid until signer/envelope state revokes them.
+      // Expiry is optional for existing general email-signing flows; payment sheets set a finite expiry.
+      ...(expiry ? { expiresAt: expiry.toISOString() } : {}),
       status: "issued",
       attemptCount: 0,
       openCount: 0,
@@ -57,6 +60,11 @@ export async function inspectEmailSigningLink({ token, envelope, signer, now = n
     throw new HttpError(401, "This signing link is unavailable. Contact the document owner for a new invitation.");
   }
   const tokenKind = sessionMatch ? "session" : "invitation";
+  const expiryValue = tokenKind === "session" ? sessionRecord?.expiresAt : signer?.paymentInvitationExpiresAt;
+  if (expiryValue) {
+    const expiryTime = Date.parse(String(expiryValue));
+    if (!Number.isFinite(expiryTime) || expiryTime <= new Date(now).getTime()) throw new HttpError(410, "This signing link has expired. Contact the document owner for a new invitation.");
+  }
   const completedReadOnly = completed && tokenKind === "invitation" && signer?.status === "Signed" && matchesCurrent;
   const status = String(tokenKind === "session" ? (sessionRecord?.status || signer.emailLinkSessionStatus || "") : signer.emailLinkStatus || "");
   const completedSession = tokenKind === "session" && completed && signer.status === "Signed" && status === "used";

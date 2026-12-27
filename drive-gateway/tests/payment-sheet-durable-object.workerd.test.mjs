@@ -309,6 +309,7 @@ test("Gateway prepare route delegates three-signer PNG checking and PDF creation
   const ctx = {
     authenticate: async () => ({ uid: "owner-workerd", email: "owner@example.org", emailVerified: true }),
     verifyFreshEmail: async user => user,
+    resolvePaymentPaletteAuthority: async user => user?.uid==="owner-workerd"?"Finance Personnel":null,
     paymentSheetProcessor: namespace,
     firestore: {
       get: (collection, id) => { collectionCalls.push(collection); return meta.get(collection, id); },
