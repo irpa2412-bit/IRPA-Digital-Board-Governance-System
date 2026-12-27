@@ -301,7 +301,7 @@ test("rules-only production publisher is manual, owner-approved, rollback-captur
   assert.doesNotMatch(source, /^  (?:push|pull_request|pull_request_target|schedule):/m);
   assert.match(source, /approval_pr_number/);
   assert.match(source, /firestore-rules-approved/);
-  assert.match(source, /Firestore Rules Change Approval/);
+  assert.match(source, /firestore-rules-approval/);
   assert.match(source, /environment: production/);
   assert.match(source, /PUBLISH RULES/);
   assert.match(source, /merge-base --is-ancestor/);
