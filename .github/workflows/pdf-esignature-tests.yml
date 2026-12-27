@@ -42,12 +42,18 @@ jobs:
         run: npm ci
       - name: Run Gateway PDF and e-signature regression suite
         working-directory: drive-gateway
+        env:
+          IRPA_PAYMENT_SHEET_TEST_ISOLATION: "1"
+          NODE_OPTIONS: --import=../tests/payment-sheet-fixtures/deny-production-network.mjs
         run: npm test
       - name: Install Chromium for payment-sheet browser regression
         if: always()
         run: npx playwright install --with-deps chromium
       - name: Run unauthenticated signer phone and desktop browser regression
         if: always()
+        env:
+          IRPA_PAYMENT_SHEET_TEST_ISOLATION: "1"
+          NODE_OPTIONS: --import=./tests/payment-sheet-fixtures/deny-production-network.mjs
         run: npm run test:payment-sheet-mobile-browser
       - name: Upload payment-sheet phone and desktop screenshots
         if: always()
