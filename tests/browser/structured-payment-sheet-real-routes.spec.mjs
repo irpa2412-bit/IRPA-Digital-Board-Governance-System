@@ -145,7 +145,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=signer2&paymentSignerToken="+encodeURIComponent(secondToken));
  await expect(page.getByText("Your assigned copy")).toBeVisible({timeout:20000});
  await page.getByLabel("Payment method").selectOption("mobile_money");
- await page.getByLabel("Mobile-money country").selectOption("TZ");
+ await page.getByLabel("Mobile money country").selectOption("TZ");
  await page.getByLabel("Mobile provider").fill("Synthetic Mobile Provider");
  await page.getByLabel("Mobile number").fill("+255700000002");
  await page.getByLabel("Registered name").fill("Synthetic Mobile Signer Two");
@@ -153,7 +153,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  // payment-method and receiving-particulars entries must survive the refresh.
  await page.waitForTimeout(10500);
  await expect(page.getByLabel("Payment method")).toHaveValue("mobile_money");
- await expect(page.getByLabel("Mobile-money country")).toBeVisible();
+ await expect(page.getByLabel("Mobile money country")).toBeVisible();
  await expect(page.getByLabel("Mobile provider")).toHaveValue("Synthetic Mobile Provider");
  await expect(page.getByLabel("Mobile number")).toHaveValue("+255700000002");
  await expect(page.getByLabel("Registered name")).toHaveValue("Synthetic Mobile Signer Two");
