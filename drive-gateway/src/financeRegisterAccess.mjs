@@ -4,7 +4,7 @@ export const FINANCE_REGISTER_ROLES=Object.freeze([
  "Finance Manager","Finance Officer","Finance Assistant","Finance Administrator",
  "Finance Clerk","Finance Attendant","Accountant","Accounts Officer","Accounts Assistant",
  "Treasurer","Director Finance & Administration","Director of Finance and Administration",
- "Director Finance and Administration"
+ "Director Finance and Administration","Director of Finance & Administration"
 ]);
 export function hasFinanceRegisterRole(...records){
  const appointmentValues=record=>{
