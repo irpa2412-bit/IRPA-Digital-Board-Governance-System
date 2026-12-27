@@ -183,7 +183,12 @@ async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice
     }
 
 function paymentAttendantStatusActive(value){
-  return ["active","activated"].includes(String(value||"").trim().toLowerCase());
+  return ["active","activated","registered"].includes(String(value||"").trim().toLowerCase());
+}
+function paymentAttendantRecordActive(record,collection){
+  const statuses=[record?.status,record?.employmentStatus,record?.registrationStatus].filter(value=>value!==null&&value!==undefined&&String(value).trim()!=="").map(value=>String(value).trim().toLowerCase());
+  if(statuses.some(value=>["inactive","suspended","former","terminated","archived"].includes(value)))return false;
+  return statuses.some(paymentAttendantStatusActive)||(collection==="members"&&record?.accountActivated===true);
 }
 function paymentAttendantDisplayName(record,uid){
   return String(record?.displayName||record?.fullName||record?.name||[record?.firstName,record?.middleName,record?.lastName].filter(Boolean).join(" ")||uid).trim();
@@ -201,9 +206,7 @@ async function resolvePaymentSheetFinanceAttendantForUid(env,uidValue){
       const id=String(raw.name||"").split("/").pop()||uid;
       const record=firestoreDocumentToPlain(raw)||{};
       if(String(record.uid||id)!==uid)continue;
-      const active=collection==="employees"
-        ?([record.status,record.employmentStatus,record.registrationStatus].some(paymentAttendantStatusActive)&&record.accountActivated!==false)
-        :([record.status,record.registrationStatus].some(paymentAttendantStatusActive)||record.accountActivated===true);
+      const active=paymentAttendantRecordActive(record,collection)&&record.accountActivated!==false;
       if(!active)continue;
       records.push({uid,sourceCollection:collection,sourceRecordId:id,displayName:paymentAttendantDisplayName(record,uid),email:String(record.email||record.emailAddress||"").trim().toLowerCase(),engagementType:String(record.engagementType||record.personnelType||record.engagementStatus||"").trim()||null,record});
     }
@@ -231,9 +234,7 @@ async function listPaymentSheetFinanceAttendants(env){
       const id=String(raw.name||"").split("/").pop();
       const record=firestoreDocumentToPlain(raw)||{},uid=String(record.uid||id).trim();
       if(!uid||uid!==id)continue;
-      const active=collection==="employees"
-        ?([record.status,record.employmentStatus,record.registrationStatus].some(paymentAttendantStatusActive)&&record.accountActivated!==false)
-        :([record.status,record.registrationStatus].some(paymentAttendantStatusActive)||record.accountActivated===true);
+      const active=paymentAttendantRecordActive(record,collection)&&record.accountActivated!==false;
       if(!active)continue;
       const key=uid;
       if(byId.has(key))continue;
