@@ -70,6 +70,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
    <label className="signature-confidential-payment-declaration" data-testid="signature-type-declaration">
     <input type="checkbox" checked={declarationAccepted} onChange={event=>{
      setDeclarationAccepted(event.target.checked);
+     setDeclarationAcceptedAt(event.target.checked?new Date().toISOString():"");
      if(!event.target.checked)setSigningType("");
     }}/>
     <span><strong>Declaration:</strong> I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.</span>
