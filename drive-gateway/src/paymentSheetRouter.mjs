@@ -68,6 +68,7 @@ export async function handlePaymentSheetRoute(request,ctx){
  const url=new URL(request.url),method=request.method,headers=ctx.corsHeaders?.(request)||{},path=url.pathname;
  const preparePath=path==="/api/payment-sheets/prepare";
  const authorisationTasksPath=path==="/api/payment-sheets/authorisation-tasks";
+ const financeTasksPath=path==="/api/payment-sheets/finance-tasks";
  const authorisationMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authorisation$/);
  const authoriserAssignmentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser$/);
  const sendMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/send$/);
@@ -94,7 +95,12 @@ export async function handlePaymentSheetRoute(request,ctx){
  try{
   const service=serviceFor(ctx);
   if(method==="POST"&&preparePath)throw fail("The PDF/raster-masking Payment Sheet preparation route has been retired. Use the structured Payment Sheet workflow.",410,"PAYMENT_SHEET_LEGACY_MASKING_RETIRED");
-  if(method==="GET"&&authorisationTasksPath){
+  if(method==="GET"&&financeTasksPath){
+    const user=await requireFreshUser(ctx,request);
+    const tasks=await service.financeTasks({actor:user});
+    return json({ok:true,tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+   }
+   if(method==="GET"&&authorisationTasksPath){
    const user=await requireFreshUser(ctx,request);
    if(typeof ctx.resolvePaymentSheetAuthoriser!=="function")throw fail("The Executive Director/delegation authority resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
    const authority=await ctx.resolvePaymentSheetAuthoriser(user);
