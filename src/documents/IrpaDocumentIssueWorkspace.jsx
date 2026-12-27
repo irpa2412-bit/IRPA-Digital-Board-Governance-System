@@ -98,6 +98,40 @@ async function renderFinancePdf({spec,fields,issued}){
   valueLines.forEach((lineText,index)=>page.drawText(lineText,{x:left+labelWidth+mm(2),y:y-mm(4)-index*mm(3.7),size:7.5,font:strong?bold:regular,color:ink}));
   y-=height;
  };
+ const reviewTable=(entries)=>{
+  const columns=[
+   {key:"stage",label:"Stage",width:mm(17)},
+   {key:"officer",label:"Officer",width:mm(32)},
+   {key:"decision",label:"Decision",width:mm(27)},
+   {key:"dateTime",label:"Date-time (EAT)",width:mm(37)},
+   {key:"comments",label:"Comments",width:contentWidth-mm(113)}
+  ];
+  const drawLine=(values,header=false)=>{
+   const wrapped=columns.map(column=>wrap(values[column.key]||"—",header?bold:regular,header?6.2:6.5,column.width-mm(2)));
+   const height=Math.max(mm(header?9:8),Math.max(...wrapped.map(lines=>lines.length))*mm(3.3)+mm(3));
+   ensure(height);
+   let x=left;
+   columns.forEach((column,index)=>{
+    page.drawRectangle({x,y:y-height,width:column.width,height,color:header?green:white,borderColor:rule,borderWidth:.35});
+    wrapped[index].forEach((lineText,lineIndex)=>page.drawText(lineText,{x:x+mm(1),y:y-mm(4)-lineIndex*mm(3.3),size:header?6.2:6.5,font:header?bold:regular,color:header?ink:muted}));
+    x+=column.width;
+   });
+   y-=height;
+  };
+  drawLine(Object.fromEntries(columns.map(column=>[column.key,column.label])),true);
+  const rows=entries.length?entries:[{stage:"—",officer:"—",decision:"—",dateTime:"—",comments:"No review-stage record returned by the issuing service."}];
+  rows.forEach((entry,index)=>{
+   const timestamp=entry.decidedAt||entry.approvedAt||entry.timestamp||"";
+   const dateTime=timestamp?(new Date(timestamp).toString()==="Invalid Date"?String(timestamp):new Date(timestamp).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam"})):"—";
+   drawLine({
+    stage:String(entry.stage||entry.stageName||index+1),
+    officer:String(entry.officerName||entry.officerUid||entry.uid||"—"),
+    decision:String(entry.decision||entry.status||"Pending"),
+    dateTime,
+    comments:String(entry.comments||entry.reason||"—")
+   });
+  });
+ };
  const tableRows=Array.isArray(fields.items)?fields.items.map((item,index)=>({label:"Item "+(index+1),value:typeof item==="string"?item:Object.entries(item||{}).map(([key,value])=>fieldLabel(key)+": "+String(value??"")).join(" · ")})):[];
  newPage();
  section("Document title and control");
@@ -134,16 +168,7 @@ async function renderFinancePdf({spec,fields,issued}){
  }
  section("Review and authorisation");
  const reviewRows=Array.isArray(issued.reviewAuthorisations)?issued.reviewAuthorisations:Array.isArray(issued.authorisationHistory)?issued.authorisationHistory:[];
- if(reviewRows.length){
-  reviewRows.forEach((entry,index)=>{
-   const officer=entry.officerName||entry.officerUid||entry.uid||"Officer identity not returned";
-   const decision=entry.decision||entry.status||"Pending";
-   const timestamp=entry.decidedAt||entry.approvedAt||entry.timestamp||"Not recorded";
-   row("Stage "+(entry.stage||index+1),[officer,decision,new Date(timestamp).toString()==="Invalid Date"?String(timestamp):new Date(timestamp).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam"}),entry.comments||entry.reason||""].filter(Boolean).join(" · "));
-  });
- }else{
-  row("Review record","No review-stage record was returned by the issuing service.");
- }
+ reviewTable(reviewRows);
  const approved=String(issued.approvalStatus||"").toUpperCase()==="APPROVED"&&Boolean(issued.approvedAt)&&Boolean(issued.approvedByUid);
  // Reserve the release section and QR together so the QR cannot be stranded on a nearly blank page.
  ensure(mm(100));
