@@ -1080,6 +1080,15 @@ test("DFA may create draft journals but all approval transitions require the aud
 });
 
 
+test("active Member register Finance roles receive the same Finance data access",async()=>{
+ await testEnv.withSecurityRulesDisabled(async context=>{
+  await context.firestore().doc("members/finance-member-role").set({uid:"finance-member-role",status:"Active",roleAssignments:[{role:"Finance Officer"}]});
+ });
+ const db=testEnv.authenticatedContext("finance-member-role").firestore();
+ await assertSucceeds(db.doc("financeTransactions/tx-1").get());
+ await assertSucceeds(db.doc("financeChartOfAccounts/member-finance-role").set({code:"5903",name:"Member Finance draft",type:"Expense",normal:"Debit",status:"Draft",approvalStatus:"Draft",createdByUid:"finance-member-role",initiatorUid:"finance-member-role"}));
+});
+
 test("Finance data rules recognise Finance roles stored in structured register assignments and appointments",async()=>{
  await testEnv.withSecurityRulesDisabled(async context=>{
   const db=context.firestore();
