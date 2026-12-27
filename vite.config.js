@@ -54,6 +54,12 @@ export default defineConfig(({ mode }) => {
         "firebase/storage": "/src/firebase/signatureStorage.js"
       }
     },
+    // Prebundle the PDF.js worker in the isolated authenticated browser fixture.
+    // This prevents Vite from optimizing it on first page load and reloading the
+    // browser context while the payment-sheet raster-mask assertions are running.
+    optimizeDeps: authenticatedBrowserFixture ? {
+      include: ["pdfjs-dist/build/pdf.worker.min.mjs"]
+    } : undefined,
     build: {
       minify: process.env.VITE_DIAGNOSTIC_UNMINIFIED === "true" ? false : "esbuild",
       sourcemap: process.env.VITE_DIAGNOSTIC_UNMINIFIED === "true",
