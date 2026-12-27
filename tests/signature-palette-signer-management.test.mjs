@@ -128,7 +128,7 @@ test("structured Payment Sheet calculates row and grand totals and sends to the 
 });
 
 test("both signature palettes are gated by the declaration before either can open",()=>{
-  assert.ok(uploadSource.includes("const paymentSheetPaletteAllowed=paletteAuthority.status===\"allowed\""));
+  assert.ok(uploadSource.includes("const paymentSheetPaletteAllowed=paletteAccess.status===\"allowed\""));
   assert.ok(!uploadSource.includes("SelectionRoller"),"the Signature Portal no longer uses the generic plain roller for signing type selection");
   assert.ok(uploadSource.includes('data-testid="signature-type-gate"'));
   assert.ok(uploadSource.includes('data-testid="signature-type-declaration"'));
@@ -141,10 +141,10 @@ test("both signature palettes are gated by the declaration before either can ope
   assert.ok(uploadSource.includes('name="signatureType" value="NORMAL"'));
   assert.ok(uploadSource.includes('name="signatureType" value="PAYMENT_SHEET"'));
   assert.ok(uploadSource.includes('declarationAccepted&&signingType==="NORMAL"'));
-  assert.ok(uploadSource.includes('declarationAccepted&&paymentSheetPaletteAllowed&&signingType==="PAYMENT_SHEET"'),"confidential palette also requires Gateway-verified authority");
+  assert.ok(uploadSource.includes('declarationAccepted&&paymentSheetPaletteAllowed&&signingType==="PAYMENT_SHEET"'),"the declaration and fresh verified Signature Portal access gate remain required");
 });
 
-test("NORMAL uses the existing SignaturePlatform and CONFIDENTIAL uses only the structured Payment Sheet palette",()=>{
+test("NORMAL uses the existing SignaturePlatform and PAYMENT SHEET uses only the structured Payment Sheet palette",()=>{
   assert.ok(uploadSource.includes('<SignaturePlatform signerOnly={signerOnly} signingEnvelopeId={signingEnvelopeId} initialDocument={doc}/>'));
   assert.ok(uploadSource.includes('<StructuredPaymentSheetPalette/>'));
   assert.ok(uploadSource.includes('value="NORMAL" checked={signingType==="NORMAL"}'));
@@ -193,7 +193,7 @@ test("payment signing uses a payment-only pad copy while the shared signature pa
   assert.ok(paymentPage.includes('selectBankRecord(bank)'));
 });
 
-test("Payment Sheet palette is hidden unless the Gateway verifies ED, DIO or Finance authority",()=>{
+test("Payment Sheet palette is available to verified Signature Portal users after the declaration",()=>{
   assert.ok(uploadSource.includes('"/api/payment-sheets/palette-access"'));
   assert.ok(uploadSource.includes('const paymentSheetPaletteAllowed=paletteAuthority.status==="allowed"'));
   assert.ok(uploadSource.includes("{paymentSheetPaletteAllowed&&<label"));
