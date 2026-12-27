@@ -539,7 +539,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       record.ownerCollectionLinkIssuedAt=record.ownerCollectionLinkIssuedAt||now().toISOString();
       const base=String(appUrl||"").replace(/\/$/,"");
       if(!/^https:\/\//i.test(base))throw fail("A secure application URL is required for payment-sheet links.",503,"PAYMENT_SHEET_APP_URL_UNAVAILABLE");
-      const ownerLink=base+"/?portal=Signature%20Platform&paymentOwnerSheet="+encodeURIComponent(id);
+      const ownerLink=base+"/?paymentOwnerSheet="+encodeURIComponent(id);
       record.status="DISPATCHING";
       await appendAudit(record,{event:retrying?"PAYMENT_SHEET_DISPATCH_RETRY_STARTED":"PAYMENT_SHEET_DISPATCH_STARTED",actorUid:String(actor.uid),at:now().toISOString(),signerCount:record.signers.length});
       await saveRecord(record);
@@ -557,7 +557,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         row.tokenHash=issued.record.tokenHash;row.emailHash=issued.record.emailHash;row.emailLinkStatus="issued";
         row.emailLinkSessions=[];
         const token=id+"."+row.signerId+"."+issued.token;
-        const link=base+"/?portal=Signature%20Platform&paymentSignerToken="+encodeURIComponent(token);
+        const link=base+"/?paymentSignerToken="+encodeURIComponent(token);
         let delivery;
         try{
           const sent=await sendLink({email:row.email,link,kind:"signer"});
