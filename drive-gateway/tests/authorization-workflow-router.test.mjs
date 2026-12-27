@@ -72,7 +72,7 @@ test("Authorization creation rejects requests without an idempotency key",async(
  const {router,calls}=setup([]);
  const response=await router(request("/api/authorization-workflow/create",{input:{title:"Field activity",justification:"Need approval",archiveId:"active-one"}},{"Idempotency-Key":""}),{FIREBASE_PROJECT_ID:"demo"});
  const result=await response.json();
- assert.equal(response.status,422);
- assert.equal(result.code,"ARCHIVE_REQUIRED");
+ assert.equal(response.status,400);
+ assert.equal(result.code,"IDEMPOTENCY_KEY_REQUIRED");
  assert.equal(calls.some(x=>x.url.includes(":commit")),false);
 });
