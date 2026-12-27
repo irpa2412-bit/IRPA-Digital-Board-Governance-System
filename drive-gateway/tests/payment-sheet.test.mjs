@@ -430,19 +430,41 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   const signerEmailToken=new URL(invite.link).searchParams.get("emailSignToken");
   assert.match(signerEmailToken,/^irpa-payment-signer\./,"signer invitation uses the normal email-signature entrypoint");
   const token=signerEmailToken.slice("irpa-payment-signer.".length);
+  let openedBody;
   if(index===0){
-   const requesterAsSigner=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:"owner-as-signer",body:{token}});
-   assert.equal(requesterAsSigner.status,200,"the requester may sign when their verified email is explicitly assigned to that signer row");
-   assert.equal((await requesterAsSigner.json()).signer.signerId,signerId,"requester-as-signer receives only the assigned signer row and session");
+   const requesterOpen=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:"owner-as-signer",body:{token}});
+   assert.equal(requesterOpen.status,200,"the invitation link starts email verification without an account");
+   const requesterChallenge=await requesterOpen.json();
+   assert.equal(requesterChallenge.requiresCode,true);
+   assert.equal(requesterChallenge.signer,undefined,"no signer-row data is available before email verification");
+   const requesterCode=mail.filter(message=>message.kind==="signer-code"&&message.email===email).at(-1);
+   assert.ok(requesterCode,"the one-time code is sent to the invited email address");
+   const requesterVerify=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/verify-code",{method:"POST",user:"owner-as-signer",body:{token,code:requesterCode.code}});
+   assert.equal(requesterVerify.status,200);
+   openedBody=await requesterVerify.json();
+   assert.equal(openedBody.signer.signerId,signerId,"the verified invited email can access only its assigned row");
+  }else{
+   const open=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:uid,body:{token}});
+   assert.equal(open.status,200);
+   const challenge=await open.json();
+   assert.equal(challenge.requiresCode,true);
+   assert.equal(challenge.signer,undefined,"a forwarded link alone returns no signer-row data");
+   const codeMessage=mail.filter(message=>message.kind==="signer-code"&&message.email===email).at(-1);
+   assert.ok(codeMessage,"the code is delivered to the assigned email");
+   const verified=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/verify-code",{method:"POST",user:uid,body:{token,code:codeMessage.code}});
+   assert.equal(verified.status,200);
+   openedBody=await verified.json();
   }
-  let opened=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:uid,body:{token}});
-  assert.equal(opened.status,200);let openedBody=await opened.json(),sessionToken=openedBody.signer.sessionToken,oldParticularsVersion=openedBody.signer.particularsVersion;
-  const particulars=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/particulars",{method:"POST",user:uid,body:{particulars:{provider:"Synthetic Mobile",mobileNumber:"+25570000000"+(index+1),registeredName:"Synthetic Signer "+(index+1)}}});assert.equal(particulars.status,200);
-  const staleSign=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/sign",{method:"POST",user:uid,body:{sessionToken,signature:{type:"typed",value:"Synthetic Signer "+(index+1)},consent:true,confirmParticulars:true,particularsVersion:oldParticularsVersion}});
+  const sessionToken=openedBody.signer.sessionToken,oldParticularsVersion=openedBody.signer.particularsVersion;
+  assert.ok(sessionToken,"email verification creates a short-lived signer session");
+  const particulars=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/particulars",{method:"POST",user:uid,sessionToken,body:{particulars:{paymentMethod:"mobile_money",provider:"Synthetic Mobile",mobileNumber:"+25570000000"+(index+1),registeredName:"Synthetic Signer "+(index+1)}}});
+  assert.equal(particulars.status,200);
+  const staleSign=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/sign",{method:"POST",user:uid,sessionToken,body:{signature:{type:"typed",value:"Synthetic Signer "+(index+1)},consent:true,confirmParticulars:true,particularsVersion:oldParticularsVersion}});
   assert.equal(staleSign.status,409,"a signer cannot confirm stale payment particulars");
   assert.equal((await staleSign.json()).code,"PAYMENT_PARTICULARS_CHANGED");
-  opened=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:uid,body:{token}});
-  assert.equal(opened.status,200);openedBody=await opened.json();sessionToken=openedBody.signer.sessionToken;
+  const refreshed=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/session",{user:uid,sessionToken});
+  assert.equal(refreshed.status,200);
+  openedBody=await refreshed.json();
   const currentParticularsVersion=openedBody.signer.particularsVersion;
   const ownCopy=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/copy.pdf",{user:uid,sessionToken});
   assert.equal(ownCopy.status,200);assert.equal(ownCopy.headers.get("content-type"),"application/pdf");assert.equal(ownCopy.headers.get("x-document-sha256"),storedRecord.signerCopies.find(item=>item.signerId===signerId).copyHash);assert.equal(ownCopy.headers.get("x-original-document-sha256"),null,"signers must not receive the source-document fingerprint");
@@ -452,14 +474,27 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
    assert.equal(crossCopy.status,403,signerId+" cannot read "+otherSigner+"'s masked copy");
    const otherInvite=mail.find(message=>message.kind==="signer"&&message.email===otherEmail);
    assert.ok(otherInvite,"each other signer has a separate controlled invitation");
-   const crossOpen=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/open",{method:"POST",user:uid,body:{token:String(new URL(otherInvite.link).searchParams.get("emailSignToken")||"").replace(/^irpa-payment-signer\./,"")}});
-   assert.equal(crossOpen.status,403,signerId+" cannot redeem "+otherSigner+"'s invitation");
+   const otherToken=String(new URL(otherInvite.link).searchParams.get("emailSignToken")||"").replace(/^irpa-payment-signer\./,"");
+   const crossOpen=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/open",{method:"POST",user:uid,body:{token:otherToken}});
+   const otherIndex=signerOrder.findIndex(item=>item[0]===otherSigner);
+   if(otherIndex<index)assert.equal(crossOpen.status,409,"a completed signer row cannot be reopened");
+   else{
+    assert.equal(crossOpen.status,200,"a forwarded link only starts verification to the other invited email");
+    const crossChallenge=await crossOpen.json();
+    assert.equal(crossChallenge.requiresCode,true);
+    assert.equal(crossChallenge.signer,undefined);
+    assert.equal(crossChallenge.sessionToken,undefined);
+   }
   }
   for(const forbiddenUid of ["member-uid","stranger-uid"]){
-   const forbiddenCopy=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/copy.pdf",{user:forbiddenUid,sessionToken});assert.equal(forbiddenCopy.status,403,forbiddenUid+" cannot read a signer copy");
+   const forbiddenCopy=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/copy.pdf",{user:forbiddenUid,sessionToken:""});
+   assert.equal(forbiddenCopy.status,403,forbiddenUid+" cannot read a signer copy without the row-bound session");
   }
-  const signed=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/sign",{method:"POST",user:uid,body:{sessionToken,signature:{type:"typed",value:"Synthetic Signer "+(index+1)},consent:true,confirmParticulars:true,particularsVersion:currentParticularsVersion}});
+  const signed=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/sign",{method:"POST",user:uid,sessionToken,body:{signature:{type:"typed",value:"Synthetic Signer "+(index+1)},consent:true,confirmParticulars:true,particularsVersion:currentParticularsVersion}});
   assert.equal(signed.status,200);const signedResult=await signed.json();assert.equal(signedResult.status,"SIGNED");assert.equal(signedResult.notificationStatus,"SENT");
+  const repeated=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/sign",{method:"POST",user:uid,sessionToken,body:{signature:{type:"typed",value:"Synthetic Signer "+(index+1)},consent:true,confirmParticulars:true,particularsVersion:currentParticularsVersion}});
+  assert.equal(repeated.status,409,"the row-bound session cannot sign twice");
+  assert.equal((await repeated.json()).code,"PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
   assert.equal(mail.filter(message=>message.kind==="requester-notice").length,index+1,"requester receives an immediate notice after each signature");
   assert.ok(mail.filter(message=>message.kind==="requester-notice").every(message=>message.link===ownerLink),"each requester notice reuses the single owner collection link");
   const collection=await ownerRows();
