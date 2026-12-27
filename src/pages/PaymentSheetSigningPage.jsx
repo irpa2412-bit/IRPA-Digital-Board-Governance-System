@@ -1,6 +1,7 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {auth} from "../firebase/config";
 import {sendEmailVerification} from "firebase/auth";
+import {loginWithEmail,loginWithGoogle,registerWithEmail} from "../firebase/auth";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmationPad.jsx";
 import bankDirectoryData from "../data/payment/east-africa-bank-directory.json";
@@ -10,6 +11,7 @@ const panel={width:"calc(100% - 24px)",maxWidth:900,boxSizing:"border-box",margi
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
 export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}){
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[needsVerification,setNeedsVerification]=useState(false),[sendingVerification,setSendingVerification]=useState(false);
+ const [authenticated,setAuthenticated]=useState(Boolean(auth.currentUser)),[authEmail,setAuthEmail]=useState(String(auth.currentUser?.email||"")),[authPassword,setAuthPassword]=useState(""),[authBusy,setAuthBusy]=useState(false),[authMessage,setAuthMessage]=useState("");
  const [signer,setSigner]=useState(null),[sessionToken,setSessionToken]=useState(""),[pdfUrl,setPdfUrl]=useState(""),[signature,setSignature]=useState(""),[showSignaturePad,setShowSignaturePad]=useState(false),[consent,setConsent]=useState(false),[submitting,setSubmitting]=useState(false),[signed,setSigned]=useState(false),[collection,setCollection]=useState(null),[ownerSessionToken,setOwnerSessionToken]=useState(""),[ownerSourceUrl,setOwnerSourceUrl]=useState(""),[ownerCompiledUrl,setOwnerCompiledUrl]=useState(""),[particulars,setParticulars]=useState({}),[particularsReady,setParticularsReady]=useState(false),[confirmParticulars,setConfirmParticulars]=useState(false);
  const bankCountries=bankDirectoryData.countries||[];
  const [bankCountry,setBankCountry]=useState("TZ");
@@ -23,7 +25,9 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
   if(!silent)setLoading(true);setError("");setNeedsVerification(false);if(!silent){setCollection(null);setSigner(null);setSessionToken("");setSigned(false);}
   try{
    if(!gateway)throw new Error("The secure Gateway URL is unavailable.");
-   const current=auth.currentUser;if(!current)throw new Error("Sign in with the email address that received this link.");
+   await auth.authStateReady?.();
+   const current=auth.currentUser;if(!current){setAuthenticated(false);setLoading(false);return;}
+   setAuthenticated(true);
    if(!silent)await current.reload();
    if(current.emailVerified!==true){setNeedsVerification(true);return;}
    const idToken=await current.getIdToken(!silent),headers={Authorization:"Bearer "+idToken,Accept:"application/json"};
@@ -123,6 +127,46 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
   catch(e){setError(e?.message||"The verification email could not be sent.");}
   finally{setSendingVerification(false);}
  };
+ const signInInvitedEmail=async()=>{
+  setAuthBusy(true);setError("");setAuthMessage("");
+  try{
+   const email=String(authEmail||"").trim().toLowerCase();
+   if(!email||!authPassword)throw new Error("Enter the email address that received the link and its password.");
+   const account=await loginWithEmail(email,authPassword);
+   if(String(account?.email||"").trim().toLowerCase()!==email)throw new Error("Sign in with the exact email address that received this link.");
+   await account.reload?.();
+   setAuthenticated(true);setAuthPassword("");
+   if(account.emailVerified!==true){setNeedsVerification(true);setAuthMessage("Email verification is required before the payment sheet can be opened.");}
+   else await refresh();
+  }catch(e){setError(e?.message||"Sign-in failed. Use the email address that received this link.");}
+  finally{setAuthBusy(false);}
+ };
+ const createInvitedEmailAccount=async()=>{
+  setAuthBusy(true);setError("");setAuthMessage("");
+  try{
+   const email=String(authEmail||"").trim().toLowerCase();
+   if(!email||String(authPassword||"").length<6)throw new Error("Enter the invited email address and a password of at least six characters.");
+   const account=await registerWithEmail(email,authPassword);
+   if(String(account?.email||"").trim().toLowerCase()!==email)throw new Error("The new account email does not match the invited address.");
+   setAuthenticated(true);setNeedsVerification(true);setAuthPassword("");
+   setAuthMessage("A Firebase verification email has been sent. Verify this same email address, then return here and refresh. No IRPA Signature Profile is required.");
+  }catch(e){setError(e?.message||"A verified email account could not be created.");}
+  finally{setAuthBusy(false);}
+ };
+ const signInWithGoogleForInvitation=async()=>{
+  setAuthBusy(true);setError("");setAuthMessage("");
+  try{
+   const email=String(authEmail||"").trim().toLowerCase();
+   if(!email)throw new Error("Enter the email address that received this link.");
+   const account=await loginWithGoogle(email);
+   if(String(account?.email||"").trim().toLowerCase()!==email)throw new Error("Continue with the Google account that received this link.");
+   await account.reload?.();
+   setAuthenticated(true);
+   if(account.emailVerified!==true){setNeedsVerification(true);setAuthMessage("Verify the invited email address before continuing.");}
+   else await refresh();
+  }catch(e){setError(e?.message||"Google sign-in failed.");}
+  finally{setAuthBusy(false);}
+ };
  const saveSignerParticulars=async()=>{
   setError("");
   try{
@@ -152,7 +196,17 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
  };
  return <main style={panel} data-payment-sheet-signing-page="true">
   <h2>Confidential payment-sheet signing</h2>
-  {loading&&<p role="status">Verifying your email and opening your payment-signing pane…</p>}
+  {loading&&<p role="status">Checking the secure invitation and loading the payment-signing pane…</p>}
+  {!authenticated&&!loading&&<section style={{display:"grid",gap:10,border:"1px solid var(--border)",borderRadius:8,padding:14}}>
+   <h3 style={{margin:0}}>Open your secure payment link</h3>
+   <p style={{margin:"2px 0"}}>Sign in using the email address that received this link. A payee does not need an IRPA Signature Profile; a verified email account is sufficient.</p>
+   <label>Email address<input type="email" autoComplete="username" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} style={{width:"100%",boxSizing:"border-box"}}/></label>
+   <label>Password<input type="password" autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} style={{width:"100%",boxSizing:"border-box"}}/></label>
+   <button style={button} type="button" disabled={authBusy||!authEmail.trim()||!authPassword} onClick={signInInvitedEmail}>{authBusy?"Signing in…":"Sign in and open payment pane"}</button>
+   <button style={{...button,background:"#4b5563"}} type="button" disabled={authBusy||!authEmail.trim()||authPassword.length<6} onClick={createInvitedEmailAccount}>Create email account and verify</button>
+   <button style={{...button,background:"#4b5563"}} type="button" disabled={authBusy||!authEmail.trim()} onClick={signInWithGoogleForInvitation}>Continue with Google</button>
+   {authMessage&&<p role="status">{authMessage}</p>}
+  </section>}
   {needsVerification&&<section><p>Verify the email address on your signed-in account before viewing this payment sheet.</p><button style={button} type="button" disabled={sendingVerification} onClick={sendVerification}>{sendingVerification?"Sending verification…":"Send email verification"}</button><button style={{...button,marginLeft:8}} type="button" onClick={refresh}>I have verified — refresh</button></section>}
   {error&&<p role="alert" style={{color:"var(--danger,#b91c1c)"}}>{error}</p>}
   {collection&&<section><h3>{collection.title||"Payment sheet"} · {collection.period||""}</h3><p>Status: <strong>{collection.status}</strong></p><h4>Full source payment sheet</h4>{ownerSourceUrl&&<iframe title="Full source payment sheet" src={ownerSourceUrl} style={{width:"100%",height:"min(55vh,620px)",border:"1px solid var(--border)",background:"#fff"}}/>}<h4>Compiled requester-layout sheet</h4>{ownerCompiledUrl&&<iframe title="Compiled requester-layout payment sheet" src={ownerCompiledUrl} style={{width:"100%",height:"min(55vh,620px)",border:"1px solid var(--border)",background:"#fff"}}/>}<div style={{overflowX:"auto"}}><table style={{width:"100%",minWidth:520,borderCollapse:"collapse"}}><thead><tr><th style={{textAlign:"left",padding:8}}>Signer</th><th style={{textAlign:"left",padding:8}}>Signature</th><th style={{textAlign:"left",padding:8}}>Payment</th><th style={{textAlign:"left",padding:8}}>Signed at</th><th style={{textAlign:"left",padding:8}}>Requester documents</th></tr></thead><tbody>{collection.rows.map(row=><tr key={row.signerId}><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signerName}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="SIGNED"||row.status==="PAID"?"Signed":"Pending"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="PAID"?"Paid":"Pending"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signedAt||"—"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{["SIGNED","PAID"].includes(row.status)?<div style={{display:"grid",gap:6}}><button style={button} type="button" onClick={()=>downloadRequesterDocument(row,"signed")}>Download signed document</button><button style={button} type="button" onClick={()=>downloadRequesterDocument(row,"details")}>Download Gateway payment details</button></div>:"Available after signing"}</td></tr>)}</tbody></table></div><button style={{...button,marginTop:12}} type="button" onClick={refresh}>Refresh signing progress</button></section>}
