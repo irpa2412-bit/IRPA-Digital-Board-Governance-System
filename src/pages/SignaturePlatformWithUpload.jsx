@@ -11,7 +11,6 @@ import PaymentSheetRequesterPage from "./PaymentSheetRequesterPage";
 import PaymentSheetAuthorisationInbox from "./PaymentSheetAuthorisationInbox";
 import { resolvePaymentSheetRoute } from "../utils/signature/paymentSheetRoute.mjs";
 import {auth} from "../firebase/config";
-import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 import "../utils/signature/signature-portal.css";
 
 function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeId=null}){
