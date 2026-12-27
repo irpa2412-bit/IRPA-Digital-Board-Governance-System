@@ -13,23 +13,16 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure"
   },
-  webServer: [
-    {
-      command: "npx firebase emulators:start --only auth --project demo-irpa-dgbs --non-interactive",
-      url: "http://127.0.0.1:9099",
-      reuseExistingServer: false,
-      timeout: 120000
+  webServer: {
+    command: 'npx firebase emulators:exec --only auth --project demo-irpa-dgbs --non-interactive "npm run dev -- --host 127.0.0.1 --port 4175 --strictPort"',
+    url: "http://127.0.0.1:4175/",
+    env: {
+      VITE_USE_FIREBASE_EMULATORS: "true",
+      VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS: "true",
+      VITE_GOOGLE_DRIVE_GATEWAY_URL: "http://127.0.0.1:4175"
     },
-    {
-      command: "npm run dev -- --host 127.0.0.1 --port 4175 --strictPort",
-      url: "http://127.0.0.1:4175/",
-      env: {
-        VITE_USE_FIREBASE_EMULATORS: "true",
-        VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS: "true",
-        VITE_GOOGLE_DRIVE_GATEWAY_URL: "http://127.0.0.1:4175"
-      },
-      reuseExistingServer: false,
-      timeout: 180000
-    }
-  ]
-});
+    reuseExistingServer: false,
+    timeout: 180000,
+    stdout: "pipe",
+    stderr: "pipe"
+  }});
