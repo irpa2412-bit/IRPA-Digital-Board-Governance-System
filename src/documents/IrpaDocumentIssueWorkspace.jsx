@@ -67,7 +67,7 @@ function downloadIssuedWorkbook(bytes,reference){
 async function renderFinancePdf({spec,fields,issued}){
  const pdf=await PDFDocument.create(),regular=await pdf.embedFont(StandardFonts.TimesRoman),bold=await pdf.embedFont(StandardFonts.TimesRomanBold);
  const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),rule=rgb(.68,.76,.71),green=rgb(.91,.95,.92),white=rgb(1,1,1);
- const letterheadImage=await pdf.embedPng(await loadLetterheadPng()),qr=encodeQrMatrix(issued.verificationUrl);
+ const letterheadBytes=await loadLetterheadPng(),letterheadImage=await pdf.embedPng(letterheadBytes),qr=encodeQrMatrix(issued.verificationUrl);
  const pageWidth=mm(210),pageHeight=mm(297),left=mm(24),right=mm(186),contentWidth=right-left,bottom=mm(27);
  const labelWidth=mm(49),valueWidth=contentWidth-labelWidth;
  let page=null,y=0,pageNumber=0;
