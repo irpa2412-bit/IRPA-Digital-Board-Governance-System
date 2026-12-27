@@ -6,13 +6,13 @@ const employee={uid:"requester",status:"Active",currentAppointment:{title:"Progr
 const member={uid:"requester",status:"Active",currentAppointment:{title:"Programme/Technical Officer",effectiveFrom:"2020-01-01"}};
 const encode=value=>value===null?{nullValue:null}:typeof value==="boolean"?{booleanValue:value}:typeof value==="number"?{integerValue:String(value)}:typeof value==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(value).map(([k,v])=>[k,encode(v)]))}}:{stringValue:String(value)};
 const archive=(id,status="Active")=>({name:"projects/demo/databases/(default)/documents/departmentArchives/"+id,fields:Object.fromEntries(Object.entries({name:"Programme Archive",departmentId:"programmes",departmentName:"Programmes & Field Operations",status,classification:"Internal",archiveType:"Departmental Records"}).map(([k,v])=>[k,encode(v)]))});
-function setup(archives=[],identity="employee"){
+function setup(archives=[],identity="employee",profileOverride=null,authorityRole="Programme/Technical Officer"){
  const calls=[];
  const router=createAuthorizationWorkflowRouter({
   authenticateFirebaseRequest:async()=>({user_id:"requester",email:"requester@example.org"}),
-  readAccessAuthoritySession:async()=>({authorityRole:"Programme/Technical Officer"}),
+  readAccessAuthoritySession:async()=>({authorityRole}),
   getFirestoreAdminAccessToken:async()=>"token",
-  getFirestoreDocumentsByField:async(env,collection,field,value)=>collection==="employees"?(identity==="employee"?[employee]:[]):collection==="members"?(identity==="member"?[member]:[]):[],
+  getFirestoreDocumentsByField:async(env,collection,field,value)=>collection==="employees"?(identity==="employee"?[{...employee,...(profileOverride||{})}]:[]):collection==="members"?(identity==="member"?[{...member,...(profileOverride||{})}]:[]):[],
   firestoreDocumentToPlain:value=>value,
   json:(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{...headers,"content-type":"application/json"}}),
   corsHeaders:()=>({}),
@@ -75,4 +75,21 @@ test("Authorization creation rejects requests without an idempotency key",async(
  assert.equal(response.status,400);
  assert.equal(result.code,"IDEMPOTENCY_KEY_REQUIRED");
  assert.equal(calls.some(x=>x.url.includes(":commit")),false);
+});
+
+
+test("inactive Member Register identities cannot use the Authorization Gateway",async()=>{
+ const {router}=setup([archive("active-one")],"member",{status:"Inactive"});
+ const response=await router(request("/api/authorization-workflow/archives"),{FIREBASE_PROJECT_ID:"demo"});
+ const result=await response.json();
+ assert.equal(response.status,403);
+ assert.equal(result.code,"ACTIVE_MEMBER_OR_EMPLOYEE_PROFILE_REQUIRED");
+});
+
+test("active Member Register identities cannot select an authority outside their current appointment",async()=>{
+ const {router}=setup([archive("active-one")],"member",null,"Executive Director");
+ const response=await router(request("/api/authorization-workflow/archives"),{FIREBASE_PROJECT_ID:"demo"});
+ const result=await response.json();
+ assert.equal(response.status,403);
+ assert.equal(result.code,"SELECTED_AUTHORITY_MISMATCH");
 });
