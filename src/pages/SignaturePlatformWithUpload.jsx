@@ -19,7 +19,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
  const [signingType,setSigningType]=useState("");
  const [declarationAccepted,setDeclarationAccepted]=useState(false);
  const [paletteAuthority,setPaletteAuthority]=useState({status:"checking",role:""});
- const confidentialPaletteAllowed=paletteAuthority.status==="allowed";
+ const paymentSheetPaletteAllowed=paletteAuthority.status==="allowed";
  useEffect(()=>{
   let active=true,requestVersion=0;
   const checkAuthority=async(current,version)=>{
@@ -44,7 +44,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
   return()=>{active=false;unsubscribe();};
  },[]);
  useEffect(()=>{
-  if(paletteAuthority.status!=="allowed"&&signingType==="CONFIDENTIAL"){
+  if(paletteAuthority.status!=="allowed"&&signingType==="PAYMENT_SHEET"){
    setSigningType("");
   }
  },[paletteAuthority.status,signingType]);
@@ -71,7 +71,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
      setDeclarationAccepted(event.target.checked);
      if(!event.target.checked)setSigningType("");
     }}/>
-    <span><strong>Declaration:</strong> I confirm that I am authorised to initiate this signing workflow, have selected the correct signing type, and understand that each signer may access only the document content authorised for them. I will not distribute confidential source material beyond its authorised recipients.</span>
+    <span><strong>Declaration:</strong> I confirm that I am authorised to initiate this signing workflow, have selected the correct signing type, and understand that each invited payee receives an individual payment sheet prepared for their own particulars and signature.</span>
    </label>
    {!declarationAccepted
     ? <p className="signature-confidential-payment-locked" role="status">Complete the declaration before selecting a signing type or opening a signature palette.</p>
@@ -90,27 +90,27 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
           <span className="signature-type-choice__description">Use the existing Signature Invitation palette for ordinary document signing, signer assignments and signature fields.</span>
          </span>
         </label>
-        {confidentialPaletteAllowed&&<label className={"signature-type-choice"+(signingType==="CONFIDENTIAL"?" is-selected":"")} data-testid="signature-type-confidential-choice">
+        {paymentSheetPaletteAllowed&&<label className={"signature-type-choice"+(signingType==="PAYMENT_SHEET"?" is-selected":"")} data-testid="signature-type-payment-sheet-choice">
          <span className="signature-type-choice__card">
           <span className="signature-type-choice__topline">
-           <input type="radio" name="signatureType" value="CONFIDENTIAL" checked={signingType==="CONFIDENTIAL"} onChange={()=>setSigningType("CONFIDENTIAL")}/>
-           <span className="signature-type-choice__eyebrow">CONFIDENTIAL PAYMENT SHEET</span>
-           <span className="signature-type-choice__status">{signingType==="CONFIDENTIAL"?"SELECTED":"SELECT"}</span>
+           <input type="radio" name="signatureType" value="PAYMENT_SHEET" checked={signingType==="PAYMENT_SHEET"} onChange={()=>setSigningType("CONFIDENTIAL")}/>
+           <span className="signature-type-choice__eyebrow">PAYMENT SHEET</span>
+           <span className="signature-type-choice__status">{signingType==="PAYMENT_SHEET"?"SELECTED":"SELECT"}</span>
           </span>
           <strong className="signature-type-choice__title">CONFIDENTIAL</strong>
-          <span className="signature-type-choice__description">Open the confidential Payment Sheet palette. Each signer receives only the content and row authorised for them.</span>
+          <span className="signature-type-choice__description">Open the Payment Sheet palette. Each signer receives only the individual payment document prepared for them.</span>
          </span>
         </label>}
        </div>
-       {paletteAuthority.status==="checking"&&<p className="signature-confidential-payment-locked" role="status">Verifying authority to open the CONFIDENTIAL Payment Sheet palette…</p>}
-       {paletteAuthority.status==="denied"&&<p className="signature-confidential-payment-locked" role="status">The CONFIDENTIAL Payment Sheet palette is reserved for the Executive Director, Director of Internal Oversight and registered Finance Persons. This account is not authorised; NORMAL signing remains available.</p>}
-       {signingType&&<p className="signature-type-choice-group__selected" role="status" aria-live="polite">{signingType==="NORMAL"?"Selected: NORMAL — standard document-signing workflow.":"Selected: CONFIDENTIAL — confidential Payment Sheet palette."}</p>}
+       {paletteAuthority.status==="checking"&&<p className="signature-confidential-payment-locked" role="status">Verifying authority to open the Payment Sheet palette…</p>}
+       {paletteAuthority.status==="denied"&&<p className="signature-confidential-payment-locked" role="status">The Payment Sheet palette is reserved for the Executive Director, Director of Internal Oversight and registered Finance Persons. This account is not authorised; NORMAL signing remains available.</p>}
+       {signingType&&<p className="signature-type-choice-group__selected" role="status" aria-live="polite">{signingType==="NORMAL"?"Selected: NORMAL — standard document-signing workflow.":"Selected: PAYMENT SHEET — individual payee signing documents."}</p>}
       </fieldset>}
   </section>
   {declarationAccepted&&signingType==="NORMAL"&&<section data-testid="normal-signature-palette" aria-label="Normal signature palette">
    <SignaturePlatform signerOnly={signerOnly} signingEnvelopeId={signingEnvelopeId} initialDocument={doc}/>
   </section>}
-  {declarationAccepted&&confidentialPaletteAllowed&&signingType==="CONFIDENTIAL"&&<section data-testid="confidential-payment-sheet-palette" aria-label="Confidential Payment Sheet palette">
+  {declarationAccepted&&paymentSheetPaletteAllowed&&signingType==="PAYMENT_SHEET"&&<section data-testid="payment-sheet-palette" aria-label="Payment Sheet palette">
    <StructuredPaymentSheetPalette/>
   </section>}
   {!signerOnly&&<PaymentSheetAuthorisationInbox/>}
