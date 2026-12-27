@@ -1277,7 +1277,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           if(!reissueLink||typeof sendSignerNotice!=="function")throw new Error("A secure signer re-invitation is unavailable.");
           const sent=await sendSignerNotice({email:row.email,link:reissueLink,kind:"signer"});
           if(sent?.accepted!==true)throw new Error("The re-signing invitation was not accepted by SMTP.");
-          notificationStatus="SENT";record.signers[index].invitationStatus="SENT";
+          notificationStatus="SENT";record.signers[index].invitationStatus="SENT";record.signers[index].status="SENT";
           await appendAudit(record,{event:"PAYMENT_RESIGN_INVITATION_SENT",actorUid:String(actor.uid),signerId:row.signerId,at:now().toISOString()});
         }catch(error){
           notificationStatus="FAILED";record.signers[index].invitationStatus="FAILED";
