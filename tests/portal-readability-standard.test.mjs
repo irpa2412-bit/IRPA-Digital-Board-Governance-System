@@ -104,6 +104,15 @@ test("collapsed EXPAND buttons have WCAG AA contrast in portal and dashboard wor
   );
 });
 
+test("non-dashboard portal canvas uses the shared readable workspace surface", () => {
+  assert.match(tokens, /background:\\s*var\\(--irpa-readable-workspace, #f8faf9\\) !important/);
+});
+test("pane collapse controls have WCAG AA colours before the enhancement observer runs", () => {
+  assert.match(tokens, /button\\.irpa-workspace-pane-collapse-toggle\\[aria-expanded="true"\\][^}]*background-color: #155b3b !important/s);
+  assert.match(tokens, /button\\.irpa-workspace-pane-collapse-toggle\\[aria-expanded="true"\\][^}]*background-image: none !important/s);
+  assert.match(tokens, /button\\.irpa-workspace-pane-collapse-toggle\\[aria-expanded="false"\\][^}]*color: #123d2c !important/s);
+});
+
 test("workspace panes start collapsed and present EXPAND as the default action", () => {
   const initializer = entry.slice(entry.indexOf("function ensurePaneControl"), entry.indexOf("function WorkspacePaneCollapseControls"));
   assert.match(initializer, /if \(!bar\) \{[\s\S]*?pane\.classList\.add\(COLLAPSED_CLASS\);[\s\S]*?\}\s*syncPaneControlState\(pane, heading\);/);
