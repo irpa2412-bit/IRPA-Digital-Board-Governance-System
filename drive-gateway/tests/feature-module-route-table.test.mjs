@@ -24,3 +24,10 @@ test("dispatcher preserves existing routes and registers Finance/Procurement and
   for (const route of added) assert.equal(currentRoutes.filter(line => line === route).length, 1);
   assert.deepEqual(currentRoutes.filter(line => !added.includes(line)), baseline.filter(line => !added.includes(line)));
 });
+
+test("Authorization idempotency header is permitted by Gateway CORS preflight", () => {
+  const current = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  const cors = current.match(/function corsHeaders\\(request\\) \\{[\\s\\S]*?\\n\\}/)?.[0] || "";
+  assert.match(cors, /Access-Control-Allow-Headers/);
+  assert.match(cors, /Idempotency-Key/);
+});
