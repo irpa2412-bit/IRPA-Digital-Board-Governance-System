@@ -467,6 +467,16 @@
       "command": "renew",
       "reason": "Continue the approved cross-portal readability and information architecture repair in PR #1588; preserve existing scope, prohibitions, baseline evidence and lock tests.",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-27T07:02:39.616Z",
+      "expiresAt": "2026-12-30T07:02:39.616Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114415035",
+      "command": "renew",
+      "reason": "Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "prNumber": null
     }
   ],
   "repairWindow": {
