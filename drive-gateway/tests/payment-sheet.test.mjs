@@ -793,3 +793,36 @@ test("structured Payment Sheet rejects payee method changes, invalid methods and
  await assert.rejects(()=>service.createStructured({input:{...base,dataMode:"ACTUAL",actualDataConfirmed:true},requester:{uid:"owner"}}),e=>e.code==="PAYMENT_SHEET_ACTUAL_DATA_GATE_CLOSED");
  assert.equal((await meta.list("paymentSheets")).length,1,"invalid follow-up requests do not create extra payment sheets");
 });
+
+test("requester can assign methods to earlier unsigned structured rows and the payee method is then locked",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{}});
+ const legacy={id:"PAY-LEGACY-0001",documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",confidentialityDeclaration:{accepted:true},paymentMethod:"signer_selected",signers:[
+  {signerId:"legacy-one",email:"one@example.org",status:"PENDING",paymentMethod:null,particularsCiphertext:null,particularsVersion:0},
+  {signerId:"legacy-two",email:"two@example.org",status:"PENDING",paymentMethod:null,particularsCiphertext:null,particularsVersion:0}
+ ],audit:[]};
+ await meta.create("paymentSheets",legacy.id,legacy);
+ const first=await service.setRequesterPaymentMethod({id:legacy.id,signerId:"legacy-one",paymentMethod:"mobile_money",actor:{uid:"payer-uid"}});
+ assert.equal(first.ok,true);assert.equal(first.allPayeeMethodsAssigned,false);
+ let stored=await meta.get("paymentSheets",legacy.id);
+ assert.equal(stored.signers[0].paymentMethod,"mobile_money");
+ assert.equal(stored.paymentMethod,"requester_selection_pending");
+ await assert.rejects(()=>service.setRequesterPaymentMethod({id:legacy.id,signerId:"legacy-two",paymentMethod:"bank_account",actor:{uid:"wrong-user"}}),error=>error.code==="PAYMENT_SHEET_OWNER_REQUIRED");
+ const second=await service.setRequesterPaymentMethod({id:legacy.id,signerId:"legacy-two",paymentMethod:"bank_account",actor:{uid:"payer-uid"}});
+ assert.equal(second.allPayeeMethodsAssigned,true);
+ stored=await meta.get("paymentSheets",legacy.id);
+ assert.equal(stored.paymentMethod,"requester_selected_per_payee");
+ assert.deepEqual(stored.signers.map(row=>row.paymentMethod),["mobile_money","bank_account"]);
+ assert.ok(stored.audit.some(event=>event.event==="PAYMENT_SHEET_REQUESTER_METHOD_ASSIGNED"&&event.signerId==="legacy-one"));
+ await assert.rejects(()=>service.setRequesterPaymentMethod({id:legacy.id,signerId:"legacy-one",paymentMethod:"bank_account",actor:{uid:"payer-uid"}}),error=>error.code==="PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
+});
+
+test("payer method assignment is blocked after payee particulars or signature exist",async()=>{
+ const meta=memoryMeta(),service=createPaymentSheetService({meta,storage:memoryStorage(),env:{}});
+ const record={id:"PAY-LEGACY-0002",documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",ownerCollectionEmail:"payer@example.org",confidentialityDeclaration:{accepted:true},paymentMethod:"signer_selected",audit:[],signers:[
+  {signerId:"details-saved",status:"PENDING",paymentMethod:null,particularsCiphertext:{ciphertext:"synthetic"},particularsVersion:1},
+  {signerId:"signed-row",status:"SIGNED",paymentMethod:null,particularsCiphertext:null,particularsVersion:0,signatureStorageId:"signature-1"}
+ ]};
+ await meta.create("paymentSheets",record.id,record);
+ await assert.rejects(()=>service.setRequesterPaymentMethod({id:record.id,signerId:"details-saved",paymentMethod:"bank_account",actor:{uid:"payer-uid"}}),error=>error.code==="PAYMENT_SHEET_PAYMENT_METHOD_PARTICULARS_EXIST");
+ await assert.rejects(()=>service.setRequesterPaymentMethod({id:record.id,signerId:"signed-row",paymentMethod:"mobile_money",actor:{uid:"payer-uid"}}),error=>error.code==="PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
+});
