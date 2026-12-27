@@ -180,6 +180,8 @@ jobs:
       - name: Create candidate ruleset and update only the Firestore rules release
         id: publish
         shell: bash
+        env:
+          PREVIOUS_RULESET: ${{ steps.capture.outputs.previous_ruleset }}
         run: |
           set -euo pipefail
           current_main="$(git ls-remote origin refs/heads/main | cut -f1)"
@@ -206,6 +208,12 @@ jobs:
             '{release:{name:$name,rulesetName:$ruleset},updateMask:"rulesetName"}' > "$patch_payload"
 
           # Set this before PATCH so a transport or readback failure still activates rollback.
+          latest_main="$(git ls-remote origin refs/heads/main | cut -f1)"
+          test "$latest_main" = "$GITHUB_SHA"
+          current_release="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" "$api/$release_name")"
+          current_live_ruleset="$(jq -r '.rulesetName // empty' <<< "$current_release")"
+          test "$current_live_ruleset" = "$PREVIOUS_RULESET"
+
           echo "patch_attempted=true" >> "$GITHUB_OUTPUT"
           curl --fail --silent --show-error -X PATCH \
             -H "Authorization: Bearer $access_token" \
