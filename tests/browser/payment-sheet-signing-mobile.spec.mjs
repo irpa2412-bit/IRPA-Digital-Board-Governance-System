@@ -97,6 +97,9 @@ test("signer page fits a phone viewport and completes a signing interaction in u
  await page.getByRole("button",{name:"Verify code and open your payment row"}).click();
  await expect(page.getByText("Your assigned copy")).toBeVisible();
  await page.screenshot({path:"artifacts/payment-sheet-signer-phone.png",fullPage:true});
+ await page.setViewportSize({width:1365,height:900});
+ await page.screenshot({path:"artifacts/payment-sheet-signer-desktop.png",fullPage:true});
+ await page.setViewportSize({width:360,height:800});
  await page.getByRole("button",{name:"Draw or type signature"}).click();
  await page.getByRole("button",{name:"Type",exact:true}).click();
  await page.getByLabel("Type your signature").fill("Synthetic Signer");
@@ -116,5 +119,5 @@ test("signer page fits a phone viewport and completes a signing interaction in u
  const desktopDimensions=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));
  expect(desktopDimensions.document,JSON.stringify(desktopDimensions)).toBeLessThanOrEqual(desktopDimensions.viewport);
  expect(desktopDimensions.body,JSON.stringify(desktopDimensions)).toBeLessThanOrEqual(desktopDimensions.viewport);
- await page.screenshot({path:"artifacts/payment-sheet-signer-desktop.png",fullPage:true});
+
 });
