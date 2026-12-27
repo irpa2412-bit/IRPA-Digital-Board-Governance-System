@@ -1,0 +1,170 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createPaymentSheetService} from "../src/paymentSheet.mjs";
+import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
+import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
+
+const ID="PAY-AUTH-TEST-12345678";
+const HASH="a".repeat(64);
+const authority={uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null};
+function record(overrides={}){
+ return {
+  id:ID,documentType:"PAYMENT_SHEET",requesterUid:"requester-1",documentOwnerUid:"requester-1",
+  title:"Field activity allowance",period:"December 2026",status:"IN_PROGRESS",audit:[],
+  signers:[
+   {signerId:"row-1",signerName:"Signer One",email:"one@example.org",status:"SIGNED",confirmed:true,flagged:false,signedStorageId:"signed-one",signedHash:HASH,signedAt:"2026-12-27T08:00:00.000Z"},
+   {signerId:"row-2",signerName:"Signer Two",email:"two@example.org",status:"SIGNED",confirmed:true,flagged:false,signedStorageId:"signed-two",signedHash:"b".repeat(64),signedAt:"2026-12-27T08:05:00.000Z"}
+  ],
+  ...overrides
+ };
+}
+async function setup(data=record()){
+ const meta=memoryMeta(),storage=memoryStorage();
+ await meta.create("paymentSheets",ID,data);
+ const service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2026-12-27T09:00:00.000Z")});
+ return {meta,storage,service};
+}
+
+test("authoriser can decide only complete signed rows and records the authority evidence",async()=>{
+ const {meta,service}=await setup();
+ const result=await service.authoriseRows({
+  id:ID,actor:{uid:"ed-1"},
+  authority,
+  decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
+ });
+ assert.equal(result.ok,true);
+ assert.equal(result.allDecided,false);
+ assert.equal(result.status,"AWAITING_AUTHORISATION");
+ const stored=await meta.get("paymentSheets",ID);
+ assert.equal(stored.signers[0].status,"AUTHORISED");
+ assert.equal(stored.signers[0].authorisation.actorUid,"ed-1");
+ assert.equal(stored.signers[0].authorisation.authorityRole,"Executive Director");
+ assert.equal(stored.signers[0].authorisation.edUid,"ed-1");
+ assert.equal(stored.signers[1].status,"SIGNED");
+ assert.equal(stored.audit.at(-1).event,"PAYMENT_SIGNER_AUTHORISED");
+});
+
+test("rejection requires a reason and keeps the other signer row independent",async()=>{
+ const {meta,service}=await setup();
+ await assert.rejects(()=>service.authoriseRows({
+  id:ID,actor:{uid:"ed-1"},authority,
+  decisions:[{signerId:"row-1",decision:"REJECTED",reason:"  "}]
+ }),error=>error.code==="PAYMENT_SHEET_REJECTION_REASON_REQUIRED");
+ await service.authoriseRows({
+  id:ID,actor:{uid:"ed-1"},authority,
+  decisions:[{signerId:"row-1",decision:"REJECTED",reason:"Signature does not match the required declaration."}]
+ });
+ const stored=await meta.get("paymentSheets",ID);
+ assert.equal(stored.signers[0].status,"REJECTED");
+ assert.equal(stored.signers[0].rejectionReason,"Signature does not match the required declaration.");
+ assert.equal(stored.signers[1].status,"SIGNED");
+});
+
+test("a delegate may authorise on a current ED-issued delegation without a hard-coded job-title list",async()=>{
+ const {meta,service}=await setup();
+ const delegatedAuthority={uid:"alternate-1",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-1",delegationId:"grant-1"};
+ const result=await service.authoriseRows({
+  id:ID,actor:{uid:"alternate-1"},authority:delegatedAuthority,
+  decisions:[{signerId:"row-1",decision:"AUTHORISED"},{signerId:"row-2",decision:"REJECTED",reason:"Supporting particulars are inconsistent."}]
+ });
+ const stored=await meta.get("paymentSheets",ID);
+ assert.equal(result.status,"PARTIALLY_AUTHORISED");
+ assert.equal(stored.signers[0].authorisation.delegationId,"grant-1");
+ assert.equal(stored.signers[1].authorisation.authorityRole,"ED Delegate");
+ assert.equal(stored.signers[1].rejectionReason,"Supporting particulars are inconsistent.");
+});
+
+test("requester self-authorisation is rejected even when the requester claims the ED authority",async()=>{
+ const {service}=await setup();
+ await assert.rejects(()=>service.authoriseRows({
+  id:ID,actor:{uid:"requester-1"},
+  authority:{...authority,uid:"requester-1",edUid:"requester-1"},
+  decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
+ }),error=>error.code==="PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+});
+
+test("unsigned, flagged, unconfirmed and hashless rows cannot be authorised",async()=>{
+ for(const changes of [
+  {status:"SENT"},
+  {flagged:true},
+  {confirmed:false},
+  {signedStorageId:null},
+  {signedHash:"invalid"}
+ ]){
+  const rows=record();rows.signers[0]={...rows.signers[0],...changes};
+  const {service}=await setup(rows);
+  await assert.rejects(()=>service.authoriseRows({
+   id:ID,actor:{uid:"ed-1"},authority,
+   decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
+  }),error=>error.code==="PAYMENT_SHEET_ROW_NOT_READY_FOR_AUTHORISATION");
+ }
+});
+
+test("duplicate rows and already-decided rows cannot be processed twice",async()=>{
+ const {service}=await setup();
+ await assert.rejects(()=>service.authoriseRows({
+  id:ID,actor:{uid:"ed-1"},authority,
+  decisions:[{signerId:"row-1",decision:"AUTHORISED"},{signerId:"row-1",decision:"REJECTED",reason:"duplicate"}]
+ }),error=>error.code==="PAYMENT_SHEET_DECISION_DUPLICATE");
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1"},authority,decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ await assert.rejects(()=>service.authoriseRows({
+  id:ID,actor:{uid:"ed-1"},authority,
+  decisions:[{signerId:"row-1",decision:"REJECTED",reason:"second decision"}]
+ }),error=>error.code==="PAYMENT_SHEET_ROW_NOT_READY_FOR_AUTHORISATION");
+});
+
+test("the Gateway exposes pending per-row authorisation tasks only to a current resolved authoriser",async()=>{
+ const {meta,storage}=await setup();
+ const ctx={
+  firestore:meta,storage,
+  authenticate:async()=>({uid:"ed-1",email:"ed@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentSheetAuthoriser:async user=>user.uid==="ed-1"?authority:null,
+  corsHeaders:()=>({})
+ };
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/authorisation-tasks"),ctx);
+ assert.equal(response.status,200);
+ const payload=await response.json();
+ assert.equal(payload.ok,true);
+ assert.equal(payload.tasks.length,1);
+ assert.equal(payload.tasks[0].id,ID);
+ assert.deepEqual(payload.tasks[0].rows.map(row=>row.signerId),["row-1","row-2"]);
+});
+
+test("the Gateway decision route revalidates the actor and stores row decisions under the sheet lock",async()=>{
+ const {meta,storage}=await setup();
+ const ctx={
+  firestore:meta,storage,
+  authenticate:async()=>({uid:"ed-1",email:"ed@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentSheetAuthoriser:async user=>user.uid==="ed-1"?authority:null,
+  corsHeaders:()=>({})
+ };
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
+  method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}]})
+ }),ctx);
+ assert.equal(response.status,200);
+ const payload=await response.json();
+ assert.equal(payload.ok,true);
+ const stored=await meta.get("paymentSheets",ID);
+ assert.equal(stored.signers[0].status,"AUTHORISED");
+ assert.equal(stored.signers[1].status,"SIGNED");
+});
+
+test("the Gateway does not permit a requester who is also the ED to authorise their own sheet",async()=>{
+ const {meta,storage}=await setup(record({requesterUid:"ed-1",documentOwnerUid:"ed-1"}));
+ const ctx={
+  firestore:meta,storage,
+  authenticate:async()=>({uid:"ed-1",email:"ed@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentSheetAuthoriser:async()=>authority,
+  corsHeaders:()=>({})
+ };
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
+  method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}]})
+ }),ctx);
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).code,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+});
