@@ -32,7 +32,7 @@ const ctx={
  }),
  paymentSheetEncryptionKey:Buffer.alloc(32,9).toString("base64url"),
  resolvePaymentPaletteAuthority:user=>resolvePaymentSheetPaletteAuthority({user,verifyAuthority:async(candidate,role)=>({verified:String(candidate?.email||"").toLowerCase()==="irpa-test-sender@example.invalid"&&role==="Executive Director",authorityRole:role}),verifyOffice:async()=>false}),
- resolvePaymentSheetAuthoriserCandidates:async requesterUid=>String(requesterUid)!=="synthetic-requester"?[{uid:"synthetic-requester",email:"requester@example.invalid",authorityRole:"Executive Director",appointmentTitle:"Executive Director"}]:[{uid:"synthetic-authoriser",displayName:"Synthetic Authoriser",email:"authoriser@example.invalid",authorityRole:"Executive Director",appointmentTitle:"Executive Director"}],
+ resolvePaymentSheetAuthoriserCandidates:async requesterUid=>String(requesterUid)!=="synthetic-authoriser"?[{uid:"synthetic-authoriser",displayName:"Synthetic Authoriser",email:"authoriser@example.invalid",authorityRole:"Executive Director",appointmentTitle:"Executive Director"}]:[],
  assertPaymentSheetAuthoriserEligible:async ({requesterUid,authoriserUid})=>{if(String(authoriserUid)==="synthetic-authoriser"&&String(requesterUid)!=="synthetic-authoriser")return{uid:"synthetic-authoriser",displayName:"Synthetic Authoriser",email:"authoriser@example.invalid",authorityRole:"Executive Director",appointmentTitle:"Executive Director"};throw Object.assign(new Error("Not eligible"),{status:403,code:"APPROVER_NOT_ELIGIBLE"});},
  paymentSheetActualDataGate:async()=>false,
  appUrl:"https://test.irpa.example",
