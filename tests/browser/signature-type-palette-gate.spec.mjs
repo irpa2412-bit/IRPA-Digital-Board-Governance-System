@@ -1,7 +1,7 @@
 import {test,expect} from "playwright/test";
 
 function colorChannels(value){
- const match=String(value).match(/[\\d.]+/g);
+ const match=String(value).match(/[\d.]+/g);
  if(!match||match.length<3)throw new Error("Expected a computed RGB colour, received "+value);
  return match.slice(0,3).map(Number);
 }
@@ -40,7 +40,7 @@ test("declaration gates both high-contrast signing choices and their palettes",a
   scrollWidth:el.scrollWidth,
   clientWidth:el.clientWidth
  }));
- expect(mobileLayout.columns.trim().split(/\\s+/)).toHaveLength(1);
+ expect(mobileLayout.columns.trim().split(/\s+/)).toHaveLength(1);
  expect(mobileLayout.scrollWidth).toBeLessThanOrEqual(mobileLayout.clientWidth+1);
 
  const normalVisual=await normalChoice.locator(".signature-type-choice__card").evaluate(el=>({
