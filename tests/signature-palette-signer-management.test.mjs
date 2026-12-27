@@ -56,7 +56,7 @@ test("signature palette contrast overrides are scoped to the Signature Portal wr
 
 test("the structured Payment Sheet is the payment-specific palette exposed in Signature Portal",()=>{
   assert.ok(uploadSource.includes('import StructuredPaymentSheetPalette from "./StructuredPaymentSheetPalette";'));
-  assert.ok(uploadSource.includes("<StructuredPaymentSheetPalette/>"));
+  assert.ok(uploadSource.includes("<StructuredPaymentSheetPalette declarationAccepted={declarationAccepted} declarationAcceptedAt={declarationAcceptedAt}/>"));
   assert.ok(!uploadSource.includes("ConfidentialPaymentSheetPalette"));
   assert.ok(!uploadSource.includes("existing-pdf-confidential-workflow"));
   assert.ok(!uploadSource.includes("showLegacyPaymentWorkflow"));
@@ -150,7 +150,7 @@ test("both signature palettes are gated by the declaration before either can ope
 
 test("NORMAL uses the existing SignaturePlatform and PAYMENT SHEET uses only the structured Payment Sheet palette",()=>{
   assert.ok(uploadSource.includes('<SignaturePlatform signerOnly={signerOnly} signingEnvelopeId={signingEnvelopeId} initialDocument={doc}/>'));
-  assert.ok(uploadSource.includes('<StructuredPaymentSheetPalette/>'));
+  assert.ok(uploadSource.includes('<StructuredPaymentSheetPalette declarationAccepted={declarationAccepted} declarationAcceptedAt={declarationAcceptedAt}/>'));
   assert.ok(uploadSource.includes('value="NORMAL" checked={signingType==="NORMAL"}'));
   assert.ok(uploadSource.includes('value="PAYMENT_SHEET" checked={signingType==="PAYMENT_SHEET"}'));
   assert.ok(uploadSource.includes("STANDARD DOCUMENT SIGNING"));
