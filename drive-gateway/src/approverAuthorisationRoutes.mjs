@@ -4,12 +4,12 @@ import { FORM_TEMPLATE_APPROVAL_SCOPE } from "../../src/authorization/formExecut
 const FINANCE_APPROVAL_DOC_TYPES=Object.freeze(["FINANCE_JOURNAL","PAYMENT_VOUCHER","EXPENSE_CLAIM","DONOR_FUNDER_CHANGE","REPORTING_DEADLINE_EXCEPTION","FINANCE_BUDGET","FUND_RELEASE","ACCOUNTING_CONTROL_CHANGE","CASH_RECEIPT"]);
 const ALL_APPROVAL_DOC_TYPES=new Set([...Object.keys(IRPA_DOCUMENT_TYPES),...FINANCE_APPROVAL_DOC_TYPES,FORM_TEMPLATE_APPROVAL_SCOPE]);
 const norm=v=>String(v??"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
-const date=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?null:d;};
+const date=v=>{if(!v)return null;if(v instanceof Date)return Number.isNaN(v.getTime())?null:v;if(typeof v==="object"&&typeof v.toDate==="function")return v.toDate();if(typeof v==="object"&&Number.isFinite(Number(v.seconds)))return new Date(Number(v.seconds)*1000);const d=new Date(v);return Number.isNaN(d.getTime())?null:d;};
 const endDate=v=>{const raw=String(v??"");if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return new Date(raw+"T23:59:59.999Z");return date(v);};
 const active=r=>{const s=[r?.status,r?.employmentStatus,r?.registrationStatus].filter(v=>v!==null&&v!==undefined&&String(v).trim()!=="").map(v=>String(v).trim().toLowerCase());return s.some(v=>["active","activated","registered"].includes(v))&&!s.some(v=>["inactive","suspended","former","terminated","archived"].includes(v));};
 const appointment=r=>r?.currentAppointment&&typeof r.currentAppointment==="object"?r.currentAppointment:(Array.isArray(r?.appointments)?r.appointments.find(a=>a?.current!==false)||r:r||{});
 const title=r=>String(appointment(r).title||appointment(r).position||appointment(r).designation||r?.role||r?.position||"");
-const current=r=>{const rows=Array.isArray(r?.appointments)?r.appointments:[],currentRow=r?.currentAppointment&&typeof r.currentAppointment==="object"?[r.currentAppointment]:[],candidates=currentRow.length?currentRow:rows.length?rows:[r];return candidates.some(a=>{const start=date(a.effectiveFrom||a.startDate||r?.appointmentStartDate||r?.startDate),end=endDate(a.effectiveTo||a.endDate||r?.appointmentEndDate||r?.endDate);return !!start&&start<=new Date()&&(!end||end>=new Date())&&a.current!==false&&r?.appointmentCurrent!==false;});};
+const current=r=>{const rows=Array.isArray(r?.appointments)?r.appointments:[],currentRow=r?.currentAppointment&&typeof r.currentAppointment==="object"?[r.currentAppointment]:[],candidates=currentRow.length?currentRow:rows.length?rows:[r];return candidates.some(a=>{const start=date(a.effectiveFrom||a.effectiveFromAt||a.startDate||r?.appointmentStartDate||r?.startDate),end=endDate(a.effectiveTo||a.effectiveToAt||a.endDate||r?.appointmentEndDate||r?.endDate);return !!start&&start<=new Date()&&(!end||end>=new Date())&&a.current!==false&&r?.appointmentCurrent!==false;});};
 const ed=r=>active(r)&&current(r)&&norm(title(r))==="executivedirector";
 const FINANCE_DELEGATE_TITLES=new Set(["financeofficer","financeassistant","financeaccountant","accountant","accountsofficer","financemanager","directorfinanceadministration","directoroffinanceadministration","directorinternaloversight","directorofinternaloversight","internaloversightdirector"]);
 const isFinanceScope=types=>Array.isArray(types)&&types.length>0&&types.every(type=>FINANCE_APPROVAL_DOC_TYPES.includes(String(type).toUpperCase()));
@@ -33,7 +33,7 @@ export function createApproverAuthorisationRouter(deps){
    getFirestoreDocumentsByField(env,"employees","employmentStatus","Active",token,500),
    getFirestoreDocumentsByField(env,"employees","registrationStatus","Activated",token,500)
   ]);
-  return [...new Map([...a,...b,...c].map(firestoreDocumentToPlain).filter(x=>x?.uid).map(x=>[String(x.uid),x])).values()];
+  return [...new Map([...a,...b,...c].map(raw=>{const row=firestoreDocumentToPlain(raw)||{};const id=String(raw?.name||"").split("/").pop()||String(row.id||"");const uid=String(row.uid||row.firebaseAuthUid||row.authUid||id).trim();return uid?{...row,id:id||row.id||uid,uid}:null;}).filter(Boolean).map(x=>[String(x.uid),x])).values()];
  }
  async function queryRows(env,token,collection,field,value){
   return (await getFirestoreDocumentsByField(env,collection,field,value,token,500)).map(x=>({...firestoreDocumentToPlain(x),id:x?.name?.split("/").pop()||firestoreDocumentToPlain(x)?.id}));
@@ -48,7 +48,7 @@ export function createApproverAuthorisationRouter(deps){
    const headers=corsHeaders(request);if(request.method!=="GET")return json({ok:false,error:"Method not allowed."},405,headers);
    let claims;try{claims=await authenticateFirebaseRequest(request,env);}catch{return json({ok:false,error:"Authentication is required."},401,headers);}
    const uid=String(claims?.user_id||"").trim();if(!uid)return json({ok:false,error:"Authentication is required."},401,headers);
-   const token=await getFirestoreAdminAccessToken(env),staff=await employees(env,token),employee=staff.find(x=>String(x.uid)===uid);
+   const token=await getFirestoreAdminAccessToken(env),staff=await employees(env,token),employee=staff.find(x=>[x.uid,x.firebaseAuthUid,x.authUid,x.id].some(value=>String(value||"")===uid));
    if(!employee||!eligibleInitiator(employee))return json({ok:true,portals:[],documentTypes:[]},200,headers);
    const grantDocs=await getFirestoreDocumentsByField(env,"approverDelegations","employeeUid",uid,token,500);const grants=grantDocs.map(raw=>{const row=firestoreDocumentToPlain(raw)||{};return {...row,id:String(raw?.name||"").split("/").pop()||String(row.id||"")};});const now=new Date();
    const live=grants.filter(g=>String(g.employeeUid)===uid&&String(g.grantType||"").toUpperCase()==="INITIATOR"&&["ACTIVE","APPROVED"].includes(String(g.status||"").toUpperCase())&&date(g.effectiveFrom)&&date(g.effectiveFrom)<=now&&(!g.effectiveTo||endDate(g.effectiveTo)>=now));
