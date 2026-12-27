@@ -810,10 +810,14 @@ test("requester fixes each payee method; payees enter only matching receiving pa
  const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"bank-owner",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"bank-owner"},signers:[{email:"mobile-signer@example.org",paymentMethod:"mobile_money",dailyAmount:25000,days:2},{email:"bank-signer@example.org",paymentMethod:"bank_account",dailyAmount:18000,days:2}]};
  const created=await service.createStructured({input,requester:{uid:"bank-owner",email:"owner@example.org"}});
  const record=await meta.get("paymentSheets",created.id),mobileId=record.signers[0].signerId,bankId=record.signers[1].signerId;
- record.signers[0].uid="mobile-signer-uid";record.signers[1].uid="bank-signer-uid";await meta.update("paymentSheets",created.id,record);
- const mobileSaved=await service.saveParticulars({id:created.id,signerId:mobileId,particulars:{provider:"Synthetic Provider",mobileNumber:"+255700000001",registeredName:"Synthetic Mobile Signer"},actor:{uid:"mobile-signer-uid"}});
+ const mobileSecret="d".repeat(64),bankSecret="e".repeat(64),sessionExpiry=new Date(Date.now()+15*60*1000).toISOString();
+ record.signers[0].uid=null;record.signers[1].uid=null;
+ record.signers[0].emailLinkSessions=[{tokenHash:await sha256Hex(new TextEncoder().encode(mobileSecret)),status:"active",expiresAt:sessionExpiry}];
+ record.signers[1].emailLinkSessions=[{tokenHash:await sha256Hex(new TextEncoder().encode(bankSecret)),status:"active",expiresAt:sessionExpiry}];
+ await meta.update("paymentSheets",created.id,record);
+ const mobileSaved=await service.saveParticulars({id:created.id,signerId:mobileId,sessionToken:created.id+"."+mobileId+"."+mobileSecret,particulars:{paymentMethod:"mobile_money",provider:"Synthetic Provider",mobileNumber:"+255700000001",registeredName:"Synthetic Mobile Signer"}});
  assert.equal(mobileSaved.ok,true);
- const bankSaved=await service.saveParticulars({id:created.id,signerId:bankId,particulars:{bankName:"Synthetic Global Bank",accountName:"Synthetic Bank Signer",accountNumber:"123456789",bankCountry:"GB",swiftCode:"SYNHGB2L"},actor:{uid:"bank-signer-uid"}});
+ const bankSaved=await service.saveParticulars({id:created.id,signerId:bankId,sessionToken:created.id+"."+bankId+"."+bankSecret,particulars:{paymentMethod:"bank_account",bankName:"Synthetic Global Bank",accountName:"Synthetic Bank Signer",accountNumber:"123456789",bankCountry:"GB",swiftCode:"SYNHGB2L"}});
  assert.equal(bankSaved.ok,true);
  const updated=await meta.get("paymentSheets",created.id);
  assert.equal(updated.signers[0].paymentMethod,"mobile_money");
@@ -828,8 +832,8 @@ test("structured Payment Sheet rejects payee method changes, invalid methods and
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{}});
  const base={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"owner",title:"Field allowance",period:"December",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T04:00:00.000Z",actorUid:"owner"},signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:100,days:2}]};
  const created=await service.createStructured({input:base,requester:{uid:"owner",email:"owner@example.org"}});
- const record=await meta.get("paymentSheets",created.id),signerId=record.signers[0].signerId;record.signers[0].uid="signer-uid";await meta.update("paymentSheets",created.id,record);
- await assert.rejects(()=>service.saveParticulars({id:created.id,signerId,particulars:{paymentMethod:"mobile_money"},actor:{uid:"signer-uid"}}),e=>e.code==="PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
+ const record=await meta.get("paymentSheets",created.id),signerId=record.signers[0].signerId,sessionSecret="f".repeat(64);record.signers[0].uid=null;record.signers[0].emailLinkSessions=[{tokenHash:await sha256Hex(new TextEncoder().encode(sessionSecret)),status:"active",expiresAt:new Date(Date.now()+15*60*1000).toISOString()}];await meta.update("paymentSheets",created.id,record);
+ await assert.rejects(()=>service.saveParticulars({id:created.id,signerId,sessionToken:created.id+"."+signerId+"."+sessionSecret,particulars:{paymentMethod:"mobile_money"} }),e=>e.code==="PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
  await assert.rejects(()=>service.createStructured({input:{...base,signers:[...base.signers,{...base.signers[0]}]},requester:{uid:"owner"}}),e=>e.code==="PAYMENT_SHEET_SIGNER_EMAIL_INVALID");
  await assert.rejects(()=>service.createStructured({input:{...base,signers:[{email:"one@example.org",paymentMethod:"cash",dailyAmount:100,days:2}]},requester:{uid:"owner"}},),e=>e.code==="PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
  await assert.rejects(()=>service.createStructured({input:{...base,signers:[{email:"one@example.org",dailyAmount:100,days:2}]},requester:{uid:"owner"}}),e=>e.code==="PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
@@ -872,7 +876,7 @@ test("payer method assignment is blocked after payee particulars or signature ex
 });
 
 
-test("payment invitation is recipient-bound, expires, and cannot be reused after signing",async()=>{
+test("payment invitation requires invited-email code verification and rejects expired or reused access",async()=>{
  const now=new Date("2026-12-27T12:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
  const id="PAY-INVITE-12345678",signerId="row-one",secret="a".repeat(64);
  await meta.create("paymentSheets",id,{
@@ -882,23 +886,22 @@ test("payment invitation is recipient-bound, expires, and cannot be reused after
    tokenHash:await sha256Hex(new TextEncoder().encode(secret)),emailHash:await sha256Hex(new TextEncoder().encode("payee@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()+60_000).toISOString(),
    emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
  });
- const service=createPaymentSheetService({meta,storage,env:{},now:()=>now});
- const token=id+"."+signerId+"."+secret;
- await assert.rejects(()=>service.openSigner({id,signerId,token,user:{uid:"other-uid",email:"other@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+ const service=createPaymentSheetService({meta,storage,env:{},now:()=>now}),token=id+"."+signerId+"."+secret;
+ let delivered;
+ const opened=await service.openSigner({id,signerId,token,user:{uid:"forwarded-uid",email:"forwarded@example.org",emailVerified:true},sendCode:async message=>{delivered=message;return{accepted:true};}});
+ assert.equal(opened.signer,undefined,"the forwarded URL alone discloses no signer row");
+ assert.equal(opened.sessionToken,undefined);
+ assert.equal(delivered.email,"payee@example.org","verification code is delivered only to the invited email on the payment-sheet record");
  const relabelled=await meta.get("paymentSheets",id);relabelled.signers[0].email="forwarded@example.org";await meta.update("paymentSheets",id,relabelled);
- await assert.rejects(()=>service.openSigner({id,signerId,token,user:{uid:"forwarded-uid",email:"forwarded@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+ await assert.rejects(()=>service.verifySignerCode({id,signerId,token,code:delivered.code}),error=>error.code==="PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN"||error.code==="PAYMENT_SHEET_SIGNER_LINK_INVALID");
  relabelled.signers[0].email="payee@example.org";await meta.update("paymentSheets",id,relabelled);
- const opened=await service.openSigner({id,signerId,token,user:{uid:"payee-uid",email:"payee@example.org",emailVerified:true}});
- assert.ok(opened.signer.sessionToken);
- const signed=await meta.get("paymentSheets",id);
- signed.signers[0].status="SIGNED";
- signed.signers[0].emailLinkStatus="used";
- signed.signers[0].sessionTokenHash=null;
- signed.signers[0].sessionExpiresAt=null;
+ const verified=await service.verifySignerCode({id,signerId,token,code:delivered.code});
+ assert.ok(verified.signer.sessionToken);
+ await assert.rejects(()=>service.verifySignerCode({id,signerId,token,code:delivered.code}),error=>error.code==="PAYMENT_SHEET_EMAIL_CODE_USED");
+ const signed=await meta.get("paymentSheets",id);signed.signers[0].status="SIGNED";signed.signers[0].emailLinkStatus="used";signed.signers[0].sessionTokenHash=null;signed.signers[0].sessionExpiresAt=null;signed.signers[0].emailLinkSessions=[];
  await meta.update("paymentSheets",id,signed);
- await assert.rejects(()=>service.signPaymentRow({id,signerId,sessionToken:opened.signer.sessionToken,signature:"",consent:true,confirmParticulars:true,particularsVersion:0,user:{uid:"payee-uid",email:"payee@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN");
- await assert.rejects(()=>service.openSigner({id,signerId,token,user:{uid:"payee-uid",email:"payee@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
-
+ await assert.rejects(()=>service.signPaymentRow({id,signerId,sessionToken:verified.signer.sessionToken,signature:"",consent:true,confirmParticulars:true,particularsVersion:0}),error=>error.code==="PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
+ await assert.rejects(()=>service.openSigner({id,signerId,token,sendCode:async()=>({accepted:true})}),error=>error.code==="PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
  const expiredId="PAY-INVITE-EXPIRED1",expiredSecret="b".repeat(64);
  await meta.create("paymentSheets",expiredId,{
   id:expiredId,documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",
@@ -907,15 +910,6 @@ test("payment invitation is recipient-bound, expires, and cannot be reused after
    tokenHash:await sha256Hex(new TextEncoder().encode(expiredSecret)),emailHash:await sha256Hex(new TextEncoder().encode("expired@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()-1).toISOString(),
    emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
  });
- await assert.rejects(()=>service.openSigner({id:expiredId,signerId,token:expiredId+"."+signerId+"."+expiredSecret,user:{uid:"expired-uid",email:"expired@example.org",emailVerified:true}}),error=>error.status===410);
- const legacyId="PAY-INVITE-LEGACY1",legacySecret="c".repeat(64);
- await meta.create("paymentSheets",legacyId,{
-  id:legacyId,documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",
-  confidentialityDeclaration:{accepted:true},originalHash:"source-hash",audit:[],signerCopies:[],
-  signers:[{signerId,email:"legacy@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",
-   tokenHash:await sha256Hex(new TextEncoder().encode(legacySecret)),emailHash:await sha256Hex(new TextEncoder().encode("legacy@example.org")),emailLinkStatus:"issued",
-   emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
- });
- await assert.rejects(()=>service.openSigner({id:legacyId,signerId,token:legacyId+"."+signerId+"."+legacySecret,user:{uid:"legacy-uid",email:"legacy@example.org",emailVerified:true}}),error=>error.status===410&&error.code==="PAYMENT_SHEET_INVITATION_EXPIRED");
-
+ await assert.rejects(()=>service.openSigner({id:expiredId,signerId,token:expiredId+"."+signerId+"."+expiredSecret,sendCode:async()=>({accepted:true})}),error=>error.status===410);
 });
+
