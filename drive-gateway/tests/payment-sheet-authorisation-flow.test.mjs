@@ -168,3 +168,41 @@ test("the Gateway does not permit a requester who is also the ED to authorise th
  assert.equal(response.status,403);
  assert.equal((await response.json()).code,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
 });
+
+
+test("Executive Director and every Internal Oversight role alias are read-only for creation",async()=>{
+ for(const [role,oversightRole] of [
+  ["Executive Director","Executive Director"],
+  ["Directorate of Internal Oversight","Director Internal Oversight"],
+  ["Internal Oversight Personnel",null],
+  ["Director of Internal Oversight",null]
+ ]){
+  const ctx={
+   firestore:memoryMeta(),storage:memoryStorage(),
+   authenticate:async()=>({uid:"oversight-user",email:"oversight@example.org",emailVerified:true}),
+   verifyFreshEmail:async user=>user,
+   resolvePaymentPaletteAuthority:async()=>role,
+   resolvePaymentOversightAuthority:async()=>oversightRole,
+   corsHeaders:()=>({})
+  };
+  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
+   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({})
+  }),ctx);
+  assert.equal(response.status,403,role);
+  assert.equal((await response.json()).code,"PAYMENT_SHEET_OVERSIGHT_CANNOT_CREATE",role);
+ }
+});
+
+test("Executive Director and DIO aliases cannot use the legacy PDF preparation endpoint",async()=>{
+ for(const role of ["Executive Director","Directorate of Internal Oversight","Internal Oversight Personnel","Director of Internal Oversight"]){
+  const ctx={
+   authenticate:async()=>({uid:"oversight-user",email:"oversight@example.org",emailVerified:true}),
+   resolvePaymentPaletteAuthority:async()=>role,
+   resolvePaymentOversightAuthority:async()=>null,
+   corsHeaders:()=>({})
+  };
+  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",body:""}),ctx);
+  assert.equal(response.status,403,role);
+  assert.equal((await response.json()).code,"PAYMENT_SHEET_OVERSIGHT_CANNOT_CREATE",role);
+ }
+});
