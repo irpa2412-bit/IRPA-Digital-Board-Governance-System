@@ -62,6 +62,7 @@ test("existing combined production Firestore workflow remains manual and separat
   assert.match(source, /--only firestore:indexes/);
   assert.doesNotMatch(source, /--only firestore:rules(?:,firestore:indexes)?/);
   assert.match(source, /environment: production/);
+  assert.match(source, /group: irpa-firestore-production-release/);
   const firebaseHosting = readWorkflow(".github/workflows/firebase-deploy.yml");
   assert.match(firebaseHosting, /--only hosting/);
   assert.doesNotMatch(firebaseHosting, /Deploy Firestore Rules and Indexes/);
