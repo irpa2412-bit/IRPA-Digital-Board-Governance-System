@@ -276,7 +276,7 @@ test("each registered Finance role and the IT Specialist can access, initiate, s
    firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
    authenticate:async request=>identities[request.headers.get("x-test-uid")||requesterUid]||null,
    verifyFreshEmail:async user=>user,
-   resolvePaymentSheetRequester:async user=>user?.registeredRole?{active:true,role:user.registeredRole,sourceCollection:"employees"}:{active:false},
+   resolvePaymentSheetRequester:async user=>user?.registeredRole?{active:true,role:user.registeredRole,sourceCollection:user.registerSourceCollection||"employees"}:{active:false},
    resolvePaymentSheetAuthoriserEmail:async email=>email===edEmail?{authorised:true,status:"ASSIGNED",uid:edUid,email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"},
    resolvePaymentSheetAuthoriser:async user=>user?.uid===edUid?edAuthority:null,
    resolvePaymentFinanceAuthority:async user=>FINANCE_REGISTER_ROLES.includes(user?.registeredRole),
