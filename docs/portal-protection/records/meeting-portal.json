@@ -454,7 +454,8 @@
       "src/components/DonorFunderRelations.jsx",
       "src/firebase/signaturePlatform.js",
       "src/pages/SignaturePlatform.jsx",
-      "drive-gateway/src/index.js"
+      "drive-gateway/src/index.js",
+      "src/components/PaymentSheetSignaturePad.jsx"
     ],
     "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\nThe shared signaturePlatform client module adds an authenticated request helper for removing only an owner's personal Signature Portal item; the institutional source, meeting workflows, meeting records and Meeting Portal behavior remain unchanged. PR #1607 also extends the shared Signature Platform signing-draft path with an optional confidential-document designation and explicit authenticated owner acknowledgement. Meeting Portal daily-attendance owner-first dispatch uses the common authenticated Gateway draft validator; no meeting authority, attendance, quorum, voting or record behavior changes.",
     "prohibitedChanges": [
