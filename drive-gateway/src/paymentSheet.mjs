@@ -9,6 +9,27 @@ const HEX = /^[a-f0-9]{64}$/i;
 const clean = value => String(value ?? "").trim();
 const fail = (message, status=400, code="PAYMENT_SHEET_INVALID") => Object.assign(new Error(message), {status,code});
 const iso = value => new Date(value).toISOString();
+const STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0";
+const isStructuredPaymentSheet=record=>record?.documentType==="PAYMENT_SHEET"&&record?.confidentialityDeclaration?.accepted===true&&record?.confidentialityDeclaration?.version===STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION;
+const updateStructuredPaymentSheetStatus=record=>{
+  if(!isStructuredPaymentSheet(record))return record?.status||"";
+  const rows=Array.isArray(record.signers)?record.signers:[];
+  if(!rows.length)return record.status||"PREPARED";
+  const terminal=rows.every(row=>["AUTHORISED","REJECTED"].includes(String(row.status)));
+  if(terminal){
+    const authorised=rows.filter(row=>row.status==="AUTHORISED").length;
+    record.status=authorised===rows.length?"AUTHORISED":authorised===0?"REJECTED":"PARTIALLY_AUTHORISED";
+  }else if(rows.every(row=>["SIGNED","AUTHORISED","REJECTED"].includes(String(row.status)))){
+    record.status="AWAITING_AUTHORISATION";
+  }else if(rows.some(row=>["SIGNED","AUTHORISED","REJECTED"].includes(String(row.status)))){
+    record.status="IN_PROGRESS";
+  }else if(rows.every(row=>row.status==="SENT")){
+    record.status="INVITATIONS_SENT";
+  }else if(rows.some(row=>row.status==="SENT")){
+    record.status="IN_PROGRESS";
+  }
+  return record.status;
+};
 
 // Admit the full Finance function, including its registered personnel and finance-specific posts.
 // Eligibility is still verified against the authenticated person's active register appointment.
@@ -738,7 +759,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           requesterPaymentDetailsStorageId,requesterPaymentDetailsHash,
           sessionTokenHash:null,sessionExpiresAt:null
         });
-        record.status=record.signers.every(item=>item.status==="SIGNED"||item.status==="PAID")?"SIGNED":"IN_PROGRESS";
+        if(isStructuredPaymentSheet(record))updateStructuredPaymentSheetStatus(record);else record.status=record.signers.every(item=>item.status==="SIGNED"||item.status==="PAID")?"SIGNED":"IN_PROGRESS";
         const rebuildCompiledFromSource=row.status==="SIGNED"&&record.signers[index].signatureHistory?.length>0;
         compiled=await buildCompiledSheet(record,rebuildCompiledFromSource?{}:{baseStorageId:previousCompiledStorageId||record.originalStorageId,signerIds:[row.signerId]});
         record.compiledSheetStorageId=compiled.storageId;record.compiledSheetHash=compiled.hash;record.compiledSheetUpdatedAt=at;
@@ -757,7 +778,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         catch(error){notificationStatus="FAILED";await appendAudit(record,{event:"PAYMENT_REQUESTER_NOTIFICATION_FAILED",actorUid:String(user.uid),signerId:row.signerId,at:now().toISOString(),code:String(error?.code||"MAIL_DELIVERY_FAILED")});}
       }
       if(notificationStatus!=="NOT_CONFIGURED")await saveRecord(record);
-      return {ok:true,status:row.status,allSigned:record.status==="SIGNED",signedAt:at,notificationStatus,compiledSheetHash:record.compiledSheetHash};
+      return {ok:true,status:row.status,allSigned:isStructuredPaymentSheet(record)?record.signers.every(item=>["SIGNED","AUTHORISED","REJECTED"].includes(String(item.status))):record.status==="SIGNED",signedAt:at,notificationStatus,compiledSheetHash:record.compiledSheetHash};
     },
     async requesterSignedDocument({id,signerId,actor}) {
       const record=await getRecord(id);
@@ -828,6 +849,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     },
     async authoriseRows({id,actor,authority,decisions}) {
       const record=await getRecord(id),uid=String(actor?.uid||"");
+      if(!isStructuredPaymentSheet(record))throw fail("Per-signer authorisation applies only to the current structured Payment Sheet workflow.",409,"PAYMENT_SHEET_STAGE2_RECORD_REQUIRED");
       if(!uid||authority?.uid!==uid||!["Executive Director","ED Delegate"].includes(String(authority?.authorityRole||""))||!String(authority?.edUid||""))throw fail("The current Executive Director or a current ED delegate must be resolved by the Gateway before a decision.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
       if(authority.authorityRole==="Executive Director"&&String(authority.edUid)!==uid)throw fail("The Executive Director office-holder identity does not match the authenticated actor.",403,"PAYMENT_SHEET_ED_IDENTITY_MISMATCH");
       if(authority.authorityRole==="ED Delegate"&&(authority.capacity!=="DELEGATE"||!String(authority.delegationId||"")))throw fail("A valid ED delegation record is required for an alternate authoriser.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
@@ -883,11 +905,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           signedHash:row.signedHash
         });
       }
+      updateStructuredPaymentSheetStatus(record);
       const allDecided=record.signers.every(row=>["AUTHORISED","REJECTED"].includes(String(row.status)));
-      const authorisedCount=record.signers.filter(row=>row.status==="AUTHORISED").length;
-      if(allDecided)record.status=authorisedCount===record.signers.length?"AUTHORISED":authorisedCount===0?"REJECTED":"PARTIALLY_AUTHORISED";
-      else if(record.signers.every(row=>["SIGNED","AUTHORISED","REJECTED"].includes(String(row.status))))record.status="AWAITING_AUTHORISATION";
-      else record.status="IN_PROGRESS";
       await saveRecord(record);
       return {
         ok:true,
@@ -1269,6 +1288,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         record.status="IN_PROGRESS";
       }
       record.signers[index]=next;
+      if(isStructuredPaymentSheet(record))updateStructuredPaymentSheetStatus(record);
       await appendAudit(record,{event:"PAYMENT_PARTICULARS_ENCRYPTED",actorUid:actor.uid,signerId:row.signerId,at:now().toISOString(),version:updated.particularsVersion,requiresResigning:afterSignature});
       await saveRecord(record);
       let notificationStatus="NOT_REQUIRED";
@@ -1311,6 +1331,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     },
     async markPaid({id,signerId,actor,idempotencyKey,financeAuthorized=false}) {
       const record=await getRecord(id);
+      if(isStructuredPaymentSheet(record))throw fail("A structured Payment Sheet ends at AUTHORISED or REJECTED and does not record payment execution or a PAID state.",409,"PAYMENT_SHEET_NO_PAYMENT_EXECUTION");
       const designatedFinance=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
       if(String(actor?.uid||"")!==record.requesterUid&&!designatedFinance)throw fail("Only the payer or the designated Finance office may mark payment.",403,"PAYMENT_MARK_PAID_FORBIDDEN");
       const index=record.signers.findIndex(row=>row.signerId===String(signerId));
