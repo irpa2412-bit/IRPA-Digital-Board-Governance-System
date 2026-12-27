@@ -38,6 +38,35 @@ test("the current Executive Director resolves as the default AUTHORISER",async()
  assert.equal(result.delegationId,null);
 });
 
+test("legacy delegation records without grantType retain the existing APPROVER default",async()=>{
+ const legacy={...delegated()};delete legacy.grantType;
+ const {resolve}=makeResolver({
+  employees:[employee("ed-1","Executive Director"),employee("alternate-1","Programme Officer")],
+  delegations:[legacy]
+ });
+ const result=await resolve({uid:"alternate-1",emailVerified:true});
+ assert.equal(result.authorityRole,"ED Delegate");
+});
+
+test("delegation tied to an old appointment fails immediately after the current appointment changes",async()=>{
+ const {resolve}=makeResolver({
+  employees:[
+   employee("ed-1","Executive Director"),
+   employee("alternate-1","Programme Officer")
+  ],
+  delegations:[delegated({appointmentTitle:"Director Finance & Administration"})]
+ });
+ await assert.rejects(()=>resolve({uid:"alternate-1",emailVerified:true}),error=>error.code==="PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+});
+
+test("Board Secretary-only appointment cannot exercise an operational ED delegate grant",async()=>{
+ const {resolve}=makeResolver({
+  employees:[employee("ed-1","Executive Director"),employee("alternate-1","Board Secretary")],
+  delegations:[delegated({appointmentTitle:"Board Secretary"})]
+ });
+ await assert.rejects(()=>resolve({uid:"alternate-1",emailVerified:true}),error=>error.code==="PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+});
+
 test("an active ED-issued delegation authorises an appointed employee without a coded job-title qualification",async()=>{
  const {resolve}=makeResolver({
   employees:[employee("ed-1","Executive Director"),employee("alternate-1","Programme Officer")],
