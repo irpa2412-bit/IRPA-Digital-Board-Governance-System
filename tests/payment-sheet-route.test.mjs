@@ -75,7 +75,7 @@ test("email-signature route parser recognises payer and payee links, rejects mal
 test("payee signing requires verified email identity, not an IRPA Signature Profile",()=>{
  const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
  const page=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
- assert.ok(app.includes("return <SignaturePlatformWithUpload/>"));
+ assert.ok(app.includes("return <EmailSigningReadOnlyPage token={emailSigningToken}/>"));
  assert.ok(page.includes("current.emailVerified!==true"));
  assert.ok(page.includes("auth.currentUser"));
  assert.ok(!page.includes("getMySignatureProfile"));
