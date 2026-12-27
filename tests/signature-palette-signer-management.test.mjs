@@ -88,7 +88,11 @@ test("structured Payment Sheet calculates row and grand totals and sends to the 
  assert.ok(palette.includes("const ownerEmail=String(current.email).trim().toLowerCase()"));
  assert.ok(palette.includes("ownerCollectionEmail:ownerEmail,ownerCollectionEmailConfirmation:ownerEmail"));
  assert.ok(palette.includes('const title="Confidential Payment Sheet"'));
- assert.ok(palette.includes('paymentMethod="bank_account"'));
+   assert.ok(palette.includes('Payment method:</strong> Selected by each signer'));
+  assert.ok(!palette.includes('paymentMethod="bank_account"'),"the payer must not force a payment method");
+  const signerPage=fs.readFileSync("src/pages/PaymentSheetSigningPage.jsx","utf8");
+  assert.ok(signerPage.includes('<option value="bank_account">Bank account / transfer</option>'));
+  assert.ok(signerPage.includes('<option value="mobile_money">Mobile money</option>'));
  assert.ok(palette.includes("const rowTotalMinor="));
  assert.ok(palette.includes("const sheetTotalMinor="));
  assert.ok(palette.includes('data-testid="payment-sheet-grand-total"'));
@@ -155,7 +159,11 @@ test("payment signing uses a payment-only pad copy while the shared signature pa
   const paymentPage=fs.readFileSync("src/pages/PaymentSheetSigningPage.jsx","utf8");
   assert.equal(payment,shared,"the payment-only copy starts from the existing shared behaviour");
   assert.ok(paymentPage.includes('import SignatureFieldConfirmationPad from "../components/PaymentSheetSignaturePad.jsx";'));
-  assert.ok(paymentPage.includes('https://bicswiftcode.com/api'));
+    assert.ok(paymentPage.includes('import bankDirectoryData from "../data/payment/east-africa-bank-directory.json";'));
+  assert.ok(paymentPage.includes("const bankDirectory=bankDirectoryData.entries||[];"));
+  assert.ok(paymentPage.includes("const bankSuggestions=bankQuery.length>=2?bankDirectory.filter("));
+  assert.ok(paymentPage.includes("const selectBankRecord=bank=>{setParticulars(previous=>({...previous,swiftCode:bank.swiftCode}));};"));
+  assert.ok(!paymentPage.includes("https://bicswiftcode.com/api"),"bank suggestions must remain local-only");
   assert.ok(paymentPage.includes('aria-label="Bank country"'));
   assert.ok(paymentPage.includes('aria-label="SWIFT / BIC code — accept suggestion or enter manually"'));
   assert.ok(paymentPage.includes('selectBankRecord(bank)'));
