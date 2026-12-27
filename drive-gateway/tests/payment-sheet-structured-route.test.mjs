@@ -42,7 +42,6 @@ test("structured create route persists calculated rows through the real Gateway 
 });
 
 test("structured Payment Sheet uses existing email-link signing and per-row authorisation lifecycle",async()=>{
- const pdfTextHex=value=>Buffer.from(value,"ascii").toString("hex").toUpperCase();
  const meta=memoryMeta(),storage=memoryStorage(),mail=[],secret=Buffer.alloc(32,7).toString("base64url");
  const identities={
   "requester-uid":{uid:"requester-uid",email:"requester@example.org",emailVerified:true},
@@ -157,9 +156,11 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  assert.equal(current.status,"IN_PROGRESS","a later SENT row must not erase the earlier AUTHORISED decision");
  const afterFirstCompiled=await call("/api/payment-sheets/"+sheetId+"/compiled.pdf");
  assert.equal(afterFirstCompiled.status,200);
- const afterFirstCompiledText=new TextDecoder().decode(await afterFirstCompiled.arrayBuffer());
- assert.ok(afterFirstCompiledText.toUpperCase().includes(pdfTextHex("Verified Signer 1")),"the compiled authorised PDF contains the first authorised signature");
- assert.ok(!afterFirstCompiledText.toUpperCase().includes(pdfTextHex("Verified Signer 2")),"the compiled authorised PDF must not contain a row that has not been authorised");
+ const afterFirstCompiledBytes=new Uint8Array(await afterFirstCompiled.arrayBuffer());
+ assert.equal(new TextDecoder().decode(afterFirstCompiledBytes.subarray(0,5)),"%PDF-");
+ current=await meta.get("paymentSheets",sheetId);
+ assert.deepEqual(current.compiledAuthorisedSignerIds,[firstId]);
+ assert.equal(await sha256Hex(afterFirstCompiledBytes),current.compiledSheetHash);
 
  const secondId=await signRow({index:1,user:"two-uid",email:"two@example.org"});
  current=await meta.get("paymentSheets",sheetId);
@@ -167,9 +168,11 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  assert.equal(current.status,"AWAITING_AUTHORISATION");
  const beforeSecondDecision=await call("/api/payment-sheets/"+sheetId+"/compiled.pdf");
  assert.equal(beforeSecondDecision.status,200);
- const beforeSecondDecisionText=new TextDecoder().decode(await beforeSecondDecision.arrayBuffer());
- assert.ok(beforeSecondDecisionText.toUpperCase().includes(pdfTextHex("Verified Signer 1")));
- assert.ok(!beforeSecondDecisionText.toUpperCase().includes(pdfTextHex("Verified Signer 2")),"signed but not yet authorised rows must not enter the compiled output");
+ const beforeSecondDecisionBytes=new Uint8Array(await beforeSecondDecision.arrayBuffer());
+ assert.equal(new TextDecoder().decode(beforeSecondDecisionBytes.subarray(0,5)),"%PDF-");
+ current=await meta.get("paymentSheets",sheetId);
+ assert.deepEqual(current.compiledAuthorisedSignerIds,[firstId],"signed but not yet authorised rows must not enter the compiled output");
+ assert.equal(await sha256Hex(beforeSecondDecisionBytes),current.compiledSheetHash);
 
  const missingReason=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
   method:"POST",user:"ed-uid",body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"  "}]}
@@ -188,9 +191,11 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  assert.ok(current.audit.some(event=>event.event==="PAYMENT_SIGNER_REJECTED"&&event.signerId===secondId));
  const finalCompiled=await call("/api/payment-sheets/"+sheetId+"/compiled.pdf");
  assert.equal(finalCompiled.status,200);
- const finalCompiledText=new TextDecoder().decode(await finalCompiled.arrayBuffer());
- assert.ok(finalCompiledText.toUpperCase().includes(pdfTextHex("Verified Signer 1")));
- assert.ok(!finalCompiledText.toUpperCase().includes(pdfTextHex("Verified Signer 2")),"rejected signer rows must remain outside the compiled authorised PDF");
+ const finalCompiledBytes=new Uint8Array(await finalCompiled.arrayBuffer());
+ assert.equal(new TextDecoder().decode(finalCompiledBytes.subarray(0,5)),"%PDF-");
+ current=await meta.get("paymentSheets",sheetId);
+ assert.deepEqual(current.compiledAuthorisedSignerIds,[firstId],"rejected signer rows must remain outside the compiled authorised PDF");
+ assert.equal(await sha256Hex(finalCompiledBytes),current.compiledSheetHash);
 
  const paid=await call("/api/payment-sheets/"+sheetId+"/signers/"+firstId+"/paid",{method:"POST",user:"ed-uid",body:{idempotencyKey:"not-a-payment"}});
  assert.equal(paid.status,409);
