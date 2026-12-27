@@ -1308,7 +1308,7 @@ async function createFeatureModuleContext(moduleName, env) {
         const email=buildPaymentSheetEmail({kind,link});
         const result=await smtpSend(env,{to:recipient,subject:email.subject,text:email.text,html:email.html,fromName:"IRPA Digital Signing"});
         return {accepted:true,result:String(result||"").slice(0,120)};
-      } : {})    }),
+      }} : {})    }),
     appUrl:String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\/$/,""),
     clock: () => new Date(),
     id: () => crypto.randomUUID(),
