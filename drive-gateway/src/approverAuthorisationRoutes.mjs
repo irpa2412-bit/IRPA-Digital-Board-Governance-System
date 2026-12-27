@@ -1,7 +1,7 @@
 import { resolveApprovers, APPROVER_RULE_VERSION, INSTITUTIONAL_HIGHER_OFFICIAL_APPOINTMENTS } from "./employeeRegisterApproverResolver.mjs";
 import { IRPA_DOCUMENT_TYPES } from "../../src/documents/irpaDocumentTypes.mjs";
 import { FORM_TEMPLATE_APPROVAL_SCOPE } from "../../src/authorization/formExecutionRegistry.mjs";
-const FINANCE_APPROVAL_DOC_TYPES=Object.freeze(["FINANCE_JOURNAL","PAYMENT_VOUCHER","EXPENSE_CLAIM","DONOR_FUNDER_CHANGE","REPORTING_DEADLINE_EXCEPTION","FINANCE_BUDGET","FUND_RELEASE","ACCOUNTING_CONTROL_CHANGE","CASH_RECEIPT"]);
+const FINANCE_APPROVAL_DOC_TYPES=Object.freeze(["FINANCE_JOURNAL","PAYMENT_VOUCHER","EXPENSE_CLAIM","DONOR_FUNDER_CHANGE","REPORTING_DEADLINE_EXCEPTION","FINANCE_BUDGET","FUND_RELEASE","ACCOUNTING_CONTROL_CHANGE","CASH_RECEIPT","PAYMENT_SHEET"]);
 const ALL_APPROVAL_DOC_TYPES=new Set([...Object.keys(IRPA_DOCUMENT_TYPES),...FINANCE_APPROVAL_DOC_TYPES,FORM_TEMPLATE_APPROVAL_SCOPE]);
 const norm=v=>String(v??"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
 const date=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?null:d;};
@@ -15,6 +15,10 @@ const FINANCE_DELEGATE_TITLES=new Set(["financeofficer","financeassistant","fina
 const isFinanceScope=types=>Array.isArray(types)&&types.length>0&&types.every(type=>FINANCE_APPROVAL_DOC_TYPES.includes(String(type).toUpperCase()));
 const eligible=(r,scopeDocTypes=null,scopePortal=null)=>{
  const role=norm(title(r));
+ const paymentSheetOnly=Array.isArray(scopeDocTypes)&&scopeDocTypes.length>0&&scopeDocTypes.every(type=>String(type).toUpperCase()==="PAYMENT_SHEET");
+ // PAYMENT_SHEET authority is delegated by the ED to a current Employee Register
+ // appointment; do not impose a code-maintained job-title qualification list.
+ if(paymentSheetOnly)return active(r)&&current(r)&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false&&role!=="boardsecretary"&&["FINANCE","BOTH"].includes(String(scopePortal||"").toUpperCase());
  const isDirector=role!=="boardsecretary"&&role.includes("director");
  const financeRole=FINANCE_DELEGATE_TITLES.has(role);
  const financeGrant=financeRole&&(!scopePortal||["FINANCE","BOTH"].includes(String(scopePortal).toUpperCase()))&&(!scopeDocTypes||isFinanceScope(scopeDocTypes));
@@ -83,7 +87,7 @@ export function createApproverAuthorisationRouter(deps){
   const activeRows=await queryRows(env,token,"approverDelegations","status","ACTIVE");
   const history=await queryRows(env,token,"approverDelegationAudit","edUid",uid);
   if(request.method==="GET"){
-   const eligibleEmployees=staff.filter(x=>eligible(x)&&String(x.uid)!==uid).map(x=>({uid:String(x.uid),name:String(x.fullName||x.name||x.displayName||x.uid),position:title(x)})).sort((a,b)=>a.name.localeCompare(b.name));
+   const eligibleEmployees=staff.filter(x=>(eligible(x)||eligible(x,["PAYMENT_SHEET"],"FINANCE"))&&String(x.uid)!==uid).map(x=>({uid:String(x.uid),name:String(x.fullName||x.name||x.displayName||x.uid),position:title(x)})).sort((a,b)=>a.name.localeCompare(b.name));
    const records=activeRows.filter(x=>x.edUid===uid).map(x=>{const employee=staff.find(s=>String(s.uid)===String(x.employeeUid));const grantType=String(x.grantType||"APPROVER").toUpperCase();const isEligible=employee&&(grantType==="INITIATOR"?eligibleInitiator(employee):eligible(employee,x.docTypes,x.portal));return {...x,eligible:!!isEligible};});
    const initiatorEmployees=staff.filter(x=>eligibleInitiator(x)&&String(x.uid)!==uid).map(x=>({uid:String(x.uid),name:String(x.fullName||x.name||x.displayName||x.uid),position:title(x)})).sort((a,b)=>a.name.localeCompare(b.name));
    const documentTypes=[{value:"*",label:"All Documents",portal:"BOTH"},...Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>spec.registration!==false).map(([value,spec])=>({value,label:spec.label,portal:(spec.destinationPortal||spec.portal)==="Documents Portal"?"DOCUMENTS":((spec.destinationPortal||spec.portal)==="Procurement Portal"||(spec.destinationPortal||spec.portal)==="Authorization & Approvals")?"PROCUREMENT":"FINANCE"})),{value:FORM_TEMPLATE_APPROVAL_SCOPE,label:"Form Template Authorisation",portal:"DOCUMENTS"},...FINANCE_APPROVAL_DOC_TYPES.map(value=>({value,label:value.replace(/_/g," "),portal:"FINANCE"}))];
