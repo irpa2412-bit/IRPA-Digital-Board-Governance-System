@@ -8,8 +8,7 @@ if (process.env.IRPA_PAYMENT_SHEET_TEST_ISOLATION !== "1") {\n  throw new Error(
   ".web.app",
   ".firebaseapp.com",
   ".firebaseio.com",
-  ".cloudfunctions.net",
-  ".googleapis.com"
+  ".cloudfunctions.net"
 ];
 const BLOCKED_HOSTS = new Set([
   "workers.dev",
@@ -17,7 +16,10 @@ const BLOCKED_HOSTS = new Set([
   "firebaseapp.com",
   "firebaseio.com",
   "cloudfunctions.net",
-  "googleapis.com",
+  "firestore.googleapis.com",
+  "identitytoolkit.googleapis.com",
+  "securetoken.googleapis.com",
+  "firebasestorage.googleapis.com",
   "api.cloudflare.com",
   "mail.irpa.or.tz"
 ]);
