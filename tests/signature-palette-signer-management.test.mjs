@@ -54,7 +54,7 @@ test("signature palette contrast overrides are scoped to the Signature Portal wr
 });
 
 
-test("the structured Payment Sheet is the only confidential payment-sheet palette exposed in Signature Portal",()=>{
+test("the structured Payment Sheet is the payment-specific palette exposed in Signature Portal",()=>{
   assert.ok(uploadSource.includes('import StructuredPaymentSheetPalette from "./StructuredPaymentSheetPalette";'));
   assert.ok(uploadSource.includes("<StructuredPaymentSheetPalette/>"));
   assert.ok(!uploadSource.includes("ConfidentialPaymentSheetPalette"));
@@ -99,7 +99,7 @@ test("structured Payment Sheet calculates row and grand totals and sends to the 
  assert.ok(palette.includes("current.emailVerified!==true"));
  assert.ok(palette.includes("const ownerEmail=String(current.email).trim().toLowerCase()"));
  assert.ok(palette.includes("ownerCollectionEmail:ownerEmail,ownerCollectionEmailConfirmation:ownerEmail"));
- assert.ok(palette.includes('const title="Confidential Payment Sheet"'));
+ assert.ok(palette.includes('const title="Payment Sheet"'));
  assert.ok(palette.includes('Payment method:</strong> Selected by requester for each payee'));
  assert.ok(palette.includes('aria-label={"Payee payment method "+(index+1)}'));
  const signerPage=fs.readFileSync("src/pages/PaymentSheetSigningPage.jsx","utf8");
@@ -121,14 +121,14 @@ test("structured Payment Sheet calculates row and grand totals and sends to the 
  assert.ok(palette.includes('rowsReady&&<button type="button"'));
  assert.ok(palette.includes('"Send signature requests"'));
  assert.ok(palette.includes("!declaration"));
- assert.ok(palette.includes("IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0"));
- assert.ok(palette.includes("confidentialityDeclaration,signers"));
+ assert.ok(palette.includes("IRPA-PAYMENT-SHEET-DECLARATION-1.0"));
+ assert.ok(palette.includes("paymentSheetDeclaration,signers"));
  assert.ok(palette.includes("actorUid:current.uid"));
  assert.ok(palette.includes('disabled={busy||!totalsSafe||!declaration||(dataMode==="ACTUAL"&&!actualConfirmed)}'));
 });
 
 test("both signature palettes are gated by the declaration before either can open",()=>{
-  assert.ok(uploadSource.includes("const confidentialPaletteAllowed=paletteAuthority.status===\"allowed\""));
+  assert.ok(uploadSource.includes("const paymentSheetPaletteAllowed=paletteAuthority.status===\"allowed\""));
   assert.ok(!uploadSource.includes("SelectionRoller"),"the Signature Portal no longer uses the generic plain roller for signing type selection");
   assert.ok(uploadSource.includes('data-testid="signature-type-gate"'));
   assert.ok(uploadSource.includes('data-testid="signature-type-declaration"'));
@@ -136,21 +136,21 @@ test("both signature palettes are gated by the declaration before either can ope
   const declaration=uploadSource.indexOf('data-testid="signature-type-declaration"');
   const choices=uploadSource.indexOf('data-testid="signature-type-selection"');
   const normal=uploadSource.indexOf('data-testid="normal-signature-palette"');
-  const confidential=uploadSource.indexOf('data-testid="confidential-payment-sheet-palette"');
-  assert.ok(declaration>=0&&declaration<choices&&choices<normal&&choices<confidential);
+  const paymentSheet=uploadSource.indexOf('data-testid="payment-sheet-palette"');
+  assert.ok(declaration>=0&&declaration<choices&&choices<normal&&choices<paymentSheet);
   assert.ok(uploadSource.includes('name="signatureType" value="NORMAL"'));
-  assert.ok(uploadSource.includes('name="signatureType" value="CONFIDENTIAL"'));
+  assert.ok(uploadSource.includes('name="signatureType" value="PAYMENT_SHEET"'));
   assert.ok(uploadSource.includes('declarationAccepted&&signingType==="NORMAL"'));
-  assert.ok(uploadSource.includes('declarationAccepted&&confidentialPaletteAllowed&&signingType==="CONFIDENTIAL"'),"confidential palette also requires Gateway-verified authority");
+  assert.ok(uploadSource.includes('declarationAccepted&&paymentSheetPaletteAllowed&&signingType==="PAYMENT_SHEET"'),"confidential palette also requires Gateway-verified authority");
 });
 
 test("NORMAL uses the existing SignaturePlatform and CONFIDENTIAL uses only the structured Payment Sheet palette",()=>{
   assert.ok(uploadSource.includes('<SignaturePlatform signerOnly={signerOnly} signingEnvelopeId={signingEnvelopeId} initialDocument={doc}/>'));
   assert.ok(uploadSource.includes('<StructuredPaymentSheetPalette/>'));
   assert.ok(uploadSource.includes('value="NORMAL" checked={signingType==="NORMAL"}'));
-  assert.ok(uploadSource.includes('value="CONFIDENTIAL" checked={signingType==="CONFIDENTIAL"}'));
+  assert.ok(uploadSource.includes('value="PAYMENT_SHEET" checked={signingType==="PAYMENT_SHEET"}'));
   assert.ok(uploadSource.includes("STANDARD DOCUMENT SIGNING"));
-  assert.ok(uploadSource.includes("CONFIDENTIAL PAYMENT SHEET"));
+  assert.ok(uploadSource.includes("PAYMENT SHEET"));
   assert.ok(!uploadSource.includes("ConfidentialPaymentSheetPalette"));
   assert.ok(!uploadSource.includes("existing-pdf-confidential-workflow"));
 });
@@ -193,11 +193,11 @@ test("payment signing uses a payment-only pad copy while the shared signature pa
   assert.ok(paymentPage.includes('selectBankRecord(bank)'));
 });
 
-test("confidential palette is hidden unless the Gateway verifies ED, DIO or Finance authority",()=>{
+test("Payment Sheet palette is hidden unless the Gateway verifies ED, DIO or Finance authority",()=>{
   assert.ok(uploadSource.includes('"/api/payment-sheets/palette-access"'));
-  assert.ok(uploadSource.includes('const confidentialPaletteAllowed=paletteAuthority.status==="allowed"'));
-  assert.ok(uploadSource.includes("{confidentialPaletteAllowed&&<label"));
-  assert.ok(uploadSource.includes('declarationAccepted&&confidentialPaletteAllowed&&signingType==="CONFIDENTIAL"'));
+  assert.ok(uploadSource.includes('const paymentSheetPaletteAllowed=paletteAuthority.status==="allowed"'));
+  assert.ok(uploadSource.includes("{paymentSheetPaletteAllowed&&<label"));
+  assert.ok(uploadSource.includes('declarationAccepted&&paymentSheetPaletteAllowed&&signingType==="PAYMENT_SHEET"'));
   assert.ok(uploadSource.includes('paletteAuthority.status==="denied"'));
   assert.ok(uploadSource.includes("registered Finance Persons"));
 });
