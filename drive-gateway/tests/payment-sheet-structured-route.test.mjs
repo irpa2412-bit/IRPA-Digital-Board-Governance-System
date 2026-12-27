@@ -277,6 +277,23 @@ test("active Member and Employee register roles can open the palette, including 
 
 
 
+test("a signed-in account without an active Member or Employee register record cannot create a Payment Sheet",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage();
+ const ctx={
+  firestore:meta,storage,
+  authenticate:async()=>({uid:"unregistered-uid",email:"unregistered@example.invalid",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentSheetRequester:async()=>({active:false,role:null,sourceCollection:null}),
+  corsHeaders:()=>({})
+ };
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
+  method:"POST",headers:{"content-type":"application/json"},body:"{}"
+ }),ctx);
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).code,"PAYMENT_SHEET_REQUESTER_REGISTER_REQUIRED");
+ assert.deepEqual(await meta.list("paymentSheets"),[]);
+});
+
 test("the superseded PDF/raster-masking preparation route is retired for all callers",async()=>{
  const ctx={
   authenticate:async()=>({uid:"finance-user",email:"finance@example.org",emailVerified:true}),
