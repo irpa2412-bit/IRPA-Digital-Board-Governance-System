@@ -12,7 +12,7 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
  const [signer,setSigner]=useState(null),[sessionToken,setSessionToken]=useState(""),[pdfUrl,setPdfUrl]=useState(""),[signature,setSignature]=useState(""),[showSignaturePad,setShowSignaturePad]=useState(false),[consent,setConsent]=useState(false),[submitting,setSubmitting]=useState(false),[signed,setSigned]=useState(false),[collection,setCollection]=useState(null),[ownerSessionToken,setOwnerSessionToken]=useState(""),[ownerSourceUrl,setOwnerSourceUrl]=useState(""),[ownerCompiledUrl,setOwnerCompiledUrl]=useState(""),[particulars,setParticulars]=useState({}),[particularsReady,setParticularsReady]=useState(false),[confirmParticulars,setConfirmParticulars]=useState(false);
  const bankCountries=bankDirectoryData.countries||[];
  const [bankCountry,setBankCountry]=useState("TZ");
- const bankDirectory=localBankDirectory;
+ const bankDirectory=bankDirectoryData.entries||[];
  const ownerAssetsRef=useRef({sourceHash:"",compiledHash:"",sourceUrl:"",compiledUrl:""}),refreshInFlightRef=useRef(false);
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
  const mobileProviders=mobileMoneyProvidersData.countries.find(country=>country.code===bankCountry)?.providers||[];
