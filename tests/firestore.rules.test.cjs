@@ -1187,6 +1187,7 @@ test("ED-originated Finance authorisation is approved by the active DIO, while D
     approverDocType: "PAYMENT_VOUCHER",
     implementerUid: edUid,
     involvedUids: [edUid, reviewerUid, dioUid],
+    recordOrigin: "TRIAL",
     history: []
   };
 
