@@ -4,8 +4,8 @@ import { readFile } from "node:fs/promises";
 const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
 
 test("staff forms require a registered active archive and resolve its canonical identity server-side",async()=>{
- const router=await read("drive-gateway/src/staffFormWorkflowRouter.mjs");
- const ui=await read("src/pages/EmployeePayments.jsx");
+ const router=await read("src/staffFormWorkflowRouter.mjs");
+ const ui=await read("../../src/pages/EmployeePayments.jsx");
  assert.match(router,/\/api\/staff-form-workflow\/archives/);
  assert.match(router,/getFirestoreDocumentsByField\(env,"departmentArchives","status","Active"/);
  assert.match(router,/ARCHIVE_SELECTION_REQUIRED/);
