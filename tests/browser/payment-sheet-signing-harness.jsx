@@ -82,6 +82,8 @@ async function authenticateEmulatorUser(){
  if(credential.user.emailVerified!==true)throw new Error("Synthetic payment-sheet browser account is not email-verified.");
  return credential.user;
 }
-if(params.get("mode")!=="mask-probe"){
- authenticateEmulatorUser().then(()=>createRoot(document.getElementById("root")).render(owner?<PaymentSheetSigningPage ownerSheetId="PAY-test1234"/>:<PaymentSheetSigningPage signerToken="PAY-test1234.signer-one.test-token"/>)).catch(error=>createRoot(document.getElementById("root")).render(<p role="alert">{error?.message||"Synthetic Firebase authentication failed."}</p>));
+if(params.get("mode")==="owner"){
+ authenticateEmulatorUser().then(()=>createRoot(document.getElementById("root")).render(<PaymentSheetSigningPage ownerSheetId="PAY-test1234"/>)).catch(error=>createRoot(document.getElementById("root")).render(<p role="alert">{error?.message||"Synthetic Firebase authentication failed."}</p>));
+}else if(params.get("mode")==="signer"){
+ createRoot(document.getElementById("root")).render(<PaymentSheetSigningPage signerToken="PAY-test1234.signer-one.test-token"/>);
 }
