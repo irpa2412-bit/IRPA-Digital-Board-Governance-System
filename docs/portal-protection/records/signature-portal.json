@@ -785,7 +785,8 @@
           "tests/payment-sheet-route.test.mjs",
           "docs/portal-protection/records/signature-portal.json",
           "docs/portal-protection/windows/signature-portal.json",
-          "docs/signature-recovery/confidential-payment-sheet-signing-change-record-2026-12-25.md"
+          "docs/signature-recovery/confidential-payment-sheet-signing-change-record-2026-12-25.md",
+          "drive-gateway/tests/payment-sheet-structured-route.test.mjs"
         ],
         "expectedEffect": "The Gateway resolves and rechecks the current non-requester AUTHORISER from the live Employee Register and active approved ED-delegation resolver. The current verified Firebase account must match the resolved UID/email at decision time. The existing emailSignToken email-link points to the authorisation workspace but grants no authority. Signed rows are decided individually as AUTHORISED or REJECTED; rejection requires a reason. Flagged rows may be rejected but not authorised; payment marking and the Finance PDF are limited to AUTHORISED rows. A per-sheet Finance attendant is selected by authenticated UID from an active Employee or Member Register record; current status is rechecked for Finance PDF and payment marking. Document owner or verified ED may assign/reassign the attendant. The ED may view/authorise but may not create payment sheets; DIO remains read/comment-only.",
         "prohibitedChanges": [
