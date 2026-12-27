@@ -963,7 +963,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async setRequesterPaymentMethod({id,signerId,paymentMethod,actor}) {
       const record=await getRecord(id);
       if(String(actor?.uid||"")!==String(record.requesterUid||""))throw fail("Only the authenticated requester/payer may set a payee payment method.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
-      if(!record.ownerCollectionEmail||!isStructuredPaymentSheet(record))throw fail("This payment-sheet record does not support structured requester method assignment.",403,"PAYMENT_SHEET_METHOD_ASSIGNMENT_UNAVAILABLE");
+      if(!record.ownerCollectionEmail||!(record.paymentSheetDeclaration?.accepted===true&&record.paymentSheetDeclaration?.version===STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION||record.confidentialityDeclaration?.accepted===true))throw fail("This payment-sheet record does not support structured requester method assignment.",403,"PAYMENT_SHEET_METHOD_ASSIGNMENT_UNAVAILABLE");
       const row=record.signers.find(item=>String(item.signerId)===String(signerId));
       if(!row)throw fail("The payee row was not found.",404,"PAYMENT_SHEET_SIGNER_NOT_FOUND");
       const method=clean(paymentMethod).toLowerCase();
