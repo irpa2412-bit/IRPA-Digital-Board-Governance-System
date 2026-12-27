@@ -9,7 +9,7 @@ const SKIP_SELECTOR = [
   ".signature-pad", ".irpa-no-collapse-pane",
   ".welcome-panel", ".page-header", ".portal-header", ".portal-intro",
   ".portal-information", ".portal-information-label", ".portal-info",
-  ".portal-info-card", ".portal-context", ".portal-summary",
+  ".portal-context", ".portal-summary",
   ".portal-description", ".portal-identity", ".portal-metadata",
   ".portal-overview", ".portal-label", "[data-irpa-portal-info]",
   "[data-irpa-keep-visible]",
@@ -147,24 +147,26 @@ export async function expandAllWorkspacePanes(page) {
         }
         ancestor = ancestor.parentElement;
       }
-      // Scroll the nearest clipping container first. Scrolling outer containers
-      // before inner containers can move the target back underneath an ancestor
-      // clip (especially in the nested mobile/tablet workspaces).
+      // Scroll each clipping ancestor from nearest to outermost, then align the
+      // document scroller explicitly. Some IRPA workspaces use a nested
+      // scrolling element, so window.scrollBy alone is not sufficient.
       scrollableAncestors.forEach((container) => {
         const targetRect = element.getBoundingClientRect();
         const containerRect = container.getBoundingClientRect();
-        const top = containerRect.top + 4;
-        const bottom = containerRect.bottom - 4;
-        if (targetRect.top < top) {
-          container.scrollTop -= top - targetRect.top;
-        } else if (targetRect.bottom > bottom) {
-          container.scrollTop += targetRect.bottom - bottom;
-        }
+        const top = containerRect.top + 8;
+        const bottom = containerRect.bottom - 8;
+        if (targetRect.top < top) container.scrollTop -= top - targetRect.top;
+        else if (targetRect.bottom > bottom) container.scrollTop += targetRect.bottom - bottom;
       });
       element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      const rootScroller = document.scrollingElement || document.documentElement;
       const finalRect = element.getBoundingClientRect();
-      if (finalRect.top < 0) window.scrollBy(0, finalRect.top - 12);
-      else if (finalRect.bottom > window.innerHeight) window.scrollBy(0, finalRect.bottom - window.innerHeight + 12);
+      if (finalRect.top < 0) rootScroller.scrollTop = Math.max(0, rootScroller.scrollTop + finalRect.top - 12);
+      else if (finalRect.bottom > window.innerHeight) {
+        rootScroller.scrollTop = Math.min(rootScroller.scrollHeight - rootScroller.clientHeight,
+          rootScroller.scrollTop + finalRect.bottom - window.innerHeight + 12);
+      }
+      element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
     });
     await toggle.scrollIntoViewIfNeeded();
     await expect(toggle, "the pane's real EXPAND control must be inside the viewport").toBeInViewport();
