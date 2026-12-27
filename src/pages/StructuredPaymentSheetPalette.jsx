@@ -2,7 +2,7 @@ import React,{useState} from "react";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 
-const panel={border:"1px solid var(--border)",borderRadius:12,padding:16,margin:"14px 0",background:"var(--surface-raised)",color:"var(--text)"};
+const panel={border:"1px solid var(--border)",borderRadius:12,padding:16,margin:"14px 0",background:"var(--panel, #fff)"};
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
 const emailPattern=/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const CURRENCY="TZS";
