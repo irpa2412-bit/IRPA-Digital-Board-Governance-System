@@ -48,7 +48,9 @@ test("signer particulars JSX keeps the account-holder label as a valid opening t
 test("structured signer page displays the payer-selected method and never offers the payee a method selector",()=>{
  const signerPage=readFileSync(new URL("../../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
  assert.match(signerPage,/Payment method/);
- assert.match(signerPage,/signer\.paymentMethod/);\n assert.match(signerPage,/submittedParticulars\.paymentMethod/);\n assert.doesNotMatch(signerPage,/<label>Payment method<select aria-label="Payment method"/);
+ assert.match(signerPage,/signer\.paymentMethod/);
+ assert.match(signerPage,/submittedParticulars\.paymentMethod/);
+ assert.doesNotMatch(signerPage,/<label>Payment method<select aria-label="Payment method"/);
  assert.match(signerPage,/mobile_money/);
  assert.match(signerPage,/bank_account/);
 });
