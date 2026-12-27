@@ -46,16 +46,34 @@ export const PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES = Object.freeze([
 ]);
 
 // The verifier must resolve an active Member/Employee register appointment for the authenticated UID.
-export async function resolvePaymentSheetPaletteAuthority({user,verifyAuthority}={}) {
-  if(!String(user?.uid||"").trim()||!String(user?.token||"").trim()||typeof verifyAuthority!=="function")return null;
-  for(const role of PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES){
+export async function resolvePaymentSheetPaletteAuthority({user,verifyAuthority,verifyOffice}={}) {
+  if(!String(user?.uid||"").trim()||!String(user?.token||"").trim())return null;
+  const verifyRole=async role=>{
+    if(typeof verifyAuthority!=="function")return false;
     try{
       const result=await verifyAuthority(user,role);
-      if(result?.verified===true&&clean(result.authorityRole).toLowerCase()===role.toLowerCase())return role;
+      return result?.verified===true&&clean(result.authorityRole).toLowerCase()===role.toLowerCase();
     }catch(error){
-      if([401,403].includes(Number(error?.status)))continue;
+      if([401,403].includes(Number(error?.status)))return false;
       throw error;
     }
+  };
+  // The ED remains a named office; Finance and the Directorate are resolved by
+  // authenticated active register office/department assignments, not finite job-title lists.
+  if(await verifyRole("Executive Director"))return "Executive Director";
+  if(typeof verifyOffice==="function"){
+    for(const office of ["Finance","Finance Department","Finance Office","Finance Unit"]){
+      if(await verifyOffice(user,office)===true)return office;
+    }
+    for(const office of ["Directorate of Internal Oversight","Internal Oversight"]){
+      if(await verifyOffice(user,office)===true)return office;
+    }
+  }
+  // Retain exact legacy register-role support for older records while the department
+  // assignment fields remain the authoritative path for the complete functions.
+  for(const role of PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES){
+    if(role==="Executive Director")continue;
+    if(await verifyRole(role))return role;
   }
   return null;
 }
