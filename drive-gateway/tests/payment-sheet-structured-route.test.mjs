@@ -20,7 +20,7 @@ test("structured create route persists calculated rows through the real Gateway 
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
    documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",title:"Field allowance",period:"December 2026",
-   ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",authoriserEmail:"ed@example.org",
+   ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",
    paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"},
    signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:3}]
   })
@@ -38,8 +38,9 @@ test("structured create route persists calculated rows through the real Gateway 
  assert.equal(record.signers[0].invitationStatus,"NOT_SENT");
  assert.equal(record.paymentSheetDeclaration.accepted,true);
  assert.equal(record.paymentSheetDeclaration.actorUid,"requester-uid");
- assert.equal(record.authoriserStatus,"ASSIGNED");
- assert.equal(record.authoriserUid,"ed-uid");
+ assert.equal(record.authoriserStatus,"NO_AUTHORISER");
+ assert.equal(record.authoriserEmail,"");
+ assert.equal(record.authoriserUid,null,"authoriser assignment is deferred until a payee signs");
  assert.equal(mail.length,0,"create route stores the draft; dispatch remains the explicit send route");
 });
 
@@ -392,6 +393,7 @@ test("unmatched authoriser returns NO_AUTHORISER without blocking payee dispatch
  const sent=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+sheetId+"/send",{method:"POST"}),ctx);
  assert.equal(sent.status,200);
  assert.equal(mail.filter(message=>message.kind==="signer").length,1,"the payee email link is sent even though no authoriser matched");
+  const payeeLink=new URL(mail.find(message=>message.kind==="signer").link);\n  assert.ok(payeeLink.searchParams.get("paymentSignerToken"),"new signer invitation carries the direct payment-pane token");\n  assert.equal(payeeLink.searchParams.has("emailSignToken"),false,"new signer invitation bypasses the generic email-link wrapper");
  stored=await meta.get("paymentSheets",sheetId);
  stored.signers[0].status="SIGNED";stored.signers[0].confirmed=true;stored.signers[0].flagged=false;stored.signers[0].signedAt="2026-12-27T09:00:00.000Z";
  stored.status="AWAITING_AUTHORISATION";
