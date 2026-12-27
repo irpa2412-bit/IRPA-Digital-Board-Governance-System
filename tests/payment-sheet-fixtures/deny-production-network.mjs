@@ -45,6 +45,7 @@ function rejectProductionTarget(hostname, port, transport) {
 function targetFromArgs(args) {
   const first = args[0];
   const second = args[1];
+  if (typeof first === "number") return {hostname:typeof second === "string" ? second : "localhost",port:first};
   if (first instanceof URL) return {hostname:first.hostname,port:first.port || (first.protocol === "https:" ? 443 : 80)};
   if (typeof first === "string" && /^[a-z][a-z0-9+.-]*:\/\//i.test(first)) {
     const url = new URL(first);
