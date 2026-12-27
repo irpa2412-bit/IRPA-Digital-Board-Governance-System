@@ -23,9 +23,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install application dependencies
+        run: npm ci --no-audit --no-fund
       - name: Install dependencies
         working-directory: drive-gateway
         run: npm ci
       - name: Run 18 PDF/e-signature tests
         working-directory: drive-gateway
         run: npm test
+      - name: Install Chromium for payment-sheet browser regression
+        if: always()
+        run: npx playwright install --with-deps chromium
+      - name: Run unauthenticated signer phone and desktop browser regression
+        if: always()
+        run: npm run test:payment-sheet-mobile-browser
+      - name: Upload payment-sheet phone and desktop screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: payment-sheet-recipient-screenshots
+          path: artifacts/payment-sheet-signer-*.png
+          if-no-files-found: warn
+          retention-days: 14
