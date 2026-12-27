@@ -12,6 +12,13 @@ import {
 } from "../src/paymentSheet.mjs";
 
 const secret=Buffer.alloc(32,7).toString("base64url");
+const paletteAuthorityForTest=user=>({
+ "owner-1":"Finance Personnel",
+ "requester-uid":"Finance Personnel",
+ "finance-uid":"Finance Personnel",
+ "dio-uid":"Director Internal Oversight",
+ "ed-uid":"Executive Director"
+}[String(user?.uid||"")]||null);
 const rect=(x,y,width,height)=>({page:1,x,y,width,height});
 const config=()=>validatePaymentSheetConfiguration({
   documentType:"PAYMENT_SHEET",title:"Synthetic field payments",period:"Dec 2026",
@@ -277,6 +284,7 @@ test("real Gateway prepare route accepts multi-page PNG uploads and stores Gatew
   firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   verifyFreshEmail:async user=>user,
+  resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
   clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
  };
  const form=appendPngUploads(new FormData(),input,pages,source);
@@ -295,6 +303,7 @@ test("real Gateway prepare route rejects every signer PDF upload",async()=>{
  form.append("copy:preview-one",new Blob([await sourcePdf(1)],{type:"application/pdf"}),"signer.pdf");
  const ctx={
   authenticate:async()=>({uid:"owner-1",email:"owner@example.org",emailVerified:true}),
+  resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
   firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
@@ -354,6 +363,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const ctx={
   authenticate:async request=>identities[request.headers.get("x-test-user")]||null,
   verifyFreshEmail:async user=>{if(user?.emailVerified!==true)throw Object.assign(new Error("email verification required"),{status:403});return user;},
+  resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
   firestore:{get:(c,id)=>{firestoreCollections.push(c);return meta.get(c,id);},list:(c,field,value,limit)=>{firestoreCollections.push(c);return meta.list(c,field,value,limit);},create:(c,id,v)=>{firestoreCollections.push(c);return meta.create(c,id,v);},update:(c,id,v)=>{firestoreCollections.push(c);return meta.update(c,id,v);}},
   storage:{put:item=>{storagePaths.push(item.path);return storage.put(item);},get:(path,id)=>{storagePaths.push(path);return storage.get(id);},delete:(path,id)=>{storagePaths.push(path);return storage.delete(id);}},
   audit:{write:async(id,event)=>{firestoreCollections.push("paymentSheets_audit");auditEvents.push(event);return{ok:true};}},
