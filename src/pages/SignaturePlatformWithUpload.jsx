@@ -8,6 +8,7 @@ import StructuredPaymentSheetPalette from "./StructuredPaymentSheetPalette";
 import PaymentSheetSigningPage from "./PaymentSheetSigningPage";
 import PaymentSheetOversightPage from "./PaymentSheetOversightPage";
 import PaymentSheetRequesterPage from "./PaymentSheetRequesterPage";
+import PaymentSheetAuthorisationInbox from "./PaymentSheetAuthorisationInbox";
 import { resolvePaymentSheetRoute } from "../utils/signature/paymentSheetRoute.mjs";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
@@ -208,6 +209,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
     </>}
    </section>}
   </section>}
+  {!signerOnly&&<PaymentSheetAuthorisationInbox/>}
   {!signerOnly&&<SignatureRecoveryOwnerEnvelopes/>}
  </div>;
 }
