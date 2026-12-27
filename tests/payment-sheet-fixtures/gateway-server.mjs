@@ -34,6 +34,9 @@ const ctx={
  resolvePaymentPaletteAuthority:user=>resolvePaymentSheetPaletteAuthority({user,verifyAuthority:async(candidate,role)=>({verified:String(candidate?.email||"").toLowerCase()==="irpa-test-sender@example.invalid"&&role==="Executive Director",authorityRole:role}),verifyOffice:async()=>false}),
  resolvePaymentSheetAuthoriserCandidates:async requesterUid=>String(requesterUid)!=="synthetic-authoriser"?[{uid:"synthetic-authoriser",displayName:"Synthetic Authoriser",email:"authoriser@example.invalid",authorityRole:"Executive Director",appointmentTitle:"Executive Director"}]:[],
  assertPaymentSheetAuthoriserEligible:async ({requesterUid,authoriserUid})=>{if(String(authoriserUid)==="synthetic-authoriser"&&String(requesterUid)!=="synthetic-authoriser")return{uid:"synthetic-authoriser",displayName:"Synthetic Authoriser",email:"authoriser@example.invalid",authorityRole:"Executive Director",appointmentTitle:"Executive Director"};throw Object.assign(new Error("Not eligible"),{status:403,code:"APPROVER_NOT_ELIGIBLE"});},
+ resolvePaymentSheetFinanceAttendant:async uid=>String(uid)==="synthetic-finance-attendant"?{uid:"synthetic-finance-attendant",displayName:"Synthetic Finance Attendant",sourceCollection:"employees",sourceRecordId:"synthetic-finance-attendant",engagementType:"Staff"}:null,
+ listPaymentSheetFinanceAttendants:async()=>[{uid:"synthetic-finance-attendant",displayName:"Synthetic Finance Attendant",sourceCollection:"employees",sourceRecordId:"synthetic-finance-attendant",engagementType:"Staff"}],
+ verifyPaymentSheetExecutiveDirector:async user=>String(user?.uid||"")==="synthetic-authoriser",
  paymentSheetActualDataGate:async()=>false,
  appUrl:"https://test.irpa.example",
  mailer:{sendPaymentSheetLink:async message=>{emails.push({...message,at:new Date().toISOString()});return{accepted:true};}}
