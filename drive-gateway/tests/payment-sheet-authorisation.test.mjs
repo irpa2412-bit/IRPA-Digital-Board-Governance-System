@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createPaymentSheetAuthoriserResolver} from "../src/paymentSheetAuthorisation.mjs";
+
+const NOW=new Date("2026-12-27T10:00:00.000Z");
+const employee=(uid,title,extra={})=>({
+ uid,status:"Active",
+ currentAppointment:{title,effectiveFrom:"2025-01-01",effectiveTo:"2027-12-31",current:true},
+ ...extra
+});
+function makeResolver({employees=[],delegations=[],edVerified=true,clock=()=>NOW}={}){
+ const queries=[];
+ const resolve=createPaymentSheetAuthoriserResolver({
+  getFirestoreAdminAccessToken:async()=>"token",
+  getFirestoreDocumentsByField:async(collection,field,value,token,limit)=>{
+   queries.push({collection,field,value,token,limit});
+   const rows=collection==="employees"?employees:collection==="approverDelegations"?delegations:[];
+   return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+(data.id||data.uid||data.employeeUid)}));
+  },
+  firestoreDocumentToPlain:raw=>raw?.data||raw,
+  verifyExecutiveDirector:async user=>({verified:edVerified&&user?.uid==="ed-1",authorityRole:"Executive Director"}),
+  now:clock
+ });
+ return {resolve,queries};
+}
+const delegated=(extra={})=>({
+ id:"grant-1",employeeUid:"alternate-1",edUid:"ed-1",grantType:"APPROVER",
+ status:"ACTIVE",portal:"FINANCE",docTypes:["*"],
+ effectiveFrom:"2026-01-01",effectiveTo:"2027-01-01",...extra
+});
+
+test("the current Executive Director resolves as the default AUTHORISER",async()=>{
+ const {resolve}=makeResolver({employees:[employee("ed-1","Executive Director")]});
+ const result=await resolve({uid:"ed-1",emailVerified:true});
+ assert.equal(result.authorityRole,"Executive Director");
+ assert.equal(result.capacity,"OFFICE_HOLDER");
+ assert.equal(result.edUid,"ed-1");
+ assert.equal(result.delegationId,null);
+});
+
+test("an active ED-issued delegation authorises an appointed employee without a coded job-title qualification",async()=>{
+ const {resolve}=makeResolver({
+  employees:[employee("ed-1","Executive Director"),employee("alternate-1","Programme Officer")],
+  delegations:[delegated()]
+ });
+ const result=await resolve({uid:"alternate-1",emailVerified:true});
+ assert.equal(result.authorityRole,"ED Delegate");
+ assert.equal(result.capacity,"DELEGATE");
+ assert.equal(result.delegationId,"grant-1");
+ assert.equal(result.edUid,"ed-1");
+});
+
+test("expired, revoked, wrong-ED and out-of-scope delegations fail closed",async()=>{
+ for(const grant of [
+  delegated({effectiveTo:"2026-12-01"}),
+  delegated({revoked:true}),
+  delegated({edUid:"other-ed"}),
+  delegated({portal:"DOCUMENTS"}),
+  delegated({docTypes:["PAYMENT_VOUCHER"]}),
+  delegated({status:"REVOKED"}),
+  delegated({endedAt:"2026-12-01T00:00:00.000Z"})
+ ]){
+  const {resolve}=makeResolver({employees:[employee("ed-1","Executive Director"),employee("alternate-1","Programme Officer")],delegations:[grant]});
+  await assert.rejects(()=>resolve({uid:"alternate-1",emailVerified:true}),error=>error.code==="PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+ }
+});
+
+test("an inactive or appointment-expired delegate cannot act even with an active ED grant",async()=>{
+ const {resolve}=makeResolver({
+  employees:[
+   employee("ed-1","Executive Director"),
+   employee("alternate-1","Programme Officer",{status:"Inactive"})
+  ],
+  delegations:[delegated()]
+ });
+ await assert.rejects(()=>resolve({uid:"alternate-1",emailVerified:true}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_APPOINTMENT_REQUIRED");
+});
+
+test("the ED authority session is independently revalidated",async()=>{
+ const {resolve}=makeResolver({employees:[employee("ed-1","Executive Director")],edVerified:false});
+ await assert.rejects(()=>resolve({uid:"ed-1",emailVerified:true}),error=>error.code==="PAYMENT_SHEET_ED_AUTHORITY_REQUIRED");
+});
+
+test("resolution fails closed when the Employee Register has no unique current ED",async()=>{
+ const {resolve}=makeResolver({employees:[employee("staff-1","Programme Officer")]});
+ await assert.rejects(()=>resolve({uid:"staff-1",emailVerified:true}),error=>error.code==="PAYMENT_SHEET_ED_REGISTER_AMBIGUOUS");
+});
+
+test("a verified authenticated identity is required",async()=>{
+ const {resolve}=makeResolver({employees:[employee("ed-1","Executive Director")]});
+ await assert.rejects(()=>resolve({uid:"ed-1",emailVerified:false}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_IDENTITY_REQUIRED");
+});
