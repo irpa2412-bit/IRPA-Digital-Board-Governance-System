@@ -11,6 +11,11 @@ test("structured create route persists calculated rows through the real Gateway 
   authenticate:async()=>({uid:"requester-uid",email:"requester@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
   resolvePaymentPaletteAuthority:async user=>user?.uid==="requester-uid"?"Finance Personnel":null,
+  resolvePaymentSheetAuthoriserCandidates:async requesterUid=>requesterUid!=="authoriser-uid"?[{uid:"authoriser-uid",displayName:"Current ED",email:"ed@example.invalid",authorityRole:"Executive Director",appointmentTitle:"Executive Director"}]:[],
+  assertPaymentSheetAuthoriserEligible:async ({requesterUid,authoriserUid})=>authoriserUid==="authoriser-uid"&&requesterUid!=="authoriser-uid"?{uid:"authoriser-uid",displayName:"Current ED",email:"ed@example.invalid",authorityRole:"Executive Director",appointmentTitle:"Executive Director"}:Promise.reject(Object.assign(new Error("No longer eligible"),{status:403,code:"APPROVER_NOT_ELIGIBLE"})),
+  resolvePaymentSheetFinanceAttendant:async uid=>uid==="finance-attendant-uid"?{uid,displayName:"Test Finance Attendant",sourceCollection:"employees",sourceRecordId:uid,engagementType:"Staff"}:null,
+  listPaymentSheetFinanceAttendants:async()=>[{uid:"finance-attendant-uid",displayName:"Test Finance Attendant",sourceCollection:"employees",sourceRecordId:"finance-attendant-uid",engagementType:"Staff"}],
+  verifyPaymentSheetExecutiveDirector:async user=>user?.uid==="authoriser-uid",
   corsHeaders:()=>({}),
   paymentSheetEncryptionKey:"",
   paymentSheetActualDataGate:async()=>false,
@@ -20,7 +25,7 @@ test("structured create route persists calculated rows through the real Gateway 
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
    documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",title:"Field allowance",period:"December 2026",
-   ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",
+   ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",financeAttendantUid:"finance-attendant-uid",
    confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"},
    signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:3}]
   })
@@ -162,4 +167,37 @@ test("payee cannot change the payer-selected method through direct Gateway reque
  const stored=await meta.get("paymentSheets","PAY-DIRECT-12345678");
  assert.equal(stored.signers[0].paymentMethod,"bank_account");
  assert.equal(stored.signers[0].particularsCiphertext,null);
+});
+
+
+test("Finance attendant list exposes only registered UID and recorded engagement fields",async()=>{
+ const ctx={
+  authenticate:async()=>({uid:"requester-uid",email:"requester@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentPaletteAuthority:async()=>"Finance Personnel",
+  listPaymentSheetFinanceAttendants:async()=>[{uid:"uid-1",displayName:"Registered Member",sourceCollection:"members",engagementType:"Volunteer",email:"must-not-be-returned@example.invalid"}],
+  corsHeaders:()=>({})
+ };
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/finance-attendants"),ctx);
+ assert.equal(response.status,200);
+ assert.deepEqual(await response.json(),{ok:true,attendants:[{uid:"uid-1",displayName:"Registered Member",sourceCollection:"members",engagementType:"Volunteer"}]});
+});
+test("Finance attendant assignment uses a current registered UID and permits only owner or verified ED",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage();
+ await meta.create("paymentSheets","PAY-ASSIGN-12345678",{id:"PAY-ASSIGN-12345678",requesterUid:"requester-uid",documentOwnerUid:"requester-uid",signers:[],audit:[]});
+ const ctx={
+  firestore:meta,storage,
+  authenticate:async request=>({uid:request.headers.get("x-test-uid")||"requester-uid",email:"person@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentSheetFinanceAttendant:async uid=>uid==="attendant-uid"?{uid,displayName:"Registered Attendant",sourceCollection:"members",sourceRecordId:uid,engagementType:"Volunteer"}:null,
+  verifyPaymentSheetExecutiveDirector:async user=>user.uid==="ed-uid",
+  corsHeaders:()=>({}),paymentSheetEncryptionKey:""
+ };
+ const owner=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/PAY-ASSIGN-12345678/finance-attendant",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({financeAttendantUid:"attendant-uid"})}),ctx);
+ assert.equal(owner.status,200);
+ assert.equal((await owner.json()).financeAttendant.uid,"attendant-uid");
+ const forbidden=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/PAY-ASSIGN-12345678/finance-attendant",{method:"POST",headers:{"content-type":"application/json","x-test-uid":"unrelated"},body:JSON.stringify({financeAttendantUid:"attendant-uid"})}),ctx);
+ assert.equal(forbidden.status,403);
+ const invalid=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/PAY-ASSIGN-12345678/finance-attendant",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({financeAttendantUid:"not-an-uid"})}),ctx);
+ assert.equal(invalid.status,422);
 });
