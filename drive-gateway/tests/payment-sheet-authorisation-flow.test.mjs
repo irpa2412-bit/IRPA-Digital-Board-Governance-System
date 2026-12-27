@@ -184,6 +184,21 @@ test("the Gateway exposes pending per-row authorisation tasks only to a current 
  assert.deepEqual(payload.tasks[0].rows.map(row=>row.signerId),["row-1","row-2"]);
 });
 
+test("the authorisation inbox denies accounts with no resolved ED or delegated authority",async()=>{
+ const {meta,storage}=await setup();
+ const ctx={
+  firestore:meta,
+  storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  authenticate:async()=>({uid:"dio-1",email:"dio@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentSheetAuthoriser:async()=>null,
+  corsHeaders:()=>({})
+ };
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/authorisation-tasks"),ctx);
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).code,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
+});
+
 test("the Gateway decision route revalidates the actor and stores row decisions under the sheet lock",async()=>{
  const {meta,storage}=await setup();
  const ctx={
