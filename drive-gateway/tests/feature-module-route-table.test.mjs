@@ -27,7 +27,7 @@ test("dispatcher preserves existing routes and registers Finance/Procurement and
 
 test("Authorization idempotency header is permitted by Gateway CORS preflight", () => {
   const current = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
-  const cors = current.match(/function corsHeaders\\(request\\) \\{[\\s\\S]*?\\n\\}/)?.[0] || "";
+  const cors = current.match(/function corsHeaders\(request\) \{[\s\S]*?\n\}/)?.[0] || "";
   assert.match(cors, /Access-Control-Allow-Headers/);
   assert.match(cors, /Idempotency-Key/);
 });
