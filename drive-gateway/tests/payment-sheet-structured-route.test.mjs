@@ -46,7 +46,8 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  const identities={
   "requester-uid":{uid:"requester-uid",email:"requester@example.org",emailVerified:true},
   "two-uid":{uid:"two-uid",email:"two@example.org",emailVerified:true},
-  "ed-uid":{uid:"ed-uid",email:"ed@example.org",emailVerified:true}
+  "ed-uid":{uid:"ed-uid",email:"ed@example.org",emailVerified:true},
+  "dio-uid":{uid:"dio-uid",email:"dio@example.org",emailVerified:true}
  };
  const authority={uid:"ed-uid",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid",delegationId:null};
  const ctx={
@@ -55,7 +56,8 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
   authenticate:async request=>identities[request.headers.get("x-test-uid")||"requester-uid"]||null,
   verifyFreshEmail:async user=>user,
   resolvePaymentPaletteAuthority:async user=>user?.uid==="requester-uid"?"Finance Personnel":null,
-  resolvePaymentOversightAuthority:async()=>null,
+  resolvePaymentOversightAuthority:async user=>user?.uid==="ed-uid"?"Executive Director":user?.uid==="dio-uid"?"Director Internal Oversight":null,
+  resolvePaymentFinanceAuthority:async()=>false,
   resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-uid"?authority:null,
   paymentSheetEncryptionKey:secret,
   paymentSheetActualDataGate:async()=>false,
@@ -99,6 +101,21 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  assert.equal(mail.filter(item=>item.kind==="owner").length,1);
  let current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["SENT","SENT"]);
+
+ const edSource=await call("/api/payment-sheets/"+sheetId+"/source.pdf",{user:"ed-uid"});
+ assert.equal(edSource.status,200,"Executive Director retains full-sheet read access");
+ const edComment=await call("/api/payment-sheets/"+sheetId+"/oversight/comments",{method:"POST",user:"ed-uid",body:{comment:"ED comment must not be accepted."}});
+ assert.equal(edComment.status,403,"Executive Director full-sheet read access does not grant DIO comment authority");
+ const dioOverview=await call("/api/payment-sheets/"+sheetId+"/oversight",{user:"dio-uid"});
+ assert.equal(dioOverview.status,200);
+ assert.equal((await dioOverview.json()).role,"Director Internal Oversight");
+ const dioSource=await call("/api/payment-sheets/"+sheetId+"/source.pdf",{user:"dio-uid"});
+ assert.equal(dioSource.status,200,"DIO retains full-sheet read access");
+ const dioComment=await call("/api/payment-sheets/"+sheetId+"/oversight/comments",{method:"POST",user:"dio-uid",body:{comment:"DIO read-only oversight note."}});
+ assert.equal(dioComment.status,201);
+ assert.equal((await dioComment.json()).appendOnly,true);
+ const dioFinance=await call("/api/payment-sheets/"+sheetId+"/finance.pdf",{user:"dio-uid"});
+ assert.equal(dioFinance.status,403,"DIO oversight does not grant Finance-only PDF access");
 
  const signRow=async({index,user,email})=>{
   const row=createdData.signers[index],invite=mail.find(item=>item.kind==="signer"&&item.email===email);
