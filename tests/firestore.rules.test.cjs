@@ -1154,3 +1154,74 @@ test("legacy journal with only submittedByUid can be safely attributed to that s
  const unassigned=testEnv.authenticatedContext("unassigned-user",{email:"unassigned@example.test"}).firestore();
  await assertFails(unassigned.doc("financeJournalBatches/legacy-attribution").update({createdByUid:"unassigned-user",initiatorUid:"unassigned-user"}));
 });
+
+
+test("ED-originated Finance authorisation is approved by the active DIO, while DIO cannot approve other requests", async () => {
+  const edUid = "ed-finance-requester";
+  const dioUid = "dio-finance-approver";
+  const reviewerUid = "finance-request-reviewer";
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await db.doc(`employees/${edUid}`).set({ uid: edUid, status: "Active", role: "Executive Director" });
+    await db.doc(`employees/${dioUid}`).set({ uid: dioUid, status: "Active", role: "Director Internal Oversight" });
+    await db.doc(`employees/${reviewerUid}`).set({ uid: reviewerUid, status: "Active", role: "Director Human Resources" });
+    await db.doc("employees/non-ed-requester").set({ uid: "non-ed-requester", status: "Active", role: "Programme/Technical Officer" });
+  });
+
+  const record = {
+    workflowType: "Authorization",
+    module: "Authorization & Approvals",
+    status: "Draft",
+    stageIndex: 0,
+    reference: "IRPA-AUTH-ED-DIO-001",
+    title: "ED-originated Finance request",
+    requestedByUid: edUid,
+    requestedByEmail: "ed@example.test",
+    reviewerUid,
+    approverUid: dioUid,
+    approverAuthorityRole: "Director Internal Oversight",
+    approverDelegationId: null,
+    approverEdUid: null,
+    approverRuleVersion: "IRPA-EMPLOYEE-APPROVER-V1",
+    approverPortal: "FINANCE",
+    approverDocType: "PAYMENT_VOUCHER",
+    implementerUid: edUid,
+    involvedUids: [edUid, reviewerUid, dioUid],
+    history: []
+  };
+
+  const edDb = testEnv.authenticatedContext(edUid).firestore();
+  const requestRef = edDb.doc("workflowActions/ed-finance-dio-approval");
+  await assertSucceeds(requestRef.set(record));
+  await assertSucceeds(requestRef.update({ status: "Submitted", stageIndex: 1 }));
+
+  const reviewerDb = testEnv.authenticatedContext(reviewerUid).firestore();
+  await assertSucceeds(reviewerDb.doc(requestRef.path).update({ status: "Under Review", stageIndex: 2 }));
+
+  const dioDb = testEnv.authenticatedContext(dioUid).firestore();
+  await assertSucceeds(dioDb.doc(requestRef.path).update({
+    status: "Approved",
+    stageIndex: 3,
+    decisionReason: "Approved by the active Director of Internal Oversight."
+  }));
+
+  const unrelatedRef = edDb.doc("workflowActions/non-ed-finance-dio-approval");
+  await assertSucceeds(unrelatedRef.set({
+    ...record,
+    requestedByUid: "non-ed-requester",
+    title: "Non-ED Finance request",
+    reference: "IRPA-AUTH-NON-ED-DIO-001",
+    status: "Draft",
+    stageIndex: 0,
+    approverUid: dioUid,
+    involvedUids: ["non-ed-requester", reviewerUid, dioUid]
+  }));
+  const nonEdDb = testEnv.authenticatedContext("non-ed-requester").firestore();
+  await assertSucceeds(nonEdDb.doc(unrelatedRef.path).update({ status: "Submitted", stageIndex: 1 }));
+  await assertSucceeds(reviewerDb.doc(unrelatedRef.path).update({ status: "Under Review", stageIndex: 2 }));
+  await assertFails(dioDb.doc(unrelatedRef.path).update({
+    status: "Approved",
+    stageIndex: 3,
+    decisionReason: "This DIO approval must be refused."
+  }));
+});
