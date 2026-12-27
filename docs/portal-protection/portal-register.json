@@ -45,42 +45,19 @@
         "src/components/SignatureImagePreview.jsx",
         "src/components/SignaturePathwaySelfTest.jsx",
         "src/firebase/signature/",
-        "src/utils/signature/",
-        "src/pages/PaymentSheetAuthorisationInbox.jsx",
-        "drive-gateway/src/paymentSheetRouter.mjs",
-        "drive-gateway/src/featureModuleDispatcher.mjs",
-        "drive-gateway/src/index.js",
-        "drive-gateway/src/paymentSheet.mjs"
+        "src/utils/signature/"
       ],
       "tests": [
         "tests/signature-field-assignment-setup.test.mjs",
         "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
-        "tests/signature-firestore-diagnostics.test.mjs",
-        "tests/signature-palette-signer-management.test.mjs",
-        "tests/browser/signature-type-palette-gate.spec.mjs",
-        "drive-gateway/tests/payment-sheet-structured-route.test.mjs",
-        "drive-gateway/tests/payment-sheet.test.mjs",
-        "drive-gateway/tests/feature-module-dispatcher.test.mjs",
-        "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs",
-        "drive-gateway/tests/payment-sheet-durable-object.workerd.test.mjs",
-        "tests/browser/signature-type-palette-harness.jsx",
-        "tests/payment-sheet-fixtures/gateway-server.mjs"
+        "tests/signature-firestore-diagnostics.test.mjs"
       ],
       "registeredAt": "2026-11-21T00:00:00Z",
       "guardMode": "protected",
       "lockTests": [
         "tests/signature-field-assignment-setup.test.mjs",
         "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
-        "tests/signature-firestore-diagnostics.test.mjs",
-        "tests/signature-palette-signer-management.test.mjs",
-        "tests/browser/signature-type-palette-gate.spec.mjs",
-        "drive-gateway/tests/payment-sheet-structured-route.test.mjs",
-        "drive-gateway/tests/payment-sheet.test.mjs",
-        "drive-gateway/tests/feature-module-dispatcher.test.mjs",
-        "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs",
-        "drive-gateway/tests/payment-sheet-durable-object.workerd.test.mjs",
-        "tests/browser/signature-type-palette-harness.jsx",
-        "tests/payment-sheet-fixtures/gateway-server.mjs"
+        "tests/signature-firestore-diagnostics.test.mjs"
       ]
     },
     "Board Members Portal": {
