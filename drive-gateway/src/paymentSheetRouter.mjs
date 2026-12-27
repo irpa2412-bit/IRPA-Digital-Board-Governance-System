@@ -58,6 +58,7 @@ export async function handlePaymentSheetRoute(request,ctx){
  const sendMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/send$/);
  const legacyCopyMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signer-copy\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const openMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/open$/);
+ const signerSessionMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/session$/);
  const copyMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/copy\.pdf$/);
  const signMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/sign$/);
  const collectionMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/collection$/);
@@ -177,9 +178,11 @@ export async function handlePaymentSheetRoute(request,ctx){
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&particularsMatch){
-   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Payment particulars are required.");}
+   const sessionToken=request.headers.get("X-Payment-Session")||"";
+   const actor=sessionToken?null:await requireFreshUser(ctx,request);
+   let body;try{body=await request.json();}catch{throw fail("Payment particulars are required.");}
    const sendSignerNotice=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
-   const result=await withPaymentSheetLock(ctx,particularsMatch[1],()=>service.saveParticulars({id:particularsMatch[1],signerId:particularsMatch[2],particulars:body.particulars,actor:user,sendSignerNotice,appUrl:ctx.appUrl}));
+   const result=await withPaymentSheetLock(ctx,particularsMatch[1],()=>service.saveParticulars({id:particularsMatch[1],signerId:particularsMatch[2],particulars:body.particulars,actor,sessionToken,sendSignerNotice,appUrl:ctx.appUrl}));
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&mobileMatch){
@@ -214,21 +217,28 @@ export async function handlePaymentSheetRoute(request,ctx){
    return json({ok:true,...result},200,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&openMatch){
-   const user=await requireFreshUser(ctx,request);
+   const user=request.headers.get("Authorization")?await requireFreshUser(ctx,request):null;
    let body;try{body=await request.json();}catch{throw fail("Signer invitation token is required.");}
    const result=await service.openSigner({id:openMatch[1],signerId:openMatch[2],token:String(body.token||""),user});
-   return json(result,200,{"cache-control":"no-store",...headers});
+   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+  }
+  if(method==="GET"&&signerSessionMatch){
+   const user=request.headers.get("Authorization")?await requireFreshUser(ctx,request):null;
+   const result=await service.getSignerSession({id:signerSessionMatch[1],signerId:signerSessionMatch[2],sessionToken:request.headers.get("X-Payment-Session")||"",user});
+   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="GET"&&copyMatch){
-   const user=await requireFreshUser(ctx,request);
-   const result=await service.signerCopyForSession({id:copyMatch[1],signerId:copyMatch[2],sessionToken:request.headers.get("X-Payment-Session")||"",user});
+   const sessionToken=request.headers.get("X-Payment-Session")||"";
+   const user=request.headers.get("Authorization")?await requireFreshUser(ctx,request):null;
+   const result=await service.signerCopyForSession({id:copyMatch[1],signerId:copyMatch[2],sessionToken,user});
    return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'inline; filename="payment-sheet-signer-copy.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers}});
   }
   if(method==="POST"&&signMatch){
-   const user=await requireFreshUser(ctx,request);
+   const user=request.headers.get("Authorization")?await requireFreshUser(ctx,request):null;
    let body;try{body=await request.json();}catch{throw fail("Payment-sheet signature payload is invalid.");}
    const sendOwnerNotice=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
-   const result=await withPaymentSheetLock(ctx,signMatch[1],()=>service.signPaymentRow({id:signMatch[1],signerId:signMatch[2],sessionToken:String(body.sessionToken||""),signature:body.signature,consent:body.consent,confirmParticulars:body.confirmParticulars===true,particularsVersion:body.particularsVersion,user,sendOwnerNotice,appUrl:ctx.appUrl}));
+   const sessionToken=request.headers.get("X-Payment-Session")||String(body.sessionToken||"");
+   const result=await withPaymentSheetLock(ctx,signMatch[1],()=>service.signPaymentRow({id:signMatch[1],signerId:signMatch[2],sessionToken,signature:body.signature,consent:body.consent,confirmParticulars:body.confirmParticulars===true,particularsVersion:body.particularsVersion,user,sendOwnerNotice,appUrl:ctx.appUrl}));
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="GET"&&collectionMatch){

@@ -6,7 +6,13 @@ import { randomHex } from "./util.mjs";
 const METHODS = new Set(["mobile_money", "bank_account"]);
 const CURRENCIES = /^[A-Z]{3}$/;
 const HEX = /^[a-f0-9]{64}$/i;
+const SWIFT_BIC = /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}(?:[A-Z0-9]{3})?$/;
 const clean = value => String(value ?? "").trim();
+function normalizeOptionalSwiftBic(value) {
+  const swiftCode=clean(value).toUpperCase();
+  if(swiftCode&&!SWIFT_BIC.test(swiftCode))throw fail("Use a valid 8- or 11-character SWIFT/BIC code, or leave it blank.",422,"PAYMENT_SWIFT_BIC_INVALID");
+  return swiftCode;
+}
 const fail = (message, status=400, code="PAYMENT_SHEET_INVALID") => Object.assign(new Error(message), {status,code});
 const iso = value => new Date(value).toISOString();
 
@@ -455,6 +461,7 @@ export function createRequesterPaymentDetailsPdf({record,row,particulars}) {
   const method=String(row.paymentMethod||"");
   if(!METHODS.has(method))throw fail("Requester-declared payment method is invalid.",422,"PAYMENT_METHOD_INVALID");
   if(method==="bank_account"&&(!clean(particulars.bankName)||!clean(particulars.accountName)||!clean(particulars.accountNumber)))throw fail("Bank account details are incomplete.",422,"PAYMENT_PARTICULARS_INCOMPLETE");
+  const swiftCode=method==="bank_account"?normalizeOptionalSwiftBic(particulars.swiftCode):"";
   if(method==="mobile_money"&&(!clean(particulars.provider)||!clean(particulars.mobileNumber)||!clean(particulars.registeredName)))throw fail("Mobile-money details are incomplete.",422,"PAYMENT_PARTICULARS_INCOMPLETE");
   return (async()=>{
     const pdf=stripPaymentPdfMetadata(await PDFDocument.create({updateMetadata:false}));
@@ -478,7 +485,7 @@ export function createRequesterPaymentDetailsPdf({record,row,particulars}) {
       line("Account name",particulars.accountName);
       line("Account number",particulars.accountNumber);
       if(particulars.branch)line("Branch",particulars.branch);
-      if(particulars.swiftCode)line("SWIFT / BIC",particulars.swiftCode);
+      if(swiftCode)line("SWIFT / BIC",swiftCode);
     }else{
       line("Mobile-money provider",particulars.provider);
       line("Registered account name",particulars.registeredName);
@@ -582,6 +589,16 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     const value=String(token||"");
     return Boolean(record.ownerCollectionLinkStatus==="SENT"&&user?.emailVerified===true&&clean(user?.email).toLowerCase()===String(record.ownerCollectionEmail||"").toLowerCase()&&value&&await sha256Hex(value)===String(record.ownerCollectionSessionHash||"")&&String(record.ownerCollectionSessionUid||"")===String(user?.uid||"")&&Date.parse(String(record.ownerCollectionSessionExpiresAt||""))>now().getTime());
   };
+  const signerSessionValid=async({id,signerId,row,sessionToken})=>{
+    const parts=String(sessionToken||"").split(".");
+    if(parts.length!==3||parts[0]!==String(id)||parts[1]!==String(signerId)||!/^[0-9a-f]{64}$/i.test(parts[2]))return false;
+    const tokenHash=await sha256Hex(new TextEncoder().encode(parts[2].toLowerCase()));
+    const session=Array.isArray(row?.emailLinkSessions)?row.emailLinkSessions.find(item=>String(item?.tokenHash||"")===tokenHash):null;
+    if(session)return session.status==="active"&&Date.parse(String(session.expiresAt||""))>now().getTime();
+    return String(row?.sessionTokenHash||"")===tokenHash&&Date.parse(String(row?.sessionExpiresAt||""))>now().getTime();
+  };
+  const signerSessionUserBound=(row,user)=>!user?.uid||(user.emailVerified===true&&clean(user.email).toLowerCase()===String(row?.email||"").toLowerCase()&&(!row?.uid||String(row.uid)===String(user.uid)));
+  const signerAuditActor=user=>String(user?.uid||"EMAIL_INVITATION_SIGNER");
   return Object.freeze({
     async acceptPayerTerms({id,actor,termsVersion}) {
       const record=await getRecord(id);
@@ -658,31 +675,35 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     },
     async openSigner({id,signerId,token,user}) {
       const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
-      if(!row||row.invitationStatus!=="SENT"||user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(row.email||"").toLowerCase())throw fail("This signer invitation is unavailable to this account.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+      if(!row||row.invitationStatus!=="SENT"||!signerSessionUserBound(row,user))throw fail("This signer invitation is unavailable to this recipient.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
       if(row.emailHash&&await sha256Hex(new TextEncoder().encode(clean(row.email).toLowerCase()))!==String(row.emailHash))throw fail("The invitation recipient no longer matches the email address recorded when the link was issued.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
       if(["SIGNED","PAID"].includes(String(row.status)))throw fail("This payment row has already been signed. Signed document copies are available only to the document owner, never to a signer.",409,"PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
       const invitationExpiry=Date.parse(String(row.paymentInvitationExpiresAt||""));
       if(!Number.isFinite(invitationExpiry)||invitationExpiry<=now().getTime())throw fail("This payment-sheet invitation has expired or has no expiry. Contact the document owner for a new invitation.",410,"PAYMENT_SHEET_INVITATION_EXPIRED");
       const inspected=await inspectEmailSigningLink({token,envelope:{id,status:"InProgress"},signer:{id:row.signerId,status:row.status,identityType:"email-link",tokenHash:row.tokenHash,emailLinkStatus:row.emailLinkStatus,paymentInvitationExpiresAt:row.paymentInvitationExpiresAt,emailLinkTokenHistory:row.emailLinkTokenHistory||[]},now:now()});
       if(!inspected.ok)throw fail("This signer invitation is unavailable.",401,"PAYMENT_SHEET_SIGNER_LINK_INVALID");
-      if(row.uid&&String(row.uid)!==String(user.uid))throw fail("This signer invitation is bound to another account.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
-      row.uid=String(user.uid);
+      if(user?.uid&&row.uid&&String(row.uid)!==String(user.uid))throw fail("This signer invitation is bound to another account.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+      if(user?.uid)row.uid=String(user.uid);
       const session=createFreshSigningSession({envelopeId:id,signerId:row.signerId});
       const sessionHash=await sha256Hex(session.secret),expiresAt=new Date(now().getTime()+15*60*1000).toISOString();
       row.emailLinkStatus="opened";
       row.emailLinkSessions=[...(row.emailLinkSessions||[]).filter(item=>item.status==="active"),{tokenHash:sessionHash,status:"active",createdAt:now().toISOString(),expiresAt}];
       row.sessionTokenHash=sessionHash;row.sessionExpiresAt=expiresAt;
-      await appendAudit(record,{event:"PAYMENT_SIGNER_EMAIL_VERIFIED",actorUid:String(user.uid),signerId:row.signerId,at:now().toISOString()});
+      await appendAudit(record,{event:"PAYMENT_SIGNER_INVITATION_OPENED",actorUid:signerAuditActor(user),signerId:row.signerId,at:now().toISOString(),accessMode:user?.uid?"VERIFIED_ACCOUNT":"SECURE_EMAIL_LINK"});
       await saveRecord(record);
       const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):null;
       return {ok:true,id,signer:{signerId:row.signerId,name:row.signerName,status:row.status,signatureField:row.signatureField,amount:row.amount,dailyAmount:row.dailyAmount,days:row.days,currency:row.currency,paymentMethod:row.paymentMethod,particularsMode:row.particularsMode,particulars,particularsVersion:Number(row.particularsVersion||0),particularsReady:Boolean(row.particularsCiphertext),sessionToken:session.token,sessionExpiresAt:expiresAt}};
     },
+    async getSignerSession({id,signerId,sessionToken,user}) {
+      const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
+      if(!row||["SIGNED","PAID"].includes(String(row.status))||!await signerSessionValid({id,signerId,row,sessionToken})||!signerSessionUserBound(row,user))throw fail("This payment-sheet signing session is unavailable or has expired.",403,"PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN");
+      const parts=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):null;
+      return {ok:true,id,signer:{signerId:row.signerId,name:row.signerName,status:row.status,signatureField:row.signatureField,amount:row.amount,dailyAmount:row.dailyAmount,days:row.days,currency:row.currency,paymentMethod:row.paymentMethod,particularsMode:row.particularsMode,particulars:parts,particularsVersion:Number(row.particularsVersion||0),particularsReady:Boolean(row.particularsCiphertext),sessionToken,sessionExpiresAt:row.sessionExpiresAt}};
+    },
     async signerCopyForSession({id,signerId,sessionToken,user}) {
       const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
       if(["SIGNED","PAID"].includes(String(row?.status)))throw fail("A signer cannot retrieve a payment-sheet PDF after signing.",403,"PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
-      const parts=String(sessionToken||"").split(".");
-      const valid=parts.length===3&&parts[0]===id&&parts[1]===String(signerId)&&await sha256Hex(parts[2])===String(row?.sessionTokenHash||"");
-      if(!row||!valid||Date.parse(String(row.sessionExpiresAt||""))<=now().getTime()||row.sessionTokenHash===null||String(row.uid||"")!==String(user?.uid||"")||user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(row.email||"").toLowerCase())throw fail("This signer copy is unavailable to this verified session.",403,"PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
+      if(!row||!await signerSessionValid({id,signerId,row,sessionToken})||!signerSessionUserBound(row,user))throw fail("This signer copy is unavailable to this invitation session.",403,"PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
       const asset=record.signerCopies.find(item=>item.signerId===row.signerId);
       if(!asset||asset.originalHash!==record.originalHash)throw fail("Signer-copy source hash binding failed.",409,"PAYMENT_SHEET_HASH_BINDING_FAILED");
       const bytes=await privateGet(asset.storageId);
@@ -695,9 +716,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(confirmParticulars!==true)throw fail("Confirm that your payment particulars are correct before signing.",400,"PAYMENT_SHEET_PARTICULARS_CONFIRMATION_REQUIRED");
       const record=await getRecord(id),index=record.signers.findIndex(item=>item.signerId===String(signerId));
       if(index<0)throw fail("Signer assignment not found.",404,"PAYMENT_SHEET_SIGNER_NOT_FOUND");
-      const row=record.signers[index],parts=String(sessionToken||"").split(".");
-      const valid=parts.length===3&&parts[0]===id&&parts[1]===String(signerId)&&await sha256Hex(parts[2])===String(row.sessionTokenHash||"");
-      if(!valid||Date.parse(String(row.sessionExpiresAt||""))<=now().getTime()||String(row.uid||"")!==String(user?.uid||"")||user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(row.email||"").toLowerCase())throw fail("An active verified signer session is required.",403,"PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN");
+      const row=record.signers[index];
+      if(!await signerSessionValid({id,signerId,row,sessionToken})||!signerSessionUserBound(row,user))throw fail("An active payment-sheet invitation session is required.",403,"PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN");
       if(row.status==="SIGNED")return {ok:true,idempotent:true,status:"SIGNED"};
       if(!["PENDING","RESIGN_REQUIRED"].includes(String(row.status)))throw fail("This signer row is not awaiting a signature.",409,"PAYMENT_SHEET_SIGN_STATE");
       if(!row.particularsCiphertext)throw fail("Payment particulars must be entered before signing.",409,"PAYMENT_SHEET_PARTICULARS_REQUIRED");
@@ -742,7 +762,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         const rebuildCompiledFromSource=row.status==="SIGNED"&&record.signers[index].signatureHistory?.length>0;
         compiled=await buildCompiledSheet(record,rebuildCompiledFromSource?{}:{baseStorageId:previousCompiledStorageId||record.originalStorageId,signerIds:[row.signerId]});
         record.compiledSheetStorageId=compiled.storageId;record.compiledSheetHash=compiled.hash;record.compiledSheetUpdatedAt=at;
-        await appendAudit(record,{event:"PAYMENT_SIGNER_SIGNED",actorUid:String(user.uid),signerId:row.signerId,at,signedHash,compiledSheetHash:compiled.hash});
+        await appendAudit(record,{event:"PAYMENT_SIGNER_SIGNED",actorUid:signerAuditActor(user),signerId:row.signerId,at,signedHash,compiledSheetHash:compiled.hash});
         await saveRecord(record);
         if(previousCompiledStorageId&&previousCompiledStorageId!==compiled.storageId){try{await storage.delete?.(previousCompiledStorageId);}catch{/* A committed signing operation must not be rolled back by best-effort stale-snapshot cleanup. */}}
         if(previousRequesterPaymentDetailsStorageId&&previousRequesterPaymentDetailsStorageId!==requesterPaymentDetailsStorageId){try{await storage.delete?.(previousRequesterPaymentDetailsStorageId);}catch{/* Retain the committed signing state if stale detail cleanup fails. */}}
@@ -1155,11 +1175,13 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(await sha256Hex(bytes)!==asset.copyHash)throw fail("Signer-copy integrity check failed.",409,"PAYMENT_SHEET_COPY_HASH_MISMATCH");
       return {bytes,hash:asset.copyHash};
     },
-    async saveParticulars({id,signerId,particulars,actor,sendSignerNotice,appUrl}) {
+    async saveParticulars({id,signerId,particulars,actor,sessionToken,sendSignerNotice,appUrl}) {
       const record=await getRecord(id),index=record.signers.findIndex(row=>row.signerId===String(signerId));
       if(index<0)throw fail("Signer row not found.",404);
-      const row=record.signers[index],isSigner=String(actor?.uid||"")===String(row.uid||"");
-      if(!isSigner)throw fail("Only the assigned signer may provide their receiving bank or mobile-money details.",403,"PAYMENT_PARTICULARS_SIGNER_ONLY");
+      const row=record.signers[index],sessionAccepted=sessionToken?await signerSessionValid({id,signerId,row,sessionToken}):false;
+      const accountAccepted=Boolean(actor?.uid)&&String(actor.uid)===String(row.uid||"");
+      if((!sessionAccepted&&!accountAccepted)||!signerSessionUserBound(row,actor))throw fail("Only the assigned signer with an active invitation session may provide receiving particulars.",403,"PAYMENT_PARTICULARS_SIGNER_ONLY");
+      const actorUid=signerAuditActor(actor);
       if(row.particularsMode!=="signer")throw fail("Signer-provided receiving details are required.",409,"PAYMENT_PARTICULARS_ENTRY_FORBIDDEN");
       if(!particulars||typeof particulars!=="object"||Array.isArray(particulars))throw fail("Payment particulars are required.");
       if(row.status==="PAID")throw fail("Paid payment particulars are locked; a paid row cannot be reopened.",409,"PAYMENT_PARTICULARS_LOCKED");
@@ -1172,7 +1194,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(paymentMethod==="bank_account"&&(!clean(normalizedParticulars.bankName)||!clean(normalizedParticulars.accountName)||!clean(normalizedParticulars.accountNumber)))throw fail("Bank name, account name and account number are required.",422,"PAYMENT_PARTICULARS_INCOMPLETE");
       const existingParticulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):null;
       const afterSignature=row.status==="SIGNED";
-      const updated=updatePaymentParticulars({...row,particulars:existingParticulars},{particulars:normalizedParticulars,actorUid:actor.uid,now:now(),afterSignature});
+      const updated=updatePaymentParticulars({...row,particulars:existingParticulars},{particulars:normalizedParticulars,actorUid,now:now(),afterSignature});
       if(updated.particularsChanged===false)return {ok:true,status:row.status,particularsVersion:Number(row.particularsVersion||0),unchanged:true};
       const encrypted=await encryptPaymentParticulars(normalizedParticulars,{secret:secret(),envelopeId:id,signerId:row.signerId,version:updated.particularsVersion});
       const {particulars:discard,_transientParticulars,...safeRow}=updated;
@@ -1198,7 +1220,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         record.status="IN_PROGRESS";
       }
       record.signers[index]=next;
-      await appendAudit(record,{event:"PAYMENT_PARTICULARS_ENCRYPTED",actorUid:actor.uid,signerId:row.signerId,at:now().toISOString(),version:updated.particularsVersion,requiresResigning:afterSignature});
+      await appendAudit(record,{event:"PAYMENT_PARTICULARS_ENCRYPTED",actorUid,signerId:row.signerId,at:now().toISOString(),version:updated.particularsVersion,requiresResigning:afterSignature});
       await saveRecord(record);
       let notificationStatus="NOT_REQUIRED";
       if(afterSignature){
