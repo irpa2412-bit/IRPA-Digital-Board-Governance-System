@@ -60,7 +60,7 @@ export async function inspectEmailSigningLink({ token, envelope, signer, now = n
     throw new HttpError(401, "This signing link is unavailable. Contact the document owner for a new invitation.");
   }
   const tokenKind = sessionMatch ? "session" : "invitation";
-  const expiryValue = tokenKind === "session" ? (sessionRecord?.expiresAt || signer?.emailLinkSessionExpiresAt) : signer?.emailLinkExpiresAt;
+  const expiryValue = tokenKind === "session" ? (sessionRecord?.expiresAt || signer?.emailLinkSessionExpiresAt) : signer?.paymentInvitationExpiresAt;
   if (expiryValue) {
     const expiryTime = Date.parse(String(expiryValue));
     if (!Number.isFinite(expiryTime) || expiryTime <= new Date(now).getTime()) throw new HttpError(410, "This signing link has expired. Contact the document owner for a new invitation.");
