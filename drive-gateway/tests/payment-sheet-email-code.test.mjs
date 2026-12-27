@@ -36,9 +36,9 @@ test("signer invitation sends a one-time email code and forwarded link alone exp
  assert.equal(opened.attemptsRemaining,5);
  assert.equal(sent.kind,"signer-code");
  const stored=await f.meta.get("paymentSheets",id);
- assert.equal(stored.emailCodeChallenge.codeHash.length,64);
- assert.equal(stored.emailCodeChallenge.codeHash.includes(sent.code),false);
- assert.equal(stored.emailCodeChallenge.status,"sent");
+ assert.equal(stored.signers[0].emailCodeChallenge.codeHash.length,64);
+ assert.equal(stored.signers[0].emailCodeChallenge.codeHash.includes(sent.code),false);
+ assert.equal(stored.signers[0].emailCodeChallenge.status,"sent");
 });
 
 test("wrong email codes are limited to five attempts and lock the challenge",async()=>{
@@ -48,7 +48,7 @@ test("wrong email codes are limited to five attempts and lock the challenge",asy
  }
  const stored=await f.meta.get("paymentSheets",id);
  assert.equal(stored.emailCodeChallenge.status,"locked");
- assert.equal(stored.emailCodeChallenge.attempts,5);
+ assert.equal(stored.signers[0].emailCodeChallenge.attempts,5);
  await assert.rejects(()=>f.service.verifySignerCode({id,signerId,token:f.token,code:sent.code}),error=>error.code==="PAYMENT_SHEET_EMAIL_CODE_ATTEMPTS_EXCEEDED");
 });
 
