@@ -10,6 +10,7 @@ test("structured create route persists calculated rows through the real Gateway 
   firestore:meta,storage,
   authenticate:async()=>({uid:"requester-uid",email:"requester@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
+  resolvePaymentPaletteAuthority:async user=>user?.uid==="requester-uid"?"Finance Personnel":null,
   corsHeaders:()=>({}),
   paymentSheetEncryptionKey:"",
   paymentSheetActualDataGate:async()=>false,
@@ -38,6 +39,57 @@ test("structured create route persists calculated rows through the real Gateway 
  assert.equal(record.confidentialityDeclaration.accepted,true);
  assert.equal(record.confidentialityDeclaration.actorUid,"requester-uid");
  assert.equal(mail.length,0,"create route stores the draft; dispatch remains the explicit send route");
+});
+
+test("palette access endpoint returns only the authenticated account's registered role result",async()=>{
+ const ctx={
+  authenticate:async request=>({uid:request.headers.get("x-test-uid")||"ordinary-member",email:"person@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentPaletteAuthority:async user=>({
+   "ed-user":"Executive Director",
+   "dio-user":"Director Internal Oversight",
+   "finance-user":"Finance Personnel"
+  }[user.uid]||null),
+  corsHeaders:()=>({})
+ };
+ for(const [uid,role] of [["ed-user","Executive Director"],["dio-user","Director Internal Oversight"],["finance-user","Finance Personnel"]]){
+  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/palette-access",{headers:{"x-test-uid":uid}}),ctx);
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{ok:true,allowed:true,authorityRole:role});
+ }
+ const denied=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/palette-access",{headers:{"x-test-uid":"ordinary-member"}}),ctx);
+ assert.equal(denied.status,200);
+ assert.deepEqual(await denied.json(),{ok:true,allowed:false,authorityRole:null});
+});
+
+test("unlisted roles cannot create a structured confidential Payment Sheet",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage();
+ const ctx={
+  firestore:meta,storage,
+  authenticate:async()=>({uid:"ordinary-member",email:"member@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentPaletteAuthority:async()=>null,
+  corsHeaders:()=>({}),
+  paymentSheetEncryptionKey:"",
+  paymentSheetActualDataGate:async()=>false
+ };
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
+  method:"POST",headers:{"content-type":"application/json"},body:"{}"
+ }),ctx);
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).code,"PAYMENT_SHEET_PALETTE_FORBIDDEN");
+ assert.deepEqual(await meta.list("paymentSheets"),[],"denied requests create no payment-sheet records");
+});
+
+test("unlisted roles cannot submit the legacy PDF confidential palette preparation route",async()=>{
+ const ctx={
+  authenticate:async()=>({uid:"board-secretary",email:"secretary@example.org",emailVerified:true}),
+  resolvePaymentPaletteAuthority:async()=>null,
+  corsHeaders:()=>({})
+ };
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",body:""}),ctx);
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).code,"PAYMENT_SHEET_PALETTE_FORBIDDEN");
 });
 
 test("signer particulars JSX keeps the account-holder label as a valid opening tag",()=>{
