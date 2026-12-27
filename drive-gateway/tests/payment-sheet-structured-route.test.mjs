@@ -130,7 +130,7 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
   assert.equal(particulars.status,200);
   const particularData=await particulars.json();
   const signed=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/sign",{
-   method:"POST",user,body:{sessionToken:openedData.signer.sessionToken,signature:{type:"typed",value:"Verified Signer"},consent:true,confirmParticulars:true,particularsVersion:particularData.particularsVersion}
+   method:"POST",user,body:{sessionToken:openedData.signer.sessionToken,signature:{type:"typed",value:"Verified Signer "+(index+1)},consent:true,confirmParticulars:true,particularsVersion:particularData.particularsVersion}
   });
   assert.equal(signed.status,200);
   assert.equal((await signed.json()).status,"SIGNED");
@@ -154,11 +154,21 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["AUTHORISED","SENT"]);
  assert.equal(current.status,"IN_PROGRESS","a later SENT row must not erase the earlier AUTHORISED decision");
+ const afterFirstCompiled=await call("/api/payment-sheets/"+sheetId+"/compiled.pdf");
+ assert.equal(afterFirstCompiled.status,200);
+ const afterFirstCompiledText=new TextDecoder().decode(await afterFirstCompiled.arrayBuffer());
+ assert.match(afterFirstCompiledText,/Verified Signer 1/);
+ assert.doesNotMatch(afterFirstCompiledText,/Verified Signer 2/,"the compiled authorised PDF must not contain a row that has not been authorised");
 
  const secondId=await signRow({index:1,user:"two-uid",email:"two@example.org"});
  current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["AUTHORISED","SIGNED"]);
  assert.equal(current.status,"AWAITING_AUTHORISATION");
+ const beforeSecondDecision=await call("/api/payment-sheets/"+sheetId+"/compiled.pdf");
+ assert.equal(beforeSecondDecision.status,200);
+ const beforeSecondDecisionText=new TextDecoder().decode(await beforeSecondDecision.arrayBuffer());
+ assert.match(beforeSecondDecisionText,/Verified Signer 1/);
+ assert.doesNotMatch(beforeSecondDecisionText,/Verified Signer 2/,"signed but not yet authorised rows must not enter the compiled output");
 
  const missingReason=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
   method:"POST",user:"ed-uid",body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"  "}]}
@@ -175,6 +185,11 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  assert.equal(current.signers[1].rejectionReason,"Supporting particulars need correction.");
  assert.ok(current.audit.some(event=>event.event==="PAYMENT_SIGNER_AUTHORISED"&&event.signerId===firstId));
  assert.ok(current.audit.some(event=>event.event==="PAYMENT_SIGNER_REJECTED"&&event.signerId===secondId));
+ const finalCompiled=await call("/api/payment-sheets/"+sheetId+"/compiled.pdf");
+ assert.equal(finalCompiled.status,200);
+ const finalCompiledText=new TextDecoder().decode(await finalCompiled.arrayBuffer());
+ assert.match(finalCompiledText,/Verified Signer 1/);
+ assert.doesNotMatch(finalCompiledText,/Verified Signer 2/,"rejected signer rows must remain outside the compiled authorised PDF");
 
  const paid=await call("/api/payment-sheets/"+sheetId+"/signers/"+firstId+"/paid",{method:"POST",user:"ed-uid",body:{idempotencyKey:"not-a-payment"}});
  assert.equal(paid.status,409);
