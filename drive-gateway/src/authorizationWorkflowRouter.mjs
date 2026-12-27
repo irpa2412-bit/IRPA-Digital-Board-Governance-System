@@ -121,7 +121,7 @@ export function createAuthorizationWorkflowRouter(deps){
     const record=decode(raw);
     if(record.workflowType!==WORKFLOW||record.module!==MODULE)fail(400,"WRONG_WORKFLOW","This is not an Authorization & Approvals workflow record.");
     if(record.archiveId&&record.archiveReference?.archiveId!==record.archiveId)fail(409,"ARCHIVE_REFERENCE_MISMATCH","The stored archive reference is inconsistent; transition blocked.");
-    if(!record.archiveId||!record.archiveReference)fail(409,"ARCHIVE_REFERENCE_MISSING","This legacy authorisation has no verified archive reference. Do not transition it until it is reconciled.");
+    if((record.status==="Draft"&&next==="Submitted")&&(!record.archiveId||!record.archiveReference))fail(409,"ARCHIVE_REFERENCE_MISSING","Select an active registered archive before submitting this draft.");
     if(["Completed","Rejected"].includes(record.status))fail(409,"WORKFLOW_CLOSED","This authorisation workflow is closed and cannot be changed.");
     const required=TRANSITIONS[record.status]?.[next];if(!required)fail(409,"TRANSITION_NOT_PERMITTED","The requested workflow transition is not permitted.");
     const allowed=required==="requester"?record.requestedByUid===who.uid:required==="reviewer"?record.reviewerUid===who.uid&&roleIn(who.profile,REVIEWERS):required==="approver"?record.approverUid===who.uid&&(roleIn(who.profile,["Executive Director"])||Boolean(record.approverDelegationId)):record.implementerUid===who.uid&&roleIn(who.profile,IMPLEMENTERS);
