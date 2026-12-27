@@ -375,7 +375,7 @@ test("unmatched authoriser returns NO_AUTHORISER without blocking payee dispatch
  const create=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
   method:"POST",headers:{"content-type":"application/json"},
   body:JSON.stringify({documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",title:"Field allowance",period:"December 2026",
-   ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",authoriserEmail:"unknown@example.org",
+   ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",
    confidentialityDeclaration:declaration,signers:[{email:"payee@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:2}]})
  }),ctx);
  assert.equal(create.status,201);
@@ -405,6 +405,15 @@ test("unmatched authoriser returns NO_AUTHORISER without blocking payee dispatch
  const managed=await manage.json();
  assert.equal(managed.authoriserStatus,"NO_AUTHORISER");
  assert.equal(managed.canReassignAuthoriser,true);
+ const invalidAssignment=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+sheetId+"/authoriser",{
+  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:"unknown@example.org"})
+ }),ctx);
+ assert.equal(invalidAssignment.status,200);
+ const unassigned=await invalidAssignment.json();
+ assert.equal(unassigned.authoriserStatus,"NO_AUTHORISER");
+ assert.equal(unassigned.authoriserAssigned,false,"an email without an active Employee Register/ED delegation match returns to the requester as NO_AUTHORISER");
+ stored=await meta.get("paymentSheets",sheetId);
+ assert.equal(stored.authoriserUid,null);
  const reassignment=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+sheetId+"/authoriser",{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:"alternate@example.org"})
  }),ctx);
