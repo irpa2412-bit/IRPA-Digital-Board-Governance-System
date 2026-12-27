@@ -19,6 +19,8 @@ export default defineConfig(({ mode }) => {
     ? {
         input: {
           main: resolve(process.cwd(), "index.html"),
+          signatureTypePaletteHarness: resolve(process.cwd(), "tests/browser/signature-type-palette-harness.html"),
+          structuredPaymentSheetHarness: resolve(process.cwd(), "tests/browser/structured-payment-sheet-harness.html"),
           fundraisingRegistryHarness: resolve(process.cwd(), "tests/browser/fundraising-registry-harness.html"),
           paymentSheetSigningHarness: resolve(process.cwd(), "tests/browser/payment-sheet-signing-harness.html")
         }
