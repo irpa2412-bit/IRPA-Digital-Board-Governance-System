@@ -18,6 +18,7 @@ function contrastRatio(foreground,background){
 
 test("declaration gates both high-contrast signing choices and their palettes",async({page})=>{
  await page.setViewportSize({width:390,height:844});
+ await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:true,authorityRole:"Finance Personnel"})}));
  await page.goto("/tests/browser/signature-type-palette-harness.html");
  const gate=page.getByTestId("signature-type-gate");
  await expect(gate).toBeVisible();
@@ -77,5 +78,21 @@ test("declaration gates both high-contrast signing choices and their palettes",a
  await page.getByTestId("signature-type-declaration").locator("input").uncheck();
  await expect(page.getByTestId("signature-type-selection")).toHaveCount(0);
  await expect(page.getByTestId("normal-signature-palette")).toHaveCount(0);
+ await expect(page.getByTestId("confidential-payment-sheet-palette")).toHaveCount(0);
+});
+
+test("unlisted authority cannot see or open the CONFIDENTIAL palette",async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:false,authorityRole:null})}));
+ await page.goto("/tests/browser/signature-type-palette-harness.html");
+ await page.getByTestId("signature-type-declaration").locator("input").check();
+ const choices=page.getByTestId("signature-type-selection");
+ await expect(choices.getByRole("radio")).toHaveCount(1);
+ await expect(page.getByTestId("signature-type-normal-choice")).toBeVisible();
+ await expect(page.getByTestId("signature-type-confidential-choice")).toHaveCount(0);
+ await expect(page.getByText(/reserved for the Executive Director, Director of Internal Oversight and registered Finance Persons/i)).toBeVisible();
+ await expect(page.getByTestId("confidential-payment-sheet-palette")).toHaveCount(0);
+ await page.getByTestId("signature-type-normal-choice").getByRole("radio").check();
+ await expect(page.getByTestId("normal-signature-palette")).toBeVisible();
  await expect(page.getByTestId("confidential-payment-sheet-palette")).toHaveCount(0);
 });
