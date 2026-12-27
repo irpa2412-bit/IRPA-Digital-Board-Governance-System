@@ -150,7 +150,11 @@ test("Financial journals and ledger administration remain restricted to authoris
   assert.match(ledger[1], /allow create:if \(false\)/);
   assert.match(ledger[1], /allow update:if \(false\)/);
   assert.match(rules, /function financePortfolioViewer\(\)\{return !admin\(\)&&\(financeRoleClaim/);
-  assert.match(rules, /function financeRegisterStaffRole\(\)\{return anyInstitutionalRole\(/);\n  assert.match(rules, /function financePersonnel\(\)\{return !admin\(\)&&\(financeDirector\(\)\|\|financeDepartmentMember\(\)\|\|financeRegisterStaffRole\(\)\)/);\n  assert.match(finance, /FINANCE_STAFF_ROLE_KEYS/);\n  assert.match(finance, /roleAssignments/);\n  assert.match(app, /function financeRegisterRoles\(record\)/);
+  assert.match(rules, /function financeRegisterStaffRole\\(\\)\\{return \\(activeMember\\(\\)&&financeRegisterRecordRole/);
+  assert.match(rules, /function financePersonnel\\(\\)\\{return !admin\\(\\)&&\\(financeDirector\\(\\)\\|\\|financeDepartmentMember\\(\\)\\|\\|financeRegisterStaffRole\\(\\)\\)/);
+  assert.match(finance, /FINANCE_STAFF_ROLE_KEYS/);
+  assert.match(finance, /roleAssignments/);
+  assert.match(app, /function financeRegisterRoles\(record\)/);
 });
 
 
