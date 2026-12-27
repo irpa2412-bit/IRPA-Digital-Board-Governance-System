@@ -295,7 +295,7 @@ async function createStaffFormSignatureEnvelope({env,request,actorUid}){
   return{envelopeId:created.envelopeId,externalReference,signerUid,signerEmail,status:created.status};
 }
 
-const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,createStaffFormSignatureEnvelope,json,corsHeaders});
+const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,createStaffFormSignatureEnvelope,json,corsHeaders});
 const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
 const externalFormsRouter = createExternalFormsRouter({
   authenticateFirebaseRequest,
