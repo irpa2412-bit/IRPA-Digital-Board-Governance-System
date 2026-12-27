@@ -48,7 +48,7 @@ test("ambiguous signer, owner and oversight links fail closed",()=>{
 });
 
 
-test("payment links use the ordinary email-signature entrypoint before general auth and profile checks",()=>{
+test("direct payment links enter the payment pane before generic authentication; legacy email links remain compatible",()=>{
  const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
  const page=readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
  const paymentPage=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
