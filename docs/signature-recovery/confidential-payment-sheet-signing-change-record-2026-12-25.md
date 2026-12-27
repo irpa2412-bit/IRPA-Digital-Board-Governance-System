@@ -59,3 +59,41 @@ Payment signer and owner collection links use the existing authenticated portal 
 ## Final CI and Workerd resource evidence (2026-12-25)
 
 The consolidated failure register on the recorded PR head executed all 63 discovered package test, lint and check suites with 63 PASS and 0 FAIL. The Workerd resource sampler was corrected to read the actual `workerd` process from `/proc`; it no longer reports Node test-harness RSS or CPU as Worker metrics. The three Workerd Durable Object tests passed, including masked-pixel rejection and Gateway prepare-route delegation. The measured process RSS and CPU caveats above remain release constraints, not CI test failures.
+
+
+## Owner direction — Stage 2 replacement workflow (2026-12-27)
+
+This section records the updated owner direction and supersedes the earlier PDF/raster-masking and signer-copy design above for the next implementation stage. The earlier material remains historical evidence of the previous implementation; it is not the target design for this stage.
+
+### Per-signer lifecycle
+
+- Each signer receives the existing IRPA email-link e-signature request. Reuse the existing email-link signing/token/session and mail-delivery path; do not add a payment-specific OTP/code dispatch flow.
+- Track each assigned signer row independently through `SENT` → `SIGNED` → `AUTHORISED` or `REJECTED`.
+- The AUTHORISER decides which signer rows are included in the authorisation decision. A rejection must carry a recorded reason. Unsigned, rejected, flagged or otherwise ineligible rows must not be represented as authorised.
+- Preserve row isolation, requester notification, evidence hashes, immutable audit history, existing non-payment email-link signing, and TRIAL/ACTUAL separation. A requester may also be one of the signers.
+- This is a supporting-document and authorisation workflow. It does not execute, initiate, or confirm a bank/mobile-money transaction and must not introduce a paid/disbursement state or payment-execution controls.
+
+### Authorising authority and separation of duties
+
+- The Executive Director is the default institutional AUTHORISER and is vested with delegation powers.
+- Do not encode a separate list of job-title or post qualifications for AUTHORISER eligibility in application code. Resolve the current office-holder and any delegation from the existing institutional authority records at decision time.
+- No person may authorise a payment sheet or request that they initiated. When the Executive Director is the initiator, the decision must be made by a validly delegated alternate; the ED must not self-authorise.
+- Delegation must be attributable, current, effective for the relevant request, revocable, and auditable. A missing, expired, revoked, or out-of-scope delegation fails closed.
+- The ED may view the full payment sheet but does not create payment documents. The Director of Internal Oversight remains read/comment-only. Authorised documents are routed to the Implementer and Finance.
+
+### Compiled authorised document
+
+- Compile only signer rows that have been signed and authorised; preserve row-level decision, decision-maker, timestamp, and rejection reason in the audit trail.
+- Apply the IRPA Document Register layout supplied for the authorised-document output. Do not invent or substitute a different register design if the approved layout reference is unavailable.
+- Preserve the existing distinction between the full requester/owner view, ED oversight view, DIO read/comment view, and the Finance-specific output.
+
+### Required verification
+
+- Cover simultaneous and partial signing, per-row AUTHORISED/REJECTED decisions, required rejection reason, no self-authorisation, ED delegation, expired/revoked delegation, requester-as-signer, and fail-closed authority resolution.
+- Verify that existing email-link signing remains the dispatch path and no OTP/code dispatch is added.
+- Verify that unsigned, rejected, flagged, or duplicate rows cannot enter the authorised compiled output.
+- Run payment Gateway, signature email-link contract, signer/requester browser and portal-protection checks. Preserve all unrelated portal tests and do not weaken any test.
+
+### Scope boundary
+
+Stage 2 is draft-only. No merge, deployment, Firestore Rules or index publication, production data change, flag or secret change is authorised by this entry. The existing payment/signature scope and its mandatory protection gates remain in force.
