@@ -34,7 +34,8 @@
     "src/components/DocumentRetrievalAccessPoint.jsx",
     "src/components/FinanceAccountingEngine.jsx",
     "src/components/FinanceDonorControlCockpit.jsx",
-    "src/components/DonorFunderRelations.jsx"
+    "src/components/DonorFunderRelations.jsx",
+    "src/components/PaymentSheetSignaturePad.jsx"
   ],
   "activityLog": [
     {
