@@ -17,7 +17,8 @@ import "../utils/signature/signature-portal.css";
 function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeId=null}){
  const [doc,setDoc]=useState(null);
  const [signingType,setSigningType]=useState("");
- const [declarationAccepted,setDeclarationAccepted]=useState(false);\n const [declarationAcceptedAt,setDeclarationAcceptedAt]=useState("");
+ const [declarationAccepted,setDeclarationAccepted]=useState(false);
+ const [declarationAcceptedAt,setDeclarationAcceptedAt]=useState("");
  const [paletteAccess,setPaletteAccess]=useState({status:"checking"});
  const paymentSheetPaletteAllowed=paletteAccess.status==="allowed";
  useEffect(()=>{
