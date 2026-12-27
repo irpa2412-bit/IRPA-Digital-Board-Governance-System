@@ -123,3 +123,38 @@ The Implementer and Finance delivery mapping/recipient records have also not bee
 ### Validation and release boundary
 
 At the time of this note, the current PR remains open and draft-only. The full GitHub Actions matrix for the latest code head has not yet returned completed results; earlier-head failures were identified and corrected in the draft (a test storage-adapter mismatch and an obsolete `RESIGN_REQUIRED` expectation after successful re-invitation). Do not treat those earlier runs as passing evidence for the current head. Production promotion, staging deployment, rules/index publication, flags, secrets and production data have not been changed.
+
+
+## Stage 2 follow-up — delegation, authorised compilation and current validation (2026-12-27)
+
+The draft branch was advanced beyond the previous progress note. Immediately before this note update, PR #1646 was at head `6a9c19a796bc3dfe67f98e56f625c5d00cbb2785` (base remains `23ad0b0bc9a72f85080205c1ceeacf5276ff86e2`).
+
+### Delegation creation path
+
+The existing ED-only Approver Authorisation manager now supports a dedicated `PAYMENT_SHEET` scope:
+- Only an `APPROVER` grant under Finance or Both is accepted. A Payment Sheet INITIATOR grant and non-Finance portal scope are rejected.
+- The picker for an exact Payment-Sheet-only grant lists active employees with a current Employee Register appointment, except Board Secretary-only appointments. No additional post-title qualification list is encoded for this specific ED-authorised scope.
+- The Payment Sheet picker is separate from the existing Finance approver picker. The existing finance approver title rules, Procurement / Purchase Order separation of duties and all non-Payment-Sheet grant eligibility remain unchanged.
+- The Payment Sheet resolver still rechecks the current ED UID, the alternate's active current appointment, the ED-issued grant, effective dates, Finance/Both scope, Payment Sheet document scope and revocation/status at decision time.
+- Dedicated tests cover a current Programme Officer as an ED-selected Payment-Sheet-only alternate, non-Payment-Sheet Finance grant refusal for the same appointment, Board Secretary exclusion, wrong portal and Initiator denial.
+
+### Authorised compilation and bank details
+
+- The structured compiled PDF is rebuilt when row decisions are recorded. For Stage 2, the PDF builder stamps only rows with `AUTHORISED` status; signed-but-pending and rejected rows are excluded.
+- The record stores the included authorised signer IDs and the compiled PDF SHA-256. The Gateway returns the compiled PDF only after hash verification.
+- Finance output also filters to AUTHORISED rows for structured sheets. Structured sheets still cannot enter a `PAID` or payment-execution state.
+- Existing bank-directory assistance remains: bank suggestions can populate SWIFT/BIC, format and country mismatches are warned, manual checking/entry is allowed, and SWIFT/BIC remains optional. Existing required bank name, account-holder name and account number validations remain.
+- This is not yet the final Document Register package. The exact approved Document Register layout is not available in the repository or accessible supplied references, and the owner has expressly prohibited substituting an invented format.
+
+### Current validation evidence
+
+- The current PR remains an open draft, not merged.
+- The latest reported workflow on the head before this note was `Signature Portal Migration Build Test` run `52152007454`, still pending with no job result available. No current-head PR check set was returned by GitHub at that point; therefore the latest code has not been proven green.
+- An earlier ancestor run on `02c0e31e4dcf857d60d1ef7c4dfb0121ef0bf45a` reported 1,421 passed, 2 skipped and 2 failed in the Signature Portal Migration Build Test. Both failures were attributable to Stage 2 test expectations/adapters and were corrected in later draft commits (Gateway test storage adapter signature and the re-invitation state expectation). Those fixes have not yet received a completed current-head rerun.
+- No merge, deploy, staging publish, Firestore Rules/index publication, production flag/secret change or production data mutation has been performed.
+
+### Remaining blockers
+
+1. Supply the exact approved IRPA Document Register layout for the final authorised output.
+2. Supply the authoritative Implementer and Finance delivery-recipient mapping (records/UIDs or approved routing groups). No recipient has been guessed or hard-coded.
+3. Complete the current-head focused CI, Signature Portal migration, email-link, Gateway security and portal-protection checks before declaring Stage 2 validation complete.
