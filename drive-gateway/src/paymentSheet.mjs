@@ -495,7 +495,7 @@ export function createRequesterPaymentDetailsPdf({record,row,particulars}) {
       page.drawRectangle({x:left,y:y-18,width,height:18,color:green,borderColor:rule,borderWidth:.5});
       page.drawText(String(heading).toUpperCase(),{x:left+7,y:y-12,size:8,font:bold,color:ink});y-=25;
     };
-    const row=(label,value,{strong=false}={})=>{
+    const drawRow=(label,value,{strong=false}={})=>{
       const labelWidth=150,valueWidth=width-labelWidth-12,labels=wrap(label,bold,7.5,labelWidth-8),values=wrap(value,regular,8,valueWidth-8);
       const height=Math.max(21,Math.max(labels.length,values.length)*10+8);
       page.drawRectangle({x:left,y:y-height,width,height,color:white,borderColor:rule,borderWidth:.35});
@@ -509,14 +509,14 @@ export function createRequesterPaymentDetailsPdf({record,row,particulars}) {
     page.drawText("PAYEE PAYMENT PARTICULARS",{x:left,y:y-42,size:16,font:bold,color:ink});
     page.drawLine({start:{x:left,y:y-50},end:{x:right,y:y-50},color:rule,thickness:1});y-=66;
     section("Document control");
-    row("Payment Sheet reference",record.reference||record.id,{strong:true});
-    row("Document title",record.title||"Payment Sheet");
-    row("Payment period",record.period||"—");
-    row("Prepared date",record.createdAt?new Date(record.createdAt).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam"}):"—");
+    drawRow("Payment Sheet reference",record.reference||record.id,{strong:true});
+    drawRow("Document title",record.title||"Payment Sheet");
+    drawRow("Payment period",record.period||"—");
+    drawRow("Prepared date",record.createdAt?new Date(record.createdAt).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam"}):"—");
     section("Payee and payment particulars");
-    row("Payee / beneficiary",row.signerName||"Registered payee");
-    row("Amount",String(row.amount)+" "+String(row.currency||record.currency||"TZS"),{strong:true});
-    row("Payment method",method==="bank_account"?"Bank transfer":"Mobile money");
+    drawRow("Payee / beneficiary",row.signerName||"Registered payee");
+    drawRow("Amount",String(row.amount)+" "+String(row.currency||record.currency||"TZS"),{strong:true});
+    drawRow("Payment method",method==="bank_account"?"Bank transfer":"Mobile money");
     if(method==="bank_account"){
       row("Bank",particulars.bankName);row("Account name",particulars.accountName);row("Account number",particulars.accountNumber);
       if(particulars.branch)row("Branch",particulars.branch);
@@ -526,11 +526,11 @@ export function createRequesterPaymentDetailsPdf({record,row,particulars}) {
       row("Mobile verification","VERIFIED");
     }
     section("Signing and record integrity");
-    row("Signature status","SIGNED",{strong:true});
-    row("Prepared by","IRPA Payment Sheet Gateway");
-    row("Signed document SHA-256",row.signedHash||"Recorded in the payment-sheet audit");
-    row("Source document SHA-256",record.originalHash||"Recorded in the payment-sheet audit");
-    row("Document purpose","Supporting payment particulars; this document does not execute or confirm a payment.");
+    drawRow("Signature status","SIGNED",{strong:true});
+    drawRow("Prepared by","IRPA Payment Sheet Gateway");
+    drawRow("Signed document SHA-256",row.signedHash||"Recorded in the payment-sheet audit");
+    drawRow("Source document SHA-256",record.originalHash||"Recorded in the payment-sheet audit");
+    drawRow("Document purpose","Supporting payment particulars; this document does not execute or confirm a payment.");
     page.drawLine({start:{x:left,y:43},end:{x:right,y:43},color:rule,thickness:.45});
     page.drawText("IRPA · PAYMENT SHEET · "+String(record.reference||record.id||"PENDING"),{x:left,y:30,size:6.5,font:regular,color:muted});
     stripPaymentPdfMetadata(pdf);
