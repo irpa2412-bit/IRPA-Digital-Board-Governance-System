@@ -1536,6 +1536,19 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await saveRecord(record);
       return {ok:true,status:"PAID",paidAt:record.signers[index].paidAt};
     },
+    async financeTasks({actor}) {
+      const authorised=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,"Finance")===true;
+      if(!authorised)throw fail("Finance payment-sheet inbox access is restricted to active registered Finance personnel.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+      const records=await meta.list("paymentSheets");
+      return (Array.isArray(records)?records:[])
+        .filter(record=>record?.documentType==="PAYMENT_SHEET"&&record?.designatedFinanceOffice==="Finance"&&
+          Array.isArray(record.signers)&&record.signers.some(row=>row.status==="AUTHORISED"&&row.confirmed===true&&row.flagged!==true))
+        .slice(0,100)
+        .map(record=>{
+          const rows=record.signers.filter(row=>row.status==="AUTHORISED"&&row.confirmed===true&&row.flagged!==true);
+          return {id:record.id,title:record.title,period:record.period,status:record.status,createdAt:record.createdAt||null,currency:record.currency||"TZS",authorisedRows:rows.length,totalAuthorisedAmount:rows.reduce((sum,row)=>sum+(Number.isFinite(Number(row.amount))?Number(row.amount):0),0)};
+        });
+    },
     async financePdf({id,actor}) {
       const record=await getRecord(id);
       const financeAuthorized=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
