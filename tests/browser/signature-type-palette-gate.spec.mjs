@@ -102,7 +102,7 @@ test("payment authorisation pane stays visible and explains why no items are wai
  await page.setViewportSize({width:390,height:844});
  await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:false,requesterRole:""})}));
  await page.route("**/api/payment-sheets/authorisation-tasks",route=>route.fulfill({status:403,contentType:"application/json",body:JSON.stringify({ok:false,error:"No current authoriser authority."})}));
- await page.goto("/tests/browser/signature-type-palette-harness.html?signerOnly=false");
+ await page.goto("/tests/browser/signature-type-palette-harness.html?paneOnly=true");
  const pane=page.getByTestId("payment-sheet-authorisation-pane");
  await expect(pane).toBeVisible();
  await expect(pane.getByRole("heading",{name:"Pending signer-row authorisations"})).toBeVisible();
