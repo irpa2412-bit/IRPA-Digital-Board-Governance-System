@@ -595,6 +595,9 @@ test("structured Payment Sheet creation calculates totals and stores signer-isol
  assert.notEqual(await sha256Hex(first),await sha256Hex(second));
  assert.equal(record.sharedRegions.length,0,"structured creation has no manually marked masking regions");
  assert.equal(storage.objs.get(record.originalStorageId).path,"payment-sheets/"+record.id+"/requester-original.pdf","the owner source is stored under the private payment-sheet path");
+ assert.equal(storage.objs.get(record.originalStorageId).metadata?.classification,undefined,"structured Payment Sheets do not persist a confidentiality classification on their PDF assets");
+ assert.equal(storage.objs.get(record.originalStorageId).metadata?.noPublicAccess,true,"individual signer and requester PDFs remain non-public");
+ assert.equal(storage.objs.get(record.signerCopies[0].storageId).metadata?.classification,undefined,"individual signer copies are not marked confidential");
  assert.equal(record.signers.every(row=>row.invitationStatus==="NOT_SENT"),true,"creation does not dispatch before the explicit send route");
 });
 
