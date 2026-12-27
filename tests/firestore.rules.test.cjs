@@ -1107,7 +1107,7 @@ test("Finance data rules recognise Finance roles stored in structured register a
 });
 
 test("every active registered Finance role can read Finance data and create permitted Finance drafts", async () => {
-  const roles=["Finance Personnel","Finance Person","Finance","Finance Department","Finance Team","Finance Manager","Finance Officer","Finance Assistant","Finance Administrator","Finance Clerk","Finance Attendant","Accountant","Accounts Officer","Accounts Assistant","Treasurer","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"];
+  const roles=["Finance Personnel","Finance Person","Finance","Finance Department","Finance Team","Finance Manager","Finance Officer","Finance Assistant","Finance Administrator","Finance Accountant","Finance Clerk","Finance Attendant","Accountant","Accounts Officer","Accounts Assistant","Treasurer","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration","Director of Finance & Administration"];
   await testEnv.withSecurityRulesDisabled(async context => {
     const db=context.firestore();
     for(const [index,role] of roles.entries()){
