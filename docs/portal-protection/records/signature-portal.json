@@ -477,6 +477,16 @@
       "command": "renew",
       "reason": "Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-27T22:03:16.595Z",
+      "expiresAt": "2026-12-30T22:03:16.595Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal Keep the Signature Portal repair window open for 72 hours for the owner-directed payment-sheet testing work: keep the payment authorisation pane persistently visible with an explanatory empty state; add the registered IT Specialist role as a requester without hard-coded person/email; and test IT Specialist creation and dispatch, signer signing, and authoriser decision. Preserve existing requester roles, signer privacy, authoriser workflow and email-link signing. No Firestore rules, secrets or flags.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1652#issuecomment-8131554669",
+      "command": "renew",
+      "reason": "Keep the Signature Portal repair window open for 72 hours for the owner-directed payment-sheet testing work: keep the payment authorisation pane persistently visible with an explanatory empty state; add the registered IT Specialist role as a requester without hard-coded person/email; and test IT Specialist creation and dispatch, signer signing, and authoriser decision. Preserve existing requester roles, signer privacy, authoriser workflow and email-link signing. No Firestore rules, secrets or flags.",
+      "prNumber": null
     }
   ],
   "repairWindow": {
