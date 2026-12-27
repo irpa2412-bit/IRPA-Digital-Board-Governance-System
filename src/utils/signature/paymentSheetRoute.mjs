@@ -19,9 +19,14 @@ export function resolvePaymentEmailSigningRoute(token="") {
  const value=String(token||"").trim();
  const ownerPrefix="irpa-payment-owner.";
  const signerPrefix="irpa-payment-signer.";
+ const authoriserPrefix="irpa-payment-authoriser.";
  if(value.startsWith(ownerPrefix)){
   const ownerSheetId=value.slice(ownerPrefix.length);
   return /^[A-Za-z0-9_-]{8,80}$/.test(ownerSheetId)?{mode:"owner",ownerSheetId}:{mode:"invalid"};
+ }
+ if(value.startsWith(authoriserPrefix)){
+  const sheetId=value.slice(authoriserPrefix.length);
+  return /^[A-Za-z0-9_-]{8,80}$/.test(sheetId)?{mode:"authoriser",sheetId}:{mode:"invalid"};
  }
  if(value.startsWith(signerPrefix)){
   const parts=value.slice(signerPrefix.length).split(".");
