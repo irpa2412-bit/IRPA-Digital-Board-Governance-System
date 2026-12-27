@@ -4,21 +4,11 @@ import ControlledDocumentUpload from"../components/ControlledDocumentUpload";
 import SignatureRecoveryOwnerEnvelopes from"./SignatureRecoveryOwnerEnvelopes";
 import ConfidentialPaymentSheetPalette from "./ConfidentialPaymentSheetPalette";
 import StructuredPaymentSheetPalette from "./StructuredPaymentSheetPalette";
-import SelectionRoller from "../selection/SelectionRoller";
 import PaymentSheetSigningPage from "./PaymentSheetSigningPage";
 import PaymentSheetOversightPage from "./PaymentSheetOversightPage";
 import PaymentSheetRequesterPage from "./PaymentSheetRequesterPage";
 import { resolvePaymentSheetRoute } from "../utils/signature/paymentSheetRoute.mjs";
 import "../utils/signature/signature-portal.css";
-
-const signingTypeOptions=[{
- id:"signature-type",
- label:"Signing type",
- items:[
-  {value:"NORMAL",label:"NORMAL — Existing signature palette"},
-  {value:"CONFIDENTIAL",label:"CONFIDENTIAL — Payment Sheet palette"}
- ]
-}];
 
 function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeId=null}){
  const [doc,setDoc]=useState(null);
@@ -85,17 +75,35 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
    </label>
    {!declarationAccepted
     ? <p className="signature-confidential-payment-locked" role="status">Complete the declaration before selecting a signing type or opening a signature palette.</p>
-    : <div data-testid="signature-type-selection-roller">
-       <label>Choose signing type</label>
-       <SelectionRoller
-        categories={signingTypeOptions}
-        value={signingType}
-        onChange={value=>setSigningType(value)}
-        placeholder="Choose NORMAL or CONFIDENTIAL"
-        ariaLabel="Signing type"
-        className="signature-type-selection__roller"
-       />
-      </div>}
+    : <fieldset className="signature-type-choice-group" data-testid="signature-type-selection" aria-describedby="signature-type-choice-help">
+       <legend>Choose signing type</legend>
+       <p id="signature-type-choice-help" className="signature-type-choice-group__help">Select one signing route. The matching palette opens only after you choose it.</p>
+       <div className="signature-type-choice-grid">
+        <label className={"signature-type-choice"+(signingType==="NORMAL"?" is-selected":"")} data-testid="signature-type-normal-choice">
+         <span className="signature-type-choice__card">
+          <span className="signature-type-choice__topline">
+           <input type="radio" name="signatureType" value="NORMAL" checked={signingType==="NORMAL"} onChange={()=>setSigningType("NORMAL")}/>
+           <span className="signature-type-choice__eyebrow">STANDARD DOCUMENT SIGNING</span>
+           <span className="signature-type-choice__status">{signingType==="NORMAL"?"SELECTED":"SELECT"}</span>
+          </span>
+          <strong className="signature-type-choice__title">NORMAL</strong>
+          <span className="signature-type-choice__description">Use the existing Signature Invitation palette for ordinary document signing, signer assignments and signature fields.</span>
+         </span>
+        </label>
+        <label className={"signature-type-choice"+(signingType==="CONFIDENTIAL"?" is-selected":"")} data-testid="signature-type-confidential-choice">
+         <span className="signature-type-choice__card">
+          <span className="signature-type-choice__topline">
+           <input type="radio" name="signatureType" value="CONFIDENTIAL" checked={signingType==="CONFIDENTIAL"} onChange={()=>setSigningType("CONFIDENTIAL")}/>
+           <span className="signature-type-choice__eyebrow">CONFIDENTIAL PAYMENT SHEET</span>
+           <span className="signature-type-choice__status">{signingType==="CONFIDENTIAL"?"SELECTED":"SELECT"}</span>
+          </span>
+          <strong className="signature-type-choice__title">CONFIDENTIAL</strong>
+          <span className="signature-type-choice__description">Open the confidential Payment Sheet palette. Each signer receives only the content and row authorised for them.</span>
+         </span>
+        </label>
+       </div>
+       {signingType&&<p className="signature-type-choice-group__selected" role="status" aria-live="polite">{signingType==="NORMAL"?"Selected: NORMAL — standard document-signing workflow.":"Selected: CONFIDENTIAL — confidential Payment Sheet palette."}</p>}
+      </fieldset>}
   </section>
   {declarationAccepted&&signingType==="NORMAL"&&<section data-testid="normal-signature-palette" aria-label="Normal signature palette">
    <SignaturePlatform signerOnly={signerOnly} signingEnvelopeId={signingEnvelopeId} initialDocument={doc}/>
