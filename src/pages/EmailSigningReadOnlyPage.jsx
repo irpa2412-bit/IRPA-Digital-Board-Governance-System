@@ -7,6 +7,7 @@ import {getMySignatureProfile} from "../firebase/signaturePlatform.js";
 import {loginWithEmail,loginWithGoogle} from "../firebase/auth.js";
 import {auth} from "../firebase/config.js";
 import PaymentSheetSigningPage from "./PaymentSheetSigningPage.jsx";
+import {resolvePaymentEmailSigningRoute} from "../utils/signature/paymentSheetRoute.mjs";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 pdfjsLib.GlobalWorkerOptions.workerSrc=pdfWorker;
@@ -314,22 +315,6 @@ function EmailSigningDocumentPage({token}){
    </>}
   </section>
  </main>;
-}
-
-function resolvePaymentEmailSigningRoute(token){
- const value=String(token||"").trim();
- const ownerPrefix="irpa-payment-owner.";
- const signerPrefix="irpa-payment-signer.";
- if(value.startsWith(ownerPrefix)){
-  const ownerSheetId=value.slice(ownerPrefix.length);
-  return /^[A-Za-z0-9_-]{8,80}$/.test(ownerSheetId)?{mode:"owner",ownerSheetId}:{mode:"invalid"};
- }
- if(value.startsWith(signerPrefix)){
-  const parts=value.slice(signerPrefix.length).split(".");
-  if(parts.length!==3||!(/^[A-Za-z0-9_-]{8,80}$/.test(parts[0]))||!(/^[A-Za-z0-9_-]{1,100}$/.test(parts[1]))||!(/^[A-Za-z0-9_-]{16,256}$/.test(parts[2])))return {mode:"invalid"};
-  return {mode:"signer",signerToken:parts.join(".")};
- }
- return null;
 }
 
 export default function EmailSigningReadOnlyPage({token}){
