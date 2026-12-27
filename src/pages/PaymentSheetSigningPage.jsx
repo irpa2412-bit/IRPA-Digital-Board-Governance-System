@@ -53,13 +53,6 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
     if(!silent)await current.reload();
     if(current.emailVerified!==true){setNeedsVerification(true);return;}
     const idToken=await current.getIdToken(!silent),headers={Authorization:"Bearer "+idToken,Accept:"application/json"};
-    await auth.authStateReady?.();
-    const current=auth.currentUser;if(!current){setAuthenticated(false);setLoading(false);return;}
-    setAuthenticated(true);
-    if(!silent)await current.reload();
-    if(current.emailVerified!==true){setNeedsVerification(true);return;}
-    const idToken=await current.getIdToken(!silent),headers={Authorization:"Bearer "+idToken,Accept:"application/json"};
-   if(ownerSheetId){
     const collectionUrl=gateway+"/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/collection";
     const collectionHeaders=ownerSessionToken?{...headers,"X-Payment-Session":ownerSessionToken}:headers;
     let response=await fetch(collectionUrl,{headers:collectionHeaders,credentials:"omit",cache:"no-store"});
