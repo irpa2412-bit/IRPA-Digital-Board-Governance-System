@@ -55,7 +55,7 @@ export function createAuthorizationWorkflowRouter(deps){
  async function archiveReference(env,token,id){
   if(!/^[A-Za-z0-9_-]{1,150}$/.test(clean(id)))fail(422,"ARCHIVE_REQUIRED","Select an active registered archive before submitting.");
   const rows=await listArchives(env,token),row=rows.find(x=>x.id===id);
-  if(!row||norm(row.status)!=="active"||!clean(row.departmentId)||!clean(row.name))fail(422,"ARCHIVE_NOT_ACTIVE","The selected archive is missing, unregistered or inactive. Select an active registered archive.");
+  if(!row||norm(row.status)!=="active"||String(row.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL"||row.trialData===true||row.isTrial===true||!clean(row.departmentId)||!clean(row.name))fail(422,"ARCHIVE_NOT_ACTIVE","The selected archive is missing, unregistered or inactive. Select an active registered archive.");
   return Object.freeze({archiveId:row.id,name:clean(row.name),departmentId:clean(row.departmentId),departmentName:clean(row.departmentName),classification:clean(row.classification)||"Internal",archiveType:clean(row.archiveType)||"Departmental Records"});
  }
  async function getDoc(env,token,collection,id){
@@ -79,7 +79,7 @@ export function createAuthorizationWorkflowRouter(deps){
    const who=await actor(request,env),url=new URL(request.url),body=request.method==="GET"?{}:await request.json().catch(()=>({}));
    if(pathname==="/api/authorization-workflow/archives"&&request.method==="GET"){
     const rows=await listArchives(env,who.token);
-    const archives=rows.filter(x=>norm(x.status)==="active"&&clean(x.departmentId)&&clean(x.name)).map(x=>({id:x.id,name:clean(x.name),departmentId:clean(x.departmentId),departmentName:clean(x.departmentName),classification:clean(x.classification)||"Internal",archiveType:clean(x.archiveType)||"Departmental Records"})).sort((a,b)=>a.departmentName.localeCompare(b.departmentName)||a.name.localeCompare(b.name));
+    const archives=rows.filter(x=>norm(x.status)==="active"&&String(x.recordOrigin||"PRODUCTION").toUpperCase()!=="TRIAL"&&x.trialData!==true&&x.isTrial!==true&&clean(x.departmentId)&&clean(x.name)).map(x=>({id:x.id,name:clean(x.name),departmentId:clean(x.departmentId),departmentName:clean(x.departmentName),classification:clean(x.classification)||"Internal",archiveType:clean(x.archiveType)||"Departmental Records"})).sort((a,b)=>a.departmentName.localeCompare(b.departmentName)||a.name.localeCompare(b.name));
     return json({ok:true,archives},200,headers);
    }
    if(pathname==="/api/authorization-workflow/create"&&request.method==="POST"){
