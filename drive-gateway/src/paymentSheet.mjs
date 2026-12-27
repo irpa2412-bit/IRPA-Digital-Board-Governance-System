@@ -1167,7 +1167,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const paymentMethod=clean(row.paymentMethod||requestedPaymentMethod).toLowerCase();
       if(!METHODS.has(paymentMethod))throw fail("The requester has not selected a valid payment method for this payee.",422,"PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
       if(row.paymentMethod&&requestedPaymentMethod&&requestedPaymentMethod!==paymentMethod)throw fail("The payment method is fixed by the requester and cannot be changed by the signer.",403,"PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
-      const normalizedParticulars={...particulars,paymentMethod};
+      const swiftCode=clean(particulars.swiftCode).toUpperCase();
+      if(swiftCode&&!/^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}(?:[A-Z0-9]{3})?$/.test(swiftCode))throw fail("SWIFT/BIC must contain 8 or 11 characters in the standard format. Leave it blank if the receiving bank does not require it.",422,"PAYMENT_PARTICULARS_SWIFT_INVALID");
+      const normalizedParticulars={...particulars,paymentMethod,swiftCode};
       if(paymentMethod==="mobile_money"&&(!clean(normalizedParticulars.provider)||!clean(normalizedParticulars.mobileNumber)||!clean(normalizedParticulars.registeredName)))throw fail("Mobile provider, mobile number and registered name are required.",422,"PAYMENT_PARTICULARS_INCOMPLETE");
       if(paymentMethod==="bank_account"&&(!clean(normalizedParticulars.bankName)||!clean(normalizedParticulars.accountName)||!clean(normalizedParticulars.accountNumber)))throw fail("Bank name, account name and account number are required.",422,"PAYMENT_PARTICULARS_INCOMPLETE");
       const existingParticulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):null;
