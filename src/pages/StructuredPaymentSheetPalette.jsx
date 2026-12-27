@@ -17,10 +17,10 @@ const toMinorUnits=value=>{
  return Number.isSafeInteger(minor)&&minor>0&&minor<=MAX_DAILY_AMOUNT_MINOR?minor:null;
 };
 const moneyFromMinor=minor=>(minor/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
-const declarationVersion="IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0";
-const declarationText="I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.";
+const declarationVersion="IRPA-PAYMENT-SHEET-DECLARATION-1.0";
+const declarationText="I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.";
 export default function StructuredPaymentSheetPalette(){
- const title="Confidential Payment Sheet",period=new Intl.DateTimeFormat("en-US",{month:"long",year:"numeric"}).format(new Date());
+ const title="Payment Sheet",period=new Intl.DateTimeFormat("en-US",{month:"long",year:"numeric"}).format(new Date());
  const [rows,setRows]=useState([{email:"",paymentMethod:"",dailyAmount:"",days:""}]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[result,setResult]=useState(null),[declaration,setDeclaration]=useState(false),[dataMode,setDataMode]=useState("TRIAL"),[actualConfirmed,setActualConfirmed]=useState(false);
  const rowTotalMinor=row=>{const daily=toMinorUnits(row.dailyAmount),days=Number(row.days);const total=daily!==null&&Number.isInteger(days)&&days>0&&days<=MAX_DAYS?daily*days:0;return Number.isSafeInteger(total)?total:0;};
  const signerEmails=rows.map(row=>row.email.trim().toLowerCase()).filter(Boolean);
@@ -38,12 +38,12 @@ export default function StructuredPaymentSheetPalette(){
    if(current.emailVerified!==true||!emailPattern.test(String(current.email||"").trim()))throw new Error("Verify the email address on your signed-in account before sending payment-sheet invitations.");
    const ownerEmail=String(current.email).trim().toLowerCase();
    const signers=rows.map(row=>({email:row.email.trim().toLowerCase(),paymentMethod:String(row.paymentMethod||"").toLowerCase(),dailyAmountMinorUnits:toMinorUnits(row.dailyAmount),days:Number(row.days)}));
-   if(!declaration||!rowsReady||!totalsSafe||signers.some(row=>!emailPattern.test(row.email)||!["bank_account","mobile_money"].includes(row.paymentMethod)||!Number.isSafeInteger(row.dailyAmountMinorUnits)||row.dailyAmountMinorUnits<=0||!Number.isInteger(row.days)||row.days<1||row.days>MAX_DAYS))throw new Error("For each payee, select a payment method, enter a unique valid email, positive whole days and daily amount, then accept the confidentiality declaration.");
+   if(!declaration||!rowsReady||!totalsSafe||signers.some(row=>!emailPattern.test(row.email)||!["bank_account","mobile_money"].includes(row.paymentMethod)||!Number.isSafeInteger(row.dailyAmountMinorUnits)||row.dailyAmountMinorUnits<=0||!Number.isInteger(row.days)||row.days<1||row.days>MAX_DAYS))throw new Error("For each payee, select a payment method, enter a unique valid email, positive whole days and daily amount, then accept the Payment Sheet declaration.");
    if(dataMode==="ACTUAL"&&!actualConfirmed)throw new Error("Confirm the ACTUAL-data request before submitting.");
    const token=await current.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
    if(!gateway)throw new Error("The secure Gateway URL is not configured.");
-   const confidentialityDeclaration={accepted:true,version:declarationVersion,text:declarationText,acceptedAt:new Date().toISOString(),actorUid:current.uid};
-   const response=await fetch(gateway+"/api/payment-sheets/structured",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({documentType:"PAYMENT_SHEET",requesterUid:current.uid,title:title.trim(),period:period.trim(),ownerCollectionEmail:ownerEmail,ownerCollectionEmailConfirmation:ownerEmail,dataMode,actualDataConfirmed:dataMode==="ACTUAL"&&actualConfirmed,confidentialityDeclaration,signers,currency:CURRENCY}),credentials:"omit",cache:"no-store"});
+   const paymentSheetDeclaration={accepted:true,version:declarationVersion,text:declarationText,acceptedAt:new Date().toISOString(),actorUid:current.uid};
+   const response=await fetch(gateway+"/api/payment-sheets/structured",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({documentType:"PAYMENT_SHEET",requesterUid:current.uid,title:title.trim(),period:period.trim(),ownerCollectionEmail:ownerEmail,ownerCollectionEmailConfirmation:ownerEmail,dataMode,actualDataConfirmed:dataMode==="ACTUAL"&&actualConfirmed,paymentSheetDeclaration,signers,currency:CURRENCY}),credentials:"omit",cache:"no-store"});
    const created=await response.json().catch(()=>({}));if(!response.ok||created.ok!==true)throw new Error(created.error||"Gateway could not create the structured payment sheet.");
    const terms=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(created.id)+"/terms",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}),credentials:"omit",cache:"no-store"});
    const accepted=await terms.json().catch(()=>({}));if(!terms.ok||accepted.ok!==true)throw new Error(accepted.error||"Payer terms were not accepted; the sheet remains an unsent draft.");
@@ -58,7 +58,7 @@ export default function StructuredPaymentSheetPalette(){
   <p>As the payer/requester, enter each payee (signer) email, choose the method for that payee, and enter days and daily amount. Row totals and the overall total are calculated automatically. Each payee receives a direct signing link and enters only their own receiving particulars and signature. Your verified account email receives the payer confirmation link. No PDF upload, masking or field placement is used.</p>
   <p><strong>Period:</strong> {period} · <strong>Payment method:</strong> Selected by requester for each payee</p>
   <label style={{display:"block",maxWidth:220}}>Currency (default assumption; two decimal places)<input aria-label="Payment sheet currency" value={CURRENCY} readOnly style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
-  <label data-testid="structured-payment-sheet-declaration" style={{display:"flex",gap:8,alignItems:"flex-start",margin:"12px 0"}}><input type="checkbox" checked={declaration} onChange={e=>setDeclaration(e.target.checked)}/><span><strong>Confidentiality declaration:</strong> {declarationText}</span></label>
+  <label data-testid="structured-payment-sheet-declaration" style={{display:"flex",gap:8,alignItems:"flex-start",margin:"12px 0"}}><input type="checkbox" checked={declaration} onChange={e=>setDeclaration(e.target.checked)}/><span><strong>Payment Sheet declaration:</strong> {declarationText}</span></label>
   <label style={{display:"block",marginTop:10}}>Data mode<select aria-label="Payment data mode" value={dataMode} onChange={e=>{setDataMode(e.target.value);setActualConfirmed(false);}} style={{display:"block",width:"100%",maxWidth:280}}><option value="TRIAL">TRIAL — synthetic test data</option><option value="ACTUAL">ACTUAL — real organisational data</option></select></label>
   {dataMode==="ACTUAL"&&<label style={{display:"flex",gap:8,alignItems:"flex-start",marginTop:8}}><input type="checkbox" checked={actualConfirmed} onChange={e=>setActualConfirmed(e.target.checked)}/>I explicitly confirm this ACTUAL-data request. The Gateway will reject it if the ACTUAL gate is closed.</label>}
   <h4>Payees (signers)</h4>
