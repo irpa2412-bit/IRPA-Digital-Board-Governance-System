@@ -11,6 +11,7 @@ test("structured create route persists calculated rows through the real Gateway 
   authenticate:async()=>({uid:"requester-uid",email:"requester@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
   resolvePaymentPaletteAuthority:async user=>user?.uid==="requester-uid"?"Finance Personnel":null,
+  resolvePaymentSheetAuthoriserEmail:async email=>email==="ed@example.org"?{authorised:true,status:"ASSIGNED",uid:"ed-uid",email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"},
   corsHeaders:()=>({}),
   paymentSheetEncryptionKey:"",
   paymentSheetActualDataGate:async()=>false,
@@ -20,7 +21,7 @@ test("structured create route persists calculated rows through the real Gateway 
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
    documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",title:"Field allowance",period:"December 2026",
-   ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",
+   ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",authoriserEmail:"ed@example.org",
    confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"},
    signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:3}]
   })
@@ -38,6 +39,8 @@ test("structured create route persists calculated rows through the real Gateway 
  assert.equal(record.signers[0].invitationStatus,"NOT_SENT");
  assert.equal(record.confidentialityDeclaration.accepted,true);
  assert.equal(record.confidentialityDeclaration.actorUid,"requester-uid");
+ assert.equal(record.authoriserStatus,"ASSIGNED");
+ assert.equal(record.authoriserUid,"ed-uid");
  assert.equal(mail.length,0,"create route stores the draft; dispatch remains the explicit send route");
 });
 
@@ -56,6 +59,7 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
   authenticate:async request=>identities[request.headers.get("x-test-uid")||"requester-uid"]||null,
   verifyFreshEmail:async user=>user,
   resolvePaymentPaletteAuthority:async user=>user?.uid==="requester-uid"?"Finance Personnel":null,
+  resolvePaymentSheetAuthoriserEmail:async email=>email==="ed@example.org"?{authorised:true,status:"ASSIGNED",uid:"ed-uid",email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"},
   resolvePaymentOversightAuthority:async user=>user?.uid==="ed-uid"?"Executive Director":user?.uid==="dio-uid"?"Director Internal Oversight":null,
   resolvePaymentFinanceAuthority:async()=>false,
   resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-uid"?authority:null,
@@ -82,7 +86,7 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  const created=await call("/api/payment-sheets/structured",{method:"POST",body:{
   documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",
   title:"Field allowance",period:"December 2026",
-  ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",
+  ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",authoriserEmail:"ed@example.org",
   confidentialityDeclaration:declaration,
   signers:[
    {email:"requester@example.org",paymentMethod:"bank_account",dailyAmountMinorUnits:3000000,days:3},
@@ -92,6 +96,8 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  assert.equal(created.status,201);
  const createdData=await created.json(),sheetId=createdData.id;
  assert.equal(createdData.signers.length,2);
+ assert.equal(createdData.authoriserStatus,"ASSIGNED");
+ assert.equal(createdData.authoriserEmail,"ed@example.org");
  assert.equal((await meta.get("paymentSheets",sheetId)).confidentialityDeclaration.accepted,true);
  const terms=await call("/api/payment-sheets/"+sheetId+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}});
  assert.equal(terms.status,200);
