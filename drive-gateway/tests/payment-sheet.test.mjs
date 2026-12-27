@@ -879,7 +879,7 @@ test("payment invitation is recipient-bound, expires, and cannot be reused after
   id,documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",
   confidentialityDeclaration:{accepted:true},originalHash:"source-hash",audit:[],signerCopies:[],
   signers:[{signerId,email:"payee@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",
-   tokenHash:await sha256Hex(secret),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()+60_000).toISOString(),
+   tokenHash:await sha256Hex(new TextEncoder().encode(secret)),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()+60_000).toISOString(),
    emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
  });
  const service=createPaymentSheetService({meta,storage,env:{},now:()=>now});
@@ -901,7 +901,7 @@ test("payment invitation is recipient-bound, expires, and cannot be reused after
   id:expiredId,documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",
   confidentialityDeclaration:{accepted:true},originalHash:"source-hash",audit:[],signerCopies:[],
   signers:[{signerId,email:"expired@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",
-   tokenHash:await sha256Hex(expiredSecret),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()-1).toISOString(),
+   tokenHash:await sha256Hex(new TextEncoder().encode(expiredSecret)),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()-1).toISOString(),
    emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
  });
  await assert.rejects(()=>service.openSigner({id:expiredId,signerId,token:expiredId+"."+signerId+"."+expiredSecret,user:{uid:"expired-uid",email:"expired@example.org",emailVerified:true}}),error=>error.status===410);
