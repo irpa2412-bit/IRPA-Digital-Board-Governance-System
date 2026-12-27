@@ -104,8 +104,6 @@ export function createAuthorizationWorkflowRouter(deps){
     const reviewer=await profile(env,who.token,reviewerUid),implementer=implementerUid===approverUid?await profile(env,who.token,implementerUid):await profile(env,who.token,implementerUid);
     if(!reviewer||!active(reviewer)||!current(reviewer)||!roleIn(reviewer,REVIEWERS))fail(422,"REVIEWER_NOT_ELIGIBLE","The selected reviewer must hold a current eligible Employee Register appointment.");
     if(!implementer||!active(implementer)||!current(implementer)||!roleIn(implementer,IMPLEMENTERS))fail(422,"IMPLEMENTER_NOT_ELIGIBLE","The selected implementer must hold a current eligible Employee Register appointment.");
-    const portal=clean(input.approverPortal||"DOCUMENTS").toUpperCase(),docType=clean(input.approverDocType||"PROCUREMENT_REQUEST").toUpperCase();
-    if(!["DOCUMENTS","FINANCE","PROCUREMENT"].includes(portal))fail(422,"INVALID_APPROVER_SCOPE","The authoriser scope is invalid.");
     const resolved=await resolveApprovers({portal,docType,requesterId:who.uid,deps:{getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain},env});
     const eligible=resolved.filter(x=>x.delegated||x.authorityRole==="Executive Director"||(portal==="FINANCE"&&x.authorityRole==="Director Internal Oversight"));
     const selected=eligible.find(x=>String(x.uid)===approverUid);
