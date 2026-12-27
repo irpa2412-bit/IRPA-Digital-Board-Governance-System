@@ -114,6 +114,7 @@ export function createApproverAuthorisationRouter(deps){
   const grantType=String(body.grantType||"APPROVER").toUpperCase(),portal=String(body.portal||"").toUpperCase(),docTypes=Array.isArray(body.docTypes)?body.docTypes.map(String):[];
   const allDocuments=docTypes.length===1&&docTypes[0]==="*";
   if(!["APPROVER","INITIATOR"].includes(grantType)||!["DOCUMENTS","FINANCE","PROCUREMENT","BOTH"].includes(portal)||!docTypes.length||(!allDocuments&&docTypes.some(x=>!ALL_APPROVAL_DOC_TYPES.has(x)||(IRPA_DOCUMENT_TYPES[x]?.registration===false))))return json({ok:false,error:"Choose a valid grant type, portal and document type from the Worker-provided list.",code:"INVALID_DELEGATION_SCOPE"},422,headers);
+  if(docTypes.includes("PAYMENT_SHEET")&&!["FINANCE","BOTH"].includes(portal))return json({ok:false,error:"Confidential Payment Sheet authorisation may be delegated only under Finance or Both scope.",code:"PAYMENT_SHEET_FINANCE_SCOPE_REQUIRED"},422,headers);
   const from=date(body.effectiveFrom),to=date(body.effectiveTo),now=new Date();
   if(!from||!to||from<new Date(now.toISOString().slice(0,10))||to<from)return json({ok:false,error:"Delegation dates must be valid; the end date cannot precede the start date.",code:"INVALID_DELEGATION_DATES"},422,headers);
   const conflicts=activeRows.filter(x=>x.id!==recordId&&x.edUid===uid&&x.employeeUid===employeeUid&&x.status==="ACTIVE"&&date(x.effectiveFrom)&&date(x.effectiveFrom)<=to&&endDate(x.effectiveTo||"9999-12-31")>=from);
