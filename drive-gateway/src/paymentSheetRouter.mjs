@@ -1,4 +1,4 @@
-import { createPaymentSheetService } from "./paymentSheet.mjs";
+import { createPaymentSheetService, PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES } from "./paymentSheet.mjs";
 
 const MAX_UPLOAD_BYTES=30*1024*1024;
 const MAX_SOURCE_BYTES=10*1024*1024;
@@ -9,7 +9,7 @@ async function requireFreshUser(ctx,request){const user=await ctx.authenticate(r
 async function resolvePaletteAuthority(ctx,user){
  if(typeof ctx.resolvePaymentPaletteAuthority!=="function")throw fail("Confidential Payment Sheet authority verification is unavailable.",503,"PAYMENT_SHEET_PALETTE_AUTHORITY_UNAVAILABLE");
  const role=await ctx.resolvePaymentPaletteAuthority(user);
- return typeof role==="string"&&role.trim()?role.trim():null;
+ return typeof role==="string"&&PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES.some(allowed=>allowed.toLowerCase()===role.trim().toLowerCase())?PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES.find(allowed=>allowed.toLowerCase()===role.trim().toLowerCase()):null;
 }
 async function requirePaletteAuthority(ctx,user){
  const role=await resolvePaletteAuthority(ctx,user);
