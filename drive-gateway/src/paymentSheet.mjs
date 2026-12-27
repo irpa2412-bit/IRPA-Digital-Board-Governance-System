@@ -17,6 +17,8 @@ export const PAYMENT_SHEET_PALETTE_FINANCE_ROLES = Object.freeze([
 ]);
 export const PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES = Object.freeze([
   "Executive Director",
+  "Director of Internal Oversight",
+  // Retain the legacy Employee Register label for the same DIO office.
   "Director Internal Oversight",
   ...PAYMENT_SHEET_PALETTE_FINANCE_ROLES
 ]);
