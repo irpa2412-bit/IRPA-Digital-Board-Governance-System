@@ -4,6 +4,7 @@ import {mkdirSync} from "node:fs";
 import {buildPaymentSheetEmail} from "../../drive-gateway/src/paymentSheetEmail.mjs";
 mkdirSync("artifacts",{recursive:true});
 const gateway="**/api/payment-sheets/PAY-test1234";
+const gatewayCors={"access-control-allow-origin":"http://127.0.0.1:4175","access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"authorization, content-type, x-payment-session","access-control-expose-headers":"x-document-sha256","vary":"Origin"};
 const pdf="%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF";
 const pdfHash=createHash("sha256").update(pdf).digest("hex");
 const responsiveViewport=async page=>page.evaluate(()=>({viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));
@@ -107,16 +108,16 @@ test("signer page fits a phone viewport and completes a signing interaction in u
  await page.setViewportSize({width:360,height:800});
  await page.route(gateway+"/signers/signer-one/open",route=>{
   expect(route.request().headers().authorization).toBeUndefined();
-  return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,requiresCode:true,maskedEmail:"p•••@example.invalid",codeExpiresAt:new Date(Date.now()+600000).toISOString(),attemptsRemaining:5})});
+  return route.fulfill({status:200,contentType:"application/json",headers:gatewayCors,body:JSON.stringify({ok:true,requiresCode:true,maskedEmail:"p•••@example.invalid",codeExpiresAt:new Date(Date.now()+600000).toISOString(),attemptsRemaining:5})});
  });
  await page.route(gateway+"/signers/signer-one/verify-code",route=>{
   expect(route.request().headers().authorization).toBeUndefined();
   expect(route.request().postDataJSON().code).toBe("123456");
-  return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,id:"PAY-test1234",signer:{signerId:"signer-one",name:"Signer One",status:"PENDING",signatureField:{page:1,x:70,y:45,width:20,height:10},amount:125000,currency:"TZS",paymentMethod:"mobile_money",particularsMode:"assigner",particulars:{provider:"Test Mobile",mobileNumber:"+255700000001",registeredName:"Signer One"},particularsVersion:1,particularsReady:true,sessionToken:"PAY-test1234.signer-one.session-secret"}})});
+  return route.fulfill({status:200,contentType:"application/json",headers:gatewayCors,body:JSON.stringify({ok:true,id:"PAY-test1234",signer:{signerId:"signer-one",name:"Signer One",status:"PENDING",signatureField:{page:1,x:70,y:45,width:20,height:10},amount:125000,currency:"TZS",paymentMethod:"mobile_money",particularsMode:"assigner",particulars:{provider:"Test Mobile",mobileNumber:"+255700000001",registeredName:"Signer One"},particularsVersion:1,particularsReady:true,sessionToken:"PAY-test1234.signer-one.session-secret"}})});
  });
- await page.route(gateway+"/signers/signer-one/copy.pdf**",route=>{expect(route.request().headers()["x-payment-session"]).toBe("PAY-test1234.signer-one.session-secret");expect(new URL(route.request().url()).searchParams.has("session")).toBe(false);return route.fulfill({status:200,contentType:"application/pdf",headers:{"x-document-sha256":pdfHash},body:pdf});});
- await page.route(gateway+"/signers/signer-one/session",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,signer:{signerId:"signer-one",name:"Signer One",status:"PENDING",signatureField:{page:1,x:70,y:45,width:20,height:10},amount:125000,currency:"TZS",paymentMethod:"mobile_money",particularsMode:"assigner",particulars:{provider:"Test Mobile",mobileNumber:"+255700000001",registeredName:"Signer One"},particularsVersion:1,particularsReady:true,sessionToken:"PAY-test1234.signer-one.session-secret"}})}));
- await page.route(gateway+"/signers/signer-one/sign",route=>{expect(route.request().postDataJSON().particularsVersion).toBe(1);return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,status:"SIGNED",signedAt:new Date().toISOString(),notificationStatus:"SENT"})});});
+ await page.route(gateway+"/signers/signer-one/copy.pdf**",route=>{expect(route.request().headers()["x-payment-session"]).toBe("PAY-test1234.signer-one.session-secret");expect(new URL(route.request().url()).searchParams.has("session")).toBe(false);return route.fulfill({status:200,contentType:"application/pdf",headers:{...gatewayCors,"x-document-sha256":pdfHash},body:pdf});});
+ await page.route(gateway+"/signers/signer-one/session",route=>route.fulfill({status:200,contentType:"application/json",headers:gatewayCors,body:JSON.stringify({ok:true,signer:{signerId:"signer-one",name:"Signer One",status:"PENDING",signatureField:{page:1,x:70,y:45,width:20,height:10},amount:125000,currency:"TZS",paymentMethod:"mobile_money",particularsMode:"assigner",particulars:{provider:"Test Mobile",mobileNumber:"+255700000001",registeredName:"Signer One"},particularsVersion:1,particularsReady:true,sessionToken:"PAY-test1234.signer-one.session-secret"}})}));
+ await page.route(gateway+"/signers/signer-one/sign",route=>{expect(route.request().postDataJSON().particularsVersion).toBe(1);return route.fulfill({status:200,contentType:"application/json",headers:gatewayCors,body:JSON.stringify({ok:true,status:"SIGNED",signedAt:new Date().toISOString(),notificationStatus:"SENT"})});});
  const started=Date.now();
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=signer");
  await expect(page.getByText("Verify your invited email")).toBeVisible();
