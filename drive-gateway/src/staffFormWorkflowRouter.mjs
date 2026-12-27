@@ -58,7 +58,7 @@ const encode=v=>v===null||v===undefined?{nullValue:null}:typeof v==="boolean"?{b
 const decode=doc=>{const value=v=>{if(!v)return undefined;if(Object.prototype.hasOwnProperty.call(v,"nullValue"))return null;if(Object.prototype.hasOwnProperty.call(v,"stringValue"))return v.stringValue;if(Object.prototype.hasOwnProperty.call(v,"booleanValue"))return v.booleanValue;if(Object.prototype.hasOwnProperty.call(v,"integerValue"))return Number(v.integerValue);if(Object.prototype.hasOwnProperty.call(v,"doubleValue"))return v.doubleValue;if(Object.prototype.hasOwnProperty.call(v,"timestampValue"))return v.timestampValue;if(v.arrayValue)return(v.arrayValue.values||[]).map(value);if(v.mapValue)return Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,value(x)]));return undefined;};return Object.fromEntries(Object.entries(doc?.fields||{}).map(([k,v])=>[k,value(v)]));};
 
 export function createStaffFormWorkflowRouter(deps){
- const {authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,createStaffFormSignatureEnvelope,json,corsHeaders,fetchFn=fetch}=deps;
+ const {authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,createStaffFormSignatureEnvelope,json,corsHeaders,fetchFn=fetch}=deps;
  async function actor(request,env){
   const claims=await authenticateFirebaseRequest(request,env),uid=clean(claims?.user_id);
   if(!uid)fail(401,"AUTH_REQUIRED","Authentication required.");
@@ -120,7 +120,7 @@ export function createStaffFormWorkflowRouter(deps){
    const who=await actor(request,env),url=new URL(request.url),body=request.method==="GET"?{}:await request.json().catch(()=>({}));
    const admin=norm(who.session.authorityRole)==="executivedirector"&&norm(currentTitle(who.profile))==="executivedirector";
    if(pathname==="/api/staff-form-workflow/archives"&&request.method==="GET"){
-    const rows=await getFirestoreDocumentsByField(env,"departmentArchives","status","Active",who.token,1000);
+    const rows=typeof getFirestoreDocumentsByFieldIn==="function"?await getFirestoreDocumentsByFieldIn(env,"departmentArchives","status",["Active","active","ACTIVE"],who.token,1000):await getFirestoreDocumentsByField(env,"departmentArchives","status","Active",who.token,100);
     const archives=rows.map(row=>({...(firestoreDocumentToPlain(row)||{}),id:String(row?.name||"").split("/").pop()||String(firestoreDocumentToPlain(row)?.id||"")})).filter(item=>item.id&&item.id!=="undefined"&&String(item.status||"").toLowerCase()==="active"&&clean(item.name)&&clean(item.departmentId)).map(item=>({id:item.id,name:clean(item.name),departmentId:clean(item.departmentId),departmentName:clean(item.departmentName),classification:clean(item.classification)||"Internal",archiveType:clean(item.archiveType)||"Departmental Records"})).sort((a,b)=>a.departmentName.localeCompare(b.departmentName)||a.name.localeCompare(b.name));
     return json({ok:true,archives},200,headers);
    }
