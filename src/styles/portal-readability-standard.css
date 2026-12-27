@@ -361,12 +361,9 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  flex-wrap: wrap;
   gap: 12px;
   width: 100%;
-  max-width: 100%;
   min-width: 0;
-  box-sizing: border-box;
   min-height: 0;
   margin: 0 0 6px;
   padding: 0;
@@ -466,17 +463,6 @@
   color: #123d2c !important;
   -webkit-text-fill-color: #123d2c !important;
   border-color: #e8f3ed;
-}
-@media (max-width: 1100px) {
-  #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapse-bar {
-    flex-wrap: wrap;
-    justify-content: space-between;
-    box-sizing: border-box;
-    max-width: 100%;
-  }
-  #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapse-title {
-    flex: 1 1 12rem;
-  }
 }
 @media (max-width: 600px) {
   #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapse-bar { gap: 8px; }
