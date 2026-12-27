@@ -283,3 +283,47 @@ test("Executive Director and DIO aliases cannot use the legacy PDF preparation e
   assert.equal((await response.json()).code,"PAYMENT_SHEET_LEGACY_MASKING_RETIRED",role);
  }
 });
+
+
+test("Finance inbox lists only sheets with authorised confirmed rows and reveals no payee particulars",async()=>{
+ const {service}=await setup(record({
+  designatedFinanceOffice:"Finance",
+  signers:[
+   {signerId:"row-1",signerName:"Authorised Signer",status:"AUTHORISED",confirmed:true,flagged:false,amount:100000,currency:"TZS"},
+   {signerId:"row-2",signerName:"Pending Signer",status:"SIGNED",confirmed:true,flagged:false,amount:200000,currency:"TZS"}
+  ]
+ }));
+ const tasks=await service.financeTasks({actor:{uid:"finance-1"}});
+ assert.equal(tasks.length,1);
+ assert.equal(tasks[0].id,ID);
+ assert.equal(tasks[0].authorisedRows,1);
+ assert.equal(tasks[0].totalAuthorisedAmount,100000);
+ assert.equal(Object.hasOwn(tasks[0],"signers"),false);
+ assert.equal(Object.hasOwn(tasks[0],"requesterEmail"),false);
+});
+
+test("Finance inbox rejects an actor who is not in the designated Finance office",async()=>{
+ const {meta,storage}=await setup(record({designatedFinanceOffice:"Finance"}));
+ const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async()=>false});
+ await assert.rejects(()=>service.financeTasks({actor:{uid:"unassigned-user"}}),error=>error.code==="PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+});
+
+test("Gateway exposes the authorised Finance inbox only after fresh identity verification",async()=>{
+ const {meta,storage}=await setup(record({
+  designatedFinanceOffice:"Finance",
+  signers:[{signerId:"row-1",signerName:"Authorised Signer",status:"AUTHORISED",confirmed:true,flagged:false,amount:100000,currency:"TZS"}]
+ }));
+ const ctx={
+  firestore:meta,storage,
+  authenticate:async()=>({uid:"finance-1",email:"finance@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentFinanceAuthority:async()=>true,
+  corsHeaders:()=>({})
+ };
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/finance-tasks"),ctx);
+ assert.equal(response.status,200);
+ const payload=await response.json();
+ assert.equal(payload.ok,true);
+ assert.equal(payload.tasks.length,1);
+ assert.equal(payload.tasks[0].id,ID);
+});
