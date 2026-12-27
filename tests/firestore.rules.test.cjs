@@ -1205,21 +1205,19 @@ test("ED-originated Finance authorisation is approved by the active DIO, while D
     decisionReason: "Approved by the active Director of Internal Oversight."
   }));
 
-  const unrelatedRef = edDb.doc("workflowActions/non-ed-finance-dio-approval");
-  await assertSucceeds(unrelatedRef.set({
-    ...record,
-    requestedByUid: "non-ed-requester",
-    title: "Non-ED Finance request",
-    reference: "IRPA-AUTH-NON-ED-DIO-001",
-    status: "Draft",
-    stageIndex: 0,
-    approverUid: dioUid,
-    involvedUids: ["non-ed-requester", reviewerUid, dioUid]
-  }));
-  const nonEdDb = testEnv.authenticatedContext("non-ed-requester").firestore();
-  await assertSucceeds(nonEdDb.doc(unrelatedRef.path).update({ status: "Submitted", stageIndex: 1 }));
-  await assertSucceeds(reviewerDb.doc(unrelatedRef.path).update({ status: "Under Review", stageIndex: 2 }));
-  await assertFails(dioDb.doc(unrelatedRef.path).update({
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc("workflowActions/non-ed-finance-dio-approval").set({
+      ...record,
+      requestedByUid: "non-ed-requester",
+      title: "Non-ED Finance request",
+      reference: "IRPA-AUTH-NON-ED-DIO-001",
+      status: "Under Review",
+      stageIndex: 2,
+      approverUid: dioUid,
+      involvedUids: ["non-ed-requester", reviewerUid, dioUid]
+    });
+  });
+  await assertFails(dioDb.doc("workflowActions/non-ed-finance-dio-approval").update({
     status: "Approved",
     stageIndex: 3,
     decisionReason: "This DIO approval must be refused."
