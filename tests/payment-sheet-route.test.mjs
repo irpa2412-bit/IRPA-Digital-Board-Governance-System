@@ -86,3 +86,6 @@ test("payee signing requires verified email identity, not an IRPA Signature Prof
  assert.ok(page.includes("registerWithEmail"));
  assert.ok(page.includes("Use another email address"));
 });
+
+
+test("payment authoriser email link resolves to its payment-sheet decision route",()=>{\n const route=resolvePaymentEmailSigningRoute("irpa-payment-authoriser.PAY-12345678");\n assert.deepEqual(route,{mode:"authoriser",sheetId:"PAY-12345678"});\n assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.bad"),{mode:"invalid"});\n});

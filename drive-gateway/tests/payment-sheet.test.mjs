@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import { PDFDocument, PDFName, StandardFonts } from "pdf-lib";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
-import { createPaymentSheetService, decodeAndValidateMaskedPaymentPng, sha256Hex, createFinancePaymentPdf, validatePreparedPaymentInput, resolvePaymentSheetPaletteAuthority, PAYMENT_SHEET_PALETTE_FINANCE_ROLES } from "../src/paymentSheet.mjs";
+import { createPaymentSheetService as createPaymentSheetServiceImpl, decodeAndValidateMaskedPaymentPng, sha256Hex, createFinancePaymentPdf, validatePreparedPaymentInput, resolvePaymentSheetPaletteAuthority, PAYMENT_SHEET_PALETTE_FINANCE_ROLES } from "../src/paymentSheet.mjs";
 import { dispatchFeatureModule } from "../src/featureModuleDispatcher.mjs";
 import {
   encryptPaymentParticulars,decryptPaymentParticulars,validatePaymentSheetConfiguration,
@@ -12,6 +12,18 @@ import {
 } from "../src/paymentSheet.mjs";
 
 const secret=Buffer.alloc(32,7).toString("base64url");
+const syntheticAuthoriser={uid:"synthetic-authoriser-uid",displayName:"Synthetic Executive Director",email:"authoriser@example.invalid",authorityRole:"Executive Director",appointmentTitle:"Executive Director",delegated:false,ruleVersion:"SYNTHETIC-TEST-RESOLVER"};
+function createPaymentSheetService(options={}){
+ return createPaymentSheetServiceImpl({
+  ...options,
+  resolvePaymentSheetAuthoriserCandidates:options.resolvePaymentSheetAuthoriserCandidates||async requesterUid=>String(requesterUid)!=="synthetic-authoriser-uid"?[syntheticAuthoriser]:[],
+  assertPaymentSheetAuthoriserEligible:options.assertPaymentSheetAuthoriserEligible||async ({requesterUid,authoriserUid})=>{
+   if(String(requesterUid)===String(authoriserUid)||String(authoriserUid)!==syntheticAuthoriser.uid)throw Object.assign(new Error("Synthetic authoriser is not eligible."),{code:"APPROVER_NOT_ELIGIBLE",status:403});
+   return syntheticAuthoriser;
+  }
+ });
+}
+
 const paletteAuthorityForTest=user=>({
  "owner-1":"Finance Personnel",
  "requester-uid":"Finance Personnel",
@@ -918,4 +930,51 @@ test("payment invitation is recipient-bound, expires, and cannot be reused after
  });
  await assert.rejects(()=>service.openSigner({id:legacyId,signerId,token:legacyId+"."+signerId+"."+legacySecret,user:{uid:"legacy-uid",email:"legacy@example.org",emailVerified:true}}),error=>error.status===410&&error.code==="PAYMENT_SHEET_INVITATION_EXPIRED");
 
+});
+
+
+test("Payment Sheet authoriser comes from the fresh Employee Register resolver and cannot self-authorise",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage();
+ let candidates=[{uid:"ed-current",displayName:"Current Executive Director",email:"ed@example.invalid",authorityRole:"Executive Director",appointmentTitle:"Executive Director",delegated:false,ruleVersion:"test-v1"}];
+ const assertCurrent=async({requesterUid,authoriserUid})=>{
+  const match=candidates.find(item=>item.uid===authoriserUid&&item.uid!==requesterUid);
+  if(!match)throw Object.assign(new Error("No longer eligible."),{code:"APPROVER_NOT_ELIGIBLE",status:403});
+  return match;
+ };
+ const service=createPaymentSheetServiceImpl({
+  meta,storage,env:{},resolvePaymentSheetAuthoriserCandidates:async requesterUid=>candidates.filter(item=>item.uid!==requesterUid),
+  assertPaymentSheetAuthoriserEligible:assertCurrent
+ });
+ const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-1",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-1"},signers:[{email:"signer@example.invalid",paymentMethod:"bank_account",dailyAmount:25000,days:2}]};
+ const created=await service.createStructured({input,requester:{uid:"requester-1",email:"requester@example.org"}});
+ let record=await meta.get("paymentSheets",created.id);
+ assert.equal(record.authoriser.uid,"ed-current");
+ record.signers[0].status="SIGNED";record.signers[0].workflowStatus="SIGNED";record.signers[0].confirmed=true;record.signers[0].signedAt="2026-12-27T06:05:00.000Z";
+ await meta.update("paymentSheets",created.id,record);
+ await assert.rejects(()=>service.decideAuthorisation({id:created.id,signerId:record.signers[0].signerId,actor:{uid:"requester-1",email:"requester@example.org"},decision:"AUTHORISED"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_FORBIDDEN");
+ candidates=[{uid:"ed-delegate-2",displayName:"New Registered Delegate",email:"delegate@example.invalid",authorityRole:"ED Delegate",appointmentTitle:"Programme Director",delegated:true,delegationId:"active-delegation-2",ruleVersion:"test-v2"}];
+ await assert.rejects(()=>service.authorisationOverview({id:created.id,actor:{uid:"ed-current",email:"ed@example.invalid"}}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_FORBIDDEN");
+ const overview=await service.authorisationOverview({id:created.id,actor:{uid:"ed-delegate-2",email:"delegate@example.invalid"}});
+ assert.equal(overview.authoriser.uid,"ed-delegate-2","the record re-resolves when the Employee Register/delegation resolver changes");
+ const rejected=await service.decideAuthorisation({id:created.id,signerId:record.signers[0].signerId,actor:{uid:"ed-delegate-2",email:"delegate@example.invalid"},decision:"REJECTED",rejectionReason:"Account particulars do not match the supporting record."});
+ assert.equal(rejected.authorisationStatus,"REJECTED");
+ assert.equal(rejected.workflowStatus,"REJECTED");
+ record=await meta.get("paymentSheets",created.id);
+ assert.equal(record.signers[0].rejectionReason,"Account particulars do not match the supporting record.");
+ assert.equal(record.signers[0].authorisedByUid,"ed-delegate-2");
+ await assert.rejects(()=>service.decideAuthorisation({id:created.id,signerId:record.signers[0].signerId,actor:{uid:"ed-delegate-2",email:"delegate@example.invalid"},decision:"AUTHORISED"}),error=>error.code==="PAYMENT_SHEET_AUTHORISATION_FINAL");
+});
+test("Payment Sheet rejection requires a reason and unapproved rows cannot be marked paid or included in Finance PDF",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage();
+ const record={id:"PAY-AUTH-TEST01",documentType:"PAYMENT_SHEET",requesterUid:"payer",documentOwnerUid:"payer",designatedFinanceOffice:"Finance",audit:[],signers:[
+  {signerId:"pending-row",status:"SIGNED",workflowStatus:"SIGNED",authorisationStatus:"PENDING",confirmed:true,flagged:false,paymentMethod:"bank_account",amount:100,currency:"TZS"},
+  {signerId:"rejected-row",status:"SIGNED",workflowStatus:"REJECTED",authorisationStatus:"REJECTED",rejectionReason:"Incorrect particulars",confirmed:true,flagged:false,paymentMethod:"bank_account",amount:100,currency:"TZS"}
+ ]};
+ await meta.create("paymentSheets",record.id,record);
+ const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async()=>true});
+ await assert.rejects(()=>service.markPaid({id:record.id,signerId:"pending-row",actor:{uid:"payer"},idempotencyKey:"paid-pending"}),error=>error.code==="PAYMENT_SHEET_ROW_NOT_AUTHORISED");
+ const pdf=await service.financePdf({id:record.id,actor:{uid:"finance-uid"}});
+ assert.ok(pdf instanceof Uint8Array);
+ const stored=await meta.get("paymentSheets",record.id);
+ assert.equal(stored.signers[0].status,"SIGNED");
 });

@@ -19,7 +19,7 @@ async function requirePaletteAuthority(ctx,user){
 function serviceFor(ctx){
  const meta={get:(collection,id)=>ctx.firestore.get(collection,id),list:(collection,field,value,limit)=>ctx.firestore.list(collection,field,value,limit),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record),delete:(collection,id)=>{if(collection!=="paymentSheets"||typeof ctx.firestore.delete!=="function")throw fail("Only owner-approved TRIAL payment-sheet records can be deleted.",403,"PAYMENT_SHEET_TRIAL_CLEANUP_UNAVAILABLE");return ctx.firestore.delete(collection,id);}};
  const storage={put:item=>ctx.storage.put(item),get:id=>ctx.storage.get("payment-sheets/",String(id)),delete:id=>ctx.storage.delete?.("payment-sheets/",String(id))};
- return createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:ctx.paymentSheetEncryptionKey},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},resolvePaymentFinanceAuthority:ctx.resolvePaymentFinanceAuthority,resolveActualDataGate:ctx.paymentSheetActualDataGate,now:()=>ctx.clock?.()||new Date()});
+ return createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:ctx.paymentSheetEncryptionKey},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},resolvePaymentFinanceAuthority:ctx.resolvePaymentFinanceAuthority,resolveActualDataGate:ctx.paymentSheetActualDataGate,resolvePaymentSheetAuthoriserCandidates:ctx.resolvePaymentSheetAuthoriserCandidates,assertPaymentSheetAuthoriserEligible:ctx.assertPaymentSheetAuthoriserEligible,now:()=>ctx.clock?.()||new Date()});
 }
 function isFile(value){return value&&typeof value.arrayBuffer==="function"&&typeof value.name==="string";}
 const localPaymentLocks=new Map();
@@ -64,6 +64,8 @@ export async function handlePaymentSheetRoute(request,ctx){
  const previewMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-preview\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const termsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/terms$/);
  const manageMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/manage$/);
+ const authorisationMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authorisation$/);
+ const authorisationDecisionMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/authorisation$/);
  const payerMethodMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/payment-method$/);
  const particularsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/particulars$/);
  const mobileMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/mobile-verification$/);
@@ -85,7 +87,8 @@ export async function handlePaymentSheetRoute(request,ctx){
   }
   if(method==="POST"&&path==="/api/payment-sheets/structured"){
    const user=await requireFreshUser(ctx,request);
-   await requirePaletteAuthority(ctx,user);
+   const paletteRole=await requirePaletteAuthority(ctx,user);
+   if(paletteRole==="Executive Director")throw fail("The Executive Director views and authorises payment sheets but does not create payment documents.",403,"PAYMENT_SHEET_ED_CANNOT_INITIATE");
    let body;try{body=await request.json();}catch{throw fail("Structured payment-sheet entries are invalid.");}
    const result=await service.createStructured({input:body,requester:user});
    return json(result,201,{"cache-control":"no-store",...headers});
@@ -135,6 +138,17 @@ export async function handlePaymentSheetRoute(request,ctx){
   if(method==="POST"&&termsMatch){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Payer terms acceptance is required.");}
    const result=await withPaymentSheetLock(ctx,termsMatch[1],()=>service.acceptPayerTerms({id:termsMatch[1],actor:user,termsVersion:body.termsVersion}));
+   return json(result,200,{"cache-control":"no-store",...headers});
+  }
+  if(method==="GET"&&authorisationMatch){
+   const user=await requireFreshUser(ctx,request),sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
+   const result=await withPaymentSheetLock(ctx,authorisationMatch[1],()=>service.authorisationOverview({id:authorisationMatch[1],actor:user,appUrl:ctx.appUrl,sendLink}));
+   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+  }
+  if(method==="POST"&&authorisationDecisionMatch){
+   const user=await requireFreshUser(ctx,request),sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
+   let body;try{body=await request.json();}catch{throw fail("A payment-row decision is required.");}
+   const result=await withPaymentSheetLock(ctx,authorisationDecisionMatch[1],()=>service.decideAuthorisation({id:authorisationDecisionMatch[1],signerId:authorisationDecisionMatch[2],actor:user,decision:body.decision,rejectionReason:body.rejectionReason,appUrl:ctx.appUrl,sendLink}));
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="GET"&&manageMatch){

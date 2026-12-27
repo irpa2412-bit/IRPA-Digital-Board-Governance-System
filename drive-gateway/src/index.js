@@ -154,6 +154,7 @@ import { createExternalFormsRouter, runExternalFormReminders } from "./externalF
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
 import { resolvePaymentSheetPaletteAuthority } from "./paymentSheet.mjs";
+import { resolveApprovers, assertApproverEligible } from "./employeeRegisterApproverResolver.mjs";
 
 async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice) {
       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
@@ -1206,6 +1207,14 @@ async function createFeatureModuleContext(moduleName, env) {
       verifyOffice: (actor,office) => resolvePaymentFinanceAuthorityForOffice(env,actor,office)
     }),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
+    resolvePaymentSheetAuthoriserCandidates: async requesterUid => {
+      const resolverDeps={getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain};
+      return resolveApprovers({portal:"FINANCE",docType:"PAYMENT_SHEET",requesterId:String(requesterUid||""),deps:resolverDeps,env,context:{initiatorUid:String(requesterUid||"")}});
+    },
+    assertPaymentSheetAuthoriserEligible: async ({requesterUid,authoriserUid}) => {
+      const resolverDeps={getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain};
+      return assertApproverEligible({portal:"FINANCE",docType:"PAYMENT_SHEET",requesterId:String(requesterUid||""),approverId:String(authoriserUid||""),deps:resolverDeps,env,context:{initiatorUid:String(requesterUid||"")}});
+    },
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
       if(!uid)throw Object.assign(new Error("A verified Firebase account is required."),{status:401,code:"AUTH_REQUIRED"});
