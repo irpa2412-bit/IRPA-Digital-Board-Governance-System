@@ -69,5 +69,5 @@ test("payee signing requires verified email identity, not an IRPA Signature Prof
  assert.ok(page.includes("current.emailVerified!==true"));
  assert.ok(page.includes("auth.currentUser"));
  assert.ok(!page.includes("getMySignatureProfile"));
- assert.ok(page.includes("A payee does not need an IRPA Signature Profile"));\n assert.ok(page.includes("registerWithEmail"));\n assert.ok(page.includes("Use another email address"));
+ assert.ok(page.includes("You do not need an IRPA Signature Profile"));\n assert.ok(page.includes("You are the payer/requester"));\n assert.ok(page.includes("You are the payee"));\n assert.ok(page.includes("registerWithEmail"));\n assert.ok(page.includes("Use another email address"));
 });
