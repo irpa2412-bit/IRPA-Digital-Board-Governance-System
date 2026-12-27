@@ -200,7 +200,23 @@ test("ED-originated Finance requests fail closed when DIO is absent and no valid
 
 test("current appointments stored in the appointments array and effectiveFromAt resolve ED and DIO authority", async () => {
  const ed={uid:"ed-array",status:"Active",appointments:[{title:"Executive Director",current:true,effectiveFromAt:"2025-01-01T00:00:00.000Z"}]};
- const dio={uid:"dio-current",status:"Active",currentAppointment:{title:"Director Internal Oversight",current:true,effectiveFromAt:"2025-01-01T00:00:00.000Z"}};
+ const dio={uid:"dio-current",status:"Active",currentAppointment:{title:"Director of Internal Oversight",current:true,effectiveFromAt:"2025-01-01T00:00:00.000Z"}};
  const result=await resolve([ed,dio],{portal:"FINANCE",docType:"PAYMENT_VOUCHER",requesterId:"ed-array",delegations:[]});
  assert.deepEqual(result.map(item=>item.uid),["dio-current"]);
+ assert.equal(result[0].authorityRole,"Director Internal Oversight");
+});
+
+
+test("approver resolution binds firebaseAuthUid or Employee Register document ID without using email",async()=>{
+ const records=[
+  {name:"projects/demo/databases/(default)/documents/employees/ed-auth",data:{firebaseAuthUid:"ed-auth",status:"Active",currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2025-01-01"}}},
+  {name:"projects/demo/databases/(default)/documents/employees/dio-auth",data:{status:"Active",currentAppointment:{title:"Director Internal Oversight",current:true,effectiveFrom:"2025-01-01"}}}
+ ];
+ const deps={
+  getFirestoreAdminAccessToken:async()=>"mock-token",
+  getFirestoreDocumentsByField:async(_env,_collection,field,value)=>records.filter(raw=>(raw.data[field]||"")===value),
+  firestoreDocumentToPlain:raw=>raw.data
+ };
+ const result=await resolveApprovers({portal:"FINANCE",docType:"PAYMENT_VOUCHER",requesterId:"ed-auth",deps,now:NOW,delegations:[]});
+ assert.deepEqual(result.map(item=>item.uid),["dio-auth"]);
 });
