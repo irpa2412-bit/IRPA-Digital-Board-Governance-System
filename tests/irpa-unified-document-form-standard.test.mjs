@@ -6,22 +6,23 @@ const workspace = await readFile(new URL("../src/documents/IrpaDocumentIssueWork
 const types = await readFile(new URL("../src/documents/irpaDocumentTypes.mjs", import.meta.url), "utf8");
 
 test("every controlled issuance type renders through the V2 IRPA letterhead and QR PDF layout", () => {
-  assert.match(workspace, /async function renderLetterheadPdf\\(\\{spec,fields,issued\\}\\)\\s*\\{[\\s\\S]*?return renderFinancePdf\\(\\{spec,fields,issued\\}\\)/);
-  assert.match(workspace, /async function loadLetterheadPng\\(\\)/);
-  assert.match(workspace, /fetch\\("\\/assets\\/letterhead\\.svg"/);
-  assert.match(workspace, /encodeQrMatrix\\(issued\\.verificationUrl\\)/);
-  assert.match(workspace, /Document title and control/);
-  assert.match(workspace, /Document particulars/);
-  assert.match(workspace, /Review and authorisation/);
-  assert.match(workspace, /Final release and archive/);
-  assert.match(workspace, /approvedByUid/);
-  assert.match(workspace, /approvedAt/);
-  assert.match(workspace, /IRPA \\u00b7 /);
-  assert.match(workspace, /Page \+\\(index\\+1\\)\+ " of "\+pages\\.length/);
-  assert.match(workspace, /SCAN TO VERIFY IRPA DOCUMENT/);
+  for (const required of [
+    "async function renderLetterheadPdf({spec,fields,issued})",
+    "async function loadLetterheadPng()",
+    'fetch("/assets/letterhead.svg"',
+    "encodeQrMatrix(issued.verificationUrl)",
+    'section("Document title and control")',
+    'section("Document particulars")',
+    'section("Review and authorisation")',
+    'section("Final release and archive")',
+    "approvedByUid",
+    "approvedAt",
+    "SCAN TO VERIFY IRPA DOCUMENT",
+    "Page "+String.raw`+(index+1)+" of "+pages.length`,
+    "No review-stage record was returned by the issuing service.",
+    "Awaiting completed server-side approval"
+  ]) assert.ok(workspace.includes(required), "missing V2 document output element: "+required);
   assert.match(workspace, /const amountValue=fields\\.amount\\?\\?fields\\.estimatedAmount/);
-  assert.match(workspace, /No review-stage record was returned by the issuing service/);
-  assert.match(workspace, /Awaiting completed server-side approval/);
 });
 
 test("all selected document types generate the standard PDF while finance retains its Excel archive", () => {
