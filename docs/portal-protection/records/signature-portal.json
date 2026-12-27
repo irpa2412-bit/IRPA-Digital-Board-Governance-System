@@ -58,7 +58,14 @@
       "tests/payment-sheet-raster.test.mjs",
       "src/pages/ConfidentialPaymentSheetPalette.jsx",
       "src/utils/signature/paymentSheetRoute.mjs",
-      "tests/payment-sheet-route.test.mjs"
+      "tests/payment-sheet-route.test.mjs",
+      "drive-gateway/src/paymentSheetRouter.mjs",
+      "drive-gateway/src/featureModuleDispatcher.mjs",
+      "drive-gateway/src/paymentSheetAuthorisation.mjs",
+      "drive-gateway/tests/payment-sheet-authorisation.test.mjs",
+      "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs",
+      "src/pages/PaymentSheetAuthorisationInbox.jsx",
+      "src/pages/PaymentSheetRequesterPage.jsx"
     ],
     "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\nThe shared daily-attendance owner-first signing handoff uses GatewaySigningPortal via gatewayToken for the authenticated owner; external invited signers continue through EmailSigningReadOnlyPage via emailSignToken.\nPayment-only workflows use separate signer copies and payment-specific rules. No source-PDF disclosure to signers; non-payment envelopes retain the existing pathway.\nPayment signer and owner collection links mount only within Signature Portal through the existing portal deep-link; no shared application-shell routing or non-payment signing behavior changes.",
     "prohibitedChanges": [
@@ -97,7 +104,10 @@
       "tests/signature-firestore-diagnostics.test.mjs",
       "drive-gateway/tests/payment-sheet.test.mjs",
       "tests/payment-sheet-raster.test.mjs",
-      "tests/payment-sheet-route.test.mjs"
+      "tests/payment-sheet-route.test.mjs",
+      "drive-gateway/tests/payment-sheet-authorisation.test.mjs",
+      "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs",
+      "drive-gateway/tests/payment-sheet-structured-route.test.mjs"
     ],
     "fileEffects": [
       {
@@ -217,13 +227,32 @@
           "separation": "A person cannot authorise a payment sheet/request they initiated. If the ED initiated it, an effective delegated alternate must decide.",
           "rejection": "A rejection requires a reason."
         },
-        "expectedEffect": "Replace the earlier payment PDF/raster-masking design with row-isolated per-signer email-link signing and an auditable AUTHORISED/REJECTED decision for signed rows. Preserve requester-as-signer support, ED full-sheet view without document creation, DIO read/comment-only access, Implementer/Finance delivery, immutable audit and TRIAL/ACTUAL separation.",
+        "expectedEffect": "Resolve the current Executive Director or an active ED-issued delegation from Employee Register and approverDelegations at decision time; permit an alternate with a current appointment regardless of job-title list, block requester self-authorisation, require a reason for rejection, and record AUTHORISED/REJECTED per signer row using the existing email-link invitation/session path. The Signature Portal provides the decision inbox and requester per-row outcome display. ED/DIO oversight identities cannot create or prepare payment documents.",
         "prohibitions": [
           "No merge, deployment, rules/index publication, production data change, flag or secret change under this Stage 2 amendment.",
           "Do not add payment execution/disbursement or a paid status.",
           "Do not introduce OTP/code dispatch or change existing non-payment email-link signing.",
           "Do not permit self-authorisation or a rejection without a reason.",
           "Do not hard-code additional AUTHORISER job-title/post qualification lists."
+        ],
+        "files": [
+          "drive-gateway/src/paymentSheetRouter.mjs",
+          "drive-gateway/src/featureModuleDispatcher.mjs",
+          "drive-gateway/src/paymentSheetAuthorisation.mjs",
+          "drive-gateway/tests/payment-sheet-authorisation.test.mjs",
+          "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs",
+          "src/pages/PaymentSheetAuthorisationInbox.jsx",
+          "src/pages/PaymentSheetRequesterPage.jsx",
+          "drive-gateway/src/index.js",
+          "drive-gateway/src/paymentSheet.mjs",
+          "drive-gateway/tests/payment-sheet.test.mjs",
+          "src/pages/SignaturePlatformWithUpload.jsx"
+        ],
+        "lockTests": [
+          "drive-gateway/tests/payment-sheet-authorisation.test.mjs",
+          "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs",
+          "drive-gateway/tests/payment-sheet.test.mjs",
+          "tests/payment-sheet-route.test.mjs"
         ]
       }
     ]
