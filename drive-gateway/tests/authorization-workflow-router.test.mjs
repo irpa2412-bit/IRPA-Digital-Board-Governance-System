@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createAuthorizationWorkflowRouter } from "../src/authorizationWorkflowRouter.mjs";
 
 const employee={uid:"requester",status:"Active",currentAppointment:{title:"Programme/Technical Officer",effectiveFrom:"2020-01-01"}};
-const member={uid:"requester",status:"Active",role:"Programme/Technical Officer"};
+const member={uid:"requester",status:"Active",currentAppointment:{title:"Programme/Technical Officer",effectiveFrom:"2020-01-01"}};
 const encode=value=>value===null?{nullValue:null}:typeof value==="boolean"?{booleanValue:value}:typeof value==="number"?{integerValue:String(value)}:typeof value==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(value).map(([k,v])=>[k,encode(v)]))}}:{stringValue:String(value)};
 const archive=(id,status="Active")=>({name:"projects/demo/databases/(default)/documents/departmentArchives/"+id,fields:Object.fromEntries(Object.entries({name:"Programme Archive",departmentId:"programmes",departmentName:"Programmes & Field Operations",status,classification:"Internal",archiveType:"Departmental Records"}).map(([k,v])=>[k,encode(v)]))});
 function setup(archives=[],identity="employee"){
