@@ -64,7 +64,7 @@ class_name = "PaymentSheetProcessingDurableObject"
 
 [[migrations]]
 tag = "esign-do-v1"
-new_sqlite_classes = ["EsignRecordDurableObject"]
+new_classes = ["EsignRecordDurableObject"]
 
 [[migrations]]
 tag = "external-forms-do-v1"
@@ -123,7 +123,7 @@ class_name = "PaymentSheetProcessingDurableObject"
 
 [[env.staging.migrations]]
 tag = "esign-do-staging-v1"
-new_sqlite_classes = ["EsignRecordDurableObject"]
+new_classes = ["EsignRecordDurableObject"]
 
 [[env.staging.migrations]]
 tag = "external-forms-do-staging-v1"
