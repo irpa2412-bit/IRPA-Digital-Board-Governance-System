@@ -28,7 +28,7 @@ const config=()=>validatePaymentSheetConfiguration({
 
 test("confidential palette authority admits ED, DIO and the full Finance function",async()=>{
  assert.ok(PAYMENT_SHEET_PALETTE_FINANCE_ROLES.includes("Finance Manager")&&PAYMENT_SHEET_PALETTE_FINANCE_ROLES.includes("Accountant")&&PAYMENT_SHEET_PALETTE_FINANCE_ROLES.includes("Finance Attendant"),"the full Finance function must be admitted, not only one exact role label");
- const allowed=["Executive Director","Director of Internal Oversight","Director Internal Oversight",...PAYMENT_SHEET_PALETTE_FINANCE_ROLES];
+ const allowed=["Executive Director","Directorate of Internal Oversight","Internal Oversight","Internal Oversight Personnel","Internal Oversight Officer","Internal Oversight Staff","Director of Internal Oversight","Director Internal Oversight",...PAYMENT_SHEET_PALETTE_FINANCE_ROLES];
  for(const role of allowed){
   const calls=[];
   const resolved=await resolvePaymentSheetPaletteAuthority({
