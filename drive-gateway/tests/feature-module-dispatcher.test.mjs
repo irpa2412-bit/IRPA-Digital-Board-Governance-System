@@ -23,6 +23,8 @@ const baseContext = () => ({
   resolvePaymentFinanceAuthority: async user => user?.uid === "finance-user",
   resolvePaymentOversightAuthority: async user => user?.uid === "dio-user" ? "Director Internal Oversight" : user?.uid === "ed-user" ? "Executive Director" : null,
   resolvePaymentPaletteAuthority: async user => user?.uid === "finance-user" ? "Finance Personnel" : user?.uid === "dio-user" ? "Director Internal Oversight" : user?.uid === "ed-user" ? "Executive Director" : null,
+  resolvePaymentSheetAuthoriser: async user => user?.uid === "ed-user" ? { uid: "ed-user", authorityRole: "Executive Director" } : null,
+  resolvePaymentSheetAuthoriserEmail: async email => email === "ed@example.org" ? { authorised: true, status: "ASSIGNED", uid: "ed-user", email } : { authorised: false, status: "NO_AUTHORISER" },
   clock: () => new Date("2026-12-14T00:00:00.000Z"),
   id: () => "test-id",
   verifyExecutiveDirector: async () => ({ verified: true, authorityRole: "Executive Director" }),
@@ -118,6 +120,9 @@ test("payment-sheet receives only payment-specific verification, encryption and 
  assert.equal(typeof payment.resolvePaymentFinanceAuthority,"function");
  assert.equal(typeof payment.resolvePaymentOversightAuthority,"function");
  assert.equal(typeof payment.resolvePaymentPaletteAuthority,"function");
+ assert.equal(typeof payment.resolvePaymentSheetAuthoriser,"function");
+ assert.equal(typeof payment.resolvePaymentSheetAuthoriserEmail,"function");
+ assert.equal((await payment.resolvePaymentSheetAuthoriserEmail("ed@example.org")).status,"ASSIGNED");
  assert.equal(await payment.resolvePaymentPaletteAuthority({uid:"finance-user"}),"Finance Personnel");
  assert.equal(await payment.resolvePaymentOversightAuthority({uid:"dio-user"}),"Director Internal Oversight");
  assert.equal(await payment.resolvePaymentOversightAuthority({uid:"ed-user"}),"Executive Director");
@@ -128,6 +133,8 @@ test("payment-sheet receives only payment-specific verification, encryption and 
  assert.equal("resolvePaymentFinanceAuthority" in word,false);
  assert.equal("resolvePaymentOversightAuthority" in word,false);
  assert.equal("resolvePaymentPaletteAuthority" in word,false);
+ assert.equal("resolvePaymentSheetAuthoriser" in word,false);
+ assert.equal("resolvePaymentSheetAuthoriserEmail" in word,false);
  await assert.rejects(()=>payment.firestore.get("documents","doc-1"),error=>error.code==="FEATURE_MODULE_COLLECTION_FORBIDDEN");
  await assert.rejects(()=>payment.firestore.get("envelopes","env-1"),error=>error.code==="FEATURE_MODULE_COLLECTION_FORBIDDEN");
  assert.deepEqual(await payment.firestore.get("paymentSheets","sheet-1"),{collection:"paymentSheets",id:"sheet-1"});
