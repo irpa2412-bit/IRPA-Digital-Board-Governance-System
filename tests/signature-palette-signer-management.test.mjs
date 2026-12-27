@@ -63,6 +63,8 @@ test("the structured Payment Sheet is the only confidential payment-sheet palett
   assert.ok(!uploadSource.includes("payment-sheet-assigner-masking"));
   const palette=fs.readFileSync("src/pages/StructuredPaymentSheetPalette.jsx","utf8");
   assert.ok(palette.includes('data-payment-sheet-palette="structured"'));
+  assert.ok(palette.includes('background:"var(--surface-raised)",color:"var(--text)"'),"restore the previously readable Payment Sheet entry-pane colour");
+  assert.ok(!palette.includes("authoriserEmail"),"authoriser nomination belongs to the requester register after payee signing, not the sheet entry pane");
   assert.ok(palette.includes("/api/payment-sheets/structured"));
   assert.ok(!palette.includes("sourceUrl="));
   assert.ok(!palette.includes("maskingRegion"));
