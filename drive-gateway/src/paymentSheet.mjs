@@ -564,9 +564,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
   const provenanceFields=record=>({recordOrigin:record.recordOrigin,environment:record.environment,trialData:record.trialData===true,fixture:record.fixture===true,fixtureRunId:record.fixtureRunId||null,...(isStructuredPaymentSheet(record)?{}:{confidentialityLevel:record.confidentialityLevel||"L2"})});
   const appendAudit=async(record,event)=>{record.audit.push(event);if(typeof audit?.write==="function")await audit.write(crypto.randomUUID(),{paymentSheetId:record.id,...provenanceFields(record),...event});};
   const appendReadAudit=async(record,{event,actorOffice,actorUid,capacity})=>meta.create("paymentSheets_audit",crypto.randomUUID(),{paymentSheetId:record.id,...provenanceFields(record),event,actorOffice:String(actorOffice||"UNKNOWN_OFFICE"),actorUid:String(actorUid||""),capacity:String(capacity||"UNKNOWN_CAPACITY"),at:now().toISOString()});
-  const privatePut=async(path,bytes,contentType="application/pdf")=>{
+  const privatePut=async(path,bytes,contentType="application/pdf",classification="Restricted")=>{
     if(typeof storage.put!=="function")throw fail("Private payment-sheet storage is unavailable.",503,"PAYMENT_SHEET_STORAGE_UNAVAILABLE");
-    const result=await storage.put({path,bytes:new Uint8Array(bytes),contentType,metadata:{classification:"Restricted",noPublicAccess:true}});
+    const result=await storage.put({path,bytes:new Uint8Array(bytes),contentType,metadata:{...(classification?{classification}:{}),noPublicAccess:true}});
     if(!result?.id)throw fail("Private payment-sheet storage did not return an object ID.",503,"PAYMENT_SHEET_STORAGE_UNAVAILABLE");
     return String(result.id);
   };
@@ -601,7 +601,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       drawFieldText(row.dateField,payload.signedDate);
     }
     const bytes=new Uint8Array(await pdf.save({useObjectStreams:false,updateMetadata:false}));
-    const hash=await sha256Hex(bytes),storageId=await privatePut("payment-sheets/"+record.id+"/requester-compiled.pdf",bytes);
+    const hash=await sha256Hex(bytes),storageId=await privatePut("payment-sheets/"+record.id+"/requester-compiled.pdf",bytes,"application/pdf",isStructuredPaymentSheet(record)?null:undefined);
     return {storageId,hash};
   };
   const ownerSessionValid=async(record,token,user)=>{
@@ -713,7 +713,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!asset||asset.originalHash!==record.originalHash)throw fail("Signer-copy source hash binding failed.",409,"PAYMENT_SHEET_HASH_BINDING_FAILED");
       const bytes=await privateGet(asset.storageId);
       if(await sha256Hex(bytes)!==asset.copyHash)throw fail("Signer-copy integrity check failed.",409,"PAYMENT_SHEET_COPY_HASH_MISMATCH");
-      await appendReadAudit(record,{event:"PAYMENT_SIGNER_MASKED_COPY_READ",actorOffice:"ASSIGNED_SIGNER",actorUid:user?.uid,capacity:"VERIFIED_SIGNER"});
+      await appendReadAudit(record,{event:isStructuredPaymentSheet(record)?"PAYMENT_SIGNER_COPY_READ":"PAYMENT_SIGNER_MASKED_COPY_READ",actorOffice:"ASSIGNED_SIGNER",actorUid:user?.uid,capacity:"VERIFIED_SIGNER"});
       return {bytes,hash:asset.copyHash};
     },
     async signPaymentRow({id,signerId,sessionToken,signature,consent,confirmParticulars=false,particularsVersion,user,sendOwnerNotice,appUrl}) {
@@ -753,11 +753,11 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const previousRequesterPaymentDetailsStorageId=row.requesterPaymentDetailsStorageId||null;
       let signedStorageId=null,signatureStorageId=null,requesterPaymentDetailsStorageId=null,requesterPaymentDetailsHash=null,compiled=null;
       try{
-        signedStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/signed.pdf",signedBytes);
+        signedStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/signed.pdf",signedBytes,"application/pdf",isStructuredPaymentSheet(record)?null:undefined);
         const requesterPaymentDetailsBytes=await createRequesterPaymentDetailsPdf({record,row,particulars:paymentParticulars});
-        requesterPaymentDetailsStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/requester-payment-details.pdf",requesterPaymentDetailsBytes);
+        requesterPaymentDetailsStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/requester-payment-details.pdf",requesterPaymentDetailsBytes,"application/pdf",isStructuredPaymentSheet(record)?null:undefined);
         requesterPaymentDetailsHash=await sha256Hex(requesterPaymentDetailsBytes);
-        signatureStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/signature.json",signaturePayload,"application/json");
+        signatureStorageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/signature.json",signaturePayload,"application/json",isStructuredPaymentSheet(record)?null:undefined);
         Object.assign(row,markEmailSignerSigned(row,at),{
           status:"SIGNED",confirmed:true,signedAt:at,signerName:signedName,signatureType:checked.type,
           signatureHash:await sha256Hex(checked.value),signedHash,signedStorageId,signatureStorageId,
@@ -1057,7 +1057,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const original=new Uint8Array(await pdf.save({useObjectStreams:false,addDefaultPage:false,updateMetadata:false}));
       const originalHash=await sha256Hex(original),id="PAY-"+crypto.randomUUID(),stored=[];
       try{
-        const originalStorageId=await privatePut("payment-sheets/"+id+"/requester-original.pdf",original);stored.push(originalStorageId);
+        const originalStorageId=await privatePut("payment-sheets/"+id+"/requester-original.pdf",original,"application/pdf",null);stored.push(originalStorageId);
         const signerCopies=[];
         for(let index=0;index<signers.length;index++){
           const row=signers[index],copyPdf=await PDFDocument.create({updateMetadata:false}),copyPage=copyPdf.addPage([612,792]),copyFont=await copyPdf.embedFont(StandardFonts.Helvetica),copyBold=await copyPdf.embedFont(StandardFonts.HelveticaBold);
@@ -1071,7 +1071,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           copyPage.drawText("Method: "+(row.paymentMethod==="mobile_money"?"Mobile money":"Bank transfer"),{x:75,y:y-16,size:8,font:copyFont});
           copyPage.drawText("Name: ____________________    Signature: ____________________    Date: __________",{x:75,y:y-32,size:8,font:copyFont});
           const bytes=new Uint8Array(await copyPdf.save({useObjectStreams:false,addDefaultPage:false,updateMetadata:false}));
-          const copyHash=await sha256Hex(bytes),storageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/private.pdf",bytes);stored.push(storageId);
+          const copyHash=await sha256Hex(bytes),storageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/private.pdf",bytes,"application/pdf",null);stored.push(storageId);
           signerCopies.push({signerId:row.signerId,storageId,copyHash,originalHash,pageCount:1});
         }
 
