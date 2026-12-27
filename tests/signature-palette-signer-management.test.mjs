@@ -155,10 +155,10 @@ test("PR 1607 confidential signing declaration and email-link routes remain inta
 
 test("payment signing uses a payment-only pad copy while the shared signature pad remains unchanged",()=>{
   const shared=fs.readFileSync("src/components/SignatureFieldConfirmationPad.jsx","utf8");
-  const payment=fs.readFileSync("src/utils/signature/PaymentSheetSignaturePad.jsx","utf8");
   const paymentPage=fs.readFileSync("src/pages/PaymentSheetSigningPage.jsx","utf8");
-  assert.equal(payment,shared,"the payment-only copy starts from the existing shared behaviour");
-  assert.ok(paymentPage.includes('import SignatureFieldConfirmationPad from "../utils/signature/PaymentSheetSignaturePad.jsx";'));
+  assert.ok(shared.includes("export default function SignatureFieldConfirmationPad"),"the existing signature-capture implementation remains available");
+  assert.ok(paymentPage.includes('import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmationPad.jsx";'));
+  assert.ok(!paymentPage.includes("PaymentSheetSignaturePad"),"payment signing reuses the unchanged shared capture component rather than adding a duplicate component path");
     assert.ok(paymentPage.includes('import bankDirectoryData from "../data/payment/east-africa-bank-directory.json";'));
   assert.ok(paymentPage.includes("const bankDirectory=bankDirectoryData.entries||[];"));
   assert.ok(paymentPage.includes("const bankSuggestions=bankQuery.length>=2?bankDirectory.filter("));

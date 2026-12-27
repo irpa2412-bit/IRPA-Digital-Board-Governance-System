@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useRef,useState} from "react";
 import {auth} from "../firebase/config";
 import {sendEmailVerification} from "firebase/auth";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
-import SignatureFieldConfirmationPad from "../utils/signature/PaymentSheetSignaturePad.jsx";
+import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmationPad.jsx";
 import bankDirectoryData from "../data/payment/east-africa-bank-directory.json";
 import mobileMoneyProvidersData from "../data/payment/mobile-money-providers.json";
 
