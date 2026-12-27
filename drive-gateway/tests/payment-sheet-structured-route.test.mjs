@@ -21,7 +21,7 @@ test("structured create route persists calculated rows through the real Gateway 
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
    documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",title:"Field allowance",period:"December 2026",
    ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",
-   paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"},
+   paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"},
    signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:3}]
   })
  }),ctx);
@@ -80,7 +80,7 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  const paymentSheetDeclaration={
   accepted:true,
   version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",
-  text:"I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",
+  text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",
   acceptedAt:"2026-12-27T06:00:00.000Z",
   actorUid:"requester-uid"
  };
@@ -262,7 +262,7 @@ test("verified non-oversight Signature Portal users can create structured Paymen
  };
  const paymentSheetDeclaration={
   accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",
-  text:"I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",
+  text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",
   acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"ordinary-member"
  };
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
@@ -381,7 +381,7 @@ test("unmatched authoriser returns NO_AUTHORISER without blocking payee dispatch
   mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}},
   corsHeaders:()=>({})
  };
- const paymentSheetDeclaration={accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"};
+ const paymentSheetDeclaration={accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"};
  const create=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
   method:"POST",headers:{"content-type":"application/json"},
   body:JSON.stringify({documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",title:"Field allowance",period:"December 2026",
