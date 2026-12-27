@@ -1,0 +1,292 @@
+name: Publish production Firestore rules only (manual, owner-approved)
+
+on:
+  workflow_dispatch:
+    inputs:
+      approval_pr_number:
+        description: "Merged PR number carrying the owner-approved firestore.rules change"
+        required: true
+        type: string
+      confirm_production_firestore_rules_publication:
+        description: "Type exactly PUBLISH RULES"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "PUBLISH RULES"
+        default: "no"
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+
+concurrency:
+  group: irpa-firestore-rules-only-production
+  cancel-in-progress: false
+
+jobs:
+  publish-rules:
+    name: Publish and verify Firestore rules only
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact main revision
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Require manual main-branch invocation and exact confirmation
+        shell: bash
+        env:
+          CONFIRMATION: ${{ inputs.confirm_production_firestore_rules_publication }}
+          APPROVAL_PR_NUMBER: ${{ inputs.approval_pr_number }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main"
+          [[ "$APPROVAL_PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
+          if [[ "$CONFIRMATION" != "PUBLISH RULES" ]]; then
+            echo "::error::Rules publication requires the exact confirmation PUBLISH RULES."
+            exit 1
+          fi
+          current_main="$(git ls-remote origin refs/heads/main | awk '{print $1}')"
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$GITHUB_SHA"
+          test "$current_main" = "$GITHUB_SHA"
+          echo "Verified main revision: $GITHUB_SHA"
+
+      - name: Verify merged PR and exact owner approval check
+        id: approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVAL_PR_NUMBER: ${{ inputs.approval_pr_number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$APPROVAL_PR_NUMBER")"
+          merged="$(jq -r '.merged // false' <<< "$pr")"
+          base_branch="$(jq -r '.base.ref // empty' <<< "$pr")"
+          head_sha="$(jq -r '.head.sha // empty' <<< "$pr")"
+          merge_sha="$(jq -r '.merge_commit_sha // empty' <<< "$pr")"
+          labels="$(jq -c '[.labels[]?.name]' <<< "$pr")"
+
+          test "$merged" = "true"
+          test "$base_branch" = "main"
+          test -n "$head_sha"
+          test -n "$merge_sha"
+          jq -e 'index("firestore-rules-approved") != null' <<< "$labels" >/dev/null
+
+          checks="$(gh api "repos/$GITHUB_REPOSITORY/commits/$head_sha/check-runs?per_page=100")"
+          jq -e --arg sha "$head_sha" '
+            [.check_runs[]?
+              | select(.name == "Firestore Rules Change Approval" and .head_sha == $sha)]
+            | sort_by(.completed_at)
+            | last
+            | (.status == "completed" and .conclusion == "success")
+          ' <<< "$checks" >/dev/null
+
+          git merge-base --is-ancestor "$merge_sha" "$GITHUB_SHA"
+          git diff --name-only "$merge_sha^1" "$merge_sha" | grep -Fxq "firestore.rules"
+
+          later_rules_commits="$(git log --format=%H "$merge_sha..$GITHUB_SHA" -- firestore.rules)"
+          if [[ -n "$later_rules_commits" ]]; then
+            echo "::error::main contains a later firestore.rules commit after the approved PR; a new owner-approved PR is required."
+            exit 1
+          fi
+
+          echo "approval_pr=$APPROVAL_PR_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "approval_head=$head_sha" >> "$GITHUB_OUTPUT"
+          echo "approval_merge=$merge_sha" >> "$GITHUB_OUTPUT"
+          echo "Verified merged PR #$APPROVAL_PR_NUMBER, owner approval check, and unchanged approved rules source."
+
+      - name: Enforce production Firestore rules source-size ceiling
+        shell: bash
+        run: |
+          set -euo pipefail
+          rules_bytes="$(wc -c < firestore.rules | tr -d ' ')"
+          rules_sha256="$(sha256sum firestore.rules | awk '{print $1}')"
+          echo "FIRESTORE_RULES_SOURCE_BYTES=$rules_bytes"
+          echo "FIRESTORE_RULES_SHA256=$rules_sha256"
+          if (( rules_bytes > 245000 )); then
+            echo "::error::Firestore rules source is $rules_bytes bytes; maximum permitted release size is 245000 bytes."
+            exit 1
+          fi
+          echo "- Rules source: $rules_bytes / 245000 bytes (SHA-256: $rules_sha256)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Authenticate to the production Firebase project
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+          project_id: irpa-digital-board-governance
+
+      - name: Install Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: irpa-digital-board-governance
+
+      - name: Capture and verify the previous live ruleset for rollback
+        id: capture
+        shell: bash
+        run: |
+          set -euo pipefail
+          access_token="$(gcloud auth print-access-token)"
+          echo "::add-mask::$access_token"
+          api="https://firebaserules.googleapis.com/v1"
+          release_name="projects/irpa-digital-board-governance/releases/cloud.firestore"
+
+          release="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $access_token" "$api/$release_name")"
+          previous_ruleset="$(jq -r '.rulesetName // empty' <<< "$release")"
+          test -n "$previous_ruleset"
+          previous_id="${previous_ruleset##*/}"
+          previous="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $access_token" \
+            "$api/projects/irpa-digital-board-governance/rulesets/$previous_id")"
+
+          jq -e --arg name "$previous_ruleset" '
+            .name == $name
+            and (.createTime | type == "string" and length > 0)
+            and ([.source.files[]? | select(.name == "firestore.rules" and (.content | type == "string" and length > 0))] | length == 1)
+          ' <<< "$previous" >/dev/null
+
+          mkdir -p "$RUNNER_TEMP/firestore-rules-rollback"
+          printf '%s\n' "$previous" > "$RUNNER_TEMP/firestore-rules-rollback/previous-ruleset.json"
+          previous_sha256="$(jq -r '[.source.files[] | select(.name == "firestore.rules") | .content][0]' <<< "$previous" | sha256sum | awk '{print $1}')"
+          printf '%s\n' \
+            "project=irpa-digital-board-governance" \
+            "release=$release_name" \
+            "previous_ruleset=$previous_ruleset" \
+            "previous_ruleset_sha256=$previous_sha256" \
+            "captured_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            > "$RUNNER_TEMP/firestore-rules-rollback/rollback-manifest.txt"
+
+          echo "previous_ruleset=$previous_ruleset" >> "$GITHUB_OUTPUT"
+          echo "previous_ruleset_id=$previous_id" >> "$GITHUB_OUTPUT"
+          echo "previous_ruleset_sha256=$previous_sha256" >> "$GITHUB_OUTPUT"
+          echo "Captured readable previous ruleset: $previous_ruleset (SHA-256: $previous_sha256)."
+
+      - name: Upload immutable rollback capture
+        if: steps.capture.outputs.previous_ruleset != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: firestore-rules-rollback-${{ github.run_id }}
+          path: ${{ runner.temp }}/firestore-rules-rollback/
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Create candidate ruleset and update only the Firestore rules release
+        id: publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          access_token="$(gcloud auth print-access-token)"
+          echo "::add-mask::$access_token"
+          api="https://firebaserules.googleapis.com/v1"
+          release_name="projects/irpa-digital-board-governance/releases/cloud.firestore"
+          payload="$RUNNER_TEMP/firestore-ruleset-payload.json"
+          jq -n --rawfile rules firestore.rules \
+            '{source:{files:[{name:"firestore.rules",content:$rules}]}}' > "$payload"
+
+          candidate="$(curl --fail --silent --show-error -X POST \
+            -H "Authorization: Bearer $access_token" \
+            -H "Content-Type: application/json" \
+            --data-binary "@$payload" \
+            "$api/projects/irpa-digital-board-governance/rulesets")"
+          candidate_name="$(jq -r '.name // empty' <<< "$candidate")"
+          test -n "$candidate_name"
+          echo "candidate_ruleset=$candidate_name" >> "$GITHUB_OUTPUT"
+
+          patch_payload="$RUNNER_TEMP/firestore-rules-release-patch.json"
+          jq -n --arg name "$release_name" --arg ruleset "$candidate_name" \
+            '{release:{name:$name,rulesetName:$ruleset},updateMask:"rulesetName"}' > "$patch_payload"
+
+          # Set this before PATCH so a transport or readback failure still activates rollback.
+          echo "patch_attempted=true" >> "$GITHUB_OUTPUT"
+          curl --fail --silent --show-error -X PATCH \
+            -H "Authorization: Bearer $access_token" \
+            -H "Content-Type: application/json" \
+            --data-binary "@$patch_payload" \
+            "$api/$release_name" > "$RUNNER_TEMP/firestore-rules-publish-response.json"
+
+          echo "published=true" >> "$GITHUB_OUTPUT"
+          echo "Candidate ruleset release update returned successfully: $candidate_name"
+
+      - name: Verify live release points to the exact source ruleset
+        id: verify
+        shell: bash
+        env:
+          EXPECTED_RULESET: ${{ steps.publish.outputs.candidate_ruleset }}
+        run: |
+          set -euo pipefail
+          access_token="$(gcloud auth print-access-token)"
+          echo "::add-mask::$access_token"
+          api="https://firebaserules.googleapis.com/v1"
+          release_name="projects/irpa-digital-board-governance/releases/cloud.firestore"
+          release="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $access_token" "$api/$release_name")"
+          actual_ruleset="$(jq -r '.rulesetName // empty' <<< "$release")"
+          test "$actual_ruleset" = "$EXPECTED_RULESET"
+
+          ruleset_id="${actual_ruleset##*/}"
+          ruleset="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $access_token" \
+            "$api/projects/irpa-digital-board-governance/rulesets/$ruleset_id")"
+          source="$(jq -r '[.source.files[]? | select(.name == "firestore.rules") | .content][0] // empty' <<< "$ruleset")"
+          test -n "$source"
+          actual_source_sha256="$(printf '%s' "$source" | sha256sum | awk '{print $1}')"
+          expected_source_sha256="$(sha256sum firestore.rules | awk '{print $1}')"
+          test "$actual_source_sha256" = "$expected_source_sha256"
+
+          echo "verified_ruleset=$actual_ruleset" >> "$GITHUB_OUTPUT"
+          echo "verified_source_sha256=$actual_source_sha256" >> "$GITHUB_OUTPUT"
+          echo "Verified live ruleset $actual_ruleset matches firestore.rules SHA-256 $actual_source_sha256."
+
+      - name: Restore the captured previous ruleset if publication or readback fails
+        if: failure() && steps.capture.outputs.previous_ruleset != '' && steps.publish.outputs.patch_attempted == 'true'
+        shell: bash
+        env:
+          PREVIOUS_RULESET: ${{ steps.capture.outputs.previous_ruleset }}
+        run: |
+          set -euo pipefail
+          access_token="$(gcloud auth print-access-token)"
+          echo "::add-mask::$access_token"
+          api="https://firebaserules.googleapis.com/v1"
+          release_name="projects/irpa-digital-board-governance/releases/cloud.firestore"
+          rollback_payload="$RUNNER_TEMP/firestore-rules-rollback-patch.json"
+          jq -n --arg name "$release_name" --arg ruleset "$PREVIOUS_RULESET" \
+            '{release:{name:$name,rulesetName:$ruleset},updateMask:"rulesetName"}' > "$rollback_payload"
+
+          curl --fail --silent --show-error -X PATCH \
+            -H "Authorization: Bearer $access_token" \
+            -H "Content-Type: application/json" \
+            --data-binary "@$rollback_payload" \
+            "$api/$release_name" > "$RUNNER_TEMP/firestore-rules-rollback-response.json"
+
+          restored="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $access_token" "$api/$release_name")"
+          restored_ruleset="$(jq -r '.rulesetName // empty' <<< "$restored")"
+          if [[ "$restored_ruleset" != "$PREVIOUS_RULESET" ]]; then
+            echo "::error::Rollback did not restore the captured previous ruleset. Expected $PREVIOUS_RULESET; got $restored_ruleset."
+            exit 1
+          fi
+          echo "ROLLBACK_VERIFIED=$PREVIOUS_RULESET"
+          echo "The captured previous Firestore ruleset was restored and read back successfully."
+
+      - name: Publish rules-only release evidence
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### Production Firestore rules-only release"
+            echo "- Project: irpa-digital-board-governance"
+            echo "- Approved PR: #${{ steps.approval.outputs.approval_pr }}"
+            echo "- Approved PR head: ${{ steps.approval.outputs.approval_head }}"
+            echo "- Approved merge commit: ${{ steps.approval.outputs.approval_merge }}"
+            echo "- Previous ruleset (rollback capture): ${{ steps.capture.outputs.previous_ruleset }}"
+            echo "- Previous ruleset SHA-256: ${{ steps.capture.outputs.previous_ruleset_sha256 }}"
+            echo "- Published ruleset: ${{ steps.verify.outputs.verified_ruleset }}"
+            echo "- Published source SHA-256: ${{ steps.verify.outputs.verified_source_sha256 }}"
+            echo "- This workflow does not deploy Firestore indexes, Firebase Hosting, Functions, or application data."
+          } >> "$GITHUB_STEP_SUMMARY"
