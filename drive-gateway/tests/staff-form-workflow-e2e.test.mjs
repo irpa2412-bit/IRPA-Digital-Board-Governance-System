@@ -20,7 +20,7 @@ function harness(){
   readAccessAuthoritySession:async(_env,uid)=>({authorityRole:profiles.find(p=>p.uid===uid)?.currentAppointment?.title}),
   getFirestoreAdminAccessToken:async()=>"test-token",
   getFirestoreDocumentsByField:async(_env,collection,field,value)=>{
-   const source=collection==="employees"?profiles:collection==="administrativeProfiles"?adminProfiles:collection==="staffFormWorkflowRequests"?[...records.values()]:[];
+   const source=collection==="employees"?profiles:collection==="administrativeProfiles"?adminProfiles:collection==="staffFormWorkflowRequests"?[...records.values()]:collection==="departmentArchives"?[{id:"archive-1",name:"TRIAL Staff Records",departmentId:"dept-trial",departmentName:"TRIAL Administration",classification:"Internal",archiveType:"Departmental Records",status:"Active"}]:[];
    return source.filter(row=>String(row[field]??"")===String(value)).map(row=>({name:"projects/test/databases/(default)/documents/"+collection+"/"+(row.id||row.uid||row.subjectUid),data:row}));
   },
   firestoreDocumentToPlain:doc=>doc?.data||null,
@@ -32,7 +32,7 @@ function harness(){
    assert.ok(match,"Expected Firestore document URL");
    const [,collection,pathId]=match;const id=pathId||decodeURIComponent(parsed.searchParams.get("documentId")||"");
    if((init.method||"GET")==="GET"){
-    const row=(collection==="staffFormWorkflowConfigs"?records.get("config:"+id):collection==="staffFormWorkflowRequests"?records.get(id):collection==="staffFormWorkflowAudit"?audit.get(id):null);
+    const row=(collection==="staffFormWorkflowConfigs"?records.get("config:"+id):collection==="staffFormWorkflowRequests"?records.get(id):collection==="staffFormWorkflowAudit"?audit.get(id):collection==="departmentArchives"&&id==="archive-1"?{id:"archive-1",name:"TRIAL Staff Records",departmentId:"dept-trial",departmentName:"TRIAL Administration",classification:"Internal",archiveType:"Departmental Records",status:"Active"}:null);
     if(!row)return new Response("{}",{status:404});
     return Response.json({fields:Object.fromEntries(Object.entries(row).filter(([k])=>k!=="_updateTime").map(([k,v])=>[k,encode(v)])),updateTime:row._updateTime||"2026-12-19T00:00:00Z"});
    }
@@ -71,7 +71,7 @@ function validStaffPayload(formType){
 }
 const env={FIREBASE_PROJECT_ID:"test"};
 async function call(h,uid,path,method="GET",body){
- h.setActor(uid);const response=await h.route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-irpa-access-session":"test"},...(body?{body:JSON.stringify(body)}:{})}),env,path);
+ h.setActor(uid);const requestBody=method==="POST"&&path==="/api/staff-form-workflow/requests"?{archiveId:"archive-1",...(body||{})}:body;const response=await h.route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-irpa-access-session":"test"},...(requestBody?{body:JSON.stringify(requestBody)}:{})}),env,path);
  return {response,data:await response.json()};
 }
 test("staff may hold initiator and authorizer roles across documents, but cannot authorise their own",async()=>{
@@ -369,4 +369,29 @@ test("Finance-owned Funds Availability fields cannot be supplied by an applicant
  result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100,currency:"TZS",period:"December 2026",justification:"TRIAL funds confirmation"}});
  assert.equal(result.response.status,201);
  assert.equal(result.data.request.payload.programme,undefined);
+});
+
+test("archive selection is mandatory, server-resolved, audited and independent of departmental field assignments",async()=>{
+ const h=harness(),formType="SALARY_ADVANCE_REQUEST";
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[
+  {stageName:"Professional assessment",assigneeUid:"director-senior",fieldNames:["recoveryMonths"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]},
+  {stageName:"Final review",assigneeUid:"director-junior",fieldNames:["monthlyRecovery"],decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}
+ ],financeAssigneeUid:"finance-1"});
+ assert.equal(result.response.status,200);
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,archiveId:"",signatureDeclaration:{type:"Internal completion"},payload:validStaffPayload(formType)});
+ assert.equal(result.response.status,422);
+ assert.equal(result.data.code,"ARCHIVE_SELECTION_REQUIRED");
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,archiveId:"unregistered-archive",signatureDeclaration:{type:"Internal completion"},payload:validStaffPayload(formType)});
+ assert.equal(result.response.status,422);
+ assert.equal(result.data.code,"ARCHIVE_SELECTION_INVALID");
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:validStaffPayload(formType)});
+ assert.equal(result.response.status,201);
+ const request=result.data.request;
+ assert.deepEqual(request.archiveReference,{id:"archive-1",name:"TRIAL Staff Records",departmentId:"dept-trial",departmentName:"TRIAL Administration",classification:"Internal",archiveType:"Departmental Records",selectedAt:request.archiveReference.selectedAt});
+ assert.deepEqual(request.routeSnapshot.stages.map(stage=>stage.fieldNames),[["recoveryMonths"],["monthlyRecovery"]]);
+ assert.equal(request.assignedUid,"director-senior");
+ assert.equal(h.audit.size>0,true);
+ const submitted=[...h.audit.values()].find(event=>event.event==="SUBMITTED");
+ assert.equal(submitted.archiveId,"archive-1");
+ assert.equal(submitted.archiveName,"TRIAL Staff Records");
 });
