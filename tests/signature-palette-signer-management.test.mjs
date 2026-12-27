@@ -183,3 +183,12 @@ test("payment signing uses a payment-only pad copy while the shared signature pa
   assert.ok(paymentPage.includes('aria-label="SWIFT / BIC code — accept suggestion or enter manually"'));
   assert.ok(paymentPage.includes('selectBankRecord(bank)'));
 });
+
+test("confidential palette is hidden unless the Gateway verifies ED, DIO or Finance authority",()=>{
+  assert.ok(uploadSource.includes('"/api/payment-sheets/palette-access"'));
+  assert.ok(uploadSource.includes('const confidentialPaletteAllowed=paletteAuthority.status==="allowed"'));
+  assert.ok(uploadSource.includes("{confidentialPaletteAllowed&&<label"));
+  assert.ok(uploadSource.includes('declarationAccepted&&confidentialPaletteAllowed&&signingType==="CONFIDENTIAL"'));
+  assert.ok(uploadSource.includes('paletteAuthority.status==="denied"'));
+  assert.ok(uploadSource.includes("registered Finance Persons"));
+});
