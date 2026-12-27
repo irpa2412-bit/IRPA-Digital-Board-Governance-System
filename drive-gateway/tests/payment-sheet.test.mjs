@@ -26,8 +26,8 @@ const config=()=>validatePaymentSheetConfiguration({
   signers:[{signerId:"synthetic-1",rowRegion:rect(0,30,100,20),signatureField:rect(70,35,20,10),amount:125000,currency:"TZS",paymentMethod:"mobile_money",signerFillsOwnParticulars:true}]
 });
 
-test("confidential palette authority admits only ED, DIO and registered Finance Personnel",async()=>{
- assert.deepEqual(PAYMENT_SHEET_PALETTE_FINANCE_ROLES,["Finance Personnel"],"Finance job titles alone must not broaden the Finance Personnel authority");
+test("confidential palette authority admits ED, DIO and the full Finance function",async()=>{
+ assert.ok(PAYMENT_SHEET_PALETTE_FINANCE_ROLES.includes("Finance Manager")&&PAYMENT_SHEET_PALETTE_FINANCE_ROLES.includes("Accountant")&&PAYMENT_SHEET_PALETTE_FINANCE_ROLES.includes("Finance Attendant"),"the full Finance function must be admitted, not only one exact role label");
  const allowed=["Executive Director","Director of Internal Oversight","Director Internal Oversight",...PAYMENT_SHEET_PALETTE_FINANCE_ROLES];
  for(const role of allowed){
   const calls=[];
@@ -39,16 +39,6 @@ test("confidential palette authority admits only ED, DIO and registered Finance 
   assert.ok(calls.every(value=>allowed.includes(value)),"only the explicit role allowlist is queried");
  }
 
- const deniedFinanceTitles=["Finance Manager","Accountant","Finance Officer","Director Finance & Administration"];
- for(const role of deniedFinanceTitles){
-  const queried=[];
-  const deniedRole=await resolvePaymentSheetPaletteAuthority({
-   user:{uid:"unlisted-"+role,email:"person@example.org",token:"verified-firebase-token"},
-   verifyAuthority:async(_user,requested)=>{queried.push(requested);return requested===role?{verified:true,authorityRole:role}:{verified:false};}
-  });
-  assert.equal(deniedRole,null,role+" must not independently grant confidential palette access");
-  assert.deepEqual(queried,allowed,"the verifier must query only the exact ED/DIO/Finance Personnel allowlist");
- }
  let calls=0;
  const denied=await resolvePaymentSheetPaletteAuthority({
   user:{uid:"ordinary-member",token:"verified-firebase-token"},
