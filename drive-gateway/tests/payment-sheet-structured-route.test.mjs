@@ -120,6 +120,11 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   const signerLink=new URL(mail.find(item=>item.kind==="signer").link);
   assert.ok(String(signerLink.searchParams.get("emailSignToken")||"").startsWith("irpa-payment-signer."),"payee invitations reuse the existing email-signature route with the payment signer prefix");
   assert.equal(signerLink.searchParams.has("paymentSignerToken"),false,"payee invitations do not add a second direct route");
+  const secondInvitation=mail.find(item=>item.kind==="signer"&&item.email==="two@example.org");
+  const secondToken=new URL(secondInvitation.link).searchParams.get("emailSignToken").slice("irpa-payment-signer.".length).split(".").join(".");
+  const crossRow=await call("/api/payment-sheets/"+sheetId+"/signers/"+createdData.signers[1].signerId+"/open",{method:"POST",user:"requester-uid",body:{token:secondToken}});
+  assert.equal(crossRow.status,403,"a signer cannot open another payee's row, even with that row's invitation token");
+
   const ownerLink=new URL(mail.find(item=>item.kind==="owner").link);
   assert.equal(ownerLink.searchParams.get("emailSignToken"),"irpa-payment-owner."+sheetId,"the payer invitation reuses the existing email-signature route");
   assert.equal(ownerLink.searchParams.has("paymentOwnerSheet"),false,"owner invitations do not add a second direct route");
@@ -190,6 +195,8 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const assignedRegister=await call("/api/payment-sheets/"+sheetId+"/manage");
  assert.equal((await assignedRegister.json()).canReassignAuthoriser,false,"a valid authoriser removes the reassignment prompt");
 
+ const requesterDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"requester-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}]}});
+ assert.equal(requesterDecision.status,403,"the requester cannot authorise their own payment sheet");
  const tasks=await call("/api/payment-sheets/authorisation-tasks",{user:"ed-uid"});
  assert.equal(tasks.status,200);
  const tasksData=await tasks.json();
