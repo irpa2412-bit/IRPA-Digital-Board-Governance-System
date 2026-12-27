@@ -160,7 +160,7 @@ test("ED and DIO can reach only their Worker-resolved Finance approval tasks whi
  assert.match(app,/financePortalAccess=.*financeInitiatorPortalAccess/);
  assert.match(dashboard,/sessionStorage\.getItem\("irpaActiveAccessAuthority"\)/);
  assert.match(dashboard,/hasInitiatorAccess/);
- assert.match(dashboard,/authorityRole,...profiles\.flatMap/);
+ assert.match(dashboard,/effectiveAuthorityRole,...profiles\.flatMap/);
  assert.match(dashboard,/directorinternaloversight/);
  assert.match(dashboard,/task\.reconciliationRequired/);
  assert.match(dashboard,/Initiator reconciliation required/);
