@@ -65,34 +65,122 @@ function downloadIssuedWorkbook(bytes,reference){
  anchor.href=url;anchor.download=reference+".xlsx";document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 async function renderFinancePdf({spec,fields,issued}){
- const rows=financeWorksheetRows({spec,fields,issued}),pdf=await PDFDocument.create();let page=pdf.addPage([mm(210),mm(297)]);
- const regular=await pdf.embedFont(StandardFonts.TimesRoman),bold=await pdf.embedFont(StandardFonts.TimesRomanBold),ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),line=rgb(.72,.76,.78);
- const letterheadBytes=await loadLetterheadPng();
- const letterheadImage=await pdf.embedPng(letterheadBytes);
- const qr=encodeQrMatrix(issued.verificationUrl),qrSize=mm(22),qrModule=qrSize/45,qrX=mm(162),qrY=mm(237);
- const drawPageStationery=target=>{
-  target.drawImage(letterheadImage,{x:0,y:0,width:mm(210),height:mm(297)});
-  target.drawRectangle({x:qrX,y:qrY,width:qrSize,height:qrSize,color:rgb(1,1,1)});
-  for(let row=0;row<qr.length;row++)for(let column=0;column<qr[row].length;column++)if(qr[row][column])target.drawRectangle({x:qrX+qrModule*(column+4),y:qrY+qrModule*(qr.length+3-row),width:qrModule,height:qrModule,color:ink});
-  target.drawText("Scan to verify",{x:qrX,y:mm(233),size:6,font:bold,color:muted});
-  target.drawText("IRPA LIVE AUTHENTICITY CHECK",{x:mm(25),y:mm(233),size:6,font:bold,color:ink});
+ const pdf=await PDFDocument.create(),regular=await pdf.embedFont(StandardFonts.TimesRoman),bold=await pdf.embedFont(StandardFonts.TimesRomanBold);
+ const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),rule=rgb(.68,.76,.71),green=rgb(.91,.95,.92),white=rgb(1,1,1);
+ const letterheadImage=await pdf.embedPng(await loadLetterheadPng()),qr=encodeQrMatrix(issued.verificationUrl);
+ const pageWidth=mm(210),pageHeight=mm(297),left=mm(24),right=mm(186),contentWidth=right-left,bottom=mm(27);
+ const labelWidth=mm(49),valueWidth=contentWidth-labelWidth;
+ let page=null,y=0,pageNumber=0;
+ const drawStationery=target=>target.drawImage(letterheadImage,{x:0,y:0,width:pageWidth,height:pageHeight});
+ const newPage=()=>{
+  page=pdf.addPage([pageWidth,pageHeight]);pageNumber++;drawStationery(page);y=mm(220);
+  page.drawText(String(spec.label||"IRPA DOCUMENT").toUpperCase(),{x:left,y:y+mm(3),size:7,font:bold,color:muted});
+  page.drawLine({start:{x:left,y:y-mm(1)},end:{x:right,y:y-mm(1)},color:rule,thickness:.8});y-=mm(5);
  };
- drawPageStationery(page);
- const left=mm(25),width=mm(160),labelWidth=mm(48),valueWidth=width-labelWidth;let y=mm(220);
- const wrap=(value,font,size,maxWidth)=>{const words=String(value??"").split(/\s+/),lines=[];let current="";for(const word of words){const next=current?current+" "+word:word;if(current&&font.widthOfTextAtSize(next,size)>maxWidth){lines.push(current);current=word;}else current=next;}if(current)lines.push(current);return lines.length?lines:[""];};
- rows.forEach((row,index)=>{const heading=index<2||row[0]==="PARTICULARS"||row[0]==="PAYMENT DETAILS",label=String(row[0]??""),value=String(row[1]??""),size=index===0?8.5:index===1?10:7.5;
-  const l=wrap(label,bold,size,labelWidth-mm(4)),v=wrap(value,regular,7.5,valueWidth-mm(4)),height=Math.max(mm(index<2?7:6),Math.max(l.length,v.length,1)*mm(3.6)+mm(2));
-  if(y-height<mm(28)){page=pdf.addPage([mm(210),mm(297)]);drawPageStationery(page);y=mm(220);}
-  page.drawRectangle({x:left,y:y-height,width,height,color:heading?rgb(.94,.96,.95):rgb(1,1,1),borderColor:line,borderWidth:.45});
-  if(!heading)page.drawLine({start:{x:left+labelWidth,y},end:{x:left+labelWidth,y:y-height},color:line,thickness:.45});
-  l.forEach((t,i)=>page.drawText(t,{x:left+mm(2),y:y-mm(4)-i*mm(3.6),size,font:bold,color:heading?ink:muted}));
-  v.forEach((t,i)=>page.drawText(t,{x:left+labelWidth+mm(2),y:y-mm(4)-i*mm(3.6),size:7.5,font:regular,color:ink}));y-=height;
+ const wrap=(value,font,size,maxWidth)=>{
+  const words=String(value??"—").split(/\s+/),lines=[];let current="";
+  for(const word of words){const next=current?current+" "+word:word;if(current&&font.widthOfTextAtSize(next,size)>maxWidth){lines.push(current);current=word;}else current=next;}
+  if(current)lines.push(current);return lines.length?lines:["—"];
+ };
+ const ensure=(height)=>{if(!page||y-height<bottom)newPage();};
+ const section=(heading)=>{
+  ensure(mm(10));y-=mm(1);
+  page.drawRectangle({x:left,y:y-mm(7),width:contentWidth,height:mm(7),color:green,borderColor:rule,borderWidth:.45});
+  page.drawText(heading.toUpperCase(),{x:left+mm(2),y:y-mm(4.8),size:7.5,font:bold,color:ink});y-=mm(9);
+ };
+ const row=(label,value,{strong=false}={})=>{
+  const labelLines=wrap(label,bold,7,labelWidth-mm(5)),valueLines=wrap(value,regular,7.5,valueWidth-mm(5));
+  const lineCount=Math.max(labelLines.length,valueLines.length),height=Math.max(mm(6.5),lineCount*mm(3.7)+mm(2));
+  ensure(height);
+  page.drawRectangle({x:left,y:y-height,width:contentWidth,height,color:white,borderColor:rule,borderWidth:.35});
+  page.drawLine({start:{x:left+labelWidth,y},end:{x:left+labelWidth,y:y-height},color:rule,thickness:.35});
+  labelLines.forEach((lineText,index)=>page.drawText(lineText,{x:left+mm(2),y:y-mm(4)-index*mm(3.7),size:7,font:bold,color:muted}));
+  valueLines.forEach((lineText,index)=>page.drawText(lineText,{x:left+labelWidth+mm(2),y:y-mm(4)-index*mm(3.7),size:7.5,font:strong?bold:regular,color:ink}));
+  y-=height;
+ };
+ const tableRows=Array.isArray(fields.items)?fields.items.map((item,index)=>({label:"Item "+(index+1),value:typeof item==="string"?item:Object.entries(item||{}).map(([key,value])=>fieldLabel(key)+": "+String(value??"")).join(" · ")})):[];
+ newPage();
+ section("Document title and control");
+ row("Document type",spec.label,{strong:true});
+ row("Status",String(issued.approvalStatus||issued.issuanceStatus||issued.status||"ISSUED").replaceAll("_"," "));
+ row("Reference",issued.reference||"Pending server reference");
+ row("Portal",spec.destinationPortal||spec.portal);
+ row("Responsible department",spec.department||"—");
+ row("Version",String(issued.documentVersion||spec.version||"1.0"));
+ row("Issued date",issued.issuedAt?new Date(issued.issuedAt).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam"}):"Server issue timestamp pending");
+ section("Document particulars");
+ if(tableRows.length){
+  const itemKeys=Object.keys(fields.items[0]||{});
+  if(itemKeys.length)row("Item columns",itemKeys.map(fieldLabel).join(" · "));
+  tableRows.forEach(item=>row(item.label,item.value));
+ }
+ for(const key of spec.fields){
+  if(key==="items")continue;
+  const value=fields[key];
+  if(value===undefined||value===null||String(value).trim()==="")continue;
+  row(fieldLabel(key),Array.isArray(value)?value.join(", "):String(value));
+ }
+ const amountValue=fields.amount??fields.estimatedAmount;
+ if(amountValue!==undefined&&amountValue!==""){
+  try{row("Amount in words",amountInWords(Number(amountValue),String(fields.currency||"TZS").toUpperCase()));}catch{}
+ }
+ if(spec.code==="INV"){
+  const currency=String(fields.currency||"TZS").toUpperCase(),account=IRPA_BANK_PARTICULARS.accounts[currency];
+  if(!account)throw new Error("No IRPA receiving account is configured for "+currency+".");
+  section("IRPA receiving bank details");
+  row("Beneficiary",IRPA_BANK_PARTICULARS.beneficiary);row("Bank",IRPA_BANK_PARTICULARS.bankName);row("Branch",IRPA_BANK_PARTICULARS.branch);
+  row("Branch address",IRPA_BANK_PARTICULARS.branchAddress);row("Bank address",IRPA_BANK_PARTICULARS.bankAddress);row(currency+" account",account);
+  row("SWIFT/BIC",IRPA_BANK_PARTICULARS.swift);row("Payment reference",IRPA_BANK_PARTICULARS.paymentReference);
+ }
+ section("Review and authorisation");
+ const reviewRows=Array.isArray(issued.reviewAuthorisations)?issued.reviewAuthorisations:Array.isArray(issued.authorisationHistory)?issued.authorisationHistory:[];
+ if(reviewRows.length){
+  reviewRows.forEach((entry,index)=>{
+   const officer=entry.officerName||entry.officerUid||entry.uid||"Officer identity not returned";
+   const decision=entry.decision||entry.status||"Pending";
+   const timestamp=entry.decidedAt||entry.approvedAt||entry.timestamp||"Not recorded";
+   row("Stage "+(entry.stage||index+1),[officer,decision,new Date(timestamp).toString()==="Invalid Date"?String(timestamp):new Date(timestamp).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam"}),entry.comments||entry.reason||""].filter(Boolean).join(" · "));
+  });
+ }else{
+  row("Review record","No review-stage record was returned by the issuing service.");
+ }
+ const approved=String(issued.approvalStatus||"").toUpperCase()==="APPROVED"&&Boolean(issued.approvedAt)&&Boolean(issued.approvedByUid);
+ if(approved){
+  section("Final release and archive");
+  row("Release status","APPROVED",{strong:true});
+  row("Authorising officer UID",issued.approvedByUid);
+  row("Approval date and time (EAT)",new Date(issued.approvedAt).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam"}));
+  row("Conditions",issued.approvalConditions||"No additional conditions recorded.");
+  row("Document UID",issued.documentId||"UID not returned");
+  row("Archive reference",issued.archivePath||issued.archiveFolderId||"Archive reference not returned");
+  row("Audit trail",issued.auditTrailId||issued.auditId||"Audit reference not returned");
+ }else{
+  section("Issue verification");
+  row("Release status","Awaiting completed server-side approval; this copy is not an approved final release.");
+  row("Document UID",issued.documentId||"UID not returned");
+ }
+ ensure(mm(34));
+ const qrSize=mm(25),quiet=4,modules=qr.length,module=qrSize/(modules+quiet*2);
+ const qrBlockHeight=mm(30);
+ if(y-qrBlockHeight<bottom)newPage();
+ const qrX=left,qrY=y-qrSize-mm(2);
+ page.drawRectangle({x:qrX,y:qrY,width:qrSize,height:qrSize,color:white,borderColor:rule,borderWidth:.45});
+ for(let r=0;r<modules;r++)for(let c=0;c<modules;c++)if(qr[r][c])page.drawRectangle({x:qrX+module*(c+quiet),y:qrY+module*(modules+quiet-1-r),width:module,height:module,color:ink});
+ page.drawText("SCAN TO VERIFY IRPA DOCUMENT",{x:qrX+qrSize+mm(4),y:qrY+mm(18),size:7,font:bold,color:ink});
+ page.drawText(String(issued.verificationUrl||"Verification URL unavailable"),{x:qrX+qrSize+mm(4),y:qrY+mm(12),size:6,font:regular,color:muted,maxWidth:contentWidth-qrSize-mm(5)});
+ y=qrY-mm(4);
+ const pages=pdf.getPages();
+ pages.forEach((target,index)=>{
+  target.drawLine({start:{x:left,y:mm(20)},end:{x:right,y:mm(20)},color:rule,thickness:.45});
+  target.drawText("IRPA · "+String(spec.code||"DOC")+" · "+String(issued.reference||"PENDING"),{x:left,y:mm(14),size:6,font:regular,color:muted});
+  const pageLabel="Page "+(index+1)+" of "+pages.length,tw=regular.widthOfTextAtSize(pageLabel,6);
+  target.drawText(pageLabel,{x:right-tw,y:mm(14),size:6,font:regular,color:muted});
  });
  return await pdf.save();
 }
 async function renderLetterheadPdf({spec,fields,issued}){
- // Every controlled document type uses the same institutional table layout,
- // embedded IRPA letterhead/logo, reference and live QR verification block.
+ // Controlled documents share the approved IRPA stationery and V2 control layout;
+ // each type retains its own declared body fields and destination metadata.
  return renderFinancePdf({spec,fields,issued});
 }
 
