@@ -65,7 +65,9 @@
       "drive-gateway/tests/payment-sheet-authorisation.test.mjs",
       "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs",
       "src/pages/PaymentSheetAuthorisationInbox.jsx",
-      "src/pages/PaymentSheetRequesterPage.jsx"
+      "src/pages/PaymentSheetRequesterPage.jsx",
+      "drive-gateway/tests/payment-sheet-structured-route.test.mjs",
+      "tests/signature-palette-signer-management.test.mjs"
     ],
     "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\nThe shared daily-attendance owner-first signing handoff uses GatewaySigningPortal via gatewayToken for the authenticated owner; external invited signers continue through EmailSigningReadOnlyPage via emailSignToken.\nPayment-only workflows use separate signer copies and payment-specific rules. No source-PDF disclosure to signers; non-payment envelopes retain the existing pathway.\nPayment signer and owner collection links mount only within Signature Portal through the existing portal deep-link; no shared application-shell routing or non-payment signing behavior changes.",
     "prohibitedChanges": [
@@ -107,7 +109,8 @@
       "tests/payment-sheet-route.test.mjs",
       "drive-gateway/tests/payment-sheet-authorisation.test.mjs",
       "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs",
-      "drive-gateway/tests/payment-sheet-structured-route.test.mjs"
+      "drive-gateway/tests/payment-sheet-structured-route.test.mjs",
+      "tests/signature-palette-signer-management.test.mjs"
     ],
     "fileEffects": [
       {
@@ -227,7 +230,7 @@
           "separation": "A person cannot authorise a payment sheet/request they initiated. If the ED initiated it, an effective delegated alternate must decide.",
           "rejection": "A rejection requires a reason."
         },
-        "expectedEffect": "Resolve the current Executive Director or an active ED-issued delegation from Employee Register and approverDelegations at decision time; permit an alternate with a current appointment regardless of job-title list, block requester self-authorisation, require a reason for rejection, and record AUTHORISED/REJECTED per signer row using the existing email-link invitation/session path. The Signature Portal provides the decision inbox and requester per-row outcome display. ED/DIO oversight identities cannot create or prepare payment documents.",
+        "expectedEffect": "Replace the earlier PDF/raster-masking user workflow with the structured per-signer email-link workflow. Resolve current ED or approved in-date ED delegation from Employee Register and approverDelegations at decision time; no hard-coded alternate job-title qualification list. Block requester self-authorisation, require a rejection reason, and record SENT → SIGNED → AUTHORISED/REJECTED per row with signed-PDF hash verification and immutable audit. Structured sheets cannot enter a PAID/payment-execution state. Remove the earlier confidential PDF-mask palette from the Signature Portal and retire its Gateway preparation endpoint; retain ordinary NORMAL document upload/signing unchanged. The compiled authorised document and delivery routing remain blocked until IRPA supplies the approved Document Register layout and Implementer/Finance delivery mapping.",
         "prohibitions": [
           "No merge, deployment, rules/index publication, production data change, flag or secret change under this Stage 2 amendment.",
           "Do not add payment execution/disbursement or a paid status.",
@@ -246,13 +249,17 @@
           "drive-gateway/src/index.js",
           "drive-gateway/src/paymentSheet.mjs",
           "drive-gateway/tests/payment-sheet.test.mjs",
-          "src/pages/SignaturePlatformWithUpload.jsx"
+          "src/pages/SignaturePlatformWithUpload.jsx",
+          "drive-gateway/tests/payment-sheet-structured-route.test.mjs",
+          "tests/signature-palette-signer-management.test.mjs"
         ],
         "lockTests": [
           "drive-gateway/tests/payment-sheet-authorisation.test.mjs",
           "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs",
           "drive-gateway/tests/payment-sheet.test.mjs",
-          "tests/payment-sheet-route.test.mjs"
+          "tests/payment-sheet-route.test.mjs",
+          "drive-gateway/tests/payment-sheet-structured-route.test.mjs",
+          "tests/signature-palette-signer-management.test.mjs"
         ]
       }
     ]
