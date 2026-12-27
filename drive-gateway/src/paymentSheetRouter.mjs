@@ -130,7 +130,8 @@ export async function handlePaymentSheetRoute(request,ctx){
   }
   if(method==="GET"&&path==="/api/payment-sheets/palette-access"){
    const user=await requireFreshUser(ctx,request);
-   const authorityRole=await resolvePaletteAuthority(ctx,user);\n   return json({ok:true,allowed:Boolean(authorityRole),authorityRole:authorityRole||null},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+   const authorityRole=await resolvePaletteAuthority(ctx,user);
+   return json({ok:true,allowed:Boolean(authorityRole),authorityRole:authorityRole||null},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="POST"&&path==="/api/payment-sheets/structured"){
    const user=await requireFreshUser(ctx,request);
