@@ -63,6 +63,23 @@ test("palette access endpoint returns only the authenticated account's registere
  assert.deepEqual(await denied.json(),{ok:true,allowed:false,authorityRole:null});
 });
 
+test("a stalled palette authority lookup returns a bounded service error, never an authorization denial",async()=>{
+ const ctx={
+  authenticate:async()=>({uid:"ed-user",email:"ed@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentPaletteAuthority:()=>new Promise(()=>{}),
+  corsHeaders:()=>({})
+ };
+ const started=Date.now();
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/palette-access"),ctx);
+ const payload=await response.json();
+ assert.equal(response.status,503);
+ assert.equal(payload.code,"PAYMENT_SHEET_PALETTE_AUTHORITY_TIMEOUT");
+ assert.match(payload.error,/within 8 seconds/);
+ assert.match(payload.error,/access has not been denied/);
+ assert.ok(Date.now()-started<9000,"Gateway authority lookup must settle within the configured deadline");
+});
+
 test("unlisted roles cannot create a structured confidential Payment Sheet",async()=>{
  const meta=memoryMeta(),storage=memoryStorage();
  const ctx={
