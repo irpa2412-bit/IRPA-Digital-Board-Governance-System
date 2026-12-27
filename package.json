@@ -71,7 +71,7 @@
     "contract:system-forms-d49": "node --test tests/system-forms-d49-contract.test.mjs",
     "test:staff-form-contract": "node --test drive-gateway/tests/staff-form-workflow-*.test.mjs tests/system-forms-d49-contract.test.mjs",
     "test:payment-sheet-mobile-browser": "npx playwright test --config=playwright.payment-sheet.config.mjs tests/browser/payment-sheet-signing-mobile.spec.mjs",
-    "test:payment-sheet-route": "node --test tests/payment-sheet-route.test.mjs"
+    "test:payment-sheet-route": "node --test tests/payment-sheet-route.test.mjs tests/payment-sheet-palette-authority-client.test.mjs drive-gateway/tests/payment-sheet-structured-route.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",

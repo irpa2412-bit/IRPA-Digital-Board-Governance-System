@@ -824,6 +824,20 @@ test("requester fixes each payee method; payees enter only matching receiving pa
  assert.equal(bank.paymentMethod,"bank_account");assert.equal(bank.swiftCode,"SYNHGB2L");
 });
 
+test("SWIFT/BIC is optional but a supplied value must match the 8- or 11-character format",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
+ const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"swift-owner",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"swift-owner"},signers:[{email:"swift-payee@example.org",paymentMethod:"bank_account",dailyAmount:100,days:2}]};
+ const created=await service.createStructured({input,requester:{uid:"swift-owner",email:"owner@example.org"}});
+ const record=await meta.get("paymentSheets",created.id),signerId=record.signers[0].signerId;
+ record.signers[0].uid="swift-payee";await meta.update("paymentSheets",created.id,record);
+ const base={bankName:"Synthetic Bank",accountName:"Synthetic Payee",accountNumber:"12345678"};
+ const optional=await service.saveParticulars({id:created.id,signerId,particulars:base,actor:{uid:"swift-payee"}});
+ assert.equal(optional.ok,true,"omitting SWIFT/BIC must remain valid");
+ await assert.rejects(()=>service.saveParticulars({id:created.id,signerId,particulars:{...base,swiftCode:"NOT-A-BIC"},actor:{uid:"swift-payee"}}),error=>error.code==="PAYMENT_PARTICULARS_SWIFT_INVALID"&&error.status===422);
+ const valid=await service.saveParticulars({id:created.id,signerId,particulars:{...base,swiftCode:"SYNHGB2L"},actor:{uid:"swift-payee"}});
+ assert.equal(valid.ok,true,"a standard 8-character BIC is accepted");
+});
+
 test("structured Payment Sheet rejects payee method changes, invalid methods and invalid day counts",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{}});
  const base={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"owner",title:"Field allowance",period:"December",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T04:00:00.000Z",actorUid:"owner"},signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:100,days:2}]};
