@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {requestPaymentPaletteAuthority} from "../src/utils/signature/paletteAuthority.mjs";
+import {requestPaymentPaletteAuthority} from "../src/utils/paymentSheetPaletteAuthority.mjs";
 
 test("palette authority accepts only a successful explicit allow response",async()=>{
  const result=await requestPaymentPaletteAuthority({gateway:"https://gateway.example/",token:"test-token",fetchImpl:async(url,options)=>{
