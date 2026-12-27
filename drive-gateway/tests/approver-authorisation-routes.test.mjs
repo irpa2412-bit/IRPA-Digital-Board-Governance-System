@@ -126,6 +126,20 @@ test("Administrative Profiles offers All Documents and derives individual choice
  assert.ok(source.includes('setApproverDocumentTypes(result.documentTypes||[])'));
 });
 
+test("ED may delegate PAYMENT_SHEET to any active current Employee Register appointment",async()=>{
+ const programmeOfficer=employee("programme-1","Programme Officer");
+ const h=makeHarness({staff:[ed,director,financeOfficer,programmeOfficer,inactive,bs]}),env={FIREBASE_PROJECT_ID:"mock"};
+ const options=await json(await h.route(request("GET"),env,"/api/admin-profile/approver-authorisations"));
+ assert.ok(options.documentTypes.some(item=>item.value==="PAYMENT_SHEET"&&item.portal==="FINANCE"));
+ assert.ok(options.employees.some(item=>item.uid==="programme-1"),"current Employee Register appointments are available for this explicit ED payment-sheet delegation");
+ const response=await h.route(request("POST",{employeeUid:"programme-1",portal:"FINANCE",docTypes:["PAYMENT_SHEET"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
+ const result=await json(response);
+ assert.equal(response.status,201);
+ assert.equal(result.record.employeeUid,"programme-1");
+ assert.equal(result.record.grantType,"APPROVER");
+ assert.deepEqual(result.record.docTypes,["PAYMENT_SHEET"]);
+});
+
 test("ED may delegate every Finance approval scope to an active Finance Officer",async()=>{
  const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
  const data=await json(await h.route(request("GET"),env,"/api/admin-profile/approver-authorisations"));
