@@ -261,7 +261,7 @@ test("legacy Gateway prepare route is retired before processing PNG uploads",asy
   const ctx={
    authenticate:async()=>({uid:"owner-1",email:"owner@example.org",emailVerified:true}),
    verifyFreshEmail:async user=>user,
-   resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
+   resolvePaymentSheetRequester:async user=>{const role=paletteAuthorityForTest(user);return role?{active:true,role,sourceCollection:"employees"}:{active:false,role:null,sourceCollection:null};},
    firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
    storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
    clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
@@ -313,7 +313,7 @@ test("legacy Gateway prepare route is retired before processing PNG uploads",asy
   const ctx={
    authenticate:async()=>({uid:"one-uid",email:"one@example.org",emailVerified:true}),
    verifyFreshEmail:async user=>user,
-   resolvePaymentPaletteAuthority:async()=>null,
+   resolvePaymentSheetRequester:async()=>({active:false,role:null,sourceCollection:null}),
    firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
    storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
    clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
@@ -329,7 +329,7 @@ test("Gateway rejects the superseded PDF/raster-masking Payment Sheet preparatio
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   authenticate:async()=>({uid:"requester-uid",email:"requester@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
-  resolvePaymentPaletteAuthority:async()=>"Finance Personnel",
+  resolvePaymentSheetRequester:async()=>({active:true,role:"Finance Personnel",sourceCollection:"employees"}),
   corsHeaders:()=>({})
  };
  const response=await dispatchFeatureModule(new Request("https://gateway.test/api/payment-sheets/prepare",{
