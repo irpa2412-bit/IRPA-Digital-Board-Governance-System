@@ -165,7 +165,7 @@ test("the Gateway exposes pending per-row authorisation tasks only to a current 
  const payload=await response.json();
  assert.equal(payload.ok,true);
  assert.equal(payload.tasks.length,1);
- assert.equal(payload.tasks[0].id,ID);
+ assert.equal(payload.tasks[0].id,ID,JSON.stringify({expected:ID,actual:payload.tasks[0],all:payload.tasks}));
  assert.deepEqual(payload.tasks[0].rows.map(row=>row.signerId),["row-1","row-2"]);
 });
 
