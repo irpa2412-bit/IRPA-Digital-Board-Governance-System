@@ -802,28 +802,28 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!Array.isArray(input.signers)||input.signers.length<1||input.signers.length>10)throw fail("Enter between one and ten payment signers.",422,"PAYMENT_SHEET_SIGNERS_REQUIRED");
       const currency=clean(input.currency||"TZS").toUpperCase();
       if(currency!=="TZS")throw fail("This Payment Sheet is fixed to TZS; one currency is allowed per sheet.",422,"PAYMENT_SHEET_CURRENCY_INVALID");
-      const paymentMethod="signer_selected";
       const seen=new Set();
       const signers=input.signers.map((item,index)=>{
-        const email=clean(item.email).toLowerCase(),days=Number(item.days);
+        const email=clean(item.email).toLowerCase(),days=Number(item.days),paymentMethod=clean(item.paymentMethod).toLowerCase();
         let dailyAmountMinorUnits=Number(item.dailyAmountMinorUnits);
         if(item.dailyAmountMinorUnits===undefined){
           const match=String(item.dailyAmount??"").trim().match(/^(\d+)(?:\.(\d{1,2}))?$/);
           dailyAmountMinorUnits=match?Number(match[1])*100+Number((match[2]||"").padEnd(2,"0")):NaN;
         }
         if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)||email.length>254||seen.has(email))throw fail("Each signer must have a unique valid email address.",422,"PAYMENT_SHEET_SIGNER_EMAIL_INVALID");
+        if(!METHODS.has(paymentMethod))throw fail("The requester must select bank transfer or mobile money for every payee.",422,"PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
         if(!Number.isSafeInteger(dailyAmountMinorUnits)||dailyAmountMinorUnits<=0||dailyAmountMinorUnits>100000000000||!Number.isInteger(days)||days<1||days>3660)throw fail("Each signer needs a positive daily amount in TZS minor units and a whole number of days.",422,"PAYMENT_SHEET_AMOUNT_INVALID");
         seen.add(email);
         const amountMinorUnits=BigInt(dailyAmountMinorUnits)*BigInt(days);
         if(amountMinorUnits>1000000000000000n)throw fail("Calculated signer total is outside the allowed range.",422,"PAYMENT_SHEET_AMOUNT_INVALID");
         const dailyAmount=dailyAmountMinorUnits/100,amount=Number(amountMinorUnits)/100;
-        return {signerId:"row-"+randomHex(12),email,signerName:email,dailyAmount,dailyAmountMinorUnits,days,amount,amountMinorUnits:String(amountMinorUnits),currency,paymentMethod:null,particularsMode:"signer",status:"PENDING",invitationStatus:"NOT_SENT",confirmed:false,flagged:false,particularsCiphertext:null,particularsVersion:0,signatureField:{page:1,x:44,y:24+index*5.8,width:23,height:4},nameField:{page:1,x:19,y:26+index*5.8,width:28,height:4},dateField:{page:1,x:58,y:26+index*5.8,width:12,height:4}};
+        return {signerId:"row-"+randomHex(12),email,signerName:email,dailyAmount,dailyAmountMinorUnits,days,amount,amountMinorUnits:String(amountMinorUnits),currency,paymentMethod,particularsMode:"signer",status:"PENDING",invitationStatus:"NOT_SENT",confirmed:false,flagged:false,particularsCiphertext:null,particularsVersion:0,signatureField:{page:1,x:44,y:24+index*5.8,width:23,height:4},nameField:{page:1,x:19,y:26+index*5.8,width:28,height:4},dateField:{page:1,x:58,y:26+index*5.8,width:12,height:4}};
       });
       const totalAmountMinorUnits=signers.reduce((sum,row)=>sum+BigInt(row.amountMinorUnits),0n);
       if(totalAmountMinorUnits>1000000000000000n)throw fail("Calculated payment-sheet total is outside the allowed range.",422,"PAYMENT_SHEET_AMOUNT_INVALID");
       const totalAmount=Number(totalAmountMinorUnits)/100;
       const pdf=await PDFDocument.create({updateMetadata:false}),page=pdf.addPage([612,792]),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
-      const drawHeader=(target,targetFont,targetBold)=>{target.drawText(title,{x:42,y:744,size:18,font:targetBold});target.drawText("Period: "+period,{x:42,y:718,size:11,font:targetFont});target.drawText("Payment method: Selected by each signer",{x:42,y:700,size:10,font:targetFont});target.drawText("S/N   Signer email   Daily amount   Days   Total (TZS)",{x:42,y:668,size:9,font:targetBold});target.drawText("Confidential payment declaration: the signer may complete only their own payment particulars and signature.",{x:42,y:642,size:8,font:targetFont});};
+      const drawHeader=(target,targetFont,targetBold)=>{target.drawText(title,{x:42,y:744,size:18,font:targetBold});target.drawText("Period: "+period,{x:42,y:718,size:11,font:targetFont});target.drawText("Payment method: selected by requester for each payee",{x:42,y:700,size:10,font:targetFont});target.drawText("S/N   Signer email   Daily amount   Days   Total (TZS)",{x:42,y:668,size:9,font:targetBold});target.drawText("Confidential payment declaration: the signer may complete only their own payment particulars and signature.",{x:42,y:642,size:8,font:targetFont});};
       drawHeader(page,font,bold);
       for(let index=0;index<signers.length;index++){
         const row=signers[index],y=604-index*46;
@@ -832,7 +832,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         page.drawText(row.dailyAmount.toFixed(2),{x:300,y,size:9,font});
         page.drawText(String(row.days),{x:390,y,size:9,font});
         page.drawText(row.amount.toFixed(2),{x:445,y,size:9,font});
-        page.drawText("Name: ____________________    Signature: ____________________    Date: __________",{x:75,y:y-20,size:8,font});
+        page.drawText("Method: "+(row.paymentMethod==="mobile_money"?"Mobile money":"Bank transfer"),{x:75,y:y-16,size:8,font});
+         page.drawText("Name: ____________________    Signature: ____________________    Date: __________",{x:75,y:y-32,size:8,font});
       }
       const original=new Uint8Array(await pdf.save({useObjectStreams:false,addDefaultPage:false,updateMetadata:false}));
       const originalHash=await sha256Hex(original),id="PAY-"+crypto.randomUUID(),stored=[];
@@ -848,14 +849,15 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           copyPage.drawText(row.dailyAmount.toFixed(2),{x:300,y,size:9,font:copyFont});
           copyPage.drawText(String(row.days),{x:390,y,size:9,font:copyFont});
           copyPage.drawText(row.amount.toFixed(2),{x:445,y,size:9,font:copyFont});
-          copyPage.drawText("Name: ____________________    Signature: ____________________    Date: __________",{x:75,y:y-20,size:8,font:copyFont});
+          copyPage.drawText("Method: "+(row.paymentMethod==="mobile_money"?"Mobile money":"Bank transfer"),{x:75,y:y-16,size:8,font:copyFont});
+           copyPage.drawText("Name: ____________________    Signature: ____________________    Date: __________",{x:75,y:y-32,size:8,font:copyFont});
           const bytes=new Uint8Array(await copyPdf.save({useObjectStreams:false,addDefaultPage:false,updateMetadata:false}));
           const copyHash=await sha256Hex(bytes),storageId=await privatePut("payment-sheets/"+id+"/signers/"+row.signerId+"/private.pdf",bytes);stored.push(storageId);
           signerCopies.push({signerId:row.signerId,storageId,copyHash,originalHash,pageCount:1});
         }
-        const record={id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({input:{...input,documentType:"PAYMENT_SHEET"},id,actualDataGateOpen:actualOpen}),confidentialityLevel:"L2",confidentialityDeclaration:declarationRecord,title,period,ownerCollectionEmail:ownerEmail,requesterUid:String(requester.uid),documentOwnerUid:String(requester.uid),requesterEmail:clean(requester.email).toLowerCase(),paymentMethod,currency,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),originalHash,originalStorageId,sharedRegions:[],totalsRevealed:false,signingMode:"PARALLEL",status:"PREPARED",termsVersion:null,termsAcceptedAt:null,termsAcceptedByUid:null,createdAt:now().toISOString(),signers,signerCopies,audit:[{event:"PAYMENT_SHEET_CONFIDENTIALITY_DECLARATION_ACCEPTED",actorUid:String(requester.uid),at:declarationRecord.acceptedAt,version:declarationRecord.version},{event:"PAYMENT_SHEET_CREATED_FROM_STRUCTURED_ENTRIES",actorUid:String(requester.uid),at:now().toISOString(),originalHash,signerCount:signers.length}]};
+        const record={id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({input:{...input,documentType:"PAYMENT_SHEET"},id,actualDataGateOpen:actualOpen}),confidentialityLevel:"L2",confidentialityDeclaration:declarationRecord,title,period,ownerCollectionEmail:ownerEmail,requesterUid:String(requester.uid),documentOwnerUid:String(requester.uid),requesterEmail:clean(requester.email).toLowerCase(),paymentMethod:"requester_selected_per_payee",currency,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),originalHash,originalStorageId,sharedRegions:[],totalsRevealed:false,signingMode:"PARALLEL",status:"PREPARED",termsVersion:null,termsAcceptedAt:null,termsAcceptedByUid:null,createdAt:now().toISOString(),signers,signerCopies,audit:[{event:"PAYMENT_SHEET_CONFIDENTIALITY_DECLARATION_ACCEPTED",actorUid:String(requester.uid),at:declarationRecord.acceptedAt,version:declarationRecord.version},{event:"PAYMENT_SHEET_CREATED_FROM_STRUCTURED_ENTRIES",actorUid:String(requester.uid),at:now().toISOString(),originalHash,signerCount:signers.length}]};
         await meta.create("paymentSheets",id,record);
-        return {ok:true,id,status:record.status,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),paymentMethod,currency,originalHash,signers:signers.map(row=>({signerId:row.signerId,email:row.email,dailyAmount:row.dailyAmount,dailyAmountMinorUnits:row.dailyAmountMinorUnits,days:row.days,total:row.amount,amountMinorUnits:row.amountMinorUnits,currency:row.currency,paymentMethod:row.paymentMethod,copyHash:signerCopies.find(copy=>copy.signerId===row.signerId).copyHash}))};
+        return {ok:true,id,status:record.status,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),paymentMethod:"requester_selected_per_payee",currency,originalHash,signers:signers.map(row=>({signerId:row.signerId,email:row.email,dailyAmount:row.dailyAmount,dailyAmountMinorUnits:row.dailyAmountMinorUnits,days:row.days,total:row.amount,amountMinorUnits:row.amountMinorUnits,currency:row.currency,paymentMethod:row.paymentMethod,copyHash:signerCopies.find(copy=>copy.signerId===row.signerId).copyHash}))};
       }catch(error){for(const storageId of stored)await storage.delete?.(storageId).catch?.(()=>{});throw error;}
     },
     async create({input,sourceBytes,requester,documentOwnerUid}) {
