@@ -578,7 +578,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     const textFont=await pdf.embedFont(StandardFonts.Helvetica);
     const drawFieldText=(field,value)=>{if(!field||!String(value||"").trim())return;const target=pdf.getPages()[Number(field.page||1)-1];if(!target)throw fail("A signer name or date field references a missing source page.",422,"PAYMENT_SHEET_TEXT_FIELD_INVALID");const box=target.getCropBox(),x=Number(field.x)*box.width/100+box.x,y=box.y+box.height-(Number(field.y)+Number(field.height))*box.height/100,w=Number(field.width)*box.width/100,h=Number(field.height)*box.height/100,size=Math.max(6,Math.min(9,h*.72));target.drawText(String(value).slice(0,80),{x,y:y+Math.max(1,(h-size)/2),size,font:textFont,maxWidth:w,color:rgb(0,0,0)});};
     for(const row of record.signers||[]){
-      if(!["SIGNED","PAID"].includes(String(row.status))||!row.signatureStorageId||(selected&&!selected.has(String(row.signerId))))continue;
+      const eligible=isStructuredPaymentSheet(record)?row.status==="AUTHORISED":["SIGNED","PAID"].includes(String(row.status));
+      if(!eligible||!row.signatureStorageId||(selected&&!selected.has(String(row.signerId))))continue;
       const payloadBytes=await privateGet(row.signatureStorageId);
       let payload;
       try{payload=JSON.parse(new TextDecoder().decode(payloadBytes));}catch{throw fail("A stored signer signature could not be read for requester compilation.",409,"PAYMENT_COMPILED_SIGNATURE_INVALID");}
@@ -870,7 +871,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         if(!(signedBytes instanceof Uint8Array)||signedBytes.length<5||String.fromCharCode(...signedBytes.subarray(0,5))!=="%PDF-"||await sha256Hex(signedBytes)!==String(row.signedHash).toLowerCase())throw fail("The signer PDF failed Gateway SHA-256 verification; no decision was recorded.",409,"PAYMENT_SHEET_SIGNED_DOCUMENT_HASH_MISMATCH");
         prepared.push({row,choice,reason});
       }
-      const at=now().toISOString();
+      const at=now().toISOString(),decisionEvents=[];
       for(const item of prepared){
         const {row,choice,reason}=item;
         const evidence={
@@ -892,7 +893,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         row.authoriserAuthorityRole=evidence.authorityRole;
         row.authoriserDelegationId=evidence.delegationId;
         row.rejectionReason=choice==="REJECTED"?reason:null;
-        await appendAudit(record,{
+        decisionEvents.push({
           event:choice==="AUTHORISED"?"PAYMENT_SIGNER_AUTHORISED":"PAYMENT_SIGNER_REJECTED",
           actorUid:uid,
           signerId:row.signerId,
@@ -907,7 +908,14 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       }
       updateStructuredPaymentSheetStatus(record);
       const allDecided=record.signers.every(row=>["AUTHORISED","REJECTED"].includes(String(row.status)));
+      const previousCompiledStorageId=record.compiledSheetStorageId||null;
+      const compiled=await buildCompiledSheet(record,{baseStorageId:record.originalStorageId});
+      record.compiledSheetStorageId=compiled.storageId;
+      record.compiledSheetHash=compiled.hash;
+      record.compiledSheetUpdatedAt=at;
+      for(const event of decisionEvents)await appendAudit(record,event);
       await saveRecord(record);
+      if(previousCompiledStorageId&&previousCompiledStorageId!==compiled.storageId){try{await storage.delete?.(previousCompiledStorageId);}catch{/* keep the committed decision when best-effort stale compilation cleanup fails */}}
       return {
         ok:true,
         id:record.id,
