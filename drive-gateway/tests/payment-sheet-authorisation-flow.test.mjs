@@ -279,7 +279,7 @@ test("Executive Director and DIO aliases cannot use the legacy PDF preparation e
    corsHeaders:()=>({})
   };
   const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",body:""}),ctx);
-  assert.equal(response.status,403,role);
-  assert.equal((await response.json()).code,"PAYMENT_SHEET_OVERSIGHT_CANNOT_CREATE",role);
+  assert.equal(response.status,410,role);
+  assert.equal((await response.json()).code,"PAYMENT_SHEET_LEGACY_MASKING_RETIRED",role);
  }
 });
