@@ -108,7 +108,7 @@ export async function handlePaymentSheetRoute(request,ctx){
    const tasks=unique.filter(record=>record?.documentType==="PAYMENT_SHEET"&&record.authoriserStatus==="ASSIGNED"&&String(record.authoriserUid||"")===String(user.uid||"")&&String(record.authoriserEmail||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(record.requesterUid||"")!==String(user.uid||""))
     .map(record=>({
      id:String(record.id),
-     title:String(record.title||"Confidential Payment Sheet"),
+     title:String(record.title||"Payment Sheet"),
      period:String(record.period||""),
      status:String(record.status||""),
      dataMode:String(record.dataMode||record.recordOrigin||""),
