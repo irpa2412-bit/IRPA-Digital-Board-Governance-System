@@ -1071,7 +1071,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(row.status==="PAID")throw fail("Paid payment particulars are locked; a paid row cannot be reopened.",409,"PAYMENT_PARTICULARS_LOCKED");
       const requestedPaymentMethod=clean(particulars.paymentMethod).toLowerCase();
       const paymentMethod=clean(row.paymentMethod||requestedPaymentMethod).toLowerCase();
-      if(!METHODS.has(paymentMethod))throw fail("Choose bank transfer or mobile money before saving your particulars.",422,"PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
+      if(!METHODS.has(paymentMethod))throw fail("The requester has not selected a valid payment method for this payee.",422,"PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
       if(row.paymentMethod&&requestedPaymentMethod&&requestedPaymentMethod!==paymentMethod)throw fail("The payment method is fixed by the requester and cannot be changed by the signer.",403,"PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
       const normalizedParticulars={...particulars,paymentMethod};
       if(paymentMethod==="mobile_money"&&(!clean(normalizedParticulars.provider)||!clean(normalizedParticulars.mobileNumber)||!clean(normalizedParticulars.registeredName)))throw fail("Mobile provider, mobile number and registered name are required.",422,"PAYMENT_PARTICULARS_INCOMPLETE");
