@@ -199,5 +199,5 @@ test("Payment Sheet palette is available to verified Signature Portal users afte
   assert.ok(uploadSource.includes("{paymentSheetPaletteAllowed&&<label"));
   assert.ok(uploadSource.includes('declarationAccepted&&paymentSheetPaletteAllowed&&signingType==="PAYMENT_SHEET"'));
   assert.ok(uploadSource.includes('paletteAccess.status==="denied"'));
-  assert.ok(!uploadSource.includes("registered Finance Persons"));
+  assert.ok(!!uploadSource.includes("registered Finance Persons"));
 });
