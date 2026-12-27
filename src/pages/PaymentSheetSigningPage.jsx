@@ -53,6 +53,12 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
     if(!silent)await current.reload();
     if(current.emailVerified!==true){setNeedsVerification(true);return;}
     const idToken=await current.getIdToken(!silent),headers={Authorization:"Bearer "+idToken,Accept:"application/json"};
+    await auth.authStateReady?.();
+    const current=auth.currentUser;if(!current){setAuthenticated(false);setLoading(false);return;}
+    setAuthenticated(true);
+    if(!silent)await current.reload();
+    if(current.emailVerified!==true){setNeedsVerification(true);return;}
+    const idToken=await current.getIdToken(!silent),headers={Authorization:"Bearer "+idToken,Accept:"application/json"};
    if(ownerSheetId){
     const collectionUrl=gateway+"/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/collection";
     const collectionHeaders=ownerSessionToken?{...headers,"X-Payment-Session":ownerSessionToken}:headers;
@@ -104,7 +110,9 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
     const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/signers/"+encodeURIComponent(signerId)+"/session",{headers:{"X-Payment-Session":sessionToken,Accept:"application/json"},credentials:"omit",cache:"no-store"});
     const data=await response.json().catch(()=>({}));
     if(!response.ok||data.ok!==true)throw new Error(data.error||"Your one-time-email-verified session has expired. Reopen the original invitation to request a new code.");
-    await installSignerSession(data,sheetId,signerId);
+    setSigner(previous=>({...data.signer,sheetId,signerId}));
+    setParticulars(previous=>data.signer.particularsReady?({...data.signer.particulars,paymentMethod:String(data.signer.paymentMethod||"").toLowerCase()}):({...data.signer.particulars,...previous,paymentMethod:String(data.signer.paymentMethod||previous.paymentMethod||"").toLowerCase()}));
+    setParticularsReady(data.signer.particularsReady===true);
     return;
    }
    if(silent)return;
@@ -112,8 +120,10 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
    const openData=await opened.json().catch(()=>({}));
    if(!opened.ok||openData.ok!==true||openData.requiresCode!==true)throw new Error(openData.error||"This signer invitation is unavailable.");
    setAuthenticated(false);setSigner(null);setSessionToken("");setCodeChallenge(openData);setEmailCode("");
-  }catch(e){setError(e?.message||"The payment-sheet link could not be opened.");}
-  finally{refreshInFlightRef.current=false;setLoading(false);}
+  }catch(e){
+   setError(e?.message||"The payment-sheet link could not be opened.");
+   if(!ownerSheetId&&silent&&sessionToken){setSessionToken("");setAuthenticated(false);setCodeChallenge(null);}
+  }finally{refreshInFlightRef.current=false;setLoading(false);}
  },[gateway,ownerSheetId,signerToken,ownerSessionToken,sessionToken]);
  useEffect(()=>{refresh();},[refresh]);
  const verifyEmailCode=async()=>{
@@ -273,6 +283,11 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
    <button style={{...button,background:"#526b78"}} type="button" disabled={codeBusy} onClick={refresh}>Request another code</button>
   </section>}
   {ownerSheetId&&needsVerification&&<section><p>Verify the email address on your signed-in account before viewing this payment sheet.</p><button style={button} type="button" disabled={sendingVerification} onClick={sendVerification}>{sendingVerification?"Sending verification…":"Send email verification"}</button><button style={{...button,marginLeft:8}} type="button" onClick={refresh}>I have verified — refresh</button></section>}
+  {!ownerSheetId&&!authenticated&&!loading&&!codeChallenge&&<section style={{display:"grid",gap:10,border:"1px solid #b9ccd6",borderRadius:10,padding:16,background:"#ffffff"}}>
+   <h3 style={{margin:0,color:"#174a78"}}>Restart email verification</h3>
+   <p>Request a fresh one-time code sent only to the invited email address. The link itself does not reveal your payment row.</p>
+   <button style={button} type="button" onClick={refresh}>Send a new verification code</button>
+  </section>}
   {error&&<p role="alert" style={{color:"var(--danger,#b91c1c)"}}>{error}</p>}
   {ownerSheetId&&authenticated&&(error||needsVerification)&&<button type="button" style={{...button,background:"#4b5563"}} onClick={switchInvitationAccount}>Use another email address</button>}
   {collection&&<section><p role="note">This is the payer’s pre-payment confirmation view. Review the signed payee particulars before the intended payment; this page does not approve or execute a transfer.</p><p>For any earlier unsigned row without a payment method, choose the method here before the payee can enter particulars or sign.</p><h3>{collection.title||"Payment sheet"} · {collection.period||""}</h3><p>Status: <strong>{collection.status}</strong></p><h4>Full source payment sheet</h4>{ownerSourceUrl&&<iframe title="Full source payment sheet" src={ownerSourceUrl} style={{width:"100%",height:"min(55vh,620px)",border:"1px solid var(--border)",background:"#fff"}}/>}<h4>Compiled requester-layout sheet</h4>{ownerCompiledUrl&&<iframe title="Compiled requester-layout payment sheet" src={ownerCompiledUrl} style={{width:"100%",height:"min(55vh,620px)",border:"1px solid var(--border)",background:"#fff"}}/>}<div style={{overflowX:"auto"}}><table style={{width:"100%",minWidth:520,borderCollapse:"collapse"}}><thead><tr><th style={{textAlign:"left",padding:8}}>Payee</th><th style={{textAlign:"left",padding:8}}>Signature</th><th style={{textAlign:"left",padding:8}}>Payer-selected method</th><th style={{textAlign:"left",padding:8}}>Payment status</th><th style={{textAlign:"left",padding:8}}>Signed at</th><th style={{textAlign:"left",padding:8}}>Requester documents</th></tr></thead><tbody>{collection.rows.map(row=><tr key={row.signerId}><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signerName}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="SIGNED"||row.status==="PAID"?"Signed":"Pending"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.paymentMethod==="mobile_money"?"Mobile money":row.paymentMethod==="bank_account"?"Bank transfer":row.methodAssignmentAvailable?<div style={{display:"grid",gap:6}}><select aria-label={"Payment method for "+row.signerName} value={payerMethodDrafts[row.signerId]||""} onChange={e=>setPayerMethodDrafts(previous=>({...previous,[row.signerId]:e.target.value}))} style={{width:"100%",boxSizing:"border-box"}}><option value="">Select method</option><option value="bank_account">Bank transfer</option><option value="mobile_money">Mobile money</option></select><button type="button" style={button} disabled={savingPayerMethodId===row.signerId||!payerMethodDrafts[row.signerId]} onClick={()=>assignRequesterPaymentMethod(row)}>{savingPayerMethodId===row.signerId?"Saving…":"Set method"}</button></div>:"Not available"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="PAID"?"Paid":"Pending"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signedAt||"—"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{["SIGNED","PAID"].includes(row.status)?<div style={{display:"grid",gap:6}}><button style={button} type="button" onClick={()=>downloadRequesterDocument(row,"signed")}>Download signed document</button><button style={button} type="button" onClick={()=>downloadRequesterDocument(row,"details")}>Download Gateway payment details</button></div>:"Available after signing"}</td></tr>)}</tbody></table></div><button style={{...button,marginTop:12}} type="button" onClick={refresh}>Refresh signing progress</button></section>}
