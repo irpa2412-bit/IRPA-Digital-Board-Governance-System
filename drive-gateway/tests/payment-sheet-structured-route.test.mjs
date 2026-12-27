@@ -7,13 +7,13 @@ const sha256Hex=bytes=>createHash("sha256").update(bytes).digest("hex");
 import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 
-test("registered IT Specialist can create a structured Payment Sheet through the real Gateway handler",async()=>{
+test("registered IRPA Member can create a structured Payment Sheet through the real Gateway handler",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),mail=[];
  const ctx={
   firestore:meta,storage,
-  authenticate:async()=>({uid:"it-specialist-uid",email:"it-specialist@example.invalid",emailVerified:true}),
+  authenticate:async()=>({uid:"ordinary-member",email:"member@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
-  resolvePaymentSheetRequester:async user=>user?.uid==="it-specialist-uid"?{active:true,role:"IT Specialist",sourceCollection:"employees"}:{active:false},
+  resolvePaymentSheetRequester:async user=>user?.uid==="ordinary-member"?{active:true,role:"Member",sourceCollection:"members"}:{active:false},
   corsHeaders:()=>({}),
   paymentSheetEncryptionKey:"",
   paymentSheetActualDataGate:async()=>false,
@@ -22,9 +22,9 @@ test("registered IT Specialist can create a structured Payment Sheet through the
  };
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
-   documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"it-specialist-uid",title:"Field allowance",period:"December 2026",
+   documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"ordinary-member",title:"Field allowance",period:"December 2026",
    ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",
-   paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"it-specialist-uid"},
+   paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"ordinary-member"},
    signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:3}]
   })
  }),ctx);
@@ -40,9 +40,9 @@ test("registered IT Specialist can create a structured Payment Sheet through the
  assert.equal(record.signers[0].paymentMethod,"bank_account","the payer selects and locks the payee method before invitation dispatch");
  assert.equal(record.signers[0].invitationStatus,"NOT_SENT");
  assert.equal(record.paymentSheetDeclaration.accepted,true);
- assert.equal(record.paymentSheetDeclaration.actorUid,"it-specialist-uid");
- assert.equal(record.requesterRole,"IT Specialist","the requester role is recorded from the active Employee Register identity");
- assert.equal(record.requesterRegisterCollection,"employees");
+ assert.equal(record.paymentSheetDeclaration.actorUid,"ordinary-member");
+ assert.equal(record.requesterRole,"Member","the requester role is recorded from the active Member Register identity");
+ assert.equal(record.requesterRegisterCollection,"members");
  assert.equal(record.authoriserStatus,"NO_AUTHORISER");
  assert.equal(record.authoriserEmail,"");
  assert.equal(record.authoriserUid,null,"authoriser assignment is deferred until a payee signs");
