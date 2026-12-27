@@ -235,44 +235,48 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  assert.notEqual((await meta.get("paymentSheets",sheetId)).status,"PAID");
 });
 
-test("palette access endpoint returns only the authenticated account's registered role result",async()=>{
+test("Payment Sheet palette access is available to a fresh verified Signature Portal account",async()=>{
  const ctx={
   authenticate:async request=>({uid:request.headers.get("x-test-uid")||"ordinary-member",email:"person@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
-  resolvePaymentPaletteAuthority:async user=>({
-   "ed-user":"Executive Director",
-   "dio-user":"Director Internal Oversight",
-   "finance-user":"Finance Personnel"
-  }[user.uid]||null),
   corsHeaders:()=>({})
  };
- for(const [uid,role] of [["ed-user","Executive Director"],["dio-user","Director Internal Oversight"],["finance-user","Finance Personnel"]]){
-  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/palette-access",{headers:{"x-test-uid":uid}}),ctx);
-  assert.equal(response.status,200);
-  assert.deepEqual(await response.json(),{ok:true,allowed:true,authorityRole:role});
- }
- const denied=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/palette-access",{headers:{"x-test-uid":"ordinary-member"}}),ctx);
- assert.equal(denied.status,200);
- assert.deepEqual(await denied.json(),{ok:true,allowed:false,authorityRole:null});
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/palette-access",{headers:{"x-test-uid":"ordinary-member"}}),ctx);
+ assert.equal(response.status,200);
+ assert.deepEqual(await response.json(),{ok:true,allowed:true});
 });
 
-test("unlisted roles cannot create a structured confidential Payment Sheet",async()=>{
+test("verified non-oversight Signature Portal users can create structured Payment Sheets with the declaration gate",async()=>{
  const meta=memoryMeta(),storage=memoryStorage();
  const ctx={
   firestore:meta,storage,
   authenticate:async()=>({uid:"ordinary-member",email:"member@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
-  resolvePaymentPaletteAuthority:async()=>null,
   corsHeaders:()=>({}),
   paymentSheetEncryptionKey:"",
   paymentSheetActualDataGate:async()=>false
  };
+ const paymentSheetDeclaration={
+  accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",
+  text:"I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",
+  acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"ordinary-member"
+ };
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
-  method:"POST",headers:{"content-type":"application/json"},body:"{}"
+  method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({
+   documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"ordinary-member",
+   title:"Field allowance",period:"December 2026",
+   ownerCollectionEmail:"member@example.org",ownerCollectionEmailConfirmation:"member@example.org",
+   paymentSheetDeclaration,signers:[{email:"payee@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:2}]
+  })
  }),ctx);
- assert.equal(response.status,403);
- assert.equal((await response.json()).code,"PAYMENT_SHEET_PALETTE_FORBIDDEN");
- assert.deepEqual(await meta.list("paymentSheets"),[],"denied requests create no payment-sheet records");
+ assert.equal(response.status,201);
+ const created=await response.json();
+ const record=await meta.get("paymentSheets",created.id);
+ assert.equal(record.paymentSheetDeclaration.accepted,true);
+ assert.equal(record.confidentialityLevel,undefined);
+ assert.equal(record.signers.length,1);
+ assert.equal(record.signers[0].email,"payee@example.org");
 });
 
 test("the superseded PDF/raster-masking preparation route is retired for all callers",async()=>{
