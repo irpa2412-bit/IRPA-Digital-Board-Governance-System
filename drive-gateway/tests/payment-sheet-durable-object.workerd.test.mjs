@@ -143,7 +143,7 @@ test("Gateway entry point imports and dispatches successfully in Workerd",async 
   assert.ok(bundleBytes>0,"the Gateway entry point must bundle without unresolved source or npm imports");
   assert.equal(typeof namespace.idFromName,"function","the declared payment-sheet Durable Object binding must load");
   const response=await worker.dispatchFetch("https://gateway.test/__gateway_entrypoint_import_check__");
-  assert.ok(response instanceof Response,"the Workerd Gateway entry point must dispatch a request");
+  assert.ok(response&&typeof response.status==="number"&&typeof response.headers?.get==="function"&&typeof response.text==="function","the Workerd Gateway entry point must dispatch a Fetch Response");
   assert.notEqual(response.status,500,"the Gateway entry point must not fail during module import or request dispatch");
 });
 
