@@ -155,6 +155,32 @@ import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
 import { resolvePaymentSheetPaletteAuthority } from "./paymentSheet.mjs";
 
+async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice) {
+      const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
+      const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
+      const memberActive=identity?.memberActivated===true,employeeActive=identity?.employeeActive===true;
+      if(!memberActive&&!employeeActive)return false;
+      const unwrap=value=>{
+        if(!value||typeof value!=="object")return value;
+        if(Object.prototype.hasOwnProperty.call(value,"stringValue"))return value.stringValue;
+        if(Object.prototype.hasOwnProperty.call(value,"booleanValue"))return value.booleanValue;
+        if(Object.prototype.hasOwnProperty.call(value,"integerValue"))return Number(value.integerValue);
+        if(Object.prototype.hasOwnProperty.call(value,"doubleValue"))return Number(value.doubleValue);
+        if(Object.prototype.hasOwnProperty.call(value,"timestampValue"))return value.timestampValue;
+        if(Object.prototype.hasOwnProperty.call(value,"nullValue"))return null;
+        if(value.arrayValue)return (value.arrayValue.values||[]).map(unwrap);
+        if(value.mapValue)return unwrapRecord({fields:value.mapValue.fields||{}});
+        return value;
+      };
+      const unwrapRecord=record=>Object.fromEntries(Object.entries(record?.fields||record||{}).map(([key,value])=>[key,unwrap(value)]));
+      const member=memberActive?unwrapRecord(identity.memberRecord)||{}:{},employee=employeeActive?unwrapRecord(identity.employeeRecord)||{}:{};
+      const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
+      const expected=normalise(designatedOffice);
+      if(!expected)return false;
+      const assignedOffices=[member.office,member.department,member.departmentName,member.unit,member.unitName,employee.office,employee.department,employee.departmentName,employee.unit,employee.unitName].map(normalise).filter(Boolean);
+      return assignedOffices.includes(expected);
+    }
+
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
   if (!projectId) throw new Error("FIREBASE_PROJECT_ID must be configured for this environment.");
@@ -1176,33 +1202,10 @@ async function createFeatureModuleContext(moduleName, env) {
     },
     resolvePaymentPaletteAuthority: async user => resolvePaymentSheetPaletteAuthority({
       user,
-      verifyAuthority: (actor,role) => verifyGatewaySigningAuthority(env,actor,role)
+      verifyAuthority: (actor,role) => verifyGatewaySigningAuthority(env,actor,role),
+      verifyOffice: (actor,office) => resolvePaymentFinanceAuthorityForOffice(env,actor,office)
     }),
-    resolvePaymentFinanceAuthority: async (user, designatedOffice) => {
-      const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
-      const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
-      const memberActive=identity?.memberActivated===true,employeeActive=identity?.employeeActive===true;
-      if(!memberActive&&!employeeActive)return false;
-      const unwrap=value=>{
-        if(!value||typeof value!=="object")return value;
-        if(Object.prototype.hasOwnProperty.call(value,"stringValue"))return value.stringValue;
-        if(Object.prototype.hasOwnProperty.call(value,"booleanValue"))return value.booleanValue;
-        if(Object.prototype.hasOwnProperty.call(value,"integerValue"))return Number(value.integerValue);
-        if(Object.prototype.hasOwnProperty.call(value,"doubleValue"))return Number(value.doubleValue);
-        if(Object.prototype.hasOwnProperty.call(value,"timestampValue"))return value.timestampValue;
-        if(Object.prototype.hasOwnProperty.call(value,"nullValue"))return null;
-        if(value.arrayValue)return (value.arrayValue.values||[]).map(unwrap);
-        if(value.mapValue)return unwrapRecord({fields:value.mapValue.fields||{}});
-        return value;
-      };
-      const unwrapRecord=record=>Object.fromEntries(Object.entries(record?.fields||record||{}).map(([key,value])=>[key,unwrap(value)]));
-      const member=memberActive?unwrapRecord(identity.memberRecord)||{}:{},employee=employeeActive?unwrapRecord(identity.employeeRecord)||{}:{};
-      const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
-      const expected=normalise(designatedOffice);
-      if(!expected)return false;
-      const assignedOffices=[member.office,member.department,member.departmentName,member.unit,member.unitName,employee.office,employee.department,employee.departmentName,employee.unit,employee.unitName].map(normalise).filter(Boolean);
-      return assignedOffices.includes(expected);
-    },
+    resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
       if(!uid)throw Object.assign(new Error("A verified Firebase account is required."),{status:401,code:"AUTH_REQUIRED"});
