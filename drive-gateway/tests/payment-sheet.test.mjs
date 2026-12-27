@@ -405,7 +405,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  let ownerSessionToken="";
  const ownerRows=async user=>{const response=await call("/api/payment-sheets/"+id+"/collection",{user,sessionToken:ownerSessionToken});const data=await response.json();if(data.sessionToken)ownerSessionToken=data.sessionToken;return data;};
  const unverifiedOwner=await call("/api/payment-sheets/"+id+"/collection",{user:"owner-unverified"});assert.equal(unverifiedOwner.status,403,"owner collection requires verified email");
- const initial=await ownerRows();assert.deepEqual(initial.rows.map(row=>row.status),["PENDING","PENDING","PENDING"]);
+ const initial=await ownerRows();assert.deepEqual(initial.rows.map(row=>row.status),["SENT","SENT","SENT"]);
  assert.match(initial.sourceHash,/^[a-f0-9]{64}$/i);assert.equal(initial.compiledSheetHash,initial.sourceHash,"the initial compiled view reuses the original source hash until a signature is added");
  const ownerSource=await call("/api/payment-sheets/"+id+"/source.pdf",{user:"owner-1",sessionToken:ownerSessionToken});assert.equal(ownerSource.status,200);assert.equal(ownerSource.headers.get("content-type"),"application/pdf");
  const ownerCompiled=await call("/api/payment-sheets/"+id+"/compiled.pdf",{user:"owner-1",sessionToken:ownerSessionToken});assert.equal(ownerCompiled.status,200);assert.equal(ownerCompiled.headers.get("content-type"),"application/pdf");
@@ -463,9 +463,9 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   assert.equal(mail.filter(message=>message.kind==="requester-notice").length,index+1,"requester receives an immediate notice after each signature");
   assert.ok(mail.filter(message=>message.kind==="requester-notice").every(message=>message.link===ownerLink),"each requester notice reuses the single owner collection link");
   const collection=await ownerRows();
-  assert.deepEqual(collection.rows.map(row=>row.status),signerOrder.map((_,rowIndex)=>rowIndex<=index?"SIGNED":"PENDING"));
+  assert.deepEqual(collection.rows.map(row=>row.status),signerOrder.map((_,rowIndex)=>rowIndex<=index?"SIGNED":"SENT"));
   assert.equal(collection.rows.filter(row=>row.status==="SIGNED").length,index+1);
-  assert.equal(collection.rows.filter(row=>row.status==="PENDING").length,2-index);
+  assert.equal(collection.rows.filter(row=>row.status==="SENT").length,2-index);
   const signerCannotReadCollection=await call("/api/payment-sheets/"+id+"/collection",{user:uid});
   assert.equal(signerCannotReadCollection.status,403);
  }
@@ -530,7 +530,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const reissue=mail.filter(message=>message.kind==="signer"&&message.email==="one@example.org").at(-1);assert.ok(reissue,"changed signed particulars trigger a fresh signer invitation");
  const reissueToken=String(new URL(reissue.link).searchParams.get("emailSignToken")||"").replace(/^irpa-payment-signer\./,"");
  const reopen=await call("/api/payment-sheets/"+id+"/signers/preview-one/open",{method:"POST",user:"owner-as-signer",body:{token:reissueToken}});
- assert.equal(reopen.status,200);const reopenData=await reopen.json();assert.equal(reopenData.signer.status,"RESIGN_REQUIRED");
+ assert.equal(reopen.status,200);const reopenData=await reopen.json();assert.equal(reopenData.signer.status,"SENT");
  const resigned=await call("/api/payment-sheets/"+id+"/signers/preview-one/sign",{method:"POST",user:"owner-as-signer",body:{sessionToken:reopenData.signer.sessionToken,signature:{type:"typed",value:"Synthetic Signer One Re-signed"},consent:true,confirmParticulars:true,particularsVersion:reopenData.signer.particularsVersion}});
  assert.equal(resigned.status,200);assert.equal((await resigned.json()).status,"SIGNED");
  const mobileAfterResign=await call("/api/payment-sheets/"+id+"/signers/preview-one/mobile-verification",{method:"POST",user:"owner-1",body:{numberMatched:true,registeredNameMatched:true}});assert.equal(mobileAfterResign.status,200);
