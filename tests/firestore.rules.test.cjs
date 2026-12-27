@@ -1094,7 +1094,7 @@ test("Finance data rules recognise Finance roles stored in structured register a
   const db=context.firestore();
   await db.doc("employees/finance-role-assignment").set({uid:"finance-role-assignment",status:"Active",roleAssignments:[{role:"Finance Personnel",status:"Active"}]});
   await db.doc("employees/finance-role-appointment").set({uid:"finance-role-appointment",status:"Active",appointments:[{title:"Finance Manager",current:true,status:"Active"}]});
-  await db.doc("employees/finance-role-inactive-assignment").set({uid:"finance-role-inactive-assignment",status:"Active",roleAssignments:[{role:"Finance Personnel",status:"Inactive"}]});
+  await db.doc("employees/finance-role-inactive-assignment").set({uid:"finance-role-inactive-assignment",status:"Active",roleAssignments:[{role:"Finance Personnel",assignmentStatus:"Inactive"}]});
  });
  const assigned=testEnv.authenticatedContext("finance-role-assignment").firestore();
  const appointed=testEnv.authenticatedContext("finance-role-appointment").firestore();
