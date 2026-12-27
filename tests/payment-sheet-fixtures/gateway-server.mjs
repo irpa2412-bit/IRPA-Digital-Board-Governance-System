@@ -1,5 +1,6 @@
 import http from "node:http";
 import {handlePaymentSheetRoute} from "../../drive-gateway/src/paymentSheetRouter.mjs";
+import {resolvePaymentSheetPaletteAuthority} from "../../drive-gateway/src/paymentSheet.mjs";
 import {memoryMeta,memoryStorage} from "../../drive-gateway/src/adapters.mjs";
 
 const meta=memoryMeta(),objects=memoryStorage(),emails=[];
@@ -17,7 +18,7 @@ const authenticate=async request=>{
  if(!response.ok)return null;
  const data=await response.json().catch(()=>({})),account=data.users?.[0];
  const claims=JSON.parse(Buffer.from(token.split(".")[1]||"","base64url").toString("utf8"));
- return account?{uid:account.localId,email:account.email,emailVerified:account.emailVerified===true,authTime:Number(claims.auth_time)}:null;
+ return account?{uid:account.localId,email:account.email,emailVerified:account.emailVerified===true,authTime:Number(claims.auth_time),token}:null;
 };
 const ctx={
  firestore:meta,storage,authenticate,
@@ -30,6 +31,7 @@ const ctx={
   "vary":"Origin"
  }),
  paymentSheetEncryptionKey:Buffer.alloc(32,9).toString("base64url"),
+ resolvePaymentPaletteAuthority:user=>resolvePaymentSheetPaletteAuthority({user,verifyAuthority:async(candidate,role)=>({verified:String(candidate?.email||"").toLowerCase()==="irpa-test-sender@example.invalid"&&role==="Executive Director",authorityRole:role}),verifyOffice:async()=>false}),
  paymentSheetActualDataGate:async()=>false,
  appUrl:"https://test.irpa.example",
  mailer:{sendPaymentSheetLink:async message=>{emails.push({...message,at:new Date().toISOString()});return{accepted:true};}}
