@@ -1,7 +1,7 @@
 import { resolveApprovers, APPROVER_RULE_VERSION, INSTITUTIONAL_HIGHER_OFFICIAL_APPOINTMENTS } from "./employeeRegisterApproverResolver.mjs";
 import { IRPA_DOCUMENT_TYPES } from "../../src/documents/irpaDocumentTypes.mjs";
 import { FORM_TEMPLATE_APPROVAL_SCOPE } from "../../src/authorization/formExecutionRegistry.mjs";
-const FINANCE_APPROVAL_DOC_TYPES=Object.freeze(["FINANCE_JOURNAL","PAYMENT_VOUCHER","EXPENSE_CLAIM","DONOR_FUNDER_CHANGE","REPORTING_DEADLINE_EXCEPTION","FINANCE_BUDGET","FUND_RELEASE","ACCOUNTING_CONTROL_CHANGE","CASH_RECEIPT"]);
+const FINANCE_APPROVAL_DOC_TYPES=Object.freeze(["FINANCE_JOURNAL","PAYMENT_VOUCHER","EXPENSE_CLAIM","DONOR_FUNDER_CHANGE","REPORTING_DEADLINE_EXCEPTION","FINANCE_BUDGET","FUND_RELEASE","ACCOUNTING_CONTROL_CHANGE","CASH_RECEIPT","PAYMENT_SHEET"]);
 const ALL_APPROVAL_DOC_TYPES=new Set([...Object.keys(IRPA_DOCUMENT_TYPES),...FINANCE_APPROVAL_DOC_TYPES,FORM_TEMPLATE_APPROVAL_SCOPE]);
 const norm=v=>String(v??"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
 const date=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?null:d;};
@@ -15,10 +15,16 @@ const FINANCE_DELEGATE_TITLES=new Set(["financeofficer","financeassistant","fina
 const isFinanceScope=types=>Array.isArray(types)&&types.length>0&&types.every(type=>FINANCE_APPROVAL_DOC_TYPES.includes(String(type).toUpperCase()));
 const eligible=(r,scopeDocTypes=null,scopePortal=null)=>{
  const role=norm(title(r));
+ const currentEmployee=active(r)&&current(r)&&role!=="boardsecretary";
+ const paymentSheetOnly=Array.isArray(scopeDocTypes)&&scopeDocTypes.length===1&&String(scopeDocTypes[0]).toUpperCase()==="PAYMENT_SHEET"&&(!scopePortal||["FINANCE","BOTH"].includes(String(scopePortal).toUpperCase()));
+ // A PAYMENT_SHEET-only grant is a named ED delegation, so eligibility comes from
+ // the current Employee Register appointment and that explicit grant, not a fixed
+ // Finance post-title allowlist. The Board Secretary remains governance-only.
+ if(paymentSheetOnly)return currentEmployee;
  const isDirector=role!=="boardsecretary"&&role.includes("director");
  const financeRole=FINANCE_DELEGATE_TITLES.has(role);
  const financeGrant=financeRole&&(!scopePortal||["FINANCE","BOTH"].includes(String(scopePortal).toUpperCase()))&&(!scopeDocTypes||isFinanceScope(scopeDocTypes));
- return active(r)&&current(r)&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false&&role!=="boardsecretary"&&(isDirector||financeGrant);
+ return currentEmployee&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false&&(isDirector||financeGrant);
 };
 // Initiation grants are independent of approval eligibility and approval-only flags.
 const eligibleInitiator=r=>active(r)&&current(r)&&norm(title(r))!=="boardsecretary";
