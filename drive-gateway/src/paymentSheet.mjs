@@ -844,6 +844,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         const row=record.signers.find(item=>String(item.signerId)===signerId);
         if(!row)throw fail("The selected signer row does not belong to this Payment Sheet.",404,"PAYMENT_SHEET_SIGNER_NOT_FOUND");
         if(row.status!=="SIGNED"||row.confirmed!==true||row.flagged===true||!row.signedStorageId||!/^[a-f0-9]{64}$/i.test(String(row.signedHash||"")))throw fail("Only a complete, unflagged signed row with verified document evidence may be authorised or rejected.",409,"PAYMENT_SHEET_ROW_NOT_READY_FOR_AUTHORISATION");
+        const signedBytes=await privateGet(row.signedStorageId);
+        if(!(signedBytes instanceof Uint8Array)||signedBytes.length<5||String.fromCharCode(...signedBytes.subarray(0,5))!=="%PDF-"||await sha256Hex(signedBytes)!==String(row.signedHash).toLowerCase())throw fail("The signer PDF failed Gateway SHA-256 verification; no decision was recorded.",409,"PAYMENT_SHEET_SIGNED_DOCUMENT_HASH_MISMATCH");
         prepared.push({row,choice,reason});
       }
       const at=now().toISOString();
