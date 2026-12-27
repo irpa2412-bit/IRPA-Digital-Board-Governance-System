@@ -103,7 +103,7 @@ test("structured Payment Sheet calculates row and grand totals and sends to the 
  assert.ok(palette.includes("IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0"));
  assert.ok(palette.includes("confidentialityDeclaration,signers"));
  assert.ok(palette.includes("actorUid:current.uid"));
- assert.ok(palette.includes('disabled={busy||!declaration'));
+ assert.ok(palette.includes('disabled={busy||!totalsSafe||!declaration||(dataMode==="ACTUAL"&&!actualConfirmed)}'));
 });
 
 test("both signature palettes are gated by the declaration before either can open",()=>{
