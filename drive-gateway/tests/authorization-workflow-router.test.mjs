@@ -32,7 +32,7 @@ test("archive choices expose only active registered archive records with canonic
 
 test("creation rejects a missing archive before any workflow write",async()=>{
  const {router,calls}=setup([]);
- const response=await router(request("/api/authorization-workflow/create",{input:{title:"Field activity",justification:"Need approval",requestedAction:"Deploy",authorityBasis:"Approved workplan",requestCategory:"General Organizational Request",applicationDetails:{requestDetails:"Field deployment details"},decisionAuthority:"Executive Director",reviewerUid:"reviewer",approverUid:"approver",archiveId:""}}),{FIREBASE_PROJECT_ID:"demo"});
+ const response=await router(request("/api/authorization-workflow/create",{input:{title:"Field activity",justification:"Need approval",requestedAction:"Deploy",authorityBasis:"Approved workplan",requestCategory:"General Organizational Request",applicationDetails:{requestDetails:"Field deployment details"},urgency:"Normal",decisionAuthority:"Executive Director",reviewerUid:"reviewer",approverUid:"approver",archiveId:""}}),{FIREBASE_PROJECT_ID:"demo"});
  const result=await response.json();
  assert.equal(response.status,422);
  assert.equal(result.code,"ARCHIVE_REQUIRED");
@@ -41,7 +41,7 @@ test("creation rejects a missing archive before any workflow write",async()=>{
 
 test("creation rejects an inactive registered archive",async()=>{
  const {router,calls}=setup([archive("inactive-one","Inactive")]);
- const response=await router(request("/api/authorization-workflow/create",{input:{title:"Field activity",justification:"Need approval",requestedAction:"Deploy",authorityBasis:"Approved workplan",requestCategory:"General Organizational Request",applicationDetails:{requestDetails:"Field deployment details"},decisionAuthority:"Executive Director",reviewerUid:"reviewer",approverUid:"approver",archiveId:"inactive-one"}}),{FIREBASE_PROJECT_ID:"demo"});
+ const response=await router(request("/api/authorization-workflow/create",{input:{title:"Field activity",justification:"Need approval",requestedAction:"Deploy",authorityBasis:"Approved workplan",requestCategory:"General Organizational Request",applicationDetails:{requestDetails:"Field deployment details"},urgency:"Normal",decisionAuthority:"Executive Director",reviewerUid:"reviewer",approverUid:"approver",archiveId:"inactive-one"}}),{FIREBASE_PROJECT_ID:"demo"});
  const result=await response.json();
  assert.equal(response.status,422);
  assert.equal(result.code,"ARCHIVE_NOT_ACTIVE");
@@ -50,7 +50,7 @@ test("creation rejects an inactive registered archive",async()=>{
 
 test("creation rejects an unregistered archive ID",async()=>{
  const {router,calls}=setup([archive("known-one")]);
- const response=await router(request("/api/authorization-workflow/create",{input:{title:"Field activity",justification:"Need approval",requestedAction:"Deploy",authorityBasis:"Approved workplan",requestCategory:"General Organizational Request",applicationDetails:{requestDetails:"Field deployment details"},decisionAuthority:"Executive Director",reviewerUid:"reviewer",approverUid:"approver",archiveId:"not-registered"}}),{FIREBASE_PROJECT_ID:"demo"});
+ const response=await router(request("/api/authorization-workflow/create",{input:{title:"Field activity",justification:"Need approval",requestedAction:"Deploy",authorityBasis:"Approved workplan",requestCategory:"General Organizational Request",applicationDetails:{requestDetails:"Field deployment details"},urgency:"Normal",decisionAuthority:"Executive Director",reviewerUid:"reviewer",approverUid:"approver",archiveId:"not-registered"}}),{FIREBASE_PROJECT_ID:"demo"});
  const result=await response.json();
  assert.equal(response.status,422);
  assert.equal(result.code,"ARCHIVE_NOT_ACTIVE");
