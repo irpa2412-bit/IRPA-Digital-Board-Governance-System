@@ -5,17 +5,28 @@ import { readFile } from "node:fs/promises";
 const workspace = await readFile(new URL("../src/documents/IrpaDocumentIssueWorkspace.jsx", import.meta.url), "utf8");
 const types = await readFile(new URL("../src/documents/irpaDocumentTypes.mjs", import.meta.url), "utf8");
 
-test("every controlled issuance type renders through the same letterhead, logo and QR PDF layout", () => {
-  assert.match(workspace, /async function renderLetterheadPdf\(\{spec,fields,issued\}\)\s*\{[\s\S]*?return renderFinancePdf\(\{spec,fields,issued\}\)/);
-  assert.match(workspace, /async function loadLetterheadPng\(\)/);
-  assert.match(workspace, /fetch\("\/assets\/letterhead\.svg"/);
-  assert.match(workspace, /encodeQrMatrix\(issued\.verificationUrl\)/);
-  assert.match(workspace, /const drawPageStationery=target=>/);
-  assert.match(workspace, /IRPA LIVE AUTHENTICITY CHECK/);
-  assert.match(workspace, /Scan to verify/);
-  assert.match(workspace, /fields\.authorisationStatus==="APPROVED"/);
-  assert.match(workspace, /drawPageStationery\(page\);y=mm\(220\)/);
-  assert.match(workspace, /const amountValue=fields\.amount\?\?fields\.estimatedAmount/);
+test("every controlled issuance type renders through the V2 IRPA letterhead and QR PDF layout", () => {
+  for (const required of [
+    "async function renderLetterheadPdf({spec,fields,issued})",
+    "async function loadLetterheadPng()",
+    'fetch("/assets/letterhead.svg"',
+    "encodeQrMatrix(issued.verificationUrl)",
+    'section("Document title and control")',
+    'section("Document particulars")',
+    'section("Review and authorisation")',
+    'section("Final release and archive")',
+    "approvedByUid",
+    "Date-time (EAT)",
+    "Comments",
+    "const reviewTable=(entries)=>",
+    "ensure(mm(100));",
+    "approvedAt",
+    "SCAN TO VERIFY IRPA DOCUMENT",
+    '"Page "+(index+1)+" of "+pages.length',
+    "No review-stage record returned by the issuing service.",
+    "Awaiting completed server-side approval"
+  ]) assert.ok(workspace.includes(required), "missing V2 document output element: "+required);
+  assert.ok(workspace.includes("const amountValue=fields.amount??fields.estimatedAmount"));
 });
 
 test("all selected document types generate the standard PDF while finance retains its Excel archive", () => {
@@ -38,4 +49,29 @@ test("issued records expose repeat downloads for the archived PDF and Finance Ex
   assert.match(workspace, /downloadLifecycleDocument\(issued\.documentId,issued\.fileId\)/);
   assert.match(workspace, /Download archived Excel workbook/);
   assert.match(workspace, /downloadLifecycleDocument\(issued\.documentId,issued\.workbookFileId\)/);
+});
+
+test("controlled-document destination portals remain aligned with the approved V4.1 inventory", async () => {
+  const { IRPA_DOCUMENT_TYPES } = await import("../src/documents/irpaDocumentTypes.mjs");
+  const destinations = {
+    PROCUREMENT_REQUEST: "Documents Portal",
+    REQUEST_FOR_QUOTATION: "Procurement Portal",
+    PURCHASE_ORDER: "Procurement Portal",
+    GOODS_SERVICES_RECEIVED_NOTE: "Procurement Portal",
+    DELIVERY_NOTE: "Procurement Portal",
+    PAYMENT_VOUCHER: "Finance Portfolio",
+    DONOR_INVOICE_FUND_REQUEST: "Finance Portfolio",
+    CASH_RECEIPT: "Finance Portfolio",
+    INVOICE: "Finance Portfolio",
+    DONOR_INVOICE: "Documents Portal",
+    EXPENSE_CLAIM_TRAVEL_AUTHORISATION: "Finance Portfolio",
+    PETTY_CASH_IMPREST_VOUCHER: "Finance Portfolio",
+    DONOR_FINANCIAL_REPORT: "Finance Portfolio"
+  };
+  for (const [type, expectedPortal] of Object.entries(destinations)) {
+    const spec = IRPA_DOCUMENT_TYPES[type];
+    assert.ok(spec, "missing controlled-document type: " + type);
+    assert.equal(spec.destinationPortal || spec.portal, expectedPortal, type + " destination");
+  }
+  assert.equal(IRPA_DOCUMENT_TYPES.DOCUMENT_REGISTER.registration, false, "Document Register remains read-only");
 });
