@@ -206,7 +206,7 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
   {loading&&<p role="status">Checking the secure invitation and loading the payment-signing pane…</p>}
   {!authenticated&&!loading&&<section style={{display:"grid",gap:10,border:"1px solid var(--border)",borderRadius:8,padding:14}}>
    <h3 style={{margin:0}}>Open your secure payment link</h3>
-   <p style={{margin:"2px 0"}}>Sign in using the email address that received this link. A payee does not need an IRPA Signature Profile; a verified email account is sufficient.</p>
+   <p style={{margin:"2px 0"}}>{ownerSheetId?"You are the payer/requester. Sign in using the verified email address that received this confirmation link to review the payee particulars before the intended payment.":"You are the payee. Sign in using the verified email address that received this link. You do not need an IRPA Signature Profile; a verified email account is sufficient."}</p>
    <label>Email address<input type="email" autoComplete="username" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} style={{width:"100%",boxSizing:"border-box"}}/></label>
    <label>Password<input type="password" autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} style={{width:"100%",boxSizing:"border-box"}}/></label>
    <button style={button} type="button" disabled={authBusy||!authEmail.trim()||!authPassword} onClick={signInInvitedEmail}>{authBusy?"Signing in…":"Sign in and open payment pane"}</button>
