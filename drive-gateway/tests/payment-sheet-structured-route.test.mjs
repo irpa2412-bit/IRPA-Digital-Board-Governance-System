@@ -63,6 +63,7 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
   resolvePaymentOversightAuthority:async user=>user?.uid==="ed-uid"?"Executive Director":user?.uid==="dio-uid"?"Director Internal Oversight":null,
   resolvePaymentFinanceAuthority:async()=>false,
   resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-uid"?authority:null,
+  resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").toLowerCase()==="ed@example.org"?{authorised:true,email:"ed@example.org",uid:"ed-uid",authorityRole:"Executive Director",edUid:"ed-uid",delegationId:null}:{authorised:false,email:String(email||"").toLowerCase(),reasonCode:"PAYMENT_SHEET_AUTHORISER_NOT_AUTHORISED"},
   paymentSheetEncryptionKey:secret,
   paymentSheetActualDataGate:async()=>false,
   appUrl:"https://irpa.example.org",
@@ -98,7 +99,10 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  assert.equal(createdData.signers.length,2);
  assert.equal(createdData.authoriserStatus,"ASSIGNED");
  assert.equal(createdData.authoriserEmail,"ed@example.org");
- assert.equal((await meta.get("paymentSheets",sheetId)).confidentialityDeclaration.accepted,true);
+ const initialRecord=await meta.get("paymentSheets",sheetId);
+ assert.equal(initialRecord.confidentialityDeclaration.accepted,true);
+ assert.equal(initialRecord.authoriserStatus,"NO_AUTHORISER","the requester assigns an authoriser only after at least one payee signs");
+ assert.equal(initialRecord.authoriserEmail,"");
  const terms=await call("/api/payment-sheets/"+sheetId+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}});
  assert.equal(terms.status,200);
  const sent=await call("/api/payment-sheets/"+sheetId+"/send",{method:"POST"});
@@ -146,6 +150,22 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["SIGNED","SENT"]);
  assert.equal(current.status,"IN_PROGRESS","a partially signed structured sheet remains in progress");
+ assert.equal(current.authoriserStatus,"NO_AUTHORISER");
+
+ const requesterRegister=await call("/api/payment-sheets/"+sheetId+"/manage");
+ assert.equal(requesterRegister.status,200);
+ assert.equal((await requesterRegister.json()).canReassignAuthoriser,true,"the requester receives the assignment control after a payee signs");
+ const rejectedNomination=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"unknown@example.org"}});
+ assert.equal(rejectedNomination.status,200);
+ assert.equal((await rejectedNomination.json()).authoriserAssigned,false,"an unauthorised email is returned as no authoriser");
+ current=await meta.get("paymentSheets",sheetId);
+ assert.equal(current.authoriserStatus,"NO_AUTHORISER");
+ const assigned=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"ed@example.org"}});
+ assert.equal(assigned.status,200);
+ assert.equal((await assigned.json()).authoriserAssigned,true);
+ current=await meta.get("paymentSheets",sheetId);
+ assert.equal(current.authoriserEmail,"ed@example.org");
+ assert.equal(current.authoriserUid,"ed-uid");
 
  const tasks=await call("/api/payment-sheets/authorisation-tasks",{user:"ed-uid"});
  assert.equal(tasks.status,200);
