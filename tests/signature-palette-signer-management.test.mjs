@@ -54,13 +54,12 @@ test("signature palette contrast overrides are scoped to the Signature Portal wr
 });
 
 
-test("structured Payment Sheet is primary while the existing PDF confidential workflow remains separate",()=>{
+test("the structured Payment Sheet is the only confidential payment-sheet palette exposed in Signature Portal",()=>{
   assert.ok(uploadSource.includes('import StructuredPaymentSheetPalette from "./StructuredPaymentSheetPalette";'));
   assert.ok(uploadSource.includes("<StructuredPaymentSheetPalette/>"));
-  assert.ok(uploadSource.includes('import ConfidentialPaymentSheetPalette from "./ConfidentialPaymentSheetPalette";'));
-  assert.ok(uploadSource.includes('data-testid="existing-pdf-confidential-workflow"'));
-  assert.ok(uploadSource.includes("<ConfidentialPaymentSheetPalette"));
-  assert.ok(uploadSource.includes("showLegacyPaymentWorkflow"));
+  assert.ok(!uploadSource.includes("ConfidentialPaymentSheetPalette"));
+  assert.ok(!uploadSource.includes("existing-pdf-confidential-workflow"));
+  assert.ok(!uploadSource.includes("showLegacyPaymentWorkflow"));
   assert.ok(!uploadSource.includes("payment-sheet-assigner-masking"));
   const palette=fs.readFileSync("src/pages/StructuredPaymentSheetPalette.jsx","utf8");
   assert.ok(palette.includes('data-payment-sheet-palette="structured"'));
@@ -117,7 +116,7 @@ test("structured Payment Sheet calculates row and grand totals and sends to the 
 });
 
 test("both signature palettes are gated by the declaration before either can open",()=>{
-  assert.ok(uploadSource.includes("const addPaymentSigner=async()=>{"),"existing signer registration helper must be preserved");
+  assert.ok(uploadSource.includes("const confidentialPaletteAllowed=paletteAuthority.status===\"allowed\""));
   assert.ok(!uploadSource.includes("SelectionRoller"),"the Signature Portal no longer uses the generic plain roller for signing type selection");
   assert.ok(uploadSource.includes('data-testid="signature-type-gate"'));
   assert.ok(uploadSource.includes('data-testid="signature-type-declaration"'));
@@ -133,17 +132,15 @@ test("both signature palettes are gated by the declaration before either can ope
   assert.ok(uploadSource.includes('declarationAccepted&&confidentialPaletteAllowed&&signingType==="CONFIDENTIAL"'),"confidential palette also requires Gateway-verified authority");
 });
 
-test("NORMAL uses the existing SignaturePlatform unchanged and CONFIDENTIAL uses the structured Payment Sheet palette",()=>{
+test("NORMAL uses the existing SignaturePlatform and CONFIDENTIAL uses only the structured Payment Sheet palette",()=>{
   assert.ok(uploadSource.includes('<SignaturePlatform signerOnly={signerOnly} signingEnvelopeId={signingEnvelopeId} initialDocument={doc}/>'));
   assert.ok(uploadSource.includes('<StructuredPaymentSheetPalette/>'));
   assert.ok(uploadSource.includes('value="NORMAL" checked={signingType==="NORMAL"}'));
   assert.ok(uploadSource.includes('value="CONFIDENTIAL" checked={signingType==="CONFIDENTIAL"}'));
   assert.ok(uploadSource.includes("STANDARD DOCUMENT SIGNING"));
   assert.ok(uploadSource.includes("CONFIDENTIAL PAYMENT SHEET"));
-  const structured=uploadSource.indexOf("<StructuredPaymentSheetPalette/>");
- const legacy=uploadSource.indexOf('data-testid="existing-pdf-confidential-workflow"');
- const legacyPalette=uploadSource.indexOf("<ConfidentialPaymentSheetPalette");
- assert.ok(structured>=0&&legacy>structured&&legacyPalette>legacy,"the new structured palette is primary; the existing PDF workflow is separate");
+  assert.ok(!uploadSource.includes("ConfidentialPaymentSheetPalette"));
+  assert.ok(!uploadSource.includes("existing-pdf-confidential-workflow"));
 });
 
 test("signing type uses visible native radio cards with responsive contrast and focus states",()=>{
