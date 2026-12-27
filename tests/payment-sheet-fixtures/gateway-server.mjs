@@ -31,7 +31,7 @@ const ctx={
   "vary":"Origin"
  }),
  paymentSheetEncryptionKey:Buffer.alloc(32,9).toString("base64url"),
- resolvePaymentPaletteAuthority:user=>resolvePaymentSheetPaletteAuthority({user,verifyAuthority:async(candidate,role)=>({verified:String(candidate?.email||"").toLowerCase()==="irpa-test-sender@example.invalid"&&role==="Executive Director",authorityRole:role}),verifyOffice:async()=>false}),
+ resolvePaymentPaletteAuthority:user=>resolvePaymentSheetPaletteAuthority({user,verifyAuthority:async(candidate,role)=>({verified:String(candidate?.email||"").toLowerCase()==="irpa-test-sender@example.invalid"&&role==="Finance Personnel",authorityRole:role}),verifyOffice:async()=>false}),
  paymentSheetActualDataGate:async()=>false,
  appUrl:"https://test.irpa.example",
  mailer:{sendPaymentSheetLink:async message=>{emails.push({...message,at:new Date().toISOString()});return{accepted:true};}}

@@ -303,8 +303,8 @@ test("Workerd Durable Object rejects a non-black pixel outside the assigned sign
 });
 
 
-test("Gateway prepare route delegates three-signer PNG checking and PDF creation to Workerd", async t => {
-  const { namespace, bundleBytes } = await createPaymentWorkerRuntime(t);
+test("Gateway retires legacy PDF/raster preparation before invoking Workerd", async t => {
+  const { namespace } = await createPaymentWorkerRuntime(t);
   const meta = memoryMeta(), storage = memoryStorage(), collectionCalls = [];
   const ctx = {
     authenticate: async () => ({ uid: "owner-workerd", email: "owner@example.org", emailVerified: true }),
@@ -333,15 +333,8 @@ test("Gateway prepare route delegates three-signer PNG checking and PDF creation
   });
   const response = await handlePaymentSheetRoute(gatewayRequest, ctx);
   const result = await response.json();
-  assert.equal(response.status, 201, JSON.stringify(result));
-  assert.equal(result.status, "PREPARED");
-  assert.equal(result.signers.length, 3);
-  assert.deepEqual(collectionCalls, ["paymentSheets"]);
-  assert.equal(storage.objs.size, 4, "only original source and three signer PDFs are copied into payment-sheets storage");
-  assert.ok([...storage.objs.values()].every(item => String(item.path).startsWith("payment-sheets/")));
-  const record = await meta.get("paymentSheets", result.id);
-  assert.equal(record.ownerCollectionEmail, "owner@example.org");
-  assert.equal(record.signers.length, 3);
-  assert.equal(record.signerCopies.length, 3);
-  assert.ok(record.signerCopies.every(copy => /^[a-f0-9]{64}$/.test(copy.copyHash)));
+  assert.equal(response.status, 410, JSON.stringify(result));
+  assert.equal(result.code, "PAYMENT_SHEET_LEGACY_MASKING_RETIRED");
+  assert.deepEqual(collectionCalls, [], "the retired route does not access the payment-sheet register");
+  assert.equal(storage.objs.size, 0, "the retired route does not store a source or signer PDF");
 });

@@ -34,6 +34,6 @@ authenticateEmulatorUser().then(()=>{
   ? <PaymentSheetRequesterPage sheetId={params.get("paymentRequesterSheet")}/>
   : params.get("paymentOwnerSheet")
   ? <PaymentSheetSigningPage ownerSheetId={params.get("paymentOwnerSheet")}/>
-  : <StructuredPaymentSheetPalette/>;
+  : <StructuredPaymentSheetPalette declarationAccepted={true} declarationAcceptedAt="2026-12-27T00:00:00.000Z"/>;
  root.render(content);
 }).catch(error=>root.render(<p role="alert">{error?.message||"Firebase Auth emulator setup failed."}</p>));

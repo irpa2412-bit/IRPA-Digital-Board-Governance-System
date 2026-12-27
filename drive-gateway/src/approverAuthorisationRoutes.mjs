@@ -1,7 +1,7 @@
 import { resolveApprovers, APPROVER_RULE_VERSION, INSTITUTIONAL_HIGHER_OFFICIAL_APPOINTMENTS } from "./employeeRegisterApproverResolver.mjs";
 import { IRPA_DOCUMENT_TYPES } from "../../src/documents/irpaDocumentTypes.mjs";
 import { FORM_TEMPLATE_APPROVAL_SCOPE } from "../../src/authorization/formExecutionRegistry.mjs";
-const FINANCE_APPROVAL_DOC_TYPES=Object.freeze(["FINANCE_JOURNAL","PAYMENT_VOUCHER","EXPENSE_CLAIM","DONOR_FUNDER_CHANGE","REPORTING_DEADLINE_EXCEPTION","FINANCE_BUDGET","FUND_RELEASE","ACCOUNTING_CONTROL_CHANGE","CASH_RECEIPT"]);
+const FINANCE_APPROVAL_DOC_TYPES=Object.freeze(["FINANCE_JOURNAL","PAYMENT_VOUCHER","EXPENSE_CLAIM","DONOR_FUNDER_CHANGE","REPORTING_DEADLINE_EXCEPTION","FINANCE_BUDGET","FUND_RELEASE","ACCOUNTING_CONTROL_CHANGE","CASH_RECEIPT","PAYMENT_SHEET"]);
 const ALL_APPROVAL_DOC_TYPES=new Set([...Object.keys(IRPA_DOCUMENT_TYPES),...FINANCE_APPROVAL_DOC_TYPES,FORM_TEMPLATE_APPROVAL_SCOPE]);
 const norm=v=>String(v??"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
 const date=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?null:d;};
@@ -15,13 +15,20 @@ const FINANCE_DELEGATE_TITLES=new Set(["financeofficer","financeassistant","fina
 const isFinanceScope=types=>Array.isArray(types)&&types.length>0&&types.every(type=>FINANCE_APPROVAL_DOC_TYPES.includes(String(type).toUpperCase()));
 const eligible=(r,scopeDocTypes=null,scopePortal=null)=>{
  const role=norm(title(r));
+ const currentEmployee=active(r)&&current(r)&&role!=="boardsecretary";
+ const paymentSheetOnly=Array.isArray(scopeDocTypes)&&scopeDocTypes.length===1&&String(scopeDocTypes[0]).toUpperCase()==="PAYMENT_SHEET"&&(!scopePortal||["FINANCE","BOTH"].includes(String(scopePortal).toUpperCase()));
+ // A PAYMENT_SHEET-only grant is a named ED delegation, so eligibility comes from
+ // the current Employee Register appointment and that explicit grant, not a fixed
+ // Finance post-title allowlist. The Board Secretary remains governance-only.
+ if(paymentSheetOnly)return eligiblePaymentSheetAuthoriser(r);
  const isDirector=role!=="boardsecretary"&&role.includes("director");
  const financeRole=FINANCE_DELEGATE_TITLES.has(role);
  const financeGrant=financeRole&&(!scopePortal||["FINANCE","BOTH"].includes(String(scopePortal).toUpperCase()))&&(!scopeDocTypes||isFinanceScope(scopeDocTypes));
- return active(r)&&current(r)&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false&&role!=="boardsecretary"&&(isDirector||financeGrant);
+ return currentEmployee&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false&&(isDirector||financeGrant);
 };
 // Initiation grants are independent of approval eligibility and approval-only flags.
 const eligibleInitiator=r=>active(r)&&current(r)&&norm(title(r))!=="boardsecretary";
+const eligiblePaymentSheetAuthoriser=r=>active(r)&&current(r)&&norm(title(r))!=="boardsecretary";
 const safeId=v=>String(v||"").replace(/[^A-Za-z0-9_-]/g,"");
 const fs=v=>v===null||v===undefined?{nullValue:null}:v instanceof Date?{timestampValue:v.toISOString()}:typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(fs)}}:typeof v==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,fs(x)]))}}:{stringValue:String(v)};
 const plain=doc=>Object.fromEntries(Object.entries(doc?.fields||{}).map(([k,v])=>[k,v.stringValue??v.booleanValue??v.integerValue??v.timestampValue??(v.arrayValue?.values||[]).map(x=>x.stringValue??x.booleanValue??x.integerValue)??v]));
@@ -54,7 +61,7 @@ export function createApproverAuthorisationRouter(deps){
    const live=grants.filter(g=>String(g.employeeUid)===uid&&String(g.grantType||"").toUpperCase()==="INITIATOR"&&["ACTIVE","APPROVED"].includes(String(g.status||"").toUpperCase())&&date(g.effectiveFrom)&&date(g.effectiveFrom)<=now&&(!g.effectiveTo||endDate(g.effectiveTo)>=now));
    const portalForType=type=>{if(FINANCE_APPROVAL_DOC_TYPES.includes(type))return "FINANCE";const portal=String(IRPA_DOCUMENT_TYPES[type]?.destinationPortal||IRPA_DOCUMENT_TYPES[type]?.portal||"").toUpperCase();return portal==="DOCUMENTS PORTAL"?"DOCUMENTS":(portal==="PROCUREMENT PORTAL"||portal==="AUTHORIZATION & APPROVALS")?"PROCUREMENT":portal==="FINANCE PORTFOLIO"?"FINANCE":null;};
    const portals=new Set(),documentTypes=new Set();
-   for(const grant of live){const types=Array.isArray(grant.docTypes)?grant.docTypes:[];for(const type of [...Object.keys(IRPA_DOCUMENT_TYPES),...FINANCE_APPROVAL_DOC_TYPES]){if(IRPA_DOCUMENT_TYPES[type]?.registration===false)continue;const scope=portalForType(type);if(!scope)continue;const portal=String(grant.portal||"").toUpperCase();const aliases={DOCUMENTS:"DOCUMENTS","DOCUMENTS PORTAL":"DOCUMENTS",PROCUREMENT:"PROCUREMENT","PROCUREMENT PORTAL":"PROCUREMENT",FINANCE:"FINANCE","FINANCE PORTFOLIO":"FINANCE"};if(portal!=="BOTH"&&aliases[portal]!==scope)continue;if(!types.includes("*")&&!types.includes(type))continue;portals.add(scope);documentTypes.add(type);}}
+   for(const grant of live){const types=Array.isArray(grant.docTypes)?grant.docTypes:[];for(const type of [...Object.keys(IRPA_DOCUMENT_TYPES),...FINANCE_APPROVAL_DOC_TYPES]){if(type==="PAYMENT_SHEET"||IRPA_DOCUMENT_TYPES[type]?.registration===false)continue;const scope=portalForType(type);if(!scope)continue;const portal=String(grant.portal||"").toUpperCase();const aliases={DOCUMENTS:"DOCUMENTS","DOCUMENTS PORTAL":"DOCUMENTS",PROCUREMENT:"PROCUREMENT","PROCUREMENT PORTAL":"PROCUREMENT",FINANCE:"FINANCE","FINANCE PORTFOLIO":"FINANCE"};if(portal!=="BOTH"&&aliases[portal]!==scope)continue;if(!types.includes("*")&&!types.includes(type))continue;portals.add(scope);documentTypes.add(type);}}
    return json({ok:true,portals:[...portals],documentTypes:[...documentTypes]},200,headers);
   }
   if(pathname==="/api/authorization/approver-options"){
@@ -84,10 +91,11 @@ export function createApproverAuthorisationRouter(deps){
   const history=await queryRows(env,token,"approverDelegationAudit","edUid",uid);
   if(request.method==="GET"){
    const eligibleEmployees=staff.filter(x=>eligible(x)&&String(x.uid)!==uid).map(x=>({uid:String(x.uid),name:String(x.fullName||x.name||x.displayName||x.uid),position:title(x)})).sort((a,b)=>a.name.localeCompare(b.name));
+   const paymentSheetEmployees=staff.filter(x=>eligiblePaymentSheetAuthoriser(x)&&String(x.uid)!==uid).map(x=>({uid:String(x.uid),name:String(x.fullName||x.name||x.displayName||x.uid),position:title(x)})).sort((a,b)=>a.name.localeCompare(b.name));
    const records=activeRows.filter(x=>x.edUid===uid).map(x=>{const employee=staff.find(s=>String(s.uid)===String(x.employeeUid));const grantType=String(x.grantType||"APPROVER").toUpperCase();const isEligible=employee&&(grantType==="INITIATOR"?eligibleInitiator(employee):eligible(employee,x.docTypes,x.portal));return {...x,eligible:!!isEligible};});
    const initiatorEmployees=staff.filter(x=>eligibleInitiator(x)&&String(x.uid)!==uid).map(x=>({uid:String(x.uid),name:String(x.fullName||x.name||x.displayName||x.uid),position:title(x)})).sort((a,b)=>a.name.localeCompare(b.name));
    const documentTypes=[{value:"*",label:"All Documents",portal:"BOTH"},...Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>spec.registration!==false).map(([value,spec])=>({value,label:spec.label,portal:(spec.destinationPortal||spec.portal)==="Documents Portal"?"DOCUMENTS":((spec.destinationPortal||spec.portal)==="Procurement Portal"||(spec.destinationPortal||spec.portal)==="Authorization & Approvals")?"PROCUREMENT":"FINANCE"})),{value:FORM_TEMPLATE_APPROVAL_SCOPE,label:"Form Template Authorisation",portal:"DOCUMENTS"},...FINANCE_APPROVAL_DOC_TYPES.map(value=>({value,label:value.replace(/_/g," "),portal:"FINANCE"}))];
-   return json({ok:true,ruleVersion:APPROVER_RULE_VERSION,employees:eligibleEmployees,initiatorEmployees,documentTypes,delegations:records,history:history.sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")))},200,headers);
+   return json({ok:true,ruleVersion:APPROVER_RULE_VERSION,employees:eligibleEmployees,paymentSheetEmployees,initiatorEmployees,documentTypes,delegations:records,history:history.sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")))},200,headers);
   }
   const body=await request.json().catch(()=>({})),action=String(body.action||"grant").toLowerCase(),recordId=safeId(body.recordId);
   if(!["grant","edit","revoke","end"].includes(action))return json({ok:false,error:"Unsupported approver authorisation action.",code:"INVALID_DELEGATION_ACTION"},400,headers);
@@ -106,12 +114,14 @@ export function createApproverAuthorisationRouter(deps){
   const grantType=String(body.grantType||"APPROVER").toUpperCase(),portal=String(body.portal||"").toUpperCase(),docTypes=Array.isArray(body.docTypes)?body.docTypes.map(String):[];
   const allDocuments=docTypes.length===1&&docTypes[0]==="*";
   if(!["APPROVER","INITIATOR"].includes(grantType)||!["DOCUMENTS","FINANCE","PROCUREMENT","BOTH"].includes(portal)||!docTypes.length||(!allDocuments&&docTypes.some(x=>!ALL_APPROVAL_DOC_TYPES.has(x)||(IRPA_DOCUMENT_TYPES[x]?.registration===false))))return json({ok:false,error:"Choose a valid grant type, portal and document type from the Worker-provided list.",code:"INVALID_DELEGATION_SCOPE"},422,headers);
+  if(docTypes.includes("PAYMENT_SHEET")&&!["FINANCE","BOTH"].includes(portal))return json({ok:false,error:"Confidential Payment Sheet authorisation may be delegated only under Finance or Both scope.",code:"PAYMENT_SHEET_FINANCE_SCOPE_REQUIRED"},422,headers);
   const from=date(body.effectiveFrom),to=date(body.effectiveTo),now=new Date();
   if(!from||!to||from<new Date(now.toISOString().slice(0,10))||to<from)return json({ok:false,error:"Delegation dates must be valid; the end date cannot precede the start date.",code:"INVALID_DELEGATION_DATES"},422,headers);
   const conflicts=activeRows.filter(x=>x.id!==recordId&&x.edUid===uid&&x.employeeUid===employeeUid&&x.status==="ACTIVE"&&date(x.effectiveFrom)&&date(x.effectiveFrom)<=to&&endDate(x.effectiveTo||"9999-12-31")>=from);
   const grantConflict=conflicts.find(x=>String(x.grantType||"APPROVER").toUpperCase()!==grantType&&(x.docTypes||[]).some(t=>docTypes.includes(t)||t==="*"||docTypes.includes("*")));
   if(grantConflict)return json({ok:false,error:"This employee already holds an overlapping "+String(grantConflict.grantType||"APPROVER").toLowerCase()+" grant for one or more of these document types. Separate initiator and approver duties.",code:"SOD_INITIATOR_APPROVER_OVERLAP"},422,headers);
   if(grantType==="APPROVER"&&!eligible(candidate,docTypes,portal))return json({ok:false,error:"The selected employee appointment is not eligible for every selected document type.",code:"DELEGATE_NOT_ELIGIBLE"},422,headers);
+  if(grantType==="INITIATOR"&&docTypes.includes("PAYMENT_SHEET"))return json({ok:false,error:"Confidential Payment Sheet authorisation is an approver-only delegation, not an Initiator grant.",code:"PAYMENT_SHEET_APPROVER_ONLY"},422,headers);
   if(grantType==="INITIATOR"&&!eligibleInitiator(candidate))return json({ok:false,error:"Initiator grants require an active employee with a current appointment. Board Secretary-only and inactive employees are excluded.",code:"INITIATOR_NOT_ELIGIBLE"},422,headers);
   if(!allDocuments&&docTypes.includes("PURCHASE_ORDER")&&docTypes.some(x=>["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"].includes(x)))return json({ok:false,error:"A single delegation cannot authorise both Purchase Order and payment-stage documents. This would violate separation of duties.",code:"SOD_PO_PAYMENT_CONFLICT"},422,headers);
   const scopeHas=(scope,type)=>Array.isArray(scope)&&(scope.includes("*")||scope.includes(type));

@@ -52,7 +52,7 @@ export default function PaymentSheetOversightPage({sheetId=""}){
   finally{setSaving(false);}
  };
  return <main style={panel} data-payment-sheet-oversight="true">
-  <h2>Confidential payment-sheet oversight</h2>
+  <h2>Payment Sheet oversight</h2>
   <p>Read-only source and requester-layout compilation. Access is verified against the current IRPA authority register on every Gateway request.</p>
   {loading&&<p role="status">Verifying authority and loading the payment-sheet record…</p>}
   {error&&<p role="alert" style={{color:"var(--error,var(--text))"}}>{error}</p>}

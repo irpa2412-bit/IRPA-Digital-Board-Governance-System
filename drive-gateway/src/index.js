@@ -154,6 +154,7 @@ import { createExternalFormsRouter, runExternalFormReminders } from "./externalF
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
 import { resolvePaymentSheetPaletteAuthority } from "./paymentSheet.mjs";
+import { createPaymentSheetAuthoriserResolver, createPaymentSheetAuthoriserEmailResolver } from "./paymentSheetAuthorisation.mjs";
 
 async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice) {
       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
@@ -926,6 +927,18 @@ async function createFeatureModuleContext(moduleName, env) {
     }
     return { ...identity, ...authority };
   };
+  const paymentSheetAuthoriserDeps = {
+    getFirestoreAdminAccessToken: () => getFirestoreAdminAccessToken(env),
+    getFirestoreDocumentsByField: (...args) => getFirestoreDocumentsByField(env, ...args),
+    firestoreDocumentToPlain,
+    now: () => new Date()
+  };
+  const resolvePaymentSheetAuthoriser = moduleName === "payment-sheet"
+    ? createPaymentSheetAuthoriserResolver({...paymentSheetAuthoriserDeps,verifyExecutiveDirector})
+    : undefined;
+  const resolvePaymentSheetAuthoriserEmail = moduleName === "payment-sheet"
+    ? createPaymentSheetAuthoriserEmailResolver(paymentSheetAuthoriserDeps)
+    : undefined;
   const sha256Bytes = async bytes => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
     .map(value => value.toString(16).padStart(2, "0")).join("");
   const storage = Object.freeze({
@@ -1206,6 +1219,7 @@ async function createFeatureModuleContext(moduleName, env) {
       verifyOffice: (actor,office) => resolvePaymentFinanceAuthorityForOffice(env,actor,office)
     }),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
+    ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail} : {}),
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
       if(!uid)throw Object.assign(new Error("A verified Firebase account is required."),{status:401,code:"AUTH_REQUIRED"});
@@ -1297,7 +1311,7 @@ async function createFeatureModuleContext(moduleName, env) {
         if(!recipient||parsed.protocol!=="https:"||parsed.origin!==expectedOrigin||/[\r\n]/.test(link))throw new Error("Payment-sheet email recipient or secure link is invalid.");
         const kind=String(message?.kind||"");
         const introduction=kind==="owner"
-          ?"You are receiving this link as the requester and payer. It is a confirmation step before the intended payment to the payee's account. Open the confidential sheet to review the payment record and confirm the payee's receiving particulars before proceeding. This link does not approve or execute a bank or mobile-money transfer."
+          ?"You are receiving this link as the requester and payer. It is a confirmation step before the intended payment to the payee's account. Open the payment sheet to review the payment record and confirm the payee's receiving particulars before proceeding. This link does not approve or execute a bank or mobile-money transfer."
           :kind==="signer"
             ?"You are receiving this link as the payee. Review your assigned payment details, enter your own receiving particulars and sign. The requester has selected the payment method; you cannot change it from this link. Signing records confirmation only and does not execute a transfer."
             :"A payment-sheet signing update is available. Open the secure IRPA link to review it.";
