@@ -536,13 +536,13 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   assert.equal(detailsPdf.getProducer()||"","");
   assert.equal(detailsPdf.catalog.get(PDFName.of("Names")),undefined);
   assert.equal(detailsPdf.catalog.get(PDFName.of("Metadata")),undefined);
-  const signerUid=storedSigner.uid;
-  if(signerUid==="owner-1"){
-   assert.equal((await call("/api/payment-sheets/"+id+"/requester-signed/"+row.signerId+".pdf",{user:signerUid})).status,200,"requester retains requester-only document access when the same authenticated UID is explicitly assigned as a signer");
-   assert.equal((await call("/api/payment-sheets/"+id+"/requester-payment-details/"+row.signerId+".pdf",{user:signerUid})).status,200,"requester retains payment-details access when also assigned as a signer");
+  const assignedAccount=signerOrder.find(item=>item[0]===row.signerId)?.[1];
+  if(assignedAccount==="owner-as-signer"){
+   assert.equal((await call("/api/payment-sheets/"+id+"/requester-signed/"+row.signerId+".pdf",{user:"owner-1"})).status,200,"only the requester retains requester-only document access even when the requester email is also invited as a signer");
+   assert.equal((await call("/api/payment-sheets/"+id+"/requester-payment-details/"+row.signerId+".pdf",{user:"owner-1"})).status,200,"requester retains payment-details access by requester authority, not signer session");
   }else{
-   assert.equal((await call("/api/payment-sheets/"+id+"/requester-signed/"+row.signerId+".pdf",{user:signerUid})).status,403,"signer-only accounts cannot retrieve requester-only signed documents");
-   assert.equal((await call("/api/payment-sheets/"+id+"/requester-payment-details/"+row.signerId+".pdf",{user:signerUid})).status,403,"signer-only accounts cannot retrieve requester-only bank details PDFs");
+   assert.equal((await call("/api/payment-sheets/"+id+"/requester-signed/"+row.signerId+".pdf",{user:assignedAccount})).status,403,"signer-only invited identities cannot retrieve requester-only signed documents");
+   assert.equal((await call("/api/payment-sheets/"+id+"/requester-payment-details/"+row.signerId+".pdf",{user:assignedAccount})).status,403,"signer-only invited identities cannot retrieve requester-only bank details PDFs");
   }
  }
  const auditView=await call("/api/payment-sheets/"+id+"/audit",{user:"owner-1"});assert.equal(auditView.status,200);assert.ok((await auditView.json()).events.length>0);
@@ -550,7 +550,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const signerReadAudit=await meta.list("paymentSheets_audit");
  const signerCopyReads=signerReadAudit.filter(entry=>entry.paymentSheetId===id&&entry.event==="PAYMENT_SIGNER_MASKED_COPY_READ");
  assert.equal(signerCopyReads.length,3,"each verified signer copy read is audited exactly once");
- assert.deepEqual(signerCopyReads.map(entry=>entry.actorUid).sort(),["owner-1","three-uid","two-uid"],"the requester is also the authenticated signer for the explicitly assigned first row");
+ assert.deepEqual(signerCopyReads.map(entry=>entry.actorUid),["EMAIL_INVITATION_SIGNER","EMAIL_INVITATION_SIGNER","EMAIL_INVITATION_SIGNER"],"signer copy reads are audited by one-time email-invitation identity without account binding");
  assert.ok(signerCopyReads.every(entry=>entry.actorOffice==="ASSIGNED_SIGNER"&&entry.capacity==="VERIFIED_SIGNER"));
  assert.ok(signerCopyReads.every(entry=>!Object.hasOwn(entry,"signerName")&&!Object.hasOwn(entry,"amount")&&!Object.hasOwn(entry,"particulars")),"read audit contains no signer particulars or amounts");
  
