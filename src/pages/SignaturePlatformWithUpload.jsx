@@ -11,6 +11,7 @@ import PaymentSheetRequesterPage from "./PaymentSheetRequesterPage";
 import PaymentSheetAuthorisationInbox from "./PaymentSheetAuthorisationInbox";
 import { resolvePaymentSheetRoute } from "../utils/signature/paymentSheetRoute.mjs";
 import {auth} from "../firebase/config";
+import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 import "../utils/signature/signature-portal.css";
 
 function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeId=null}){
@@ -18,12 +19,28 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
  const [signingType,setSigningType]=useState("");
  const [declarationAccepted,setDeclarationAccepted]=useState(false);
  const [declarationAcceptedAt,setDeclarationAcceptedAt]=useState("");
- const [signedIn,setSignedIn]=useState(false);
- const paymentSheetPaletteAllowed=signedIn;
+ const [paletteAccess,setPaletteAccess]=useState({status:"checking",reason:""});
+ const paymentSheetPaletteAllowed=paletteAccess.status==="allowed";
  useEffect(()=>{
-  const unsubscribe=onAuthStateChanged(auth,current=>setSignedIn(Boolean(current?.uid)));
-  return unsubscribe;
+  let active=true,requestVersion=0;
+  const checkRequester=async(current,version)=>{
+   setPaletteAccess({status:"checking",reason:""});
+   if(!current){if(active&&version===requestVersion)setPaletteAccess({status:"denied",reason:"Sign in with an active IRPA Member or Employee account to prepare a Payment Sheet."});return;}
+   try{
+    const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\\/+$/,"");
+    if(!gateway)throw new Error("The secure Gateway URL is unavailable.");
+    const response=await fetch(gateway+"/api/payment-sheets/palette-access",{headers:{Authorization:"Bearer "+await current.getIdToken(true),Accept:"application/json"},credentials:"omit",cache:"no-store"});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||result.ok!==true)throw new Error(result.error||"The Member/Employee register check is unavailable.");
+    if(active&&version===requestVersion)setPaletteAccess({status:result.allowed===true?"allowed":"denied",reason:result.allowed===true?"": "No active Member or Employee register record is linked to this signed-in account."});
+   }catch(error){if(active&&version===requestVersion)setPaletteAccess({status:"denied",reason:error?.message||"The Member/Employee register check failed."});}
+  };
+  const unsubscribe=onAuthStateChanged(auth,current=>{const version=++requestVersion;void checkRequester(current,version);});
+  return()=>{active=false;unsubscribe();};
  },[]);
+ useEffect(()=>{
+  if(paletteAccess.status!=="allowed"&&signingType==="PAYMENT_SHEET")setSigningType("");
+ },[paletteAccess.status,signingType]);
 
  return <div className="signature-portal-scope">
   {!signerOnly&&<>
