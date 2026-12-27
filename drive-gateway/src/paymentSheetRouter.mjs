@@ -6,10 +6,19 @@ const MAX_PNG_TOTAL_BYTES=20*1024*1024;
 const fail=(message,status=400,code="PAYMENT_SHEET_REQUEST_INVALID")=>Object.assign(new Error(message),{status,code});
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers});
 async function requireFreshUser(ctx,request){const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");if(typeof ctx.verifyFreshEmail!=="function")throw fail("Fresh Firebase email verification is unavailable.",503,"PAYMENT_SHEET_EMAIL_VERIFICATION_UNAVAILABLE");return ctx.verifyFreshEmail(user);}
+const PALETTE_AUTHORITY_TIMEOUT_MS=8000;
 async function resolvePaletteAuthority(ctx,user){
  if(typeof ctx.resolvePaymentPaletteAuthority!=="function")throw fail("Confidential Payment Sheet authority verification is unavailable.",503,"PAYMENT_SHEET_PALETTE_AUTHORITY_UNAVAILABLE");
- const role=await ctx.resolvePaymentPaletteAuthority(user);
- return typeof role==="string"&&PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES.some(allowed=>allowed.toLowerCase()===role.trim().toLowerCase())?PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES.find(allowed=>allowed.toLowerCase()===role.trim().toLowerCase()):null;
+ let timer;
+ try{
+  const lookup=Promise.resolve().then(()=>ctx.resolvePaymentPaletteAuthority(user));
+  const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(fail("The Gateway could not complete the confidential palette authority check within 8 seconds. Retry the check; access has not been denied.",503,"PAYMENT_SHEET_PALETTE_AUTHORITY_TIMEOUT")),PALETTE_AUTHORITY_TIMEOUT_MS);});
+  const role=await Promise.race([lookup,deadline]);
+  return typeof role==="string"&&PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES.some(allowed=>allowed.toLowerCase()===role.trim().toLowerCase())?PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES.find(allowed=>allowed.toLowerCase()===role.trim().toLowerCase()):null;
+ }catch(error){
+  if(error?.code==="PAYMENT_SHEET_PALETTE_AUTHORITY_TIMEOUT")throw error;
+  throw fail("The Gateway could not verify confidential palette authority. Retry the check; access has not been denied.",503,"PAYMENT_SHEET_PALETTE_AUTHORITY_UNAVAILABLE");
+ }finally{if(timer)clearTimeout(timer);}
 }
 async function requirePaletteAuthority(ctx,user){
  const role=await resolvePaletteAuthority(ctx,user);
