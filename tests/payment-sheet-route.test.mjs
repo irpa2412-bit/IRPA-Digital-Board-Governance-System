@@ -20,6 +20,13 @@ test("payment owner collection link selects only the owner collection page",()=>
  });
 });
 
+
+test("requester progress link selects the authenticated requester register",()=>{
+ assert.deepEqual(resolvePaymentSheetRoute("?portal=Signature%20Platform&paymentRequesterSheet=sheet_12345678"),{
+  mode:"requester",sheetId:"sheet_12345678"
+ });
+});
+
 test("authority oversight link selects only the verified oversight page",()=>{
  assert.deepEqual(resolvePaymentSheetRoute("?portal=Signature%20Platform&paymentOversightSheet=sheet_12345678"),{mode:"oversight",sheetId:"sheet_12345678"});
 });
@@ -27,6 +34,11 @@ test("ambiguous signer, owner and oversight links fail closed",()=>{
  assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=token&paymentOwnerSheet=sheet_12345678"),{mode:"invalid"});
  assert.deepEqual(resolvePaymentSheetRoute("?paymentOwnerSheet=sheet_12345678&paymentOversightSheet=sheet_12345678"),{mode:"invalid"});
  assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=token&paymentOversightSheet=sheet_12345678"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentRequesterSheet=sheet_12345678&paymentOwnerSheet=sheet_12345678"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=first&paymentSignerToken=second"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=same&paymentSignerToken=same"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=&paymentSignerToken=valid"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentOwnerSheet=sheet_12345678&paymentOwnerSheet=sheet_87654321"),{mode:"invalid"});
 });
 
 
@@ -38,4 +50,5 @@ test("payment route stays inside Signature Portal and reuses the existing portal
  assert.match(portal,/resolvePaymentSheetRoute\(window\.location\.search\)/);
  assert.match(portal,/PaymentSheetSigningPage signerToken=/);
  assert.match(portal,/PaymentSheetSigningPage ownerSheetId=/);
+ assert.match(portal,/PaymentSheetRequesterPage sheetId=/);
 });

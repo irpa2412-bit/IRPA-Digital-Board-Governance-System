@@ -54,31 +54,117 @@ test("signature palette contrast overrides are scoped to the Signature Portal wr
 });
 
 
-test("confidential payment documents use the existing upload-workspace masking entry point after declaration",()=>{
+test("structured Payment Sheet is primary while the existing PDF confidential workflow remains separate",()=>{
+  assert.ok(uploadSource.includes('import StructuredPaymentSheetPalette from "./StructuredPaymentSheetPalette";'));
+  assert.ok(uploadSource.includes("<StructuredPaymentSheetPalette/>"));
   assert.ok(uploadSource.includes('import ConfidentialPaymentSheetPalette from "./ConfidentialPaymentSheetPalette";'));
-  assert.ok(uploadSource.includes('data-confidential-payment-sheet-entry="true"'));
-  assert.ok(uploadSource.includes("Confidentiality declaration:"));
-  assert.ok(uploadSource.includes("{paymentPaletteReady"));
-  assert.ok(uploadSource.includes("<ConfidentialPaymentSheetPalette sourceUrl={sourceUrl}"));
-  assert.ok(uploadSource.includes("recipients={paymentSigners}"));
+  assert.ok(uploadSource.includes('data-testid="existing-pdf-confidential-workflow"'));
+  assert.ok(uploadSource.includes("<ConfidentialPaymentSheetPalette"));
+  assert.ok(uploadSource.includes("showLegacyPaymentWorkflow"));
+  assert.ok(!uploadSource.includes("payment-sheet-assigner-masking"));
+  const palette=fs.readFileSync("src/pages/StructuredPaymentSheetPalette.jsx","utf8");
+  assert.ok(palette.includes('data-payment-sheet-palette="structured"'));
+  assert.ok(palette.includes("/api/payment-sheets/structured"));
+  assert.ok(!palette.includes("sourceUrl="));
+  assert.ok(!palette.includes("maskingRegion"));
 });
 
-
-test("payment-sheet assigner must enter and confirm an independently chosen owner collection email",()=>{
-  assert.ok(uploadSource.includes('data-testid="payment-sheet-owner-collection-email"'));
-  assert.ok(uploadSource.includes('Email for collecting signatures (document owner)'));
-  assert.ok(uploadSource.includes('Confirm owner\'s collection email'));
-  assert.ok(uploadSource.includes("setOwnerCollectionEmail(event.target.value)"));
-  assert.ok(uploadSource.includes("setOwnerCollectionEmailConfirmation(event.target.value)"));
-  assert.ok(uploadSource.includes("normalizedOwnerCollectionEmail===normalizedOwnerCollectionEmailConfirmation"));
-  assert.ok(uploadSource.includes("It may belong to someone other than the signed-in user."));
+test("structured Payment Sheet declaration precedes the sender's only row-entry fields",()=>{
+ const palette=fs.readFileSync("src/pages/StructuredPaymentSheetPalette.jsx","utf8");
+ const declaration=palette.indexOf('data-testid="structured-payment-sheet-declaration"');
+ const email=palette.indexOf('aria-label={"Signer email "+(index+1)}');
+ const days=palette.indexOf('aria-label={"Days "+(index+1)}');
+ const daily=palette.indexOf('aria-label={"Daily amount "+(index+1)}');
+ assert.ok(declaration>=0&&declaration<email&&email<days&&days<daily,"declaration must precede signer email, days and daily amount");
+ assert.ok(!palette.includes('aria-label="Payment sheet title"'));
+ assert.ok(!palette.includes('aria-label="Payment period"'));
+ assert.ok(!palette.includes('aria-label="Payment method"'));
+ assert.ok(!palette.includes('aria-label="Owner collection email"'));
 });
 
-test("the single existing payment palette opens only after declaration and confirmed owner email",()=>{
-  assert.equal((uploadSource.match(/import ConfidentialPaymentSheetPalette from/g)||[]).length,1);
-  assert.equal((uploadSource.match(/<ConfidentialPaymentSheetPalette /g)||[]).length,1);
-  assert.equal((source.match(/ConfidentialPaymentSheetPalette/g)||[]).length,0);
-  assert.ok(uploadSource.includes("const paymentPaletteReady=paymentMode&&confidentialityDeclared&&ownerEmailConfirmed;"));
-  assert.ok(uploadSource.includes("ownerCollectionEmail={normalizedOwnerCollectionEmail}"));
-  assert.ok(!uploadSource.includes("ownerCollectionEmail={auth.currentUser?.email||\"\"}"));
+test("structured Payment Sheet calculates row and grand totals and sends to the verified requester email",()=>{
+ const palette=fs.readFileSync("src/pages/StructuredPaymentSheetPalette.jsx","utf8");
+ assert.ok(palette.includes("current.emailVerified!==true"));
+ assert.ok(palette.includes("const ownerEmail=String(current.email).trim().toLowerCase()"));
+ assert.ok(palette.includes("ownerCollectionEmail:ownerEmail,ownerCollectionEmailConfirmation:ownerEmail"));
+ assert.ok(palette.includes('const title="Confidential Payment Sheet"'));
+   assert.ok(palette.includes('Payment method:</strong> Selected by each signer'));
+  assert.ok(!palette.includes('paymentMethod="bank_account"'),"the payer must not force a payment method");
+  const signerPage=fs.readFileSync("src/pages/PaymentSheetSigningPage.jsx","utf8");
+  assert.ok(signerPage.includes('<option value="bank_account">Bank account / transfer</option>'));
+  assert.ok(signerPage.includes('<option value="mobile_money">Mobile money</option>'));
+ assert.ok(palette.includes("const rowTotalMinor="));
+ assert.ok(palette.includes("const sheetTotalMinor="));
+ assert.ok(palette.includes('data-testid="payment-sheet-grand-total"'));
+ assert.ok(palette.includes('data-testid={"payment-sheet-row-total-"+(index+1)}'));
+ assert.ok(palette.includes('rowsReady&&<button type="button"'));
+ assert.ok(palette.includes('"Send signature requests"'));
+ assert.ok(palette.includes("!declaration"));
+ assert.ok(palette.includes("IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0"));
+ assert.ok(palette.includes("confidentialityDeclaration,signers"));
+ assert.ok(palette.includes("actorUid:current.uid"));
+ assert.ok(palette.includes('disabled={busy||!totalsSafe||!declaration||(dataMode==="ACTUAL"&&!actualConfirmed)}'));
+});
+
+test("both signature palettes are gated by the declaration before either can open",()=>{
+  assert.ok(uploadSource.includes("const addPaymentSigner=async()=>{"),"existing signer registration helper must be preserved");
+  assert.ok(uploadSource.includes('import SelectionRoller from "../selection/SelectionRoller";'));
+  assert.ok(uploadSource.includes('data-testid="signature-type-gate"'));
+  assert.ok(uploadSource.includes('data-testid="signature-type-declaration"'));
+  assert.ok(uploadSource.includes('if(!event.target.checked)setSigningType("");'),"unchecking the declaration clears the signing-type choice");
+  const declaration=uploadSource.indexOf('data-testid="signature-type-declaration"');
+  const roller=uploadSource.indexOf('data-testid="signature-type-selection-roller"');
+  const normal=uploadSource.indexOf('data-testid="normal-signature-palette"');
+  const confidential=uploadSource.indexOf('data-testid="confidential-payment-sheet-palette"');
+  assert.ok(declaration>=0&&declaration<roller&&roller<normal&&roller<confidential);
+  assert.ok(uploadSource.includes('declarationAccepted&&signingType==="NORMAL"'));
+  assert.ok(uploadSource.includes('declarationAccepted&&signingType==="CONFIDENTIAL"'));
+});
+
+test("NORMAL uses the existing SignaturePlatform unchanged and CONFIDENTIAL uses the structured Payment Sheet palette",()=>{
+  assert.ok(uploadSource.includes('<SignaturePlatform signerOnly={signerOnly} signingEnvelopeId={signingEnvelopeId} initialDocument={doc}/>'));
+  assert.ok(uploadSource.includes('<StructuredPaymentSheetPalette/>'));
+  assert.ok(uploadSource.includes('value:"NORMAL",label:"NORMAL — Existing signature palette"'));
+  assert.ok(uploadSource.includes('value:"CONFIDENTIAL",label:"CONFIDENTIAL — Payment Sheet palette"'));
+  const structured=uploadSource.indexOf("<StructuredPaymentSheetPalette/>");
+ const legacy=uploadSource.indexOf('data-testid="existing-pdf-confidential-workflow"');
+ const legacyPalette=uploadSource.indexOf("<ConfidentialPaymentSheetPalette");
+ assert.ok(structured>=0&&legacy>structured&&legacyPalette>legacy,"the new structured palette is primary; the existing PDF workflow is separate");
+  const roller=fs.readFileSync("src/selection/SelectionRoller.jsx","utf8");
+  assert.ok(roller.includes('from "../selection/SelectionRoller"')===false);
+  assert.ok(roller.includes('role="listbox"'));
+  assert.ok(roller.includes('aria-selected={isSelected}'));
+});
+
+test("switching signing type uses the shared SelectionRoller and retains the pre-palette declaration gate",()=>{
+  assert.ok(uploadSource.includes('<SelectionRoller'));
+  assert.ok(uploadSource.includes('onChange={value=>setSigningType(value)}'));
+  assert.ok(uploadSource.includes('value={signingType}'));
+  assert.ok(uploadSource.includes('if(!event.target.checked)setSigningType("");'));
+  assert.ok(uploadSource.includes('!declarationAccepted'));
+});
+
+test("PR 1607 confidential signing declaration and email-link routes remain intact",()=>{
+  assert.ok(uploadSource.includes('resolvePaymentSheetRoute(window.location.search)'));
+  assert.ok(uploadSource.includes('if(route?.mode==="signer")return <PaymentSheetSigningPage signerToken={route.signerToken}/>;'));
+  assert.ok(uploadSource.includes('if(route?.mode==="owner")return <PaymentSheetSigningPage ownerSheetId={route.ownerSheetId}/>;'));
+  const normal=fs.readFileSync("src/pages/SignaturePlatform.jsx","utf8");
+  assert.ok(normal.includes("confidential"));
+  assert.ok(normal.includes("declaration"));
+});
+
+test("payment signing uses a payment-only pad copy while the shared signature pad remains unchanged",()=>{
+  const shared=fs.readFileSync("src/components/SignatureFieldConfirmationPad.jsx","utf8");
+  const paymentPage=fs.readFileSync("src/pages/PaymentSheetSigningPage.jsx","utf8");
+  assert.ok(shared.includes("export default function SignatureFieldConfirmationPad"),"the existing signature-capture implementation remains available");
+  assert.ok(paymentPage.includes('import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmationPad.jsx";'));
+  assert.ok(!paymentPage.includes("PaymentSheetSignaturePad"),"payment signing reuses the unchanged shared capture component rather than adding a duplicate component path");
+    assert.ok(paymentPage.includes('import bankDirectoryData from "../data/payment/east-africa-bank-directory.json";'));
+  assert.ok(paymentPage.includes("const bankDirectory=bankDirectoryData.entries||[];"));
+  assert.ok(paymentPage.includes("const bankSuggestions=bankQuery.length>=2?bankDirectory.filter("));
+  assert.ok(paymentPage.includes("const selectBankRecord=bank=>{setParticulars(previous=>({...previous,swiftCode:bank.swiftCode}));};"));
+  assert.ok(!paymentPage.includes("https://bicswiftcode.com/api"),"bank suggestions must remain local-only");
+  assert.ok(paymentPage.includes('aria-label="Bank country"'));
+  assert.ok(paymentPage.includes('aria-label="SWIFT / BIC code — accept suggestion or enter manually"'));
+  assert.ok(paymentPage.includes('selectBankRecord(bank)'));
 });
