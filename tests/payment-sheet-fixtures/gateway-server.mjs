@@ -30,7 +30,7 @@ const ctx={
   "vary":"Origin"
  }),
  paymentSheetEncryptionKey:Buffer.alloc(32,9).toString("base64url"),
- resolvePaymentSheetRequester:user=>String(user?.email||"").toLowerCase()==="irpa-test-sender@example.invalid"?{active:true,role:"IT Specialist",sourceCollection:"employees"}:{active:false,role:null,sourceCollection:null},
+ resolvePaymentSheetRequester:user=>String(user?.email||"").toLowerCase().endsWith("@example.invalid")?{active:true,role:"IT Specialist",sourceCollection:"employees"}:{active:false,role:null,sourceCollection:null},
  paymentSheetActualDataGate:async()=>false,
  appUrl:"https://test.irpa.example",
  mailer:{sendPaymentSheetLink:async message=>{emails.push({...message,at:new Date().toISOString()});return{accepted:true};}}
