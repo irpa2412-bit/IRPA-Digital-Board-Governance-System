@@ -84,7 +84,14 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
    const bytes=new Uint8Array(await copy.arrayBuffer());
    if(bytes.length<5||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("The Gateway did not return a valid signer PDF.");
    setPdfUrl(URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})));
-   const signerPaymentMethod=String(openData.signer.paymentMethod||openData.signer.particulars?.paymentMethod||"").toLowerCase();setSigner({...openData.signer,paymentMethod:signerPaymentMethod,sheetId,signerId});setSessionToken(activeSession);setParticulars({...openData.signer.particulars,paymentMethod:signerPaymentMethod});setParticularsReady(openData.signer.particularsReady===true);setConfirmParticulars(false);
+   const signerPaymentMethod=String(openData.signer.paymentMethod||openData.signer.particulars?.paymentMethod||"").toLowerCase();
+   const preserveUnsavedSignerInput=silent&&openData.signer.particularsMode==="signer"&&openData.signer.particularsReady!==true;
+   setSigner(previous=>({...openData.signer,paymentMethod:preserveUnsavedSignerInput?String(previous?.paymentMethod||signerPaymentMethod).toLowerCase():signerPaymentMethod,sheetId,signerId}));
+   setSessionToken(activeSession);
+   setParticulars(previous=>preserveUnsavedSignerInput
+    ?({...openData.signer.particulars,...previous,paymentMethod:String(previous.paymentMethod||signerPaymentMethod).toLowerCase()})
+    :({...openData.signer.particulars,paymentMethod:signerPaymentMethod}));
+   setParticularsReady(openData.signer.particularsReady===true);setConfirmParticulars(false);
   }catch(e){setError(e?.message||"The payment-sheet link could not be opened.");}
   finally{refreshInFlightRef.current=false;setLoading(false);}
  },[gateway,ownerSheetId,signerToken,ownerSessionToken]);

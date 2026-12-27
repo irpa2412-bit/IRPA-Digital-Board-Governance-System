@@ -149,6 +149,14 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.getByLabel("Mobile provider").fill("Synthetic Mobile Provider");
  await page.getByLabel("Mobile number").fill("+255700000002");
  await page.getByLabel("Registered name").fill("Synthetic Mobile Signer Two");
+ // Exercise the signer's 10-second status poll before saving: unsaved local
+ // payment-method and receiving-particulars entries must survive the refresh.
+ await page.waitForTimeout(10500);
+ await expect(page.getByLabel("Payment method")).toHaveValue("mobile_money");
+ await expect(page.getByLabel("Mobile-money country")).toBeVisible();
+ await expect(page.getByLabel("Mobile provider")).toHaveValue("Synthetic Mobile Provider");
+ await expect(page.getByLabel("Mobile number")).toHaveValue("+255700000002");
+ await expect(page.getByLabel("Registered name")).toHaveValue("Synthetic Mobile Signer Two");
  await page.screenshot({path:test.info().outputPath("13-second-signer-mobile-money-particulars.png"),fullPage:true});
  await page.getByRole("button",{name:"Save encrypted particulars"}).click();
  await page.getByRole("button",{name:"Cancel"}).click();
