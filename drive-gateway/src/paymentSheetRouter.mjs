@@ -92,6 +92,7 @@ export async function handlePaymentSheetRoute(request,ctx){
  const cleanupMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/cleanup-trial$/);
  try{
   const service=serviceFor(ctx);
+  if(method==="POST"&&preparePath)throw fail("The PDF/raster-masking Payment Sheet preparation route has been retired. Use the structured confidential Payment Sheet workflow.",410,"PAYMENT_SHEET_LEGACY_MASKING_RETIRED");
   if(method==="GET"&&authorisationTasksPath){
    const user=await requireFreshUser(ctx,request);
    if(typeof ctx.resolvePaymentSheetAuthoriser!=="function")throw fail("The Executive Director/delegation authority resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
