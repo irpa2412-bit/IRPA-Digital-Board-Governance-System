@@ -153,7 +153,7 @@ jobs:
 
           mkdir -p "$RUNNER_TEMP/firestore-rules-rollback"
           printf '%s\n' "$previous" > "$RUNNER_TEMP/firestore-rules-rollback/previous-ruleset.json"
-          previous_sha256="$(jq -r '[.source.files[] | select(.name == "firestore.rules") | .content][0]' <<< "$previous" | sha256sum | awk '{print $1}')"
+          previous_sha256="$(jq -j '[.source.files[] | select(.name == "firestore.rules") | .content][0]' <<< "$previous" | sha256sum | awk '{print $1}')"
           printf '%s\n' \
             "project=irpa-digital-board-governance" \
             "release=$release_name" \
@@ -233,9 +233,10 @@ jobs:
           ruleset="$(curl --fail --silent --show-error \
             -H "Authorization: Bearer $access_token" \
             "$api/projects/irpa-digital-board-governance/rulesets/$ruleset_id")"
-          source="$(jq -r '[.source.files[]? | select(.name == "firestore.rules") | .content][0] // empty' <<< "$ruleset")"
-          test -n "$source"
-          actual_source_sha256="$(printf '%s' "$source" | sha256sum | awk '{print $1}')"
+          source_file="$RUNNER_TEMP/live-firestore.rules"
+          jq -j '[.source.files[]? | select(.name == "firestore.rules") | .content][0] // empty' <<< "$ruleset" > "$source_file"
+          test -s "$source_file"
+          actual_source_sha256="$(sha256sum "$source_file" | awk '{print $1}')"
           expected_source_sha256="$(sha256sum firestore.rules | awk '{print $1}')"
           test "$actual_source_sha256" = "$expected_source_sha256"
 
