@@ -1269,6 +1269,7 @@ async function createFeatureModuleContext(moduleName, env) {
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
     resolvePaymentSheetFinanceAttendant: async uid => resolvePaymentSheetFinanceAttendantForUid(env,uid),
     listPaymentSheetFinanceAttendants: async () => listPaymentSheetFinanceAttendants(env),
+    verifyPaymentSheetExecutiveDirector: async user => {const verified=await verifyGatewaySigningAuthority(env,user,"Executive Director");return verified?.verified===true;},
     resolvePaymentSheetAuthoriserCandidates: async requesterUid => {
       const resolverDeps={getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain};
       return resolveApprovers({portal:"FINANCE",docType:"PAYMENT_SHEET",requesterId:String(requesterUid||""),deps:resolverDeps,env,context:{initiatorUid:String(requesterUid||"")}});
