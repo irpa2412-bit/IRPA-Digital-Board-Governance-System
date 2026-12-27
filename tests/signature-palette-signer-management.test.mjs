@@ -94,7 +94,8 @@ test("structured Payment Sheet calculates row and grand totals and sends to the 
  const signerPage=fs.readFileSync("src/pages/PaymentSheetSigningPage.jsx","utf8");
  assert.ok(signerPage.includes("Payment method selected by payer"));
  assert.ok(!signerPage.includes('<label>Payment method<select aria-label="Payment method"'),"the payee must not be offered a payment-method selector");
- assert.ok(signerPage.includes("submittedParticulars.paymentMethod"));\n const ownerPage=fs.readFileSync("src/pages/PaymentSheetSigningPage.jsx","utf8");\n assert.ok(ownerPage.includes("methodAssignmentAvailable"));\n assert.ok(ownerPage.includes("assignRequesterPaymentMethod"));\n assert.ok(ownerPage.includes("Payer-selected method"));\n
+ assert.ok(signerPage.includes("submittedParticulars.paymentMethod"));
+ const ownerPage=fs.readFileSync("src/pages/PaymentSheetSigningPage.jsx","utf8");\n assert.ok(ownerPage.includes("methodAssignmentAvailable"));\n assert.ok(ownerPage.includes("assignRequesterPaymentMethod"));\n assert.ok(ownerPage.includes("Payer-selected method"));\n
  const gatewaySource=fs.readFileSync("drive-gateway/src/index.js","utf8");
  assert.ok(gatewaySource.includes("confirmation step before the intended payment to the payee's account"));
  assert.ok(gatewaySource.includes("You are receiving this link as the payee"));
