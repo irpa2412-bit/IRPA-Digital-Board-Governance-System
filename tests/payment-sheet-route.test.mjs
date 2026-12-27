@@ -53,8 +53,9 @@ test("payment links route directly into the Signature Portal payment pane withou
  const portal=readFileSync(new URL("../src/pages/SignaturePlatformWithUpload.jsx",import.meta.url),"utf8");
  assert.match(app,/\["paymentSignerToken","paymentOwnerSheet","paymentRequesterSheet","paymentOversightSheet"\]/);
  const paymentRoute=app.indexOf('["paymentSignerToken","paymentOwnerSheet","paymentRequesterSheet","paymentOversightSheet"]');
+ const authGate=app.indexOf("if(!user)return <AuthScreen/>");
  const profileGate=app.indexOf("if(profile===undefined)");
- assert.ok(paymentRoute>=0&&paymentRoute<profileGate,"the payment pane must route before IRPA profile and portal gates");
+ assert.ok(paymentRoute>=0&&paymentRoute<authGate&&paymentRoute<profileGate,"the invitation pane must open before both the generic login shell and IRPA profile gate");
  assert.match(portal,/resolvePaymentSheetRoute\(window.location.search\)/);
  assert.match(portal,/PaymentSheetSigningPage signerToken=/);
  assert.match(portal,/PaymentSheetSigningPage ownerSheetId=/);
@@ -68,5 +69,5 @@ test("payee signing requires verified email identity, not an IRPA Signature Prof
  assert.ok(page.includes("current.emailVerified!==true"));
  assert.ok(page.includes("auth.currentUser"));
  assert.ok(!page.includes("getMySignatureProfile"));
- assert.ok(!page.includes("Signature Profile"));
+ assert.ok(page.includes("A payee does not need an IRPA Signature Profile"));\n assert.ok(page.includes("registerWithEmail"));\n assert.ok(page.includes("Use another email address"));
 });
