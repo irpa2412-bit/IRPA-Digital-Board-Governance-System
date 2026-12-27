@@ -1,6 +1,7 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {auth} from "../firebase/config";
-import {sendEmailVerification} from "firebase/auth";
+import {sendEmailVerification,signOut} from "firebase/auth";
+import {loginWithEmail,loginWithGoogle,registerWithEmail} from "../firebase/auth";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmationPad.jsx";
 import bankDirectoryData from "../data/payment/east-africa-bank-directory.json";
@@ -10,7 +11,9 @@ const panel={width:"calc(100% - 24px)",maxWidth:900,boxSizing:"border-box",margi
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
 export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}){
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[needsVerification,setNeedsVerification]=useState(false),[sendingVerification,setSendingVerification]=useState(false);
+ const [authenticated,setAuthenticated]=useState(Boolean(auth.currentUser)),[authEmail,setAuthEmail]=useState(String(auth.currentUser?.email||"")),[authPassword,setAuthPassword]=useState(""),[authBusy,setAuthBusy]=useState(false),[authMessage,setAuthMessage]=useState("");
  const [signer,setSigner]=useState(null),[sessionToken,setSessionToken]=useState(""),[pdfUrl,setPdfUrl]=useState(""),[signature,setSignature]=useState(""),[showSignaturePad,setShowSignaturePad]=useState(false),[consent,setConsent]=useState(false),[submitting,setSubmitting]=useState(false),[signed,setSigned]=useState(false),[collection,setCollection]=useState(null),[ownerSessionToken,setOwnerSessionToken]=useState(""),[ownerSourceUrl,setOwnerSourceUrl]=useState(""),[ownerCompiledUrl,setOwnerCompiledUrl]=useState(""),[particulars,setParticulars]=useState({}),[particularsReady,setParticularsReady]=useState(false),[confirmParticulars,setConfirmParticulars]=useState(false);
+ const [payerMethodDrafts,setPayerMethodDrafts]=useState({}),[savingPayerMethodId,setSavingPayerMethodId]=useState("");
  const bankCountries=bankDirectoryData.countries||[];
  const [bankCountry,setBankCountry]=useState("TZ");
  const bankDirectory=bankDirectoryData.entries||[];
@@ -23,7 +26,9 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
   if(!silent)setLoading(true);setError("");setNeedsVerification(false);if(!silent){setCollection(null);setSigner(null);setSessionToken("");setSigned(false);}
   try{
    if(!gateway)throw new Error("The secure Gateway URL is unavailable.");
-   const current=auth.currentUser;if(!current)throw new Error("Sign in with the email address that received this link.");
+   await auth.authStateReady?.();
+   const current=auth.currentUser;if(!current){setAuthenticated(false);setLoading(false);return;}
+   setAuthenticated(true);
    if(!silent)await current.reload();
    if(current.emailVerified!==true){setNeedsVerification(true);return;}
    const idToken=await current.getIdToken(!silent),headers={Authorization:"Bearer "+idToken,Accept:"application/json"};
@@ -107,6 +112,21 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
  useEffect(()=>{if(!ownerSheetId)return;const timer=setInterval(()=>refresh({silent:true}),10000);return()=>clearInterval(timer);},[ownerSheetId,refresh]);
  useEffect(()=>()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl);},[pdfUrl]);
  useEffect(()=>()=>{const assets=new Set([ownerAssetsRef.current.sourceUrl,ownerAssetsRef.current.compiledUrl].filter(Boolean));for(const asset of assets)URL.revokeObjectURL(asset);ownerAssetsRef.current={sourceHash:"",compiledHash:"",sourceUrl:"",compiledUrl:""};},[]);
+ const assignRequesterPaymentMethod=async row=>{
+  const selected=String(payerMethodDrafts[row.signerId]||"").trim().toLowerCase();
+  if(!["bank_account","mobile_money"].includes(selected)){setError("Select bank transfer or mobile money for this payee.");return;}
+  setSavingPayerMethodId(row.signerId);setError("");
+  try{
+   const current=auth.currentUser;if(!current)throw new Error("Sign in as the requester/payer.");
+   const token=await current.getIdToken(true);
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/signers/"+encodeURIComponent(row.signerId)+"/payment-method",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json",...(ownerSessionToken?{"X-Payment-Session":ownerSessionToken}:{})},body:JSON.stringify({paymentMethod:selected}),credentials:"omit",cache:"no-store"});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok||data.ok!==true)throw new Error(data.error||"The payer-selected method could not be saved.");
+   setPayerMethodDrafts(previous=>{const next={...previous};delete next[row.signerId];return next;});
+   await refresh({silent:true});
+  }catch(e){setError(e?.message||"The payee method could not be assigned.");}
+  finally{setSavingPayerMethodId("");}
+ };
  const downloadRequesterDocument=async(row,kind)=>{
   try{
    const current=auth.currentUser;if(!current)throw new Error("Sign in as the requester to retrieve payment documents.");
@@ -123,15 +143,63 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
   catch(e){setError(e?.message||"The verification email could not be sent.");}
   finally{setSendingVerification(false);}
  };
+ const switchInvitationAccount=async()=>{
+  try{
+   await signOut(auth);
+   setAuthenticated(false);setNeedsVerification(false);setSigner(null);setSessionToken("");setSigned(false);
+   setCollection(null);setOwnerSessionToken("");setError("");setAuthMessage("");
+  }catch(e){setError(e?.message||"Unable to switch to the invited email account.");}
+ };
+ const signInInvitedEmail=async()=>{
+  setAuthBusy(true);setError("");setAuthMessage("");
+  try{
+   const email=String(authEmail||"").trim().toLowerCase();
+   if(!email||!authPassword)throw new Error("Enter the email address that received the link and its password.");
+   const account=await loginWithEmail(email,authPassword);
+   if(String(account?.email||"").trim().toLowerCase()!==email)throw new Error("Sign in with the exact email address that received this link.");
+   await account.reload?.();
+   setAuthenticated(true);setAuthPassword("");
+   if(account.emailVerified!==true){setNeedsVerification(true);setAuthMessage("Email verification is required before the payment sheet can be opened.");}
+   else await refresh();
+  }catch(e){setError(e?.message||"Sign-in failed. Use the email address that received this link.");}
+  finally{setAuthBusy(false);}
+ };
+ const createInvitedEmailAccount=async()=>{
+  setAuthBusy(true);setError("");setAuthMessage("");
+  try{
+   const email=String(authEmail||"").trim().toLowerCase();
+   if(!email||String(authPassword||"").length<6)throw new Error("Enter the invited email address and a password of at least six characters.");
+   const account=await registerWithEmail(email,authPassword);
+   if(String(account?.email||"").trim().toLowerCase()!==email)throw new Error("The new account email does not match the invited address.");
+   setAuthenticated(true);setNeedsVerification(true);setAuthPassword("");
+   setAuthMessage("A Firebase verification email has been sent. Verify this same email address, then return here and refresh. No IRPA Signature Profile is required.");
+  }catch(e){setError(e?.message||"A verified email account could not be created.");}
+  finally{setAuthBusy(false);}
+ };
+ const signInWithGoogleForInvitation=async()=>{
+  setAuthBusy(true);setError("");setAuthMessage("");
+  try{
+   const email=String(authEmail||"").trim().toLowerCase();
+   if(!email)throw new Error("Enter the email address that received this link.");
+   const account=await loginWithGoogle(email);
+   if(String(account?.email||"").trim().toLowerCase()!==email)throw new Error("Continue with the Google account that received this link.");
+   await account.reload?.();
+   setAuthenticated(true);
+   if(account.emailVerified!==true){setNeedsVerification(true);setAuthMessage("Verify the invited email address before continuing.");}
+   else await refresh();
+  }catch(e){setError(e?.message||"Google sign-in failed.");}
+  finally{setAuthBusy(false);}
+ };
  const saveSignerParticulars=async()=>{
   setError("");
   try{
    const current=auth.currentUser;if(!current)throw new Error("Sign in again before saving particulars.");
-   if(!["bank_account","mobile_money"].includes(String(particulars.paymentMethod||"")))throw new Error("Choose bank account or mobile money before saving your particulars.");
+   const submittedParticulars={...particulars,paymentMethod:String(signer?.paymentMethod||particulars.paymentMethod||"").toLowerCase()};
+   if(!["bank_account","mobile_money"].includes(submittedParticulars.paymentMethod))throw new Error("The requester has not selected a valid payment method. Contact the requester before continuing.");
    const idToken=await current.getIdToken(true);
-   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(signer.sheetId)+"/signers/"+encodeURIComponent(signer.signerId)+"/particulars",{method:"POST",headers:{Authorization:"Bearer "+idToken,"content-type":"application/json"},body:JSON.stringify({particulars}),credentials:"omit",cache:"no-store"});
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(signer.sheetId)+"/signers/"+encodeURIComponent(signer.signerId)+"/particulars",{method:"POST",headers:{Authorization:"Bearer "+idToken,"content-type":"application/json"},body:JSON.stringify({particulars:submittedParticulars}),credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));if(!response.ok||data.ok!==true)throw new Error(data.error||"Payment particulars could not be saved.");
-   setParticularsReady(true);setConfirmParticulars(false);setSigner(value=>({...value,paymentMethod:String(particulars.paymentMethod||value.paymentMethod||""),particularsReady:true,particularsVersion:Number(data.particularsVersion||value.particularsVersion||0)}));setShowSignaturePad(true);
+   setParticularsReady(true);setConfirmParticulars(false);setSigner(value=>({...value,paymentMethod:submittedParticulars.paymentMethod,particularsReady:true,particularsVersion:Number(data.particularsVersion||value.particularsVersion||0)}));setShowSignaturePad(true);
   }catch(e){setError(e?.message||"Payment particulars could not be saved.");}
  };
  const submitSignature=async()=>{
@@ -150,16 +218,27 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
   finally{setSubmitting(false);}
  };
  return <main style={panel} data-payment-sheet-signing-page="true">
-  <h2>Confidential payment-sheet signing</h2>
-  {loading&&<p role="status">Verifying email and loading the secure payment-sheet workflow…</p>}
+  <h2>{ownerSheetId?"Payer confirmation — payment sheet":"Payee signing — confidential payment sheet"}</h2>
+  {loading&&<p role="status">Checking the secure invitation and loading the payment-signing pane…</p>}
+  {!authenticated&&!loading&&<section style={{display:"grid",gap:10,border:"1px solid var(--border)",borderRadius:8,padding:14}}>
+   <h3 style={{margin:0}}>Open your secure payment link</h3>
+   <p style={{margin:"2px 0"}}>{ownerSheetId?"You are the payer/requester. Sign in using the verified email address that received this confirmation link to review the payee particulars before the intended payment.":"You are the payee. Sign in using the verified email address that received this link. You do not need an IRPA Signature Profile; a verified email account is sufficient."}</p>
+   <label>Email address<input type="email" autoComplete="username" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} style={{width:"100%",boxSizing:"border-box"}}/></label>
+   <label>Password<input type="password" autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} style={{width:"100%",boxSizing:"border-box"}}/></label>
+   <button style={button} type="button" disabled={authBusy||!authEmail.trim()||!authPassword} onClick={signInInvitedEmail}>{authBusy?"Signing in…":"Sign in and open payment pane"}</button>
+   <button style={{...button,background:"#4b5563"}} type="button" disabled={authBusy||!authEmail.trim()||authPassword.length<6} onClick={createInvitedEmailAccount}>Create email account and verify</button>
+   <button style={{...button,background:"#4b5563"}} type="button" disabled={authBusy||!authEmail.trim()} onClick={signInWithGoogleForInvitation}>Continue with Google</button>
+   {authMessage&&<p role="status">{authMessage}</p>}
+  </section>}
   {needsVerification&&<section><p>Verify the email address on your signed-in account before viewing this payment sheet.</p><button style={button} type="button" disabled={sendingVerification} onClick={sendVerification}>{sendingVerification?"Sending verification…":"Send email verification"}</button><button style={{...button,marginLeft:8}} type="button" onClick={refresh}>I have verified — refresh</button></section>}
   {error&&<p role="alert" style={{color:"var(--danger,#b91c1c)"}}>{error}</p>}
-  {collection&&<section><h3>{collection.title||"Payment sheet"} · {collection.period||""}</h3><p>Status: <strong>{collection.status}</strong></p><h4>Full source payment sheet</h4>{ownerSourceUrl&&<iframe title="Full source payment sheet" src={ownerSourceUrl} style={{width:"100%",height:"min(55vh,620px)",border:"1px solid var(--border)",background:"#fff"}}/>}<h4>Compiled requester-layout sheet</h4>{ownerCompiledUrl&&<iframe title="Compiled requester-layout payment sheet" src={ownerCompiledUrl} style={{width:"100%",height:"min(55vh,620px)",border:"1px solid var(--border)",background:"#fff"}}/>}<div style={{overflowX:"auto"}}><table style={{width:"100%",minWidth:520,borderCollapse:"collapse"}}><thead><tr><th style={{textAlign:"left",padding:8}}>Signer</th><th style={{textAlign:"left",padding:8}}>Signature</th><th style={{textAlign:"left",padding:8}}>Payment</th><th style={{textAlign:"left",padding:8}}>Signed at</th><th style={{textAlign:"left",padding:8}}>Requester documents</th></tr></thead><tbody>{collection.rows.map(row=><tr key={row.signerId}><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signerName}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="SIGNED"||row.status==="PAID"?"Signed":"Pending"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="PAID"?"Paid":"Pending"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signedAt||"—"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{["SIGNED","PAID"].includes(row.status)?<div style={{display:"grid",gap:6}}><button style={button} type="button" onClick={()=>downloadRequesterDocument(row,"signed")}>Download signed document</button><button style={button} type="button" onClick={()=>downloadRequesterDocument(row,"details")}>Download Gateway payment details</button></div>:"Available after signing"}</td></tr>)}</tbody></table></div><button style={{...button,marginTop:12}} type="button" onClick={refresh}>Refresh signing progress</button></section>}
+  {authenticated&&(error||needsVerification)&&<button type="button" style={{...button,background:"#4b5563"}} onClick={switchInvitationAccount}>Use another email address</button>}
+  {collection&&<section><p role="note">This is the payer’s pre-payment confirmation view. Review the signed payee particulars before the intended payment; this page does not approve or execute a transfer.</p><p>For any earlier unsigned row without a payment method, choose the method here before the payee can enter particulars or sign.</p><h3>{collection.title||"Payment sheet"} · {collection.period||""}</h3><p>Status: <strong>{collection.status}</strong></p><h4>Full source payment sheet</h4>{ownerSourceUrl&&<iframe title="Full source payment sheet" src={ownerSourceUrl} style={{width:"100%",height:"min(55vh,620px)",border:"1px solid var(--border)",background:"#fff"}}/>}<h4>Compiled requester-layout sheet</h4>{ownerCompiledUrl&&<iframe title="Compiled requester-layout payment sheet" src={ownerCompiledUrl} style={{width:"100%",height:"min(55vh,620px)",border:"1px solid var(--border)",background:"#fff"}}/>}<div style={{overflowX:"auto"}}><table style={{width:"100%",minWidth:520,borderCollapse:"collapse"}}><thead><tr><th style={{textAlign:"left",padding:8}}>Payee</th><th style={{textAlign:"left",padding:8}}>Signature</th><th style={{textAlign:"left",padding:8}}>Payer-selected method</th><th style={{textAlign:"left",padding:8}}>Payment status</th><th style={{textAlign:"left",padding:8}}>Signed at</th><th style={{textAlign:"left",padding:8}}>Requester documents</th></tr></thead><tbody>{collection.rows.map(row=><tr key={row.signerId}><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signerName}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="SIGNED"||row.status==="PAID"?"Signed":"Pending"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.paymentMethod==="mobile_money"?"Mobile money":row.paymentMethod==="bank_account"?"Bank transfer":row.methodAssignmentAvailable?<div style={{display:"grid",gap:6}}><select aria-label={"Payment method for "+row.signerName} value={payerMethodDrafts[row.signerId]||""} onChange={e=>setPayerMethodDrafts(previous=>({...previous,[row.signerId]:e.target.value}))} style={{width:"100%",boxSizing:"border-box"}}><option value="">Select method</option><option value="bank_account">Bank transfer</option><option value="mobile_money">Mobile money</option></select><button type="button" style={button} disabled={savingPayerMethodId===row.signerId||!payerMethodDrafts[row.signerId]} onClick={()=>assignRequesterPaymentMethod(row)}>{savingPayerMethodId===row.signerId?"Saving…":"Set method"}</button></div>:"Not available"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="PAID"?"Paid":"Pending"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signedAt||"—"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{["SIGNED","PAID"].includes(row.status)?<div style={{display:"grid",gap:6}}><button style={button} type="button" onClick={()=>downloadRequesterDocument(row,"signed")}>Download signed document</button><button style={button} type="button" onClick={()=>downloadRequesterDocument(row,"details")}>Download Gateway payment details</button></div>:"Available after signing"}</td></tr>)}</tbody></table></div><button style={{...button,marginTop:12}} type="button" onClick={refresh}>Refresh signing progress</button></section>}
   {showSignaturePad&&signer&&<SignatureFieldConfirmationPad field={{...(signer.signatureField||{}),type:"Signature",fieldId:"payment-sheet-signature"}} onConfirm={dataUrl=>{setSignature(dataUrl);setShowSignaturePad(false);}} onCancel={()=>setShowSignaturePad(false)} allowTyped={true} hidePosition={true}/>}
   {signer&&<section><h3>Your assigned copy</h3><p>Signer: <strong>{signer.name}</strong> · Daily amount: <strong>{signer.dailyAmount??"—"} TZS</strong> · Days: <strong>{signer.days??"—"}</strong> · Total: <strong>{signer.amount} TZS</strong> · Status: <strong>{signer.status==="SIGNED"?"Signed":"Pending"}</strong></p>{signed||signer.status==="SIGNED"?<p role="status">Signing is complete. A signed document copy is not available to signers.</p>:<iframe title="Your masked payment-sheet copy" src={pdfUrl} style={{width:"100%",height:"min(70vh,760px)",border:"1px solid var(--border)",background:"#fff"}}/>}{!signed&&signer.status!=="SIGNED"&&<div style={{display:"grid",gap:10,marginTop:14}}>
    {signer.particularsMode==="signer"&&!particularsReady&&<section style={{display:"grid",gap:8,border:"1px solid var(--border)",borderRadius:8,padding:12}}>
     <h4 style={{margin:0}}>Your payment particulars</h4>
-    <label>Payment method<select aria-label="Payment method" value={String(particulars.paymentMethod||signer.paymentMethod||"")} onChange={e=>{const paymentMethod=e.target.value;setSigner(value=>({...value,paymentMethod}));setParticulars(value=>paymentMethod==="mobile_money"?({...value,paymentMethod,bankName:"",accountName:"",accountNumber:"",branch:"",swiftCode:"",branchOrSwift:""}):paymentMethod==="bank_account"?({...value,paymentMethod,provider:"",mobileNumber:"",registeredName:""}):({...value,paymentMethod}));}} style={{width:"100%",boxSizing:"border-box"}}><option value="">Select payment method</option><option value="bank_account">Bank account / transfer</option><option value="mobile_money">Mobile money</option></select></label>{signer.paymentMethod==="mobile_money"?<><label>Mobile-money country<select aria-label="Mobile money country" value={bankCountry} onChange={e=>setBankCountry(e.target.value)} style={{width:"100%",boxSizing:"border-box"}}>{bankCountries.map(country=><option key={country.code} value={country.code}>{country.name}</option>)}</select></label><small>Bundled provider suggestions only; manual provider entry is always allowed.</small><label>Mobile provider<input list="payment-sheet-mobile-providers" value={particulars.provider||""} onChange={e=>setParticulars(p=>({...p,provider:e.target.value}))} style={{width:"100%",boxSizing:"border-box"}}/><datalist id="payment-sheet-mobile-providers">{mobileProviders.map(provider=><option key={provider} value={provider}/>)}</datalist></label><label>Mobile number<input value={particulars.mobileNumber||""} onChange={e=>setParticulars(p=>({...p,mobileNumber:e.target.value}))} style={{width:"100%",boxSizing:"border-box"}}/></label><label>Registered name<input value={particulars.registeredName||""} onChange={e=>setParticulars(p=>({...p,registeredName:e.target.value}))} style={{width:"100%",boxSizing:"border-box"}}/></label></>:signer.paymentMethod==="bank_account"?<><label>Bank country — East African suggestions<select aria-label="Bank country" value={bankCountry} onChange={e=>{const selected=e.target.value;setBankCountry(selected);setParticulars(p=>({...p,swiftCode:"",bankCountry:selected,bankCountryName:bankCountries.find(country=>country.code===selected)?.name||""}));}} style={{width:"100%",boxSizing:"border-box"}}><option value="">Select country</option>{bankCountries.map(country=><option key={country.code} value={country.code}>{country.name}</option>)}</select></label><small>{bankDirectoryData.coverageLabel}</small><small>SWIFT/BIC suggestions are matched locally from bundled reference records only. Other banks: type manually. Suggestions are not official SWIFT confirmation.</small><label>Bank name<input aria-label="Bank name" value={particulars.bankName||""} onChange={e=>setParticulars(p=>({...p,bankName:e.target.value,swiftCode:""}))} autoComplete="off" style={{width:"100%",boxSizing:"border-box"}}/></label>{bankQuery.length>=2&&<div role="listbox" aria-label="Local SWIFT/BIC suggestions" style={{display:"grid",gap:6,border:"1px solid var(--border)",borderRadius:8,padding:8}}>{bankSuggestions.map((bank,index)=><button key={bank.swiftCode+"-"+index} type="button" role="option" aria-selected={particulars.swiftCode===bank.swiftCode} onClick={()=>selectBankRecord(bank)} style={{...button,textAlign:"left"}}>Accept BIC {bank.swiftCode} — {bank.name}{bank.city?", "+bank.city:""}, {bank.country}</button>)}{!bankSuggestions.length&&<small>No local match. Enter the SWIFT/BIC manually.</small>}<small>Accepting a suggestion fills only the SWIFT/BIC field. The bank name remains exactly as typed. Manual entry is always available.</small></div>}<label>Full name / account holder<input value={particulars.accountName||""} onChange={e=>setParticulars(p=>({...p,accountName:e.target.value}))} style={{width:"100%",boxSizing:"border-box"}}/></label><label>Account number<input value={particulars.accountNumber||""} onChange={e=>setParticulars(p=>({...p,accountNumber:e.target.value}))} style={{width:"100%",boxSizing:"border-box"}}/></label><label>Bank branch<input value={particulars.branch||""} onChange={e=>setParticulars(p=>({...p,branch:e.target.value}))} style={{width:"100%",boxSizing:"border-box"}}/></label><label>SWIFT / BIC code — manual entry<input aria-label="SWIFT / BIC code — accept suggestion or enter manually" value={particulars.swiftCode||""} onChange={e=>setParticulars(p=>({...p,swiftCode:e.target.value.toUpperCase()}))} maxLength={11} autoComplete="off" style={{width:"100%",boxSizing:"border-box"}}/><small>Check this SWIFT code with your bank before saving. A SWIFT/BIC has 8 or 11 characters: 4 letters, 2 country letters, 2 location characters and optional 3 branch characters.</small>{swiftWarning&&<small role="status" data-testid="swift-bic-warning" style={{color:"#8a4b08",fontWeight:700}}>{swiftWarning}</small>}</label></>:<p role="status">Choose a payment method to enter your receiving particulars.</p>}
+    <p><strong>Payment method selected by payer:</strong> {signer.paymentMethod==="mobile_money"?"Mobile money":"Bank transfer"}. <small>This is fixed. Contact the payer if it is incorrect.</small></p>{signer.paymentMethod==="mobile_money"?<><label>Mobile-money country<select aria-label="Mobile money country" value={bankCountry} onChange={e=>setBankCountry(e.target.value)} style={{width:"100%",boxSizing:"border-box"}}>{bankCountries.map(country=><option key={country.code} value={country.code}>{country.name}</option>)}</select></label><small>Bundled provider suggestions only; manual provider entry is always allowed.</small><label>Mobile provider<input list="payment-sheet-mobile-providers" value={particulars.provider||""} onChange={e=>setParticulars(p=>({...p,provider:e.target.value}))} style={{width:"100%",boxSizing:"border-box"}}/><datalist id="payment-sheet-mobile-providers">{mobileProviders.map(provider=><option key={provider} value={provider}/>)}</datalist></label><label>Mobile number<input value={particulars.mobileNumber||""} onChange={e=>setParticulars(p=>({...p,mobileNumber:e.target.value}))} style={{width:"100%",boxSizing:"border-box"}}/></label><label>Registered name<input value={particulars.registeredName||""} onChange={e=>setParticulars(p=>({...p,registeredName:e.target.value}))} style={{width:"100%",boxSizing:"border-box"}}/></label></>:signer.paymentMethod==="bank_account"?<><label>Bank country — East African suggestions<select aria-label="Bank country" value={bankCountry} onChange={e=>{const selected=e.target.value;setBankCountry(selected);setParticulars(p=>({...p,swiftCode:"",bankCountry:selected,bankCountryName:bankCountries.find(country=>country.code===selected)?.name||""}));}} style={{width:"100%",boxSizing:"border-box"}}><option value="">Select country</option>{bankCountries.map(country=><option key={country.code} value={country.code}>{country.name}</option>)}</select></label><small>{bankDirectoryData.coverageLabel}</small><small>SWIFT/BIC suggestions are matched locally from bundled reference records only. Other banks: type manually. Suggestions are not official SWIFT confirmation.</small><label>Bank name<input aria-label="Bank name" value={particulars.bankName||""} onChange={e=>setParticulars(p=>({...p,bankName:e.target.value,swiftCode:""}))} autoComplete="off" style={{width:"100%",boxSizing:"border-box"}}/></label>{bankQuery.length>=2&&<div role="listbox" aria-label="Local SWIFT/BIC suggestions" style={{display:"grid",gap:6,border:"1px solid var(--border)",borderRadius:8,padding:8}}>{bankSuggestions.map((bank,index)=><button key={bank.swiftCode+"-"+index} type="button" role="option" aria-selected={particulars.swiftCode===bank.swiftCode} onClick={()=>selectBankRecord(bank)} style={{...button,textAlign:"left"}}>Accept BIC {bank.swiftCode} — {bank.name}{bank.city?", "+bank.city:""}, {bank.country}</button>)}{!bankSuggestions.length&&<small>No local match. Enter the SWIFT/BIC manually.</small>}<small>Accepting a suggestion fills only the SWIFT/BIC field. The bank name remains exactly as typed. Manual entry is always available.</small></div>}<label>Full name / account holder<input value={particulars.accountName||""} onChange={e=>setParticulars(p=>({...p,accountName:e.target.value}))} style={{width:"100%",boxSizing:"border-box"}}/></label><label>Account number<input value={particulars.accountNumber||""} onChange={e=>setParticulars(p=>({...p,accountNumber:e.target.value}))} style={{width:"100%",boxSizing:"border-box"}}/></label><label>Bank branch<input value={particulars.branch||""} onChange={e=>setParticulars(p=>({...p,branch:e.target.value}))} style={{width:"100%",boxSizing:"border-box"}}/></label><label>SWIFT / BIC code — manual entry<input aria-label="SWIFT / BIC code — accept suggestion or enter manually" value={particulars.swiftCode||""} onChange={e=>setParticulars(p=>({...p,swiftCode:e.target.value.toUpperCase()}))} maxLength={11} autoComplete="off" style={{width:"100%",boxSizing:"border-box"}}/><small>Check this SWIFT code with your bank before saving. A SWIFT/BIC has 8 or 11 characters: 4 letters, 2 country letters, 2 location characters and optional 3 branch characters.</small>{swiftWarning&&<small role="status" data-testid="swift-bic-warning" style={{color:"#8a4b08",fontWeight:700}}>{swiftWarning}</small>}</label></>:<p role="status">The payer has not selected a valid payment method. Contact the payer before entering receiving particulars.</p>}
     <button style={button} type="button" onClick={saveSignerParticulars}>Save encrypted particulars</button>
    </section>}
    {signer.particularsMode==="assigner"&&!particularsReady&&<p role="status">The payer has not entered your payment particulars yet. This page checks again automatically every 10 seconds.</p>}

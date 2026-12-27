@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import { PDFDocument, PDFName, StandardFonts } from "pdf-lib";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
-import { createPaymentSheetService, decodeAndValidateMaskedPaymentPng, sha256Hex, createFinancePaymentPdf, validatePreparedPaymentInput } from "../src/paymentSheet.mjs";
+import { createPaymentSheetService, decodeAndValidateMaskedPaymentPng, sha256Hex, createFinancePaymentPdf, validatePreparedPaymentInput, resolvePaymentSheetPaletteAuthority, PAYMENT_SHEET_PALETTE_FINANCE_ROLES } from "../src/paymentSheet.mjs";
 import { dispatchFeatureModule } from "../src/featureModuleDispatcher.mjs";
 import {
   encryptPaymentParticulars,decryptPaymentParticulars,validatePaymentSheetConfiguration,
@@ -12,11 +12,46 @@ import {
 } from "../src/paymentSheet.mjs";
 
 const secret=Buffer.alloc(32,7).toString("base64url");
+const paletteAuthorityForTest=user=>({
+ "owner-1":"Finance Personnel",
+ "requester-uid":"Finance Personnel",
+ "finance-uid":"Finance Personnel",
+ "dio-uid":"Director Internal Oversight",
+ "ed-uid":"Executive Director"
+}[String(user?.uid||"")]||null);
 const rect=(x,y,width,height)=>({page:1,x,y,width,height});
 const config=()=>validatePaymentSheetConfiguration({
   documentType:"PAYMENT_SHEET",title:"Synthetic field payments",period:"Dec 2026",
   sharedRegions:[rect(0,0,100,10),rect(0,10,100,8)],
   signers:[{signerId:"synthetic-1",rowRegion:rect(0,30,100,20),signatureField:rect(70,35,20,10),amount:125000,currency:"TZS",paymentMethod:"mobile_money",signerFillsOwnParticulars:true}]
+});
+
+test("confidential palette authority admits ED and every active Finance or Internal Oversight office assignee",async()=>{
+ const allowed=["Executive Director","Directorate of Internal Oversight","Internal Oversight","Internal Oversight Personnel","Internal Oversight Officer","Internal Oversight Staff","Director of Internal Oversight","Director Internal Oversight",...PAYMENT_SHEET_PALETTE_FINANCE_ROLES];
+ for(const role of allowed){
+  const resolved=await resolvePaymentSheetPaletteAuthority({
+   user:{uid:"registered-"+role,email:"person@example.org",token:"verified-firebase-token"},
+   verifyAuthority:async(_user,requested)=>requested===role?{verified:true,authorityRole:role}:{verified:false}
+  });
+  assert.equal(resolved,role,role+" remains supported for legacy exact-role register records");
+ }
+ for(const office of ["Finance","Finance Department","Finance Office","Finance Unit","Finance & Administration","Finance and Administration","Finance Administration","Directorate of Internal Oversight","Internal Oversight"]){
+  const resolved=await resolvePaymentSheetPaletteAuthority({
+   user:{uid:"office-assignee",email:"person@example.org",token:"verified-firebase-token"},
+   verifyAuthority:async()=>({verified:false}),
+   verifyOffice:async(_user,requested)=>requested===office
+  });
+  assert.equal(resolved,office,office+" assignments must admit all active personnel regardless of job title");
+ }
+ let officeCalls=0;
+ const denied=await resolvePaymentSheetPaletteAuthority({
+  user:{uid:"ordinary-member",token:"verified-firebase-token"},
+  verifyAuthority:async()=>({verified:false}),
+  verifyOffice:async()=>{officeCalls++;return false;}
+ });
+ assert.equal(denied,null,"ordinary member and administrator-only identities are not confidential-palette authorities");
+ assert.ok(officeCalls>0);
+ assert.equal(await resolvePaymentSheetPaletteAuthority({user:{uid:"missing-token"},verifyAuthority:async()=>({verified:true})}),null,"unverified or incomplete identity fails closed");
 });
 
 test("particulars are AES-256-GCM encrypted and bound to envelope and signer",async()=>{
@@ -256,6 +291,7 @@ test("real Gateway prepare route accepts multi-page PNG uploads and stores Gatew
   firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   verifyFreshEmail:async user=>user,
+  resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
   clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
  };
  const form=appendPngUploads(new FormData(),input,pages,source);
@@ -274,6 +310,7 @@ test("real Gateway prepare route rejects every signer PDF upload",async()=>{
  form.append("copy:preview-one",new Blob([await sourcePdf(1)],{type:"application/pdf"}),"signer.pdf");
  const ctx={
   authenticate:async()=>({uid:"owner-1",email:"owner@example.org",emailVerified:true}),
+  resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
   firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
@@ -286,6 +323,7 @@ test("real Gateway dispatcher keeps PNG preparation behind the dedicated payment
  const meta=memoryMeta(),storage=memoryStorage(),input=preparedManifest(),source=await sourcePdf(3),pages=preparedPngPages(input,3),form=appendPngUploads(new FormData(),input,pages,source);
  const ctx={
   authenticate:async()=>({uid:"owner-1",email:"owner@example.org",emailVerified:true}),
+  resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
   firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
@@ -304,6 +342,7 @@ test("legacy unbound payment signer-copy URLs are denied after invitation-sessio
  const ctx={
   authenticate:async request=>{const uid=request.headers.get("x-test-user")||"owner-1";return uid==="owner-1"?{uid,email:"owner@example.org",emailVerified:true}:{uid:"one-uid",email:"one@example.org",emailVerified:true};},
   verifyFreshEmail:async user=>user,
+  resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
   firestore:{get:(c,id)=>meta.get(c,id),create:(c,id,v)=>meta.create(c,id,v),update:(c,id,v)=>meta.update(c,id,v)},
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   clock:()=>new Date("2026-12-25T09:00:00Z"),corsHeaders:()=>({})
@@ -333,6 +372,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const ctx={
   authenticate:async request=>identities[request.headers.get("x-test-user")]||null,
   verifyFreshEmail:async user=>{if(user?.emailVerified!==true)throw Object.assign(new Error("email verification required"),{status:403});return user;},
+  resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
   firestore:{get:(c,id)=>{firestoreCollections.push(c);return meta.get(c,id);},list:(c,field,value,limit)=>{firestoreCollections.push(c);return meta.list(c,field,value,limit);},create:(c,id,v)=>{firestoreCollections.push(c);return meta.create(c,id,v);},update:(c,id,v)=>{firestoreCollections.push(c);return meta.update(c,id,v);}},
   storage:{put:item=>{storagePaths.push(item.path);return storage.put(item);},get:(path,id)=>{storagePaths.push(path);return storage.get(id);},delete:(path,id)=>{storagePaths.push(path);return storage.delete(id);}},
   audit:{write:async(id,event)=>{firestoreCollections.push("paymentSheets_audit");auditEvents.push(event);return{ok:true};}},
@@ -359,7 +399,9 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  assert.ok(mail.every(message=>Object.keys(message).sort().join(",")==="email,kind,link"),"payment emails carry only recipient, link and non-sensitive kind");
  assert.ok(mail.every(message=>!JSON.stringify(message).includes("125000")&&!JSON.stringify(message).includes("registeredName")),"payment amounts and particulars never enter email payloads");
  const ownerLink=mail.find(message=>message.kind==="owner").link;
- assert.match(ownerLink,/paymentOwnerSheet=/);assert.equal(new URL(ownerLink).searchParams.get("portal"),"Signature Platform","owner collection links open the Signature Portal route");
+ const ownerEmailToken=new URL(ownerLink).searchParams.get("emailSignToken");
+ assert.match(ownerEmailToken,/^irpa-payment-owner\./);
+ assert.equal(ownerEmailToken.slice("irpa-payment-owner.".length),id,"payer collection uses the normal email-signature entrypoint");
  let ownerSessionToken="";
  const ownerRows=async user=>{const response=await call("/api/payment-sheets/"+id+"/collection",{user,sessionToken:ownerSessionToken});const data=await response.json();if(data.sessionToken)ownerSessionToken=data.sessionToken;return data;};
  const unverifiedOwner=await call("/api/payment-sheets/"+id+"/collection",{user:"owner-unverified"});assert.equal(unverifiedOwner.status,403,"owner collection requires verified email");
@@ -384,8 +426,10 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  const signerOrder=[["preview-one","owner-as-signer","one@example.org"],["preview-two","two-uid","two@example.org"],["preview-three","three-uid","three@example.org"]];
  for(let index=0;index<signerOrder.length;index++){
   const [signerId,uid,email]=signerOrder[index],invite=mail.find(message=>message.kind==="signer"&&message.email===email);
-  assert.ok(invite,"the assigned signer received an invitation");assert.equal(new URL(invite.link).searchParams.get("portal"),"Signature Platform","signer invitations open the Signature Portal route");
-  const token=new URL(invite.link).searchParams.get("paymentSignerToken");
+  assert.ok(invite,"the assigned signer received an invitation");
+  const signerEmailToken=new URL(invite.link).searchParams.get("emailSignToken");
+  assert.match(signerEmailToken,/^irpa-payment-signer\./,"signer invitation uses the normal email-signature entrypoint");
+  const token=signerEmailToken.slice("irpa-payment-signer.".length);
   if(index===0){
    const requesterAsSigner=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:"owner-as-signer",body:{token}});
    assert.equal(requesterAsSigner.status,200,"the requester may sign when their verified email is explicitly assigned to that signer row");
@@ -408,7 +452,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
    assert.equal(crossCopy.status,403,signerId+" cannot read "+otherSigner+"'s masked copy");
    const otherInvite=mail.find(message=>message.kind==="signer"&&message.email===otherEmail);
    assert.ok(otherInvite,"each other signer has a separate controlled invitation");
-   const crossOpen=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/open",{method:"POST",user:uid,body:{token:new URL(otherInvite.link).searchParams.get("paymentSignerToken")}});
+   const crossOpen=await call("/api/payment-sheets/"+id+"/signers/"+otherSigner+"/open",{method:"POST",user:uid,body:{token:String(new URL(otherInvite.link).searchParams.get("emailSignToken")||"").replace(/^irpa-payment-signer\./,"")}});
    assert.equal(crossOpen.status,403,signerId+" cannot redeem "+otherSigner+"'s invitation");
   }
   for(const forbiddenUid of ["member-uid","stranger-uid"]){
@@ -484,7 +528,7 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  assert.equal(changedParticulars.status,200);const changedData=await changedParticulars.json();assert.equal(changedData.requiresResigning,true);assert.equal(changedData.status,"RESIGN_REQUIRED");assert.equal(changedData.notificationStatus,"SENT");
  const afterChange=await call("/api/payment-sheets/"+id+"/manage",{user:"owner-1"});const afterChangeData=await afterChange.json();assert.equal(afterChangeData.rows[0].mobileNumberVerified,false,"changing particulars invalidates prior mobile verification");
  const reissue=mail.filter(message=>message.kind==="signer"&&message.email==="one@example.org").at(-1);assert.ok(reissue,"changed signed particulars trigger a fresh signer invitation");
- const reissueToken=new URL(reissue.link).searchParams.get("paymentSignerToken");
+ const reissueToken=String(new URL(reissue.link).searchParams.get("emailSignToken")||"").replace(/^irpa-payment-signer\./,"");
  const reopen=await call("/api/payment-sheets/"+id+"/signers/preview-one/open",{method:"POST",user:"owner-as-signer",body:{token:reissueToken}});
  assert.equal(reopen.status,200);const reopenData=await reopen.json();assert.equal(reopenData.signer.status,"RESIGN_REQUIRED");
  const resigned=await call("/api/payment-sheets/"+id+"/signers/preview-one/sign",{method:"POST",user:"owner-as-signer",body:{sessionToken:reopenData.signer.sessionToken,signature:{type:"typed",value:"Synthetic Signer One Re-signed"},consent:true,confirmParticulars:true,particularsVersion:reopenData.signer.particularsVersion}});
@@ -712,7 +756,7 @@ test("failed payment-sheet invitations can be retried without resending already 
 
 test("structured Payment Sheet calculates seven days at TZS 12,500.50 in integer minor units",async()=>{
  const meta=memoryMeta(),service=createPaymentSheetService({meta,storage:memoryStorage(),env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
- const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"owner",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"owner"},signers:[{email:"seven-days@example.org",dailyAmount:"12500.50",days:7}]};
+ const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"owner",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"owner"},signers:[{email:"seven-days@example.org",paymentMethod:"mobile_money",dailyAmount:"12500.50",days:7}]};
  const created=await service.createStructured({input,requester:{uid:"owner",email:"owner@example.org"}});
  const record=await meta.get("paymentSheets",created.id);
  assert.equal(record.signers[0].dailyAmountMinorUnits,1250050);
@@ -724,8 +768,8 @@ test("structured Payment Sheet creation calculates totals and stores signer-isol
  const meta=memoryMeta(),storage=memoryStorage();
  const service=createPaymentSheetService({meta,storage,env:{},resolveActualDataGate:async()=>false,now:()=>new Date("2026-12-27T06:00:00Z")});
  const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"structured-owner",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"structured-owner"},signers:[
-  {email:"first@example.org",dailyAmount:25000,days:4},
-  {email:"second@example.org",dailyAmount:18000,days:3}
+  {email:"first@example.org",paymentMethod:"bank_account",dailyAmount:25000,days:4},
+  {email:"second@example.org",paymentMethod:"mobile_money",dailyAmount:18000,days:3}
  ]};
  const missingDeclaration={...input};delete missingDeclaration.confidentialityDeclaration;
  await assert.rejects(()=>service.createStructured({input:missingDeclaration,requester:{uid:"structured-owner",email:"owner@example.org"}}),error=>error.code==="PAYMENT_SHEET_DECLARATION_REQUIRED");
@@ -746,8 +790,8 @@ test("structured Payment Sheet creation calculates totals and stores signer-isol
  assert.equal(record.signers[0].dailyAmount,25000);
  assert.equal(record.signers[0].days,4);
  assert.equal(record.signers[0].amount,100000);
- assert.equal(record.paymentMethod,"signer_selected");
- assert.equal(record.signers[0].paymentMethod,null,"the sender does not select a receiving method");
+ assert.equal(record.paymentMethod,"requester_selected_per_payee");
+ assert.equal(record.signers[0].paymentMethod,"bank_account","the requester selects and locks the receiving method");
  assert.equal(record.signers[1].amount,54000);
  assert.equal(record.totalAmount,154000,"the calculated grand total is persisted on the payment-sheet record");
  assert.equal(record.recordOrigin,"TRIAL");
@@ -761,15 +805,15 @@ test("structured Payment Sheet creation calculates totals and stores signer-isol
  assert.equal(record.signers.every(row=>row.invitationStatus==="NOT_SENT"),true,"creation does not dispatch before the explicit send route");
 });
 
-test("structured Payment Sheet lets each signer select bank or mobile particulars and encrypts the selected details",async()=>{
+test("requester fixes each payee method; payees enter only matching receiving particulars",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
- const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"bank-owner",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"bank-owner"},signers:[{email:"mobile-signer@example.org",dailyAmount:25000,days:2},{email:"bank-signer@example.org",dailyAmount:18000,days:2}]};
+ const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"bank-owner",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"bank-owner"},signers:[{email:"mobile-signer@example.org",paymentMethod:"mobile_money",dailyAmount:25000,days:2},{email:"bank-signer@example.org",paymentMethod:"bank_account",dailyAmount:18000,days:2}]};
  const created=await service.createStructured({input,requester:{uid:"bank-owner",email:"owner@example.org"}});
  const record=await meta.get("paymentSheets",created.id),mobileId=record.signers[0].signerId,bankId=record.signers[1].signerId;
  record.signers[0].uid="mobile-signer-uid";record.signers[1].uid="bank-signer-uid";await meta.update("paymentSheets",created.id,record);
- const mobileSaved=await service.saveParticulars({id:created.id,signerId:mobileId,particulars:{paymentMethod:"mobile_money",provider:"Synthetic Provider",mobileNumber:"+255700000001",registeredName:"Synthetic Mobile Signer"},actor:{uid:"mobile-signer-uid"}});
+ const mobileSaved=await service.saveParticulars({id:created.id,signerId:mobileId,particulars:{provider:"Synthetic Provider",mobileNumber:"+255700000001",registeredName:"Synthetic Mobile Signer"},actor:{uid:"mobile-signer-uid"}});
  assert.equal(mobileSaved.ok,true);
- const bankSaved=await service.saveParticulars({id:created.id,signerId:bankId,particulars:{paymentMethod:"bank_account",bankName:"Synthetic Global Bank",accountName:"Synthetic Bank Signer",accountNumber:"123456789",bankCountry:"GB",swiftCode:"SYNHGB2L"},actor:{uid:"bank-signer-uid"}});
+ const bankSaved=await service.saveParticulars({id:created.id,signerId:bankId,particulars:{bankName:"Synthetic Global Bank",accountName:"Synthetic Bank Signer",accountNumber:"123456789",bankCountry:"GB",swiftCode:"SYNHGB2L"},actor:{uid:"bank-signer-uid"}});
  assert.equal(bankSaved.ok,true);
  const updated=await meta.get("paymentSheets",created.id);
  assert.equal(updated.signers[0].paymentMethod,"mobile_money");
@@ -780,14 +824,98 @@ test("structured Payment Sheet lets each signer select bank or mobile particular
  assert.equal(bank.paymentMethod,"bank_account");assert.equal(bank.swiftCode,"SYNHGB2L");
 });
 
-test("structured Payment Sheet rejects invalid methods, duplicate signer emails and invalid day counts",async()=>{
+test("structured Payment Sheet rejects payee method changes, invalid methods and invalid day counts",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{}});
- const base={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"owner",title:"Field allowance",period:"December",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T04:00:00.000Z",actorUid:"owner"},signers:[{email:"one@example.org",dailyAmount:100,days:2}]};
+ const base={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"owner",title:"Field allowance",period:"December",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T04:00:00.000Z",actorUid:"owner"},signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:100,days:2}]};
  const created=await service.createStructured({input:base,requester:{uid:"owner",email:"owner@example.org"}});
  const record=await meta.get("paymentSheets",created.id),signerId=record.signers[0].signerId;record.signers[0].uid="signer-uid";await meta.update("paymentSheets",created.id,record);
- await assert.rejects(()=>service.saveParticulars({id:created.id,signerId,particulars:{paymentMethod:"cash"},actor:{uid:"signer-uid"}}),e=>e.code==="PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
+ await assert.rejects(()=>service.saveParticulars({id:created.id,signerId,particulars:{paymentMethod:"mobile_money"},actor:{uid:"signer-uid"}}),e=>e.code==="PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
  await assert.rejects(()=>service.createStructured({input:{...base,signers:[...base.signers,{...base.signers[0]}]},requester:{uid:"owner"}}),e=>e.code==="PAYMENT_SHEET_SIGNER_EMAIL_INVALID");
- await assert.rejects(()=>service.createStructured({input:{...base,signers:[{email:"one@example.org",dailyAmount:100,days:1.5}]},requester:{uid:"owner"}}),e=>e.code==="PAYMENT_SHEET_AMOUNT_INVALID");
+ await assert.rejects(()=>service.createStructured({input:{...base,signers:[{email:"one@example.org",paymentMethod:"cash",dailyAmount:100,days:2}]},requester:{uid:"owner"}},),e=>e.code==="PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
+ await assert.rejects(()=>service.createStructured({input:{...base,signers:[{email:"one@example.org",dailyAmount:100,days:2}]},requester:{uid:"owner"}}),e=>e.code==="PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
+ await assert.rejects(()=>service.createStructured({input:{...base,signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:100,days:1.5}]},requester:{uid:"owner"}}),e=>e.code==="PAYMENT_SHEET_AMOUNT_INVALID");
  await assert.rejects(()=>service.createStructured({input:{...base,dataMode:"ACTUAL",actualDataConfirmed:true},requester:{uid:"owner"}}),e=>e.code==="PAYMENT_SHEET_ACTUAL_DATA_GATE_CLOSED");
  assert.equal((await meta.list("paymentSheets")).length,1,"invalid follow-up requests do not create extra payment sheets");
+});
+
+test("requester can assign methods to earlier unsigned structured rows and the payee method is then locked",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{}});
+ const legacy={id:"PAY-LEGACY-0001",documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",confidentialityDeclaration:{accepted:true},paymentMethod:"signer_selected",signers:[
+  {signerId:"legacy-one",email:"one@example.org",status:"PENDING",paymentMethod:null,particularsCiphertext:null,particularsVersion:0},
+  {signerId:"legacy-two",email:"two@example.org",status:"PENDING",paymentMethod:null,particularsCiphertext:null,particularsVersion:0}
+ ],audit:[]};
+ await meta.create("paymentSheets",legacy.id,legacy);
+ const first=await service.setRequesterPaymentMethod({id:legacy.id,signerId:"legacy-one",paymentMethod:"mobile_money",actor:{uid:"payer-uid"}});
+ assert.equal(first.ok,true);assert.equal(first.allPayeeMethodsAssigned,false);
+ let stored=await meta.get("paymentSheets",legacy.id);
+ assert.equal(stored.signers[0].paymentMethod,"mobile_money");
+ assert.equal(stored.paymentMethod,"requester_selection_pending");
+ await assert.rejects(()=>service.setRequesterPaymentMethod({id:legacy.id,signerId:"legacy-two",paymentMethod:"bank_account",actor:{uid:"wrong-user"}}),error=>error.code==="PAYMENT_SHEET_OWNER_REQUIRED");
+ const second=await service.setRequesterPaymentMethod({id:legacy.id,signerId:"legacy-two",paymentMethod:"bank_account",actor:{uid:"payer-uid"}});
+ assert.equal(second.allPayeeMethodsAssigned,true);
+ stored=await meta.get("paymentSheets",legacy.id);
+ assert.equal(stored.paymentMethod,"requester_selected_per_payee");
+ assert.deepEqual(stored.signers.map(row=>row.paymentMethod),["mobile_money","bank_account"]);
+ assert.ok(stored.audit.some(event=>event.event==="PAYMENT_SHEET_REQUESTER_METHOD_ASSIGNED"&&event.signerId==="legacy-one"));
+ await assert.rejects(()=>service.setRequesterPaymentMethod({id:legacy.id,signerId:"legacy-one",paymentMethod:"bank_account",actor:{uid:"payer-uid"}}),error=>error.code==="PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
+});
+
+test("payer method assignment is blocked after payee particulars or signature exist",async()=>{
+ const meta=memoryMeta(),service=createPaymentSheetService({meta,storage:memoryStorage(),env:{}});
+ const record={id:"PAY-LEGACY-0002",documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",ownerCollectionEmail:"payer@example.org",confidentialityDeclaration:{accepted:true},paymentMethod:"signer_selected",audit:[],signers:[
+  {signerId:"details-saved",status:"PENDING",paymentMethod:null,particularsCiphertext:{ciphertext:"synthetic"},particularsVersion:1},
+  {signerId:"signed-row",status:"SIGNED",paymentMethod:null,particularsCiphertext:null,particularsVersion:0,signatureStorageId:"signature-1"}
+ ]};
+ await meta.create("paymentSheets",record.id,record);
+ await assert.rejects(()=>service.setRequesterPaymentMethod({id:record.id,signerId:"details-saved",paymentMethod:"bank_account",actor:{uid:"payer-uid"}}),error=>error.code==="PAYMENT_SHEET_PAYMENT_METHOD_PARTICULARS_EXIST");
+ await assert.rejects(()=>service.setRequesterPaymentMethod({id:record.id,signerId:"signed-row",paymentMethod:"mobile_money",actor:{uid:"payer-uid"}}),error=>error.code==="PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
+});
+
+
+test("payment invitation is recipient-bound, expires, and cannot be reused after signing",async()=>{
+ const now=new Date("2026-12-27T12:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
+ const id="PAY-INVITE-12345678",signerId="row-one",secret="a".repeat(64);
+ await meta.create("paymentSheets",id,{
+  id,documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",
+  confidentialityDeclaration:{accepted:true},originalHash:"source-hash",audit:[],signerCopies:[],
+  signers:[{signerId,email:"payee@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",
+   tokenHash:await sha256Hex(new TextEncoder().encode(secret)),emailHash:await sha256Hex(new TextEncoder().encode("payee@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()+60_000).toISOString(),
+   emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
+ });
+ const service=createPaymentSheetService({meta,storage,env:{},now:()=>now});
+ const token=id+"."+signerId+"."+secret;
+ await assert.rejects(()=>service.openSigner({id,signerId,token,user:{uid:"other-uid",email:"other@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+ const relabelled=await meta.get("paymentSheets",id);relabelled.signers[0].email="forwarded@example.org";await meta.update("paymentSheets",id,relabelled);
+ await assert.rejects(()=>service.openSigner({id,signerId,token,user:{uid:"forwarded-uid",email:"forwarded@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+ relabelled.signers[0].email="payee@example.org";await meta.update("paymentSheets",id,relabelled);
+ const opened=await service.openSigner({id,signerId,token,user:{uid:"payee-uid",email:"payee@example.org",emailVerified:true}});
+ assert.ok(opened.signer.sessionToken);
+ const signed=await meta.get("paymentSheets",id);
+ signed.signers[0].status="SIGNED";
+ signed.signers[0].emailLinkStatus="used";
+ signed.signers[0].sessionTokenHash=null;
+ signed.signers[0].sessionExpiresAt=null;
+ await meta.update("paymentSheets",id,signed);
+ await assert.rejects(()=>service.signPaymentRow({id,signerId,sessionToken:opened.signer.sessionToken,signature:"",consent:true,confirmParticulars:true,particularsVersion:0,user:{uid:"payee-uid",email:"payee@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN");
+ await assert.rejects(()=>service.openSigner({id,signerId,token,user:{uid:"payee-uid",email:"payee@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
+
+ const expiredId="PAY-INVITE-EXPIRED1",expiredSecret="b".repeat(64);
+ await meta.create("paymentSheets",expiredId,{
+  id:expiredId,documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",
+  confidentialityDeclaration:{accepted:true},originalHash:"source-hash",audit:[],signerCopies:[],
+  signers:[{signerId,email:"expired@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",
+   tokenHash:await sha256Hex(new TextEncoder().encode(expiredSecret)),emailHash:await sha256Hex(new TextEncoder().encode("expired@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()-1).toISOString(),
+   emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
+ });
+ await assert.rejects(()=>service.openSigner({id:expiredId,signerId,token:expiredId+"."+signerId+"."+expiredSecret,user:{uid:"expired-uid",email:"expired@example.org",emailVerified:true}}),error=>error.status===410);
+ const legacyId="PAY-INVITE-LEGACY1",legacySecret="c".repeat(64);
+ await meta.create("paymentSheets",legacyId,{
+  id:legacyId,documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",
+  confidentialityDeclaration:{accepted:true},originalHash:"source-hash",audit:[],signerCopies:[],
+  signers:[{signerId,email:"legacy@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",
+   tokenHash:await sha256Hex(new TextEncoder().encode(legacySecret)),emailHash:await sha256Hex(new TextEncoder().encode("legacy@example.org")),emailLinkStatus:"issued",
+   emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
+ });
+ await assert.rejects(()=>service.openSigner({id:legacyId,signerId,token:legacyId+"."+signerId+"."+legacySecret,user:{uid:"legacy-uid",email:"legacy@example.org",emailVerified:true}}),error=>error.status===410&&error.code==="PAYMENT_SHEET_INVITATION_EXPIRED");
+
 });
