@@ -138,6 +138,7 @@ test("Finance accounting administration UI is limited to Finance operators rathe
 
 test("Financial journals and ledger administration remain restricted to authorised Finance roles", () => {
   const rules = read("firestore.rules");
+  const app = read("src/App.jsx");
   const journal = rules.match(/match \/financeJournalBatches\/\{id\}\{([\s\S]*?)\n\s*match \/financePeriods/);
   assert.ok(journal, "journal rules must remain explicitly scoped");
   assert.match(journal[1], /allow read:if financePortfolioViewer\(\)\|\|trialFinanceRead\(resource\.data\)/);
@@ -149,5 +150,5 @@ test("Financial journals and ledger administration remain restricted to authoris
   assert.match(ledger[1], /allow create:if \(false\)/);
   assert.match(ledger[1], /allow update:if \(false\)/);
   assert.match(rules, /function financePortfolioViewer\(\)\{return !admin\(\)&&\(financeRoleClaim/);
-  assert.match(rules, /function financePersonnel\(\)\{return !admin\(\)&&\(financeDirector\(\)\|\|financeDepartmentMember\(\)\)/);
+  assert.match(rules, /function financeRegisterStaffRole\(\)\{return anyInstitutionalRole\(/);\n  assert.match(rules, /function financePersonnel\(\)\{return !admin\(\)&&\(financeDirector\(\)\|\|financeDepartmentMember\(\)\|\|financeRegisterStaffRole\(\)\)/);\n  assert.match(finance, /FINANCE_STAFF_ROLE_KEYS/);\n  assert.match(finance, /roleAssignments/);\n  assert.match(app, /function financeRegisterRoles\(record\)/);
 });
