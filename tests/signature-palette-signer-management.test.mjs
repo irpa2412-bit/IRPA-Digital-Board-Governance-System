@@ -197,11 +197,11 @@ test("payment signing uses a payment-only pad copy while the shared signature pa
   assert.ok(paymentPage.includes('selectBankRecord(bank)'));
 });
 
-test("Payment Sheet palette is available to verified Signature Portal users after the declaration",()=>{
+test("Payment Sheet palette requires the existing registered office authority after the declaration",()=>{
   assert.ok(uploadSource.includes('"/api/payment-sheets/palette-access"'));
   assert.ok(uploadSource.includes('const paymentSheetPaletteAllowed=paletteAccess.status==="allowed"'));
   assert.ok(uploadSource.includes("{paymentSheetPaletteAllowed&&<label"));
   assert.ok(uploadSource.includes('declarationAccepted&&paymentSheetPaletteAllowed&&signingType==="PAYMENT_SHEET"'));
   assert.ok(uploadSource.includes('paletteAccess.status==="denied"'));
-  assert.ok(!uploadSource.includes("registered Finance Persons"));
+  assert.ok(uploadSource.includes("registered Finance Persons"));
 });
