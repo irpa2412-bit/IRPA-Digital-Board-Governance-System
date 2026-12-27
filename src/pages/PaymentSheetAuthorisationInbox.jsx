@@ -32,7 +32,7 @@ export default function PaymentSheetAuthorisationInbox(){
     }
     return next;
    });
-  }catch(e){setAvailabilityReason("No authorisation items can be shown because the Gateway check failed.");setError(e?.message||"Unable to retrieve Payment Sheet authorisations.");}
+  }catch(e){const reason=e?.message||"Unable to retrieve Payment Sheet authorisations.";setAvailable(false);setAuthority(null);setTasks([]);setAvailabilityReason("No authorisation items are shown: "+reason);setError(reason);}
   finally{setLoading(false);}
  },[gateway]);
  useEffect(()=>{void refresh();},[refresh]);
