@@ -66,7 +66,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
   </>}
   <section className="panel signature-type-selection" data-testid="signature-type-gate" aria-label="Signing declaration and type selection">
    <h3>Signing declaration and type</h3>
-   <label className="signature-payment-declaration" data-testid="signature-type-declaration">
+   <label className="signature-confidential-payment-declaration" data-testid="signature-type-declaration">
     <input type="checkbox" checked={declarationAccepted} onChange={event=>{
      setDeclarationAccepted(event.target.checked);
      if(!event.target.checked)setSigningType("");
@@ -74,7 +74,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
     <span><strong>Declaration:</strong> I confirm that I am authorised to initiate this signing workflow, have selected the correct signing type, and understand that each invited payee receives an individual payment sheet prepared for their own particulars and signature.</span>
    </label>
    {!declarationAccepted
-    ? <p className="signature-payment-locked" role="status">Complete the declaration before selecting a signing type or opening a signature palette.</p>
+    ? <p className="signature-confidential-payment-locked" role="status">Complete the declaration before selecting a signing type or opening a signature palette.</p>
     : <fieldset className="signature-type-choice-group" data-testid="signature-type-selection" aria-describedby="signature-type-choice-help">
        <legend>Choose signing type</legend>
        <p id="signature-type-choice-help" className="signature-type-choice-group__help">Select one signing route. The matching palette opens only after you choose it.</p>
