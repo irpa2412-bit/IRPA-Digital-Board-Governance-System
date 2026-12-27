@@ -108,6 +108,7 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  assert.equal(sent.status,200);
  assert.equal(mail.filter(item=>item.kind==="signer").length,2);
  assert.equal(mail.filter(item=>item.kind==="owner").length,1);
+  const signerLink=new URL(mail.find(item=>item.kind==="signer").link);\n  assert.ok(signerLink.searchParams.get("paymentSignerToken"),"payee invitations use the direct payment-signing route");\n  assert.equal(signerLink.searchParams.has("emailSignToken"),false,"new payee links do not use the generic email-signing wrapper");\n  const ownerLink=new URL(mail.find(item=>item.kind==="owner").link);\n  assert.equal(ownerLink.searchParams.get("paymentOwnerSheet"),sheetId,"the payer link opens the owner payment pane directly");
  const earlyAssignment=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"ed@example.org"}});
  assert.equal(earlyAssignment.status,409,"the requester cannot nominate an authoriser before a payee signs");
  assert.equal((await earlyAssignment.json()).code,"PAYMENT_SHEET_AUTHORISER_REASSIGN_AFTER_SIGNING");
@@ -371,12 +372,12 @@ test("unmatched authoriser returns NO_AUTHORISER without blocking payee dispatch
   mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}},
   corsHeaders:()=>({})
  };
- const declaration={accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"};
+ const paymentSheetDeclaration={accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"};
  const create=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
   method:"POST",headers:{"content-type":"application/json"},
   body:JSON.stringify({documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",title:"Field allowance",period:"December 2026",
    ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",
-   confidentialityDeclaration:declaration,signers:[{email:"payee@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:2}]})
+   paymentSheetDeclaration,signers:[{email:"payee@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:2}]})
  }),ctx);
  assert.equal(create.status,201);
  const created=await create.json(),sheetId=created.id;
