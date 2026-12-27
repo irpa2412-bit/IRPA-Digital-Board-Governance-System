@@ -56,8 +56,12 @@ export function createApproverAuthorisationRouter(deps){
    const live=grants.filter(g=>String(g.employeeUid)===uid&&String(g.grantType||"").toUpperCase()==="INITIATOR"&&["ACTIVE","APPROVED"].includes(String(g.status||"").toUpperCase())&&date(g.effectiveFrom)&&date(g.effectiveFrom)<=now&&(!g.effectiveTo||endDate(g.effectiveTo)>=now));
    const portalForType=type=>{if(FINANCE_APPROVAL_DOC_TYPES.includes(type))return "FINANCE";const portal=String(IRPA_DOCUMENT_TYPES[type]?.destinationPortal||IRPA_DOCUMENT_TYPES[type]?.portal||"").toUpperCase();return portal==="DOCUMENTS PORTAL"?"DOCUMENTS":(portal==="PROCUREMENT PORTAL"||portal==="AUTHORIZATION & APPROVALS")?"PROCUREMENT":portal==="FINANCE PORTFOLIO"?"FINANCE":null;};
    const portals=new Set(),documentTypes=new Set();
-   for(const grant of live){const types=Array.isArray(grant.docTypes)?grant.docTypes:[];for(const type of [...Object.keys(IRPA_DOCUMENT_TYPES),...FINANCE_APPROVAL_DOC_TYPES]){if(IRPA_DOCUMENT_TYPES[type]?.registration===false)continue;const scope=portalForType(type);if(!scope)continue;const portal=String(grant.portal||"").toUpperCase();const aliases={DOCUMENTS:"DOCUMENTS","DOCUMENTS PORTAL":"DOCUMENTS",PROCUREMENT:"PROCUREMENT","PROCUREMENT PORTAL":"PROCUREMENT",FINANCE:"FINANCE","FINANCE PORTFOLIO":"FINANCE"};if(portal!=="BOTH"&&aliases[portal]!==scope)continue;if(!types.includes("*")&&!types.includes(type))continue;portals.add(scope);documentTypes.add(type);}}
-   return json({ok:true,portals:[...portals],documentTypes:[...documentTypes]},200,headers);
+   const registeredTypes=[...Object.keys(IRPA_DOCUMENT_TYPES),...FINANCE_APPROVAL_DOC_TYPES].filter(type=>IRPA_DOCUMENT_TYPES[type]?.registration!==false);
+   // The current ED appointment is inherent initiation authority; it does not
+   // require an ED-issued self-grant. Keep the selectable scope registry-bound.
+   if(ed(employee))for(const type of registeredTypes){const scope=portalForType(type);if(scope){portals.add(scope);documentTypes.add(type);}}
+   for(const grant of live){const types=Array.isArray(grant.docTypes)?grant.docTypes:[];for(const type of registeredTypes){const scope=portalForType(type);if(!scope)continue;const portal=String(grant.portal||"").toUpperCase();const aliases={DOCUMENTS:"DOCUMENTS","DOCUMENTS PORTAL":"DOCUMENTS",PROCUREMENT:"PROCUREMENT","PROCUREMENT PORTAL":"PROCUREMENT",FINANCE:"FINANCE","FINANCE PORTFOLIO":"FINANCE"};if(portal!=="BOTH"&&aliases[portal]!==scope)continue;if(!types.includes("*")&&!types.includes(type))continue;portals.add(scope);documentTypes.add(type);}}
+   return json({ok:true,portals:[...portals],documentTypes:[...documentTypes],authoritySource:ed(employee)?"CURRENT_EXECUTIVE_DIRECTOR_APPOINTMENT":"ACTIVE_INITIATOR_GRANT"},200,headers);
   }
   if(pathname==="/api/authorization/approver-options"){
    const headers=corsHeaders(request);if(request.method!=="GET")return json({ok:false,error:"Method not allowed."},405,headers);
