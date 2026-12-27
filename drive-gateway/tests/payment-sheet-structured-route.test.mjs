@@ -42,6 +42,26 @@ test("structured create route persists calculated rows through the real Gateway 
  assert.equal(mail.length,0,"create route stores the draft; dispatch remains the explicit send route");
 });
 
+test("palette access endpoint admits every verified Finance and Internal Oversight office label",async()=>{
+ let assignedRole="";
+ const ctx={
+  authenticate:async()=>({uid:"office-assignee",email:"person@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentPaletteAuthority:async()=>assignedRole,
+  corsHeaders:()=>({})
+ };
+ const offices=[
+  "Finance","Finance Department","Finance Office","Finance Unit","Finance & Administration",
+  "Finance and Administration","Finance Administration","Directorate of Internal Oversight","Internal Oversight"
+ ];
+ for(const office of offices){
+  assignedRole=office;
+  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/palette-access"),ctx);
+  assert.equal(response.status,200,office+" should resolve normally");
+  assert.deepEqual(await response.json(),{ok:true,allowed:true,authorityRole:office},office+" is a verified permitted office");
+ }
+});
+
 test("palette access endpoint returns only the authenticated account's registered role result",async()=>{
  const ctx={
   authenticate:async request=>({uid:request.headers.get("x-test-uid")||"ordinary-member",email:"person@example.org",emailVerified:true}),
