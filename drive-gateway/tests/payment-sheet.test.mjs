@@ -26,8 +26,10 @@ function createPaymentSheetService(options={}){
   verifyPaymentSheetExecutiveDirector:options.verifyPaymentSheetExecutiveDirector||(async actor=>String(actor?.uid||"")===syntheticAuthoriser.uid)
  });
  const createStructured=service.createStructured.bind(service);
- service.createStructured=args=>createStructured({...args,input:{...args.input,financeAttendantUid:args.input.financeAttendantUid||syntheticFinanceAttendant.uid}});
- return service;
+ return {
+  ...service,
+  createStructured:args=>createStructured({...args,input:{...args.input,financeAttendantUid:args.input.financeAttendantUid||syntheticFinanceAttendant.uid}})
+ };
 }
 
 const paletteAuthorityForTest=user=>({
@@ -391,6 +393,10 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   authenticate:async request=>identities[request.headers.get("x-test-user")]||null,
   verifyFreshEmail:async user=>{if(user?.emailVerified!==true)throw Object.assign(new Error("email verification required"),{status:403});return user;},
   resolvePaymentPaletteAuthority:async user=>paletteAuthorityForTest(user),
+  resolvePaymentSheetAuthoriserCandidates:async requesterUid=>requesterUid!=="ed-uid"?[{uid:"ed-uid",displayName:"Synthetic Executive Director",email:"ed@example.org",authorityRole:"Executive Director",appointmentTitle:"Executive Director",delegated:false,ruleVersion:"TEST"}]:[],
+  assertPaymentSheetAuthoriserEligible:async ({requesterUid,authoriserUid})=>authoriserUid==="ed-uid"&&requesterUid!=="ed-uid"?{uid:"ed-uid",displayName:"Synthetic Executive Director",email:"ed@example.org",authorityRole:"Executive Director",appointmentTitle:"Executive Director",delegated:false,ruleVersion:"TEST"}:Promise.reject(Object.assign(new Error("Not eligible"),{status:403,code:"APPROVER_NOT_ELIGIBLE"})),
+  resolvePaymentSheetFinanceAttendant:async uid=>uid==="finance-uid"?{uid,displayName:"Synthetic Finance Attendant",sourceCollection:"employees",sourceRecordId:uid,engagementType:"Staff"}:null,
+  verifyPaymentSheetExecutiveDirector:async user=>user?.uid==="ed-uid",
   firestore:{get:(c,id)=>{firestoreCollections.push(c);return meta.get(c,id);},list:(c,field,value,limit)=>{firestoreCollections.push(c);return meta.list(c,field,value,limit);},create:(c,id,v)=>{firestoreCollections.push(c);return meta.create(c,id,v);},update:(c,id,v)=>{firestoreCollections.push(c);return meta.update(c,id,v);}},
   storage:{put:item=>{storagePaths.push(item.path);return storage.put(item);},get:(path,id)=>{storagePaths.push(path);return storage.get(id);},delete:(path,id)=>{storagePaths.push(path);return storage.delete(id);}},
   audit:{write:async(id,event)=>{firestoreCollections.push("paymentSheets_audit");auditEvents.push(event);return{ok:true};}},
@@ -1036,7 +1042,7 @@ test("Finance attendant is bound to an active Employee/Member UID and stale or u
 });
 test("document owner or current ED may reassign Finance attendant by a registered UID only",async()=>{
  const meta=memoryMeta(),storage=memoryStorage();
- const people={one:{uid:"attendant-one",displayName:"One",sourceCollection:"employees",sourceRecordId:"attendant-one"},two:{uid:"attendant-two",displayName:"Two",sourceCollection:"members",sourceRecordId:"attendant-two"}};
+ const people={"attendant-one":{uid:"attendant-one",displayName:"One",sourceCollection:"employees",sourceRecordId:"attendant-one"},"attendant-two":{uid:"attendant-two",displayName:"Two",sourceCollection:"members",sourceRecordId:"attendant-two"}};
  const service=createPaymentSheetServiceImpl({
   meta,storage,env:{},resolvePaymentSheetFinanceAttendant:async uid=>people[uid]||null,
   verifyPaymentSheetExecutiveDirector:async actor=>actor?.uid==="current-ed"
