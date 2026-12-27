@@ -7,13 +7,13 @@ const fail=(message,status=400,code="PAYMENT_SHEET_REQUEST_INVALID")=>Object.ass
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers});
 async function requireFreshUser(ctx,request){const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");if(typeof ctx.verifyFreshEmail!=="function")throw fail("Fresh Firebase email verification is unavailable.",503,"PAYMENT_SHEET_EMAIL_VERIFICATION_UNAVAILABLE");return ctx.verifyFreshEmail(user);}
 async function resolvePaletteAuthority(ctx,user){
- if(typeof ctx.resolvePaymentPaletteAuthority!=="function")throw fail("Confidential Payment Sheet authority verification is unavailable.",503,"PAYMENT_SHEET_PALETTE_AUTHORITY_UNAVAILABLE");
+ if(typeof ctx.resolvePaymentPaletteAuthority!=="function")throw fail("Payment Sheet authority verification is unavailable.",503,"PAYMENT_SHEET_PALETTE_AUTHORITY_UNAVAILABLE");
  const role=await ctx.resolvePaymentPaletteAuthority(user);
  return typeof role==="string"&&PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES.some(allowed=>allowed.toLowerCase()===role.trim().toLowerCase())?PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES.find(allowed=>allowed.toLowerCase()===role.trim().toLowerCase()):null;
 }
 async function requirePaletteAuthority(ctx,user){
  const role=await resolvePaletteAuthority(ctx,user);
- if(!role)throw fail("The CONFIDENTIAL Payment Sheet palette is restricted to the Executive Director, Director of Internal Oversight and registered Finance Persons.",403,"PAYMENT_SHEET_PALETTE_FORBIDDEN");
+ if(!role)throw fail("The Payment Sheet palette is restricted to the Executive Director, Director of Internal Oversight and registered Finance Persons.",403,"PAYMENT_SHEET_PALETTE_FORBIDDEN");
  return role;
 }
 async function requirePaymentSheetCreator(ctx,user){
@@ -93,7 +93,7 @@ export async function handlePaymentSheetRoute(request,ctx){
  const cleanupMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/cleanup-trial$/);
  try{
   const service=serviceFor(ctx);
-  if(method==="POST"&&preparePath)throw fail("The PDF/raster-masking Payment Sheet preparation route has been retired. Use the structured confidential Payment Sheet workflow.",410,"PAYMENT_SHEET_LEGACY_MASKING_RETIRED");
+  if(method==="POST"&&preparePath)throw fail("The PDF/raster-masking Payment Sheet preparation route has been retired. Use the structured Payment Sheet workflow.",410,"PAYMENT_SHEET_LEGACY_MASKING_RETIRED");
   if(method==="GET"&&authorisationTasksPath){
    const user=await requireFreshUser(ctx,request);
    if(typeof ctx.resolvePaymentSheetAuthoriser!=="function")throw fail("The Executive Director/delegation authority resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
