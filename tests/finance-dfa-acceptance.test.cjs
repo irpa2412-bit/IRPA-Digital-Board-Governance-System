@@ -131,7 +131,7 @@ test("Authorization portal is open to all signed-in users while Finance inbox co
 
 test("Finance accounting administration UI is limited to Finance operators rather than every portal visitor or approver", () => {
   const finance = read("src/pages/FinancePortfolio.jsx");
-  assert.match(finance, /financeAdministrationAccess=financeStaff\\|\\|roleCandidates\\.some/);
+  assert.ok(finance.includes("financeAdministrationAccess=financeStaff||roleCandidates.some"), "Finance administration access must be derived from Finance personnel or recognised Finance roles.");
   assert.match(finance, /!isAdmin&&!viewerOnly&&financeAdministrationAccess&&<><ControlledDocumentUpload/);
   assert.match(finance, /RESTRICTED FINANCE ADMINISTRATION/);
 });
