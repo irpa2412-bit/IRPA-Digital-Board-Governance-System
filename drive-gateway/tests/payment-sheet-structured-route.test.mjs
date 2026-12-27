@@ -11,7 +11,6 @@ test("structured create route persists calculated rows through the real Gateway 
   authenticate:async()=>({uid:"requester-uid",email:"requester@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
   resolvePaymentPaletteAuthority:async user=>user?.uid==="requester-uid"?"Finance Personnel":null,
-  resolvePaymentSheetAuthoriserEmail:async email=>email==="ed@example.org"?{authorised:true,status:"ASSIGNED",uid:"ed-uid",email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"},
   corsHeaders:()=>({}),
   paymentSheetEncryptionKey:"",
   paymentSheetActualDataGate:async()=>false,
@@ -87,7 +86,7 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  const created=await call("/api/payment-sheets/structured",{method:"POST",body:{
   documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",
   title:"Field allowance",period:"December 2026",
-  ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",authoriserEmail:"ed@example.org",
+  ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",
   confidentialityDeclaration:declaration,
   signers:[
    {email:"requester@example.org",paymentMethod:"bank_account",dailyAmountMinorUnits:3000000,days:3},
@@ -97,8 +96,8 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  assert.equal(created.status,201);
  const createdData=await created.json(),sheetId=createdData.id;
  assert.equal(createdData.signers.length,2);
- assert.equal(createdData.authoriserStatus,"ASSIGNED");
- assert.equal(createdData.authoriserEmail,"ed@example.org");
+ assert.equal(createdData.authoriserStatus,"NO_AUTHORISER");
+ assert.equal(createdData.authoriserEmail,"");
  const initialRecord=await meta.get("paymentSheets",sheetId);
  assert.equal(initialRecord.confidentialityDeclaration.accepted,true);
  assert.equal(initialRecord.authoriserStatus,"NO_AUTHORISER","the requester assigns an authoriser only after at least one payee signs");
