@@ -221,6 +221,22 @@ test("Gateway builds metadata-free image-only multi-page PDFs from PNG pages and
  const after=await meta.get("paymentSheets",result.id);
  assert.equal(after.signers[0].uid,"one-uid");assert.equal(after.signers[1].uid,null);
 });
+test("requester-as-signer receives only the explicitly assigned signer copy",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2026-12-27T06:00:00Z")});
+ const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
+ const result=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1",email:"owner@example.org"},preparedPages:pages});
+ const record=await meta.get("paymentSheets",result.id);
+ record.signers.forEach(row=>row.invitationStatus="SENT");
+ await meta.update("paymentSheets",result.id,record);
+ const assigned=await service.getSignerCopy({id:result.id,signerId:"preview-one",user:{uid:"owner-1",email:"one@example.org",emailVerified:true}});
+ assert.equal(await sha256Hex(assigned.bytes),record.signerCopies.find(item=>item.signerId==="preview-one").copyHash,"the requester can sign only where their verified email is explicitly assigned");
+ await assert.rejects(()=>service.getSignerCopy({id:result.id,signerId:"preview-two",user:{uid:"owner-1",email:"one@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
+ await assert.rejects(()=>service.getSignerCopy({id:result.id,signerId:"preview-one",user:{uid:"owner-1",email:"owner@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN","owner authority alone does not expose a signer's isolated copy");
+ const after=await meta.get("paymentSheets",result.id);
+ assert.equal(after.signers.find(row=>row.signerId==="preview-one").uid,"owner-1");
+ assert.equal(after.signers.find(row=>row.signerId==="preview-two").uid,null,"no identity binding occurs for another person's row");
+});
+
 test("realistic Letter-size upload budgets stay within the Free request and memory envelope",async()=>{
  const input=preparedManifest(),source=await sourcePdf(3),pages=preparedPngPages(input,3);
  const uploadBytes=source.byteLength+pages.reduce((sum,page)=>sum+page.bytes.byteLength,0);
@@ -365,15 +381,15 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
  for(const uid of ["one-uid","member-uid","stranger-uid"]){
   const forbiddenCollection=await call("/api/payment-sheets/"+id+"/collection",{user:uid});assert.equal(forbiddenCollection.status,403,uid+" cannot read the owner collection");
  }
- const signerOrder=[["preview-one","one-uid","one@example.org"],["preview-two","two-uid","two@example.org"],["preview-three","three-uid","three@example.org"]];
+ const signerOrder=[["preview-one","owner-as-signer","one@example.org"],["preview-two","two-uid","two@example.org"],["preview-three","three-uid","three@example.org"]];
  for(let index=0;index<signerOrder.length;index++){
   const [signerId,uid,email]=signerOrder[index],invite=mail.find(message=>message.kind==="signer"&&message.email===email);
   assert.ok(invite,"the assigned signer received an invitation");assert.equal(new URL(invite.link).searchParams.get("portal"),"Signature Platform","signer invitations open the Signature Portal route");
   const token=new URL(invite.link).searchParams.get("paymentSignerToken");
   if(index===0){
    const requesterAsSigner=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:"owner-as-signer",body:{token}});
-   assert.equal(requesterAsSigner.status,403,"the requester UID cannot redeem a signer invitation even when its email matches");
-   assert.equal((await requesterAsSigner.json()).code,"PAYMENT_SHEET_REQUESTER_CANNOT_SIGN");
+   assert.equal(requesterAsSigner.status,200,"the requester may sign when their verified email is explicitly assigned to that signer row");
+   assert.equal((await requesterAsSigner.json()).signer.signerId,signerId,"requester-as-signer receives only the assigned signer row and session");
   }
   let opened=await call("/api/payment-sheets/"+id+"/signers/"+signerId+"/open",{method:"POST",user:uid,body:{token}});
   assert.equal(opened.status,200);let openedBody=await opened.json(),sessionToken=openedBody.signer.sessionToken,oldParticularsVersion=openedBody.signer.particularsVersion;
@@ -442,23 +458,29 @@ test("real Gateway routes complete payment-only send, enforce L2 and TRIAL prove
   assert.equal(detailsPdf.catalog.get(PDFName.of("Names")),undefined);
   assert.equal(detailsPdf.catalog.get(PDFName.of("Metadata")),undefined);
   const signerUid=storedSigner.uid;
-  assert.equal((await call("/api/payment-sheets/"+id+"/requester-signed/"+row.signerId+".pdf",{user:signerUid})).status,403,"signer cannot retrieve their signed document");
-  assert.equal((await call("/api/payment-sheets/"+id+"/requester-payment-details/"+row.signerId+".pdf",{user:signerUid})).status,403,"signer cannot retrieve the requester-only bank details PDF");
+  if(signerUid==="owner-1"){
+   assert.equal((await call("/api/payment-sheets/"+id+"/requester-signed/"+row.signerId+".pdf",{user:signerUid})).status,200,"requester retains requester-only document access when the same authenticated UID is explicitly assigned as a signer");
+   assert.equal((await call("/api/payment-sheets/"+id+"/requester-payment-details/"+row.signerId+".pdf",{user:signerUid})).status,200,"requester retains payment-details access when also assigned as a signer");
+  }else{
+   assert.equal((await call("/api/payment-sheets/"+id+"/requester-signed/"+row.signerId+".pdf",{user:signerUid})).status,403,"signer-only accounts cannot retrieve requester-only signed documents");
+   assert.equal((await call("/api/payment-sheets/"+id+"/requester-payment-details/"+row.signerId+".pdf",{user:signerUid})).status,403,"signer-only accounts cannot retrieve requester-only bank details PDFs");
+  }
  }
  const auditView=await call("/api/payment-sheets/"+id+"/audit",{user:"owner-1"});assert.equal(auditView.status,200);assert.ok((await auditView.json()).events.length>0);
  const deniedAudit=await call("/api/payment-sheets/"+id+"/audit",{user:"stranger-uid"});assert.equal(deniedAudit.status,403);
  const signerReadAudit=await meta.list("paymentSheets_audit");
  const signerCopyReads=signerReadAudit.filter(entry=>entry.paymentSheetId===id&&entry.event==="PAYMENT_SIGNER_MASKED_COPY_READ");
  assert.equal(signerCopyReads.length,3,"each verified signer copy read is audited exactly once");
- assert.deepEqual(signerCopyReads.map(entry=>entry.actorUid).sort(),["one-uid","three-uid","two-uid"]);
+ assert.deepEqual(signerCopyReads.map(entry=>entry.actorUid).sort(),["owner-1","three-uid","two-uid"],"the requester is also the authenticated signer for the explicitly assigned first row");
  assert.ok(signerCopyReads.every(entry=>entry.actorOffice==="ASSIGNED_SIGNER"&&entry.capacity==="VERIFIED_SIGNER"));
  assert.ok(signerCopyReads.every(entry=>!Object.hasOwn(entry,"signerName")&&!Object.hasOwn(entry,"amount")&&!Object.hasOwn(entry,"particulars")),"read audit contains no signer particulars or amounts");
  
  const strangerManage=await call("/api/payment-sheets/"+id+"/manage",{user:"stranger-uid"});assert.equal(strangerManage.status,403);
  const memberManage=await call("/api/payment-sheets/"+id+"/manage",{user:"member-uid"});assert.equal(memberManage.status,403);
- const mobile=await call("/api/payment-sheets/"+id+"/signers/preview-one/mobile-verification",{method:"POST",user:"owner-1",body:{numberMatched:true,registeredNameMatched:true}});assert.equal(mobile.status,200);
+ const beforeMobileVerification=await meta.get("paymentSheets",id);assert.equal(beforeMobileVerification.requesterUid,"owner-1","the prepared sheet retains the authenticated payer UID");
+ const mobile=await call("/api/payment-sheets/"+id+"/signers/preview-one/mobile-verification",{method:"POST",user:"owner-1",body:{numberMatched:true,registeredNameMatched:true}});const mobileBody=await mobile.clone().json().catch(()=>({}));assert.equal(mobile.status,200,JSON.stringify({body:mobileBody,requesterUid:beforeMobileVerification.requesterUid,authenticatedUser:await ctx.authenticate(new Request("https://gateway.test",{headers:{"x-test-user":"owner-1"}}))}));
  const mobileTwo=await call("/api/payment-sheets/"+id+"/signers/preview-two/mobile-verification",{method:"POST",user:"owner-1",body:{numberMatched:true,registeredNameMatched:true}});assert.equal(mobileTwo.status,200);
- const changedParticulars=await call("/api/payment-sheets/"+id+"/signers/preview-one/particulars",{method:"POST",user:"one-uid",body:{particulars:{provider:"Synthetic Mobile",mobileNumber:"+255700000099",registeredName:"Synthetic Signer One Updated"}}});
+ const changedParticulars=await call("/api/payment-sheets/"+id+"/signers/preview-one/particulars",{method:"POST",user:"owner-1",body:{particulars:{provider:"Synthetic Mobile",mobileNumber:"+255700000099",registeredName:"Synthetic Signer One Updated"}}});
  assert.equal(changedParticulars.status,200);const changedData=await changedParticulars.json();assert.equal(changedData.requiresResigning,true);assert.equal(changedData.status,"RESIGN_REQUIRED");assert.equal(changedData.notificationStatus,"SENT");
  const afterChange=await call("/api/payment-sheets/"+id+"/manage",{user:"owner-1"});const afterChangeData=await afterChange.json();assert.equal(afterChangeData.rows[0].mobileNumberVerified,false,"changing particulars invalidates prior mobile verification");
  const reissue=mail.filter(message=>message.kind==="signer"&&message.email==="one@example.org").at(-1);assert.ok(reissue,"changed signed particulars trigger a fresh signer invitation");
@@ -685,4 +707,87 @@ test("failed payment-sheet invitations can be retried without resending already 
  const record=await meta.get("paymentSheets",prepared.id);
  assert.equal(record.signers.every(row=>row.invitationStatus==="SENT"),true);
  assert.ok(record.audit.some(event=>event.event==="PAYMENT_SHEET_DISPATCH_RETRY_STARTED"));
+});
+
+
+test("structured Payment Sheet calculates seven days at TZS 12,500.50 in integer minor units",async()=>{
+ const meta=memoryMeta(),service=createPaymentSheetService({meta,storage:memoryStorage(),env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
+ const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"owner",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"owner"},signers:[{email:"seven-days@example.org",dailyAmount:"12500.50",days:7}]};
+ const created=await service.createStructured({input,requester:{uid:"owner",email:"owner@example.org"}});
+ const record=await meta.get("paymentSheets",created.id);
+ assert.equal(record.signers[0].dailyAmountMinorUnits,1250050);
+ assert.equal(record.signers[0].amountMinorUnits,"8750350");
+ assert.equal(record.totalAmountMinorUnits,"8750350");
+ assert.equal(record.totalAmount,87503.5);
+});
+test("structured Payment Sheet creation calculates totals and stores signer-isolated PDFs without source uploads or masks",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage();
+ const service=createPaymentSheetService({meta,storage,env:{},resolveActualDataGate:async()=>false,now:()=>new Date("2026-12-27T06:00:00Z")});
+ const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"structured-owner",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"structured-owner"},signers:[
+  {email:"first@example.org",dailyAmount:25000,days:4},
+  {email:"second@example.org",dailyAmount:18000,days:3}
+ ]};
+ const missingDeclaration={...input};delete missingDeclaration.confidentialityDeclaration;
+ await assert.rejects(()=>service.createStructured({input:missingDeclaration,requester:{uid:"structured-owner",email:"owner@example.org"}}),error=>error.code==="PAYMENT_SHEET_DECLARATION_REQUIRED");
+ const mismatchedOwner={...input,ownerCollectionEmailConfirmation:"different@example.org"};
+ await assert.rejects(()=>service.createStructured({input:mismatchedOwner,requester:{uid:"structured-owner",email:"owner@example.org"}}),error=>error.code==="PAYMENT_SHEET_OWNER_EMAIL_CONFIRMATION_REQUIRED");
+ const result=await service.createStructured({input,requester:{uid:"structured-owner",email:"owner@example.org"}});
+ assert.equal(result.status,"PREPARED");
+ assert.equal(result.totalAmount,154000,"Gateway calculates the overall sheet total from server-calculated signer totals");
+ assert.deepEqual(result.signers.map(row=>row.total),[100000,54000]);
+ assert.ok(result.originalHash);
+ const record=await meta.get("paymentSheets",result.id);
+ assert.equal(record.signingMode,"PARALLEL");
+ assert.equal(record.confidentialityDeclaration.accepted,true);
+ assert.equal(record.confidentialityDeclaration.actorUid,"structured-owner");
+ assert.ok(record.audit.some(event=>event.event==="PAYMENT_SHEET_CONFIDENTIALITY_DECLARATION_ACCEPTED"));
+ assert.equal(record.signers[0].signatureField.page,1);
+ assert.ok(record.signers[0].nameField&&record.signers[0].dateField,"name and date positions are generated by the Gateway");
+ assert.equal(record.signers[0].dailyAmount,25000);
+ assert.equal(record.signers[0].days,4);
+ assert.equal(record.signers[0].amount,100000);
+ assert.equal(record.paymentMethod,"signer_selected");
+ assert.equal(record.signers[0].paymentMethod,null,"the sender does not select a receiving method");
+ assert.equal(record.signers[1].amount,54000);
+ assert.equal(record.totalAmount,154000,"the calculated grand total is persisted on the payment-sheet record");
+ assert.equal(record.recordOrigin,"TRIAL");
+ assert.equal(record.signerCopies.length,2);
+ const first=await storage.get(record.signerCopies[0].storageId);
+ const second=await storage.get(record.signerCopies[1].storageId);
+ assert.ok(first instanceof Uint8Array&&second instanceof Uint8Array);
+ assert.notEqual(await sha256Hex(first),await sha256Hex(second));
+ assert.equal(record.sharedRegions.length,0,"structured creation has no manually marked masking regions");
+ assert.equal(storage.objs.get(record.originalStorageId).path,"payment-sheets/"+record.id+"/requester-original.pdf","the owner source is stored under the private payment-sheet path");
+ assert.equal(record.signers.every(row=>row.invitationStatus==="NOT_SENT"),true,"creation does not dispatch before the explicit send route");
+});
+
+test("structured Payment Sheet lets each signer select bank or mobile particulars and encrypts the selected details",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
+ const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"bank-owner",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"bank-owner"},signers:[{email:"mobile-signer@example.org",dailyAmount:25000,days:2},{email:"bank-signer@example.org",dailyAmount:18000,days:2}]};
+ const created=await service.createStructured({input,requester:{uid:"bank-owner",email:"owner@example.org"}});
+ const record=await meta.get("paymentSheets",created.id),mobileId=record.signers[0].signerId,bankId=record.signers[1].signerId;
+ record.signers[0].uid="mobile-signer-uid";record.signers[1].uid="bank-signer-uid";await meta.update("paymentSheets",created.id,record);
+ const mobileSaved=await service.saveParticulars({id:created.id,signerId:mobileId,particulars:{paymentMethod:"mobile_money",provider:"Synthetic Provider",mobileNumber:"+255700000001",registeredName:"Synthetic Mobile Signer"},actor:{uid:"mobile-signer-uid"}});
+ assert.equal(mobileSaved.ok,true);
+ const bankSaved=await service.saveParticulars({id:created.id,signerId:bankId,particulars:{paymentMethod:"bank_account",bankName:"Synthetic Global Bank",accountName:"Synthetic Bank Signer",accountNumber:"123456789",bankCountry:"GB",swiftCode:"SYNHGB2L"},actor:{uid:"bank-signer-uid"}});
+ assert.equal(bankSaved.ok,true);
+ const updated=await meta.get("paymentSheets",created.id);
+ assert.equal(updated.signers[0].paymentMethod,"mobile_money");
+ assert.equal(updated.signers[1].paymentMethod,"bank_account");
+ const mobile=await decryptPaymentParticulars(updated.signers[0].particularsCiphertext,{secret,envelopeId:created.id,signerId:mobileId});
+ const bank=await decryptPaymentParticulars(updated.signers[1].particularsCiphertext,{secret,envelopeId:created.id,signerId:bankId});
+ assert.equal(mobile.paymentMethod,"mobile_money");assert.equal(mobile.provider,"Synthetic Provider");
+ assert.equal(bank.paymentMethod,"bank_account");assert.equal(bank.swiftCode,"SYNHGB2L");
+});
+
+test("structured Payment Sheet rejects invalid methods, duplicate signer emails and invalid day counts",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{}});
+ const base={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"owner",title:"Field allowance",period:"December",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T04:00:00.000Z",actorUid:"owner"},signers:[{email:"one@example.org",dailyAmount:100,days:2}]};
+ const created=await service.createStructured({input:base,requester:{uid:"owner",email:"owner@example.org"}});
+ const record=await meta.get("paymentSheets",created.id),signerId=record.signers[0].signerId;record.signers[0].uid="signer-uid";await meta.update("paymentSheets",created.id,record);
+ await assert.rejects(()=>service.saveParticulars({id:created.id,signerId,particulars:{paymentMethod:"cash"},actor:{uid:"signer-uid"}}),e=>e.code==="PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
+ await assert.rejects(()=>service.createStructured({input:{...base,signers:[...base.signers,{...base.signers[0]}]},requester:{uid:"owner"}}),e=>e.code==="PAYMENT_SHEET_SIGNER_EMAIL_INVALID");
+ await assert.rejects(()=>service.createStructured({input:{...base,signers:[{email:"one@example.org",dailyAmount:100,days:1.5}]},requester:{uid:"owner"}}),e=>e.code==="PAYMENT_SHEET_AMOUNT_INVALID");
+ await assert.rejects(()=>service.createStructured({input:{...base,dataMode:"ACTUAL",actualDataConfirmed:true},requester:{uid:"owner"}}),e=>e.code==="PAYMENT_SHEET_ACTUAL_DATA_GATE_CLOSED");
+ assert.equal((await meta.list("paymentSheets")).length,1,"invalid follow-up requests do not create extra payment sheets");
 });

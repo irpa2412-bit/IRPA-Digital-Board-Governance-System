@@ -67,6 +67,11 @@ export async function handlePaymentSheetRoute(request,ctx){
  const cleanupMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/cleanup-trial$/);
  try{
   const service=serviceFor(ctx);
+  if(method==="POST"&&path==="/api/payment-sheets/structured"){
+   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Structured payment-sheet entries are invalid.");}
+   const result=await service.createStructured({input:body,requester:user});
+   return json(result,201,{"cache-control":"no-store",...headers});
+  }
   if(method==="POST"&&preparePath){
    const length=Number(request.headers.get("content-length")||0);if(length>MAX_UPLOAD_BYTES)throw fail("Payment-sheet upload exceeds the 30 MB limit.",413,"PAYMENT_SHEET_UPLOAD_TOO_LARGE");
    const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");

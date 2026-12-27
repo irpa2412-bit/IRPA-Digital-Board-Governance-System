@@ -1,0 +1,19 @@
+import React from "react";
+import {createRoot} from "react-dom/client";
+import {createUserWithEmailAndPassword,signInWithEmailAndPassword} from "firebase/auth";
+import {auth} from "../../src/firebase/config.js";
+import SignaturePlatformWithUpload from "../../src/pages/SignaturePlatformWithUpload.jsx";
+
+async function authenticate(){
+ const email="signature-type-gate@example.org",password="Synthetic-Signature-Type-Gate-2026";
+ let credential;
+ try{credential=await createUserWithEmailAndPassword(auth,email,password);}
+ catch(error){if(error?.code!=="auth/email-already-in-use")throw error;credential=await signInWithEmailAndPassword(auth,email,password);}
+ const token=await credential.user.getIdToken(true);
+ const response=await fetch("http://127.0.0.1:4176/__test/verify-email",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({idToken:token})});
+ if(!response.ok)throw new Error("Synthetic signature test identity could not be verified.");
+ await credential.user.reload();
+ if(!credential.user.emailVerified)throw new Error("Synthetic signature test identity is not verified.");
+}
+const root=createRoot(document.getElementById("root"));
+authenticate().then(()=>root.render(<SignaturePlatformWithUpload signerOnly={true}/>)).catch(error=>root.render(<p role="alert">{error?.message||"Test identity setup failed."}</p>));
