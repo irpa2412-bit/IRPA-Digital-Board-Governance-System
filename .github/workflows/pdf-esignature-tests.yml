@@ -7,6 +7,7 @@ on:
       - ".github/workflows/pdf-esignature-tests.yml"
   pull_request:
     paths:
+      - ".github/workflows/pdf-esignature-tests.yml"
       - "src/styles/portal-readability-standard.css"
       - "drive-gateway/**"
   workflow_dispatch:
@@ -17,15 +18,31 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install application dependencies
+        run: npm ci --no-audit --no-fund
       - name: Install dependencies
         working-directory: drive-gateway
         run: npm ci
-      - name: Run 18 PDF/e-signature tests
+      - name: Run Gateway PDF and e-signature regression suite
         working-directory: drive-gateway
         run: npm test
+      - name: Install Chromium for payment-sheet browser regression
+        if: always()
+        run: npx playwright install --with-deps chromium
+      - name: Run unauthenticated signer phone and desktop browser regression
+        if: always()
+        run: npm run test:payment-sheet-mobile-browser
+      - name: Upload payment-sheet phone and desktop screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: payment-sheet-recipient-screenshots
+          path: artifacts/payment-sheet-*.png
+          if-no-files-found: warn
+          retention-days: 14
