@@ -6,6 +6,7 @@ import {createHash} from "node:crypto";
 const sha256Hex=bytes=>createHash("sha256").update(bytes).digest("hex");
 import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
+import {FINANCE_REGISTER_ROLES} from "../src/financeRegisterAccess.mjs";
 
 test("registered IRPA Member can create a structured Payment Sheet through the real Gateway handler",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),mail=[];
@@ -249,6 +250,76 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(paid.status,409);
  assert.equal((await paid.json()).code,"PAYMENT_SHEET_NO_PAYMENT_EXECUTION");
  assert.notEqual((await meta.get("paymentSheets",sheetId)).status,"PAID");
+});
+
+test("each registered Finance role and the IT Specialist can access, initiate, send, sign and have the ED authorise a Payment Sheet",async()=>{
+ const roles=[...FINANCE_REGISTER_ROLES,"IT Specialist"];
+ for(const [index,role] of roles.entries()){
+  const requesterUid="synthetic-requester-"+index,requesterEmail="requester-"+index+"@example.org";
+  const signerUid="synthetic-signer-"+index,signerEmail="signer-"+index+"@example.org";
+  const edUid="synthetic-ed-"+index,edEmail="ed-"+index+"@example.org";
+  const meta=memoryMeta(),storage=memoryStorage(),mail=[],secret=Buffer.alloc(32,index+1).toString("base64url");
+  const identities={
+   [requesterUid]:{uid:requesterUid,email:requesterEmail,emailVerified:true,registeredRole:role},
+   [signerUid]:{uid:signerUid,email:signerEmail,emailVerified:true},
+   [edUid]:{uid:edUid,email:edEmail,emailVerified:true}
+  };
+  const edAuthority={uid:edUid,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,delegationId:null};
+  const ctx={
+   firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+   authenticate:async request=>identities[request.headers.get("x-test-uid")||requesterUid]||null,
+   verifyFreshEmail:async user=>user,
+   resolvePaymentSheetRequester:async user=>user?.registeredRole?{active:true,role:user.registeredRole,sourceCollection:"employees"}:{active:false},
+   resolvePaymentSheetAuthoriserEmail:async email=>email===edEmail?{authorised:true,status:"ASSIGNED",uid:edUid,email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"},
+   resolvePaymentSheetAuthoriser:async user=>user?.uid===edUid?edAuthority:null,
+   resolvePaymentFinanceAuthority:async()=>false,
+   paymentSheetEncryptionKey:secret,paymentSheetActualDataGate:async()=>false,
+   appUrl:"https://irpa.example.org",
+   mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}},
+   corsHeaders:()=>({})
+  };
+  const call=(path,{method="GET",user=requesterUid,body}={})=>{
+   const headers={"x-test-uid":user,Accept:"application/json"};
+   if(body!==undefined)headers["content-type"]="application/json";
+   return handlePaymentSheetRoute(new Request("https://gateway.test"+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}),ctx);
+  };
+  const access=await call("/api/payment-sheets/palette-access");
+  assert.equal(access.status,200,role+" palette access status");
+  assert.equal((await access.json()).allowed,true,role+" palette access");
+  const paymentSheetDeclaration={accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:requesterUid};
+  const created=await call("/api/payment-sheets/structured",{method:"POST",body:{documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid,title:"Synthetic "+role+" allowance",period:"December 2026",ownerCollectionEmail:requesterEmail,ownerCollectionEmailConfirmation:requesterEmail,paymentSheetDeclaration,signers:[{email:signerEmail,paymentMethod:"bank_account",dailyAmount:1000,days:1}]}});
+  assert.equal(created.status,201,role+" can initiate");
+  const sheet=await created.json(),sheetId=sheet.id,signerId=sheet.signers[0].signerId;
+  assert.equal(sheet.authoriserStatus,"NO_AUTHORISER",role+" requester does not self-authorise at creation");
+  const terms=await call("/api/payment-sheets/"+sheetId+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}});
+  assert.equal(terms.status,200,role+" accepts terms");
+  const sent=await call("/api/payment-sheets/"+sheetId+"/send",{method:"POST"});
+  assert.equal(sent.status,200,role+" can dispatch signer invitation");
+  const invitation=mail.find(item=>item.kind==="signer"&&item.email===signerEmail);
+  assert.ok(invitation,role+" signer email-link invitation delivered");
+  const emailSignToken=new URL(invitation.link).searchParams.get("emailSignToken")||"";
+  assert.ok(emailSignToken.startsWith("irpa-payment-signer."),role+" reuses existing email-link signing");
+  const token=emailSignToken.slice("irpa-payment-signer.".length).split(".").join(".");
+  const opened=await call("/api/payment-sheets/"+sheetId+"/signers/"+signerId+"/open",{method:"POST",user:signerUid,body:{token}});
+  assert.equal(opened.status,200,role+" signer opens own row");
+  const openedData=await opened.json();
+  const particulars=await call("/api/payment-sheets/"+sheetId+"/signers/"+signerId+"/particulars",{method:"POST",user:signerUid,body:{particulars:{paymentMethod:"bank_account",bankName:"Synthetic Bank",accountName:"Synthetic Payee",accountNumber:"1234567890"}}});
+  assert.equal(particulars.status,200,role+" signer saves own particulars");
+  const particularData=await particulars.json();
+  const signed=await call("/api/payment-sheets/"+sheetId+"/signers/"+signerId+"/sign",{method:"POST",user:signerUid,body:{sessionToken:openedData.signer.sessionToken,signature:{type:"typed",value:"Synthetic signer "+index},consent:true,confirmParticulars:true,particularsVersion:particularData.particularsVersion}});
+  assert.equal(signed.status,200,role+" signer signs own row");
+  assert.equal((await signed.json()).status,"SIGNED");
+  const assigned=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:edEmail}});
+  assert.equal(assigned.status,200,role+" requester can assign the existing ED authoriser after signing");
+  const selfDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:requesterUid,body:{decisions:[{signerId,decision:"AUTHORISED"}]}});
+  assert.equal(selfDecision.status,403,role+" requester cannot authorise their own document");
+  const decision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:edUid,body:{decisions:[{signerId,decision:"AUTHORISED"}]}});
+  assert.equal(decision.status,200,role+" ED authorisation succeeds");
+  const final=await meta.get("paymentSheets",sheetId);
+  assert.equal(final.signers[0].status,"AUTHORISED",role+" row is authorised by ED");
+  assert.equal(final.requesterUid,requesterUid);
+  assert.equal(final.requesterRole,role);
+ }
 });
 
 test("active Member and Employee register roles can open the palette, including IT Specialist",async()=>{
