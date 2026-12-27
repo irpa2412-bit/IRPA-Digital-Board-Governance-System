@@ -3,6 +3,7 @@ import {handlePaymentSheetRoute} from "../../drive-gateway/src/paymentSheetRoute
 import {memoryMeta,memoryStorage} from "../../drive-gateway/src/adapters.mjs";
 
 const meta=memoryMeta(),objects=memoryStorage(),emails=[];
+const syntheticEmployeeRegister=Object.freeze({status:"active",accountActivated:true,role:"IT Specialist"});
 const storage={
  put:item=>objects.put(item),
  get:async(_prefix,id)=>objects.get(id),
@@ -30,7 +31,7 @@ const ctx={
   "vary":"Origin"
  }),
  paymentSheetEncryptionKey:Buffer.alloc(32,9).toString("base64url"),
- resolvePaymentSheetRequester:user=>String(user?.email||"").toLowerCase().endsWith("@example.invalid")?{active:true,role:"IT Specialist",sourceCollection:"employees"}:{active:false,role:null,sourceCollection:null},
+ resolvePaymentSheetRequester:user=>user?.uid&&syntheticEmployeeRegister.status==="active"&&syntheticEmployeeRegister.accountActivated===true?{active:true,role:syntheticEmployeeRegister.role,sourceCollection:"employees"}:{active:false,role:null,sourceCollection:null},
  paymentSheetActualDataGate:async()=>false,
  appUrl:"https://test.irpa.example",
  mailer:{sendPaymentSheetLink:async message=>{emails.push({...message,at:new Date().toISOString()});return{accepted:true};}}
