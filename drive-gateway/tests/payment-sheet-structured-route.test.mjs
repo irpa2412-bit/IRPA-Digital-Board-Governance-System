@@ -21,7 +21,7 @@ test("structured create route persists calculated rows through the real Gateway 
    documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",title:"Field allowance",period:"December 2026",
    ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",
    confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"},
-   signers:[{email:"one@example.org",dailyAmount:30000,days:3}]
+   signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:3}]
   })
  }),ctx);
  assert.equal(response.status,201);
@@ -45,7 +45,7 @@ test("signer particulars JSX keeps the account-holder label as a valid opening t
  assert.doesNotMatch(signerPage,/}\s*<<\s*label\b/);
 });
 
-test("structured signer page requires each signer to select their own payment method",()=>{
+test("structured signer page displays the payer-selected method and never offers the payee a method selector",()=>{
  const signerPage=readFileSync(new URL("../../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
  assert.match(signerPage,/Payment method/);
  assert.match(signerPage,/particulars\.paymentMethod/);
