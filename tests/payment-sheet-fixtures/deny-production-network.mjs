@@ -3,7 +3,11 @@ import https from "node:https";
 import net from "node:net";
 import tls from "node:tls";
 
-if (process.env.IRPA_PAYMENT_SHEET_TEST_ISOLATION !== "1") {\n  throw new Error("IRPA_PAYMENT_SHEET_TEST_ISOLATION must be explicitly enabled.");\n}\n\nconst BLOCKED_SUFFIXES = [
+if (process.env.IRPA_PAYMENT_SHEET_TEST_ISOLATION !== "1") {
+  throw new Error("IRPA_PAYMENT_SHEET_TEST_ISOLATION must be explicitly enabled.");
+}
+
+const BLOCKED_SUFFIXES = [
   ".workers.dev",
   ".web.app",
   ".firebaseapp.com",
