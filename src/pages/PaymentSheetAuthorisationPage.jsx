@@ -100,6 +100,7 @@ export default function PaymentSheetAuthorisationPage({sheetId=""}){
   {verificationRequired&&<section><p role="alert">Verify the email address of the registered Employee Register account before continuing.</p><button type="button" style={button} disabled={authBusy} onClick={verifyEmail}>Send verification email</button></section>}
   {message&&<p role="status">{message}</p>}
   {error&&<p role="alert" style={{color:"var(--error,var(--text))"}}>{error}</p>}
+  {currentUser&&!overview&&error&&<button type="button" style={{...button,background:"#4b5563"}} onClick={()=>signOut(auth)}>Sign out and use the current registered AUTHORISER account</button>}
   {overview&&<>
    <h3>{overview.title} · {overview.period}</h3>
    <p>Current AUTHORISER: <strong>{overview.authoriser?.displayName}</strong> · {overview.authoriser?.authorityRole}{overview.authoriser?.delegated?" · active ED delegation":""}</p>
