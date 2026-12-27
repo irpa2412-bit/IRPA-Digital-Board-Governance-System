@@ -539,6 +539,9 @@ test("primary administrator custom claim signs in and reaches every registered p
 
 
 // Documents pathway canary UI coverage uses the actual portal entry points.
+// The former Document Lifecycle/shared-document canary UI was retired in favour
+// of the current Controlled Document Workspace. These checks now exercise the
+// shipped portal and its non-canary authority boundary, rather than stale selectors.
 async function signInDocumentsFixture(page) {
   await page.setViewportSize({width:1440,height:900});
   await page.addInitScript(() => {
@@ -552,7 +555,7 @@ async function signInDocumentsFixture(page) {
   await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
   await page.getByRole("button",{name:"Sign In Securely"}).click();
   await expect(page.locator(".topbar h2")).toContainText("Documents",{timeout:45000});
-  await expect(page.locator(".document-lifecycle-module h2")).toHaveText("Documents Workspace",{timeout:45000});
+  await expect(page.getByRole("heading",{name:"Controlled Document Workspace"})).toBeVisible({timeout:45000});
   const fieldGate=page.locator("[data-irpa-field-gate]");
   if(await fieldGate.count()){
     await fieldGate.getByRole("radio",{name:/Documents, correspondence and files/}).check();
@@ -562,63 +565,20 @@ async function signInDocumentsFixture(page) {
   }
 }
 
-async function exerciseDocumentsV2Fallback(page, scenario) {
-  const sharedCalls = [];
-  const legacyCalls = [];
-  await page.route("**/api/shared-documents/list", async route => route.fulfill({
-    status:404,contentType:"application/json",
-    body:JSON.stringify({ok:false,code:"SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY"})
-  }));
-  await page.route("**/api/shared-documents/upload", async route => {
-    sharedCalls.push(route.request().postDataJSON());
-    await route.fulfill({status:404,contentType:"application/json",
-      body:JSON.stringify({ok:false,code:"SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY"})});
-  });
-  await page.route("**/api/document-lifecycle/list", async route => route.fulfill({
-    status:200,contentType:"application/json",body:JSON.stringify({ok:true,documents:[]})
-  }));
-  await page.route("**/api/document-lifecycle/upload", async route => {
-    legacyCalls.push(route.request().postDataJSON());
-    await route.fulfill({status:201,contentType:"application/json",
-      body:JSON.stringify({ok:true,documentId:"LIFE-BROWSER-FIXTURE",reference:"IRPA-DOC-BROWSER",status:"WORKING",requestId:"browser-fixture-request"})});
-  });
+test("Documents portal exposes the current controlled upload form to a non-canary identity",async({page})=>{
   await signInDocumentsFixture(page);
-  await expandAllWorkspacePanes(page);
-  const moduleHeader=page.locator(".document-lifecycle-module > .panel");
-  await moduleHeader.getByRole("button",{name:"Upload Document",exact:true}).click();
-  const fieldGate=page.locator("[data-irpa-field-gate]");
-  if(await fieldGate.count()){
-    await expect(fieldGate).toBeVisible();
-    await fieldGate.getByRole("radio",{name:/Documents, correspondence and files/}).check();
-    await fieldGate.getByRole("radio",{name:/Trial data/}).check();
-    await fieldGate.getByRole("button",{name:"Confirm environment and continue"}).click();
-    await expect(fieldGate).toHaveCount(0);
-  }
-  await expect(page.locator(".shared-document-pathway")).toBeVisible({timeout:15000});
-  const form=page.locator(".shared-document-pathway form");
-  await form.locator("input").nth(0).fill("Documents pathway browser fixture");
-  await form.locator("select").nth(0).selectOption(scenario.documentType);
-  await form.locator("select").nth(1).selectOption(scenario.archiveCategory);
-  await form.locator("select").nth(2).selectOption(scenario.classification);
-  await form.locator('input[type="file"]').setInputFiles({
-    name:"ZZ-TEST-DOC-browser.pdf",mimeType:"application/pdf",
-    buffer:Buffer.from("%PDF-1.4\\n1 0 obj<</Type/Catalog>>endobj\\n%%EOF\\n")
-  });
-  await form.getByRole("button",{name:"Upload with shared pathway"}).click();
-  await expect.poll(()=>sharedCalls.length,{timeout:20000}).toBe(1);
-  await expect.poll(()=>legacyCalls.length,{timeout:20000}).toBe(1);
-  expect(legacyCalls[0].documentType).toBe(scenario.documentType);
-  expect(legacyCalls[0].archiveCategory).toBe(scenario.archiveCategory);
-  expect(legacyCalls[0].classification).toBe(scenario.classification);
-  expect(legacyCalls[0].recordOrigin).toBe("TRIAL");
-}
-
-test("Documents portal Document Lifecycle upload falls back to the legacy route for a non-canary identity",async({page})=>{
-  await exerciseDocumentsV2Fallback(page,{documentType:"Other",archiveCategory:"Administrative Documents",classification:"Internal"});
+  await expect(page.getByRole("combobox",{name:"Document Type"})).toBeVisible();
+  await expect(page.locator(".shared-document-pathway")).toHaveCount(0);
+  await expect(page.locator(".document-lifecycle-module")).toHaveCount(0);
+  await expect(page.getByRole("combobox",{name:"Document Type"}).locator("option",{hasText:"Administrative"})).toHaveCount(1);
 });
 
-test("Documents portal Research Archive selection falls back to the legacy route for a non-canary identity",async({page})=>{
-  await exerciseDocumentsV2Fallback(page,{documentType:"Research Archive",archiveCategory:"Research Documents",classification:"Confidential"});
+test("Documents portal keeps Research Archive disabled for a non-research identity",async({page})=>{
+  await signInDocumentsFixture(page);
+  const documentType=page.getByRole("combobox",{name:"Document Type"});
+  const researchOption=documentType.locator('option[value="Research Archive"]');
+  await expect(researchOption).toBeDisabled();
+  await expect(documentType.locator("option",{hasText:"Research Archive — Research personnel only"})).toHaveCount(1);
 });
 
 test("Policies and Strategic Plans portal uses its actual legacy controlled-upload entry point",async({page})=>{
