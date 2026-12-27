@@ -631,7 +631,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         try{
           const sent=await sendLink({email:row.email,link,kind:"signer"});
           if(sent?.accepted!==true)throw new Error("Payment-sheet signer email was not accepted by SMTP.");
-          row.invitationStatus="SENT";delivery={signerId:row.signerId,status:"SENT"};
+          row.invitationStatus="SENT";if(["PENDING","RESIGN_REQUIRED"].includes(String(row.status)))row.status="SENT";delivery={signerId:row.signerId,status:"SENT"};
         }catch(error){
           row.invitationStatus="FAILED";delivery={signerId:row.signerId,status:"FAILED",code:String(error?.code||"MAIL_DELIVERY_FAILED")};
         }
@@ -658,7 +658,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     },
     async openSigner({id,signerId,token,user}) {
       const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
-      if(!row||row.invitationStatus!=="SENT"||user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(row.email||"").toLowerCase())throw fail("This signer invitation is unavailable to this account.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+      if(!row||row.invitationStatus!=="SENT"||!["SENT","PENDING","RESIGN_REQUIRED"].includes(String(row.status))||user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(row.email||"").toLowerCase())throw fail("This signer invitation is unavailable to this account.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
       if(row.emailHash&&await sha256Hex(new TextEncoder().encode(clean(row.email).toLowerCase()))!==String(row.emailHash))throw fail("The invitation recipient no longer matches the email address recorded when the link was issued.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
       if(["SIGNED","PAID"].includes(String(row.status)))throw fail("This payment row has already been signed. Signed document copies are available only to the document owner, never to a signer.",409,"PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
       const invitationExpiry=Date.parse(String(row.paymentInvitationExpiresAt||""));
@@ -699,7 +699,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const valid=parts.length===3&&parts[0]===id&&parts[1]===String(signerId)&&await sha256Hex(parts[2])===String(row.sessionTokenHash||"");
       if(!valid||Date.parse(String(row.sessionExpiresAt||""))<=now().getTime()||String(row.uid||"")!==String(user?.uid||"")||user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(row.email||"").toLowerCase())throw fail("An active verified signer session is required.",403,"PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN");
       if(row.status==="SIGNED")return {ok:true,idempotent:true,status:"SIGNED"};
-      if(!["PENDING","RESIGN_REQUIRED"].includes(String(row.status)))throw fail("This signer row is not awaiting a signature.",409,"PAYMENT_SHEET_SIGN_STATE");
+      if(!["PENDING","SENT","RESIGN_REQUIRED"].includes(String(row.status)))throw fail("This signer row is not awaiting a signature.",409,"PAYMENT_SHEET_SIGN_STATE");
       if(!row.particularsCiphertext)throw fail("Payment particulars must be entered before signing.",409,"PAYMENT_SHEET_PARTICULARS_REQUIRED");
       if(Number(particularsVersion)!==Number(row.particularsVersion||0))throw fail("Payment particulars changed. Refresh and review them again before signing.",409,"PAYMENT_PARTICULARS_CHANGED");
       const checked=await validateSignatureInput(signature),paymentParticulars=await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}),signedName=clean(paymentParticulars.accountName||paymentParticulars.registeredName).slice(0,80),signedDate=now().toISOString().slice(0,10),asset=record.signerCopies.find(item=>item.signerId===row.signerId);
@@ -763,7 +763,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const record=await getRecord(id);
       if(String(actor?.uid||"")!==String(record.requesterUid))throw fail("Only the requester may retrieve a signed payment document.",403,"PAYMENT_REQUESTER_SIGNED_DOCUMENT_FORBIDDEN");
       const row=record.signers.find(item=>item.signerId===String(signerId));
-      if(!row||row.status!=="SIGNED"&&row.status!=="PAID"||!row.signedStorageId)throw fail("The signed payment document is not available.",404,"PAYMENT_REQUESTER_SIGNED_DOCUMENT_UNAVAILABLE");
+      if(!row||!["SIGNED","PAID","AUTHORISED","REJECTED"].includes(String(row.status))||!row.signedStorageId)throw fail("The signed payment document is not available.",404,"PAYMENT_REQUESTER_SIGNED_DOCUMENT_UNAVAILABLE");
       const bytes=await privateGet(row.signedStorageId);
       if(await sha256Hex(bytes)!==String(row.signedHash||""))throw fail("The signed payment document failed its integrity check.",409,"PAYMENT_REQUESTER_SIGNED_DOCUMENT_HASH_MISMATCH");
       await appendReadAudit(record,{event:"PAYMENT_REQUESTER_SIGNED_DOCUMENT_READ",actorOffice:"REQUESTER",actorUid:actor?.uid,capacity:"REQUESTER"});
@@ -773,7 +773,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const record=await getRecord(id);
       if(String(actor?.uid||"")!==String(record.requesterUid))throw fail("Only the requester may retrieve payment particulars.",403,"PAYMENT_REQUESTER_PAYMENT_DETAILS_FORBIDDEN");
       const row=record.signers.find(item=>item.signerId===String(signerId));
-      if(!row||!["SIGNED","PAID"].includes(String(row.status))||row.confirmed!==true||row.flagged===true||!row.requesterPaymentDetailsStorageId)throw fail("The Gateway payment particulars document is not available until the signer has signed and confirmed the details.",404,"PAYMENT_REQUESTER_PAYMENT_DETAILS_UNAVAILABLE");
+      if(!row||!["SIGNED","PAID","AUTHORISED","REJECTED"].includes(String(row.status))||row.confirmed!==true||row.flagged===true||!row.requesterPaymentDetailsStorageId)throw fail("The Gateway payment particulars document is not available until the signer has signed and confirmed the details.",404,"PAYMENT_REQUESTER_PAYMENT_DETAILS_UNAVAILABLE");
       const bytes=await privateGet(row.requesterPaymentDetailsStorageId);
       if(await sha256Hex(bytes)!==String(row.requesterPaymentDetailsHash||""))throw fail("The Gateway payment particulars document failed its integrity check.",409,"PAYMENT_REQUESTER_PAYMENT_DETAILS_HASH_MISMATCH");
       await appendReadAudit(record,{event:"PAYMENT_REQUESTER_PAYMENT_DETAILS_DOCUMENT_READ",actorOffice:"REQUESTER",actorUid:actor?.uid,capacity:"REQUESTER"});
@@ -826,6 +826,73 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await meta.create("paymentSheets_audit",crypto.randomUUID(),{paymentSheetId:record.id,...provenanceFields(record),event:"PAYMENT_SHEET_TRIAL_CLEANED",actorOffice:"Document Owner",actorUid:String(actor.uid),capacity:"DOCUMENT_OWNER",at:now().toISOString()});
       return {ok:true,id,status:"TRIAL_CLEANED",deletedStorageObjects:storageIds.size,auditRetained:true};
     },
+    async authoriseRows({id,actor,authority,decisions}) {
+      const record=await getRecord(id),uid=String(actor?.uid||"");
+      if(!uid||authority?.uid!==uid||!["Executive Director","ED Delegate"].includes(String(authority?.authorityRole||""))||!String(authority?.edUid||""))throw fail("The current Executive Director or a current ED delegate must be resolved by the Gateway before a decision.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
+      if(authority.authorityRole==="Executive Director"&&String(authority.edUid)!==uid)throw fail("The Executive Director office-holder identity does not match the authenticated actor.",403,"PAYMENT_SHEET_ED_IDENTITY_MISMATCH");
+      if(authority.authorityRole==="ED Delegate"&&(authority.capacity!=="DELEGATE"||!String(authority.delegationId||"")))throw fail("A valid ED delegation record is required for an alternate authoriser.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+      if(uid===String(record.requesterUid||"")||uid===String(record.documentOwnerUid||""))throw fail("The requester/document owner cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+      if(!Array.isArray(decisions)||decisions.length<1||decisions.length>10)throw fail("Select at least one signed signer row for authorisation.",422,"PAYMENT_SHEET_DECISIONS_REQUIRED");
+      const seen=new Set(),prepared=[];
+      for(const decision of decisions){
+        const signerId=clean(decision?.signerId),choice=clean(decision?.decision).toUpperCase(),reason=clean(decision?.reason);
+        if(!signerId||seen.has(signerId))throw fail("Each signer row may appear only once in an authorisation submission.",422,"PAYMENT_SHEET_DECISION_DUPLICATE");
+        seen.add(signerId);
+        if(!["AUTHORISED","REJECTED"].includes(choice))throw fail("Choose AUTHORISED or REJECTED for every selected signer row.",422,"PAYMENT_SHEET_DECISION_INVALID");
+        if(choice==="REJECTED"&&(!reason||reason.length>2000))throw fail("A rejection reason of 1 to 2,000 characters is required.",422,"PAYMENT_SHEET_REJECTION_REASON_REQUIRED");
+        if(choice==="AUTHORISED"&&reason.length>2000)throw fail("The authorisation note cannot exceed 2,000 characters.",422,"PAYMENT_SHEET_DECISION_REASON_INVALID");
+        const row=record.signers.find(item=>String(item.signerId)===signerId);
+        if(!row)throw fail("The selected signer row does not belong to this Payment Sheet.",404,"PAYMENT_SHEET_SIGNER_NOT_FOUND");
+        if(row.status!=="SIGNED"||row.confirmed!==true||row.flagged===true||!row.signedStorageId||!/^[a-f0-9]{64}$/i.test(String(row.signedHash||"")))throw fail("Only a complete, unflagged signed row with verified document evidence may be authorised or rejected.",409,"PAYMENT_SHEET_ROW_NOT_READY_FOR_AUTHORISATION");
+        prepared.push({row,choice,reason});
+      }
+      const at=now().toISOString();
+      for(const item of prepared){
+        const {row,choice,reason}=item;
+        const evidence={
+          decision:choice,
+          actorUid:uid,
+          authorityRole:String(authority.authorityRole),
+          capacity:String(authority.capacity||""),
+          edUid:String(authority.edUid),
+          delegationId:authority.delegationId||null,
+          decidedAt:at,
+          reason:choice==="REJECTED"?reason:(reason||null)
+        };
+        row.status=choice;
+        row.authorisation={...evidence};
+        row.authorisedByUid=uid;
+        row.authorisedAt=at;
+        row.authoriserAuthorityRole=evidence.authorityRole;
+        row.authoriserDelegationId=evidence.delegationId;
+        row.rejectionReason=choice==="REJECTED"?reason:null;
+        await appendAudit(record,{
+          event:choice==="AUTHORISED"?"PAYMENT_SIGNER_AUTHORISED":"PAYMENT_SIGNER_REJECTED",
+          actorUid:uid,
+          signerId:row.signerId,
+          authorityRole:evidence.authorityRole,
+          capacity:evidence.capacity,
+          edUid:evidence.edUid,
+          delegationId:evidence.delegationId,
+          at,
+          reason:evidence.reason,
+          signedHash:row.signedHash
+        });
+      }
+      const allDecided=record.signers.every(row=>["AUTHORISED","REJECTED"].includes(String(row.status)));
+      const authorisedCount=record.signers.filter(row=>row.status==="AUTHORISED").length;
+      if(allDecided)record.status=authorisedCount===record.signers.length?"AUTHORISED":authorisedCount===0?"REJECTED":"PARTIALLY_AUTHORISED";
+      else if(record.signers.every(row=>["SIGNED","AUTHORISED","REJECTED"].includes(String(row.status))))record.status="AWAITING_AUTHORISATION";
+      else record.status="IN_PROGRESS";
+      await saveRecord(record);
+      return {
+        ok:true,
+        id:record.id,
+        status:record.status,
+        allDecided,
+        rows:prepared.map(({row})=>({signerId:row.signerId,status:row.status,authorisedAt:row.authorisedAt,rejectionReason:row.rejectionReason}))
+      };
+    },
     async requesterOverview({id,actor}) {
       const record=await getRecord(id);
       if(String(actor?.uid||"")!==String(record.requesterUid))throw fail("Only the authenticated payer may manage payment rows.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
@@ -833,7 +900,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const rows=[];
       for(const row of record.signers){
         const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):{};
-        rows.push({signerId:row.signerId,signerName:row.signerName,status:row.status,signedAt:row.signedAt||null,requesterSignedDocumentAvailable:Boolean(row.signedStorageId&&["SIGNED","PAID"].includes(row.status)),requesterPaymentDetailsAvailable:Boolean(row.requesterPaymentDetailsStorageId&&["SIGNED","PAID"].includes(row.status)&&row.confirmed===true&&!row.flagged),amount:row.amount,currency:row.currency,paymentMethod:row.paymentMethod,particularsMode:row.particularsMode,particulars,mobileNumberVerified:row.mobileNumberVerified===true,mobileVerifiedAt:row.mobileVerifiedAt||null,paidAt:row.paidAt||null,paidByUid:row.paidByUid||null,flagged:row.flagged===true,confirmed:row.confirmed===true});
+        rows.push({signerId:row.signerId,signerName:row.signerName,status:row.status,signedAt:row.signedAt||null,requesterSignedDocumentAvailable:Boolean(row.signedStorageId&&["SIGNED","PAID","AUTHORISED","REJECTED"].includes(row.status)),requesterPaymentDetailsAvailable:Boolean(row.requesterPaymentDetailsStorageId&&["SIGNED","PAID","AUTHORISED","REJECTED"].includes(row.status)&&row.confirmed===true&&!row.flagged),amount:row.amount,currency:row.currency,paymentMethod:row.paymentMethod,particularsMode:row.particularsMode,particulars,mobileNumberVerified:row.mobileNumberVerified===true,mobileVerifiedAt:row.mobileVerifiedAt||null,paidAt:row.paidAt||null,paidByUid:row.paidByUid||null,flagged:row.flagged===true,confirmed:row.confirmed===true});
       }
       return {ok:true,id:record.id,title:record.title,period:record.period,status:record.status,termsAcceptedAt:record.termsAcceptedAt||null,rows};
     },
@@ -1145,7 +1212,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async getSignerCopy({id,signerId,user}) {
       const record=await getRecord(id);
       const row=record.signers.find(item=>item.signerId===String(signerId));
-      if(!row||row.invitationStatus!=="SENT"||["SIGNED","PAID"].includes(String(row.status)))throw fail("This signer copy is not available to this account after signing.",403,"PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
+      if(!row||row.invitationStatus!=="SENT"||["SIGNED","PAID","AUTHORISED","REJECTED"].includes(String(row.status)))throw fail("This signer copy is not available to this account after signing.",403,"PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
       if(user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(row.email||"").toLowerCase())throw fail("This signer copy is not available to this account.",403,"PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
       if(row.uid&&String(row.uid)!==String(user?.uid||""))throw fail("This signer copy is not available to this account.",403,"PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
       if(!row.uid){row.uid=String(user.uid);record.audit.push({event:"PAYMENT_SHEET_SIGNER_IDENTITY_BOUND",actorUid:String(user.uid),signerId:row.signerId,at:now().toISOString()});await saveRecord(record);}
@@ -1162,7 +1229,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!isSigner)throw fail("Only the assigned signer may provide their receiving bank or mobile-money details.",403,"PAYMENT_PARTICULARS_SIGNER_ONLY");
       if(row.particularsMode!=="signer")throw fail("Signer-provided receiving details are required.",409,"PAYMENT_PARTICULARS_ENTRY_FORBIDDEN");
       if(!particulars||typeof particulars!=="object"||Array.isArray(particulars))throw fail("Payment particulars are required.");
-      if(row.status==="PAID")throw fail("Paid payment particulars are locked; a paid row cannot be reopened.",409,"PAYMENT_PARTICULARS_LOCKED");
+      if(["PAID","AUTHORISED","REJECTED"].includes(String(row.status)))throw fail("Authorised or rejected payment particulars are locked; a decided row cannot be reopened.",409,"PAYMENT_PARTICULARS_LOCKED");
       const requestedPaymentMethod=clean(particulars.paymentMethod).toLowerCase();
       const paymentMethod=clean(row.paymentMethod||requestedPaymentMethod).toLowerCase();
       if(!METHODS.has(paymentMethod))throw fail("The requester has not selected a valid payment method for this payee.",422,"PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
