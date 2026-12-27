@@ -311,6 +311,8 @@ test("rules-only production publisher is manual, owner-approved, rollback-captur
   assert.match(source, /Capture and verify the previous live ruleset for rollback/);
   assert.match(source, /actions\/upload-artifact@v4/);
   assert.match(source, /previous_ruleset_sha256/);
+  assert.match(source, /current_live_ruleset/);
+  assert.match(source, /latest_main/);
   assert.match(source, /Restore the captured previous ruleset if publication or readback fails/);
   assert.match(source, /ROLLBACK_VERIFIED/);
   assert.match(source, /firebaserules\.googleapis\.com/);
