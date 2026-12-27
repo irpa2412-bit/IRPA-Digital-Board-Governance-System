@@ -19,7 +19,7 @@ export const PAYMENT_SHEET_PALETTE_FINANCE_ROLES = Object.freeze([
   "Director of Finance and Administration",
   "Director Finance and Administration"
 ]);
-const PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES = Object.freeze([
+export const PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES = Object.freeze([
   "Executive Director",
   "Director Internal Oversight",
   ...PAYMENT_SHEET_PALETTE_FINANCE_ROLES
@@ -31,7 +31,7 @@ export async function resolvePaymentSheetPaletteAuthority({user,verifyAuthority}
   for(const role of PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES){
     try{
       const result=await verifyAuthority(user,role);
-      if(result?.verified===true)return clean(result.authorityRole||role)||role;
+      if(result?.verified===true&&clean(result.authorityRole).toLowerCase()===role.toLowerCase())return role;
     }catch(error){
       if([401,403].includes(Number(error?.status)))continue;
       throw error;
