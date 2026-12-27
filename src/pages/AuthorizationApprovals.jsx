@@ -109,7 +109,7 @@ const PORTAL_LAYOUT_CSS = `/* Authorization & Approvals: contain every panel and
 .authorization-approvals-portal .authorization-workspace-pane-content { min-width:0; padding:12px; }
 .authorization-approvals-portal .authorization-workspace-pane-content > * { min-width:0; max-width:100%; }
 `;
-export default function AuthorizationApprovals({profile,employee,isAdmin=false,financePortalAccess=false}){
+export default function AuthorizationApprovals({profile,employee,authorityRole="",isAdmin=false,financePortalAccess=false}){
  const[doc,setDoc]=useState(null);
  const[collapsed,setCollapsed]=useState({});
  const togglePane=id=>setCollapsed(current=>({...current,[id]:!current[id]}));
@@ -121,7 +121,7 @@ export default function AuthorizationApprovals({profile,employee,isAdmin=false,f
   <style>{PORTAL_LAYOUT_CSS}</style>
   {pane("authorization-inbox","My authorization inbox",<ApprovalPortalDashboard/>)}
   {pane("general-requests-authorisations","General requests and authorisations",<GeneralRequestsWorkspace onSupportingDocumentUploaded={setDoc}/>)}
-  {pane("finance-approvals","Finance approval tasks",<FinancePortfolio profile={profile} employee={employee} isAdmin={isAdmin} view="approvals"/>)}
+  {pane("finance-approvals","Finance approval tasks",<FinancePortfolio profile={profile} employee={employee} authorityRole={authorityRole} isAdmin={isAdmin} view="approvals"/>)}
   {pane("procurement-approvals","Procurement approval tasks",<ProcurementPortal profile={profile} view="approvals"/>)}
   {pane("new-request","Submit an organisational authorization request",<AuthorizationWorkflow supportingDocument={doc}/>)}
   {pane("form-template-authorisation","Form template authorisation for execution",<FormTemplateAuthorisationPanel/>)}
