@@ -74,7 +74,14 @@
     "docs/signature-recovery/confidential-payment-sheet-signing-change-record-2026-12-25.md",
     "src/utils/signature/paymentSheetRoute.mjs",
     "tests/payment-sheet-route.test.mjs",
-    "src/components/PaymentSheetSignaturePad.jsx"
+    "src/components/PaymentSheetSignaturePad.jsx",
+    "drive-gateway/src/paymentSheetRouter.mjs",
+    "drive-gateway/src/featureModuleDispatcher.mjs",
+    "src/pages/PaymentSheetAuthorisationPage.jsx",
+    "src/pages/PaymentSheetRequesterPage.jsx",
+    "src/pages/PaymentSheetSigningPage.jsx",
+    "src/pages/StructuredPaymentSheetPalette.jsx",
+    "tests/payment-sheet-fixtures/gateway-server.mjs"
   ],
   "activityLog": [
     {
@@ -289,6 +296,22 @@
       "reason": "Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-27T18:17:00Z",
+      "event": "Owner-confirmed Stage 2 Payment Sheet per-row authorisation and UID Finance-attendant scope recorded",
+      "approval": "Owner confirmation in conversation on 2026-12-27",
+      "scope": "Payment Sheet code, tests and its protection record only",
+      "files": [
+        "drive-gateway/src/paymentSheetRouter.mjs",
+        "drive-gateway/src/featureModuleDispatcher.mjs",
+        "src/pages/PaymentSheetAuthorisationPage.jsx",
+        "src/pages/PaymentSheetRequesterPage.jsx",
+        "src/pages/PaymentSheetSigningPage.jsx",
+        "src/pages/StructuredPaymentSheetPalette.jsx",
+        "tests/payment-sheet-fixtures/gateway-server.mjs"
+      ],
+      "notes": "AUTHORISER resolves from current Employee Register and active approved ED delegations, rechecked on view and each decision. Existing email-link e-signature request dispatch is retained. Finance attendant is assigned by recorded Employee/Member UID, and UID is revalidated for Finance access. No merge, deployment, rules/index publication, flag, secret, production data, or expiry changes."
     }
   ],
   "emergencyExpiresAt": null,
