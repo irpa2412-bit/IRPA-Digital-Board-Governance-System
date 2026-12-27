@@ -70,7 +70,7 @@ test("signer bank lookup uses only bundled records and suggestion acceptance cha
   assert.ok(signerPage.includes("setParticulars(previous=>({...previous,swiftCode:bank.swiftCode}))"));
   assert.ok(!signerPage.includes("bankName:bank.name"));
   assert.ok(signerPage.includes("bankDirectoryData.coverageLabel"));
-  assert.ok(signerPage.includes("Check this SWIFT code with your bank before saving"));
+  assert.ok(signerPage.includes("Optional. Leave blank when you do not have it."));
   assert.match(signerPage,/manual entry/i);
 });
 
