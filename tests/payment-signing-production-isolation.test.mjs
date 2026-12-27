@@ -6,6 +6,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const workflow = read("../.github/workflows/pdf-esignature-tests.yml");
 const browserConfig = read("../playwright.payment-sheet.config.mjs");
 const gatewayFixture = read("./payment-sheet-fixtures/gateway-server.mjs");
+const networkGuard = read("./payment-sheet-fixtures/deny-production-network.mjs");
 const emulatorConfig = JSON.parse(read("./payment-sheet-fixtures/firebase-emulator.json"));
 const browserSpec = read("./browser/payment-sheet-signing-mobile.spec.mjs");
 const browserHarness = read("./browser/payment-sheet-signing-harness.jsx");
@@ -34,7 +35,7 @@ test("Gateway browser fixture uses in-memory records, local Auth, and capturedâ€
 });
 
 test("Gateway and browser signing tests contain no production endpoint literals", () => {
-  const sources = [browserConfig, gatewayFixture, browserSpec, browserHarness, gatewayUnitTests, gatewayRouteTests];
+  const sources = [browserConfig, gatewayFixture, browserSpec, browserHarness, gatewayUnitTests, gatewayRouteTests, networkGuard];
   const productionHosts = [
     /https?:\/\/irpa-google-drive-gateway\.irpa-governance\.workers\.dev/i,
     /https?:\/\/irpa-digital-board-governance\.(?:web\.app|firebaseapp\.com)/i,
@@ -57,7 +58,28 @@ test("PDF/e-signature CI is read-only test execution and has no production crede
   assert.match(workflow, /Fail closed if payment signing tests target production/);
   assert.match(workflow, /node --test tests\/payment-signing-production-isolation\.test\.mjs/);
   assert.match(workflow, /Run Gateway PDF and e-signature regression suite/);
+  assert.match(workflow, /IRPA_PAYMENT_SHEET_TEST_ISOLATION: "1"/);
+  assert.match(workflow, /NODE_OPTIONS: --import=\.\.\/tests\/payment-sheet-fixtures\/deny-production-network\.mjs/);
+  assert.match(workflow, /NODE_OPTIONS: --import=\.\/tests\/payment-sheet-fixtures\/deny-production-network\.mjs/);
+  assert.match(browserSpec, /page\.route\("\*\*\/\*"/);
+  assert.match(browserSpec, /route\.abort\("blockedbyclient"\)/);
+  assert.match(browserSpec, /browser attempted to contact a production service/);
   assert.match(workflow, /Run unauthenticated signer phone and desktop browser regression/);
   assert.doesNotMatch(workflow, /\$\{\{\s*secrets\./);
   assert.doesNotMatch(workflow, /wrangler deploy|firebase deploy|cloudflare\/client|workers\.dev|environment:\s*production/i);
+});
+
+test("runtime network guard rejects live Gateway and SMTP attempts before opening a connection", async () => {
+  process.env.IRPA_PAYMENT_SHEET_TEST_ISOLATION = "1";
+  await import("./payment-sheet-fixtures/deny-production-network.mjs");
+  assert.equal(process.env.IRPA_PAYMENT_SHEET_TEST_ISOLATION_ACTIVE, "1");
+  assert.throws(
+    () => fetch("https://irpa-google-drive-gateway.irpa-governance.workers.dev/health"),
+    error => error.code === "IRPA_TEST_PRODUCTION_NETWORK_BLOCKED"
+  );
+  const net = await import("node:net");
+  assert.throws(
+    () => net.connect({host:"mail.irpa.or.tz",port:465}),
+    error => error.code === "IRPA_TEST_PRODUCTION_NETWORK_BLOCKED"
+  );
 });
