@@ -64,7 +64,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   authenticate:async request=>identities[request.headers.get("x-test-uid")||"requester-uid"]||null,
   verifyFreshEmail:async user=>user,
-  resolvePaymentSheetRequester:async user=>user?.registeredRole?{active:true,role:user.registeredRole,sourceCollection:"employees"}:{active:false},
+  resolvePaymentSheetRequester:async user=>user?.registeredRole?{active:true,role:user.registeredRole,sourceCollection:user.registerSourceCollection||"employees"}:{active:false},
   resolvePaymentSheetAuthoriserEmail:async email=>email==="ed@example.org"?{authorised:true,status:"ASSIGNED",uid:"ed-uid",email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"},
   resolvePaymentOversightAuthority:async user=>user?.uid==="ed-uid"?"Executive Director":user?.uid==="dio-uid"?"Director Internal Oversight":null,
   resolvePaymentFinanceAuthority:async()=>false,
@@ -267,7 +267,7 @@ test("each registered Finance role and the IT Specialist can access, initiate, s
   const edUid="synthetic-ed-"+index,edEmail="ed-"+index+"@example.org";
   const meta=memoryMeta(),storage=memoryStorage(),mail=[],secret=Buffer.alloc(32,index+1).toString("base64url");
   const identities={
-   [requesterUid]:{uid:requesterUid,email:requesterEmail,emailVerified:true,registeredRole:role},
+   [requesterUid]:{uid:requesterUid,email:requesterEmail,emailVerified:true,registeredRole:role,registerSourceCollection:index===0?"members":"employees"},
    [signerUid]:{uid:signerUid,email:signerEmail,emailVerified:true},
    [edUid]:{uid:edUid,email:edEmail,emailVerified:true}
   };
@@ -326,6 +326,7 @@ test("each registered Finance role and the IT Specialist can access, initiate, s
   assert.equal(final.signers[0].status,"AUTHORISED",role+" row is authorised by ED");
   assert.equal(final.requesterUid,requesterUid);
   assert.equal(final.requesterRole,role);
+  assert.equal(final.requesterRegisterCollection,index===0?"members":"employees");
   const financeTasks=await call("/api/payment-sheets/finance-tasks");
   const financePdf=await call("/api/payment-sheets/"+sheetId+"/finance.pdf");
   if(FINANCE_REGISTER_ROLES.includes(role)){
