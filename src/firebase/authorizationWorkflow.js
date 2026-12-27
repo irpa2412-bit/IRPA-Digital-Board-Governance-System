@@ -12,11 +12,11 @@ function event(status,from,action,reason=""){return{status,from:from||null,actio
 export function readAuthorizationSignatureDeclaration(record){if(record?.signatureDeclaration?.type)return validateSignaturePrerequisiteDeclaration(record.signatureDeclaration);if(record?.signatureRequired===true)return Object.freeze({type:"Requires external signature",externalSignerName:null,externalSignerRole:null,externalSignerEmail:null,legacy:true});return Object.freeze({type:"Internal completion",externalSignerName:null,externalSignerRole:null,externalSignerEmail:null,legacy:true});}
 function reference(){return`IRPA-AUTH-${new Date().getFullYear()}-${Date.now().toString().slice(-8)}`}
 export async function getAuthorizationWorkflows(){const actor=uid();if(!actor)throw new Error("Authentication is required.");const adminSnap=await getDoc(doc(db,"adminProfiles",actor));const isAdmin=adminSnap.exists()&&adminSnap.data().active===true;/* Keep the query on a single indexed field. The workflow type is filtered client-side so ED inbox reads do not depend on a compound module/type/timestamp index. */const q=isAdmin?query(collection(db,"workflowActions"),where("module","==",MODULE)):query(collection(db,"workflowActions"),where("involvedUids","array-contains",actor));const snap=await getDocs(q);return snap.docs.map(d=>{const data=d.data();return{id:d.id,...data,signatureDeclaration:readAuthorizationSignatureDeclaration(data)}}).filter(r=>r.workflowType===WORKFLOW&&r.module===MODULE).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))}
-async function authorizationGateway(path,{method="GET",body}={}){
+async function authorizationGateway(path,{method="GET",body,idempotencyKey}={}){
  const user=auth.currentUser;if(!user)throw new Error("Authentication is required.");
  const token=await user.getIdToken();let sessionId="";
  try{sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
- const response=await fetch(getGoogleDriveGatewayUrl()+path,{method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(sessionId?{"x-irpa-access-session":sessionId}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:"no-store"});
+ const response=await fetch(getGoogleDriveGatewayUrl()+path,{method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(sessionId?{"x-irpa-access-session":sessionId}:{}),...(idempotencyKey?{"Idempotency-Key":idempotencyKey}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:"no-store"});
  const result=await response.json().catch(()=>({}));
  if(!response.ok||result.ok===false)throw new Error(result.error||"The Authorization & Approvals Gateway request failed.");
  return result;
@@ -31,7 +31,7 @@ export async function createAuthorizationWorkflow(input){
  const signatureDeclaration=validateSignaturePrerequisiteDeclaration(input.signatureDeclaration);
  if(input.approverUid!==actor&&!input.approverDelegationId&&input.approverAuthorityRole!=="Executive Director")throw new Error("The selected authoriser must be the current Executive Director or hold a current ED-issued delegation for this request.");
  if(input.approverUid===actor)throw new Error("Self-approval is prohibited. The requester cannot be the approver.");
- const result=await authorizationGateway("/api/authorization-workflow/create",{method:"POST",body:{input:{...input,signatureDeclaration}}});
+ const idempotencyKey=String(input.idempotencyKey||crypto.randomUUID());const result=await authorizationGateway("/api/authorization-workflow/create",{method:"POST",idempotencyKey,body:{input:{...input,signatureDeclaration}}});
  return result.id;
 }
 export async function transitionAuthorization(id,next,reason=""){
