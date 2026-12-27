@@ -247,26 +247,41 @@ test("the Gateway does not permit a requester who is also the ED to authorise th
 });
 
 
-test("Executive Director and every Internal Oversight role alias are read-only for creation",async()=>{
- for(const [role,oversightRole] of [
-  ["Executive Director","Executive Director"],
-  ["Directorate of Internal Oversight","Director Internal Oversight"],
-  ["Internal Oversight Personnel",null],
-  ["Director of Internal Oversight",null]
+test("active registered Executive Director and Internal Oversight roles may create structured Payment Sheets",async()=>{
+ const declarationText="I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.";
+ for(const role of [
+  "Executive Director",
+  "Directorate of Internal Oversight",
+  "Internal Oversight Personnel",
+  "Director of Internal Oversight"
  ]){
+  const meta=memoryMeta(),storage=memoryStorage();
   const ctx={
-   firestore:memoryMeta(),storage:memoryStorage(),
+   firestore:meta,storage,
    authenticate:async()=>({uid:"oversight-user",email:"oversight@example.org",emailVerified:true}),
    verifyFreshEmail:async user=>user,
-   resolvePaymentSheetRequester:async()=>({active:true,role:"IT Specialist",sourceCollection:"employees"}),
-   resolvePaymentOversightAuthority:async()=>oversightRole,
+   resolvePaymentSheetRequester:async()=>({active:true,role,sourceCollection:"employees"}),
+   paymentSheetActualDataGate:async()=>false,
    corsHeaders:()=>({})
   };
   const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
-   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({})
+   method:"POST",headers:{"content-type":"application/json"},
+   body:JSON.stringify({
+    documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"oversight-user",
+    title:"Field allowance",period:"December 2026",
+    ownerCollectionEmail:"oversight@example.org",ownerCollectionEmailConfirmation:"oversight@example.org",
+    paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:declarationText,acceptedAt:"2026-12-28T00:00:00.000Z",actorUid:"oversight-user"},
+    signers:[{email:"payee@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:2}]
+   })
   }),ctx);
-  assert.equal(response.status,403,role);
-  assert.equal((await response.json()).code,"PAYMENT_SHEET_OVERSIGHT_CANNOT_CREATE",role);
+  assert.equal(response.status,201,role);
+  const created=await response.json();
+  assert.equal(created.ok,true,role);
+  const stored=await meta.get("paymentSheets",created.id);
+  assert.equal(stored.requesterUid,"oversight-user",role);
+  assert.equal(stored.requesterRole,role,role);
+  assert.equal(stored.requesterRegisterCollection,"employees",role);
+  assert.equal(stored.status,"PREPARED",role);
  }
 });
 
