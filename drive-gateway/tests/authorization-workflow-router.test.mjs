@@ -3,15 +3,16 @@ import assert from "node:assert/strict";
 import { createAuthorizationWorkflowRouter } from "../src/authorizationWorkflowRouter.mjs";
 
 const employee={uid:"requester",status:"Active",currentAppointment:{title:"Programme/Technical Officer",effectiveFrom:"2020-01-01"}};
+const member={uid:"requester",status:"Active",role:"Programme/Technical Officer"};
 const encode=value=>value===null?{nullValue:null}:typeof value==="boolean"?{booleanValue:value}:typeof value==="number"?{integerValue:String(value)}:typeof value==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(value).map(([k,v])=>[k,encode(v)]))}}:{stringValue:String(value)};
 const archive=(id,status="Active")=>({name:"projects/demo/databases/(default)/documents/departmentArchives/"+id,fields:Object.fromEntries(Object.entries({name:"Programme Archive",departmentId:"programmes",departmentName:"Programmes & Field Operations",status,classification:"Internal",archiveType:"Departmental Records"}).map(([k,v])=>[k,encode(v)]))});
-function setup(archives=[]){
+function setup(archives=[],identity="employee"){
  const calls=[];
  const router=createAuthorizationWorkflowRouter({
   authenticateFirebaseRequest:async()=>({user_id:"requester",email:"requester@example.org"}),
   readAccessAuthoritySession:async()=>({authorityRole:"Programme/Technical Officer"}),
   getFirestoreAdminAccessToken:async()=>"token",
-  getFirestoreDocumentsByField:async(env,collection,field,value)=>collection==="employees"?[employee]:[],
+  getFirestoreDocumentsByField:async(env,collection,field,value)=>collection==="employees"?(identity==="employee"?[employee]:[]):collection==="members"?(identity==="member"?[member]:[]):[],
   firestoreDocumentToPlain:value=>value,
   json:(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{...headers,"content-type":"application/json"}}),
   corsHeaders:()=>({}),
@@ -55,4 +56,13 @@ test("creation rejects an unregistered archive ID",async()=>{
  assert.equal(response.status,422);
  assert.equal(result.code,"ARCHIVE_NOT_ACTIVE");
  assert.equal(calls.some(x=>x.url.includes(":commit")),false);
+});
+
+
+test("active Member Register identities can use the Authorization Gateway without an Employee Register appointment",async()=>{
+ const {router}=setup([archive("active-one")],"member");
+ const response=await router(request("/api/authorization-workflow/archives"),{FIREBASE_PROJECT_ID:"demo"});
+ const result=await response.json();
+ assert.equal(response.status,200);
+ assert.deepEqual(result.archives.map(x=>x.id),["active-one"]);
 });
