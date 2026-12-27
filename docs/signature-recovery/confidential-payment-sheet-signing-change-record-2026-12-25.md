@@ -1,5 +1,8 @@
 # Confidential Payment Sheet Signing — repair change record
 
+> **Stage 2 supersession notice (2026-12-27):** The PDF masking workflow documented below is retained as historical implementation evidence, not the current Payment Sheet workflow. The current design uses structured per-signer email-link requests and row states `SENT → SIGNED → AUTHORISED` or `REJECTED`. Each row is authorised or rejected separately. The existing IRPA `emailSignToken` e-signature request dispatch is retained; an email link is only a route pointer and does not grant authority. The AUTHORISER is resolved from current Employee Register appointments and active approved ED-delegation records, excluding the requester, and is revalidated at read and decision time. Rejection requires a reason. Finance attendant identity is selected and revalidated by authenticated UID against the active Employee Register or Member Register; job titles and typed email addresses are not identity proof. No merge or deployment is authorised by this Stage 2 draft.
+
+
 Date: 2026-12-25
 Owner approval: explicit approval in the active conversation for a 72-hour Signature Portal repair window and one draft PR.
 Approved scope: payment-only PDF workflow; preserve all existing non-payment signing behavior.
@@ -59,3 +62,18 @@ Payment signer and owner collection links use the existing authenticated portal 
 ## Final CI and Workerd resource evidence (2026-12-25)
 
 The consolidated failure register on the recorded PR head executed all 63 discovered package test, lint and check suites with 63 PASS and 0 FAIL. The Workerd resource sampler was corrected to read the actual `workerd` process from `/proc`; it no longer reports Node test-harness RSS or CPU as Worker metrics. The three Workerd Durable Object tests passed, including masked-pixel rejection and Gateway prepare-route delegation. The measured process RSS and CPU caveats above remain release constraints, not CI test failures.
+
+## Stage 2 — per-signer authorisation and Finance attendant resolution (2026-12-27)
+
+Owner decision confirmed during this stage:
+
+- AUTHORISER must emerge from the Employee Register and current approved ED-delegation records, both now and whenever those records change. The requester is excluded. The existing shared resolver applies current appointment/delegation validity and the DIO-first route for ED-originated requests.
+- The authorisation service refreshes the current AUTHORISER when invitations are dispatched, when the authorisation workspace is opened, and before every row decision. The registered Firebase UID and verified email must match. A former holder/delegate cannot continue to decide once no longer eligible.
+- The per-signer progression is `SENT → SIGNED → AUTHORISED` or `REJECTED`. A signed and confirmed row is decided individually. Rejection requires a recorded reason. The server refuses decisions on unsigned rows, requester/payee self-authorisation, repeat changes to final decisions, and authorisation of flagged rows.
+- Existing `emailSignToken` request dispatch is used for signer, owner and AUTHORISER email links. The AUTHORISER link only opens the workspace; all authority checks are performed by the Gateway against the current registers and authenticated account.
+- The Executive Director may view and authorise but cannot create Payment Sheets. DIO's established oversight remains read/comment-only. A requester may also be a signer but cannot authorise their own request.
+- The document owner or verified Executive Director may assign/reassign the Finance attendant. The selected identity must resolve by UID to an active Employee Register or Member Register record. Only the assigned, currently active UID receives the separate Finance PDF; no full-sheet access is conferred. The recorded engagement/personnel field is displayed as stored and is not inferred from job title. Payment marking and Finance PDF content are limited to AUTHORISED, confirmed, unflagged rows.
+- A Stage 2 draft contains the register UID, source-record snapshot, and audit events. The Gateway re-resolves the UID before Finance PDF access and payment marking, so deactivation or loss of the register record removes attendant access.
+- The prior PDF-masking and per-page raster preparation narrative above remains an audit history of the earlier design and is not a specification for the current structured Payment Sheet palette.
+
+**Current validation boundary:** This is code-only draft work. No merge, deployment, Firestore rules or index publication, flags, secrets, production records or settings changes are authorised. The exact Document Register reference layout for compiled authorised documents has not been located in the supplied/current file materials; implementation of that visual layout remains blocked until the reference asset is available. No substitute layout is inferred.
