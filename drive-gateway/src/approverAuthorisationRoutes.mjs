@@ -1,4 +1,4 @@
-import { resolveApprovers, APPROVER_RULE_VERSION, INSTITUTIONAL_HIGHER_OFFICIAL_APPOINTMENTS } from "./employeeRegisterApproverResolver.mjs";
+import { resolveApprovers, currentEmployeeAppointments, APPROVER_RULE_VERSION, INSTITUTIONAL_HIGHER_OFFICIAL_APPOINTMENTS } from "./employeeRegisterApproverResolver.mjs";
 import { IRPA_DOCUMENT_TYPES } from "../../src/documents/irpaDocumentTypes.mjs";
 import { FORM_TEMPLATE_APPROVAL_SCOPE } from "../../src/authorization/formExecutionRegistry.mjs";
 const FINANCE_APPROVAL_DOC_TYPES=Object.freeze(["FINANCE_JOURNAL","PAYMENT_VOUCHER","EXPENSE_CLAIM","DONOR_FUNDER_CHANGE","REPORTING_DEADLINE_EXCEPTION","FINANCE_BUDGET","FUND_RELEASE","ACCOUNTING_CONTROL_CHANGE","CASH_RECEIPT"]);
@@ -7,21 +7,23 @@ const norm=v=>String(v??"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
 const date=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?null:d;};
 const endDate=v=>{const raw=String(v??"");if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return new Date(raw+"T23:59:59.999Z");return date(v);};
 const active=r=>{const s=[r?.status,r?.employmentStatus,r?.registrationStatus].filter(v=>v!==null&&v!==undefined&&String(v).trim()!=="").map(v=>String(v).trim().toLowerCase());return s.some(v=>["active","activated","registered"].includes(v))&&!s.some(v=>["inactive","suspended","former","terminated","archived"].includes(v));};
-const appointment=r=>r?.currentAppointment&&typeof r.currentAppointment==="object"?r.currentAppointment:(Array.isArray(r?.appointments)?r.appointments.find(a=>a?.current!==false)||r:r||{});
-const title=r=>String(appointment(r).title||appointment(r).position||appointment(r).designation||r?.role||r?.position||"");
-const current=r=>{const rows=Array.isArray(r?.appointments)?r.appointments:[],currentRow=r?.currentAppointment&&typeof r.currentAppointment==="object"?[r.currentAppointment]:[],candidates=currentRow.length?currentRow:rows.length?rows:[r];return candidates.some(a=>{const start=date(a.effectiveFrom||a.startDate||r?.appointmentStartDate||r?.startDate),end=endDate(a.effectiveTo||a.endDate||r?.appointmentEndDate||r?.endDate);return !!start&&start<=new Date()&&(!end||end>=new Date())&&a.current!==false&&r?.appointmentCurrent!==false;});};
-const ed=r=>active(r)&&current(r)&&norm(title(r))==="executivedirector";
+const appointments=r=>currentEmployeeAppointments(r);
+const appointmentTitle=(a,r)=>String(a?.title||a?.position||a?.designation||a?.institutionalDesignation||r?.role||r?.position||"");
+const title=r=>appointmentTitle(appointments(r)[0],r)||String(r?.role||r?.position||"");
+const current=r=>appointments(r).length>0;
+const hasCurrentTitle=(r,expected)=>appointments(r).some(a=>norm(appointmentTitle(a,r))===expected);
+const ed=r=>active(r)&&hasCurrentTitle(r,"executivedirector");
 const FINANCE_DELEGATE_TITLES=new Set(["financeofficer","financeassistant","financeaccountant","accountant","accountsofficer","financemanager","directorfinanceadministration","directoroffinanceadministration","directorinternaloversight","directorofinternaloversight","internaloversightdirector"]);
 const isFinanceScope=types=>Array.isArray(types)&&types.length>0&&types.every(type=>FINANCE_APPROVAL_DOC_TYPES.includes(String(type).toUpperCase()));
 const eligible=(r,scopeDocTypes=null,scopePortal=null)=>{
- const role=norm(title(r));
- const isDirector=role!=="boardsecretary"&&role.includes("director");
- const financeRole=FINANCE_DELEGATE_TITLES.has(role);
+ const roles=appointments(r).map(a=>norm(appointmentTitle(a,r)));
+ const isDirector=roles.some(role=>role!=="boardsecretary"&&role.includes("director"));
+ const financeRole=roles.some(role=>FINANCE_DELEGATE_TITLES.has(role));
  const financeGrant=financeRole&&(!scopePortal||["FINANCE","BOTH"].includes(String(scopePortal).toUpperCase()))&&(!scopeDocTypes||isFinanceScope(scopeDocTypes));
- return active(r)&&current(r)&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false&&role!=="boardsecretary"&&(isDirector||financeGrant);
+ return active(r)&&current(r)&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false&&!roles.every(role=>role==="boardsecretary")&&(isDirector||financeGrant);
 };
 // Initiation grants are independent of approval eligibility and approval-only flags.
-const eligibleInitiator=r=>active(r)&&current(r)&&norm(title(r))!=="boardsecretary";
+const eligibleInitiator=r=>active(r)&&current(r)&&!appointments(r).every(a=>norm(appointmentTitle(a,r))==="boardsecretary");
 const safeId=v=>String(v||"").replace(/[^A-Za-z0-9_-]/g,"");
 const fs=v=>v===null||v===undefined?{nullValue:null}:v instanceof Date?{timestampValue:v.toISOString()}:typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(fs)}}:typeof v==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,fs(x)]))}}:{stringValue:String(v)};
 const plain=doc=>Object.fromEntries(Object.entries(doc?.fields||{}).map(([k,v])=>[k,v.stringValue??v.booleanValue??v.integerValue??v.timestampValue??(v.arrayValue?.values||[]).map(x=>x.stringValue??x.booleanValue??x.integerValue)??v]));
@@ -66,7 +68,7 @@ export function createApproverAuthorisationRouter(deps){
    const initiatorUid=String(new URL(request.url).searchParams.get("initiatorUid")||uid).trim();
    if(initiatorUid!==uid||!["DOCUMENTS","FINANCE","PROCUREMENT"].includes(portal)||!docType)return json({ok:false,error:"Approver options must be resolved for the authenticated initiator and a valid request scope.",code:"INVALID_AUTHORIZATION_SCOPE"},400,headers);
    const resolved=await resolveApprovers({portal,docType,requesterId:uid,deps:{getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain},env});
-   const approvers=resolved.filter(x=>x.delegated||x.authorityRole==="Executive Director"||(portal==="FINANCE"&&x.authorityRole==="Director Internal Oversight"));
+   const approvers=resolved.filter(x=>x.delegated||norm(x.authorityRole)==="executivedirector"||(portal==="FINANCE"&&["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(norm(x.authorityRole))));
    return json({ok:true,initiatorUid:uid,portal,docType,ruleVersion:APPROVER_RULE_VERSION,approvers:approvers.map(x=>({uid:x.uid,displayName:x.displayName,authorityRole:x.authorityRole,appointmentTitle:x.appointmentTitle,delegated:x.delegated,delegationId:x.delegationId,edUid:x.edUid||(x.authorityRole==="Executive Director"?x.uid:null),ruleVersion:x.ruleVersion,portal,docType}))},200,headers);
   }
   if(pathname!=="/api/admin-profile/approver-authorisations")return null;
