@@ -206,7 +206,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  expect(detailsFile.suggestedFilename()).toBe("IRPA-payment-particulars.pdf");
  const ownerUrl=new URL(ownerMail.link);
  const ownerSheet=ownerUrl.searchParams.get("paymentOwnerSheet");
- await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=owner&paymentOwnerSheet="+encodeURIComponent(ownerSheet));
+ await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender&paymentOwnerSheet="+encodeURIComponent(ownerSheet));
  await expect(page.locator("tbody tr")).toHaveCount(3);
  await expect(page.locator("tbody tr").nth(0).locator("td").nth(1)).toHaveText("Signed",{timeout:20000});
  await expect(page.locator("tbody tr").nth(1).locator("td").nth(1)).toHaveText("Pending");
