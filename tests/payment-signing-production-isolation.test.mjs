@@ -5,6 +5,7 @@ import {readFileSync} from "node:fs";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const workflow = read("../.github/workflows/pdf-esignature-tests.yml");
 const browserConfig = read("../playwright.payment-sheet.config.mjs");
+const firebaseConfigSource = read("../src/firebase/config.js");
 const gatewayFixture = read("./payment-sheet-fixtures/gateway-server.mjs");
 const networkGuard = read("./payment-sheet-fixtures/deny-production-network.mjs");
 const emulatorConfig = JSON.parse(read("./payment-sheet-fixtures/firebase-emulator.json"));
@@ -19,6 +20,10 @@ test("payment signing browser tests use only local app, Auth emulator and isolat
   assert.match(browserConfig, /VITE_GOOGLE_DRIVE_GATEWAY_URL:\s*"http:\/\/127\.0\.0\.1:4176"/);
   assert.match(browserConfig, /firebase emulators:exec[\s\S]*?--only auth[\s\S]*?--project demo-irpa-dgbs/);
   assert.match(browserConfig, /reuseExistingServer:\s*false/);
+  assert.match(firebaseConfigSource, /projectId:useFirebaseEmulators\?"demo-irpa-dgbs"/);
+  assert.match(firebaseConfigSource, /connectAuthEmulator\(auth,"http:\/\/127\.0\.0\.1:9099"/);
+  assert.match(firebaseConfigSource, /connectFirestoreEmulator\(db,"127\.0\.0\.1",8080\)/);
+  assert.match(firebaseConfigSource, /Firebase emulator mode is restricted to localhost test fixtures/);
   assert.deepEqual(Object.keys(emulatorConfig.emulators).sort(), ["auth", "ui"]);
   assert.equal(emulatorConfig.emulators.auth.host, "127.0.0.1");
   assert.equal(emulatorConfig.emulators.auth.port, 9099);
@@ -35,7 +40,7 @@ test("Gateway browser fixture uses in-memory records, local Auth, and capturedâ€
 });
 
 test("Gateway and browser signing tests contain no production endpoint literals", () => {
-  const sources = [browserConfig, gatewayFixture, browserSpec, browserHarness, gatewayUnitTests, gatewayRouteTests, networkGuard];
+  const sources = [browserConfig, firebaseConfigSource, gatewayFixture, browserSpec, browserHarness, gatewayUnitTests, gatewayRouteTests, networkGuard];
   const productionHosts = [
     /https?:\/\/irpa-google-drive-gateway\.irpa-governance\.workers\.dev/i,
     /https?:\/\/irpa-digital-board-governance\.(?:web\.app|firebaseapp\.com)/i,
