@@ -232,7 +232,7 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
   finally{setSubmitting(false);}
  };
  return <main style={panel} data-payment-sheet-signing-page="true">
-  <h2>{ownerSheetId?"Payer confirmation — payment sheet":"Payee signing — confidential payment sheet"}</h2>
+  <h2>{ownerSheetId?"Payer confirmation — payment sheet":"Payee signing — payment sheet"}</h2>
   {loading&&<p role="status">Checking the secure invitation and loading the payment-signing pane…</p>}
   {!authenticated&&!loading&&<section style={{display:"grid",gap:10,border:"1px solid var(--border)",borderRadius:8,padding:14}}>
    <h3 style={{margin:0}}>Open your secure payment link</h3>
