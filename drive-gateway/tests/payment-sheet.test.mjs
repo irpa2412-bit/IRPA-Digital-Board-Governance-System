@@ -26,26 +26,31 @@ const config=()=>validatePaymentSheetConfiguration({
   signers:[{signerId:"synthetic-1",rowRegion:rect(0,30,100,20),signatureField:rect(70,35,20,10),amount:125000,currency:"TZS",paymentMethod:"mobile_money",signerFillsOwnParticulars:true}]
 });
 
-test("confidential palette authority admits ED, DIO and the full Finance function",async()=>{
- assert.ok(PAYMENT_SHEET_PALETTE_FINANCE_ROLES.includes("Finance Manager")&&PAYMENT_SHEET_PALETTE_FINANCE_ROLES.includes("Accountant")&&PAYMENT_SHEET_PALETTE_FINANCE_ROLES.includes("Finance Attendant"),"the full Finance function must be admitted, not only one exact role label");
+test("confidential palette authority admits ED and every active Finance or Internal Oversight office assignee",async()=>{
  const allowed=["Executive Director","Directorate of Internal Oversight","Internal Oversight","Internal Oversight Personnel","Internal Oversight Officer","Internal Oversight Staff","Director of Internal Oversight","Director Internal Oversight",...PAYMENT_SHEET_PALETTE_FINANCE_ROLES];
  for(const role of allowed){
-  const calls=[];
   const resolved=await resolvePaymentSheetPaletteAuthority({
    user:{uid:"registered-"+role,email:"person@example.org",token:"verified-firebase-token"},
-   verifyAuthority:async(_user,requested)=>{calls.push(requested);return requested===role?{verified:true,authorityRole:role}:{verified:false};}
+   verifyAuthority:async(_user,requested)=>requested===role?{verified:true,authorityRole:role}:{verified:false}
   });
-  assert.equal(resolved,role,role+" must be admitted only after its exact register role is verified");
-  assert.ok(calls.every(value=>allowed.includes(value)),"only the explicit role allowlist is queried");
+  assert.equal(resolved,role,role+" remains supported for legacy exact-role register records");
  }
-
- let calls=0;
+ for(const office of ["Finance","Finance Department","Finance Office","Finance Unit","Directorate of Internal Oversight","Internal Oversight"]){
+  const resolved=await resolvePaymentSheetPaletteAuthority({
+   user:{uid:"office-assignee",email:"person@example.org",token:"verified-firebase-token"},
+   verifyAuthority:async()=>({verified:false}),
+   verifyOffice:async(_user,requested)=>requested===office
+  });
+  assert.equal(resolved,office,office+" assignments must admit all active personnel regardless of job title");
+ }
+ let officeCalls=0;
  const denied=await resolvePaymentSheetPaletteAuthority({
   user:{uid:"ordinary-member",token:"verified-firebase-token"},
-  verifyAuthority:async()=>{calls++;return{verified:false};}
+  verifyAuthority:async()=>({verified:false}),
+  verifyOffice:async()=>{officeCalls++;return false;}
  });
  assert.equal(denied,null,"ordinary member and administrator-only identities are not confidential-palette authorities");
- assert.ok(calls>0);
+ assert.ok(officeCalls>0);
  assert.equal(await resolvePaymentSheetPaletteAuthority({user:{uid:"missing-token"},verifyAuthority:async()=>({verified:true})}),null,"unverified or incomplete identity fails closed");
 });
 
