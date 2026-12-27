@@ -157,11 +157,12 @@ test("ED and DIO can reach only their Worker-resolved Finance approval tasks whi
  const app=read("src/App.jsx");
  const portal=read("src/pages/AuthorizationApprovals.jsx");
  const dashboard=read("src/pages/FinancePortfolio.jsx");
- assert.match(app,/financePortalAccess=.*\["Executive Director","Director Internal Oversight","Internal Oversight Director"\]/);
- assert.match(app,/initiatorAccess=\{financeInitiatorPortalAccess\}/);
+ assert.match(app,/financePortalAccess=.*financeInitiatorPortalAccess/);
+ assert.match(dashboard,/sessionStorage\.getItem\("irpaActiveAccessAuthority"\)/);
+ assert.match(dashboard,/hasInitiatorAccess/);
  assert.match(dashboard,/authorityRole,...profiles\.flatMap/);
  assert.match(dashboard,/directorinternaloversight/);
  assert.match(dashboard,/task\.reconciliationRequired/);
  assert.match(dashboard,/Initiator reconciliation required/);
- assert.match(portal,/authorityRole=\{authorityRole\}/);
+ assert.match(portal,/view="approvals"/);
 });
