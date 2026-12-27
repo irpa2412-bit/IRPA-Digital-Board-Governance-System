@@ -765,6 +765,28 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       }
       return {ok:true,id:record.id,title:record.title,period:record.period,status:record.status,termsAcceptedAt:record.termsAcceptedAt||null,rows};
     },
+    async setRequesterPaymentMethod({id,signerId,paymentMethod,actor}) {
+      const record=await getRecord(id);
+      if(String(actor?.uid||"")!==String(record.requesterUid||""))throw fail("Only the authenticated requester/payer may set a payee payment method.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
+      if(!record.ownerCollectionEmail||record.confidentialityDeclaration?.accepted!==true)throw fail("This payment-sheet record does not support structured requester method assignment.",403,"PAYMENT_SHEET_METHOD_ASSIGNMENT_UNAVAILABLE");
+      const row=record.signers.find(item=>String(item.signerId)===String(signerId));
+      if(!row)throw fail("The payee row was not found.",404,"PAYMENT_SHEET_SIGNER_NOT_FOUND");
+      const method=clean(paymentMethod).toLowerCase();
+      if(!METHODS.has(method))throw fail("The payer must select bank transfer or mobile money.",422,"PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
+      if(["SIGNED","PAID"].includes(String(row.status))||row.signedStorageId||row.signatureStorageId)throw fail("A signed or paid payee row cannot have its payment method changed.",409,"PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
+      if(row.particularsCiphertext||Number(row.particularsVersion||0)>0)throw fail("The payee has already submitted receiving particulars. Do not change the method on this row; prepare a corrected payment sheet for a new signing record.",409,"PAYMENT_SHEET_PAYMENT_METHOD_PARTICULARS_EXIST");
+      const existing=clean(row.paymentMethod).toLowerCase();
+      if(existing){
+        if(existing===method)return {ok:true,signerId:row.signerId,paymentMethod:existing,unchanged:true};
+        throw fail("The payer-selected payment method is locked once assigned.",403,"PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
+      }
+      row.paymentMethod=method;
+      record.paymentMethod=record.signers.every(item=>METHODS.has(clean(item.paymentMethod).toLowerCase()))?"requester_selected_per_payee":"requester_selection_pending";
+      record.audit=Array.isArray(record.audit)?record.audit:[];
+      await appendAudit(record,{event:"PAYMENT_SHEET_REQUESTER_METHOD_ASSIGNED",actorUid:String(actor.uid),signerId:String(row.signerId),paymentMethod:method,at:now().toISOString()});
+      await saveRecord(record);
+      return {ok:true,signerId:row.signerId,paymentMethod:method,allPayeeMethodsAssigned:record.paymentMethod==="requester_selected_per_payee"};
+    },
     async ownerCollection({id,token,user}) {
       const record=await getRecord(id);
       if(record.ownerCollectionLinkStatus!=="SENT"||user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(record.ownerCollectionEmail||"").toLowerCase())throw fail("The owner collection link is unavailable to this verified account.",403,"PAYMENT_SHEET_OWNER_COLLECTION_FORBIDDEN");
