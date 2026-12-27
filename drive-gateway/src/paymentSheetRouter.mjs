@@ -8,8 +8,17 @@ const json=(data,status=200,headers={})=>Response.json(data,{status,headers});
 async function requireFreshUser(ctx,request){const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");if(typeof ctx.verifyFreshEmail!=="function")throw fail("Fresh Firebase email verification is unavailable.",503,"PAYMENT_SHEET_EMAIL_VERIFICATION_UNAVAILABLE");return ctx.verifyFreshEmail(user);}
 async function resolvePaletteAuthority(ctx,user){
  if(typeof ctx.resolvePaymentPaletteAuthority!=="function")throw fail("Confidential Payment Sheet authority verification is unavailable.",503,"PAYMENT_SHEET_PALETTE_AUTHORITY_UNAVAILABLE");
- const role=await ctx.resolvePaymentPaletteAuthority(user);
- return typeof role==="string"&&PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES.some(allowed=>allowed.toLowerCase()===role.trim().toLowerCase())?PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES.find(allowed=>allowed.toLowerCase()===role.trim().toLowerCase()):null;
+ const timeoutMs=Number.isFinite(Number(ctx.paletteAuthorityTimeoutMs))?Math.max(1,Math.min(8000,Number(ctx.paletteAuthorityTimeoutMs))):8000;
+ let timer;
+ try{
+  const timeout=new Promise((_,reject)=>{
+   timer=setTimeout(()=>reject(fail("Confidential Payment Sheet authority verification timed out. Retry the request; this is not an authorization denial.",503,"PAYMENT_SHEET_PALETTE_AUTHORITY_TIMEOUT")),timeoutMs);
+  });
+  const role=await Promise.race([Promise.resolve().then(()=>ctx.resolvePaymentPaletteAuthority(user)),timeout]);
+  return typeof role==="string"&&PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES.some(allowed=>allowed.toLowerCase()===role.trim().toLowerCase())?PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES.find(allowed=>allowed.toLowerCase()===role.trim().toLowerCase()):null;
+ }finally{
+  if(timer)clearTimeout(timer);
+ }
 }
 async function requirePaletteAuthority(ctx,user){
  const role=await resolvePaletteAuthority(ctx,user);
