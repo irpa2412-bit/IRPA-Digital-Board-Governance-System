@@ -154,6 +154,16 @@ test("Payment Sheet-only ED grants accept a current non-Board-Secretary employee
  assert.equal(result.record.appointmentTitle,"Programme Officer");
 });
 
+test("Payment Sheet ED delegation is rejected outside Finance or Both scope",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const response=await h.route(request("POST",{
+  employeeUid:"dir-1",grantType:"APPROVER",portal:"DOCUMENTS",
+  docTypes:["PAYMENT_SHEET"],effectiveFrom:today,effectiveTo:future
+ }),env,"/api/admin-profile/approver-authorisations");
+ assert.equal(response.status,422);
+ assert.equal((await json(response)).code,"PAYMENT_SHEET_FINANCE_SCOPE_REQUIRED");
+});
+
 test("Payment Sheet delegation scope cannot be issued as an INITIATOR grant",async()=>{
  const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
  const response=await h.route(request("POST",{
