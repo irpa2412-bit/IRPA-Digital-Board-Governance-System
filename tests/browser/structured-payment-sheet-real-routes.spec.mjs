@@ -2,7 +2,7 @@ import {test,expect} from "playwright/test";
 
 async function assertPaymentSheetContrast(page,label){
  const inspect=()=>page.evaluate(()=>{
-  const parse=value=>{const m=String(value).match(/[\\d.]+/g)||[];return m.length>=3?m.slice(0,3).map(Number):null;};
+  const parse=value=>{const m=String(value).match(/[\d.]+/g)||[];return m.length>=3?m.slice(0,3).map(Number):null;};
   const luminance=rgb=>{const c=rgb.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2];};
   const ratio=(fg,bg)=>{const a=luminance(fg),b=luminance(bg);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
   const panel=document.querySelector('[data-payment-sheet-signing-page],[data-payment-sheet-requester-page],[data-payment-sheet-oversight],[data-payment-sheet-palette]');
