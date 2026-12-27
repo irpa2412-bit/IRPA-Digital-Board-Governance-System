@@ -7,7 +7,7 @@ const sha256Hex=bytes=>createHash("sha256").update(bytes).digest("hex");
 import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 
-test("structured create route persists calculated rows through the real Gateway handler",async()=>{
+test("registered IT Specialist can create a structured Payment Sheet through the real Gateway handler",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),mail=[];
  const ctx={
   firestore:meta,storage,
@@ -49,7 +49,7 @@ test("structured create route persists calculated rows through the real Gateway 
  assert.equal(mail.length,0,"create route stores the draft; dispatch remains the explicit send route");
 });
 
-test("structured Payment Sheet uses existing email-link signing and per-row authorisation lifecycle",async()=>{
+test("IT Specialist creates and sends, signer uses existing email-link flow, and authoriser decides per row",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),mail=[],secret=Buffer.alloc(32,7).toString("base64url");
  const identities={
   "requester-uid":{uid:"requester-uid",email:"requester@example.org",emailVerified:true,registeredRole:"IT Specialist"},
