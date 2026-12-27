@@ -189,7 +189,7 @@ async function resolvePaymentSheetRequester(env,user) {
   const sourceCollection=employeeActive?"employees":"members";
   const profile=firestoreDocumentToPlain(employeeActive?identity.employeeRecord:identity.memberRecord)||{};
   const candidates=gatewayAuthorityCandidates(profile);
-  const itSpecialistRole=candidates.find(role=>normalizeGatewayAuthority(role)==="itspecialist");
+  const itSpecialistRole=candidates.find(role=>normalizeGatewayAuthority(role)==="it specialist");
   const selectedRole=itSpecialistRole||candidates[0]||(employeeActive?"Employee":"Member");
   return {active:true,role:resolveGatewayAuthorityLabel(profile,selectedRole)||selectedRole,sourceCollection};
 }
