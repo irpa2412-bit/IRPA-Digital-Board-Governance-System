@@ -26,6 +26,8 @@ jobs:
           node-version: 22
       - name: Install application dependencies
         run: npm ci --no-audit --no-fund
+      - name: Install Playwright test runtime
+        run: npm install --no-save --no-package-lock playwright
       - name: Install dependencies
         working-directory: drive-gateway
         run: npm ci
