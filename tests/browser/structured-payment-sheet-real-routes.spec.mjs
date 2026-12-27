@@ -11,7 +11,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await expect(page.getByRole("heading",{name:"Payment Sheet"})).toBeVisible();
  await expect(page.getByLabel("Payment sheet title")).toHaveCount(0);
  await expect(page.getByLabel("Payment period")).toHaveCount(0);
- await expect(page.getByLabel("Payee payment method 1")).toHaveCount(0);
+ await expect(page.getByLabel("Payee payment method 1")).toBeVisible(); // The payer chooses the method; it is not a payee control.
  await expect(page.getByLabel("Owner collection email")).toHaveCount(0);
  await expect(page.getByLabel("Payment sheet currency")).toHaveValue("TZS");
  await expect(page.getByRole("button",{name:"Send signature requests"})).toHaveCount(0);

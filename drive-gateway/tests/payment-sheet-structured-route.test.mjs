@@ -132,3 +132,34 @@ test("requester can set the missing method on an already-sent unsigned payee row
  assert.equal(stored.signers[0].paymentMethod,"mobile_money");
  assert.equal(stored.paymentMethod,"requester_selected_per_payee");
 });
+
+
+test("payee cannot change the payer-selected method through direct Gateway requests",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage();
+ await meta.create("paymentSheets","PAY-DIRECT-12345678",{
+  id:"PAY-DIRECT-12345678",documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",
+  ownerCollectionEmail:"payer@example.org",confidentialityDeclaration:{accepted:true},paymentMethod:"requester_selected_per_payee",audit:[],
+  signers:[{signerId:"payee-row",uid:"payee-uid",email:"payee@example.org",status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
+ });
+ const ctx={
+  firestore:meta,storage,
+  authenticate:async()=>({uid:"payee-uid",email:"payee@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  paymentSheetEncryptionKey:"",
+  paymentSheetActualDataGate:async()=>false,
+  corsHeaders:()=>({})
+ };
+ const changeMethod=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/PAY-DIRECT-12345678/signers/payee-row/payment-method",{
+  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({paymentMethod:"mobile_money"})
+ }),ctx);
+ assert.equal(changeMethod.status,403);
+ assert.equal((await changeMethod.json()).code,"PAYMENT_SHEET_OWNER_REQUIRED");
+ const changeParticulars=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/PAY-DIRECT-12345678/signers/payee-row/particulars",{
+  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({particulars:{paymentMethod:"mobile_money",provider:"Synthetic",mobileNumber:"255700000001",registeredName:"Synthetic Payee"}})
+ }),ctx);
+ assert.equal(changeParticulars.status,403);
+ assert.equal((await changeParticulars.json()).code,"PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
+ const stored=await meta.get("paymentSheets","PAY-DIRECT-12345678");
+ assert.equal(stored.signers[0].paymentMethod,"bank_account");
+ assert.equal(stored.signers[0].particularsCiphertext,null);
+});

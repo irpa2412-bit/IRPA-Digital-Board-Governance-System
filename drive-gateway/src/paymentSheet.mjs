@@ -620,7 +620,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         if(row.invitationStatus==="SENT")return {signerId:row.signerId,status:"ALREADY_SENT"};
         const previousTokenHash=String(row.tokenHash||"");
         const tokenSecret=randomHex(32);
-        const issued=await issueEmailSigningLink({envelopeId:id,signerId:row.signerId,email:row.email,now:now(),secret:tokenSecret});
+        const issued=await issueEmailSigningLink({envelopeId:id,signerId:row.signerId,email:row.email,now:now(),secret:tokenSecret,expiresAt:new Date(now().getTime()+7*24*60*60*1000).toISOString()});
+        row.emailLinkExpiresAt=issued.record.expiresAt;
         row.emailLinkTokenHistory=[...(row.emailLinkTokenHistory||[]),...(previousTokenHash?[{tokenHash:previousTokenHash,status:"replaced",replacedAt:now().toISOString()}]:[])].slice(-20);
         row.tokenHash=issued.record.tokenHash;row.emailHash=issued.record.emailHash;row.emailLinkStatus="issued";
         row.emailLinkSessions=[];
@@ -659,7 +660,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
       if(!row||row.invitationStatus!=="SENT"||user?.emailVerified!==true||clean(user?.email).toLowerCase()!==String(row.email||"").toLowerCase())throw fail("This signer invitation is unavailable to this account.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
       if(["SIGNED","PAID"].includes(String(row.status)))throw fail("This payment row has already been signed. Signed document copies are available only to the document owner, never to a signer.",409,"PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
-      const inspected=await inspectEmailSigningLink({token,envelope:{id,status:"InProgress"},signer:{id:row.signerId,status:row.status,identityType:"email-link",tokenHash:row.tokenHash,emailLinkStatus:row.emailLinkStatus,emailLinkTokenHistory:row.emailLinkTokenHistory||[]},now:now()});
+      const inspected=await inspectEmailSigningLink({token,envelope:{id,status:"InProgress"},signer:{id:row.signerId,status:row.status,identityType:"email-link",tokenHash:row.tokenHash,emailLinkStatus:row.emailLinkStatus,emailLinkExpiresAt:row.emailLinkExpiresAt,emailLinkTokenHistory:row.emailLinkTokenHistory||[]},now:now()});
       if(!inspected.ok)throw fail("This signer invitation is unavailable.",401,"PAYMENT_SHEET_SIGNER_LINK_INVALID");
       if(row.uid&&String(row.uid)!==String(user.uid))throw fail("This signer invitation is bound to another account.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
       row.uid=String(user.uid);
@@ -1184,7 +1185,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         next.signatureHash=null;next.signedHash=null;next.signedStorageId=null;next.signatureStorageId=null;
         next.sessionTokenHash=null;next.sessionExpiresAt=null;next.emailLinkSessions=[];
         next.emailLinkSessionHash=null;next.emailLinkSessionStatus="revoked";next.emailLinkStatus="issued";
-        const issued=await issueEmailSigningLink({envelopeId:id,signerId:row.signerId,email:row.email,now:now()});
+        const issued=await issueEmailSigningLink({envelopeId:id,signerId:row.signerId,email:row.email,now:now(),expiresAt:new Date(now().getTime()+7*24*60*60*1000).toISOString()});
+        next.emailLinkExpiresAt=issued.record.expiresAt;
         const oldHash=String(row.tokenHash||"");
         next.emailLinkTokenHistory=[...(row.emailLinkTokenHistory||[]),...(oldHash?[{tokenHash:oldHash,status:"replaced",replacedAt:now().toISOString()}]:[])].slice(-20);
         next.tokenHash=issued.record.tokenHash;next.emailHash=issued.record.emailHash;next.invitationStatus="QUEUED";

@@ -870,3 +870,39 @@ test("payer method assignment is blocked after payee particulars or signature ex
  await assert.rejects(()=>service.setRequesterPaymentMethod({id:record.id,signerId:"details-saved",paymentMethod:"bank_account",actor:{uid:"payer-uid"}}),error=>error.code==="PAYMENT_SHEET_PAYMENT_METHOD_PARTICULARS_EXIST");
  await assert.rejects(()=>service.setRequesterPaymentMethod({id:record.id,signerId:"signed-row",paymentMethod:"mobile_money",actor:{uid:"payer-uid"}}),error=>error.code==="PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
 });
+
+
+test("payment invitation is recipient-bound, expires, and cannot be reused after signing",async()=>{
+ const now=new Date("2026-12-27T12:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
+ const id="PAY-INVITE-12345678",signerId="row-one",secret="a".repeat(64);
+ await meta.create("paymentSheets",id,{
+  id,documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",
+  confidentialityDeclaration:{accepted:true},originalHash:"source-hash",audit:[],signerCopies:[],
+  signers:[{signerId,email:"payee@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",
+   tokenHash:await sha256Hex(secret),emailLinkStatus:"issued",emailLinkExpiresAt:new Date(now.getTime()+60_000).toISOString(),
+   emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
+ });
+ const service=createPaymentSheetService({meta,storage,env:{},now:()=>now});
+ const token=id+"."+signerId+"."+secret;
+ await assert.rejects(()=>service.openSigner({id,signerId,token,user:{uid:"other-uid",email:"other@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+ const opened=await service.openSigner({id,signerId,token,user:{uid:"payee-uid",email:"payee@example.org",emailVerified:true}});
+ assert.ok(opened.signer.sessionToken);
+ const signed=await meta.get("paymentSheets",id);
+ signed.signers[0].status="SIGNED";
+ signed.signers[0].emailLinkStatus="used";
+ signed.signers[0].sessionTokenHash=null;
+ signed.signers[0].sessionExpiresAt=null;
+ await meta.update("paymentSheets",id,signed);
+ await assert.rejects(()=>service.signPaymentRow({id,signerId,sessionToken:opened.signer.sessionToken,signature:"",consent:true,confirmParticulars:true,particularsVersion:0,user:{uid:"payee-uid",email:"payee@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN");
+ await assert.rejects(()=>service.openSigner({id,signerId,token,user:{uid:"payee-uid",email:"payee@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
+
+ const expiredId="PAY-INVITE-EXPIRED1",expiredSecret="b".repeat(64);
+ await meta.create("paymentSheets",expiredId,{
+  id:expiredId,documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",
+  confidentialityDeclaration:{accepted:true},originalHash:"source-hash",audit:[],signerCopies:[],
+  signers:[{signerId,email:"expired@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",
+   tokenHash:await sha256Hex(expiredSecret),emailLinkStatus:"issued",emailLinkExpiresAt:new Date(now.getTime()-1).toISOString(),
+   emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
+ });
+ await assert.rejects(()=>service.openSigner({id:expiredId,signerId,token:expiredId+"."+signerId+"."+expiredSecret,user:{uid:"expired-uid",email:"expired@example.org",emailVerified:true}}),error=>error.status===410);
+});

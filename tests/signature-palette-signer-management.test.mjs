@@ -130,7 +130,7 @@ test("both signature palettes are gated by the declaration before either can ope
   assert.ok(uploadSource.includes('name="signatureType" value="NORMAL"'));
   assert.ok(uploadSource.includes('name="signatureType" value="CONFIDENTIAL"'));
   assert.ok(uploadSource.includes('declarationAccepted&&signingType==="NORMAL"'));
-  assert.ok(uploadSource.includes('declarationAccepted&&signingType==="CONFIDENTIAL"'));
+  assert.ok(uploadSource.includes('declarationAccepted&&confidentialPaletteAllowed&&signingType==="CONFIDENTIAL"'),"confidential palette also requires Gateway-verified authority");
 });
 
 test("NORMAL uses the existing SignaturePlatform unchanged and CONFIDENTIAL uses the structured Payment Sheet palette",()=>{
