@@ -10,14 +10,10 @@ const clean = value => String(value ?? "").trim();
 const fail = (message, status=400, code="PAYMENT_SHEET_INVALID") => Object.assign(new Error(message), {status,code});
 const iso = value => new Date(value).toISOString();
 
+// Only the explicitly registered Finance Personnel role is admitted.
+// Finance job titles, department membership, and administrative roles alone do not grant palette access.
 export const PAYMENT_SHEET_PALETTE_FINANCE_ROLES = Object.freeze([
-  "Finance Personnel",
-  "Finance Manager",
-  "Accountant",
-  "Finance Officer",
-  "Director Finance & Administration",
-  "Director of Finance and Administration",
-  "Director Finance and Administration"
+  "Finance Personnel"
 ]);
 export const PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES = Object.freeze([
   "Executive Director",
