@@ -309,7 +309,7 @@ test("Gateway retires legacy PDF/raster preparation before invoking Workerd", as
   const ctx = {
     authenticate: async () => ({ uid: "owner-workerd", email: "owner@example.org", emailVerified: true }),
     verifyFreshEmail: async user => user,
-    resolvePaymentPaletteAuthority: async user => user?.uid==="owner-workerd"?"Finance Personnel":null,
+    resolvePaymentSheetRequester: async user => user?.uid==="owner-workerd"?{active:true,role:"IT Specialist",sourceCollection:"employees"}:{active:false,role:null,sourceCollection:null},
     paymentSheetProcessor: namespace,
     firestore: {
       get: (collection, id) => { collectionCalls.push(collection); return meta.get(collection, id); },
