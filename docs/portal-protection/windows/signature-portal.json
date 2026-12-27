@@ -81,7 +81,8 @@
     "src/pages/PaymentSheetRequesterPage.jsx",
     "src/pages/PaymentSheetSigningPage.jsx",
     "src/pages/StructuredPaymentSheetPalette.jsx",
-    "tests/payment-sheet-fixtures/gateway-server.mjs"
+    "tests/payment-sheet-fixtures/gateway-server.mjs",
+    "drive-gateway/tests/payment-sheet-structured-route.test.mjs"
   ],
   "activityLog": [
     {
