@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createPaymentSheetAuthoriserResolver} from "../src/paymentSheetAuthorisation.mjs";
+import {createPaymentSheetAuthoriserResolver,createPaymentSheetAuthoriserEmailResolver} from "../src/paymentSheetAuthorisation.mjs";
 
 const NOW=new Date("2026-12-27T10:00:00.000Z");
 const employee=(uid,title,extra={})=>({
@@ -118,4 +118,49 @@ test("resolution fails closed when the Employee Register has no unique current E
 test("a verified authenticated identity is required",async()=>{
  const {resolve}=makeResolver({employees:[employee("ed-1","Executive Director")]});
  await assert.rejects(()=>resolve({uid:"ed-1",emailVerified:false}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_IDENTITY_REQUIRED");
+});
+
+test("requester email lookup recognises the current ED and only an active ED-issued Payment Sheet delegate",async()=>{
+ const employees=[
+  employee("ed-1","Executive Director",{email:"ed@example.org"}),
+  employee("alternate-1","Programme Officer",{email:"alternate@example.org"}),
+  employee("other-1","Programme Officer",{email:"other@example.org"})
+ ];
+ const delegations=[delegated()];
+ const resolveEmail=createPaymentSheetAuthoriserEmailResolver({
+  getFirestoreAdminAccessToken:async()=>"token",
+  getFirestoreDocumentsByField:async(collection,field,value)=>{
+   const rows=collection==="employees"?employees:collection==="approverDelegations"?delegations:[];
+   return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+(data.id||data.uid||data.employeeUid)}));
+  },
+  firestoreDocumentToPlain:raw=>raw?.data||raw,
+  now:()=>NOW
+ });
+ const ed=await resolveEmail("ED@example.org");
+ assert.equal(ed.authorised,true);assert.equal(ed.status,"ASSIGNED");assert.equal(ed.authorityRole,"Executive Director");assert.equal(ed.uid,"ed-1");
+ const alternate=await resolveEmail("alternate@example.org");
+ assert.equal(alternate.authorised,true);assert.equal(alternate.status,"ASSIGNED");assert.equal(alternate.authorityRole,"ED Delegate");assert.equal(alternate.delegationId,"grant-1");
+ const unassigned=await resolveEmail("other@example.org");
+ assert.equal(unassigned.authorised,false);assert.equal(unassigned.status,"NO_AUTHORISER");assert.equal(unassigned.reasonCode,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+ const unknown=await resolveEmail("unknown@example.org");
+ assert.equal(unknown.authorised,false);assert.equal(unknown.reasonCode,"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED");
+});
+test("requester email lookup fails closed for ambiguous register email and invalid syntax",async()=>{
+ const employees=[
+  employee("ed-1","Executive Director",{email:"ed@example.org"}),
+  employee("alt-1","Programme Officer",{email:"shared@example.org"}),
+  employee("alt-2","Programme Officer",{email:"shared@example.org"})
+ ];
+ const resolveEmail=createPaymentSheetAuthoriserEmailResolver({
+  getFirestoreAdminAccessToken:async()=>"token",
+  getFirestoreDocumentsByField:async(collection,field,value)=>{
+   const rows=collection==="employees"?employees:[];
+   return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+(data.id||data.uid)}));
+  },
+  firestoreDocumentToPlain:raw=>raw?.data||raw,now:()=>NOW
+ });
+ const ambiguous=await resolveEmail("shared@example.org");
+ assert.equal(ambiguous.authorised,false);assert.equal(ambiguous.reasonCode,"PAYMENT_SHEET_AUTHORISER_EMAIL_AMBIGUOUS");
+ const invalid=await resolveEmail("not-an-email");
+ assert.equal(invalid.authorised,false);assert.equal(invalid.status,"NO_AUTHORISER");
 });
