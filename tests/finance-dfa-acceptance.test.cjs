@@ -121,7 +121,7 @@ test("Authorization portal is open to all signed-in users while Finance inbox co
   const portal = read("src/pages/AuthorizationApprovals.jsx");
   const dashboard = read("src/pages/FinancePortfolio.jsx");
   const worker = read("drive-gateway/src/financialApprovalRoutes.mjs");
-  assert.match(portal, /<FinancePortfolio profile=\{profile\} employee=\{employee\} authorityRole=\{authorityRole\} isAdmin=\{isAdmin\} view="approvals"\/>/);
+  assert.match(portal, /<FinancePortfolio profile=\{profile\} employee=\{employee\} isAdmin=\{isAdmin\} view="approvals"\/>/);
   assert.doesNotMatch(portal, /financePortalAccess&&<FinancePortfolio/);
   assert.match(dashboard, /if\(view==="approvals"\)return/);
   assert.match(dashboard, /getFinanceApprovalTasks\(\)/);
