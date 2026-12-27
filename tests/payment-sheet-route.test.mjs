@@ -48,19 +48,18 @@ test("ambiguous signer, owner and oversight links fail closed",()=>{
 });
 
 
-test("direct payment links enter the payment pane before generic authentication; legacy email links remain compatible",()=>{
+test("payment links use the ordinary email-signature entrypoint before general auth and profile checks",()=>{
  const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
  const page=readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
  const paymentPage=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
- const directRoute=app.indexOf("const paymentSheetRoute=resolvePaymentSheetRoute(window.location.search);");
- const signerRoute=app.indexOf('if(paymentSheetRoute?.mode==="signer")return <PaymentSheetSigningPage signerToken={paymentSheetRoute.signerToken}/>;');
- const ownerRoute=app.indexOf('if(paymentSheetRoute?.mode==="owner")return <PaymentSheetSigningPage ownerSheetId={paymentSheetRoute.ownerSheetId}/>;');
- const emailRoute=app.indexOf('const emailSigningToken=params.get("emailSignToken");if(emailSigningToken)return <EmailSigningReadOnlyPage token={emailSigningToken}/>;');
+ const emailRoute=app.indexOf('const emailSigningToken=params.get("emailSignToken");if(emailSigningToken)return <EmailSigningReadOnlyPage token={emailSigningToken}/>');
  const authGate=app.indexOf("if(!user)return <AuthScreen/>");
  const profileGate=app.indexOf("if(profile===undefined)");
- assert.ok(directRoute>=0&&signerRoute>directRoute&&ownerRoute>signerRoute&&ownerRoute<authGate&&ownerRoute<profileGate,"direct payment signer and owner links must open the payment pane before generic login/profile gates");
- assert.ok(emailRoute>ownerRoute&&emailRoute<authGate,"previously issued emailSignToken invitations retain their compatibility route");
- assert.ok(app.includes("resolvePaymentSheetRoute(window.location.search)"));
+ assert.ok(emailRoute>=0&&emailRoute<authGate&&emailRoute<profileGate,"payment invitations must reuse the ordinary email-signature entrypoint before generic login/profile gates");
+ assert.doesNotMatch(app,/paymentSignerToken|paymentOwnerSheet/,"the shared App entrypoint is not changed for payment-specific query parameters");
+ assert.match(page,/resolvePaymentEmailSigningRoute\(token\)/);
+ assert.match(page,/PaymentSheetSigningPage signerToken=/);
+ assert.match(page,/PaymentSheetSigningPage ownerSheetId=/);
  assert.ok(!paymentPage.includes("getMySignatureProfile"));
 });
 
