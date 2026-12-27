@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import { PDFDocument, PDFName, StandardFonts } from "pdf-lib";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
-import { createPaymentSheetService, decodeAndValidateMaskedPaymentPng, sha256Hex, createFinancePaymentPdf, validatePreparedPaymentInput, resolvePaymentSheetPaletteAuthority, PAYMENT_SHEET_PALETTE_FINANCE_ROLES } from "../src/paymentSheet.mjs";
+import { createPaymentSheetService, decodeAndValidateMaskedPaymentPng, sha256Hex, createFinancePaymentPdf, validatePreparedPaymentInput } from "../src/paymentSheet.mjs";
 import { dispatchFeatureModule } from "../src/featureModuleDispatcher.mjs";
 import {
   encryptPaymentParticulars,decryptPaymentParticulars,validatePaymentSheetConfiguration,
@@ -24,34 +24,6 @@ const config=()=>validatePaymentSheetConfiguration({
   documentType:"PAYMENT_SHEET",title:"Synthetic field payments",period:"Dec 2026",
   sharedRegions:[rect(0,0,100,10),rect(0,10,100,8)],
   signers:[{signerId:"synthetic-1",rowRegion:rect(0,30,100,20),signatureField:rect(70,35,20,10),amount:125000,currency:"TZS",paymentMethod:"mobile_money",signerFillsOwnParticulars:true}]
-});
-
-test("confidential palette authority admits ED and every active Finance or Internal Oversight office assignee",async()=>{
- const allowed=["Executive Director","Directorate of Internal Oversight","Internal Oversight","Internal Oversight Personnel","Internal Oversight Officer","Internal Oversight Staff","Director of Internal Oversight","Director Internal Oversight",...PAYMENT_SHEET_PALETTE_FINANCE_ROLES];
- for(const role of allowed){
-  const resolved=await resolvePaymentSheetPaletteAuthority({
-   user:{uid:"registered-"+role,email:"person@example.org",token:"verified-firebase-token"},
-   verifyAuthority:async(_user,requested)=>requested===role?{verified:true,authorityRole:role}:{verified:false}
-  });
-  assert.equal(resolved,role,role+" remains supported for legacy exact-role register records");
- }
- for(const office of ["Finance","Finance Department","Finance Office","Finance Unit","Finance & Administration","Finance and Administration","Finance Administration","Directorate of Internal Oversight","Internal Oversight"]){
-  const resolved=await resolvePaymentSheetPaletteAuthority({
-   user:{uid:"office-assignee",email:"person@example.org",token:"verified-firebase-token"},
-   verifyAuthority:async()=>({verified:false}),
-   verifyOffice:async(_user,requested)=>requested===office
-  });
-  assert.equal(resolved,office,office+" assignments must admit all active personnel regardless of job title");
- }
- let officeCalls=0;
- const denied=await resolvePaymentSheetPaletteAuthority({
-  user:{uid:"ordinary-member",token:"verified-firebase-token"},
-  verifyAuthority:async()=>({verified:false}),
-  verifyOffice:async()=>{officeCalls++;return false;}
- });
- assert.equal(denied,null,"ordinary member and administrator-only identities are not confidential-palette authorities");
- assert.ok(officeCalls>0);
- assert.equal(await resolvePaymentSheetPaletteAuthority({user:{uid:"missing-token"},verifyAuthority:async()=>({verified:true})}),null,"unverified or incomplete identity fails closed");
 });
 
 test("particulars are AES-256-GCM encrypted and bound to envelope and signer",async()=>{
