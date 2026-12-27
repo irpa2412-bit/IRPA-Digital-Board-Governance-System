@@ -217,9 +217,10 @@ async function resolvePaymentSheetFinanceAttendantForUid(env,uidValue){
 async function listPaymentSheetFinanceAttendants(env){
   const token=await getFirestoreAdminAccessToken(env);
   const queries=[
-    ["employees","status","Active"],["employees","employmentStatus","Active"],["employees","registrationStatus","Activated"],
-    ["employees","status","Activated"],["members","status","Active"],["members","registrationStatus","Activated"],
-    ["members","status","Activated"]
+    ["employees","status","Active"],["employees","status","Activated"],["employees","employmentStatus","Active"],
+    ["employees","registrationStatus","Activated"],["employees","accountActivated",true],
+    ["members","status","Active"],["members","status","Activated"],["members","registrationStatus","Activated"],
+    ["members","accountActivated",true]
   ];
   const documents=await Promise.all(queries.map(([collection,field,value])=>getFirestoreDocumentsByField(env,collection,field,value,token,250)));
   const byId=new Map();
@@ -234,7 +235,7 @@ async function listPaymentSheetFinanceAttendants(env){
         ?([record.status,record.employmentStatus,record.registrationStatus].some(paymentAttendantStatusActive)&&record.accountActivated!==false)
         :([record.status,record.registrationStatus].some(paymentAttendantStatusActive)||record.accountActivated===true);
       if(!active)continue;
-      const key=collection+":"+id;
+      const key=uid;
       if(byId.has(key))continue;
       byId.set(key,{uid,sourceCollection:collection,sourceRecordId:id,displayName:paymentAttendantDisplayName(record,uid),engagementType:String(record.engagementType||record.personnelType||record.engagementStatus||"").trim()||null});
     }
