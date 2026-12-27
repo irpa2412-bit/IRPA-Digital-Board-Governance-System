@@ -390,6 +390,11 @@ test("unmatched authoriser returns NO_AUTHORISER without blocking payee dispatch
  stored.signers[0].status="SIGNED";stored.signers[0].confirmed=true;stored.signers[0].flagged=false;stored.signers[0].signedAt="2026-12-27T09:00:00.000Z";
  stored.status="AWAITING_AUTHORISATION";
  await meta.update("paymentSheets",sheetId,stored);
+ const ownerView=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+sheetId+"/collection"),ctx);
+ assert.equal(ownerView.status,200);
+ const ownerData=await ownerView.json();
+ assert.equal(ownerData.authoriserStatus,"NO_AUTHORISER");
+ assert.equal(ownerData.canReassignAuthoriser,true,"the actual emailed owner/requester link must expose reassignment after payee signing");
  const manage=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+sheetId+"/manage"),ctx);
  assert.equal(manage.status,200);
  const managed=await manage.json();
