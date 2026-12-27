@@ -1,4 +1,5 @@
 import React,{useCallback,useEffect,useState} from "react";
+import {onAuthStateChanged} from "firebase/auth";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 
@@ -35,7 +36,7 @@ export default function PaymentSheetAuthorisationInbox(){
   }catch(e){const reason=e?.message||"Unable to retrieve Payment Sheet authorisations.";setAvailable(false);setAuthority(null);setTasks([]);setAvailabilityReason("No authorisation items are shown: "+reason);setError(reason);}
   finally{setLoading(false);}
  },[gateway]);
- useEffect(()=>{void refresh();},[refresh]);
+ useEffect(()=>{const unsubscribe=onAuthStateChanged(auth,()=>{void refresh();});return unsubscribe;},[refresh]);
  const update=(sheetId,signerId,field,value)=>setDecisions(old=>({
   ...old,[sheetId]:{...(old[sheetId]||{}),[signerId]:{...(old[sheetId]?.[signerId]||{decision:"",reason:""}),[field]:value}}
  }));
