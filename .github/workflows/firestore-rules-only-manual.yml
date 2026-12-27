@@ -88,7 +88,8 @@ jobs:
           ' <<< "$checks" >/dev/null
 
           git merge-base --is-ancestor "$merge_sha" "$GITHUB_SHA"
-          git diff --name-only "$merge_sha^1" "$merge_sha" | grep -Fxq "firestore.rules"
+          pr_files="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$APPROVAL_PR_NUMBER/files?per_page=100")"
+          jq -e 'any(.[]; .filename == "firestore.rules")' <<< "$pr_files" >/dev/null
 
           later_rules_commits="$(git log --format=%H "$merge_sha..$GITHUB_SHA" -- firestore.rules)"
           if [[ -n "$later_rules_commits" ]]; then
