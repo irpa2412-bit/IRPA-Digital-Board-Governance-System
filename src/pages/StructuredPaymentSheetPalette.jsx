@@ -55,17 +55,17 @@ export default function StructuredPaymentSheetPalette(){
  };
  return <section style={panel} data-payment-sheet-palette="structured">
   <h3>Payment Sheet</h3>
-  <p>Enter only each signer's email address, number of days and daily amount. Row totals and the overall total are calculated automatically. The Send signature requests button appears when all signer entries are valid. Your verified account email receives the owner collection link. The requester (payer) selects and locks a payment method for each payee before sending. Each payee enters only their own receiving particulars and signs. No PDF upload, masking or field placement is used.</p>
+  <p>As the payer/requester, enter each payee (signer) email, choose the method for that payee, and enter days and daily amount. Row totals and the overall total are calculated automatically. Each payee receives a direct signing link and enters only their own receiving particulars and signature. Your verified account email receives the payer confirmation link. No PDF upload, masking or field placement is used.</p>
   <p><strong>Period:</strong> {period} · <strong>Payment method:</strong> Selected by requester for each payee</p>
   <label style={{display:"block",maxWidth:220}}>Currency (default assumption; two decimal places)<input aria-label="Payment sheet currency" value={CURRENCY} readOnly style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
   <label data-testid="structured-payment-sheet-declaration" style={{display:"flex",gap:8,alignItems:"flex-start",margin:"12px 0"}}><input type="checkbox" checked={declaration} onChange={e=>setDeclaration(e.target.checked)}/><span><strong>Confidentiality declaration:</strong> {declarationText}</span></label>
   <label style={{display:"block",marginTop:10}}>Data mode<select aria-label="Payment data mode" value={dataMode} onChange={e=>{setDataMode(e.target.value);setActualConfirmed(false);}} style={{display:"block",width:"100%",maxWidth:280}}><option value="TRIAL">TRIAL — synthetic test data</option><option value="ACTUAL">ACTUAL — real organisational data</option></select></label>
   {dataMode==="ACTUAL"&&<label style={{display:"flex",gap:8,alignItems:"flex-start",marginTop:8}}><input type="checkbox" checked={actualConfirmed} onChange={e=>setActualConfirmed(e.target.checked)}/>I explicitly confirm this ACTUAL-data request. The Gateway will reject it if the ACTUAL gate is closed.</label>}
-  <h4>Signer rows</h4>
+  <h4>Payees (signers)</h4>
   <div style={{display:"grid",gap:10}}>
    {rows.map((row,index)=><div key={index} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:8,alignItems:"end",borderTop:"1px solid var(--border)",paddingTop:10}}>
-    <label>Signer email<input aria-label={"Signer email "+(index+1)} type="email" value={row.email} onChange={e=>update(index,"email",e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
-    <label>Payment method<select aria-label={"Payee payment method "+(index+1)} value={row.paymentMethod} onChange={e=>update(index,"paymentMethod",e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}><option value="">Select method</option><option value="bank_account">Bank transfer</option><option value="mobile_money">Mobile money</option></select></label>
+    <label>Payee / signer email<input aria-label={"Payee / signer email "+(index+1)} type="email" value={row.email} onChange={e=>update(index,"email",e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
+    <label>Method for this payee<select aria-label={"Payee payment method "+(index+1)} value={row.paymentMethod} onChange={e=>update(index,"paymentMethod",e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}><option value="">Select method</option><option value="bank_account">Bank transfer</option><option value="mobile_money">Mobile money</option></select></label>
     <label>Number of days<input aria-label={"Days "+(index+1)} type="number" min="1" max={MAX_DAYS} step="1" value={row.days} onChange={e=>update(index,"days",e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
     <label>Daily amount (TZS)<input aria-label={"Daily amount "+(index+1)} type="text" inputMode="decimal" placeholder="0.00" value={row.dailyAmount} onChange={e=>update(index,"dailyAmount",e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
     <button type="button" style={{...button,background:"#6b7280"}} disabled={rows.length===1} onClick={()=>removeRow(index)}>Remove</button>
@@ -75,7 +75,7 @@ export default function StructuredPaymentSheetPalette(){
   {hasDuplicateEmails&&<p role="alert" style={{color:"var(--danger,#b91c1c)"}}>Each signer must have a unique email address.</p>}
   <p data-testid="payment-sheet-grand-total"><strong>Overall calculated total: {moneyFromMinor(sheetTotalMinor)} TZS</strong></p>
   <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
-   <button type="button" style={button} disabled={rows.length>=10||busy} onClick={addRow}>Add signer</button>
+   <button type="button" style={button} disabled={rows.length>=10||busy} onClick={addRow}>Add payee</button>
    {rowsReady&&<button type="button" style={button} data-testid="payment-sheet-send" disabled={busy||!totalsSafe||!declaration||(dataMode==="ACTUAL"&&!actualConfirmed)} onClick={submit}>{busy?"Creating and sending…":"Send signature requests"}</button>}
   </div>
   {error&&<p role="alert" style={{color:"var(--danger,#b91c1c)"}}>{error}</p>}
