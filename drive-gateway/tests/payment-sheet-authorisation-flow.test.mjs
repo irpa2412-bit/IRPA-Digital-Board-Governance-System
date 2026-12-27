@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createPaymentSheetService} from "../src/paymentSheet.mjs";
+import {createPaymentSheetService,sha256Hex} from "../src/paymentSheet.mjs";
 import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 
@@ -20,6 +20,13 @@ function record(overrides={}){
 }
 async function setup(data=record()){
  const meta=memoryMeta(),storage=memoryStorage();
+ for(const row of data.signers||[]){
+  const priorStorageId=row.signedStorageId,priorHash=row.signedHash;
+  const bytes=new TextEncoder().encode("%PDF-1.4\\nSynthetic signed PDF for "+row.signerId+"\\n%%EOF");
+  const asset=await storage.put({path:"payment-sheets/"+ID+"/signed-"+row.signerId+".pdf",bytes,contentType:"application/pdf"});
+  if(priorStorageId)row.signedStorageId=asset.id;
+  if(priorHash===HASH||priorHash==="b".repeat(64))row.signedHash=await sha256Hex(bytes);
+ }
  await meta.create("paymentSheets",ID,data);
  const service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2026-12-27T09:00:00.000Z")});
  return {meta,storage,service};
@@ -98,6 +105,20 @@ test("unsigned, flagged, unconfirmed and hashless rows cannot be authorised",asy
    decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
   }),error=>error.code==="PAYMENT_SHEET_ROW_NOT_READY_FOR_AUTHORISATION");
  }
+});
+
+test("authorisation fails closed when a stored signer PDF hash no longer matches",async()=>{
+ const {service,storage,meta}=await setup();
+ const current=await meta.get("paymentSheets",ID);
+ const stored=current.signers[0].signedStorageId;
+ const original=storage.objs.get(stored);
+ original.bytes=new TextEncoder().encode("%PDF-1.4\\nTAMPERED\\n%%EOF");
+ await assert.rejects(()=>service.authoriseRows({
+  id:ID,actor:{uid:"ed-1"},authority,
+  decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
+ }),error=>error.code==="PAYMENT_SHEET_SIGNED_DOCUMENT_HASH_MISMATCH");
+ const after=await meta.get("paymentSheets",ID);
+ assert.equal(after.signers[0].status,"SIGNED");
 });
 
 test("duplicate rows and already-decided rows cannot be processed twice",async()=>{
