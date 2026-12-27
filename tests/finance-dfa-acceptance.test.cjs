@@ -121,7 +121,7 @@ test("Authorization portal is open to all signed-in users while Finance inbox co
   const portal = read("src/pages/AuthorizationApprovals.jsx");
   const dashboard = read("src/pages/FinancePortfolio.jsx");
   const worker = read("drive-gateway/src/financialApprovalRoutes.mjs");
-  assert.match(portal, /<FinancePortfolio profile=\{profile\} employee=\{employee\} isAdmin=\{isAdmin\} view="approvals"\/>/);
+  assert.match(portal, /<FinancePortfolio profile=\{profile\} employee=\{employee\} authorityRole=\{authorityRole\} isAdmin=\{isAdmin\} view="approvals"\/>/);
   assert.doesNotMatch(portal, /financePortalAccess&&<FinancePortfolio/);
   assert.match(dashboard, /if\(view==="approvals"\)return/);
   assert.match(dashboard, /getFinanceApprovalTasks\(\)/);
@@ -150,4 +150,18 @@ test("Financial journals and ledger administration remain restricted to authoris
   assert.match(ledger[1], /allow update:if \(false\)/);
   assert.match(rules, /function financePortfolioViewer\(\)\{return !admin\(\)&&\(financeRoleClaim/);
   assert.match(rules, /function financePersonnel\(\)\{return !admin\(\)&&\(financeDirector\(\)\|\|financeDepartmentMember\(\)\)/);
+});
+
+
+test("ED and DIO can reach only their Worker-resolved Finance approval tasks while main Finance access stays read-only",()=>{
+ const app=read("src/App.jsx");
+ const portal=read("src/pages/AuthorizationApprovals.jsx");
+ const dashboard=read("src/pages/FinancePortfolio.jsx");
+ assert.match(app,/financePortalAccess=.*\["Executive Director","Director Internal Oversight","Internal Oversight Director"\]/);
+ assert.match(app,/initiatorAccess=\{financeInitiatorPortalAccess\}/);
+ assert.match(dashboard,/authorityRole,...profiles\.flatMap/);
+ assert.match(dashboard,/directorinternaloversight/);
+ assert.match(dashboard,/task\.reconciliationRequired/);
+ assert.match(dashboard,/Initiator reconciliation required/);
+ assert.match(portal,/authorityRole=\{authorityRole\}/);
 });
