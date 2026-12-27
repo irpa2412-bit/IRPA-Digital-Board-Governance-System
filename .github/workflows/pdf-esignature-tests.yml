@@ -5,6 +5,11 @@ on:
     paths:
       - "drive-gateway/**"
       - ".github/workflows/pdf-esignature-tests.yml"
+      - "playwright.payment-sheet.config.mjs"
+      - "tests/payment-sheet-fixtures/**"
+      - "tests/browser/payment-sheet-signing-mobile.spec.mjs"
+      - "tests/browser/payment-sheet-signing-harness.jsx"
+      - "tests/payment-signing-production-isolation.test.mjs"
   pull_request:
     paths:
       - ".github/workflows/pdf-esignature-tests.yml"
