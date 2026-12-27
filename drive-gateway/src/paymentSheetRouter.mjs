@@ -1,4 +1,4 @@
-import { createPaymentSheetService } from "./paymentSheet.mjs";
+import { createPaymentSheetService, PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES } from "./paymentSheet.mjs";
 
 const MAX_UPLOAD_BYTES=30*1024*1024;
 const MAX_SOURCE_BYTES=10*1024*1024;
@@ -6,7 +6,18 @@ const MAX_PNG_TOTAL_BYTES=20*1024*1024;
 const fail=(message,status=400,code="PAYMENT_SHEET_REQUEST_INVALID")=>Object.assign(new Error(message),{status,code});
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers});
 async function requireFreshUser(ctx,request){const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");if(typeof ctx.verifyFreshEmail!=="function")throw fail("Fresh Firebase email verification is unavailable.",503,"PAYMENT_SHEET_EMAIL_VERIFICATION_UNAVAILABLE");return ctx.verifyFreshEmail(user);}
+async function resolvePaletteAuthority(ctx,user){
+ if(typeof ctx.resolvePaymentPaletteAuthority!=="function")throw fail("Payment Sheet authority verification is unavailable.",503,"PAYMENT_SHEET_PALETTE_AUTHORITY_UNAVAILABLE");
+ const role=await ctx.resolvePaymentPaletteAuthority(user);
+ return typeof role==="string"&&PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES.some(allowed=>allowed.toLowerCase()===role.trim().toLowerCase())?PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES.find(allowed=>allowed.toLowerCase()===role.trim().toLowerCase()):null;
+}
+async function requirePaletteAuthority(ctx,user){
+ const role=await resolvePaletteAuthority(ctx,user);
+ if(!role)throw fail("The Payment Sheet palette is restricted to the Executive Director, Director of Internal Oversight and registered Finance Persons.",403,"PAYMENT_SHEET_PALETTE_FORBIDDEN");
+ return role;
+}
 async function requirePaymentSheetCreator(ctx,user){
+ const role=await requirePaletteAuthority(ctx,user);
  const oversightRole=typeof ctx.resolvePaymentOversightAuthority==="function"?await ctx.resolvePaymentOversightAuthority(user):null;
  const isOversightRole=value=>{
   const key=String(value||"").toLowerCase().replace(/[^a-z0-9]/g,"");
@@ -119,7 +130,7 @@ export async function handlePaymentSheetRoute(request,ctx){
   }
   if(method==="GET"&&path==="/api/payment-sheets/palette-access"){
    const user=await requireFreshUser(ctx,request);
-   return json({ok:true,allowed:true},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+   const authorityRole=await resolvePaletteAuthority(ctx,user);\n   return json({ok:true,allowed:Boolean(authorityRole),authorityRole:authorityRole||null},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="POST"&&path==="/api/payment-sheets/structured"){
    const user=await requireFreshUser(ctx,request);
