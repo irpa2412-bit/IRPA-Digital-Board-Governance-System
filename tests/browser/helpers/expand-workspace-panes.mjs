@@ -6,7 +6,18 @@ const SKIP_SELECTOR = [
   '[role="button"]', '[role="alert"]', '[role="status"]', "[aria-live]",
   "[data-irpa-no-collapse]", ".workflow-stage", ".stat-card", ".identity-card",
   ".record-details", ".table-wrapper", ".pdf-designer", ".signature-canvas",
-  ".signature-pad", ".irpa-no-collapse-pane",
+  ".signature-pad", ".irpa-no-collapse-pane", ".welcome-panel", ".page-header",
+  ".portal-header", ".portal-intro", ".portal-information", ".portal-information-label",
+  ".portal-info", ".portal-info-card", ".portal-context", ".portal-summary",
+  ".portal-description", ".portal-identity", ".portal-metadata", ".portal-overview",
+  ".portal-label", "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
+].join(",");
+const NEVER_COLLAPSE_SELECTOR = [
+  ".welcome-panel", ".page-header", ".portal-header", ".portal-intro",
+  ".portal-information", ".portal-information-label", ".portal-info",
+  ".portal-context", ".portal-summary", ".portal-description",
+  ".portal-identity", ".portal-metadata", ".portal-overview",
+  ".portal-label", "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
 ].join(",");
 
 /**
@@ -20,7 +31,7 @@ export async function expandAllWorkspacePanes(page) {
   let idlePasses = 0;
 
   while (expanded < 200) {
-    const state = await page.evaluate(({ paneSelector, skipSelector }) => {
+    const state = await page.evaluate(({ paneSelector, skipSelector, neverCollapseSelector }) => {
       const workspaces = [...document.querySelectorAll("[data-active-portal-content]")];
       const workspace = workspaces.find((element) => {
         const style = window.getComputedStyle(element);
@@ -32,7 +43,7 @@ export async function expandAllWorkspacePanes(page) {
 
       const panes = [...workspace.querySelectorAll(paneSelector)];
       const eligible = panes.filter((pane) => {
-        if (pane.matches(skipSelector) || pane.closest("[data-irpa-no-collapse]")) return false;
+        if (pane.matches(skipSelector) || pane.closest("[data-irpa-no-collapse]") || pane.closest(neverCollapseSelector)) return false;
         const labelledBy = (pane.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean);
         const labelledHeading = labelledBy
           .map((id) => document.getElementById(id))
@@ -84,7 +95,7 @@ export async function expandAllWorkspacePanes(page) {
         unhiddenUnreachableCount: inspected.filter((item) => !item.reachable && !item.hiddenReason).length,
         unenhancedPaneCount
       };
-    }, { paneSelector: PANE_SELECTOR, skipSelector: SKIP_SELECTOR });
+    }, { paneSelector: PANE_SELECTOR, skipSelector: SKIP_SELECTOR, neverCollapseSelector: NEVER_COLLAPSE_SELECTOR });
 
     if (!state.ready) {
       if (idlePasses < 3) {
@@ -141,27 +152,29 @@ export async function expandAllWorkspacePanes(page) {
         }
         ancestor = ancestor.parentElement;
       }
-      // Scroll the nearest clipping container first. Scrolling outer containers
-      // before inner containers can move the target back underneath an ancestor
-      // clip (especially in the nested mobile/tablet workspaces).
-      scrollableAncestors.forEach((container) => {
+      // Reveal the control from the innermost clipping container outward.
+      for (const container of scrollableAncestors) {
         const targetRect = element.getBoundingClientRect();
         const containerRect = container.getBoundingClientRect();
-        const top = containerRect.top + 4;
-        const bottom = containerRect.bottom - 4;
-        if (targetRect.top < top) {
-          container.scrollTop -= top - targetRect.top;
-        } else if (targetRect.bottom > bottom) {
-          container.scrollTop += targetRect.bottom - bottom;
-        }
-      });
+        const top = containerRect.top + 12;
+        const bottom = containerRect.bottom - 12;
+        if (targetRect.top < top) container.scrollTop -= top - targetRect.top;
+        else if (targetRect.bottom > bottom) container.scrollTop += targetRect.bottom - bottom;
+      }
       element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
-      const finalRect = element.getBoundingClientRect();
-      if (finalRect.top < 0) window.scrollBy(0, finalRect.top - 12);
-      else if (finalRect.bottom > window.innerHeight) window.scrollBy(0, finalRect.bottom - window.innerHeight + 12);
+      const rect = element.getBoundingClientRect();
+      const scroller = document.scrollingElement;
+      if (scroller && (rect.top < 12 || rect.bottom > window.innerHeight - 12)) {
+        scroller.scrollTop += rect.top < 12
+          ? rect.top - 12
+          : rect.bottom - window.innerHeight + 12;
+      }
     });
     await toggle.scrollIntoViewIfNeeded();
-    await expect(toggle, "the pane's real EXPAND control must be inside the viewport").toBeInViewport();
+    await toggle.evaluate(element => new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))
+    ));
+    await expect(toggle, "the pane's real EXPAND control must be inside the viewport").toBeInViewport({ ratio: 0.1 });
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     expanded += 1;
