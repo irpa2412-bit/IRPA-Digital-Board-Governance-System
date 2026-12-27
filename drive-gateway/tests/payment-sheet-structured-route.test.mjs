@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
 import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 
@@ -139,8 +140,9 @@ test("payee cannot change the payer-selected method through direct Gateway reque
  await meta.create("paymentSheets","PAY-DIRECT-12345678",{
   id:"PAY-DIRECT-12345678",documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",
   ownerCollectionEmail:"payer@example.org",confidentialityDeclaration:{accepted:true},paymentMethod:"requester_selected_per_payee",audit:[],
-  signers:[{signerId:"payee-row",uid:"payee-uid",email:"payee@example.org",status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
+  signers:[{signerId:"payee-row",uid:null,email:"payee@example.org",status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",particularsMode:"signer",particularsCiphertext:null,particularsVersion:0,emailLinkSessions:[{tokenHash:createHash("sha256").update("f".repeat(64)).digest("hex"),status:"active",expiresAt:new Date(Date.now()+15*60*1000).toISOString()}]}]
  });
+ const sessionToken="PAY-DIRECT-12345678.payee-row."+"f".repeat(64);
  const ctx={
   firestore:meta,storage,
   authenticate:async()=>({uid:"payee-uid",email:"payee@example.org",emailVerified:true}),
@@ -155,7 +157,7 @@ test("payee cannot change the payer-selected method through direct Gateway reque
  assert.equal(changeMethod.status,403);
  assert.equal((await changeMethod.json()).code,"PAYMENT_SHEET_OWNER_REQUIRED");
  const changeParticulars=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/PAY-DIRECT-12345678/signers/payee-row/particulars",{
-  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({particulars:{paymentMethod:"mobile_money",provider:"Synthetic",mobileNumber:"255700000001",registeredName:"Synthetic Payee"}})
+  method:"POST",headers:{"content-type":"application/json","X-Payment-Session":sessionToken},body:JSON.stringify({particulars:{paymentMethod:"mobile_money",provider:"Synthetic",mobileNumber:"255700000001",registeredName:"Synthetic Payee"}})
  }),ctx);
  assert.equal(changeParticulars.status,403);
  assert.equal((await changeParticulars.json()).code,"PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
