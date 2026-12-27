@@ -758,7 +758,7 @@ test("failed payment-sheet invitations can be retried without resending already 
  assert.deepEqual(second.signers.map(item=>item.status),["SENT","ALREADY_SENT"]);
  assert.equal(second.ownerCollectionLinkStatus,"SENT");
  assert.equal(attempts.length,6,"the successful signer and already-notified authoriser are not sent duplicate links on recovery");
- assert.equal(attempts.filter(item=>item==="authoriser:authoriser@example.org").length,1);
+ assert.equal(attempts.filter(item=>item==="authoriser:authoriser@example.invalid").length,1);
  assert.equal(attempts.filter(item=>item==="signer:two@example.org").length,1);
  assert.equal(attempts.filter(item=>item==="signer:one@example.org").length,2);
  assert.equal(attempts.filter(item=>item==="owner:owner@example.org").length,2);
@@ -980,4 +980,23 @@ test("Payment Sheet rejection requires a reason and unapproved rows cannot be ma
  assert.ok(pdf instanceof Uint8Array);
  const stored=await meta.get("paymentSheets",record.id);
  assert.equal(stored.signers[0].status,"SIGNED");
+});
+
+
+test("flagged signed payment rows can be rejected with a reason but cannot be authorised",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),candidate={uid:"authoriser-flagged",displayName:"Current ED",email:"ed-flagged@example.invalid",authorityRole:"Executive Director",appointmentTitle:"Executive Director"};
+ const service=createPaymentSheetServiceImpl({
+  meta,storage,env:{},
+  resolvePaymentSheetAuthoriserCandidates:async requesterUid=>requesterUid===candidate.uid?[]:[candidate],
+  assertPaymentSheetAuthoriserEligible:async ({requesterUid,authoriserUid})=>authoriserUid===candidate.uid&&requesterUid!==candidate.uid?candidate:(()=>{throw Object.assign(new Error("Not eligible"),{status:403,code:"APPROVER_NOT_ELIGIBLE"});})()
+ });
+ const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"flagged-requester",title:"Flagged row",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"flagged-requester"},signers:[{email:"flagged-payee@example.invalid",paymentMethod:"bank_account",dailyAmount:12000,days:1}]};
+ const created=await service.createStructured({input,requester:{uid:"flagged-requester",email:"requester@example.org"}});
+ const record=await meta.get("paymentSheets",created.id),row=record.signers[0];
+ row.status="SIGNED";row.workflowStatus="SIGNED";row.confirmed=true;row.flagged=true;row.signedAt="2026-12-27T06:10:00.000Z";
+ await meta.update("paymentSheets",created.id,record);
+ const actor={uid:candidate.uid,email:candidate.email};
+ await assert.rejects(()=>service.decideAuthorisation({id:created.id,signerId:row.signerId,actor,decision:"AUTHORISED"}),error=>error.code==="PAYMENT_SHEET_FLAGGED_ROW");
+ const rejected=await service.decideAuthorisation({id:created.id,signerId:row.signerId,actor,decision:"REJECTED",rejectionReason:"Flagged for supporting-document mismatch."});
+ assert.equal(rejected.authorisationStatus,"REJECTED");
 });
