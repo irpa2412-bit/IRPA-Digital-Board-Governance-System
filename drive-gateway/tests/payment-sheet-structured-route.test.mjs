@@ -21,7 +21,7 @@ test("structured create route persists calculated rows through the real Gateway 
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
    documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",title:"Field allowance",period:"December 2026",
    ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",authoriserEmail:"ed@example.org",
-   confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"},
+   paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"},
    signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:3}]
   })
  }),ctx);
@@ -36,8 +36,8 @@ test("structured create route persists calculated rows through the real Gateway 
  assert.equal(record.paymentMethod,"requester_selected_per_payee");
  assert.equal(record.signers[0].paymentMethod,"bank_account","the payer selects and locks the payee method before invitation dispatch");
  assert.equal(record.signers[0].invitationStatus,"NOT_SENT");
- assert.equal(record.confidentialityDeclaration.accepted,true);
- assert.equal(record.confidentialityDeclaration.actorUid,"requester-uid");
+ assert.equal(record.paymentSheetDeclaration.accepted,true);
+ assert.equal(record.paymentSheetDeclaration.actorUid,"requester-uid");
  assert.equal(record.authoriserStatus,"ASSIGNED");
  assert.equal(record.authoriserUid,"ed-uid");
  assert.equal(mail.length,0,"create route stores the draft; dispatch remains the explicit send route");
@@ -76,10 +76,10 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
    method,headers,body:body===undefined?undefined:JSON.stringify(body)
   }),ctx);
  };
- const declaration={
+ const paymentSheetDeclaration={
   accepted:true,
-  version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",
-  text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",
+  version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",
+  text:"I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",
   acceptedAt:"2026-12-27T06:00:00.000Z",
   actorUid:"requester-uid"
  };
@@ -87,7 +87,7 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
   documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",
   title:"Field allowance",period:"December 2026",
   ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",
-  confidentialityDeclaration:declaration,
+  paymentSheetDeclaration,
   signers:[
    {email:"requester@example.org",paymentMethod:"bank_account",dailyAmountMinorUnits:3000000,days:3},
    {email:"two@example.org",paymentMethod:"bank_account",dailyAmountMinorUnits:5000000,days:2}
@@ -99,7 +99,7 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  assert.equal(createdData.authoriserStatus,"NO_AUTHORISER");
  assert.equal(createdData.authoriserEmail,"");
  const initialRecord=await meta.get("paymentSheets",sheetId);
- assert.equal(initialRecord.confidentialityDeclaration.accepted,true);
+ assert.equal(initialRecord.paymentSheetDeclaration.accepted,true);
  assert.equal(initialRecord.authoriserStatus,"NO_AUTHORISER","the requester assigns an authoriser only after at least one payee signs");
  assert.equal(initialRecord.authoriserEmail,"");
  const terms=await call("/api/payment-sheets/"+sheetId+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}});
@@ -132,7 +132,7 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  const signRow=async({index,user,email})=>{
   const row=createdData.signers[index],invite=mail.find(item=>item.kind==="signer"&&item.email===email);
   assert.ok(invite,"signer has a delivered email-link request");
-  const token=new URL(invite.link).searchParams.get("emailSignToken").replace(/^irpa-payment-signer\./,"");
+  const token=new URL(invite.link).searchParams.get("paymentSignerToken");
   const opened=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/open",{method:"POST",user,body:{token}});
   assert.equal(opened.status,200);
   const openedData=await opened.json();
@@ -371,7 +371,7 @@ test("unmatched authoriser returns NO_AUTHORISER without blocking payee dispatch
   mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}},
   corsHeaders:()=>({})
  };
- const declaration={accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0",text:"I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"};
+ const declaration={accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"};
  const create=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
   method:"POST",headers:{"content-type":"application/json"},
   body:JSON.stringify({documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",title:"Field allowance",period:"December 2026",
