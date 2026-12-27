@@ -197,11 +197,22 @@ test("payment signing uses a payment-only pad copy while the shared signature pa
   assert.ok(paymentPage.includes('selectBankRecord(bank)'));
 });
 
-test("Payment Sheet palette requires the existing registered office authority after the declaration",()=>{
+test("Payment Sheet palette requires an active Member or Employee register identity after the declaration",()=>{
   assert.ok(uploadSource.includes('"/api/payment-sheets/palette-access"'));
   assert.ok(uploadSource.includes('const paymentSheetPaletteAllowed=paletteAccess.status==="allowed"'));
   assert.ok(uploadSource.includes("{paymentSheetPaletteAllowed&&<label"));
   assert.ok(uploadSource.includes('declarationAccepted&&paymentSheetPaletteAllowed&&signingType==="PAYMENT_SHEET"'));
   assert.ok(uploadSource.includes('paletteAccess.status==="denied"'));
-  assert.ok(uploadSource.includes("registered Finance Persons"));
+  assert.ok(uploadSource.includes("active IRPA Member or Employee account"));
+  assert.ok(uploadSource.includes("getIdToken(true)"));
+});
+
+test("Payment Sheet authorisation pane remains mounted with an explanatory empty state",()=>{
+  const pane=fs.readFileSync("src/pages/PaymentSheetAuthorisationInbox.jsx","utf8");
+  assert.ok(pane.includes('data-testid="payment-sheet-authorisation-pane"'));
+  assert.ok(pane.includes('data-testid="payment-sheet-authorisation-empty-reason"'));
+  assert.ok(pane.includes("No authorisation items are assigned to this account"));
+  assert.ok(pane.includes("No signed signer rows are currently awaiting your decision."));
+  assert.doesNotMatch(pane,/if\(!available&&!loading&&!error\)return null/);
+  assert.doesNotMatch(pane,/if\(!available&&loading\)return null/);
 });
