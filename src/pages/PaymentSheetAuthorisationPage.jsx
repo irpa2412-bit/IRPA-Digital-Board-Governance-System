@@ -12,7 +12,7 @@ export default function PaymentSheetAuthorisationPage({sheetId=""}){
  const [overview,setOverview]=useState(null),[loading,setLoading]=useState(true),[busyRow,setBusyRow]=useState("");
  const [error,setError]=useState(""),[message,setMessage]=useState(""),[email,setEmail]=useState(String(auth.currentUser?.email||""));
  const [password,setPassword]=useState(""),[authBusy,setAuthBusy]=useState(false),[verificationRequired,setVerificationRequired]=useState(false),[rejectionReasons,setRejectionReasons]=useState({});
- const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\\/+$/,"");
+ const gateway=String(getGoogleDriveGatewayUrl()||"").replace(new RegExp("/+$"),"");
  const refresh=useCallback(async()=>{
   setLoading(true);setError("");setMessage("");
   try{
