@@ -196,3 +196,11 @@ test("ED-originated Finance requests fail closed when DIO is absent and no valid
  const result=await resolve([row("ed","Executive Director"),row("dfa","Director Finance & Administration")],{portal:"FINANCE",docType:"PAYMENT_VOUCHER",requesterId:"ed",delegations:[]});
  assert.deepEqual(result,[]);
 });
+
+
+test("current appointments stored in the appointments array and effectiveFromAt resolve ED and DIO authority", async () => {
+ const ed={uid:"ed-array",status:"Active",appointments:[{title:"Executive Director",current:true,effectiveFromAt:"2025-01-01T00:00:00.000Z"}]};
+ const dio={uid:"dio-current",status:"Active",currentAppointment:{title:"Director Internal Oversight",current:true,effectiveFromAt:"2025-01-01T00:00:00.000Z"}};
+ const result=await resolve([ed,dio],{portal:"FINANCE",docType:"PAYMENT_VOUCHER",requesterId:"ed-array",delegations:[]});
+ assert.deepEqual(result.map(item=>item.uid),["dio-current"]);
+});
