@@ -89,11 +89,12 @@ test("structured Payment Sheet calculates row and grand totals and sends to the 
  assert.ok(palette.includes("const ownerEmail=String(current.email).trim().toLowerCase()"));
  assert.ok(palette.includes("ownerCollectionEmail:ownerEmail,ownerCollectionEmailConfirmation:ownerEmail"));
  assert.ok(palette.includes('const title="Confidential Payment Sheet"'));
-   assert.ok(palette.includes('Payment method:</strong> Selected by each signer'));
-  assert.ok(!palette.includes('paymentMethod="bank_account"'),"the payer must not force a payment method");
-  const signerPage=fs.readFileSync("src/pages/PaymentSheetSigningPage.jsx","utf8");
-  assert.ok(signerPage.includes('<option value="bank_account">Bank account / transfer</option>'));
-  assert.ok(signerPage.includes('<option value="mobile_money">Mobile money</option>'));
+ assert.ok(palette.includes('Payment method:</strong> Selected by requester for each payee'));
+ assert.ok(palette.includes('aria-label={"Payee payment method "+(index+1)}'));
+ const signerPage=fs.readFileSync("src/pages/PaymentSheetSigningPage.jsx","utf8");
+ assert.ok(signerPage.includes("Payment method selected by payer"));
+ assert.ok(!signerPage.includes('<label>Payment method<select aria-label="Payment method"'),"the payee must not be offered a payment-method selector");
+ assert.ok(signerPage.includes("submittedParticulars.paymentMethod"));
  assert.ok(palette.includes("const rowTotalMinor="));
  assert.ok(palette.includes("const sheetTotalMinor="));
  assert.ok(palette.includes('data-testid="payment-sheet-grand-total"'));
