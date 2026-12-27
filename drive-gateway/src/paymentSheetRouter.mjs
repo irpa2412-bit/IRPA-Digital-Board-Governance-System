@@ -55,6 +55,8 @@ async function readProcessorArtifact(stub,uploadId,artifactKey,metadata){
 export async function handlePaymentSheetRoute(request,ctx){
  const url=new URL(request.url),method=request.method,headers=ctx.corsHeaders?.(request)||{},path=url.pathname;
  const preparePath=path==="/api/payment-sheets/prepare";
+ const authorisationTasksPath=path==="/api/payment-sheets/authorisation-tasks";
+ const authorisationMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authorisation$/);
  const sendMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/send$/);
  const legacyCopyMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signer-copy\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const openMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/open$/);
@@ -78,6 +80,29 @@ export async function handlePaymentSheetRoute(request,ctx){
  const cleanupMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/cleanup-trial$/);
  try{
   const service=serviceFor(ctx);
+  if(method==="GET"&&authorisationTasksPath){
+   const user=await requireFreshUser(ctx,request);
+   if(typeof ctx.resolvePaymentSheetAuthoriser!=="function")throw fail("The Executive Director/delegation authority resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
+   const authority=await ctx.resolvePaymentSheetAuthoriser(user);
+   const [inProgress,signed,awaiting]=await Promise.all([
+    ctx.firestore.list("paymentSheets","status","IN_PROGRESS",100),
+    ctx.firestore.list("paymentSheets","status","SIGNED",100),
+    ctx.firestore.list("paymentSheets","status","AWAITING_AUTHORISATION",100)
+   ]);
+   const unique=[...new Map([...inProgress,...signed,...awaiting].map(record=>[String(record.id),record])).values()];
+   const tasks=unique.filter(record=>record?.documentType==="PAYMENT_SHEET"&&String(record.requesterUid||"")!==String(user.uid||""))
+    .map(record=>({
+     id:String(record.id),
+     title:String(record.title||"Confidential Payment Sheet"),
+     period:String(record.period||""),
+     status:String(record.status||""),
+     dataMode:String(record.dataMode||record.recordOrigin||""),
+     rows:(record.signers||[]).filter(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true)
+      .map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),amount:row.amount,currency:row.currency,signedAt:row.signedAt||null}))
+    }))
+    .filter(task=>task.rows.length>0);
+   return json({ok:true,authority:{role:authority.authorityRole,capacity:authority.capacity},tasks},{status:200,headers:{"cache-control":"no-store, private","pragma":"no-cache",...headers}});
+  }
   if(method==="GET"&&path==="/api/payment-sheets/palette-access"){
    const user=await requireFreshUser(ctx,request);
    const authorityRole=await resolvePaletteAuthority(ctx,user);
@@ -206,6 +231,16 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);
    const bytes=await service.financePdf({id:financeMatch[1],actor:user});
    return new Response(bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-payment-finance-report.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox",...headers}});
+  }
+  if(method==="POST"&&authorisationMatch){
+   const user=await requireFreshUser(ctx,request);
+   if(typeof ctx.resolvePaymentSheetAuthoriser!=="function")throw fail("The Executive Director/delegation authority resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
+   let body;try{body=await request.json();}catch{throw fail("Payment-sheet authorisation decisions are invalid.");}
+   const result=await withPaymentSheetLock(ctx,authorisationMatch[1],async()=>{
+    const authority=await ctx.resolvePaymentSheetAuthoriser(user);
+    return service.authoriseRows({id:authorisationMatch[1],actor:user,authority,decisions:body.decisions});
+   });
+   return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&sendMatch){
    const user=await requireFreshUser(ctx,request);
