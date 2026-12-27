@@ -210,6 +210,7 @@ test("Payment Sheet palette requires an active Member or Employee register ident
 test("Payment Sheet authorisation pane remains mounted with an explanatory empty state",()=>{
   const pane=fs.readFileSync("src/pages/PaymentSheetAuthorisationInbox.jsx","utf8");
   assert.ok(pane.includes('data-testid="payment-sheet-authorisation-pane"'));
+  assert.ok(pane.includes("onAuthStateChanged(auth"),"the pane refreshes when the signed-in identity resolves or changes");
   assert.ok(pane.includes('data-testid="payment-sheet-authorisation-empty-reason"'));
   assert.ok(pane.includes("No authorisation items are assigned to this account"));
   assert.ok(pane.includes("No signed signer rows are currently awaiting your decision."));
