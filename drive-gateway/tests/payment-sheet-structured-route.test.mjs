@@ -272,7 +272,7 @@ test("each registered Finance role and the IT Specialist can access, initiate, s
    resolvePaymentSheetRequester:async user=>user?.registeredRole?{active:true,role:user.registeredRole,sourceCollection:"employees"}:{active:false},
    resolvePaymentSheetAuthoriserEmail:async email=>email===edEmail?{authorised:true,status:"ASSIGNED",uid:edUid,email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"},
    resolvePaymentSheetAuthoriser:async user=>user?.uid===edUid?edAuthority:null,
-   resolvePaymentFinanceAuthority:async()=>false,
+   resolvePaymentFinanceAuthority:async user=>FINANCE_REGISTER_ROLES.includes(user?.registeredRole),
    paymentSheetEncryptionKey:secret,paymentSheetActualDataGate:async()=>false,
    appUrl:"https://irpa.example.org",
    mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}},
@@ -319,6 +319,16 @@ test("each registered Finance role and the IT Specialist can access, initiate, s
   assert.equal(final.signers[0].status,"AUTHORISED",role+" row is authorised by ED");
   assert.equal(final.requesterUid,requesterUid);
   assert.equal(final.requesterRole,role);
+  const financeTasks=await call("/api/payment-sheets/finance-tasks");
+  const financePdf=await call("/api/payment-sheets/"+sheetId+"/finance.pdf");
+  if(FINANCE_REGISTER_ROLES.includes(role)){
+   assert.equal(financeTasks.status,200,role+" has Finance Gateway inbox access");
+   assert.ok((await financeTasks.json()).tasks.some(task=>task.id===sheetId),role+" sees the authorised sheet in the Finance inbox");
+   assert.equal(financePdf.status,200,role+" has designated Finance PDF access");
+  }else{
+   assert.equal(financeTasks.status,403,"IT Specialist is not implicitly granted Finance office access");
+   assert.equal(financePdf.status,403,"IT Specialist is not implicitly granted Finance PDF access");
+  }
  }
 });
 
