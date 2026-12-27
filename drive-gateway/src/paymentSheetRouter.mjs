@@ -137,11 +137,7 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);
    await requirePaymentSheetCreator(ctx,user);
    let body;try{body=await request.json();}catch{throw fail("Structured payment-sheet entries are invalid.");}
-   let authoriserResolution=null;
-   if(typeof ctx.resolvePaymentSheetAuthoriserEmail==="function"){
-    try{authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(body.authoriserEmail);}catch{authoriserResolution=null;}
-   }
-   const result=await service.createStructured({input:body,requester:user,authoriserResolution});
+   const result=await service.createStructured({input:body,requester:user});
    return json(result,201,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&preparePath){
