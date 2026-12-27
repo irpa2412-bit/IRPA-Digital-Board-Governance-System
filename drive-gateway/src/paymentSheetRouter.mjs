@@ -19,8 +19,11 @@ async function requirePaletteAuthority(ctx,user){
 async function requirePaymentSheetCreator(ctx,user){
  const role=await requirePaletteAuthority(ctx,user);
  const oversightRole=typeof ctx.resolvePaymentOversightAuthority==="function"?await ctx.resolvePaymentOversightAuthority(user):null;
- if(["Executive Director","Director Internal Oversight"].includes(String(oversightRole||""))||
-    ["Executive Director","Director Internal Oversight","Directorate of Internal Oversight","Internal Oversight","Director of Internal Oversight"].includes(String(role||""))){
+ const isOversightRole=value=>{
+  const key=String(value||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  return key==="executivedirector"||key.includes("internaloversight");
+ };
+ if(isOversightRole(oversightRole)||isOversightRole(role)){
   throw fail("The Executive Director and Director of Internal Oversight have oversight access only; they cannot create or prepare payment documents.",403,"PAYMENT_SHEET_OVERSIGHT_CANNOT_CREATE");
  }
  return role;
