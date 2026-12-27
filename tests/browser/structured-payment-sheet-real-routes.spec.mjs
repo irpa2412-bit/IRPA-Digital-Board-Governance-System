@@ -63,7 +63,6 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await expect(page.getByLabel("Owner collection email")).toHaveCount(0);
  await expect(page.getByLabel("Payment sheet currency")).toHaveValue("TZS");
  await expect(page.getByRole("button",{name:"Send signature requests"})).toHaveCount(0);
- await page.locator('[data-payment-sheet-palette="structured"] input[type="checkbox"]').check();
  await page.getByLabel("Payee / signer email 1").fill("bad-email");
  await page.getByLabel("Daily amount 1").fill("25000");
  await page.getByLabel("Days 1").fill("4");
