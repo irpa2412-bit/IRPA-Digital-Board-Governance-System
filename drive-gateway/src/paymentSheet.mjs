@@ -604,6 +604,8 @@ export function createFinancePaymentPdf({record,rows}) {
     row("Prepared date",record.createdAt?new Date(record.createdAt).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam"}):"—");
     row("Currency",record.currency||"TZS");
     row("Authorised payee rows",String(eligible.length));
+    const authorisedTotal=eligible.reduce((sum,item)=>sum+(Number.isFinite(Number(item.amount))?Number(item.amount):0),0);
+    row("Total authorised amount",authorisedTotal.toFixed(2)+" "+String(record.currency||"TZS"),{strong:true});
     section("Authorised payment particulars");
     const columns=[
       {key:"number",label:"S/N",width:27},
