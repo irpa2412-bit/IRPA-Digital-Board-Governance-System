@@ -26,6 +26,9 @@ const active = row => {
 };
 const date = value => {
   if (!value) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  if (typeof value === "object" && typeof value.toDate === "function") return value.toDate();
+  if (typeof value === "object" && Number.isFinite(Number(value.seconds))) return new Date(Number(value.seconds) * 1000);
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 };
@@ -36,10 +39,13 @@ const endDate = value => {
 };
 function appointmentOf(row) {
   const appointment = row?.currentAppointment && typeof row.currentAppointment === "object"
-    ? row.currentAppointment : row;
-  const title = appointment.title || appointment.position || appointment.designation || appointment.institutionalDesignation || row?.role || row?.position || "";
-  const start = date(appointment.effectiveFrom || appointment.startDate || row?.appointmentStartDate || row?.startDate);
-  const end = endDate(appointment.effectiveTo || appointment.endDate || row?.appointmentEndDate || row?.endDate);
+    ? row.currentAppointment
+    : Array.isArray(row?.appointments)
+      ? row.appointments.find(item => item?.current === true) || row.appointments.find(item => item?.current !== false) || row
+      : row;
+  const title = appointment.title || appointment.position || appointment.designation || appointment.institutionalDesignation || row?.institutionalDesignation || row?.role || row?.position || "";
+  const start = date(appointment.effectiveFrom || appointment.effectiveFromAt || appointment.startDate || row?.appointmentStartDate || row?.startDate);
+  const end = endDate(appointment.effectiveTo || appointment.effectiveToAt || appointment.endDate || row?.appointmentEndDate || row?.endDate);
   const now = new Date();
   const current = appointment.current === false || row?.appointmentCurrent === false ? false :
     !!start && start <= now && (!end || end >= now);
@@ -92,8 +98,14 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     delegations = [...activeDelegations,...approvedDelegations].map(deps.firestoreDocumentToPlain).filter(Boolean).concat(INSTITUTIONAL_APPROVER_DELEGATIONS);
   }
   const rows = [...new Map([...activeRows,...employmentRows,...registrationRows]
-    .map(deps.firestoreDocumentToPlain)
-    .filter(row => row && row.uid && row.fixture !== true &&
+    .map(raw => {
+      const row = deps.firestoreDocumentToPlain(raw);
+      if (!row) return null;
+      const documentId = String(raw?.name || "").split("/").pop() || String(row.id || "");
+      const uid = String(row.uid || row.firebaseAuthUid || row.authUid || documentId || "").trim();
+      return uid ? { ...row, id: documentId || row.id || uid, uid } : null;
+    })
+    .filter(row => row && row.fixture !== true &&
       String(row.recordOrigin || "PRODUCTION").toUpperCase() !== "TRIAL" &&
       row.trialData !== true && row.isTrial !== true)
     .map(row => [String(row.uid),row])).values()];
@@ -175,8 +187,8 @@ const currentAppointmentRows = row => {
   const base = current.length ? current : rows.length ? rows : [row];
   return base.filter(a => {
     const title = String(a?.title || a?.position || a?.designation || a?.institutionalDesignation || row?.role || row?.position || "");
-    const start = date(a?.effectiveFrom || a?.startDate || row?.appointmentStartDate || row?.startDate);
-    const end = endDate(a?.effectiveTo || a?.endDate || row?.appointmentEndDate || row?.endDate);
+    const start = date(a?.effectiveFrom || a?.effectiveFromAt || a?.startDate || row?.appointmentStartDate || row?.startDate);
+    const end = endDate(a?.effectiveTo || a?.effectiveToAt || a?.endDate || row?.appointmentEndDate || row?.endDate);
     return title && a?.current !== false && row?.appointmentCurrent !== false && !!start && start <= new Date() && (!end || end >= new Date());
   });
 };
