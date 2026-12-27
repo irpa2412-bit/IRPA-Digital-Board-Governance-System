@@ -47,7 +47,7 @@ test("wrong email codes are limited to five attempts and lock the challenge",asy
   await assert.rejects(()=>f.service.verifySignerCode({id,signerId,token:f.token,code:wrong}),error=>error.code==="PAYMENT_SHEET_EMAIL_CODE_INVALID"||error.code==="PAYMENT_SHEET_EMAIL_CODE_ATTEMPTS_EXCEEDED");
  }
  const stored=await f.meta.get("paymentSheets",id);
- assert.equal(stored.emailCodeChallenge.status,"locked");
+ assert.equal(stored.signers[0].emailCodeChallenge.status,"locked");
  assert.equal(stored.signers[0].emailCodeChallenge.attempts,5);
  await assert.rejects(()=>f.service.verifySignerCode({id,signerId,token:f.token,code:sent.code}),error=>error.code==="PAYMENT_SHEET_EMAIL_CODE_ATTEMPTS_EXCEEDED");
 });
