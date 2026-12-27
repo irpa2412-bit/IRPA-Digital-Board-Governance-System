@@ -9,8 +9,12 @@ const HEX = /^[a-f0-9]{64}$/i;
 const clean = value => String(value ?? "").trim();
 const fail = (message, status=400, code="PAYMENT_SHEET_INVALID") => Object.assign(new Error(message), {status,code});
 const iso = value => new Date(value).toISOString();
-const STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0";
-const isStructuredPaymentSheet=record=>record?.documentType==="PAYMENT_SHEET"&&record?.confidentialityDeclaration?.accepted===true&&record?.confidentialityDeclaration?.version===STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION;
+const STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-DECLARATION-1.0";
+const LEGACY_STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0";
+const isStructuredPaymentSheet=record=>record?.documentType==="PAYMENT_SHEET"&&(
+  record?.paymentSheetDeclaration?.accepted===true&&record?.paymentSheetDeclaration?.version===STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION||
+  record?.confidentialityDeclaration?.accepted===true&&record?.confidentialityDeclaration?.version===LEGACY_STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION
+);
 const updateStructuredPaymentSheetStatus=record=>{
   if(!isStructuredPaymentSheet(record))return record?.status||"";
   const rows=Array.isArray(record.signers)?record.signers:[];
@@ -488,7 +492,7 @@ export function createRequesterPaymentDetailsPdf({record,row,particulars}) {
         page.drawText(String(value).slice(0,120),{x:58,y,size:9,font,color:rgb(.12,.16,.14)});y-=19;
       }
     };
-    line("IRPA CONFIDENTIAL PAYMENT PARTICULARS",null,true);
+    line("IRPA PAYMENT PARTICULARS",null,true);
     line("Payment sheet reference",record.id);
     line("Document",record.title);
     line("Signer / account beneficiary",row.signerName);
@@ -507,7 +511,7 @@ export function createRequesterPaymentDetailsPdf({record,row,particulars}) {
     }
     line("Signature status","SIGNED");
     line("Prepared by","IRPA Payment Sheet Gateway");
-    line("Confidentiality","Requester-only document for effecting the authorised payment.");
+    
     stripPaymentPdfMetadata(pdf);
     return pdf.save({updateMetadata:false});
   })();
@@ -523,7 +527,7 @@ export function createFinancePaymentPdf({record,rows}) {
     const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
     let y=790;
     const line=(text,strong=false)=>{page.drawText(String(text||"").slice(0,100),{x:42,y,size:strong?11:9,font:strong?bold:font,color:rgb(.12,.16,.14)});y-=20;};
-    line("IRPA CONFIDENTIAL FINANCE PAYMENT SCHEDULE",true);
+    line("IRPA FINANCE PAYMENT SCHEDULE",true);
     line("Reference: "+record.id);
     line("Document: "+record.title);
     line("Eligible signed rows: "+eligible.length,true);
@@ -557,7 +561,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
   const actualDataGateOpen=async()=>typeof resolveActualDataGate==="function"&&await resolveActualDataGate()===true;
   const getRecord=async id=>{const value=await meta.get("paymentSheets",id);if(!value)throw fail("Payment sheet not found.",404,"PAYMENT_SHEET_NOT_FOUND");return value;};
   const saveRecord=async record=>{await meta.update("paymentSheets",record.id,record);return record;};
-  const provenanceFields=record=>({recordOrigin:record.recordOrigin,environment:record.environment,trialData:record.trialData===true,fixture:record.fixture===true,fixtureRunId:record.fixtureRunId||null,confidentialityLevel:record.confidentialityLevel||"L2"});
+  const provenanceFields=record=>({recordOrigin:record.recordOrigin,environment:record.environment,trialData:record.trialData===true,fixture:record.fixture===true,fixtureRunId:record.fixtureRunId||null,...(isStructuredPaymentSheet(record)?{}:{confidentialityLevel:record.confidentialityLevel||"L2"})});
   const appendAudit=async(record,event)=>{record.audit.push(event);if(typeof audit?.write==="function")await audit.write(crypto.randomUUID(),{paymentSheetId:record.id,...provenanceFields(record),...event});};
   const appendReadAudit=async(record,{event,actorOffice,actorUid,capacity})=>meta.create("paymentSheets_audit",crypto.randomUUID(),{paymentSheetId:record.id,...provenanceFields(record),event,actorOffice:String(actorOffice||"UNKNOWN_OFFICE"),actorUid:String(actorUid||""),capacity:String(capacity||"UNKNOWN_CAPACITY"),at:now().toISOString()});
   const privatePut=async(path,bytes,contentType="application/pdf")=>{
@@ -629,7 +633,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       record.ownerCollectionLinkIssuedAt=record.ownerCollectionLinkIssuedAt||now().toISOString();
       const base=String(appUrl||"").replace(/\/$/,"");
       if(!/^https:\/\//i.test(base))throw fail("A secure application URL is required for payment-sheet links.",503,"PAYMENT_SHEET_APP_URL_UNAVAILABLE");
-      const ownerLink=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-owner."+id);
+      const ownerLink=base+"/?paymentOwnerSheet="+encodeURIComponent(id);
       record.status="DISPATCHING";
       await appendAudit(record,{event:retrying?"PAYMENT_SHEET_DISPATCH_RETRY_STARTED":"PAYMENT_SHEET_DISPATCH_STARTED",actorUid:String(actor.uid),at:now().toISOString(),signerCount:record.signers.length});
       await saveRecord(record);
@@ -648,7 +652,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         row.tokenHash=issued.record.tokenHash;row.emailHash=issued.record.emailHash;row.emailLinkStatus="issued";
         row.emailLinkSessions=[];
         const token=id+"."+row.signerId+"."+issued.token;
-        const link=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-signer."+token);
+        const link=base+"/?paymentSignerToken="+encodeURIComponent(token);
         let delivery;
         try{
           const sent=await sendLink({email:row.email,link,kind:"signer"});
@@ -959,7 +963,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async setRequesterPaymentMethod({id,signerId,paymentMethod,actor}) {
       const record=await getRecord(id);
       if(String(actor?.uid||"")!==String(record.requesterUid||""))throw fail("Only the authenticated requester/payer may set a payee payment method.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
-      if(!record.ownerCollectionEmail||record.confidentialityDeclaration?.accepted!==true)throw fail("This payment-sheet record does not support structured requester method assignment.",403,"PAYMENT_SHEET_METHOD_ASSIGNMENT_UNAVAILABLE");
+      if(!record.ownerCollectionEmail||!isStructuredPaymentSheet(record))throw fail("This payment-sheet record does not support structured requester method assignment.",403,"PAYMENT_SHEET_METHOD_ASSIGNMENT_UNAVAILABLE");
       const row=record.signers.find(item=>String(item.signerId)===String(signerId));
       if(!row)throw fail("The payee row was not found.",404,"PAYMENT_SHEET_SIGNER_NOT_FOUND");
       const method=clean(paymentMethod).toLowerCase();
@@ -1003,8 +1007,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async createStructured({input,requester}) {
       if(!requester?.uid||String(requester.uid)!==String(input?.requesterUid))throw fail("Requester identity mismatch.",403);
       if(input?.documentType!=="PAYMENT_SHEET")throw fail("Payment-sheet workflow must be explicitly selected.",422,"PAYMENT_SHEET_TYPE_REQUIRED");
-      const declaration=input?.confidentialityDeclaration,requiredDeclarationText="I confirm that this is an authorised confidential payment sheet. Each signer will receive only their own row and the shared payment-sheet terms.";
-      if(declaration?.accepted!==true||declaration.version!=="IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0"||declaration.text!==requiredDeclarationText||String(declaration.actorUid||"")!==String(requester.uid)||!Number.isFinite(Date.parse(String(declaration.acceptedAt||""))))throw fail("The authenticated requester must accept the confidential Payment Sheet declaration before creation.",422,"PAYMENT_SHEET_DECLARATION_REQUIRED");
+      const declaration=input?.paymentSheetDeclaration,requiredDeclarationText="I confirm that I am authorised to initiate this payment sheet and understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.";
+      if(declaration?.accepted!==true||declaration.version!==STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION||declaration.text!==requiredDeclarationText||String(declaration.actorUid||"")!==String(requester.uid)||!Number.isFinite(Date.parse(String(declaration.acceptedAt||""))))throw fail("The authenticated requester must accept the Payment Sheet declaration before creation.",422,"PAYMENT_SHEET_DECLARATION_REQUIRED");
       const declarationRecord={accepted:true,version:declaration.version,text:requiredDeclarationText,acceptedAt:now().toISOString(),actorUid:String(requester.uid)};
       const title=clean(input.title),period=clean(input.period),ownerEmail=clean(input.ownerCollectionEmail).toLowerCase(),ownerEmailConfirmation=clean(input.ownerCollectionEmailConfirmation).toLowerCase();
       if(!["TRIAL","ACTUAL"].includes(String(input.dataMode||"")))throw fail("Select TRIAL or ACTUAL data mode explicitly.",422,"PAYMENT_SHEET_DATA_MODE_REQUIRED");
@@ -1038,7 +1042,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(totalAmountMinorUnits>1000000000000000n)throw fail("Calculated payment-sheet total is outside the allowed range.",422,"PAYMENT_SHEET_AMOUNT_INVALID");
       const totalAmount=Number(totalAmountMinorUnits)/100;
       const pdf=await PDFDocument.create({updateMetadata:false}),page=pdf.addPage([612,792]),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
-      const drawHeader=(target,targetFont,targetBold)=>{target.drawText(title,{x:42,y:744,size:18,font:targetBold});target.drawText("Period: "+period,{x:42,y:718,size:11,font:targetFont});target.drawText("Payment method selected by requester for each payee",{x:42,y:700,size:10,font:targetFont});target.drawText("S/N   Signer email   Daily amount   Days   Total (TZS)",{x:42,y:668,size:9,font:targetBold});target.drawText("Confidential payment declaration: the signer may complete only their own payment particulars and signature.",{x:42,y:642,size:8,font:targetFont});};
+      const drawHeader=(target,targetFont,targetBold)=>{target.drawText(title,{x:42,y:744,size:18,font:targetBold});target.drawText("Period: "+period,{x:42,y:718,size:11,font:targetFont});target.drawText("Payment method selected by requester for each payee",{x:42,y:700,size:10,font:targetFont});target.drawText("S/N   Signer email   Daily amount   Days   Total (TZS)",{x:42,y:668,size:9,font:targetBold});target.drawText("Each invitation is prepared individually for one payee.",{x:42,y:642,size:8,font:targetFont});};
       drawHeader(page,font,bold);
       for(let index=0;index<signers.length;index++){
         const row=signers[index],y=604-index*46;
@@ -1072,7 +1076,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         }
 
 
-        const record={id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({input:{...input,documentType:"PAYMENT_SHEET"},id,actualDataGateOpen:actualOpen}),confidentialityLevel:"L2",confidentialityDeclaration:declarationRecord,title,period,ownerCollectionEmail:ownerEmail,authoriserEmail:"",authoriserStatus:"NO_AUTHORISER",authoriserUid:null,authoriserAuthorityRole:null,authoriserEdUid:null,authoriserDelegationId:null,requesterUid:String(requester.uid),documentOwnerUid:String(requester.uid),requesterEmail:clean(requester.email).toLowerCase(),paymentMethod:"requester_selected_per_payee",currency,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),originalHash,originalStorageId,sharedRegions:[],totalsRevealed:false,signingMode:"PARALLEL",status:"PREPARED",termsVersion:null,termsAcceptedAt:null,termsAcceptedByUid:null,createdAt:now().toISOString(),signers,signerCopies,audit:[{event:"PAYMENT_SHEET_CONFIDENTIALITY_DECLARATION_ACCEPTED",actorUid:String(requester.uid),at:declarationRecord.acceptedAt,version:declarationRecord.version},{event:"PAYMENT_SHEET_CREATED_FROM_STRUCTURED_ENTRIES",actorUid:String(requester.uid),at:now().toISOString(),originalHash,signerCount:signers.length},{event:"PAYMENT_SHEET_NO_AUTHORISER",actorUid:String(requester.uid),at:now().toISOString(),authoriserEmail:"",authoriserUid:null,reasonCode:"PAYMENT_SHEET_AUTHORISER_ASSIGNMENT_DEFERRED_UNTIL_SIGNING"}]};
+        const record={id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({input:{...input,documentType:"PAYMENT_SHEET"},id,actualDataGateOpen:actualOpen}),paymentSheetDeclaration:declarationRecord,title,period,ownerCollectionEmail:ownerEmail,authoriserEmail:"",authoriserStatus:"NO_AUTHORISER",authoriserUid:null,authoriserAuthorityRole:null,authoriserEdUid:null,authoriserDelegationId:null,requesterUid:String(requester.uid),documentOwnerUid:String(requester.uid),requesterEmail:clean(requester.email).toLowerCase(),paymentMethod:"requester_selected_per_payee",currency,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),originalHash,originalStorageId,sharedRegions:[],totalsRevealed:false,signingMode:"PARALLEL",status:"PREPARED",termsVersion:null,termsAcceptedAt:null,termsAcceptedByUid:null,createdAt:now().toISOString(),signers,signerCopies,audit:[{event:"PAYMENT_SHEET_DECLARATION_ACCEPTED",actorUid:String(requester.uid),at:declarationRecord.acceptedAt,version:declarationRecord.version},{event:"PAYMENT_SHEET_CREATED_FROM_STRUCTURED_ENTRIES",actorUid:String(requester.uid),at:now().toISOString(),originalHash,signerCount:signers.length},{event:"PAYMENT_SHEET_NO_AUTHORISER",actorUid:String(requester.uid),at:now().toISOString(),authoriserEmail:"",authoriserUid:null,reasonCode:"PAYMENT_SHEET_AUTHORISER_ASSIGNMENT_DEFERRED_UNTIL_SIGNING"}]};
         await meta.create("paymentSheets",id,record);
         return {ok:true,id,status:record.status,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),paymentMethod:"requester_selected_per_payee",currency,originalHash,authoriserEmail:"",authoriserStatus:"NO_AUTHORISER",signers:signers.map(row=>({signerId:row.signerId,email:row.email,dailyAmount:row.dailyAmount,dailyAmountMinorUnits:row.dailyAmountMinorUnits,days:row.days,total:row.amount,amountMinorUnits:row.amountMinorUnits,currency:row.currency,paymentMethod:row.paymentMethod,copyHash:signerCopies.find(copy=>copy.signerId===row.signerId).copyHash}))};
       }catch(error){for(const storageId of stored)await storage.delete?.(storageId).catch?.(()=>{});throw error;}
@@ -1317,7 +1321,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         next.emailLinkTokenHistory=[...(row.emailLinkTokenHistory||[]),...(oldHash?[{tokenHash:oldHash,status:"replaced",replacedAt:now().toISOString()}]:[])].slice(-20);
         next.tokenHash=issued.record.tokenHash;next.emailHash=issued.record.emailHash;next.invitationStatus="QUEUED";
         const base=String(appUrl||"").replace(/\/$/,"");
-        if(/^https:\/\//i.test(base))reissueLink=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-signer."+id+"."+row.signerId+"."+issued.token);
+        if(/^https:\/\//i.test(base))reissueLink=base+"/?paymentSignerToken="+encodeURIComponent(id+"."+row.signerId+"."+issued.token);
         record.status="IN_PROGRESS";
       }
       record.signers[index]=next;
