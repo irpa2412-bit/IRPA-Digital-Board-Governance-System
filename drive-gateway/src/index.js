@@ -1311,7 +1311,7 @@ async function createFeatureModuleContext(moduleName, env) {
         if(!recipient||parsed.protocol!=="https:"||parsed.origin!==expectedOrigin||/[\r\n]/.test(link))throw new Error("Payment-sheet email recipient or secure link is invalid.");
         const kind=String(message?.kind||"");
         const introduction=kind==="owner"
-          ?"You are receiving this link as the requester and payer. It is a confirmation step before the intended payment to the payee's account. Open the confidential sheet to review the payment record and confirm the payee's receiving particulars before proceeding. This link does not approve or execute a bank or mobile-money transfer."
+          ?"You are receiving this link as the requester and payer. It is a confirmation step before the intended payment to the payee's account. Open the payment sheet to review the payment record and confirm the payee's receiving particulars before proceeding. This link does not approve or execute a bank or mobile-money transfer."
           :kind==="signer"
             ?"You are receiving this link as the payee. Review your assigned payment details, enter your own receiving particulars and sign. The requester has selected the payment method; you cannot change it from this link. Signing records confirmation only and does not execute a transfer."
             :"A payment-sheet signing update is available. Open the secure IRPA link to review it.";
