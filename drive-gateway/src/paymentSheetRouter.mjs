@@ -16,6 +16,15 @@ async function requirePaletteAuthority(ctx,user){
  if(!role)throw fail("The CONFIDENTIAL Payment Sheet palette is restricted to the Executive Director, Director of Internal Oversight and registered Finance Persons.",403,"PAYMENT_SHEET_PALETTE_FORBIDDEN");
  return role;
 }
+async function requirePaymentSheetCreator(ctx,user){
+ const role=await requirePaletteAuthority(ctx,user);
+ const oversightRole=typeof ctx.resolvePaymentOversightAuthority==="function"?await ctx.resolvePaymentOversightAuthority(user):null;
+ if(["Executive Director","Director Internal Oversight"].includes(String(oversightRole||""))||
+    ["Executive Director","Director Internal Oversight","Directorate of Internal Oversight","Internal Oversight","Director of Internal Oversight"].includes(String(role||""))){
+  throw fail("The Executive Director and Director of Internal Oversight have oversight access only; they cannot create or prepare payment documents.",403,"PAYMENT_SHEET_OVERSIGHT_CANNOT_CREATE");
+ }
+ return role;
+}
 function serviceFor(ctx){
  const meta={get:(collection,id)=>ctx.firestore.get(collection,id),list:(collection,field,value,limit)=>ctx.firestore.list(collection,field,value,limit),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record),delete:(collection,id)=>{if(collection!=="paymentSheets"||typeof ctx.firestore.delete!=="function")throw fail("Only owner-approved TRIAL payment-sheet records can be deleted.",403,"PAYMENT_SHEET_TRIAL_CLEANUP_UNAVAILABLE");return ctx.firestore.delete(collection,id);}};
  const storage={put:item=>ctx.storage.put(item),get:id=>ctx.storage.get("payment-sheets/",String(id)),delete:id=>ctx.storage.delete?.("payment-sheets/",String(id))};
@@ -110,7 +119,7 @@ export async function handlePaymentSheetRoute(request,ctx){
   }
   if(method==="POST"&&path==="/api/payment-sheets/structured"){
    const user=await requireFreshUser(ctx,request);
-   await requirePaletteAuthority(ctx,user);
+   await requirePaymentSheetCreator(ctx,user);
    let body;try{body=await request.json();}catch{throw fail("Structured payment-sheet entries are invalid.");}
    const result=await service.createStructured({input:body,requester:user});
    return json(result,201,{"cache-control":"no-store",...headers});
@@ -118,7 +127,7 @@ export async function handlePaymentSheetRoute(request,ctx){
   if(method==="POST"&&preparePath){
    const length=Number(request.headers.get("content-length")||0);if(length>MAX_UPLOAD_BYTES)throw fail("Payment-sheet upload exceeds the 30 MB limit.",413,"PAYMENT_SHEET_UPLOAD_TOO_LARGE");
    const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");
-   await requirePaletteAuthority(ctx,user);
+   await requirePaymentSheetCreator(ctx,user);
    if(ctx.paymentSheetProcessor?.idFromName){
     const uploadId=crypto.randomUUID(),stub=ctx.paymentSheetProcessor.get(ctx.paymentSheetProcessor.idFromName(uploadId));
     const processorHeaders=new Headers({"content-type":request.headers.get("content-type")||"","X-IRPA-Payment-Upload-Id":uploadId,"X-IRPA-Payment-Owner-Uid":String(user.uid)});
