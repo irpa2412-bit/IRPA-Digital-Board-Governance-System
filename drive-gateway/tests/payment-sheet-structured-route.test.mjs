@@ -113,10 +113,11 @@ test("structured Payment Sheet uses existing email-link signing and per-row auth
  assert.equal(mail.filter(item=>item.kind==="signer").length,2);
  assert.equal(mail.filter(item=>item.kind==="owner").length,1);
   const signerLink=new URL(mail.find(item=>item.kind==="signer").link);
-  assert.ok(signerLink.searchParams.get("paymentSignerToken"),"payee invitations use the direct payment-signing route");
-  assert.equal(signerLink.searchParams.has("emailSignToken"),false,"new payee links do not use the generic email-signing wrapper");
+  assert.ok(String(signerLink.searchParams.get("emailSignToken")||"").startsWith("irpa-payment-signer."),"payee invitations reuse the existing email-signature route with the payment signer prefix");
+  assert.equal(signerLink.searchParams.has("paymentSignerToken"),false,"payee invitations do not add a second direct route");
   const ownerLink=new URL(mail.find(item=>item.kind==="owner").link);
-  assert.equal(ownerLink.searchParams.get("paymentOwnerSheet"),sheetId,"the payer link opens the owner payment pane directly");
+  assert.equal(ownerLink.searchParams.get("emailSignToken"),"irpa-payment-owner."+sheetId,"the payer invitation reuses the existing email-signature route");
+  assert.equal(ownerLink.searchParams.has("paymentOwnerSheet"),false,"owner invitations do not add a second direct route");
  const earlyAssignment=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"ed@example.org"}});
  assert.equal(earlyAssignment.status,409,"the requester cannot nominate an authoriser before a payee signs");
  assert.equal((await earlyAssignment.json()).code,"PAYMENT_SHEET_AUTHORISER_REASSIGN_AFTER_SIGNING");
@@ -401,8 +402,8 @@ test("unmatched authoriser returns NO_AUTHORISER without blocking payee dispatch
  assert.equal(sent.status,200);
  assert.equal(mail.filter(message=>message.kind==="signer").length,1,"the payee email link is sent even though no authoriser matched");
   const payeeLink=new URL(mail.find(message=>message.kind==="signer").link);
-  assert.ok(payeeLink.searchParams.get("paymentSignerToken"),"new signer invitation carries the direct payment-pane token");
-  assert.equal(payeeLink.searchParams.has("emailSignToken"),false,"new signer invitation bypasses the generic email-link wrapper");
+  assert.ok(String(payeeLink.searchParams.get("emailSignToken")||"").startsWith("irpa-payment-signer."),"new signer invitation uses the existing email-link route");
+  assert.equal(payeeLink.searchParams.has("paymentSignerToken"),false,"new signer invitation does not add a direct route");
  stored=await meta.get("paymentSheets",sheetId);
  stored.signers[0].status="SIGNED";stored.signers[0].confirmed=true;stored.signers[0].flagged=false;stored.signers[0].signedAt="2026-12-27T09:00:00.000Z";
  stored.status="AWAITING_AUTHORISATION";
