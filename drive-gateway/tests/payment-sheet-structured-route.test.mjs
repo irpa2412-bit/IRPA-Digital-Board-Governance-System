@@ -32,8 +32,8 @@ test("structured create route persists calculated rows through the real Gateway 
  assert.equal(record.signers[0].amount,90000);
  assert.equal(record.signers[0].dailyAmount,30000);
  assert.equal(record.signers[0].days,3);
- assert.equal(record.paymentMethod,"signer_selected");
- assert.equal(record.signers[0].paymentMethod,null,"the requester does not select the signers’ payment method");
+ assert.equal(record.paymentMethod,"requester_selected_per_payee");
+ assert.equal(record.signers[0].paymentMethod,"bank_account","the payer selects and locks the payee method before invitation dispatch");
  assert.equal(record.signers[0].invitationStatus,"NOT_SENT");
  assert.equal(record.confidentialityDeclaration.accepted,true);
  assert.equal(record.confidentialityDeclaration.actorUid,"requester-uid");
@@ -48,7 +48,7 @@ test("signer particulars JSX keeps the account-holder label as a valid opening t
 test("structured signer page displays the payer-selected method and never offers the payee a method selector",()=>{
  const signerPage=readFileSync(new URL("../../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
  assert.match(signerPage,/Payment method/);
- assert.match(signerPage,/particulars\.paymentMethod/);
+ assert.match(signerPage,/signer\.paymentMethod/);\n assert.match(signerPage,/submittedParticulars\.paymentMethod/);\n assert.doesNotMatch(signerPage,/<label>Payment method<select aria-label="Payment method"/);
  assert.match(signerPage,/mobile_money/);
  assert.match(signerPage,/bank_account/);
 });
