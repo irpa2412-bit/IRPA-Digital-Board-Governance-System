@@ -17,7 +17,7 @@ import "../utils/signature/signature-portal.css";
 function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeId=null}){
  const [doc,setDoc]=useState(null);
  const [signingType,setSigningType]=useState("");
- const [declarationAccepted,setDeclarationAccepted]=useState(false);
+ const [declarationAccepted,setDeclarationAccepted]=useState(false);\n const [declarationAcceptedAt,setDeclarationAcceptedAt]=useState("");
  const [paletteAccess,setPaletteAccess]=useState({status:"checking"});
  const paymentSheetPaletteAllowed=paletteAccess.status==="allowed";
  useEffect(()=>{
@@ -71,7 +71,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
      setDeclarationAccepted(event.target.checked);
      if(!event.target.checked)setSigningType("");
     }}/>
-    <span><strong>Declaration:</strong> I confirm that I am authorised to initiate this signing workflow, have selected the correct signing type, and understand that each invited payee receives an individual payment sheet prepared for their own particulars and signature.</span>
+    <span><strong>Declaration:</strong> I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.</span>
    </label>
    {!declarationAccepted
     ? <p className="signature-confidential-payment-locked" role="status">Complete the declaration before selecting a signing type or opening a signature palette.</p>
@@ -111,7 +111,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
    <SignaturePlatform signerOnly={signerOnly} signingEnvelopeId={signingEnvelopeId} initialDocument={doc}/>
   </section>}
   {declarationAccepted&&paymentSheetPaletteAllowed&&signingType==="PAYMENT_SHEET"&&<section data-testid="payment-sheet-palette" aria-label="Payment Sheet palette">
-   <StructuredPaymentSheetPalette/>
+   <StructuredPaymentSheetPalette declarationAccepted={declarationAccepted} declarationAcceptedAt={declarationAcceptedAt}/>
   </section>}
   {!signerOnly&&<PaymentSheetAuthorisationInbox/>}
   {!signerOnly&&<SignatureRecoveryOwnerEnvelopes/>}
