@@ -17,13 +17,13 @@ const syntheticFinanceAttendant={uid:"synthetic-finance-attendant-uid",displayNa
 function createPaymentSheetService(options={}){
  const service=createPaymentSheetServiceImpl({
   ...options,
-  resolvePaymentSheetAuthoriserCandidates:options.resolvePaymentSheetAuthoriserCandidates||async requesterUid=>String(requesterUid)!=="synthetic-authoriser-uid"?[syntheticAuthoriser]:[],
-  assertPaymentSheetAuthoriserEligible:options.assertPaymentSheetAuthoriserEligible||async ({requesterUid,authoriserUid})=>{
+  resolvePaymentSheetAuthoriserCandidates:options.resolvePaymentSheetAuthoriserCandidates||(async requesterUid=>String(requesterUid)!=="synthetic-authoriser-uid"?[syntheticAuthoriser]:[]),
+  assertPaymentSheetAuthoriserEligible:options.assertPaymentSheetAuthoriserEligible||(async ({requesterUid,authoriserUid})=>{
    if(String(requesterUid)===String(authoriserUid)||String(authoriserUid)!==syntheticAuthoriser.uid)throw Object.assign(new Error("Synthetic authoriser is not eligible."),{code:"APPROVER_NOT_ELIGIBLE",status:403});
    return syntheticAuthoriser;
-  },
-  resolvePaymentSheetFinanceAttendant:options.resolvePaymentSheetFinanceAttendant||async uid=>String(uid)===syntheticFinanceAttendant.uid?syntheticFinanceAttendant:null,
-  verifyPaymentSheetExecutiveDirector:options.verifyPaymentSheetExecutiveDirector||async actor=>String(actor?.uid||"")===syntheticAuthoriser.uid
+  }),
+  resolvePaymentSheetFinanceAttendant:options.resolvePaymentSheetFinanceAttendant||(async uid=>String(uid)===syntheticFinanceAttendant.uid?syntheticFinanceAttendant:null),
+  verifyPaymentSheetExecutiveDirector:options.verifyPaymentSheetExecutiveDirector||(async actor=>String(actor?.uid||"")===syntheticAuthoriser.uid)
  });
  const createStructured=service.createStructured.bind(service);
  service.createStructured=args=>createStructured({...args,input:{...args.input,financeAttendantUid:args.input.financeAttendantUid||syntheticFinanceAttendant.uid}});
