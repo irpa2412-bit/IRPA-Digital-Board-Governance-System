@@ -112,10 +112,11 @@ export default function PaymentSheetAuthorisationPage({sheetId=""}){
      <p>Payment method: {row.paymentMethod==="mobile_money"?"Mobile money":"Bank transfer"} · Signed: {row.signedAt||"—"}</p>
      {row.particulars&&<div><strong>Receiving particulars</strong><p>{row.paymentMethod==="mobile_money"?[row.particulars.provider,row.particulars.mobileNumber,row.particulars.registeredName].filter(Boolean).join(" · "):[row.particulars.bankName,row.particulars.accountName,row.particulars.accountNumber,row.particulars.branch,row.particulars.swiftCode].filter(Boolean).join(" · ")}</p>{row.paymentMethod==="mobile_money"&&<p>Mobile number verified: {row.mobileNumberVerified?"Yes":"No"}</p>}</div>}
      {row.rejectionReason&&<p role="note">Rejection reason: {row.rejectionReason}</p>}
-     {row.workflowStatus==="SIGNED"&&row.authorisationStatus==="PENDING"&&!row.flagged&&<div style={{display:"grid",gap:8}}>
+     {row.flagged&&<p role="alert">This row is flagged and cannot be authorised. It may be rejected with a recorded reason.</p>}
+     {row.workflowStatus==="SIGNED"&&row.authorisationStatus==="PENDING"&&<div style={{display:"grid",gap:8}}>
       <label>Reason for rejection (required when rejecting)<textarea aria-label={"Rejection reason for "+row.signerName} rows={2} style={input} value={rejectionReasons[row.signerId]||""} onChange={e=>setRejectionReasons(previous=>({...previous,[row.signerId]:e.target.value}))}/></label>
       <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-       <button type="button" style={button} disabled={busyRow===row.signerId||row.paymentMethod==="mobile_money"&&!row.mobileNumberVerified} onClick={()=>decide(row,"AUTHORISED")}>{busyRow===row.signerId?"Saving…":"AUTHORISE"}</button>
+       {!row.flagged&&<button type="button" style={button} disabled={busyRow===row.signerId||row.paymentMethod==="mobile_money"&&!row.mobileNumberVerified} onClick={()=>decide(row,"AUTHORISED")}>{busyRow===row.signerId?"Saving…":"AUTHORISE"}</button>}
        <button type="button" style={{...button,background:"#8b1e1e"}} disabled={busyRow===row.signerId||String(rejectionReasons[row.signerId]||"").trim().length<5} onClick={()=>decide(row,"REJECTED")}>REJECT</button>
       </div>
      </div>}
