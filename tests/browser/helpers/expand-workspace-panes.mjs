@@ -7,6 +7,12 @@ const SKIP_SELECTOR = [
   "[data-irpa-no-collapse]", ".workflow-stage", ".stat-card", ".identity-card",
   ".record-details", ".table-wrapper", ".pdf-designer", ".signature-canvas",
   ".signature-pad", ".irpa-no-collapse-pane",
+  ".welcome-panel", ".page-header", ".portal-header", ".portal-intro",
+  ".portal-information", ".portal-information-label", ".portal-info",
+  ".portal-info-card", ".portal-context", ".portal-summary",
+  ".portal-description", ".portal-identity", ".portal-metadata",
+  ".portal-overview", ".portal-label", "[data-irpa-portal-info]",
+  "[data-irpa-keep-visible]",
 ].join(",");
 
 /**
