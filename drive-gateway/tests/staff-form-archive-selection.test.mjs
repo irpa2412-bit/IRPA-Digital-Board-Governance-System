@@ -6,7 +6,7 @@ const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
 
 test("staff forms require a registered active archive and resolve its canonical identity server-side",async()=>{
  const router=await read("src/staffFormWorkflowRouter.mjs");
- const ui=await read("../../src/pages/EmployeePayments.jsx");
+ const ui=await read("../src/pages/EmployeePayments.jsx");
  const gateway=await read("src/index.js");
  assert.match(router,/\/api\/staff-form-workflow\/archives/);
  assert.match(router,/getFirestoreDocumentsByField\(env,"departmentArchives","status","Active"/);
@@ -26,7 +26,7 @@ test("staff forms require a registered active archive and resolve its canonical 
 });
 
 test("staff archive choice is required in the form UI and remains visible to requester and reviewer",async()=>{
- const ui=await read("src/pages/EmployeePayments.jsx");
+ const ui=await read("../src/pages/EmployeePayments.jsx");
  assert.match(ui,/required value=\{archiveId\}/);
  assert.match(ui,/!archiveId\|\|!archives\.some\(item=>item\.id===archiveId\)/);
  assert.match(ui,/label:"Archive for tracing"/);
