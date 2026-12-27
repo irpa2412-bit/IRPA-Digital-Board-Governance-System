@@ -35,7 +35,7 @@ test("confidential palette authority admits ED and every active Finance or Inter
   });
   assert.equal(resolved,role,role+" remains supported for legacy exact-role register records");
  }
- for(const office of ["Finance","Finance Department","Finance Office","Finance Unit","Directorate of Internal Oversight","Internal Oversight"]){
+ for(const office of ["Finance","Finance Department","Finance Office","Finance Unit","Finance & Administration","Finance and Administration","Finance Administration","Directorate of Internal Oversight","Internal Oversight"]){
   const resolved=await resolvePaymentSheetPaletteAuthority({
    user:{uid:"office-assignee",email:"person@example.org",token:"verified-firebase-token"},
    verifyAuthority:async()=>({verified:false}),

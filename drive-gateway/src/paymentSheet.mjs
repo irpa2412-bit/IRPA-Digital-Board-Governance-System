@@ -62,7 +62,7 @@ export async function resolvePaymentSheetPaletteAuthority({user,verifyAuthority,
   // authenticated active register office/department assignments, not finite job-title lists.
   if(await verifyRole("Executive Director"))return "Executive Director";
   if(typeof verifyOffice==="function"){
-    for(const office of ["Finance","Finance Department","Finance Office","Finance Unit"]){
+    for(const office of ["Finance","Finance Department","Finance Office","Finance Unit","Finance & Administration","Finance and Administration","Finance Administration"]){
       if(await verifyOffice(user,office)===true)return office;
     }
     for(const office of ["Directorate of Internal Oversight","Internal Oversight"]){
