@@ -80,17 +80,20 @@ test("authoriser reassignment belongs to the requester owner link after signing,
  assert.ok(ownerPage.includes('/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/authoriser'));
 });
 
-test("structured Payment Sheet declaration precedes the sender's only row-entry fields",()=>{
+test("the single Signature Portal declaration gate precedes the Payment Sheet sender fields",()=>{
+ const upload=fs.readFileSync("src/pages/SignaturePlatformWithUpload.jsx","utf8");
  const palette=fs.readFileSync("src/pages/StructuredPaymentSheetPalette.jsx","utf8");
- const declaration=palette.indexOf('data-testid="structured-payment-sheet-declaration"');
+ const declaration=upload.indexOf('data-testid="signature-type-declaration"');
+ const paymentPalette=upload.indexOf("<StructuredPaymentSheetPalette declarationAccepted={declarationAccepted} declarationAcceptedAt={declarationAcceptedAt}/>");
  const email=palette.indexOf('aria-label={"Payee / signer email "+(index+1)}');
  const method=palette.indexOf('aria-label={"Payee payment method "+(index+1)}');
  const days=palette.indexOf('aria-label={"Days "+(index+1)}');
  const daily=palette.indexOf('aria-label={"Daily amount "+(index+1)}');
- assert.ok(declaration>=0&&declaration<email&&email<method&&method<days&&days<daily,"declaration must precede payer email, payment method, days and daily amount");
+ assert.ok(declaration>=0&&paymentPalette>declaration&&email>=0&&email<method&&method<days&&days<daily,"one Signature Portal declaration must gate the Payment Sheet payer fields");
+ assert.ok(!palette.includes('data-testid="structured-payment-sheet-declaration"'),"the Payment Sheet palette must not ask for a second declaration");
+ assert.ok(upload.includes("setDeclarationAcceptedAt(event.target.checked?new Date().toISOString()"));
+ assert.ok(palette.includes("acceptedAt:String(declarationAcceptedAt)"));
  assert.ok(!palette.includes('aria-label="Payment sheet title"'));
- assert.ok(!palette.includes('aria-label="Payment period"'));
- assert.ok(!palette.includes('aria-label="Payment method"'));
  assert.ok(!palette.includes('aria-label="Owner collection email"'));
 });
 
@@ -120,11 +123,12 @@ test("structured Payment Sheet calculates row and grand totals and sends to the 
  assert.ok(palette.includes('data-testid={"payment-sheet-row-total-"+(index+1)}'));
  assert.ok(palette.includes('rowsReady&&<button type="button"'));
  assert.ok(palette.includes('"Send signature requests"'));
- assert.ok(palette.includes("!declaration"));
+ assert.ok(palette.includes("!declarationAccepted"));
+ assert.ok(palette.includes("declarationAcceptedAt"));
  assert.ok(palette.includes("IRPA-PAYMENT-SHEET-DECLARATION-1.0"));
  assert.ok(palette.includes("paymentSheetDeclaration,signers"));
  assert.ok(palette.includes("actorUid:current.uid"));
- assert.ok(palette.includes('disabled={busy||!totalsSafe||!declaration||(dataMode==="ACTUAL"&&!actualConfirmed)}'));
+ assert.ok(palette.includes('disabled={busy||!totalsSafe||!declarationAccepted||!declarationAcceptedAt||(dataMode==="ACTUAL"&&!actualConfirmed)}'));
 });
 
 test("both signature palettes are gated by the declaration before either can open",()=>{
