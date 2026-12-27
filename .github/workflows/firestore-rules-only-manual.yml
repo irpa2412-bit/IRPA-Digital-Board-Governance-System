@@ -22,7 +22,7 @@ permissions:
   checks: read
 
 concurrency:
-  group: irpa-firestore-rules-only-production
+  group: irpa-firestore-production-release
   cancel-in-progress: false
 
 jobs:
@@ -182,6 +182,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          current_main="$(git ls-remote origin refs/heads/main | cut -f1)"
+          test "$current_main" = "$GITHUB_SHA"
           access_token="$(gcloud auth print-access-token)"
           echo "::add-mask::$access_token"
           api="https://firebaserules.googleapis.com/v1"
