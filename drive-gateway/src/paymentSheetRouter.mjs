@@ -54,6 +54,7 @@ export async function handlePaymentSheetRoute(request,ctx){
  const previewMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-preview\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const termsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/terms$/);
  const manageMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/manage$/);
+ const payerMethodMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/payment-method$/);
  const particularsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/particulars$/);
  const mobileMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/mobile-verification$/);
  const paidMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/paid$/);
@@ -151,6 +152,11 @@ export async function handlePaymentSheetRoute(request,ctx){
    const oversightRole=typeof ctx.resolvePaymentOversightAuthority==="function"?await ctx.resolvePaymentOversightAuthority(user):null;
    const result=await withPaymentSheetLock(ctx,oversightCommentMatch[1],()=>service.appendOversightComment({id:oversightCommentMatch[1],actor:user,oversightRole,comment:body.comment}));
    return json(result,201,{"cache-control":"no-store",...headers});
+  }
+  if(method==="POST"&&payerMethodMatch){
+   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("The payer-selected payment method is required.");}
+   const result=await withPaymentSheetLock(ctx,payerMethodMatch[1],()=>service.setRequesterPaymentMethod({id:payerMethodMatch[1],signerId:payerMethodMatch[2],paymentMethod:body.paymentMethod,actor:user}));
+   return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&particularsMatch){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Payment particulars are required.");}
