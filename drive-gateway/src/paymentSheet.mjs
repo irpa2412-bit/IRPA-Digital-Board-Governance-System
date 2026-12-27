@@ -10,6 +10,36 @@ const clean = value => String(value ?? "").trim();
 const fail = (message, status=400, code="PAYMENT_SHEET_INVALID") => Object.assign(new Error(message), {status,code});
 const iso = value => new Date(value).toISOString();
 
+export const PAYMENT_SHEET_PALETTE_FINANCE_ROLES = Object.freeze([
+  "Finance Personnel",
+  "Finance Manager",
+  "Accountant",
+  "Finance Officer",
+  "Director Finance & Administration",
+  "Director of Finance and Administration",
+  "Director Finance and Administration"
+]);
+const PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES = Object.freeze([
+  "Executive Director",
+  "Director Internal Oversight",
+  ...PAYMENT_SHEET_PALETTE_FINANCE_ROLES
+]);
+
+// The verifier must resolve an active Member/Employee register appointment for the authenticated UID.
+export async function resolvePaymentSheetPaletteAuthority({user,verifyAuthority}={}) {
+  if(!String(user?.uid||"").trim()||!String(user?.token||"").trim()||typeof verifyAuthority!=="function")return null;
+  for(const role of PAYMENT_SHEET_PALETTE_AUTHORITY_ROLES){
+    try{
+      const result=await verifyAuthority(user,role);
+      if(result?.verified===true)return clean(result.authorityRole||role)||role;
+    }catch(error){
+      if([401,403].includes(Number(error?.status)))continue;
+      throw error;
+    }
+  }
+  return null;
+}
+
 export async function sha256Hex(bytes) {
   const digest = await crypto.subtle.digest("SHA-256", bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
   return [...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");
