@@ -101,7 +101,7 @@ export async function handlePaymentSheetRoute(request,ctx){
       .map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),amount:row.amount,currency:row.currency,signedAt:row.signedAt||null}))
     }))
     .filter(task=>task.rows.length>0);
-   return json({ok:true,authority:{role:authority.authorityRole,capacity:authority.capacity},tasks},{status:200,headers:{"cache-control":"no-store, private","pragma":"no-cache",...headers}});
+   return json({ok:true,authority:{role:authority.authorityRole,capacity:authority.capacity},tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="GET"&&path==="/api/payment-sheets/palette-access"){
    const user=await requireFreshUser(ctx,request);
