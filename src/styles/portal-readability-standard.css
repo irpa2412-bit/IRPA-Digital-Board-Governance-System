@@ -502,3 +502,24 @@
     margin-right: 0 !important;
   }
 }
+
+/* Documents stage filters are buttons, not passive stat cards. Keep both
+   selected and unselected workflow-stage controls on a light surface so
+   their dark labels retain WCAG AA contrast in every viewport. */
+#root .app-shell .content-area:not(.dashboard-content-area) .page button.stat-card.workflow-stage {
+  color: #18364f !important;
+  -webkit-text-fill-color: #18364f !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #718a80 !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page button.stat-card.workflow-stage.active-stage {
+  background: #edf5f0 !important;
+  background-color: #edf5f0 !important;
+  border-color: #155b3b !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page button.stat-card.workflow-stage:hover {
+  background: #f4f8f5 !important;
+  background-color: #f4f8f5 !important;
+}
