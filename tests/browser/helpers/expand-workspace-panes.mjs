@@ -1,12 +1,24 @@
 import { expect } from "@playwright/test";
 
-const PANE_SELECTOR = ".panel, .module-panel, .welcome-panel";
+const PANE_SELECTOR = ".panel, .module-panel, .welcome-panel, section[aria-labelledby], section[aria-label]";
 const SKIP_SELECTOR = [
   "button", "input", "select", "textarea", "a",
   '[role="button"]', '[role="alert"]', '[role="status"]', "[aria-live]",
   "[data-irpa-no-collapse]", ".workflow-stage", ".stat-card", ".identity-card",
   ".record-details", ".table-wrapper", ".pdf-designer", ".signature-canvas",
-  ".signature-pad", ".irpa-no-collapse-pane",
+  ".signature-pad", ".irpa-no-collapse-pane", ".welcome-panel", ".page-header",
+  ".portal-header", ".portal-intro", ".portal-information", ".portal-information-label",
+  ".portal-info", ".portal-info-card", ".portal-context", ".portal-summary",
+  ".portal-description", ".portal-identity", ".portal-metadata", ".portal-overview",
+  ".portal-label", "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
+].join(",");
+
+const NEVER_COLLAPSE_PANE_SELECTOR = [
+  ".welcome-panel", ".page-header", ".portal-header", ".portal-intro",
+  ".portal-information", ".portal-information-label", ".portal-info",
+  ".portal-context", ".portal-summary", ".portal-description",
+  ".portal-identity", ".portal-metadata", ".portal-overview",
+  ".portal-label", "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
 ].join(",");
 
 /**
@@ -20,7 +32,7 @@ export async function expandAllWorkspacePanes(page) {
   let idlePasses = 0;
 
   while (expanded < 200) {
-    const state = await page.evaluate(({ paneSelector, skipSelector }) => {
+    const state = await page.evaluate(({ paneSelector, skipSelector, neverCollapsePaneSelector }) => {
       const workspaces = [...document.querySelectorAll("[data-active-portal-content]")];
       const workspace = workspaces.find((element) => {
         const style = window.getComputedStyle(element);
@@ -32,7 +44,7 @@ export async function expandAllWorkspacePanes(page) {
 
       const panes = [...workspace.querySelectorAll(paneSelector)];
       const eligible = panes.filter((pane) => {
-        if (pane.matches(skipSelector) || pane.closest("[data-irpa-no-collapse]")) return false;
+        if (pane.matches(skipSelector) || pane.closest("[data-irpa-no-collapse]") || pane.closest(neverCollapsePaneSelector)) return false;
         const labelledBy = (pane.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean);
         const labelledHeading = labelledBy
           .map((id) => document.getElementById(id))
@@ -84,7 +96,7 @@ export async function expandAllWorkspacePanes(page) {
         unhiddenUnreachableCount: inspected.filter((item) => !item.reachable && !item.hiddenReason).length,
         unenhancedPaneCount
       };
-    }, { paneSelector: PANE_SELECTOR, skipSelector: SKIP_SELECTOR });
+    }, { paneSelector: PANE_SELECTOR, skipSelector: SKIP_SELECTOR, neverCollapsePaneSelector: NEVER_COLLAPSE_PANE_SELECTOR });
 
     if (!state.ready) {
       if (idlePasses < 3) {
