@@ -19,22 +19,29 @@ const authenticateRequester = async () => ({ verified: true, provider: "FIREBASE
 
 test("PCU inquiry returns only source-authorized context and records metadata audit", async () => {
   const audits = [];
+  let readPrincipal;
   const handle = createAuthorityChainAdapter({
     now: fixedNow,
     authenticateRequester,
     authorizeInquiry: async value => ({ allowed: value.requesterUid === "requester-1" }),
-    readContext: async value => ({
+    readContext: async value => {
+      readPrincipal = value.principal;
+      return {
       recordRefs: ["pcuTenants/irpa/nodes/executive-directorate"],
       data: { nodeRefs: ["executive-directorate"], dutyRefs: [] }
-    }),
+    }; },
     recordInquiryAudit: async value => audits.push(value)
   });
   const result = await handle(inquiry);
   assert.equal(result.sourcePortal, AUTHORITY_PORTALS.PCU);
+  assert.equal(readPrincipal.uid, "requester-1");
+  assert.equal(readPrincipal.identityProvider, "FIREBASE_AUTH");
   assert.equal(result.permissionsActivated, false);
   assert.deepEqual(result.grantedClaims, []);
   assert.equal(audits.length, 1);
   assert.equal(audits[0].outcome, "CONTEXT_RETURNED");
+  assert.equal(audits[0].authenticatedUid, "requester-1");
+  assert.equal(audits[0].identityProvider, "FIREBASE_AUTH");
   assert.equal("data" in audits[0], false);
 });
 
@@ -155,4 +162,28 @@ test("audit failure prevents a response from being returned", async () => {
     recordInquiryAudit: async () => { throw new Error("audit unavailable"); }
   });
   await assert.rejects(handle(inquiry), /audit unavailable/);
+});
+
+test("authority inquiry derives requester UID from verified authentication and rejects caller substitution", async () => {
+  let authorisedUid = "";
+  const handle = createAuthorityChainAdapter({
+    authenticateRequester: async () => ({ verified: true, provider: "FIREBASE_AUTH", uid: "verified-uid" }),
+    authorizeInquiry: async value => { authorisedUid = value.requesterUid; return { allowed: true }; },
+    readContext: async () => ({ recordRefs: ["pcu-ref"], data: { nodeRefs: [] } }),
+    recordInquiryAudit: async () => {},
+    now: fixedNow
+  });
+  await assert.rejects(handle({ ...inquiry, requesterUid: "spoofed-uid" }), error => error.code === "UID_MISMATCH");
+  assert.equal(authorisedUid, "");
+  await handle({ ...inquiry, requesterUid: "verified-uid" });
+  assert.equal(authorisedUid, "verified-uid");
+});
+
+test("authority adapter refuses to run without trusted Firebase UID authentication", async () => {
+  const handle = createAuthorityChainAdapter({
+    authorizeInquiry: async () => ({ allowed: true }),
+    readContext: async () => ({ recordRefs: ["pcu-ref"], data: { nodeRefs: [] } }),
+    recordInquiryAudit: async () => {}
+  });
+  await assert.rejects(handle(inquiry), error => error.code === "AUTHORITY_ADAPTER_UNAVAILABLE");
 });
