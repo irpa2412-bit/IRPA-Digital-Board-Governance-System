@@ -13,6 +13,6 @@
     }
   },
   "firestore": {
-    "rules": "../../firestore.rules"
+    "rules": "firestore.rules"
   }
 }
