@@ -167,6 +167,7 @@ test("rejects a response that includes fields outside the requested allowlist", 
   }, {
     sourcePortal: AUTHORITY_PORTALS.PCU,
     requesterUid: baseInquiry.requesterUid,
+    tenantId: baseInquiry.tenantId,
     subjectUid: baseInquiry.subjectUid,
     purpose: baseInquiry.purpose,
     correlationId: baseInquiry.correlationId,
