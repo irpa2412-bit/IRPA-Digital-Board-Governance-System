@@ -16,7 +16,7 @@ export default function PaymentSheetAuthorisationInbox(){
  const [signatureProfile,setSignatureProfile]=useState(null),[confirmedSignature,setConfirmedSignature]=useState(""),[signaturePadOpen,setSignaturePadOpen]=useState(false);
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
  const refresh=useCallback(async()=>{
-  setLoading(true);setError("");setMessage("");
+  setLoading(true);setError("");setMessage("");setAvailable(false);setAuthority(null);setTasks([]);setDecisions({});setSignatureProfile(null);setConfirmedSignature("");setSignaturePadOpen(false);setAvailabilityReason("Verifying sign-in and current ED delegation…");
   try{
    const user=auth.currentUser;
    if(!user)throw new Error("Sign in to check pending Payment Sheet authorisations.");
@@ -30,18 +30,16 @@ export default function PaymentSheetAuthorisationInbox(){
     credentials:"omit",cache:"no-store"
    });
    const data=await response.json().catch(()=>({}));
-   if(response.status===403){setAvailable(false);setAuthority(null);setTasks([]);setSignatureProfile(null);setConfirmedSignature("");setAvailabilityReason("No authorisation items are assigned to this account: only the current Executive Director or an active ED delegate can decide signed Payment Sheet rows.");return;}
+   if(response.status===403){setAvailable(false);setAuthority(null);setTasks([]);setDecisions({});setSignatureProfile(null);setConfirmedSignature("");setAvailabilityReason("No authorisation items are assigned to this account: only the current Executive Director or an active ED delegate can decide signed Payment Sheet rows.");return;}
    if(!response.ok||data.ok!==true)throw new Error(data.error||"Pending Payment Sheet authorisations are unavailable.");
    setAvailable(true);setAvailabilityReason("");setAuthority(data.authority||null);setTasks(Array.isArray(data.tasks)?data.tasks:[]);
-   setDecisions(old=>{
-    const next={};
-    for(const task of data.tasks||[]){
-     next[task.id]={};
-     for(const row of task.rows||[])next[task.id][row.signerId]=old[task.id]?.[row.signerId]||{decision:"",reason:""};
-    }
-    return next;
-   });
-  }catch(e){const reason=e?.message||"Unable to retrieve Payment Sheet authorisations.";setAvailable(false);setAuthority(null);setTasks([]);setSignatureProfile(null);setConfirmedSignature("");setAvailabilityReason("No authorisation items are shown: "+reason);setError(reason);}
+   const nextDecisions={};
+   for(const task of data.tasks||[]){
+    nextDecisions[task.id]={};
+    for(const row of task.rows||[])nextDecisions[task.id][row.signerId]={decision:"",reason:""};
+   }
+   setDecisions(nextDecisions);
+  }catch(e){const reason=e?.message||"Unable to retrieve Payment Sheet authorisations.";setAvailable(false);setAuthority(null);setTasks([]);setDecisions({});setSignatureProfile(null);setConfirmedSignature("");setAvailabilityReason("No authorisation items are shown: "+reason);setError(reason);}
   finally{setLoading(false);}
  },[gateway]);
  useEffect(()=>{const unsubscribe=onAuthStateChanged(auth,()=>{void refresh();});return unsubscribe;},[refresh]);
@@ -63,7 +61,7 @@ export default function PaymentSheetAuthorisationInbox(){
     credentials:"omit",cache:"no-store",body:JSON.stringify({decisions:selected.map(row=>({signerId:row.signerId,decision:row.decision,reason:row.reason||""})),signature:{type:"drawn",value:confirmedSignature}})
    });
    const data=await response.json().catch(()=>({}));
-   if(!response.ok||data.ok!==true)throw new Error(data.error||"The authorisation decision was not accepted.");
+   if(!response.ok||data.ok!==true){if([401,403,409].includes(response.status))await refresh();throw new Error(data.error||"The authorisation decision was not accepted.");}
    setConfirmedSignature("");setSignaturePadOpen(false);
    await refresh();
    setMessage("The selected signer-row decision was recorded.");
@@ -73,7 +71,7 @@ export default function PaymentSheetAuthorisationInbox(){
  return <section style={panel} data-testid="payment-sheet-authorisation-pane" data-payment-sheet-authorisation-inbox="true" aria-label="Payment Sheet authorisation pane">
   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
    <div><span className="eyebrow">PAYMENT SHEET</span><h2 style={{margin:"4px 0"}}>Pending signer-row authorisations</h2>
-    {authority&&<p style={{margin:"4px 0",opacity:.8}}>Verified authority: <strong>{authority.role}</strong> · {authority.capacity}</p>}
+    {authority&&<p style={{margin:"4px 0",opacity:.8}}>Verified authority: <strong>{authority.authorityRole}</strong> · {authority.capacity}</p>}
    </div>
    <button type="button" style={button} onClick={()=>void refresh()} disabled={loading||Boolean(busyId)}>Refresh</button>
   </div>
