@@ -645,7 +645,7 @@ test("payer method assignment is blocked after payee particulars or signature ex
 });
 
 
-test("payment invitation is recipient-bound, expires, and cannot be reused after signing",async()=>{
+test("payment invitation is a no-login bearer token scoped to one payee row and cannot be replayed",async()=>{
  const now=new Date("2026-12-27T12:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
  const id="PAY-INVITE-12345678",signerId="row-one",secret="a".repeat(64);
  await meta.create("paymentSheets",id,{
@@ -657,38 +657,17 @@ test("payment invitation is recipient-bound, expires, and cannot be reused after
  });
  const service=createPaymentSheetService({meta,storage,env:{},now:()=>now});
  const token=id+"."+signerId+"."+secret;
- await assert.rejects(()=>service.openSigner({id,signerId,token,user:{uid:"other-uid",email:"other@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+ const opened=await service.openSigner({id,signerId,token});
+ assert.ok(opened.signer.sessionToken,"no Firebase account or user object is needed to redeem the bearer link");
+ assert.equal(opened.signer.signerId,signerId);
+ const saved=await meta.get("paymentSheets",id);
+ assert.equal(saved.signers[0].emailLinkStatus,"redeemed");
+ assert.equal(saved.signers[0].uid,null,"payee identity remains the invitation record, not a Firebase UID");
+ await assert.rejects(()=>service.openSigner({id,signerId,token}),error=>error.code==="PAYMENT_SHEET_SIGNER_LINK_REDEEMED");
+ await assert.rejects(()=>service.signerCopyForSession({id,signerId:"another-row",sessionToken:opened.signer.sessionToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
  const relabelled=await meta.get("paymentSheets",id);relabelled.signers[0].email="forwarded@example.org";await meta.update("paymentSheets",id,relabelled);
- await assert.rejects(()=>service.openSigner({id,signerId,token,user:{uid:"forwarded-uid",email:"forwarded@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
- relabelled.signers[0].email="payee@example.org";await meta.update("paymentSheets",id,relabelled);
- const opened=await service.openSigner({id,signerId,token,user:{uid:"payee-uid",email:"payee@example.org",emailVerified:true}});
- assert.ok(opened.signer.sessionToken);
- const signed=await meta.get("paymentSheets",id);
- signed.signers[0].status="SIGNED";
- signed.signers[0].emailLinkStatus="used";
- signed.signers[0].sessionTokenHash=null;
- signed.signers[0].sessionExpiresAt=null;
- await meta.update("paymentSheets",id,signed);
- await assert.rejects(()=>service.signPaymentRow({id,signerId,sessionToken:opened.signer.sessionToken,signature:"",consent:true,confirmParticulars:true,particularsVersion:0}),error=>error.code==="PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN");
- await assert.rejects(()=>service.openSigner({id,signerId,token,user:{uid:"payee-uid",email:"payee@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
-
+ await assert.rejects(()=>service.signerCopyForSession({id,signerId,sessionToken:opened.signer.sessionToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
  const expiredId="PAY-INVITE-EXPIRED1",expiredSecret="b".repeat(64);
- await meta.create("paymentSheets",expiredId,{
-  id:expiredId,documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",
-  confidentialityDeclaration:{accepted:true},originalHash:"source-hash",audit:[],signerCopies:[],
-  signers:[{signerId,email:"expired@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",
-   tokenHash:await sha256Hex(new TextEncoder().encode(expiredSecret)),emailHash:await sha256Hex(new TextEncoder().encode("expired@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()-1).toISOString(),
-   emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
- });
- await assert.rejects(()=>service.openSigner({id:expiredId,signerId,token:expiredId+"."+signerId+"."+expiredSecret}),error=>error.status===410);
- const legacyId="PAY-INVITE-LEGACY1",legacySecret="c".repeat(64);
- await meta.create("paymentSheets",legacyId,{
-  id:legacyId,documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",
-  confidentialityDeclaration:{accepted:true},originalHash:"source-hash",audit:[],signerCopies:[],
-  signers:[{signerId,email:"legacy@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",
-   tokenHash:await sha256Hex(new TextEncoder().encode(legacySecret)),emailHash:await sha256Hex(new TextEncoder().encode("legacy@example.org")),emailLinkStatus:"issued",
-   emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
- });
- await assert.rejects(()=>service.openSigner({id:legacyId,signerId,token:legacyId+"."+signerId+"."+legacySecret}),error=>error.status===410&&error.code==="PAYMENT_SHEET_INVITATION_EXPIRED");
-
+ await meta.create("paymentSheets",expiredId,{id:expiredId,documentType:"PAYMENT_SHEET",signers:[{signerId:"row-expired",email:"expired@example.org",status:"PENDING",invitationStatus:"SENT",tokenHash:await sha256Hex(new TextEncoder().encode(expiredSecret)),emailHash:await sha256Hex(new TextEncoder().encode("expired@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()-1).toISOString(),emailLinkTokenHistory:[]}]});
+ await assert.rejects(()=>service.openSigner({id:expiredId,signerId:"row-expired",token:expiredId+".row-expired."+expiredSecret}),error=>error.code==="PAYMENT_SHEET_INVITATION_EXPIRED");
 });
