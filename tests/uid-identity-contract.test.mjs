@@ -62,3 +62,18 @@ test("UID equality is exact and never falls back to display identifiers", () => 
   assert.throws(() => assertSameUid("firebase-uid-001", "staff@example.org"), e => e.code === "UID_MISMATCH");
   assert.throws(() => assertSameUid("", auth.uid), e => e.code === "UID_MISMATCH");
 });
+
+test("a verified administrator can verify another person's UID link without impersonating that person", () => {
+  const administrator = createVerifiedUidPrincipal({ verified: true, provider: "FIREBASE_AUTH", uid: "admin-uid" });
+  const link = createInstitutionalUidLink({
+    verifierPrincipal: administrator,
+    expectedUid: "staff-uid",
+    tenantId: "irpa",
+    recordType: "EMPLOYEE",
+    recordRef: "employees/e-2",
+    personRef: "people/p-2",
+    record: { uid: "staff-uid", tenantId: "irpa", status: "ACTIVE" }
+  });
+  assert.equal(link.uid, "staff-uid");
+  assert.equal(link.verifiedByUid, "admin-uid");
+});
