@@ -80,8 +80,8 @@ export async function handlePaymentSheetRoute(request,ctx){
  const manageMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/manage$/);
  const payerMethodMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/payment-method$/);
  const particularsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/particulars$/);
- const replaceInvitationMatch=path.match(/^\\/api\\/payment-sheets\\/([A-Za-z0-9_-]{8,80})\\/signers\\/([A-Za-z0-9_-]{1,100})\\/invitation\\/replace$/);
- const revokeInvitationMatch=path.match(/^\\/api\\/payment-sheets\\/([A-Za-z0-9_-]{8,80})\\/signers\\/([A-Za-z0-9_-]{1,100})\\/invitation\\/revoke$/);
+ const replaceInvitationMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/invitation\/replace$/);
+ const revokeInvitationMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/invitation\/revoke$/);
  const mobileMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/mobile-verification$/);
  const paidMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/paid$/);
  const requesterSignedMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-signed\/([A-Za-z0-9_-]{1,100})\.pdf$/);
