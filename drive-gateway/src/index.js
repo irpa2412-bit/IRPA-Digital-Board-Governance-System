@@ -946,8 +946,8 @@ async function createFeatureModuleContext(moduleName, env) {
     firestoreDocumentToPlain,
     now: () => new Date()
   };
-  const resolvePaymentSheetFinanceAttendantForUid=createPaymentSheetFinanceAttendantResolver({env,getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain});
-  const listPaymentSheetFinanceAttendants=createPaymentSheetFinanceAttendantLister({env,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain});
+  const resolvePaymentSheetFinanceAttendantForUid=moduleName==="payment-sheet"?createPaymentSheetFinanceAttendantResolver({env,getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain}):undefined;
+  const listPaymentSheetFinanceAttendants=moduleName==="payment-sheet"?createPaymentSheetFinanceAttendantLister({env,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain}):undefined;
   const resolvePaymentSheetAuthoriser = moduleName === "payment-sheet"
     ? createPaymentSheetAuthoriserResolver({...paymentSheetAuthoriserDeps,verifyExecutiveDirector})
     : undefined;
@@ -1233,9 +1233,11 @@ async function createFeatureModuleContext(moduleName, env) {
     },
     resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
-    resolvePaymentSheetFinanceAttendant: async uid => resolvePaymentSheetFinanceAttendantForUid(uid),
-    listPaymentSheetFinanceAttendants: async () => listPaymentSheetFinanceAttendants(),
-    verifyPaymentSheetExecutiveDirector: async user => {const verified=await verifyGatewaySigningAuthority(env,user,"Executive Director");return verified?.verified===true;},
+    ...(moduleName === "payment-sheet" ? {
+      resolvePaymentSheetFinanceAttendant: async uid => resolvePaymentSheetFinanceAttendantForUid(uid),
+      listPaymentSheetFinanceAttendants: async () => listPaymentSheetFinanceAttendants(),
+      verifyPaymentSheetExecutiveDirector: async user => {const verified=await verifyGatewaySigningAuthority(env,user,"Executive Director");return verified?.verified===true;}
+    } : {}),
     ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail,resolvePaymentSheetAuthoriserUid} : {}),
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
