@@ -831,7 +831,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const record=await getRecord(id),parts=String(sessionToken||"").split(".");
       const valid=parts.length===3&&parts[0]===id&&parts[1]==="authoriser"&&/^[a-f0-9]{64}$/i.test(parts[2])&&await sha256Hex(new TextEncoder().encode(parts[2]))===String(record.authoriserSessionTokenHash||"");
       if(!valid||record.authoriserSessionStatus!=="active")throw fail("The authoriser item session is invalid or has been decided.",403,"PAYMENT_SHEET_AUTHORISER_SESSION_FORBIDDEN");
-      const signedRows=(record.signers||[]).filter(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true);
+      const signedRows=(record.signers||[]).filter(row=>["SIGNED","AUTHORISED","REJECTED"].includes(String(row.status))&&row.confirmed===true&&row.flagged!==true);
       if(!signedRows.length)throw fail("No payee has completed signing yet.",404,"PAYMENT_SHEET_SIGNED_DOCUMENT_NOT_READY");
       const storageId=record.compiledSheetStorageId||record.originalStorageId,expectedHash=record.compiledSheetHash||record.originalHash;
       const compiledBytes=await privateGet(storageId);
@@ -1756,18 +1756,19 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async financeCompiledPdf({id,actor}) {
       const record=await getRecord(id),attendant=await currentFinanceAttendantForRecord(record);
       if(String(actor?.uid||"")!==attendant.uid)throw fail("The compiled authorised pages are available only to the currently registered Finance attendant assigned to this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
-      if(!record.compiledSheetStorageId||!record.compiledSheetHash)throw fail("The compiled authorised pages are not ready.",404,"PAYMENT_FINANCE_COMPILED_PAGES_UNAVAILABLE");
-      const compiledBytes=await privateGet(record.compiledSheetStorageId);
-      if(await sha256Hex(compiledBytes)!==String(record.compiledSheetHash))throw fail("The compiled authorised pages failed integrity verification.",409,"PAYMENT_SHEET_COMPILED_HASH_MISMATCH");
-      const reviewPdf=await PDFDocument.load(compiledBytes,{updateMetadata:false});
-      for(const row of (record.signers||[]).filter(item=>item.status==="AUTHORISED"&&item.confirmed===true&&item.flagged!==true&&item.requesterPaymentDetailsStorageId)){
+      const authorisedRows=(record.signers||[]).filter(item=>item.status==="AUTHORISED"&&item.confirmed===true&&item.flagged!==true);
+      if(!authorisedRows.length)throw fail("No authorised payee rows are ready for Finance.",404,"PAYMENT_FINANCE_COMPILED_PAGES_UNAVAILABLE");
+      const compiled=await buildCompiledSheet(record,{baseStorageId:record.originalStorageId,signerIds:authorisedRows.map(row=>row.signerId)});
+      const compiledBytes=await privateGet(compiled.storageId),reviewPdf=await PDFDocument.load(compiledBytes,{updateMetadata:false});
+      for(const row of authorisedRows.filter(item=>item.requesterPaymentDetailsStorageId)){
         const detailsBytes=await privateGet(row.requesterPaymentDetailsStorageId);
         if(await sha256Hex(detailsBytes)!==String(row.requesterPaymentDetailsHash||""))throw fail("An authorised payee particulars page failed integrity verification.",409,"PAYMENT_SHEET_PARTICULARS_HASH_MISMATCH");
         const detailsPdf=await PDFDocument.load(detailsBytes,{updateMetadata:false});
         const pages=await reviewPdf.copyPages(detailsPdf,detailsPdf.getPageIndices());pages.forEach(page=>reviewPdf.addPage(page));
       }
       const bytes=new Uint8Array(await reviewPdf.save({useObjectStreams:false,addDefaultPage:false,updateMetadata:false})),hash=await sha256Hex(bytes);
-      await appendReadAudit(record,{event:"PAYMENT_FINANCE_COMPILED_PAGES_READ",actorOffice:"Assigned Finance Attendant",actorUid:actor?.uid,capacity:"ASSIGNED_FINANCE_ATTENDANT",pageCount:reviewPdf.getPageCount()});
+      await storage.delete?.(compiled.storageId);
+      await appendReadAudit(record,{event:"PAYMENT_FINANCE_COMPILED_PAGES_READ",actorOffice:"Assigned Finance Attendant",actorUid:actor?.uid,capacity:"ASSIGNED_FINANCE_ATTENDANT",pageCount:reviewPdf.getPageCount(),authorisedPayeeCount:authorisedRows.length});
       return {bytes,hash};
     },
     async financePdf({id,actor}) {
