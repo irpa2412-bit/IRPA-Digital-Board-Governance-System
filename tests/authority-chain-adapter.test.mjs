@@ -145,14 +145,14 @@ test("authorization evaluation fails closed when its decision service is absent"
     now: fixedNow,
     authenticateRequester,
     authorizeInquiry: async () => ({ allowed: true }),
-    readContext: async () => ({ recordRefs: ["admin-profile-ref"], data: { authorityContext: {} } }),
+    readContext: async () => ({ recordRefs: ["admin-profile-ref"], data: { authorityContext: {}, subjectIdentityLinks: [{ uid: "subject-1", identityProvider: "FIREBASE_AUTH", identityVerified: true, tenantId: "irpa", recordRef: "admin-profile-ref", permissionsActivated: false, grantedClaims: [] }] } }),
     recordInquiryAudit: async () => {}
   });
   await assert.rejects(handle({
     ...inquiry,
     requesterPortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
     sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
-    requestedFields: ["authorityContext"]
+    requestedFields: ["authorityContext", "subjectIdentityLinks"]
   }), error => error.code === "AUTHORIZATION_SERVICE_UNAVAILABLE");
 });
 
