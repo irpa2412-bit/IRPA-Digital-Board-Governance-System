@@ -87,9 +87,9 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  };
  const call=(path,{method="GET",user="requester-uid",body}={})=>{
   const headers={"x-test-uid":user,Accept:"application/json"};
-  if(body!==undefined)headers["content-type"]="application/json";
+  if(body!==undefined&&!(body instanceof FormData))headers["content-type"]="application/json";
   return handlePaymentSheetRoute(new Request("https://gateway.test"+path,{
-   method,headers,body:body===undefined?undefined:JSON.stringify(body)
+   method,headers,body:body===undefined?undefined:body instanceof FormData?body:JSON.stringify(body)
   }),ctx);
  };
  const paymentSheetDeclaration={
@@ -308,6 +308,21 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   const forwarded=await call("/api/payment-sheets/"+sheetId+"/delivery/"+firstId,{user:"two-uid"});
   assert.equal(forwarded.status,403,"forwarding the delivery link does not grant access");
 
+  const authorisedRecord=await meta.get("paymentSheets",sheetId);
+  authorisedRecord.signers[0].paymentMethod="mobile_money";
+  authorisedRecord.signers[0].mobileNumberVerified=true;
+  await meta.set("paymentSheets",sheetId,authorisedRecord);
+  const verificationForm=new FormData();
+  verificationForm.append("attachment",new Blob(["%PDF-1.4\nIRPA mobile verification evidence"],{type:"application/pdf"}),"mobile-verification.pdf");
+  const verificationUpload=await call("/api/payment-sheets/"+sheetId+"/finance-verification/"+firstId,{method:"POST",user:"finance-attendant-uid",body:verificationForm});
+  assert.equal(verificationUpload.status,200,"the assigned Finance attendant can retain optional mobile-verification evidence");
+  const verificationUploadData=await verificationUpload.json();
+  assert.equal(verificationUploadData.attachment.fileName,"mobile-verification.pdf");
+  assert.match(verificationUploadData.attachment.hash,/^[a-f0-9]{64}$/);
+  const verificationDownload=await call("/api/payment-sheets/"+sheetId+"/finance-verification/"+firstId,{user:"finance-attendant-uid"});
+  assert.equal(verificationDownload.status,200);
+  assert.equal(verificationDownload.headers.get("content-type"),"application/pdf");
+  assert.equal(verificationDownload.headers.get("x-document-sha256"),verificationUploadData.attachment.hash);
   const financeTasks=await call("/api/payment-sheets/finance-tasks",{user:"finance-attendant-uid"});
   assert.equal(financeTasks.status,200);
   const financeTasksData=await financeTasks.json();
