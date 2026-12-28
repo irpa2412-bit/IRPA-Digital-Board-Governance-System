@@ -72,6 +72,22 @@ test("owner collection page fits a phone viewport and keeps rows readable",async
  expect(dimensions.document,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
  expect(dimensions.body,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
 });
+test("Executive Director can assign an active Finance attendant from the authorisation inbox",async({page})=>{
+ await page.setViewportSize({width:360,height:800});
+ await page.route("**/api/payment-sheets/authorisation-tasks",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,authority:{role:"Executive Director",capacity:"EXECUTIVE_DIRECTOR"},tasks:[{id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"SIGNED",rows:[{signerId:"s1",signerName:"Signer One"}]}]})}));
+ await page.route("**/api/payment-sheets/PAY-test1234/authorisation",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"SIGNED",financeAttendantUid:"",financeAttendant:null,authoriser:{uid:"authoriser",displayName:"Executive Director",authorityRole:"Executive Director",delegated:false},rows:[{signerId:"s1",signerName:"Signer One",status:"SIGNED",confirmed:true,flagged:false,amount:125000,currency:"TZS",paymentMethod:"bank_account",particulars:{bankName:"NMB Bank",accountName:"Signer One",accountNumber:"00012345",swiftCode:"NMIBTZTZ"}}]})}));
+ await page.route("**/api/payment-sheets/PAY-test1234/finance-attendants",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,attendants:[{uid:"finance-attendant-uid",displayName:"Finance Attendant",role:"Finance Officer",sourceCollection:"employees"}]})}));
+ await page.route("**/api/payment-sheets/PAY-test1234/finance-attendant",async route=>{
+  expect(route.request().postDataJSON().financeAttendantUid).toBe("finance-attendant-uid");
+  return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,financeAttendant:{uid:"finance-attendant-uid",displayName:"Finance Attendant",role:"Finance Officer",sourceCollection:"employees"}})});
+ });
+ await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=authoriser&mode=authoriser");
+ await page.getByRole("button",{name:"Review signed particulars"}).click();
+ await expect(page.getByLabel("ED Finance attendant")).toHaveValue("");
+ await page.getByLabel("ED Finance attendant").selectOption("finance-attendant-uid");
+ await page.getByRole("button",{name:"Assign / replace Finance attendant"}).click();
+ await expect(page.getByText("Finance attendant assignment recorded and active register role revalidated.")).toBeVisible();
+});
 test("assigned ED delegate reviews and signs one authorisation row in under 60 seconds",async({page})=>{
  test.setTimeout(65000);
  await page.setViewportSize({width:360,height:800});
