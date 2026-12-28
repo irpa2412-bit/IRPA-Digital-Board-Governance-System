@@ -88,6 +88,8 @@ test("rejects a response from the wrong source", () => {
 test("rejects stale source context and requires fresh evaluation", () => {
   assert.throws(() => validateAuthorityResponse(baseResponse, {
     sourcePortal: AUTHORITY_PORTALS.PCU,
+    requesterUid: baseInquiry.requesterUid,
+    requestedFields: baseInquiry.requestedFields,
     subjectUid: baseInquiry.subjectUid,
     purpose: baseInquiry.purpose,
     correlationId: baseInquiry.correlationId
@@ -96,6 +98,8 @@ test("rejects stale source context and requires fresh evaluation", () => {
 test("rejects PCU context that attempts to issue claims or activate permissions", () => {
   assert.throws(() => validateAuthorityResponse({ ...baseResponse, permissionsActivated: true }, {
     sourcePortal: AUTHORITY_PORTALS.PCU,
+    requesterUid: baseInquiry.requesterUid,
+    requestedFields: baseInquiry.requestedFields,
     subjectUid: baseInquiry.subjectUid,
     purpose: baseInquiry.purpose,
     correlationId: baseInquiry.correlationId
@@ -110,6 +114,8 @@ test("rejects an Administrative Profiles context response masquerading as approv
     decisionRef: "decision-1"
   }, {
     sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
+    requesterUid: baseInquiry.requesterUid,
+    requestedFields: baseInquiry.requestedFields,
     subjectUid: baseInquiry.subjectUid,
     purpose: baseInquiry.purpose,
     correlationId: baseInquiry.correlationId
@@ -133,7 +139,8 @@ test("Authorization & Approvals must return an explicit referenced decision", ()
     purpose: inquiry.purpose,
     correlationId: inquiry.correlationId,
     decision: "ALLOW",
-    decisionRef: "auth-decision-1"
+    decisionRef: "auth-decision-1",
+    data: { decision: "ALLOW", decisionRef: "auth-decision-1" }
   };
   assert.equal(validateAuthorityResponse(response, inquiry, { now: new Date("2026-12-29T10:00:02.000Z") }).decisionRef, "auth-decision-1");
   assert.throws(() => validateAuthorityResponse({ ...response, decisionRef: "" }, inquiry, { now: new Date("2026-12-29T10:00:02.000Z") }), e => e.code === "INVALID_AUTHORIZATION_DECISION");
