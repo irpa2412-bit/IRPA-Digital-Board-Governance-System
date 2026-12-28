@@ -142,58 +142,34 @@ export async function expandAllWorkspacePanes(page) {
       `#${state.targetId} > .irpa-workspace-pane-collapse-bar > [data-irpa-pane-collapse-toggle]`
     );
     await expect(toggle, "the next outermost pane must expose its real EXPAND control").toBeVisible();
-    const scrollResult = await toggle.evaluate((element) => {
-      const scrollableAncestors = [];
-      let ancestor = element.parentElement;
-      while (ancestor && ancestor !== document.body) {
-        const style = window.getComputedStyle(ancestor);
-        if (/(auto|scroll|overlay|hidden)/.test(style.overflowY)
-          && ancestor.scrollHeight > ancestor.clientHeight + 1) {
-          scrollableAncestors.push(ancestor);
+    // A portal may finish mounting or collapse adjacent panes after the first
+    // scroll. Re-apply the native all-ancestor scroll on each poll so a late
+    // layout shift cannot leave a previously-visible control clipped again.
+    await expect.poll(async () => toggle.evaluate((element) => {
+      element.scrollIntoView({ block:"center", inline:"nearest", behavior:"instant" });
+      const target=element.getBoundingClientRect();
+      let clip={left:0,top:0,right:window.innerWidth,bottom:window.innerHeight};
+      let node=element.parentElement;
+      while(node && node!==document.body && node!==document.documentElement) {
+        const style=window.getComputedStyle(node),rect=node.getBoundingClientRect();
+        if(/(auto|scroll|overlay|hidden|clip)/.test(style.overflowX)) {
+          clip.left=Math.max(clip.left,rect.left+node.clientLeft);
+          clip.right=Math.min(clip.right,rect.left+node.clientLeft+node.clientWidth);
         }
-        ancestor = ancestor.parentElement;
-      }
-
-      // Start with the browser's native reveal, then correct each nested scroll
-      // container from nearest to outermost. Recompute the target rectangle after
-      // every scroll: using a stale rectangle can move an outer container while
-      // leaving the target clipped in a nested workspace.
-      element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
-      // Scroll outer containers before inner ones. An inner-first correction can be
-      // invalidated when a later outer scroll moves the entire clipped inner pane.
-      for (const container of [...scrollableAncestors].reverse()) {
-        const targetRect = element.getBoundingClientRect();
-        const containerRect = container.getBoundingClientRect();
-        const visibleTop = Math.max(containerRect.top, 0) + 8;
-        const visibleBottom = Math.min(containerRect.bottom, window.innerHeight) - 8;
-        if (targetRect.top < visibleTop) {
-          container.scrollTop -= visibleTop - targetRect.top;
-        } else if (targetRect.bottom > visibleBottom) {
-          container.scrollTop += targetRect.bottom - visibleBottom;
+        if(/(auto|scroll|overlay|hidden|clip)/.test(style.overflowY)) {
+          clip.top=Math.max(clip.top,rect.top+node.clientTop);
+          clip.bottom=Math.min(clip.bottom,rect.top+node.clientTop+node.clientHeight);
         }
+        node=node.parentElement;
       }
-
-      // The application shell may own the vertical scroll rather than window.
-      const rootScroller = document.scrollingElement || document.documentElement;
-      const rect = element.getBoundingClientRect();
-      if (rect.top < 8 && rootScroller.scrollHeight > rootScroller.clientHeight + 1) {
-        rootScroller.scrollTop -= 8 - rect.top;
-      } else if (rect.bottom > window.innerHeight - 8
-        && rootScroller.scrollHeight > rootScroller.clientHeight + 1) {
-        rootScroller.scrollTop += rect.bottom - window.innerHeight + 8;
-      }
-      const finalRect = element.getBoundingClientRect();
-      return {
-        top: finalRect.top,
-        bottom: finalRect.bottom,
-        viewportHeight: window.innerHeight,
-        inViewport: finalRect.bottom > 0 && finalRect.top < window.innerHeight
-          && finalRect.width > 0 && finalRect.height > 0
-      };
-    });
-    expect(scrollResult.inViewport,
-      `EXPAND control should be brought into the viewport (top=${scrollResult.top}, bottom=${scrollResult.bottom}, height=${scrollResult.viewportHeight})`
-    ).toBe(true);
+      const visibleWidth=Math.max(0,Math.min(target.right,clip.right)-Math.max(target.left,clip.left));
+      const visibleHeight=Math.max(0,Math.min(target.bottom,clip.bottom)-Math.max(target.top,clip.top));
+      const ratio=target.width>0&&target.height>0?(visibleWidth*visibleHeight)/(target.width*target.height):0;
+      return ratio>=0.95;
+    }), {
+      timeout:30000,
+      message:"EXPAND control must be at least 95% visible after native nested-container scrolling"
+    }).toBe(true);
     await expect(toggle, "the pane's real EXPAND control must be inside the viewport").toBeInViewport();
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
