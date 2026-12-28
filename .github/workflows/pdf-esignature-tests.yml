@@ -38,6 +38,12 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Fail closed if payment signing tests target production
         run: node --test tests/payment-signing-production-isolation.test.mjs
+      - name: no-undef lint for payment isolation tests
+        run: >-
+          npx --yes eslint@9 --config scripts/eslint-payment-no-undef.config.mjs
+          tests/payment-sheet-fixtures/deny-production-network.mjs
+          tests/payment-signing-production-isolation.test.mjs
+          tests/browser/payment-sheet-signing-mobile.spec.mjs
       - name: Install Playwright test runtime
         run: npm install --no-save --no-package-lock playwright
       - name: Install Gateway dependencies
