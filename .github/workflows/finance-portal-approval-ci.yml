@@ -22,6 +22,7 @@ on:
     branches:
       - fix/finance-dfa-portal-access-20261219
       - migration/authorization-portal-clean-20261220
+      - fix/finance-portfolio-register-access-main-20261228
     paths:
       - "firestore.rules"
       - "src/pages/FinancePortfolio.jsx"
