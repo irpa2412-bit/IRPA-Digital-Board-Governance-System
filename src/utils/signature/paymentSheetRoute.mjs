@@ -19,6 +19,8 @@ export function resolvePaymentEmailSigningRoute(token="") {
  const value=String(token||"").trim();
  const ownerPrefix="irpa-payment-owner.";
  const signerPrefix="irpa-payment-signer.";
+ const deliveryPrefix="irpa-payment-delivery.";
+ const financeCompiledPrefix="irpa-payment-finance-compiled.";
  const authoriserPrefix="irpa-payment-authoriser.";
  if(value.startsWith(ownerPrefix)){
   const ownerSheetId=value.slice(ownerPrefix.length);
@@ -28,6 +30,15 @@ export function resolvePaymentEmailSigningRoute(token="") {
   const parts=value.slice(authoriserPrefix.length).split(".");
   if(parts.length!==2||!(/^[A-Za-z0-9_-]{8,80}$/.test(parts[0]))||!(/^[a-f0-9]{64}$/i.test(parts[1])))return {mode:"invalid"};
   return {mode:"authoriser",authoriserToken:parts.join(".")};
+ }
+ if(value.startsWith(deliveryPrefix)){
+  const parts=value.slice(deliveryPrefix.length).split(".");
+  if(parts.length!==2||!(/^[A-Za-z0-9_-]{8,80}$/.test(parts[0]))||!(/^[A-Za-z0-9_-]{1,100}$/.test(parts[1])))return {mode:"invalid"};
+  return {mode:"delivery",sheetId:parts[0],documentId:parts[1]};
+ }
+ if(value.startsWith(financeCompiledPrefix)){
+  const sheetId=value.slice(financeCompiledPrefix.length);
+  return /^[A-Za-z0-9_-]{8,80}$/.test(sheetId)?{mode:"delivery",sheetId,documentId:"compiled"}:{mode:"invalid"};
  }
  if(value.startsWith(signerPrefix)){
   const parts=value.slice(signerPrefix.length).split(".");
