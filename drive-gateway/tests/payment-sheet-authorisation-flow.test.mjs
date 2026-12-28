@@ -193,6 +193,26 @@ test("the Gateway exposes pending per-row authorisation tasks only to a current 
  assert.deepEqual(payload.tasks[0].rows.map(row=>row.signerId),["row-1","row-2"]);
 });
 
+test("the signed-in selected UID is accepted from the live authority resolver without a hard-coded role label",async()=>{
+ const {meta,storage}=await setup();
+ const resolved={...authority,authorityRole:"Current authority record"};
+ const ctx={
+  firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  authenticate:async()=>({uid:"ed-1",email:"ed@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-1"?resolved:null,
+  corsHeaders:()=>({})
+ };
+ const inbox=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/authorisation-tasks"),ctx);
+ assert.equal(inbox.status,200,"the live Employee Register/delegation resolver is authoritative; role labels are not hard-coded in the route");
+ const decision=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
+  method:"POST",headers:{"content-type":"application/json","Authorization":"Bearer synthetic-id-token"},
+  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE})
+ }),ctx);
+ assert.equal(decision.status,200);
+ assert.equal((await meta.get("paymentSheets",ID)).signers[0].status,"AUTHORISED");
+});
+
 test("the authorisation inbox denies accounts with no resolved ED or delegated authority",async()=>{
  const {meta,storage}=await setup();
  const ctx={
