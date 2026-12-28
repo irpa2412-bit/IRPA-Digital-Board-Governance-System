@@ -1291,6 +1291,7 @@ async function createFeatureModuleContext(moduleName, env) {
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
     resolvePaymentSheetFinanceAttendant: async uid => resolvePaymentSheetFinanceAttendantForUid(env,uid),
     listPaymentSheetFinanceAttendants: async () => listPaymentSheetFinanceAttendants(env),
+    verifyPaymentSheetExecutiveDirector: async user => {const verified=await verifyGatewaySigningAuthority(env,user,"Executive Director");return verified?.verified===true;},
     ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail} : {}),
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
