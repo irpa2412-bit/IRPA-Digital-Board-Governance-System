@@ -30,29 +30,31 @@ export function createVerifiedUidPrincipal(verifiedAuthContext = {}) {
 }
 
 export function createInstitutionalUidLink({
-  principal,
+  verifierPrincipal,
+  expectedUid,
   tenantId,
   recordType,
   recordRef,
   personRef,
   record
 } = {}) {
-  if (!principal || principal.contractVersion !== UID_IDENTITY_CONTRACT_VERSION ||
-      principal.authenticated !== true || principal.identityProvider !== UID_IDENTITY_PROVIDER ||
-      !clean(principal.uid)) {
+  if (!verifierPrincipal || verifierPrincipal.contractVersion !== UID_IDENTITY_CONTRACT_VERSION ||
+      verifierPrincipal.authenticated !== true || verifierPrincipal.identityProvider !== UID_IDENTITY_PROVIDER ||
+      !clean(verifierPrincipal.uid)) {
     fail("Institutional identity links require a verified Firebase UID principal.", "UNVERIFIED_AUTH_UID");
   }
+  const targetUid = clean(expectedUid);
   const scope = clean(tenantId);
   const type = clean(recordType);
   const ref = clean(recordRef);
   const person = clean(personRef);
-  if (!scope || !type || !ref || !person || !record || typeof record !== "object") {
+  if (!targetUid || !scope || !type || !ref || !person || !record || typeof record !== "object") {
     fail("Tenant, record type, record reference, person reference and source record are required.", "INCOMPLETE_UID_LINK");
   }
 
   // Deliberately do not fall back to email, name, registration number or doc ID.
   const recordedUid = clean(record.uid || record.firebaseAuthUid || record.authUid);
-  if (!recordedUid || recordedUid !== principal.uid) {
+  if (!recordedUid || recordedUid !== targetUid) {
     fail("Institutional record does not explicitly match the authenticated Firebase UID.", "UID_RECORD_MISMATCH");
   }
   const recordTenant = clean(record.tenantId || record.institutionalTenantId);
@@ -63,7 +65,8 @@ export function createInstitutionalUidLink({
   const status = clean(record.status || record.employmentStatus || record.registrationStatus).toUpperCase();
   return Object.freeze({
     contractVersion: UID_IDENTITY_CONTRACT_VERSION,
-    uid: principal.uid,
+    uid: targetUid,
+    verifiedByUid: verifierPrincipal.uid,
     identityProvider: UID_IDENTITY_PROVIDER,
     tenantId: scope,
     personRef: person,
