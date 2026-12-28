@@ -315,7 +315,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   const authorisedRecord=await meta.get("paymentSheets",sheetId);
   authorisedRecord.signers[0].paymentMethod="mobile_money";
   authorisedRecord.signers[0].mobileNumberVerified=true;
-  await meta.set("paymentSheets",sheetId,authorisedRecord);
+  await meta.update("paymentSheets",sheetId,{signers:authorisedRecord.signers});
   const verificationForm=new FormData();
   verificationForm.append("attachment",new Blob(["%PDF-1.4\nIRPA mobile verification evidence"],{type:"application/pdf"}),"mobile-verification.pdf");
   const verificationUpload=await call("/api/payment-sheets/"+sheetId+"/finance-verification/"+firstId,{method:"POST",user:"finance-attendant-uid",body:verificationForm});
