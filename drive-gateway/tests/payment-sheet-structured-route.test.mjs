@@ -61,7 +61,9 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   "two-uid":{uid:"two-uid",email:"two@example.org",emailVerified:true},
   "ed-uid":{uid:"ed-uid",email:"ed@example.org",emailVerified:true},
   "delegate-uid":{uid:"delegate-uid",email:"delegate@example.org",emailVerified:true},
-  "dio-uid":{uid:"dio-uid",email:"dio@example.org",emailVerified:true}
+  "dio-uid":{uid:"dio-uid",email:"dio@example.org",emailVerified:true},
+   "implementer-uid":{uid:"implementer-uid",email:"implementer@example.org",emailVerified:true},
+   "finance-attendant-uid":{uid:"finance-attendant-uid",email:"finance@example.org",emailVerified:true}
  };
  const authority={uid:"ed-uid",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid",delegationId:null};
  const ctx={
@@ -278,6 +280,37 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(paid.status,409);
  assert.equal((await paid.json()).code,"PAYMENT_SHEET_NO_PAYMENT_EXECUTION");
  assert.notEqual((await meta.get("paymentSheets",sheetId)).status,"PAID");
+
+  const implementerDelivery=mail.find(item=>item.kind==="payment-sheet-implementer-delivery");
+  const financeDelivery=mail.find(item=>item.kind==="payment-sheet-finance-delivery");
+  const finalFinanceDelivery=mail.find(item=>item.kind==="payment-sheet-finance-compiled-delivery");
+  assert.equal(implementerDelivery.email,"implementer@example.org");
+  assert.equal(financeDelivery.email,"finance@example.org");
+  assert.ok(implementerDelivery.link.includes("paymentDelivery="));
+  assert.ok(financeDelivery.link.includes("paymentDelivery="));
+  assert.ok(finalFinanceDelivery.link.includes("paymentDelivery=")&&finalFinanceDelivery.link.includes(".compiled"));
+  assert.ok(!JSON.stringify([implementerDelivery,financeDelivery,finalFinanceDelivery]).includes("90000"),"delivery emails contain links only, never amounts or bank particulars");
+
+  const implementerPdf=await call("/api/payment-sheets/"+sheetId+"/delivery/"+firstId,{user:"implementer-uid"});
+  assert.equal(implementerPdf.status,200,"the named verified Implementer can open the authorised row document");
+  assert.equal(new TextDecoder().decode(new Uint8Array(await implementerPdf.arrayBuffer()).subarray(0,5)),"%PDF-");
+  const financePdfRow=await call("/api/payment-sheets/"+sheetId+"/delivery/"+firstId,{user:"finance-attendant-uid"});
+  assert.equal(financePdfRow.status,200,"the assigned Finance attendant can open the authorised row document");
+  const forwarded=await call("/api/payment-sheets/"+sheetId+"/delivery/"+firstId,{user:"two-uid"});
+  assert.equal(forwarded.status,403,"forwarding the delivery link does not grant access");
+
+  const financeTasks=await call("/api/payment-sheets/finance-tasks",{user:"finance-attendant-uid"});
+  assert.equal(financeTasks.status,200);
+  const financeTasksData=await financeTasks.json();
+  assert.equal(financeTasksData.tasks[0].rejectedRows,1);
+  assert.equal(financeTasksData.tasks[0].compiledSheetAvailable,true);
+  const compiledFinance=await call("/api/payment-sheets/"+sheetId+"/finance-compiled.pdf",{user:"finance-attendant-uid"});
+  assert.equal(compiledFinance.status,200,"the final compiled authorised pages are available in the Finance portal archive");
+  assert.equal(new TextDecoder().decode(new Uint8Array(await compiledFinance.arrayBuffer()).subarray(0,5)),"%PDF-");
+  const financeReport=await call("/api/payment-sheets/"+sheetId+"/finance.pdf",{user:"finance-attendant-uid"});
+  assert.equal(financeReport.status,200,"the assigned Finance attendant can retrieve the separate Finance PDF");
+  const wrongFinance=await call("/api/payment-sheets/"+sheetId+"/finance.pdf",{user:"two-uid"});
+  assert.equal(wrongFinance.status,403,"other users do not receive this sheet's assigned-attendant PDF");
 });
 
 test("active Member and Employee register roles can open the palette, including IT Specialist",async()=>{
