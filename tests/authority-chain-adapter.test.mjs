@@ -1,0 +1,109 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createAuthorityChainAdapter } from "../src/integration/authorityChainAdapter.mjs";
+import { AUTHORITY_PORTALS } from "../src/integration/authorityChainContract.mjs";
+
+const inquiry = {
+  requesterPortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
+  sourcePortal: AUTHORITY_PORTALS.PCU,
+  requesterUid: "requester-1",
+  tenantId: "irpa",
+  subjectUid: "subject-1",
+  purpose: "Resolve organisation context",
+  requestedFields: ["nodeRefs", "dutyRefs"],
+  correlationId: "corr-1",
+  requestedAt: "2026-12-29T10:00:00.000Z"
+};
+const fixedNow = () => new Date("2026-12-29T10:00:02.000Z");
+
+test("PCU inquiry returns only source-authorized context and records metadata audit", async () => {
+  const audits = [];
+  const handle = createAuthorityChainAdapter({
+    now: fixedNow,
+    authorizeInquiry: async value => ({ allowed: value.requesterUid === "requester-1" }),
+    readContext: async value => ({
+      recordRefs: ["pcuTenants/irpa/nodes/executive-directorate"],
+      data: { nodeRefs: ["executive-directorate"], dutyRefs: [] }
+    }),
+    recordInquiryAudit: async value => audits.push(value)
+  });
+  const result = await handle(inquiry);
+  assert.equal(result.sourcePortal, AUTHORITY_PORTALS.PCU);
+  assert.equal(result.permissionsActivated, false);
+  assert.deepEqual(result.grantedClaims, []);
+  assert.equal(audits.length, 1);
+  assert.equal(audits[0].outcome, "CONTEXT_RETURNED");
+  assert.equal("data" in audits[0], false);
+});
+
+test("source authorization denial is audited and prevents source reads", async () => {
+  let reads = 0, audits = 0;
+  const handle = createAuthorityChainAdapter({
+    authorizeInquiry: async () => ({ allowed: false }),
+    readContext: async () => { reads++; return { recordRefs: [], data: {} }; },
+    recordInquiryAudit: async () => { audits++; }
+  });
+  await assert.rejects(handle(inquiry), error => error.code === "INQUIRY_FORBIDDEN" && error.status === 403);
+  assert.equal(reads, 0);
+  assert.equal(audits, 1);
+});
+
+test("context adapter rejects fields outside the inquiry allowlist", async () => {
+  const handle = createAuthorityChainAdapter({
+    now: fixedNow,
+    authorizeInquiry: async () => ({ allowed: true }),
+    readContext: async () => ({
+      recordRefs: ["pcuTenants/irpa"],
+      data: { nodeRefs: [], privatePersonnelNotes: "not requested" }
+    }),
+    recordInquiryAudit: async () => {}
+  });
+  await assert.rejects(handle(inquiry), error => error.code === "FIELD_ALLOWLIST_VIOLATION");
+});
+
+test("Authorization & Approvals returns a referenced decision, not a permission grant", async () => {
+  const audits = [];
+  const handle = createAuthorityChainAdapter({
+    now: fixedNow,
+    authorizeInquiry: async () => ({ allowed: true }),
+    evaluateAuthorization: async () => ({
+      decision: "ALLOW",
+      decisionRef: "auth-decision-1",
+      recordRefs: ["workflowActions/request-1", "authorityEvidence/record-1"]
+    }),
+    recordInquiryAudit: async value => audits.push(value)
+  });
+  const result = await handle({
+    ...inquiry,
+    requesterPortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
+    sourcePortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
+    requestedFields: ["decision", "decisionRef"]
+  });
+  assert.equal(result.decision, "ALLOW");
+  assert.equal(result.decisionRef, "auth-decision-1");
+  assert.equal(result.permissionsActivated, false);
+  assert.deepEqual(result.grantedClaims, []);
+  assert.equal(audits[0].outcome, "ALLOW");
+});
+
+test("authorization decision fails closed when its source service is absent", async () => {
+  const handle = createAuthorityChainAdapter({
+    authorizeInquiry: async () => ({ allowed: true }),
+    recordInquiryAudit: async () => {}
+  });
+  await assert.rejects(handle({
+    ...inquiry,
+    sourcePortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
+    requestedFields: ["decision", "decisionRef"]
+  }), error => error.code === "AUTHORIZATION_SERVICE_UNAVAILABLE");
+});
+
+test("audit failure prevents a response from being returned", async () => {
+  const handle = createAuthorityChainAdapter({
+    now: fixedNow,
+    authorizeInquiry: async () => ({ allowed: true }),
+    readContext: async () => ({ recordRefs: ["pcuTenants/irpa"], data: { nodeRefs: [] } }),
+    recordInquiryAudit: async () => { throw new Error("audit unavailable"); }
+  });
+  await assert.rejects(handle(inquiry), /audit unavailable/);
+});
