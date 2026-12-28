@@ -84,6 +84,21 @@ export function createAuthorityChainAdapter(deps = {}) {
       maxAgeMs: deps.maxAgeMs
     });
 
+    if (inquiry.requesterPortal === AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS) {
+      const subjectLinks = validatedContext.data.subjectIdentityLinks;
+      const subjectLink = Array.isArray(subjectLinks) ? subjectLinks.find(link =>
+        link?.uid === inquiry.subjectUid &&
+        link?.identityProvider === "FIREBASE_AUTH" &&
+        link?.identityVerified === true &&
+        link?.tenantId === inquiry.tenantId &&
+        link?.permissionsActivated === false &&
+        Array.isArray(link?.grantedClaims) && link.grantedClaims.length === 0 &&
+        validatedContext.recordRefs.includes(clean(link?.recordRef))
+      ) : null;
+      if (!subjectLink)
+        fail("Authorization & Approvals requires an exact, tenant-scoped Administrative Profiles UID identity link for the subject.", "SUBJECT_UID_UNRESOLVED", 403);
+    }
+
     let result = validatedContext;
     let outcome = "CONTEXT_RETURNED";
     let decisionRef = null;
@@ -98,6 +113,7 @@ export function createAuthorityChainAdapter(deps = {}) {
       const decision = await deps.evaluateAuthorization({
         inquiry,
         principal,
+        subjectIdentityLink: validatedContext.data.subjectIdentityLinks.find(link => link.uid === inquiry.subjectUid),
         authorityContext: validatedContext.data,
         authorityContextRecordRefs: validatedContext.recordRefs
       });
