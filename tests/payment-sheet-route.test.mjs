@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resolvePaymentSheetRoute, resolvePaymentEmailSigningRoute } from "../src/utils/signature/paymentSheetRoute.mjs";
+import { resolvePaymentSheetRoute, resolvePaymentEmailSigningRoute } from "../src/utils/paymentSheetEmailRoute.mjs";
 
 test("ordinary Signature Portal navigation keeps the existing workspace",()=>{
  assert.equal(resolvePaymentSheetRoute("?portal=Signature%20Platform"),null);
