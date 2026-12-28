@@ -412,11 +412,11 @@ test("requester can set the missing method on an already-sent unsigned payee row
 
 
 test("payee cannot change the payer-selected method through direct Gateway requests",async()=>{
- const meta=memoryMeta(),storage=memoryStorage();
+ const meta=memoryMeta(),storage=memoryStorage(),tokenSecret="f".repeat(64);
  await meta.create("paymentSheets","PAY-DIRECT-12345678",{
   id:"PAY-DIRECT-12345678",documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",
   ownerCollectionEmail:"payer@example.org",confidentialityDeclaration:{accepted:true},paymentMethod:"requester_selected_per_payee",audit:[],
-  signers:[{signerId:"payee-row",uid:"payee-uid",email:"payee@example.org",status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
+  signers:[{signerId:"payee-row",uid:"payee-uid",email:"payee@example.org",status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",particularsMode:"signer",particularsCiphertext:null,particularsVersion:0,emailLinkStatus:"issued",tokenHash:sha256Hex(Buffer.from(tokenSecret)),emailHash:sha256Hex(Buffer.from("payee@example.org")),paymentInvitationExpiresAt:new Date(Date.now()+60*60*1000).toISOString(),emailLinkTokenHistory:[],emailLinkSessions:[]}]
  });
  const ctx={
   firestore:meta,storage,
@@ -431,8 +431,13 @@ test("payee cannot change the payer-selected method through direct Gateway reque
  }),ctx);
  assert.equal(changeMethod.status,403);
  assert.equal((await changeMethod.json()).code,"PAYMENT_SHEET_OWNER_REQUIRED");
+ const opened=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/PAY-DIRECT-12345678/signers/payee-row/open",{
+  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:"PAY-DIRECT-12345678.payee-row."+tokenSecret})
+ }),ctx);
+ assert.equal(opened.status,200,"payee bearer token redeems without a Firebase login");
+ const sessionToken=(await opened.json()).signer.sessionToken;
  const changeParticulars=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/PAY-DIRECT-12345678/signers/payee-row/particulars",{
-  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({particulars:{paymentMethod:"mobile_money",provider:"Synthetic",mobileNumber:"255700000001",registeredName:"Synthetic Payee"}})
+  method:"POST",headers:{"content-type":"application/json","X-Payment-Session":sessionToken},body:JSON.stringify({particulars:{paymentMethod:"mobile_money",provider:"Synthetic",mobileNumber:"255700000001",registeredName:"Synthetic Payee"}})
  }),ctx);
  assert.equal(changeParticulars.status,403);
  assert.equal((await changeParticulars.json()).code,"PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
