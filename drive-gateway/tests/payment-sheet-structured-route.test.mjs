@@ -43,7 +43,9 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   "two-uid":{uid:"two-uid",email:"two@example.org",emailVerified:true},
   "ed-uid":{uid:"ed-uid",email:"ed@example.org",emailVerified:true},
   "delegate-uid":{uid:"delegate-uid",email:"delegate@example.org",emailVerified:true},
-  "dio-uid":{uid:"dio-uid",email:"dio@example.org",emailVerified:true}
+  "dio-uid":{uid:"dio-uid",email:"dio@example.org",emailVerified:true},
+  "implementer-uid":{uid:"implementer-uid",email:"implementer@example.org",emailVerified:true},
+  "finance-uid":{uid:"finance-uid",email:"finance@example.org",emailVerified:true}
  };
  const authority={uid:"ed-uid",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid",delegationId:null};
  let delegationActive=true;
@@ -58,6 +60,9 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
     resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-uid"?authority:user?.uid==="delegate-uid"?{uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:null,
   resolvePaymentSheetAuthoriserUid:async uid=>!delegationActive?null:uid==="delegate-uid"?{uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:uid==="ed-uid"?authority:null,
   resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").toLowerCase()==="ed@example.org"?{authorised:true,email:"ed@example.org",uid:"ed-uid",authorityRole:"Executive Director",edUid:"ed-uid",delegationId:null}:String(email||"").toLowerCase()==="delegate@example.org"?{authorised:true,email:"delegate@example.org",uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,email:String(email||"").toLowerCase(),reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
+  resolvePaymentSheetFinanceAttendant:async uid=>uid==="finance-uid"?{uid:"finance-uid",sourceCollection:"employees",sourceRecordId:"finance-uid",displayName:"Finance Attendant",role:"Finance Officer",email:"finance@example.org"}:null,
+  listPaymentSheetFinanceAttendants:async()=>[{uid:"finance-uid",sourceCollection:"employees",sourceRecordId:"finance-uid",displayName:"Finance Attendant",role:"Finance Officer"}],
+  verifyPaymentSheetExecutiveDirector:async user=>user?.uid==="ed-uid",
   paymentSheetEncryptionKey:secret,
   paymentSheetActualDataGate:async()=>false,
   appUrl:"https://irpa.example.org",
@@ -82,6 +87,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  };
  const created=await call("/api/payment-sheets/structured",{method:"POST",body:{
   documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",authoriserEmail:"delegate@example.org",
+  implementerEmail:"implementer@example.org",financeAttendantUid:"finance-uid",deliveryRecipientsRequired:true,
   title:"Field allowance",period:"December 2026",
   ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",
   paymentSheetDeclaration,
@@ -319,6 +325,9 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.deepEqual(current.signers.map(row=>row.status),["AUTHORISED","REJECTED"]);
  assert.equal(current.status,"PARTIALLY_AUTHORISED");
  assert.equal(current.signers[1].rejectionReason,"Supporting particulars need correction.");
+ assert.equal(mail.filter(item=>item.kind==="payment-sheet-implementer-delivery").length,1,"only the authorised row is sent to the named Implementer");
+ assert.equal(mail.filter(item=>item.kind==="payment-sheet-finance-delivery").length,1,"only the authorised row is sent to Finance");
+ assert.equal(mail.filter(item=>item.kind==="payment-sheet-finance-compiled-delivery").length,1,"Finance receives the final compiled authorised pages after all decisions");
  assert.ok(current.audit.some(event=>event.event==="PAYMENT_SIGNER_AUTHORISED"&&event.signerId===firstId));
  assert.ok(current.audit.some(event=>event.event==="PAYMENT_SIGNER_REJECTED"&&event.signerId===secondId));
  const finalCompiled=await call("/api/payment-sheets/"+sheetId+"/compiled.pdf");
@@ -329,6 +338,13 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.deepEqual(current.compiledAuthorisedSignerIds,[firstId],"rejected signer rows must remain outside the compiled authorised PDF");
  assert.equal(await sha256Hex(finalCompiledBytes),current.compiledSheetHash);
 
+ const implementerDelivery=await call("/api/payment-sheets/"+sheetId+"/delivery/"+firstId,{user:"implementer-uid"});
+ assert.equal(implementerDelivery.status,200,"the verified named Implementer can retrieve the authorised row only");
+ assert.equal(new TextDecoder().decode(new Uint8Array(await implementerDelivery.arrayBuffer()).subarray(0,5)),"%PDF-");
+ const financeDelivery=await call("/api/payment-sheets/"+sheetId+"/delivery/"+firstId,{user:"finance-uid"});
+ assert.equal(financeDelivery.status,200,"the assigned Finance attendant can retrieve the authorised row only");
+ const financeCompiled=await call("/api/payment-sheets/"+sheetId+"/finance-compiled.pdf",{user:"finance-uid"});
+ assert.equal(financeCompiled.status,200,"Finance receives the final compiled authorised document");
  const paid=await call("/api/payment-sheets/"+sheetId+"/signers/"+firstId+"/paid",{method:"POST",user:"ed-uid",body:{idempotencyKey:"not-a-payment"}});
  assert.equal(paid.status,409);
  assert.equal((await paid.json()).code,"PAYMENT_SHEET_NO_PAYMENT_EXECUTION");
