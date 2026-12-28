@@ -5,6 +5,58 @@ import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[char]));
 const fieldDescription=field=>field.required?"Required":"Optional";
 const GROUP_LABELS={DOCUMENTS:"Documents and Finance",STAFF:"Staff and employment",ORGANISATIONAL:"Other organisational forms"};
+function reviewCopyPack(forms){
+ const groups=["DOCUMENTS","STAFF","ORGANISATIONAL"];
+ const groupSections=groups.map(group=>{
+  const entries=forms.filter(form=>form.group===group);
+  if(!entries.length)return "";
+  const copies=entries.map(form=>{
+   const rows=(form.fields||[]).map(field=>\`<tr><th>\${escapeHtml(field.label)}</th><td>\${escapeHtml(field.type||"text")}</td><td>\${field.required?"Required":"Optional"}</td><td>\${escapeHtml((field.options||[]).join(" / ")||"—")}</td><td>\${escapeHtml(field.fieldOwner||"APPLICANT")}</td></tr>\`).join("");
+   const preset=Object.entries(form.preset||{}).map(([key,value])=>\`<p><strong>\${escapeHtml(labelField(key))}:</strong> \${escapeHtml(value)}</p>\`).join("");
+   const approval=form.status==="AUTHORISED"
+    ?\`<strong class="status-approved">CURRENT REGISTRY STATUS: AUTHORISED FOR USE</strong><p>Authorisation: \${escapeHtml(form.authorisation?.authorizationLabel||"Recorded")} · Version \${escapeHtml(form.authorisation?.version||"—")}</p>\`
+    :\`<strong class="status-pending">CURRENT REGISTRY STATUS: \${escapeHtml(form.status||"UNAUTHORISED")} — NOT AUTHORISED FOR USE</strong>\`;
+   return \`<article class="form-copy">
+    <div class="copy-stamp">REVIEW COPY · NOT A SUBMISSION FORM</div>
+    <h3>\${escapeHtml(form.label)}</h3>
+    <p>\${escapeHtml(form.sourcePortal)} · \${escapeHtml(GROUP_LABELS[group]||group)} · \${(form.fields||[]).length} fields</p>
+    <p><strong>Form key:</strong> \${escapeHtml(form.formKey)} · <strong>Workflow type:</strong> \${escapeHtml(form.workflowType)}</p>
+    <p><strong>Template fingerprint:</strong> <code>\${escapeHtml(form.templateFingerprint||"Not returned")}</code></p>
+    \${approval}\${preset}
+    <table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Options</th><th>Field owner</th></tr></thead><tbody>\${rows}</tbody></table>
+   </article>\`;
+  }).join("");
+  return \`<section class="form-group"><h2>\${escapeHtml(GROUP_LABELS[group]||group)} · \${entries.length} templates</h2>\${copies}</section>\`;
+ }).join("");
+ return \`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IRPA form template review pack</title>
+ <style>
+ body{font:14px Arial,sans-serif;color:#17212b;margin:24px;line-height:1.45}
+ header{border-bottom:4px solid #24533f;padding-bottom:16px;margin-bottom:22px}
+ header img{display:block;width:100%;max-height:105px;object-fit:contain;object-position:left center;margin-bottom:12px}
+ .review-stamp,.copy-stamp{display:inline-block;padding:6px 10px;border:2px solid #9a3412;color:#9a3412;font-weight:800;letter-spacing:.04em}
+ .review-stamp{font-size:14px}
+ .form-group{margin:24px 0}
+ .form-copy{border:1px solid #94a3b8;border-radius:8px;padding:14px;margin:14px 0;break-inside:avoid}
+ .copy-stamp{font-size:11px;border-width:1px}
+ .status-approved{color:#166534}
+ .status-pending{color:#9a3412}
+ table{width:100%;border-collapse:collapse;margin-top:12px}
+ th,td{border:1px solid #cbd5e1;padding:7px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+ th{background:#f1f5f9}
+ footer{border-top:2px solid #94a3b8;margin-top:26px;padding-top:12px;font-size:12px}
+ code{overflow-wrap:anywhere}
+ @media print{body{margin:12mm}.form-copy{break-inside:avoid}}
+ </style></head><body>
+ <header><img src="\${escapeHtml(window.location.origin+"/assets/letterhead.svg")}" alt="IRPA institutional letterhead">
+ <div class="review-stamp">ADMINISTRATIVE PROFILE REVIEW · NOT AUTHORISED FOR USE</div>
+ <h1>IRPA system form template review pack</h1>
+ <p>Source: current registered executable-form catalogue · \${forms.length} template entries · \${groups.length} template families</p>
+ <p>Generated: \${escapeHtml(new Date().toISOString())}</p>
+ <p>This is a review copy pack only. Downloading, viewing, or forwarding this pack does not approve, activate, publish, or change any form, workflow, permission, or stored record.</p></header>
+ \${groupSections}
+ <footer><strong>Approval boundary:</strong> Only the existing Gateway form-template authorisation workflow can authorise the exact reviewed template fingerprint. Approval requires the current Executive Director or a current ED delegate with the dedicated Form Template Authorisation scope. Board Secretary-only and ordinary administrator sessions are not eligible. Template changes require a new review. The source forms remain in their original portals; this pack is not an operational submission form.</footer>
+ </body></html>\`;
+}
 function printableTemplate(form){
  const fields=(form.fields||[]).map(field=>`<tr><th>${escapeHtml(field.label)}</th><td>${field.options?.length?"Select: "+escapeHtml(field.options.join(" / ")):""}</td></tr>`).join("");
  const preset=Object.entries(form.preset||{}).map(([key,value])=>`<p><strong>${escapeHtml(key)}:</strong> ${escapeHtml(value)}</p>`).join("");
@@ -59,6 +111,14 @@ export default function FormTemplateAuthorisationPanel(){
   }catch(reason){setError(reason?.message||"The selected scope could not be marked redundant.");}
   finally{setBusy(false);}
  }
+ function downloadReviewCopies(){
+  if(!forms.length)return;
+  const html=reviewCopyPack(forms);
+  const blob=new Blob([html],{type:"text/html;charset=utf-8"});
+  const url=URL.createObjectURL(blob),anchor=document.createElement("a");
+  anchor.href=url;anchor.download="IRPA-system-form-template-review-copies-NOT-AUTHORISED.html";
+  document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+ }
  function download(){
   if(!selected||selected.status!=="AUTHORISED"||!selected.authorisation?.authorizationLabel)return;
   const html=printableTemplate({...selected,authorizationLabel:selected.authorisation.authorizationLabel,version:selected.authorisation.version,workflowUrl:selected.authorisation.authorisedWorkflowUrl||selected.workflowUrl,letterheadUrl:window.location.origin+"/assets/letterhead.svg"});
@@ -68,7 +128,7 @@ export default function FormTemplateAuthorisationPanel(){
  const statusLabel=item=>item?.status==="AUTHORISED"?(item.authorisationScope==="FOLDER"?"AUTHORISED · FOLDER":"AUTHORISED"):item?.status==="REVIEW_REQUIRED"?"REVIEW REQUIRED":item?.status||"UNAUTHORISED";
  if(denied)return null;
  return <section className="panel form-template-authorisation" aria-labelledby="form-template-authorisation-title">
-  <div className="panel-header"><div><span className="eyebrow">ED OFFICE · FORM TEMPLATE CONTROL</span><h2 id="form-template-authorisation-title">Form execution authorisation</h2><p className="panel-description">Select a category folder to authorise all its forms at once, or select an individual form to authorise only that form and its contents. A valid folder authorisation covers its child forms; a second form-level approval is not required.</p></div></div>
+  <div className="panel-header"><div><span className="eyebrow">ADMINISTRATIVE PROFILE · FORM TEMPLATE CONTROL</span><h2 id="form-template-authorisation-title">System form copies and use approval</h2><p className="panel-description">All templates in the current executable-form registry are available here for review. Download the complete non-authorising copy pack, then review and authorise a category folder or an individual form through the existing Gateway approval record.</p></div><button type="button" className="secondary-button" onClick={downloadReviewCopies} disabled={loading||!forms.length}>Download all review copies ({forms.length})</button></div>
   {loading?<p role="status">Loading registered executable forms…</p>:<>
    <details className="form-authorisation-roller" open>
     <summary>Category and forms roller <span>{groups.length} categories · {forms.length} forms</span></summary>
@@ -100,6 +160,7 @@ export default function FormTemplateAuthorisationPanel(){
     </>}
    </article>}
   </>}
+  <p className="panel-description">Review copies are not approved for operational use. Downloading the pack creates no approval record. The current Gateway authority check remains mandatory for any use approval.</p>
   {authoriser&&<p className="panel-description">Current authorising authority: {authoriser.authorityRole}{authoriser.delegated?" · current ED delegation":""}.</p>}
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}{message&&<div className="success-message action-feedback" role="status">{message}</div>}
   {previewOpen&&target&&<div role="dialog" aria-modal="true" aria-label={isFolder?"Review category folder authorisation":"Review blank form template"} style={{position:"fixed",inset:0,zIndex:10020,overflowY:"auto",background:"rgba(15,23,42,.72)",padding:"24px 12px"}}>
