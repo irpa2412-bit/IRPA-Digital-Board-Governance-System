@@ -50,7 +50,7 @@ test("authorised row delivery reaches the named Implementer and register-resolve
  assert.equal(completePdf.getPageCount(),2,"the authoriser document contains the signed payment sheet and the verified payee particulars page");
  assert.equal(await sha256Hex(authoriserDocument.bytes),authoriserDocument.hash);
  const result=await service.authoriseRows({
-  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},
+  id:ID,authoriserSessionToken:authoriserOpen.sessionToken,
   authority:{uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null},
   signature:{type:"typed",value:"Executive Director"},
   decisions:[{signerId:"row-one",decision:"AUTHORISED"}],
