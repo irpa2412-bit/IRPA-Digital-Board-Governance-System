@@ -24,10 +24,18 @@ test("bundled East African BIC entries are unique, country-bound, sourced and st
     assert.ok(entry.city.trim(),"city is required");
     assert.match(entry.swiftCode,bicPattern,entry.swiftCode+" must be an 8- or 11-character BIC");
     assert.equal(entry.swiftCode.slice(4,6),entry.countryCode,"BIC country segment must match its row country");
-    assert.ok(entry.sourceUrl.startsWith("https://github.com/listbase-org/swift-bic-codes-databases/"));
-    assert.equal(entry.retrievedAt,bankData.source.retrievedAt,"every entry must carry its retrieval date");
-    assert.equal(entry.license,"MIT");
-    assert.equal(entry.sourceRelease,"v2026.08");
+    if(entry.sourceType==="OFFICIAL_BANK"){
+      assert.ok(entry.officialSourceUrl&&entry.sourceUrl===entry.officialSourceUrl,"official auto-fill entries must point directly to the bank's source");
+      assert.ok(entry.officialSourceLabel);
+      assert.equal(entry.officialSourceCheckedAt,"2026-12-28");
+      assert.equal(entry.retrievedAt,"2026-12-28");
+      assert.equal(entry.license,"OFFICIAL_BANK_PUBLICATION");
+    }else{
+      assert.ok(entry.sourceUrl.startsWith("https://github.com/listbase-org/swift-bic-codes-databases/"));
+      assert.equal(entry.retrievedAt,bankData.source.retrievedAt,"reference entries must carry the dataset retrieval date");
+      assert.equal(entry.license,"MIT");
+      assert.equal(entry.sourceRelease,"v2026.08");
+    }
     assert.equal(seen.has(entry.swiftCode),false,"duplicate BIC "+entry.swiftCode);
     seen.add(entry.swiftCode);
   }
