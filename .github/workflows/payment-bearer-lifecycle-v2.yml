@@ -3,10 +3,22 @@ name: Payment bearer lifecycle regression v2
 on:
   pull_request:
     paths:
+      - "drive-gateway/src/index.js"
+      - "drive-gateway/src/featureModuleDispatcher.mjs"
       - "drive-gateway/src/paymentSheet.mjs"
+      - "drive-gateway/src/paymentSheetFinanceAttendant.mjs"
       - "drive-gateway/src/paymentSheetRouter.mjs"
+      - "drive-gateway/tests/payment-sheet-delivery.test.mjs"
+      - "drive-gateway/tests/payment-sheet-finance-attendant.test.mjs"
+      - "drive-gateway/tests/payment-sheet-structured-route.test.mjs"
+      - "drive-gateway/tests/payment-sheet.test.mjs"
+      - "src/components/PaymentSheetCompletePdfViewer.jsx"
+      - "src/pages/EmailSigningReadOnlyPage.jsx"
       - "src/pages/PaymentSheetAuthoriserPage.jsx"
+      - "src/pages/PaymentSheetDeliveryPage.jsx"
       - "src/pages/PaymentSheetSigningPage.jsx"
+      - "src/pages/StructuredPaymentSheetPalette.jsx"
+      - "src/utils/signature/paymentSheetRoute.mjs"
       - "tests/payment-sheet-route.test.mjs"
       - "tests/browser/payment-sheet-signing-mobile.spec.mjs"
       - "scripts/eslint-payment-no-undef.config.mjs"
