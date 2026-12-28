@@ -104,6 +104,11 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   assert.equal(initialRecord.authoriserUid,"delegate-uid");
  const terms=await call("/api/payment-sheets/"+sheetId+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}});
  assert.equal(terms.status,200);
+ delegationActive=false;
+ const revokedBeforeDispatch=await call("/api/payment-sheets/"+sheetId+"/send",{method:"POST"});
+ assert.equal(revokedBeforeDispatch.status,403,"a revoked ED delegation blocks dispatch before any invitation is sent");
+ assert.equal(mail.length,0,"no payee, owner or authoriser link is sent to an expired delegation");
+ delegationActive=true;
  const sent=await call("/api/payment-sheets/"+sheetId+"/send",{method:"POST"});
  assert.equal(sent.status,200);
  assert.equal(mail.filter(item=>item.kind==="signer").length,2);
