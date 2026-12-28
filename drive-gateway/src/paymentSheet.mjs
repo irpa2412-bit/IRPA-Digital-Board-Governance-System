@@ -1093,6 +1093,14 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         rows:prepared.map(({row})=>({signerId:row.signerId,status:row.status,authorisedAt:row.authorisedAt,rejectionReason:row.rejectionReason,deliveryNotifications:row.deliveryNotifications||[]}))
       };
     },
+    async listFinanceAttendants({id,actor}) {
+      const record=await getRecord(id),actorEmail=clean(actor?.email).toLowerCase(),ownerEmail=clean(record.ownerCollectionEmail).toLowerCase();
+      const isOwner=String(actor?.uid||"")===String(record.requesterUid||record.documentOwnerUid||"")||(actor?.emailVerified===true&&Boolean(ownerEmail)&&actorEmail===ownerEmail);
+      const isEd=!isOwner&&await isPaymentSheetExecutiveDirector(actor);
+      if(!isOwner&&!isEd)throw fail("Only the document owner or verified Executive Director may view the active Finance attendant register list.",403,"PAYMENT_SHEET_FINANCE_ATTENDANT_ASSIGNMENT_FORBIDDEN");
+      const attendants=typeof listPaymentSheetFinanceAttendants==="function"?await listPaymentSheetFinanceAttendants():[];
+      return {ok:true,attendants};
+    },
     async assignFinanceAttendant({id,actor,financeAttendantUid}) {
       const record=await getRecord(id);
       const actorEmail=clean(actor?.email).toLowerCase(),ownerEmail=clean(record.ownerCollectionEmail).toLowerCase();
@@ -1103,9 +1111,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const previous=String(record.financeAttendantUid||"");
       record.financeAttendantUid=attendant.uid;record.financeAttendant=attendant;
       record.financeAttendantAssignedByUid=String(actor.uid);record.financeAttendantAssignedAt=now().toISOString();
-      await appendAudit(record,{event:"PAYMENT_SHEET_FINANCE_ATTENDANT_ASSIGNED",actorUid:String(actor.uid),assignedUid:attendant.uid,sourceCollection:attendant.sourceCollection,sourceRecordId:attendant.sourceRecordId,engagementType:attendant.engagementType,previousUid:previous||null,at:record.financeAttendantAssignedAt});
+      await appendAudit(record,{event:"PAYMENT_SHEET_FINANCE_ATTENDANT_ASSIGNED",actorUid:String(actor.uid),assignedUid:attendant.uid,sourceCollection:attendant.sourceCollection,sourceRecordId:attendant.sourceRecordId,role:attendant.role,engagementType:attendant.engagementType,previousUid:previous||null,at:record.financeAttendantAssignedAt});
       await saveRecord(record);
-      return {ok:true,financeAttendant:{uid:attendant.uid,displayName:attendant.displayName,sourceCollection:attendant.sourceCollection,engagementType:attendant.engagementType},assignedByUid:String(actor.uid)};
+      return {ok:true,financeAttendant:{uid:attendant.uid,displayName:attendant.displayName,sourceCollection:attendant.sourceCollection,role:attendant.role,engagementType:attendant.engagementType},assignedByUid:String(actor.uid)};
     },
     async requesterOverview({id,actor}) {
       const record=await getRecord(id);
