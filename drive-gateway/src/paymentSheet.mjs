@@ -1044,13 +1044,50 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         }
         await saveRecord(record);
       }
+      const recipientDeliveryStatuses=[];
+      const deliveryBase=String(appUrl||"").replace(/\/$/,"");
+      for(const {row,choice} of prepared){
+        if(choice!=="AUTHORISED")continue;
+        const deliveryLink=deliveryBase+"/?portal=Signature%20Platform&paymentDelivery="+encodeURIComponent(id+"."+row.signerId);
+        for(const [recipientRole,email] of [["IMPLEMENTER",record.implementerEmail],["FINANCE",record.financeEmail]]){
+          let status="NOT_CONFIGURED";
+          if(typeof notifyRequester==="function"&&clean(email)){
+            try{
+              const sent=await notifyRequester({email:clean(email).toLowerCase(),link:deliveryLink,kind:recipientRole==="IMPLEMENTER"?"payment-sheet-implementer-delivery":"payment-sheet-finance-delivery"});
+              if(sent?.accepted!==true)throw new Error("Secure document delivery email was not accepted by SMTP.");
+              status="SENT";
+            }catch(error){status="FAILED";}
+          }
+          recipientDeliveryStatuses.push({signerId:row.signerId,recipientRole,status});
+          await appendAudit(record,{event:"PAYMENT_SHEET_AUTHORISED_DOCUMENT_DELIVERY_"+status,actorUid:uid,signerId:row.signerId,recipientRole,recipientEmail:clean(email).toLowerCase(),at:now().toISOString()});
+        }
+        row.deliveryNotifications=recipientDeliveryStatuses.filter(item=>item.signerId===row.signerId);
+      }
+      let compiledFinanceNotificationStatus="NOT_READY";
+      const authorisedCount=record.signers.filter(row=>row.status==="AUTHORISED"&&row.confirmed===true&&row.flagged!==true).length;
+      if(allDecided&&authorisedCount>0&&record.financeEmail&&typeof notifyRequester==="function"){
+        compiledFinanceNotificationStatus="FAILED";
+        try{
+          const compiledLink=deliveryBase+"/?portal=Signature%20Platform&paymentDelivery="+encodeURIComponent(id+".compiled");
+          const sent=await notifyRequester({email:clean(record.financeEmail).toLowerCase(),link:compiledLink,kind:"payment-sheet-finance-compiled-delivery"});
+          if(sent?.accepted!==true)throw new Error("Final compiled Finance delivery email was not accepted by SMTP.");
+          compiledFinanceNotificationStatus="SENT";
+          record.compiledFinanceDeliveredAt=now().toISOString();
+          await appendAudit(record,{event:"PAYMENT_SHEET_FINAL_COMPILED_FINANCE_DELIVERY_SENT",actorUid:uid,at:record.compiledFinanceDeliveredAt});
+        }catch(error){
+          await appendAudit(record,{event:"PAYMENT_SHEET_FINAL_COMPILED_FINANCE_DELIVERY_FAILED",actorUid:uid,at:now().toISOString(),code:String(error?.code||"MAIL_DELIVERY_FAILED")});
+        }
+      }
+      await saveRecord(record);
       return {
         ok:true,
         id:record.id,
         status:record.status,
         allDecided,
         requesterNotificationStatus,
-        rows:prepared.map(({row})=>({signerId:row.signerId,status:row.status,authorisedAt:row.authorisedAt,rejectionReason:row.rejectionReason}))
+        recipientDeliveryStatuses,
+        compiledFinanceNotificationStatus,
+        rows:prepared.map(({row})=>({signerId:row.signerId,status:row.status,authorisedAt:row.authorisedAt,rejectionReason:row.rejectionReason,deliveryNotifications:row.deliveryNotifications||[]}))
       };
     },
     async assignFinanceAttendant({id,actor,financeAttendantUid}) {
@@ -1549,6 +1586,23 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         if(tasks.length>=100)break;
       }
       return tasks;
+    },
+    async deliveryPdf({id,signerId,actor}) {
+      const record=await getRecord(id),email=clean(actor?.email).toLowerCase();
+      if(actor?.emailVerified!==true||!email)throw fail("Verify the delivery email address before opening an authorised document.",403,"PAYMENT_SHEET_DELIVERY_EMAIL_UNVERIFIED");
+      const row=(record.signers||[]).find(item=>String(item.signerId)===String(signerId));
+      if(!row||row.status!=="AUTHORISED"||row.confirmed!==true||row.flagged===true||!row.signedStorageId||!row.signedHash)throw fail("Only a signed and authorised signer-row document can be delivered.",403,"PAYMENT_SHEET_AUTHORISED_DOCUMENT_REQUIRED");
+      const implementer=email===clean(record.implementerEmail).toLowerCase();
+      let finance=false;
+      if(record.financeAttendantUid){
+        const attendant=await currentFinanceAttendantForRecord(record).catch(()=>null);
+        finance=Boolean(attendant&&String(actor?.uid||"")===attendant.uid);
+      }
+      if(!implementer&&!finance)throw fail("This verified account is not the named Implementer or the currently assigned Finance attendant for this Payment Sheet.",403,"PAYMENT_SHEET_DELIVERY_RECIPIENT_MISMATCH");
+      const bytes=await privateGet(row.signedStorageId),hash=await sha256Hex(bytes);
+      if(hash!==String(row.signedHash).toLowerCase())throw fail("The authorised document failed integrity verification.",409,"PAYMENT_SHEET_SIGNED_HASH_MISMATCH");
+      await appendReadAudit(record,{event:implementer?"PAYMENT_SHEET_IMPLEMENTER_DOCUMENT_READ":"PAYMENT_SHEET_FINANCE_DOCUMENT_READ",actorUid:actor?.uid,actorEmail:email,signerId:String(row.signerId),capacity:implementer?"NAMED_IMPLEMENTER":"ASSIGNED_FINANCE_ATTENDANT"});
+      return bytes;
     },
     async financeCompiledPdf({id,actor}) {
       const record=await getRecord(id);
