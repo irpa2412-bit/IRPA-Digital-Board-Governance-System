@@ -1550,6 +1550,23 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       }
       return tasks;
     },
+    async financeCompiledPdf({id,actor}) {
+      const record=await getRecord(id);
+      if(record.financeAttendantUid){
+        const attendant=await currentFinanceAttendantForRecord(record);
+        if(String(actor?.uid||"")!==attendant.uid)throw fail("The compiled authorised pages are available only to the currently registered Finance attendant assigned to this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+      }else{
+        const financeAuthorized=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
+        if(financeAuthorized!==true)throw fail("Compiled authorised pages are restricted to the designated Finance office for this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+      }
+      const allDecided=(record.signers||[]).length>0&&(record.signers||[]).every(row=>["AUTHORISED","REJECTED"].includes(String(row.status)));
+      const authorisedRows=(record.signers||[]).filter(row=>row.status==="AUTHORISED"&&row.confirmed===true&&row.flagged!==true);
+      if(!allDecided||!authorisedRows.length||!record.compiledSheetStorageId||!record.compiledSheetHash)throw fail("The final compiled authorised pages are available after every signer row has an authorisation decision.",409,"PAYMENT_SHEET_FINAL_COMPILATION_PENDING");
+      const bytes=await privateGet(record.compiledSheetStorageId),hash=await sha256Hex(bytes);
+      if(hash!==String(record.compiledSheetHash).toLowerCase())throw fail("The compiled authorised pages failed integrity verification.",409,"PAYMENT_SHEET_COMPILED_HASH_MISMATCH");
+      await appendReadAudit(record,{event:"PAYMENT_FINANCE_COMPILED_PAGES_READ",actorOffice:"Assigned Finance Attendant",actorUid:actor?.uid,capacity:"ASSIGNED_FINANCE_ATTENDANT"});
+      return bytes;
+    },
     async financePdf({id,actor}) {
       const record=await getRecord(id);
       if(record.financeAttendantUid){
