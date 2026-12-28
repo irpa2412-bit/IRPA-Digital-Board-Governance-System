@@ -15,11 +15,13 @@ const inquiry = {
   requestedAt: "2026-12-29T10:00:00.000Z"
 };
 const fixedNow = () => new Date("2026-12-29T10:00:02.000Z");
+const authenticateRequester = async () => ({ verified: true, provider: "FIREBASE_AUTH", uid: "requester-1" });
 
 test("PCU inquiry returns only source-authorized context and records metadata audit", async () => {
   const audits = [];
   const handle = createAuthorityChainAdapter({
     now: fixedNow,
+    authenticateRequester,
     authorizeInquiry: async value => ({ allowed: value.requesterUid === "requester-1" }),
     readContext: async value => ({
       recordRefs: ["pcuTenants/irpa/nodes/executive-directorate"],
@@ -39,6 +41,7 @@ test("PCU inquiry returns only source-authorized context and records metadata au
 test("source authorization denial is audited and prevents source reads", async () => {
   let reads = 0, audits = 0;
   const handle = createAuthorityChainAdapter({
+    authenticateRequester,
     authorizeInquiry: async () => ({ allowed: false }),
     readContext: async () => { reads++; return { recordRefs: [], data: {} }; },
     recordInquiryAudit: async () => { audits++; }
@@ -51,6 +54,7 @@ test("source authorization denial is audited and prevents source reads", async (
 test("context adapter rejects fields outside the inquiry allowlist", async () => {
   const handle = createAuthorityChainAdapter({
     now: fixedNow,
+    authenticateRequester,
     authorizeInquiry: async () => ({ allowed: true }),
     readContext: async () => ({
       recordRefs: ["pcuTenants/irpa"],
@@ -66,6 +70,7 @@ test("Authorization & Approvals evaluates the exact validated context received t
   let evaluated;
   const handle = createAuthorityChainAdapter({
     now: fixedNow,
+    authenticateRequester,
     authorizeInquiry: async value => ({
       allowed: value.requesterPortal === AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS &&
         value.sourcePortal === AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES
@@ -111,6 +116,7 @@ test("Authorization & Approvals evaluates the exact validated context received t
 
 test("Authorization & Approvals cannot bypass Administrative Profiles", async () => {
   const handle = createAuthorityChainAdapter({
+    authenticateRequester,
     authorizeInquiry: async () => ({ allowed: true }),
     readContext: async () => ({ recordRefs: ["pcu-ref"], data: { authorityContext: {} } }),
     evaluateAuthorization: async () => ({ decision: "ALLOW", decisionRef: "d-1", recordRefs: ["a-1"] }),
@@ -127,6 +133,7 @@ test("Authorization & Approvals cannot bypass Administrative Profiles", async ()
 test("authorization evaluation fails closed when its decision service is absent", async () => {
   const handle = createAuthorityChainAdapter({
     now: fixedNow,
+    authenticateRequester,
     authorizeInquiry: async () => ({ allowed: true }),
     readContext: async () => ({ recordRefs: ["admin-profile-ref"], data: { authorityContext: {} } }),
     recordInquiryAudit: async () => {}
@@ -142,6 +149,7 @@ test("authorization evaluation fails closed when its decision service is absent"
 test("audit failure prevents a response from being returned", async () => {
   const handle = createAuthorityChainAdapter({
     now: fixedNow,
+    authenticateRequester,
     authorizeInquiry: async () => ({ allowed: true }),
     readContext: async () => ({ recordRefs: ["pcuTenants/irpa"], data: { nodeRefs: [] } }),
     recordInquiryAudit: async () => { throw new Error("audit unavailable"); }
