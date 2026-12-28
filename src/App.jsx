@@ -952,11 +952,15 @@ function syncPaneInertState(pane, collapsed) {
   paneOriginalInertState.delete(pane);
 }
 
-function applyPaneToggleContrast(button, collapsed) {
-  button.style.setProperty("background-color", collapsed ? "#ffffff" : "#155b3b", "important");
+function applyPaneToggleContrast(button) {
+  // A fixed white/dark treatment avoids transient low-contrast colours while
+  // the global button transition is running at mobile and tablet breakpoints.
+  button.style.setProperty("background-color", "#ffffff", "important");
   button.style.setProperty("background-image", "none", "important");
-  button.style.setProperty("color", collapsed ? "#123d2c" : "#ffffff", "important");
-  button.style.setProperty("-webkit-text-fill-color", collapsed ? "#123d2c" : "#ffffff", "important");
+  button.style.setProperty("color", "#123d2c", "important");
+  button.style.setProperty("-webkit-text-fill-color", "#123d2c", "important");
+  button.style.setProperty("border-color", "#123d2c", "important");
+  button.style.setProperty("transition", "none", "important");
 }
 
 function syncPaneControlState(pane, heading) {
@@ -971,7 +975,7 @@ function syncPaneControlState(pane, heading) {
   button.textContent = collapsed ? "EXPAND" : "COLLAPSE";
   button.setAttribute("aria-expanded", String(!collapsed));
   button.setAttribute("aria-label", (collapsed ? "Expand " : "Collapse ") + heading.text);
-  applyPaneToggleContrast(button, collapsed);
+  applyPaneToggleContrast(button);
   syncPaneInertState(pane, collapsed);
 }
 
@@ -1073,7 +1077,7 @@ function WorkspacePaneCollapseControls() {
       toggle.textContent = collapsed ? "EXPAND" : "COLLAPSE";
       toggle.setAttribute("aria-expanded", String(!collapsed));
       toggle.setAttribute("aria-label", (collapsed ? "Expand " : "Collapse ") + title);
-      applyPaneToggleContrast(toggle, collapsed);
+      applyPaneToggleContrast(toggle);
       pane.querySelector(":scope > ." + BAR_CLASS + " ." + TITLE_CLASS)
         ?.setAttribute("aria-hidden", String(!collapsed));
       syncPaneInertState(pane, collapsed);

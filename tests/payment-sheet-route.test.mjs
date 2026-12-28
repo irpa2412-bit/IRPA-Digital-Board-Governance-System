@@ -20,7 +20,8 @@ test("Payment Sheet authoriser email links identify one document but never suppl
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678"),{mode:"authoriser",sheetId:"sheet_12345678"});
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678."+secret),{mode:"authoriser",sheetId:"sheet_12345678"},"historic bearer suffixes are ignored and do not grant access");
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678.short"),{mode:"invalid"});
- assert.deepEqual(resolveLegacySharedPaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678."+secret),{mode:"invalid"},"the generic email-signature parser does not become an authoriser pathway");
+ assert.deepEqual(resolveLegacySharedPaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678"),{mode:"invalid"},"the generic email-signature parser does not become an authoriser pathway");
+ assert.deepEqual(resolveLegacySharedPaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678."+secret),{mode:"invalid"},"historic authoriser bearer suffixes are not accepted by the generic email-signature parser");
  assert.deepEqual(resolveLegacySharedPaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678.short"),{mode:"invalid"});
 });
 

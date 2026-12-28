@@ -106,6 +106,36 @@ test("paid rows are idempotent and only signed confirmed unflagged rows can be p
  assert.throws(()=>assertPaymentCanBeMarkedPaid({...base,status:"PENDING"}),e=>e.code==="PAYMENT_ROW_NOT_PAYABLE");
 });
 
+test("a previously issued payee email link remains login-free and opens its own row",async()=>{
+ const id="PAY-LEGACY-12345678",signerId="legacy-payee-row";
+ const email="legacy-payee@example.org",tokenSecret="c".repeat(64);
+ const now=new Date("2026-12-28T10:00:00.000Z");
+ const meta=memoryMeta(),storage=memoryStorage();
+ const row={
+  signerId,email,invitationStatus:"SENT",status:"SENT",emailLinkStatus:"issued",
+  emailHash:await sha256Hex(new TextEncoder().encode(email)),
+  tokenHash:await sha256Hex(new TextEncoder().encode(tokenSecret)),
+  paymentInvitationExpiresAt:"2026-12-29T10:00:00.000Z",
+  emailLinkTokenHistory:[],emailLinkSessions:[]
+ };
+ await meta.create("paymentSheets",id,{
+  id,documentType:"PAYMENT_SHEET",status:"IN_PROGRESS",audit:[],signers:[row],signerCopies:[]
+ });
+ const service=createPaymentSheetService({meta,storage,env:{},now:()=>now});
+ // This is the pre-existing emailed link redemption path: no Firebase user,
+ // login session, password, OTP, or new invitation is supplied.
+ const opened=await service.openSigner({id,signerId,token:id+"."+signerId+"."+tokenSecret});
+ assert.equal(opened.ok,true);
+ assert.equal(opened.id,id);
+ assert.equal(opened.signer.signerId,signerId);
+ assert.match(opened.signer.sessionToken,new RegExp("^"+id+"\\."+signerId+"\\.[a-f0-9]{64}$"));
+ const stored=await meta.get("paymentSheets",id);
+ assert.equal(stored.signers[0].emailLinkStatus,"redeemed");
+ assert.equal(stored.signers[0].sessionTokenStatus,"active");
+ assert.ok(stored.signers[0].sessionTokenHash);
+ assert.equal(stored.signers[0].uid,undefined,"the login-free payee path does not bind a Firebase account");
+});
+
 test("a completed payment signer cannot reopen the signer route or obtain another copy",async()=>{
  const meta=memoryMeta(),storage=memoryStorage();
  await meta.create("paymentSheets","signed-sheet",{id:"signed-sheet",signers:[{
