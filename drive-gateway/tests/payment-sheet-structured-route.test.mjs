@@ -113,6 +113,28 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(sent.status,200);
  assert.equal(mail.filter(item=>item.kind==="signer").length,2);
  assert.equal(mail.filter(item=>item.kind==="owner").length,1);
+ assert.equal(mail.filter(item=>item.kind==="authoriser").length,1);
+ const dispatchedRecord=await meta.get("paymentSheets",sheetId),issuedSecrets=[];
+ for(const message of mail.filter(item=>item.kind==="signer")){
+  const value=String(new URL(message.link).searchParams.get("emailSignToken")||"");
+  const parts=value.replace(/^irpa-payment-signer\\./,"").split(".");
+  assert.equal(parts.length,3);
+  assert.match(parts[2],/^[a-f0-9]{64}$/i,"payee bearer secret is 256-bit hexadecimal");
+  const row=dispatchedRecord.signers.find(item=>item.signerId===parts[1]);
+  assert.ok(row);
+  assert.equal(row.tokenHash,sha256Hex(Buffer.from(parts[2])));
+  assert.notEqual(row.tokenHash,parts[2],"only the SHA-256 token hash is persisted");
+  issuedSecrets.push(parts[2]);
+ }
+ const authoriserValue=String(new URL(mail.find(item=>item.kind==="authoriser").link).searchParams.get("emailSignToken")||"");
+ const authoriserParts=authoriserValue.replace(/^irpa-payment-authoriser\\./,"").split(".");
+ assert.equal(authoriserParts.length,2);
+ assert.match(authoriserParts[1],/^[a-f0-9]{64}$/i,"authoriser bearer secret is 256-bit hexadecimal");
+ assert.equal(dispatchedRecord.authoriserTokenHash,sha256Hex(Buffer.from(authoriserParts[1])));
+ assert.notEqual(dispatchedRecord.authoriserTokenHash,authoriserParts[1],"only the authoriser token hash is persisted");
+ issuedSecrets.push(authoriserParts[1]);
+ assert.equal(new Set(issuedSecrets).size,3,"payee and authoriser invitations use independent random secrets");
+ for(const secret of issuedSecrets)assert.equal(JSON.stringify(dispatchedRecord).includes(secret),false,"raw bearer secrets are never persisted");
  const firstRowId=createdData.signers[0].signerId,secondRowId=createdData.signers[1].signerId;
  const firstOldLink=new URL(mail.find(item=>item.kind==="signer"&&item.email==="requester@example.org").link);
  const firstOldToken=firstOldLink.searchParams.get("emailSignToken").slice("irpa-payment-signer.".length);
