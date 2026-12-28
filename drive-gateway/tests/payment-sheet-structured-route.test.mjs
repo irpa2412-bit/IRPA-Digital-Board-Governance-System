@@ -217,7 +217,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const assignedRegister=await call("/api/payment-sheets/"+sheetId+"/manage");
  assert.equal((await assignedRegister.json()).canReassignAuthoriser,false,"a valid authoriser removes the reassignment prompt");
 
- const requesterDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"requester-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"typed",value:"ED Delegate"}}});
+ const requesterDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"requester-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}]}});
  assert.equal(requesterDecision.status,403,"the requester cannot authorise their own payment sheet");
  const edTasks=await call("/api/payment-sheets/authorisation-tasks",{user:"ed-uid"});
  assert.equal(edTasks.status,200);
@@ -236,7 +236,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(missingSignature.status,400,"an authoriser decision requires a captured signature");
 
  const firstDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
-  method:"POST",user:"delegate-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}]}
+  method:"POST",user:"delegate-uid",body:{signature:{type:"typed",value:"ED Delegate"},decisions:[{signerId:firstId,decision:"AUTHORISED"}]}
  });
  assert.equal(firstDecision.status,200);
  current=await meta.get("paymentSheets",sheetId);
