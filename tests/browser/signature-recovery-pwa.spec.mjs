@@ -24,6 +24,9 @@ test("Signature Recovery refresh makes two fresh authenticated requests on a mob
       if (path === "/health") {
         return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization,content-type" }, body: JSON.stringify({ ok: true, version: "worker-fixture-v2", commit: "worker-fixture-v2" }) });
       }
+      if (path === "/api/payment-sheets/authorisation-tasks") {
+        return route.fulfill({ status: 403, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization,content-type" }, body: JSON.stringify({ ok: false, code: "PAYMENT_SHEET_AUTHORISER_REQUIRED", error: "No current Payment Sheet authoriser authority." }) });
+      }
       if (path === "/api/recovery/envelopes") {
         const headers = await route.request().allHeaders();
         queueRequests.push({ authorization: headers.authorization || "" });
@@ -72,8 +75,8 @@ test("Signature Recovery refresh makes two fresh authenticated requests on a mob
 
   failNext = true;
   await refresh.click();
-  await expect(page.getByRole("alert")).toContainText("NOT_OWNER");
-  await expect(page.getByRole("alert")).toContainText("refresh-failure-fixture");
+  await expect(page.locator('[role="alert"]').filter({ hasText: "NOT_OWNER" })).toContainText("NOT_OWNER");
+  await expect(page.locator('[role="alert"]').filter({ hasText: "refresh-failure-fixture" })).toContainText("refresh-failure-fixture");
   await expect(page.getByText("Read-only refresh fixture")).toHaveCount(0);
   await expect(page.getByText(/Last refreshed at:/)).not.toContainText("Not yet refreshed");
 });
