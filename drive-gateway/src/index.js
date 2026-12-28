@@ -205,6 +205,28 @@ function paymentAttendantRecordActive(record,collection){
 function paymentAttendantDisplayName(record,uid){
   return String(record?.displayName||record?.fullName||record?.name||[record?.firstName,record?.middleName,record?.lastName].filter(Boolean).join(" ")||uid).trim();
 }
+function paymentAttendantRoleValues(record){
+  const at=Date.now(),hasCurrentAppointment=Boolean(record?.currentAppointment&&typeof record.currentAppointment==="object");
+  const appointmentIsCurrent=appointment=>{
+    if(!appointment||typeof appointment!=="object")return false;
+    const from=appointment.effectiveFrom||appointment.startDate||appointment.appointedAt||appointment.createdAt;
+    const to=appointment.effectiveTo||appointment.endDate||appointment.expiresAt;
+    const start=from?Date.parse(from):NaN,end=to?Date.parse(to):NaN;
+    return (!Number.isFinite(start)||start<=at)&&(!Number.isFinite(end)||end>=at);
+  };
+  const directCurrent=!hasCurrentAppointment||appointmentIsCurrent(record.currentAppointment);
+  const roles=directCurrent?[record?.role,record?.title,record?.position,record?.departmentalRole]:[];
+  if(hasCurrentAppointment&&directCurrent)roles.push(record.currentAppointment.title,record.currentAppointment.position,record.currentAppointment.designation);
+  for(const appointment of Array.isArray(record?.appointments)?record.appointments:[])if(appointment?.current!==false&&appointmentIsCurrent(appointment))roles.push(appointment?.title,appointment?.position,appointment?.designation);
+  if(directCurrent)for(const value of [record?.roles,record?.assignedRoles,record?.selectedRoles])if(Array.isArray(value))roles.push(...value);
+  return [...new Set(roles.map(value=>String(value||"").trim()).filter(Boolean))];
+}
+function paymentAttendantFinanceRole(record){
+  return paymentAttendantRoleValues(record).some(value=>{
+    const key=String(value||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+    return key.startsWith("finance")||key.startsWith("account")||["directorfinanceadministration","directorfinanceandadministration","directoroffinanceadministration","directoroffinanceandadministration","dfa"].includes(key);
+  });
+}
 async function resolvePaymentSheetFinanceAttendantForUid(env,uidValue){
   const uid=String(uidValue||"").trim();
   if(!uid)return null;
@@ -219,8 +241,9 @@ async function resolvePaymentSheetFinanceAttendantForUid(env,uidValue){
       const record=firestoreDocumentToPlain(raw)||{};
       if(String(record.uid||id)!==uid)continue;
       const active=paymentAttendantRecordActive(record,collection)&&record.accountActivated!==false;
-      if(!active)continue;
-      records.push({uid,sourceCollection:collection,sourceRecordId:id,displayName:paymentAttendantDisplayName(record,uid),email:String(record.email||record.emailAddress||"").trim().toLowerCase(),engagementType:String(record.engagementType||record.personnelType||record.engagementStatus||"").trim()||null,record});
+      if(!active||!paymentAttendantFinanceRole(record))continue;
+      const role=paymentAttendantRoleValues(record).find(value=>{const key=value.toLowerCase().replace(/[^a-z0-9]/g,"");return key.startsWith("finance")||key.startsWith("account")||["directorfinanceadministration","directorfinanceandadministration","directoroffinanceadministration","directoroffinanceandadministration","dfa"].includes(key);});
+      records.push({uid,sourceCollection:collection,sourceRecordId:id,displayName:paymentAttendantDisplayName(record,uid),role,email:String(record.email||record.emailAddress||"").trim().toLowerCase(),engagementType:String(record.engagementType||record.personnelType||record.engagementStatus||"").trim()||null,record});
     }
   }
   const unique=[...new Map(records.map(item=>[item.sourceCollection+":"+item.sourceRecordId,item])).values()];
@@ -247,10 +270,11 @@ async function listPaymentSheetFinanceAttendants(env){
       const record=firestoreDocumentToPlain(raw)||{},uid=String(record.uid||id).trim();
       if(!uid||uid!==id)continue;
       const active=paymentAttendantRecordActive(record,collection)&&record.accountActivated!==false;
-      if(!active)continue;
+      if(!active||!paymentAttendantFinanceRole(record))continue;
       const key=uid;
       if(byId.has(key))continue;
-      byId.set(key,{uid,sourceCollection:collection,sourceRecordId:id,displayName:paymentAttendantDisplayName(record,uid),engagementType:String(record.engagementType||record.personnelType||record.engagementStatus||"").trim()||null});
+      const role=paymentAttendantRoleValues(record).find(value=>{const key=value.toLowerCase().replace(/[^a-z0-9]/g,"");return key.startsWith("finance")||key.startsWith("account")||["directorfinanceadministration","directorfinanceandadministration","directoroffinanceadministration","directoroffinanceandadministration","dfa"].includes(key);});
+      byId.set(key,{uid,sourceCollection:collection,sourceRecordId:id,displayName:paymentAttendantDisplayName(record,uid),role,engagementType:String(record.engagementType||record.personnelType||record.engagementStatus||"").trim()||null});
     }
   }
   return [...byId.values()].sort((a,b)=>a.displayName.localeCompare(b.displayName));
