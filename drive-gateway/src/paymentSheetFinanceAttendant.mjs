@@ -6,7 +6,7 @@ const roleKey=value=>String(value||"").trim().toLowerCase().replace(/[^a-z0-9]/g
 export function paymentSheetFinanceRoleValues(record,nowMs=Date.now()){
  const hasCurrentAppointment=Boolean(record?.currentAppointment&&typeof record.currentAppointment==="object");
  const appointmentIsCurrent=appointment=>{
-  if(!appointment||typeof appointment!=="object")return false;
+  if(!appointment||typeof appointment!=="object"||appointment.current===false)return false;
   const from=appointment.effectiveFrom||appointment.startDate||appointment.appointedAt||appointment.createdAt;
   const to=appointment.effectiveTo||appointment.endDate||appointment.expiresAt;
   const start=from?Date.parse(from):NaN,end=to?Date.parse(to):NaN;
