@@ -35,6 +35,7 @@ jobs:
         run: >-
           npx --yes eslint@9 --config scripts/eslint-payment-no-undef.config.mjs
           drive-gateway/src/index.js
+          drive-gateway/src/featureModuleDispatcher.mjs
           drive-gateway/src/paymentSheet.mjs
           drive-gateway/src/paymentSheetRouter.mjs
           drive-gateway/src/paymentSheetFinanceAttendant.mjs
