@@ -1625,7 +1625,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const record=await getRecord(id),attendant=await currentFinanceAttendantForRecord(record);
       if(String(actor?.uid||"")!==attendant.uid)throw fail("Only the assigned active Finance attendant may retrieve verification evidence.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       const row=(record.signers||[]).find(item=>String(item.signerId)===String(signerId)),attachment=row?.financeVerificationAttachment;
-      if(!row||row.status!=="AUTHORISED"||!attachment?.storageId||!attachment?.hash)throw fail("No optional Finance verification attachment is stored for this authorised row.",404,"PAYMENT_SHEET_FINANCE_VERIFICATION_ATTACHMENT_NOT_FOUND");
+      if(!row||row.status!=="AUTHORISED"||row.confirmed!==true||row.flagged===true||!attachment?.storageId||!attachment?.hash)throw fail("No optional Finance verification attachment is stored for this authorised row.",404,"PAYMENT_SHEET_FINANCE_VERIFICATION_ATTACHMENT_NOT_FOUND");
       const bytes=await privateGet(attachment.storageId),hash=await sha256Hex(bytes);
       if(hash!==String(attachment.hash).toLowerCase())throw fail("The Finance verification attachment failed integrity verification.",409,"PAYMENT_SHEET_FINANCE_VERIFICATION_HASH_MISMATCH");
       await appendReadAudit(record,{event:"PAYMENT_SHEET_FINANCE_VERIFICATION_ATTACHMENT_READ",actorOffice:"Assigned Finance Attendant",actorUid:actor.uid,signerId:String(row.signerId),fileHash:hash,capacity:"ASSIGNED_FINANCE_ATTENDANT"});
