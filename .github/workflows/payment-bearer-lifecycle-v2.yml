@@ -34,7 +34,6 @@ on:
 
 permissions:
   contents: read
-  actions: write
 
 jobs:
   payment-bearer-regression:
@@ -98,10 +97,12 @@ jobs:
           path: |
             artifacts/
             test-results/
+            reports/
           if-no-files-found: warn
           retention-days: 14
-      - name: Dispatch Consolidated Test Failure Register on this exact branch head
-        if: always() && github.event_name == 'push'
+      - name: Consolidated Test Failure Register
+        if: always()
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run test-failure-register.yml --ref "$GITHUB_REF_NAME"
+          BASE_SHA: 01bfa9a4c3d534a6bcd7a4f32db49541a03dcbd0
+          REGISTER_HEAD_SHA: ${{ github.sha }}
+        run: node scripts/test-failure-register.mjs
