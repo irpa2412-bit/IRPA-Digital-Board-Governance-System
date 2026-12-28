@@ -6,6 +6,7 @@ import {auth,firebaseConfig} from "../../src/firebase/config.js";
 import StructuredPaymentSheetPalette from "../../src/pages/StructuredPaymentSheetPalette.jsx";
 import PaymentSheetSigningPage from "../../src/pages/PaymentSheetSigningPage.jsx";
 import PaymentSheetRequesterPage from "../../src/pages/PaymentSheetRequesterPage.jsx";
+import PaymentSheetAuthoriserPage from "../../src/pages/PaymentSheetAuthoriserPage.jsx";
 
 const params=new URLSearchParams(window.location.search),role=params.get("role")||"owner";
 const syntheticEmail=role=>["irpa","test",role].join("-")+"@example.invalid";
@@ -27,10 +28,11 @@ async function authenticateEmulatorUser(){
 }
 const root=createRoot(document.getElementById("root"));
 window.__testAuth=auth;
-authenticateEmulatorUser().then(()=>{
- const content=params.get("paymentSignerToken")
-  ? <PaymentSheetSigningPage signerToken={params.get("paymentSignerToken")}/>
-  : params.get("paymentRequesterSheet")
+const signerToken=params.get("paymentSignerToken"),authoriserToken=params.get("paymentAuthoriserToken");
+if(signerToken)root.render(<PaymentSheetSigningPage signerToken={signerToken}/>);
+else if(authoriserToken)root.render(<PaymentSheetAuthoriserPage token={authoriserToken}/>);
+else authenticateEmulatorUser().then(()=>{
+ const content=params.get("paymentRequesterSheet")
   ? <PaymentSheetRequesterPage sheetId={params.get("paymentRequesterSheet")}/>
   : params.get("paymentOwnerSheet")
   ? <PaymentSheetSigningPage ownerSheetId={params.get("paymentOwnerSheet")}/>
