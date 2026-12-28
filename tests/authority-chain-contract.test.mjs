@@ -44,13 +44,18 @@ test("authority chain preserves the owner-selected order", () => {
 test("contracts allow only the three explicit authority-chain links", () => {
   assert.deepEqual(AUTHORITY_CONNECTIONS.map(x => x.id), [
     "PCU_TO_ADMINISTRATIVE_PROFILES",
-    "PCU_TO_AUTHORIZATION_APPROVALS",
     "ADMINISTRATIVE_PROFILES_TO_AUTHORIZATION_APPROVALS"
   ]);
+  assert.throws(() => createAuthorityInquiry({
+    ...baseInquiry,
+    requesterPortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
+    sourcePortal: AUTHORITY_PORTALS.PCU
+  }), error => error.code === "INVALID_CHAIN_DIRECTION");
 });
 test("every authority connection defaults OFF", () => {
   assert.equal(AUTHORITY_CONNECTION_DEFAULTS.masterEnabled, false);
   for (const [key, value] of Object.entries(AUTHORITY_CONNECTION_DEFAULTS)) assert.equal(value, false, key);
+  assert.equal("PCU_TO_AUTHORIZATION_APPROVALS" in AUTHORITY_CONNECTION_DEFAULTS, false);
 });
 test("creates a bounded inquiry with an explicit field allowlist", () => {
   const inquiry = createAuthorityInquiry(baseInquiry);
