@@ -1154,3 +1154,79 @@ test("legacy journal with only submittedByUid can be safely attributed to that s
  const unassigned=testEnv.authenticatedContext("unassigned-user",{email:"unassigned@example.test"}).firestore();
  await assertFails(unassigned.doc("financeJournalBatches/legacy-attribution").update({createdByUid:"unassigned-user",initiatorUid:"unassigned-user"}));
 });
+
+
+test("Authorization workflow records are Gateway-only for client create, relabel, update and delete", async () => {
+  const admin = testEnv.authenticatedContext("admin-user", {
+    email: "admin@example.test", admin: true
+  }).firestore();
+  const member = testEnv.authenticatedContext("member-user", {
+    email: "member@example.test"
+  }).firestore();
+
+  // Each independent marker classifies a record as Authorization.
+  const markers = [
+    { workflowType: "Authorization" },
+    { module: "Authorization & Approvals" },
+    { organizationalRequest: true }
+  ];
+  for (let i = 0; i < markers.length; i++) {
+    await assertFails(admin.doc("workflowActions/client-create-" + i).set({
+      ...markers[i], status: "Draft", recordOrigin: "PRODUCTION"
+    }));
+    await assertFails(member.doc("workflowActions/member-create-" + i).set({
+      ...markers[i], status: "Draft", recordOrigin: "PRODUCTION"
+    }));
+  }
+
+  // Seed legacy and current Authorization records without invoking client rules.
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await db.doc("workflowActions/legacy-type-only").set({
+      workflowType: "Authorization", status: "Draft", involvedUids: ["member-user"]
+    });
+    await db.doc("workflowActions/legacy-module-only").set({
+      module: "Authorization & Approvals", status: "Draft", involvedUids: ["member-user"]
+    });
+    await db.doc("workflowActions/legacy-organizational-only").set({
+      organizationalRequest: true, status: "Draft", involvedUids: ["member-user"]
+    });
+    await db.doc("workflowActions/generic-workflow").set({
+      workflowType: "Procurement", module: "Procurement", status: "Draft",
+      involvedUids: ["member-user"]
+    });
+  });
+
+  // Old-resource classification blocks ordinary edits and attempts to erase/relabel
+  // every Authorization marker, including when the caller is an administrator.
+  for (const id of [
+    "legacy-type-only", "legacy-module-only", "legacy-organizational-only"
+  ]) {
+    await assertFails(admin.doc("workflowActions/" + id).update({
+      status: "Under Review",
+      workflowType: "Procurement",
+      module: "Procurement",
+      organizationalRequest: false
+    }));
+    await assertFails(admin.doc("workflowActions/" + id).delete());
+    await assertFails(member.doc("workflowActions/" + id).update({
+      status: "Under Review"
+    }));
+  }
+
+  // New-resource classification blocks attempts to turn an ordinary record into
+  // an Authorization record, regardless of the marker selected.
+  for (const marker of markers) {
+    await assertFails(admin.doc("workflowActions/generic-workflow").update(marker));
+  }
+
+  // Non-Authorization workflows retain the existing admin client controls.
+  await assertSucceeds(admin.doc("workflowActions/generic-admin-create").set({
+    workflowType: "Procurement", module: "Procurement", status: "Draft"
+  }));
+  await assertSucceeds(admin.doc("workflowActions/generic-admin-create").update({
+    status: "Under Review"
+  }));
+  await assertSucceeds(admin.doc("workflowActions/generic-admin-create").delete());
+  await assertSucceeds(member.doc("workflowActions/generic-workflow").get());
+});

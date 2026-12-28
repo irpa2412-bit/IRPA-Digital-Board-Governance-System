@@ -149,6 +149,7 @@ import { createRequestAuthorisationRouter } from "./requestAuthorisationRouter.m
 import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes.mjs";
 import { createFormTemplateAuthorisationRouter } from "./formTemplateAuthorisationRoutes.mjs";
 import { createStaffFormWorkflowRouter, runStaffFormVerifiedCompletion } from "./staffFormWorkflowRouter.mjs";
+import { createAuthorizationWorkflowRouter } from "./authorizationWorkflowRouter.mjs";
 import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
@@ -336,6 +337,7 @@ async function createStaffFormSignatureEnvelope({env,request,actorUid}){
 }
 
 const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,createStaffFormSignatureEnvelope,json,corsHeaders});
+const authorizationWorkflowRouter = createAuthorizationWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,json,corsHeaders});
 const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
 const externalFormsRouter = createExternalFormsRouter({
   authenticateFirebaseRequest,
@@ -1423,6 +1425,7 @@ export default {
       if(pathname === "/api/admin-profile/approver-authorisations" || pathname === "/api/my/initiator-portals") { const response = await approverAuthorisationRouter(request,env,pathname); if(response) return response; }
       if(pathname === "/api/admin-profile/form-template-authorisations") { const response = await formTemplateAuthorisationRouter(request,env,pathname); if(response) return response; }
       if(pathname.startsWith("/api/staff-form-workflow")) { const response = await staffFormWorkflowRouter(request,env,pathname); if(response) return response; }
+      if(pathname.startsWith("/api/authorization-workflow")) { const response = await authorizationWorkflowRouter(request,env,pathname); if(response) return response; }
       if(pathname === "/api/finance/approval" || pathname === "/api/procurement/po/approval" || pathname === "/api/procurement/po/initiate" || pathname === "/api/procurement/po/approvers" || pathname === "/api/procurement/po/tasks" || pathname === "/api/finance/approval/tasks") { const response = await financialApprovalRouter(request,env,pathname); if(response) return response; }
 
       const meetingPortalResponse = await meetingPortalRouter(request, env, pathname);
@@ -5818,7 +5821,7 @@ function corsHeaders(request) {
   const allowed = origin === "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev" || origin === "https://irpa.or.tz" || origin === "https://www.irpa.or.tz" || origin === "https://irpa-digital-board-governance.web.app" || origin === "https://irpa-digital-board-governance.firebaseapp.com";
   return {
     "Access-Control-Allow-Origin": allowed ? origin : "https://irpa.or.tz",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-IRPA-Invitation-Version, x-signing-token, x-irpa-stamp-ink-mode, x-irpa-stamp-ink-color, x-irpa-access-session, X-Payment-Session",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, Idempotency-Key, X-IRPA-Invitation-Version, x-signing-token, x-irpa-stamp-ink-mode, x-irpa-stamp-ink-color, x-irpa-access-session, X-Payment-Session",
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Expose-Headers": "x-irpa-stamp-enabled, x-irpa-stamp-sha256",
     "Vary": "Origin"
