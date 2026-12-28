@@ -679,21 +679,27 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const retrying=record.status==="INVITATION_FAILURE";
       if(record.status!=="PREPARED"&&!retrying)throw fail("This payment sheet is not ready for dispatch or a failed-delivery recovery.",409,"PAYMENT_SHEET_DISPATCH_STATE");
       if(record.termsAcceptedByUid!==String(actor.uid)||record.termsVersion!=="IRPA-PAYMENT-TERMS-2026-12-v1"||!record.termsAcceptedAt)throw fail("The payer must accept the current payment terms before dispatch.",409,"PAYMENT_TERMS_REQUIRED");
-      if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid||!record.authoriserEmail||String(record.authoriserUid)===String(record.requesterUid))throw fail("Choose the current Executive Director or an active ED delegate before sending any signer invitations.",409,"PAYMENT_SHEET_DELEGATED_AUTHORISER_REQUIRED");
+      if(record.authoriserStatus==="ASSIGNED"&&(!record.authoriserUid||!record.authoriserEmail||String(record.authoriserUid)===String(record.requesterUid)))throw fail("The assigned authoriser record is invalid.",409,"PAYMENT_SHEET_DELEGATED_AUTHORISER_REQUIRED");
       if(typeof sendLink!=="function")throw fail("Payment-sheet mail transport is unavailable.",503,"PAYMENT_SHEET_MAIL_UNAVAILABLE");
       record.ownerCollectionLinkId=id;
       record.ownerCollectionLinkIssuedAt=record.ownerCollectionLinkIssuedAt||now().toISOString();
       const base=String(appUrl||"").replace(/\/$/,"");
       if(!/^https:\/\//i.test(base))throw fail("A secure application URL is required for payment-sheet links.",503,"PAYMENT_SHEET_APP_URL_UNAVAILABLE");
       const ownerLink=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-owner."+id);
-      const previousAuthoriserTokenHash=String(record.authoriserTokenHash||"");
-      const authoriserSecret=randomHex(32);
-      record.authoriserTokenHash=await sha256Hex(new TextEncoder().encode(authoriserSecret));
-      record.authoriserTokenStatus="issued";
-      record.authoriserTokenExpiresAt=new Date(now().getTime()+7*24*60*60*1000).toISOString();
-      record.authoriserTokenHistory=[...(record.authoriserTokenHistory||[]),...(previousAuthoriserTokenHash?[{tokenHash:previousAuthoriserTokenHash,status:"replaced",replacedAt:now().toISOString()}]:[])].slice(-20);
-      record.authoriserSessionTokenHash=null;record.authoriserSessionExpiresAt=null;record.authoriserSessionStatus="revoked";
-      const authoriserLink=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-authoriser."+id+"."+authoriserSecret);
+      let authoriserLink="";
+      if(record.authoriserStatus==="ASSIGNED"&&record.authoriserUid){
+        const previousAuthoriserTokenHash=String(record.authoriserTokenHash||"");
+        const authoriserSecret=randomHex(32);
+        record.authoriserTokenHash=await sha256Hex(new TextEncoder().encode(authoriserSecret));
+        record.authoriserTokenStatus="issued";
+        record.authoriserTokenExpiresAt=new Date(now().getTime()+7*24*60*60*1000).toISOString();
+        record.authoriserTokenHistory=[...(record.authoriserTokenHistory||[]),...(previousAuthoriserTokenHash?[{tokenHash:previousAuthoriserTokenHash,status:"replaced",replacedAt:now().toISOString()}]:[])].slice(-20);
+        record.authoriserSessionTokenHash=null;record.authoriserSessionExpiresAt=null;record.authoriserSessionStatus="revoked";
+        authoriserLink=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-authoriser."+id+"."+authoriserSecret);
+      }else{
+        record.authoriserLinkDeliveryStatus="NOT_ASSIGNED";
+        record.authoriserTokenHash=null;record.authoriserTokenStatus="not_issued";
+      }
       record.status="DISPATCHING";
       await appendAudit(record,{event:retrying?"PAYMENT_SHEET_DISPATCH_RETRY_STARTED":"PAYMENT_SHEET_DISPATCH_STARTED",actorUid:String(actor.uid),at:now().toISOString(),signerCount:record.signers.length});
       await saveRecord(record);
@@ -725,6 +731,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         return delivery;
       });
       const authoriserTask=(async()=>{
+        if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid){record.authoriserLinkDeliveryStatus="NOT_ASSIGNED";await persistDispatchProgress();return;}
         try{
           const sent=await sendLink({email:record.authoriserEmail,link:authoriserLink,kind:"authoriser"});
           if(sent?.accepted!==true)throw new Error("Payment-sheet authoriser email was not accepted by SMTP.");
@@ -1152,10 +1159,10 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(ownerEmail)||ownerEmail.length>254)throw fail("A valid owner collection email is required.",422,"PAYMENT_SHEET_OWNER_EMAIL_REQUIRED");
       if(ownerEmailConfirmation!==ownerEmail)throw fail("Confirm the owner collection email before creating and sending the payment sheet.",422,"PAYMENT_SHEET_OWNER_EMAIL_CONFIRMATION_REQUIRED");
        const authoriserEmail=clean(input.authoriserEmail).toLowerCase();
-        if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(authoriserEmail)||authoriserEmail.length>254)throw fail("Enter the Executive Director's or an active ED delegate's email before creating the Payment Sheet.",422,"PAYMENT_SHEET_AUTHORISER_EMAIL_REQUIRED");
+        if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(authoriserEmail)||authoriserEmail.length>254)throw fail("Enter a valid authoriser email address before creating the Payment Sheet.",422,"PAYMENT_SHEET_AUTHORISER_EMAIL_REQUIRED");
        const nominatedAuthoriser=authoriserResolution?.authorised===true&&String(authoriserResolution.email||"").toLowerCase()===authoriserEmail?authoriserResolution:null;
-       if(!nominatedAuthoriser)throw fail("This email is not the current Executive Director or a person with an active ED-issued Payment Sheet delegation. Choose a delegated authoriser; no signer invitations have been sent.",403,String(authoriserResolution?.reasonCode||"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"));
-       if(String(nominatedAuthoriser.uid||"")===String(requester.uid))throw fail("The requester cannot authorise their own Payment Sheet. Choose another current ED-authorised person; no signer invitations have been sent.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+       if(nominatedAuthoriser&&String(nominatedAuthoriser.uid||"")===String(requester.uid))throw fail("The requester cannot authorise their own Payment Sheet. Choose another current ED-authorised person.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+       const authoriserReasonCode=nominatedAuthoriser?null:String(authoriserResolution?.reasonCode||"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
 
       if(!Array.isArray(input.signers)||input.signers.length<1||input.signers.length>10)throw fail("Enter between one and ten payment signers.",422,"PAYMENT_SHEET_SIGNERS_REQUIRED");
       const currency=clean(input.currency||"TZS").toUpperCase();
@@ -1233,9 +1240,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         }
 
 
-        const record={id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({input:{...input,documentType:"PAYMENT_SHEET"},id,actualDataGateOpen:actualOpen}),paymentSheetDeclaration:declarationRecord,title,period,ownerCollectionEmail:ownerEmail,authoriserEmail,authoriserStatus:"ASSIGNED",authoriserUid:String(nominatedAuthoriser.uid),authoriserAuthorityRole:nominatedAuthoriser.authorityRole||null,authoriserEdUid:nominatedAuthoriser.edUid||null,authoriserDelegationId:nominatedAuthoriser.delegationId||null,requesterUid:String(requester.uid),documentOwnerUid:String(requester.uid),requesterEmail:clean(requester.email).toLowerCase(),requesterRole:String(requester.paymentSheetRequesterRole||""),requesterRegisterCollection:String(requester.paymentSheetRequesterSource||""),designatedFinanceOffice:"Finance",paymentMethod:"requester_selected_per_payee",currency,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),originalHash,originalStorageId,sharedRegions:[],totalsRevealed:false,signingMode:"PARALLEL",status:"PREPARED",termsVersion:null,termsAcceptedAt:null,termsAcceptedByUid:null,createdAt:now().toISOString(),signers,signerCopies,audit:[{event:"PAYMENT_SHEET_DECLARATION_ACCEPTED",actorUid:String(requester.uid),at:declarationRecord.acceptedAt,version:declarationRecord.version},{event:"PAYMENT_SHEET_CREATED_FROM_STRUCTURED_ENTRIES",actorUid:String(requester.uid),at:now().toISOString(),originalHash,signerCount:signers.length},{event:"PAYMENT_SHEET_AUTHORISER_ASSIGNED",actorUid:String(requester.uid),at:now().toISOString(),authoriserEmail,authoriserUid:String(nominatedAuthoriser.uid),authoriserAuthorityRole:nominatedAuthoriser.authorityRole||null,authoriserEdUid:nominatedAuthoriser.edUid||null,authoriserDelegationId:nominatedAuthoriser.delegationId||null}]};
+        const record={id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({input:{...input,documentType:"PAYMENT_SHEET"},id,actualDataGateOpen:actualOpen}),paymentSheetDeclaration:declarationRecord,title,period,ownerCollectionEmail:ownerEmail,authoriserEmail,authoriserStatus:nominatedAuthoriser?"ASSIGNED":"NOT_FOUND",authoriserUid:nominatedAuthoriser?String(nominatedAuthoriser.uid):null,authoriserAuthorityRole:nominatedAuthoriser?.authorityRole||null,authoriserEdUid:nominatedAuthoriser?.edUid||null,authoriserDelegationId:nominatedAuthoriser?.delegationId||null,authoriserResolutionReasonCode:authoriserReasonCode,authoriserBlockedEmails:nominatedAuthoriser?[]:[{email:authoriserEmail,reasonCode:authoriserReasonCode,blockedAt:now().toISOString()}],requesterUid:String(requester.uid),documentOwnerUid:String(requester.uid),requesterEmail:clean(requester.email).toLowerCase(),requesterRole:String(requester.paymentSheetRequesterRole||""),requesterRegisterCollection:String(requester.paymentSheetRequesterSource||""),designatedFinanceOffice:"Finance",paymentMethod:"requester_selected_per_payee",currency,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),originalHash,originalStorageId,sharedRegions:[],totalsRevealed:false,signingMode:"PARALLEL",status:"PREPARED",termsVersion:null,termsAcceptedAt:null,termsAcceptedByUid:null,createdAt:now().toISOString(),signers,signerCopies,audit:[{event:"PAYMENT_SHEET_DECLARATION_ACCEPTED",actorUid:String(requester.uid),at:declarationRecord.acceptedAt,version:declarationRecord.version},{event:"PAYMENT_SHEET_CREATED_FROM_STRUCTURED_ENTRIES",actorUid:String(requester.uid),at:now().toISOString(),originalHash,signerCount:signers.length},...(nominatedAuthoriser?[{event:"PAYMENT_SHEET_AUTHORISER_ASSIGNED",actorUid:String(requester.uid),at:now().toISOString(),authoriserEmail,authoriserUid:String(nominatedAuthoriser.uid),authoriserAuthorityRole:nominatedAuthoriser.authorityRole||null,authoriserEdUid:nominatedAuthoriser.edUid||null,authoriserDelegationId:nominatedAuthoriser.delegationId||null}]:[{event:"PAYMENT_SHEET_AUTHORISER_NOT_FOUND",actorUid:String(requester.uid),at:now().toISOString(),authoriserEmail,reasonCode:authoriserReasonCode}])]};
         await meta.create("paymentSheets",id,record);
-        return {ok:true,id,status:record.status,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),paymentMethod:"requester_selected_per_payee",currency,originalHash,authoriserEmail,authoriserStatus:"ASSIGNED",authoriserUid:String(nominatedAuthoriser.uid),authoriserAuthorityRole:nominatedAuthoriser.authorityRole||null,signers:signers.map(row=>({signerId:row.signerId,email:row.email,dailyAmount:row.dailyAmount,dailyAmountMinorUnits:row.dailyAmountMinorUnits,days:row.days,total:row.amount,amountMinorUnits:row.amountMinorUnits,currency:row.currency,paymentMethod:row.paymentMethod,copyHash:signerCopies.find(copy=>copy.signerId===row.signerId).copyHash}))};
+        return {ok:true,id,status:record.status,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),paymentMethod:"requester_selected_per_payee",currency,originalHash,authoriserEmail,authoriserStatus:record.authoriserStatus,authoriserUid:record.authoriserUid,authoriserAuthorityRole:record.authoriserAuthorityRole,authoriserReasonCode:record.authoriserResolutionReasonCode,signers:signers.map(row=>({signerId:row.signerId,email:row.email,dailyAmount:row.dailyAmount,dailyAmountMinorUnits:row.dailyAmountMinorUnits,days:row.days,total:row.amount,amountMinorUnits:row.amountMinorUnits,currency:row.currency,paymentMethod:row.paymentMethod,copyHash:signerCopies.find(copy=>copy.signerId===row.signerId).copyHash}))};
       }catch(error){for(const storageId of stored)await storage.delete?.(storageId).catch?.(()=>{});throw error;}
     },
     async create({input,sourceBytes,requester,documentOwnerUid}) {
