@@ -117,10 +117,12 @@ export function createAuthorityChainAdapter(deps = {}) {
           Array.isArray(binding?.grantedClaims) && binding.grantedClaims.length === 0 &&
           clean(binding?.positionSourceRef) &&
           clean(binding?.personSourceRef) &&
+          clean(binding?.personRef) &&
           clean(binding?.appointmentSourceRef) &&
           clean(binding?.positionAuthorityContextRef) &&
           validatedContext.recordRefs.includes(clean(binding.positionSourceRef)) &&
           validatedContext.recordRefs.includes(clean(binding.personSourceRef)) &&
+          validatedContext.recordRefs.includes(clean(binding.personRef)) &&
           validatedContext.recordRefs.includes(clean(binding.appointmentSourceRef)) &&
           validatedContext.recordRefs.includes(clean(binding.positionAuthorityContextRef));
       }) : null;
