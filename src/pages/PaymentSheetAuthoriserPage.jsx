@@ -29,6 +29,16 @@ export default function PaymentSheetAuthoriserPage({token=""}){
   })();
   return()=>{cancelled=true;};
  },[gateway,token]);
+ const refreshRows=async()=>{
+  if(!sheet?.id||!sessionToken||!gateway||complete)return;
+  setError("");
+  try{
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheet.id)+"/authoriser/rows",{headers:{"X-Payment-Session":sessionToken,Accept:"application/json"},credentials:"omit",cache:"no-store"});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok||data.ok!==true)throw new Error(data.error||"The assigned authoriser session is no longer valid.");
+   setSheet(previous=>({...previous,rows:data.rows||[]}));
+  }catch(e){setError(e?.message||"The signed payee rows could not be refreshed.");}
+ };
  const pointerDown=event=>{
   const canvas=canvasRef.current;if(!canvas||complete)return;
   drawingRef.current=true;canvas.setPointerCapture?.(event.pointerId);
@@ -65,6 +75,7 @@ export default function PaymentSheetAuthoriserPage({token=""}){
   {sheet&&!loading&&<section>
    <p>Payment sheet: <strong>{sheet.title||"Payment Sheet"}</strong> · {sheet.period||""}</p>
    <p>Only payee rows already signed and verified by the Gateway are shown here. This invitation cannot open another sheet or another person’s signing copy.</p>
+   <button type="button" style={{...button,background:"#4b5563",marginBottom:10}} onClick={refreshRows} disabled={busy||complete}>Refresh signed payee rows</button>
    <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:520}}>
     <thead><tr><th style={{textAlign:"left",padding:8}}>Payee</th><th style={{textAlign:"left",padding:8}}>Amount</th><th style={{textAlign:"left",padding:8}}>Signed</th><th style={{textAlign:"left",padding:8}}>Decision</th></tr></thead>
     <tbody>{sheet.rows.map(row=><tr key={row.signerId}>
