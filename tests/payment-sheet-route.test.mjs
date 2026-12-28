@@ -97,3 +97,28 @@ test("payee and authoriser links open without Firebase sign-in while requester/o
  assert.ok(payee.includes("if(ownerSheetId)"));
  assert.ok(payee.includes("Authorization:\"Bearer \"+idToken"),"the requester/owner collection still requires Firebase authentication");
 });
+
+test("payment bearer links remain reusable until signature or decision and authoriser gets full signed PDF",()=>{
+ const service=readFileSync(new URL("../drive-gateway/src/paymentSheet.mjs",import.meta.url),"utf8");
+ const router=readFileSync(new URL("../drive-gateway/src/paymentSheetRouter.mjs",import.meta.url),"utf8");
+ const authoriser=readFileSync(new URL("../src/pages/PaymentSheetAuthoriserPage.jsx",import.meta.url),"utf8");
+ const signer=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
+ const dispatch=service.slice(service.indexOf("async dispatchInvitations"),service.indexOf("async replaceSignerInvitation"));
+ const openAuthoriser=service.slice(service.indexOf("async openAuthoriser"),service.indexOf("async authoriserSessionIdentity"));
+ const openSigner=service.slice(service.indexOf("async openSigner"),service.indexOf("async signerCopyForSession"));
+ const signRow=service.slice(service.indexOf("async signPaymentRow"),service.indexOf("async requesterSignedDocument"));
+ assert.match(dispatch,/WAITING_FOR_PAYEE_SIGNATURE/);
+ assert.doesNotMatch(dispatch,/kind:"authoriser"/,"authoriser is not emailed at dispatch");
+ assert.match(signRow,/kind:"authoriser-signed-payee"/,"each completed payee signature triggers authoriser delivery");
+ assert.match(openAuthoriser,/\["issued","opened"\]/);
+ assert.doesNotMatch(openAuthoriser,/15\*60\*1000|authoriserTokenExpiresAt/);
+ assert.match(openSigner,/emailLinkStatus==="redeemed"\?"opened"/);
+ assert.match(openSigner,/9999-12-31/,"existing unsigned invitation expiry is extended on successful bearer open");
+ assert.match(router,/authoriser\/document\\.pdf/);
+ assert.match(router,/resolvePaymentSheetAuthoriserUid\(assigned\.uid\)/);
+ assert.match(authoriser,/Complete signed payment sheet/);
+ assert.match(authoriser,/authoriser\/document\.pdf/);
+ assert.doesNotMatch(authoriser,/history\.replaceState/);
+ assert.doesNotMatch(signer,/history\.replaceState/);
+ assert.doesNotMatch(service,/authoriserTokenSecretForDelivery/,"raw authoriser bearer secrets are never persisted");
+});
