@@ -67,8 +67,6 @@ export async function handlePaymentSheetRoute(request,ctx){
  const financeTasksPath=path==="/api/payment-sheets/finance-tasks";
  const authorisationMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authorisation$/);
  const authoriserAssignmentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser$/);
- const authoriserOpenMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/open$/);
- const authoriserRowsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/rows$/);
  const sendMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/send$/);
  const legacyCopyMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signer-copy\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const openMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/open$/);
@@ -277,39 +275,17 @@ export async function handlePaymentSheetRoute(request,ctx){
    const bytes=await service.financePdf({id:financeMatch[1],actor:user});
    return new Response(bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-payment-finance-report.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox",...headers}});
   }
-  if(method==="POST"&&authoriserOpenMatch){
-   if(typeof ctx.resolvePaymentSheetAuthoriserUid!=="function")throw fail("The current Employee Register and ED-delegation UID resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
-   let body;try{body=await request.json();}catch{throw fail("Authoriser bearer token is required.");}
-   const result=await withPaymentSheetLock(ctx,authoriserOpenMatch[1],async()=>{
-    const assignedRecord=await ctx.firestore.get("paymentSheets",authoriserOpenMatch[1]);
-    const assignedUid=String(assignedRecord?.authoriserUid||"");
-    if(assignedRecord?.documentType!=="PAYMENT_SHEET"||assignedRecord?.authoriserStatus!=="ASSIGNED"||!assignedUid)throw fail("This Payment Sheet has no current assigned authoriser.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
-    const authority=await ctx.resolvePaymentSheetAuthoriserUid(assignedUid);
-    if(String(authority?.uid||"")!==assignedUid)throw fail("The assigned authoriser is no longer eligible to open this Payment Sheet.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
-    return service.openAuthoriser({id:authoriserOpenMatch[1],token:String(body.token||"")});
-   });
-   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
-  }
-  if(method==="GET"&&authoriserRowsMatch){
-   if(typeof ctx.resolvePaymentSheetAuthoriserUid!=="function")throw fail("The current Employee Register and ED-delegation UID resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
-   const sessionToken=String(request.headers.get("X-Payment-Session")||"");
-   const result=await withPaymentSheetLock(ctx,authoriserRowsMatch[1],async()=>{
-    const assigned=await service.authoriserSessionIdentity({id:authoriserRowsMatch[1],sessionToken});
-    const authority=await ctx.resolvePaymentSheetAuthoriserUid(assigned.uid);
-    if(String(authority?.uid||"")!==String(assigned.uid||""))throw fail("The assigned authoriser is no longer eligible to review this Payment Sheet.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
-    return service.authoriserRowsForSession({id:authoriserRowsMatch[1],sessionToken});
-   });
-   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
-  }
   if(method==="POST"&&authorisationMatch){
-   if(typeof ctx.resolvePaymentSheetAuthoriserUid!=="function")throw fail("The current Employee Register and ED-delegation UID resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
+   const user=await requireFreshUser(ctx,request);
+   if(typeof ctx.resolvePaymentSheetAuthoriser!=="function")throw fail("The current Executive Director/delegation authority resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
+   const authority=await ctx.resolvePaymentSheetAuthoriser(user);
+   if(!authority||String(authority.uid||"")!==String(user.uid||"")||!["Executive Director","ED Delegate"].includes(String(authority.authorityRole||"")))throw fail("Only the currently authorised, signed-in Executive Director or active ED delegate may decide Payment Sheet rows.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
    let body;try{body=await request.json();}catch{throw fail("Payment-sheet authorisation decisions are invalid.");}
-   const sessionToken=String(request.headers.get("X-Payment-Session")||body.sessionToken||"");
    const result=await withPaymentSheetLock(ctx,authorisationMatch[1],async()=>{
-    const assigned=await service.authoriserSessionIdentity({id:authorisationMatch[1],sessionToken});
-    const authority=await ctx.resolvePaymentSheetAuthoriserUid(assigned.uid);
-    if(String(authority?.uid||"")!==String(assigned.uid||""))throw fail("The assigned authoriser is no longer eligible to decide this Payment Sheet.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
-    return service.authoriseRows({id:authorisationMatch[1],authoriserSessionToken:sessionToken,authority,decisions:body.decisions,signature:body.signature,appUrl:ctx.appUrl});
+    const record=await ctx.firestore.get("paymentSheets",authorisationMatch[1]);
+    if(record?.documentType!=="PAYMENT_SHEET"||record.authoriserStatus!=="ASSIGNED"||String(record.authoriserUid||"")!==String(user.uid||"")||String(record.authoriserEmail||"").trim().toLowerCase()!==String(user.email||"").trim().toLowerCase())throw fail("The signed-in UID is not the selected authoriser for this Payment Sheet.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
+    if(String(record.requesterUid||"")===String(user.uid||"")||String(record.documentOwnerUid||"")===String(user.uid||""))throw fail("The requester/document owner cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+    return service.authoriseRows({id:authorisationMatch[1],actor:user,authority,decisions:body.decisions,signature:body.signature,appUrl:ctx.appUrl});
    });
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }

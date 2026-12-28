@@ -686,18 +686,11 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const base=String(appUrl||"").replace(/\/$/,"");
       if(!/^https:\/\//i.test(base))throw fail("A secure application URL is required for payment-sheet links.",503,"PAYMENT_SHEET_APP_URL_UNAVAILABLE");
       const ownerLink=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-owner."+id);
-      let authoriserLink="";
-      const authoriserAlreadyDelivered=record.authoriserStatus==="ASSIGNED"&&Boolean(record.authoriserUid)&&record.authoriserLinkDeliveryStatus==="SENT";
-      if(record.authoriserStatus==="ASSIGNED"&&record.authoriserUid&&!authoriserAlreadyDelivered){
-        const previousAuthoriserTokenHash=String(record.authoriserTokenHash||"");
-        const authoriserSecret=randomHex(32);
-        record.authoriserTokenHash=await sha256Hex(new TextEncoder().encode(authoriserSecret));
-        record.authoriserTokenStatus="issued";
-        record.authoriserTokenExpiresAt=new Date(now().getTime()+7*24*60*60*1000).toISOString();
-        record.authoriserTokenHistory=[...(record.authoriserTokenHistory||[]),...(previousAuthoriserTokenHash?[{tokenHash:previousAuthoriserTokenHash,status:"replaced",replacedAt:now().toISOString()}]:[])].slice(-20);
-        record.authoriserSessionTokenHash=null;record.authoriserSessionExpiresAt=null;record.authoriserSessionStatus="revoked";
-        authoriserLink=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-authoriser."+id+"."+authoriserSecret);
-      }else if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid){
+      if(record.authoriserStatus==="ASSIGNED"&&record.authoriserUid){
+        record.authoriserLinkDeliveryStatus="AUTHENTICATION_REQUIRED";
+        record.authoriserTokenHash=null;record.authoriserTokenStatus="not_issued";record.authoriserTokenExpiresAt=null;
+        record.authoriserSessionTokenHash=null;record.authoriserSessionStatus="revoked";record.authoriserSessionExpiresAt=null;
+      }else{
         record.authoriserLinkDeliveryStatus="NOT_ASSIGNED";
         record.authoriserTokenHash=null;record.authoriserTokenStatus="not_issued";
       }
@@ -731,19 +724,6 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         await persistDispatchProgress();
         return delivery;
       });
-      const authoriserTask=(async()=>{
-        if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid){record.authoriserLinkDeliveryStatus="NOT_ASSIGNED";await persistDispatchProgress();return;}
-        if(authoriserAlreadyDelivered)return;
-        try{
-          const sent=await sendLink({email:record.authoriserEmail,link:authoriserLink,kind:"authoriser"});
-          if(sent?.accepted!==true)throw new Error("Payment-sheet authoriser email was not accepted by SMTP.");
-          record.authoriserLinkSentAt=now().toISOString();record.authoriserLinkDeliveryStatus="SENT";
-        }catch(error){
-          record.authoriserLinkDeliveryStatus="FAILED";
-          await appendAudit(record,{event:"PAYMENT_AUTHORISER_LINK_FAILED",at:now().toISOString(),authoriserUid:record.authoriserUid,code:String(error?.code||"MAIL_DELIVERY_FAILED")});
-        }
-        await persistDispatchProgress();
-      })();
       const ownerTask=(async()=>{
         if(record.ownerCollectionLinkStatus==="SENT")return;
         try{
@@ -756,9 +736,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         }
         await persistDispatchProgress();
       })();
-      const [deliveries]=await Promise.all([Promise.all(signerTasks),ownerTask,authoriserTask]);
-      record.status=record.signers.every(row=>row.invitationStatus==="SENT")&&record.ownerCollectionLinkStatus==="SENT"&&(record.authoriserStatus!=="ASSIGNED"||record.authoriserLinkDeliveryStatus==="SENT")?"INVITATIONS_SENT":"INVITATION_FAILURE";
-      await appendAudit(record,{event:"PAYMENT_SHEET_INVITATIONS_DISPATCHED",actorUid:String(actor.uid),at:now().toISOString(),deliveries:deliveries.map(({signerId,status})=>({signerId,status})),ownerLinkStatus:record.ownerCollectionLinkStatus||"NOT_SENT",authoriserLinkStatus:record.authoriserLinkDeliveryStatus||"NOT_SENT",retry:retrying,signingMode:"PARALLEL"});
+      const [deliveries]=await Promise.all([Promise.all(signerTasks),ownerTask]);
+      record.status=record.signers.every(row=>row.invitationStatus==="SENT")&&record.ownerCollectionLinkStatus==="SENT"?"INVITATIONS_SENT":"INVITATION_FAILURE";
+      await appendAudit(record,{event:"PAYMENT_SHEET_INVITATIONS_DISPATCHED",actorUid:String(actor.uid),at:now().toISOString(),deliveries:deliveries.map(({signerId,status})=>({signerId,status})),ownerLinkStatus:record.ownerCollectionLinkStatus||"NOT_SENT",retry:retrying,signingMode:"PARALLEL"});
       await saveRecord(record);
       return {id,status:record.status,signers:deliveries,ownerCollectionLinkStatus:record.ownerCollectionLinkStatus,authoriserLinkStatus:record.authoriserLinkDeliveryStatus,signingMode:"PARALLEL"};
     },
@@ -804,33 +784,6 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await appendAudit(record,{event:"PAYMENT_SIGNER_INVITATION_REVOKED",actorUid:uid,signerId:row.signerId,at:now().toISOString(),previousTokenHash:previousHash||null});
       await saveRecord(record);
       return {ok:true,id,signerId:row.signerId,invitationStatus:"REVOKED"};
-    },
-    async openAuthoriser({id,token}) {
-      const record=await getRecord(id),parts=String(token||"").split(".");
-      if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid||parts.length!==2||parts[0]!==id||!/^[a-f0-9]{64}$/i.test(parts[1]))throw fail("This authoriser invitation is unavailable.",403,"PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
-      if(record.authoriserTokenStatus!=="issued")throw fail("This authoriser invitation has already been redeemed, replaced or revoked.",410,"PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
-      const suppliedHash=await sha256Hex(new TextEncoder().encode(parts[1]));
-      if(suppliedHash!==String(record.authoriserTokenHash||""))throw fail("This authoriser invitation is invalid or has been replaced.",401,"PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
-      const expiry=Date.parse(String(record.authoriserTokenExpiresAt||""));
-      if(!Number.isFinite(expiry)||expiry<=now().getTime())throw fail("This authoriser invitation has expired. Ask the requester for a replacement link.",410,"PAYMENT_SHEET_AUTHORISER_LINK_EXPIRED");
-      const sessionSecret=randomHex(32),sessionToken=id+".authoriser."+sessionSecret,sessionHash=await sha256Hex(new TextEncoder().encode(sessionSecret)),expiresAt=new Date(now().getTime()+15*60*1000).toISOString();
-      record.authoriserTokenStatus="redeemed";record.authoriserTokenRedeemedAt=now().toISOString();
-      record.authoriserSessionTokenHash=sessionHash;record.authoriserSessionExpiresAt=expiresAt;record.authoriserSessionStatus="active";
-      await appendAudit(record,{event:"PAYMENT_AUTHORISER_BEARER_LINK_REDEEMED",actorUid:String(record.authoriserUid),actorIdentityType:"PAYMENT_AUTHORISER_BEARER",at:now().toISOString()});
-      await saveRecord(record);
-      return {ok:true,id,title:record.title,period:record.period,status:record.status,authoriser:{uid:record.authoriserUid,email:record.authoriserEmail,authorityRole:record.authoriserAuthorityRole||null},sessionToken,sessionExpiresAt:expiresAt,rows:(record.signers||[]).filter(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true).map(row=>({signerId:row.signerId,signerName:row.signerName,amount:row.amount,currency:row.currency,signedAt:row.signedAt||null}))};
-    },
-    async authoriserSessionIdentity({id,sessionToken}) {
-      const record=await getRecord(id),parts=String(sessionToken||"").split(".");
-      const valid=parts.length===3&&parts[0]===id&&parts[1]==="authoriser"&&/^[a-f0-9]{64}$/i.test(parts[2])&&await sha256Hex(new TextEncoder().encode(parts[2]))===String(record.authoriserSessionTokenHash||"");
-      if(!valid||record.authoriserSessionStatus!=="active"||Date.parse(String(record.authoriserSessionExpiresAt||""))<=now().getTime())throw fail("The authoriser item session is invalid or expired.",403,"PAYMENT_SHEET_AUTHORISER_SESSION_FORBIDDEN");
-      return {uid:String(record.authoriserUid||""),email:String(record.authoriserEmail||"")};
-    },
-    async authoriserRowsForSession({id,sessionToken}) {
-      const record=await getRecord(id),parts=String(sessionToken||"").split(".");
-      const valid=parts.length===3&&parts[0]===id&&parts[1]==="authoriser"&&/^[a-f0-9]{64}$/i.test(parts[2])&&await sha256Hex(new TextEncoder().encode(parts[2]))===String(record.authoriserSessionTokenHash||"");
-      if(!valid||record.authoriserSessionStatus!=="active"||Date.parse(String(record.authoriserSessionExpiresAt||""))<=now().getTime())throw fail("The authoriser item session is invalid or expired.",403,"PAYMENT_SHEET_AUTHORISER_SESSION_FORBIDDEN");
-      return {ok:true,id,rows:(record.signers||[]).filter(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true).map(row=>({signerId:row.signerId,signerName:row.signerName,amount:row.amount,currency:row.currency,signedAt:row.signedAt||null}))};
     },
     async openSigner({id,signerId,token}) {
       const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
@@ -1034,38 +987,23 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       record.authoriserAuthorityRole=nomination.authorityRole||null;
       record.authoriserEdUid=nomination.edUid||null;
       record.authoriserDelegationId=nomination.delegationId||null;
-      const previousTokenHash=String(record.authoriserTokenHash||""),tokenSecret=randomHex(32);
-      record.authoriserTokenHash=await sha256Hex(new TextEncoder().encode(tokenSecret));
-      record.authoriserTokenStatus="issued";record.authoriserTokenExpiresAt=new Date(now().getTime()+7*24*60*60*1000).toISOString();
-      record.authoriserTokenHistory=[...(record.authoriserTokenHistory||[]),...(previousTokenHash?[{tokenHash:previousTokenHash,status:"replaced",replacedAt:now().toISOString()}]:[])].slice(-20);
+      record.authoriserTokenHash=null;record.authoriserTokenStatus="not_issued";record.authoriserTokenExpiresAt=null;
       record.authoriserSessionTokenHash=null;record.authoriserSessionStatus="revoked";record.authoriserSessionExpiresAt=null;
-      let linkStatus="FAILED";
-      if(typeof sendLink==="function"&&/^https:\/\//i.test(String(appUrl||""))){
-        const link=String(appUrl).replace(/\/$/,"")+"/?emailSignToken="+encodeURIComponent("irpa-payment-authoriser."+id+"."+tokenSecret);
-        try{const sent=await sendLink({email:nextEmail,link,kind:"authoriser"});if(sent?.accepted!==true)throw new Error("Authoriser email was not accepted by SMTP.");linkStatus="SENT";record.authoriserLinkSentAt=now().toISOString();}
-        catch(error){linkStatus="FAILED";record.authoriserLinkFailureCode=String(error?.code||"MAIL_DELIVERY_FAILED");}
-      }
+      const linkStatus="AUTHENTICATION_REQUIRED";
       record.authoriserLinkDeliveryStatus=linkStatus;
       await appendAudit(record,{event:"PAYMENT_SHEET_AUTHORISER_REASSIGNED",actorUid:uid,at:now().toISOString(),authoriserEmail:nextEmail,authoriserUid:nomination.uid,authoriserAuthorityRole:nomination.authorityRole||null,authoriserDelegationId:nomination.delegationId||null,linkStatus});
       await saveRecord(record);
       return {ok:true,id:record.id,authoriserEmail:nextEmail,authoriserStatus:"ASSIGNED",authoriserAssigned:true,authoriserAuthorityRole:nomination.authorityRole||null,authoriserLinkStatus:linkStatus,reasonCode:null};
     },
-    async authoriseRows({id,authoriserSessionToken,authority,decisions,signature,appUrl=""}) {
-      const record=await getRecord(id),sessionParts=String(authoriserSessionToken||"").split("."),uid=String(record.authoriserUid||"");
-      const sessionValid=sessionParts.length===3&&sessionParts[0]===id&&sessionParts[1]==="authoriser"&&/^[a-f0-9]{64}$/i.test(sessionParts[2])&&await sha256Hex(new TextEncoder().encode(sessionParts[2]))===String(record.authoriserSessionTokenHash||"");
-      if(!sessionValid||record.authoriserSessionStatus!=="active"||Date.parse(String(record.authoriserSessionExpiresAt||""))<=now().getTime())throw fail("The authoriser item session is invalid or expired.",403,"PAYMENT_SHEET_AUTHORISER_SESSION_FORBIDDEN");
+    async authoriseRows({id,actor,authority,decisions,signature,appUrl=""}) {
+      const record=await getRecord(id),uid=String(actor?.uid||"");
+      if(!uid)throw fail("Authentication is required before authorisation.",401,"AUTH_REQUIRED");
       if(!isStructuredPaymentSheet(record))throw fail("Per-signer authorisation applies only to the current structured Payment Sheet workflow.",409,"PAYMENT_SHEET_STAGE2_RECORD_REQUIRED");
-      if(!uid||authority?.uid!==uid||!["Executive Director","ED Delegate"].includes(String(authority?.authorityRole||""))||!String(authority?.edUid||""))throw fail("The current Executive Director or a current ED delegate must be resolved by the Gateway before a decision.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
+      if(!authority||String(authority.uid||"")!==uid||!["Executive Director","ED Delegate"].includes(String(authority.authorityRole||""))||!String(authority.edUid||""))throw fail("The current signed-in Executive Director or active ED delegate must be resolved by the Gateway.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
       if(authority.authorityRole==="Executive Director"&&String(authority.edUid)!==uid)throw fail("The Executive Director office-holder identity does not match the authenticated actor.",403,"PAYMENT_SHEET_ED_IDENTITY_MISMATCH");
-      if(authority.authorityRole==="ED Delegate"&&(authority.capacity!=="DELEGATE"||!String(authority.delegationId||"")))throw fail("A valid ED delegation record is required for an alternate authoriser.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+      if(authority.authorityRole==="ED Delegate"&&(authority.capacity!=="DELEGATE"||!String(authority.delegationId||"")))throw fail("A current ED delegation record is required for an alternate authoriser.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+      if(uid!==String(record.authoriserUid||"")||record.authoriserStatus!=="ASSIGNED")throw fail("The signed-in UID is not the currently selected authoriser for this Payment Sheet.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
       if(uid===String(record.requesterUid||"")||uid===String(record.documentOwnerUid||""))throw fail("The requester/document owner cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
-      if(record.authoriserStatus!=="ASSIGNED"||!uid||String(authority?.uid||"")!==uid)throw fail("The assigned authoriser UID no longer matches the current delegated authority.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
-      if(!Array.isArray(decisions)||decisions.length<1||decisions.length>10)throw fail("Select at least one signed signer row for authorisation.",422,"PAYMENT_SHEET_DECISIONS_REQUIRED");
-      const checkedSignature=await validateSignatureInput(signature);
-      if(checkedSignature.type!=="drawn"||!String(checkedSignature.value||"").startsWith("data:image/png;base64,"))throw fail("The authoriser must draw a signature on this invitation page. Saved profile or typed signatures are not accepted.",422,"PAYMENT_SHEET_AUTHORISER_DRAWN_SIGNATURE_REQUIRED");
-      const signatureBytes=Uint8Array.from(atob(checkedSignature.value.slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
-      if(signatureBytes.length<16||signatureBytes.length>512*1024)throw fail("The drawn authoriser signature image is invalid or too large.",422,"PAYMENT_SHEET_AUTHORISER_SIGNATURE_INVALID");
-      const authoriserSignatureHash=await sha256Hex(signatureBytes);
       const seen=new Set(),prepared=[];
       for(const decision of decisions){
         const signerId=clean(decision?.signerId),choice=clean(decision?.decision).toUpperCase(),reason=clean(decision?.reason);
@@ -1131,7 +1069,6 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       record.compiledAuthorisedSignerIds=record.signers.filter(row=>row.status==="AUTHORISED").map(row=>String(row.signerId));
       record.compiledAuthorisedAt=at;
       for(const event of decisionEvents)await appendAudit(record,event);
-      if(allDecided){record.authoriserSessionTokenHash=null;record.authoriserSessionStatus="used";record.authoriserSessionExpiresAt=null;}
       await saveRecord(record);
       if(previousCompiledStorageId&&previousCompiledStorageId!==compiled.storageId){try{await storage.delete?.(previousCompiledStorageId);}catch{/* keep the committed decision when best-effort stale compilation cleanup fails */}}
       let requesterNotificationStatus="NOT_CONFIGURED";
