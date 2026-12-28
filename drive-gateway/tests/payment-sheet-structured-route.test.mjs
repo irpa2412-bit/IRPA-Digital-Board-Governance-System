@@ -117,7 +117,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const dispatchedRecord=await meta.get("paymentSheets",sheetId),issuedSecrets=[];
  for(const message of mail.filter(item=>item.kind==="signer")){
   const value=String(new URL(message.link).searchParams.get("emailSignToken")||"");
-  const parts=value.replace(/^irpa-payment-signer\\./,"").split(".");
+  const parts=value.replace(/^irpa-payment-signer\./,"").split(".");
   assert.equal(parts.length,3);
   assert.match(parts[2],/^[a-f0-9]{64}$/i,"payee bearer secret is 256-bit hexadecimal");
   const row=dispatchedRecord.signers.find(item=>item.signerId===parts[1]);
@@ -127,7 +127,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   issuedSecrets.push(parts[2]);
  }
  const authoriserValue=String(new URL(mail.find(item=>item.kind==="authoriser").link).searchParams.get("emailSignToken")||"");
- const authoriserParts=authoriserValue.replace(/^irpa-payment-authoriser\\./,"").split(".");
+ const authoriserParts=authoriserValue.replace(/^irpa-payment-authoriser\./,"").split(".");
  assert.equal(authoriserParts.length,2);
  assert.match(authoriserParts[1],/^[a-f0-9]{64}$/i,"authoriser bearer secret is 256-bit hexadecimal");
  assert.equal(dispatchedRecord.authoriserTokenHash,sha256Hex(Buffer.from(authoriserParts[1])));
