@@ -136,6 +136,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  const signerEmailToken=signerUrl.searchParams.get("emailSignToken");
  expect(signerEmailToken).toMatch(/^irpa-payment-signer\./);
  const signerToken=signerEmailToken.slice("irpa-payment-signer.".length);
+ const firstSignerId=signerToken.split(".")[1];
  const secondMailForIsolation=mail.emails.find(item=>item.kind==="signer"&&item.email===signer2Email);
  expect(secondMailForIsolation?.link).toBeTruthy();
  const secondTokenForIsolation=String(new URL(secondMailForIsolation.link).searchParams.get("emailSignToken")||"").replace(/^irpa-payment-signer\./,"");
