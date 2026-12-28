@@ -171,6 +171,8 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
     ]),
     hierarchy: Object.freeze(translatedNodes.map(node => Object.freeze({
       sourceRef: node.sourceRef,
+      positionUid: node.positionUid,
+      positionIdentityKey: node.positionIdentityKey,
       displayName: node.displayName,
       nodeType: node.nodeType,
       parentNodeRefs: node.parentNodeRefs,
