@@ -45,8 +45,8 @@ test("registered IRPA Member can create a structured Payment Sheet through the r
  assert.equal(record.requesterRole,"Member","the requester role is recorded from the active Member Register identity");
  assert.equal(record.requesterRegisterCollection,"members");
  assert.equal(record.authoriserStatus,"ASSIGNED");
- assert.equal(record.authoriserEmail,"ed@example.org");
- assert.equal(record.authoriserUid,"ed-uid","the ED is assigned before dispatch is possible");
+ assert.equal(record.authoriserEmail,"delegate@example.org");
+ assert.equal(record.authoriserUid,"delegate-uid","the delegated authoriser is assigned before dispatch is possible");
  assert.equal(mail.length,0,"create route stores the draft; dispatch remains the explicit send route");
 });
 
