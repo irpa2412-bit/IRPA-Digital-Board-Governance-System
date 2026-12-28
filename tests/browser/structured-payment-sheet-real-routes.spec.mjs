@@ -56,6 +56,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.setViewportSize({width:390,height:844});
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender");
  await expect(page.getByRole("heading",{name:"Payment Sheet"})).toBeVisible();
+ await page.getByLabel("Payment Sheet authoriser email").fill("delegate@example.org");
  await assertPaymentSheetContrast(page,"palette");
  await expect(page.getByLabel("Payment sheet title")).toHaveCount(0);
  await expect(page.getByLabel("Payment period")).toHaveCount(0);
@@ -78,6 +79,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.screenshot({path:test.info().outputPath("03-negative-days.png"),fullPage:true});
  await page.getByLabel("Days 1").fill("4");
  await page.getByLabel("Payee payment method 1").selectOption("bank_account");
+ await page.getByLabel("Payment Sheet authoriser email").fill("delegate@example.org");
  await expect(page.getByTestId("payment-sheet-row-total-1")).toContainText("100,000.00 TZS");
  await expect(page.getByTestId("payment-sheet-grand-total")).toContainText("100,000.00 TZS");
  await expect(page.getByRole("button",{name:"Send signature requests"})).toBeVisible();

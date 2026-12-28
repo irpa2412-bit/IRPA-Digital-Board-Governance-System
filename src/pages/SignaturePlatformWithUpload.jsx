@@ -19,35 +19,27 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
  const [signingType,setSigningType]=useState("");
  const [declarationAccepted,setDeclarationAccepted]=useState(false);
  const [declarationAcceptedAt,setDeclarationAcceptedAt]=useState("");
- const [paletteAccess,setPaletteAccess]=useState({status:"checking"});
+ const [paletteAccess,setPaletteAccess]=useState({status:"checking",reason:""});
  const paymentSheetPaletteAllowed=paletteAccess.status==="allowed";
  useEffect(()=>{
   let active=true,requestVersion=0;
-  const checkAuthority=async(current,version)=>{
-   setPaletteAccess({status:"checking"});
-   if(!current){if(active&&version===requestVersion)setPaletteAccess({status:"denied"});return;}
+  const checkRequester=async(current,version)=>{
+   setPaletteAccess({status:"checking",reason:""});
+   if(!current){if(active&&version===requestVersion)setPaletteAccess({status:"denied",reason:"Sign in with an active IRPA Member or Employee account to prepare a Payment Sheet."});return;}
    try{
-    let gateway=String(getGoogleDriveGatewayUrl()||"");
-    while(gateway.endsWith("/"))gateway=gateway.slice(0,-1);
-    if(!gateway)throw new Error("Gateway unavailable");
-    const response=await fetch(gateway+"/api/payment-sheets/palette-access",{headers:{Authorization:"Bearer "+await current.getIdToken(),Accept:"application/json"},credentials:"omit",cache:"no-store"});
+    const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
+    if(!gateway)throw new Error("The secure Gateway URL is unavailable.");
+    const response=await fetch(gateway+"/api/payment-sheets/palette-access",{headers:{Authorization:"Bearer "+await current.getIdToken(true),Accept:"application/json"},credentials:"omit",cache:"no-store"});
     const result=await response.json().catch(()=>({}));
-    if(!response.ok||result.ok!==true)throw new Error("Authority check failed");
-    if(active&&version===requestVersion)setPaletteAccess({status:result.allowed===true?"allowed":"denied"});
-   }catch{
-    if(active&&version===requestVersion)setPaletteAccess({status:"denied"});
-   }
+    if(!response.ok||result.ok!==true)throw new Error(result.error||"The Member/Employee register check is unavailable.");
+    if(active&&version===requestVersion)setPaletteAccess({status:result.allowed===true?"allowed":"denied",reason:result.allowed===true?"": "No active Member or Employee register record is linked to this signed-in account."});
+   }catch(error){if(active&&version===requestVersion)setPaletteAccess({status:"denied",reason:error?.message||"The Member/Employee register check failed."});}
   };
-  const unsubscribe=onAuthStateChanged(auth,current=>{
-   const version=++requestVersion;
-   void checkAuthority(current,version);
-  });
+  const unsubscribe=onAuthStateChanged(auth,current=>{const version=++requestVersion;void checkRequester(current,version);});
   return()=>{active=false;unsubscribe();};
  },[]);
  useEffect(()=>{
-  if(paletteAccess.status!=="allowed"&&signingType==="PAYMENT_SHEET"){
-   setSigningType("");
-  }
+  if(paletteAccess.status!=="allowed"&&signingType==="PAYMENT_SHEET")setSigningType("");
  },[paletteAccess.status,signingType]);
 
  return <div className="signature-portal-scope">
@@ -104,8 +96,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
          </span>
         </label>}
        </div>
-       {paletteAccess.status==="checking"&&<p className="signature-confidential-payment-locked" role="status">Checking access to the Payment Sheet palette…</p>}
-       {paletteAccess.status==="denied"&&<p className="signature-confidential-payment-locked" role="status">The Payment Sheet palette is restricted to the Executive Director, Director of Internal Oversight and registered Finance Persons. This account is not authorised; NORMAL signing remains available.</p>}
+       {paletteAccess.status==="denied"&&<p className="signature-confidential-payment-locked" role="status" data-testid="payment-sheet-palette-access-denied">{paletteAccess.reason||"An active IRPA Member or Employee register identity is required to initiate a Payment Sheet."}</p>}
        {signingType&&<p className="signature-type-choice-group__selected" role="status" aria-live="polite">{signingType==="NORMAL"?"Selected: NORMAL — standard document-signing workflow.":"Selected: PAYMENT SHEET — individual payee signing documents."}</p>}
       </fieldset>}
   </section>

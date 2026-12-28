@@ -1,4 +1,5 @@
 import React,{useCallback,useEffect,useState} from "react";
+import {onAuthStateChanged} from "firebase/auth";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 
@@ -7,7 +8,7 @@ const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",c
 const input={width:"100%",boxSizing:"border-box",padding:9,border:"1px solid var(--border)",borderRadius:7,background:"var(--surface)",color:"var(--text)"};
 
 export default function PaymentSheetAuthorisationInbox(){
- const [available,setAvailable]=useState(false),[authority,setAuthority]=useState(null),[tasks,setTasks]=useState([]);
+ const [available,setAvailable]=useState(false),[authority,setAuthority]=useState(null),[tasks,setTasks]=useState([]),[availabilityReason,setAvailabilityReason]=useState("Sign in to check whether you have Payment Sheet authorisation tasks.");
  const [decisions,setDecisions]=useState({}),[loading,setLoading]=useState(true),[busyId,setBusyId]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState("");
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
  const refresh=useCallback(async()=>{
@@ -21,9 +22,9 @@ export default function PaymentSheetAuthorisationInbox(){
     credentials:"omit",cache:"no-store"
    });
    const data=await response.json().catch(()=>({}));
-   if(response.status===403){setAvailable(false);setAuthority(null);setTasks([]);return;}
+   if(response.status===403){setAvailable(false);setAuthority(null);setTasks([]);setAvailabilityReason("No authorisation items are assigned to this account: only the current Executive Director or an active ED delegate can decide signed Payment Sheet rows.");return;}
    if(!response.ok||data.ok!==true)throw new Error(data.error||"Pending Payment Sheet authorisations are unavailable.");
-   setAvailable(true);setAuthority(data.authority||null);setTasks(Array.isArray(data.tasks)?data.tasks:[]);
+   setAvailable(true);setAvailabilityReason("");setAuthority(data.authority||null);setTasks(Array.isArray(data.tasks)?data.tasks:[]);
    setDecisions(old=>{
     const next={};
     for(const task of data.tasks||[]){
@@ -32,10 +33,10 @@ export default function PaymentSheetAuthorisationInbox(){
     }
     return next;
    });
-  }catch(e){setError(e?.message||"Unable to retrieve Payment Sheet authorisations.");}
+  }catch(e){const reason=e?.message||"Unable to retrieve Payment Sheet authorisations.";setAvailable(false);setAuthority(null);setTasks([]);setAvailabilityReason("No authorisation items are shown: "+reason);setError(reason);}
   finally{setLoading(false);}
  },[gateway]);
- useEffect(()=>{void refresh();},[refresh]);
+ useEffect(()=>{const unsubscribe=onAuthStateChanged(auth,()=>{void refresh();});return unsubscribe;},[refresh]);
  const update=(sheetId,signerId,field,value)=>setDecisions(old=>({
   ...old,[sheetId]:{...(old[sheetId]||{}),[signerId]:{...(old[sheetId]?.[signerId]||{decision:"",reason:""}),[field]:value}}
  }));
@@ -58,9 +59,7 @@ export default function PaymentSheetAuthorisationInbox(){
   }catch(e){setError(e?.message||"The authorisation decision failed.");}
   finally{setBusyId("");}
  };
- if(!available&&!loading&&!error)return null;
- if(!available&&loading)return null;
- return <section style={panel} data-payment-sheet-authorisation-inbox="true" aria-label="Pending Payment Sheet authorisations">
+ return <section style={panel} data-testid="payment-sheet-authorisation-pane" data-payment-sheet-authorisation-inbox="true" aria-label="Payment Sheet authorisation pane">
   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
    <div><span className="eyebrow">PAYMENT SHEET</span><h2 style={{margin:"4px 0"}}>Pending signer-row authorisations</h2>
     {authority&&<p style={{margin:"4px 0",opacity:.8}}>Verified authority: <strong>{authority.role}</strong> · {authority.capacity}</p>}
@@ -70,7 +69,8 @@ export default function PaymentSheetAuthorisationInbox(){
   {loading&&<p role="status">Checking pending authorisations…</p>}
   {error&&<p role="alert">{error}</p>}
   {message&&<p role="status">{message}</p>}
-  {!loading&&tasks.length===0&&<p>No signed rows are currently awaiting your decision.</p>}
+  {!loading&&!available&&<p role="status" data-testid="payment-sheet-authorisation-empty-reason">{availabilityReason}</p>}
+  {!loading&&available&&tasks.length===0&&<p role="status" data-testid="payment-sheet-authorisation-empty-reason">No signed signer rows are currently awaiting your decision. This authorisation pane remains open; refresh to check again.</p>}
   {tasks.map(task=><article key={task.id} style={{marginTop:14,padding:12,border:"1px solid var(--border)",borderRadius:9,background:"var(--surface)"}}>
    <h3 style={{margin:"0 0 4px"}}>{task.title}</h3>
    <p style={{margin:"0 0 10px",opacity:.78}}>{task.period} · Reference {task.id} · {task.status}</p>

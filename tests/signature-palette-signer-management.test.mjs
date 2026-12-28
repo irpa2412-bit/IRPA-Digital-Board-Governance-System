@@ -65,16 +65,18 @@ test("the structured Payment Sheet is the payment-specific palette exposed in Si
   assert.ok(palette.includes('data-payment-sheet-palette="structured"'));
   assert.ok(palette.includes('background:"var(--panel, #fff)"'),"preserve the original Payment Sheet entry-pane background");
   assert.ok(!palette.includes('color:"var(--text)"'),"do not change the existing Payment Sheet entry-pane foreground");
-  assert.ok(!palette.includes("authoriserEmail"),"authoriser nomination belongs to the requester register after payee signing, not the sheet entry pane");
+  assert.ok(palette.includes("authoriserEmail"),"the requester must nominate a verified ED or active ED delegate before sending invitations");
+  assert.ok(palette.includes('aria-label="Payment Sheet authoriser email"'));
   assert.ok(palette.includes("/api/payment-sheets/structured"));
   assert.ok(!palette.includes("sourceUrl="));
   assert.ok(!palette.includes("maskingRegion"));
 });
 
-test("authoriser reassignment belongs to the requester owner link after signing, not the Payment Sheet entry pane",()=>{
+test("authoriser nomination starts in the Payment Sheet entry pane and reassignment remains available in the requester owner link",()=>{
  const palette=fs.readFileSync("src/pages/StructuredPaymentSheetPalette.jsx","utf8");
  const ownerPage=fs.readFileSync("src/pages/PaymentSheetSigningPage.jsx","utf8");
- assert.ok(!palette.includes("authoriserEmail"));
+ assert.ok(palette.includes("authoriserEmail"),"the requester nominates the ED or active ED delegate before invitations are sent");
+ assert.ok(palette.includes('aria-label="Payment Sheet authoriser email"'));
  assert.ok(ownerPage.includes("collection.canReassignAuthoriser"));
  assert.ok(ownerPage.includes('Owner link replacement authoriser email'));
  assert.ok(ownerPage.includes('/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/authoriser'));
@@ -128,7 +130,7 @@ test("structured Payment Sheet calculates row and grand totals and sends to the 
  assert.ok(palette.includes("IRPA-PAYMENT-SHEET-DECLARATION-1.0"));
  assert.ok(palette.includes("paymentSheetDeclaration,signers"));
  assert.ok(palette.includes("actorUid:current.uid"));
- assert.ok(palette.includes('disabled={busy||!totalsSafe||!declarationAccepted||!declarationAcceptedAt||(dataMode==="ACTUAL"&&!actualConfirmed)}'));
+ assert.ok(palette.includes('disabled={busy||!totalsSafe||!declarationAccepted||!declarationAcceptedAt||!emailPattern.test(authoriserEmail.trim().toLowerCase())||(dataMode==="ACTUAL"&&!actualConfirmed)}'));
 });
 
 test("both signature palettes are gated by the declaration before either can open",()=>{
@@ -197,11 +199,23 @@ test("payment signing uses a payment-only pad copy while the shared signature pa
   assert.ok(paymentPage.includes('selectBankRecord(bank)'));
 });
 
-test("Payment Sheet palette requires the existing registered office authority after the declaration",()=>{
+test("Payment Sheet palette requires an active Member or Employee register identity after the declaration",()=>{
   assert.ok(uploadSource.includes('"/api/payment-sheets/palette-access"'));
   assert.ok(uploadSource.includes('const paymentSheetPaletteAllowed=paletteAccess.status==="allowed"'));
   assert.ok(uploadSource.includes("{paymentSheetPaletteAllowed&&<label"));
   assert.ok(uploadSource.includes('declarationAccepted&&paymentSheetPaletteAllowed&&signingType==="PAYMENT_SHEET"'));
   assert.ok(uploadSource.includes('paletteAccess.status==="denied"'));
-  assert.ok(uploadSource.includes("registered Finance Persons"));
+  assert.ok(uploadSource.includes("active IRPA Member or Employee account"));
+  assert.ok(uploadSource.includes("getIdToken(true)"));
+});
+
+test("Payment Sheet authorisation pane remains mounted with an explanatory empty state",()=>{
+  const pane=fs.readFileSync("src/pages/PaymentSheetAuthorisationInbox.jsx","utf8");
+  assert.ok(pane.includes('data-testid="payment-sheet-authorisation-pane"'));
+  assert.ok(pane.includes("onAuthStateChanged(auth"),"the pane refreshes when the signed-in identity resolves or changes");
+  assert.ok(pane.includes('data-testid="payment-sheet-authorisation-empty-reason"'));
+  assert.ok(pane.includes("No authorisation items are assigned to this account"));
+  assert.ok(pane.includes("No signed signer rows are currently awaiting your decision."));
+  assert.doesNotMatch(pane,/if\(!available&&!loading&&!error\)return null/);
+  assert.doesNotMatch(pane,/if\(!available&&loading\)return null/);
 });
