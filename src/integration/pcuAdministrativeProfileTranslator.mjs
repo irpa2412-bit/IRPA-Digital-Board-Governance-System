@@ -190,7 +190,7 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
       mandateScopeMustNotBeExpanded: true,
       delegationStatusScopeLimitsAndDatesMustBePreserved: true,
       effectiveAuthorityRequiresAuthoritativeApprovalAndActionTimeValidation: true,
-      pcUContextAloneGrantsOperationalPermissions: false
+      pcuContextAloneGrantsOperationalPermissions: false
     })
   });
 
