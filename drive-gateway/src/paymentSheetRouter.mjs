@@ -234,10 +234,10 @@ export async function handlePaymentSheetRoute(request,ctx){
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&particularsMatch){
-   const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Payment particulars are required.");}
+   let body;try{body=await request.json();}catch{throw fail("Payment particulars are required.");}
    const sendSignerNotice=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
-   const result=await withPaymentSheetLock(ctx,particularsMatch[1],()=>service.saveParticulars({id:particularsMatch[1],signerId:particularsMatch[2],particulars:body.particulars,actor:user,sendSignerNotice,appUrl:ctx.appUrl}));
-   return json(result,200,{"cache-control":"no-store",...headers});
+   const result=await withPaymentSheetLock(ctx,particularsMatch[1],()=>service.saveParticulars({id:particularsMatch[1],signerId:particularsMatch[2],sessionToken:String(request.headers.get("X-Payment-Session")||body.sessionToken||""),particulars:body.particulars,sendSignerNotice,appUrl:ctx.appUrl}));
+   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="POST"&&mobileMatch){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("Mobile verification result is required.");}
