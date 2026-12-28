@@ -951,6 +951,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           authoriserNotificationStatus="FAILED";
           await appendAudit(record,{event:"PAYMENT_SHEET_SIGNED_ROW_AUTHORISER_NOTICE_FAILED",actorIdentityType:"PAYMENT_SIGNER_BEARER",signerId:row.signerId,authoriserUid:String(record.authoriserUid),at:now().toISOString(),code:String(error?.code||"MAIL_DELIVERY_FAILED")});
         }
+        }
       }
       if(notificationStatus!=="NOT_CONFIGURED"||authoriserNotificationStatus!=="NOT_ASSIGNED")await saveRecord(record);
       return {ok:true,status:row.status,allSigned:isStructuredPaymentSheet(record)?record.signers.every(item=>["SIGNED","AUTHORISED","REJECTED"].includes(String(item.status))):record.status==="SIGNED",signedAt:at,notificationStatus,authoriserNotificationStatus,compiledSheetHash:record.compiledSheetHash};

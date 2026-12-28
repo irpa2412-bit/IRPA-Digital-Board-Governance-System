@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolvePaymentEmailSigningRoute } from "../src/utils/paymentSheetEmailRoute.mjs";
-import { resolvePaymentSheetRoute, resolvePaymentEmailSigningRoute as resolveLegacySharedPaymentEmailSigningRoute } from "../src/utils/signature/paymentSheetRoute.mjs";
+import { resolvePaymentSheetRoute } from "../src/utils/signature/paymentSheetRoute.mjs";
 
 test("ordinary Signature Portal navigation keeps the existing workspace",()=>{
  assert.equal(resolvePaymentSheetRoute("?portal=Signature%20Platform"),null);
@@ -20,9 +20,13 @@ test("Payment Sheet authoriser email links identify one document but never suppl
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678"),{mode:"authoriser",sheetId:"sheet_12345678"});
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678."+secret),{mode:"authoriser",sheetId:"sheet_12345678"},"historic bearer suffixes are ignored and do not grant access");
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678.short"),{mode:"invalid"});
- assert.deepEqual(resolveLegacySharedPaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678"),{mode:"invalid"},"the generic email-signature parser does not become an authoriser pathway");
- assert.deepEqual(resolveLegacySharedPaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678."+secret),{mode:"invalid"},"historic authoriser bearer suffixes are not accepted by the generic email-signature parser");
- assert.deepEqual(resolveLegacySharedPaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678.short"),{mode:"invalid"});
+});
+
+test("authoriser email identifiers use only the dedicated authenticated Payment Sheet route",()=>{
+ const page=readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
+ assert.match(page,/paymentSheetEmailRoute\.mjs/);
+ assert.match(page,/<PaymentSheetAuthoriserPage sheetId=\{route\.sheetId\}\s*\/>);
+ assert.doesNotMatch(page,/authoriserToken/,"the email entry page never forwards a bearer authoriser token");
 });
 
 test("payment owner collection link selects only the owner collection page",()=>{
