@@ -1004,6 +1004,11 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(authority.authorityRole==="ED Delegate"&&(authority.capacity!=="DELEGATE"||!String(authority.delegationId||"")))throw fail("A current ED delegation record is required for an alternate authoriser.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
       if(uid!==String(record.authoriserUid||"")||record.authoriserStatus!=="ASSIGNED")throw fail("The signed-in UID is not the currently selected authoriser for this Payment Sheet.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
       if(uid===String(record.requesterUid||"")||uid===String(record.documentOwnerUid||""))throw fail("The requester/document owner cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+      const validatedSignature=await validateSignatureInput(signature);
+      if(validatedSignature.type!=="drawn")throw fail("A drawn or explicitly confirmed saved PNG signature is required for Payment Sheet authorisation.",422,"PAYMENT_SHEET_AUTHORISER_SIGNATURE_REQUIRED");
+      const signaturePayload=validatedSignature.value.slice("data:image/png;base64,".length);
+      const signatureBytes=Uint8Array.from(atob(signaturePayload),character=>character.charCodeAt(0));
+      const authoriserSignatureHash=await sha256Hex(signatureBytes);
       const seen=new Set(),prepared=[];
       for(const decision of decisions){
         const signerId=clean(decision?.signerId),choice=clean(decision?.decision).toUpperCase(),reason=clean(decision?.reason);
