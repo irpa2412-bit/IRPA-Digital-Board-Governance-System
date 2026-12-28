@@ -187,7 +187,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal((await rejectedNomination.json()).authoriserAssigned,false,"an unauthorised email is returned as no authoriser");
  current=await meta.get("paymentSheets",sheetId);
  assert.equal(current.authoriserStatus,"NO_AUTHORISER");
- const assigned=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"ed@example.org"}});
+ const assigned=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"delegate@example.org"}});
  assert.equal(assigned.status,200);
  assert.equal((await assigned.json()).authoriserAssigned,true);
  current=await meta.get("paymentSheets",sheetId);
