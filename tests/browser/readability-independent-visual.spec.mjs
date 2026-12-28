@@ -1,0 +1,174 @@
+import {test,expect} from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
+import {mockAccessAuthoritySession} from "./helpers/mock-access-authority-session.mjs";
+import {inspectPage,failures,coverage,blockedRequests} from "../../scripts/independent-visual-readability-engine.mjs";
+
+const roles=[
+ {role:"Administrator",email:"irpa-browser-fixture-admin@example.test",password:"FixtureOnly-Password-2026!"},
+ {role:"Board Secretary / ED dual authority",email:"irpa-browser-fixture-two-role@example.test",password:"FixtureOnly-Authority-2026!",choice:"Board Secretary"},
+ {role:"Board Secretary / ED / Administrator",email:"irpa-browser-fixture-multi-role@example.test",password:"FixtureOnly-Authority-2026!",choice:"Administrator"},
+ {role:"Executive Director",email:"irpa-browser-fixture-one-role@example.test",password:"FixtureOnly-Authority-2026!",choice:"Executive Director"},
+ {role:"Board Member",email:"irpa-startup-board@example.test",password:"FixtureOnly-Authority-2026!"},
+ {role:"Programme Officer",email:"irpa-startup-staff@example.test",password:"FixtureOnly-Authority-2026!"}
+];
+const applicationRoles=["Accountant","Board Secretary","Communication & Media","Communication and Media","Communications & Media","Communications & Media Officer","Communications Manager","Communications Officer","Communications and Media","Community Development Director","Director Community Development","Director Environment","Director Field Operations","Director Finance & Administration","Director Finance and Administration","Director Human Resources","Director Internal Oversight","Director Livestock","Director Operations","Director Outreach","Director Research","Director of Finance and Administration","Director, Research, Statistics and Knowledge","Environment Director","Environment Officer","Executive Director","Field Assistant","Finance Manager","Finance Officer","Finance Personnel","GIS Officer","GIS Specialist","GIS Technician","HR Manager","IT Specialist","Information Technology Officer","Internal Oversight Director","Livestock Director","Media Manager","Media Officer","Monitoring & Evaluation Officer","Outreach Director","Procurement Manager","Procurement Officer","Procurement Team Member","Project Officer","Public Relations Officer","Rangeland Officer","Research Directorate Director","Research Manager","Research Officer","Research, Statistics & Knowledge Officer","Secretary to the Board"];
+for(const role of applicationRoles){const slug=role.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");roles.push({role,email:"irpa-visual-role-"+slug+"@example.test",password:"FixtureOnly-Authority-2026!"})}
+const expected=["IT Operations","Dashboard","Role Descriptions","Job Description Administration","Induction and Orientation","Induction Applications","Board Members Registration","Members & Personnel","Invitations","Meetings","Resolutions","Voting","Actions","Documents","Policies and Strategic Plans","Signature Platform","Decisions","Authorization & Approvals","Employee Payments","Research, Statistics and Knowledge","Finance Portfolio","Procurement","Reports","Audit Trail","Grant Intelligence & Funding Opportunities","Communication & Media","GIS Mapping","Downloads","Settings","Add Administrator","Department and Archive Registry","Department Portal Builder","External Auditor Portal","Auditors & Special Invitees","Administrative Profiles & Archives","Executive Director Oversight","Board Secretary Oversight","Meeting Room","Participants","My Documents","Department Documents","Shared With Me","Signing Workspace","Post-Signature Work","Final Archive","Upload Document","Retrieve Archived Documents"];
+const loopback=new Set(["127.0.0.1","localhost","::1"]);
+const visited=new Set();
+
+async function login(page,fixture){
+ await mockAccessAuthoritySession(page);
+ await page.route("**/*",async route=>{
+  const url=new URL(route.request().url());
+  if(loopback.has(url.hostname))return route.fallback();
+  blockedRequests.push({role:fixture.role,fixture:fixture.email,url:url.origin+url.pathname,method:route.request().method()});
+  return route.abort("blockedbyclient");
+ });
+ await page.goto("/");
+ await page.locator('.auth-card input[type="email"]').fill(fixture.email);
+ await page.locator('.auth-card input[type="password"]').fill(fixture.password);
+ await page.getByRole("button",{name:"Sign In Securely"}).click();
+ await expect(page.locator(".topbar h2")).toContainText(/Dashboard|Portal/,{timeout:45000});
+ if(fixture.choice){
+  const gate=page.locator(".authority-capacity-gate");
+  if(await gate.count()){await gate.getByRole("radio",{name:new RegExp(fixture.choice,"i")}).click();await gate.getByRole("button",{name:"Enter Authorized Pathway"}).click()}
+ }
+}
+async function captureNavigationFailure(page,fixture,portal,reason){
+ const dir="artifacts/independent-visual-readability";fs.mkdirSync(dir,{recursive:true});
+ const key=(fixture.role+"_"+fixture.email+"_"+portal+"_NAV-FAIL").replace(/[^a-z0-9_-]/gi,"_");
+ await page.evaluate(message=>{const n=document.createElement("div");n.textContent="VISUAL AUDIT FAIL: "+message;n.setAttribute("data-irpa-visual-audit-marker","true");n.style.cssText="position:fixed;z-index:2147483647;top:4px;left:4px;right:4px;padding:12px;background:#b00020;color:#fff;border:4px solid #fff;font:bold 16px sans-serif";document.body.append(n)},String(reason));
+ await page.screenshot({path:path.join(dir,key+".png")});
+ await page.evaluate(()=>document.querySelectorAll("[data-irpa-visual-audit-marker]").forEach(n=>n.remove()));
+ return key+".png";
+}
+async function inspectCurrent(page,fixture,viewport,theme,name){
+ await inspectPage(page,{role:fixture.role,fixture:fixture.email,portal:name,viewport,theme});
+ visited.add(name);
+}
+async function openMobileNavigation(page){
+ const nav=page.locator(".mobile-global-nav");
+ if(!await nav.count())return null;
+ await nav.getByRole("button",{name:"Portals"}).click();
+ return page.getByRole("dialog",{name:"Mobile navigation"});
+}
+async function closeMobileNavigation(dialog,page){
+ const close=dialog.getByRole("button",{name:"Close"});
+ if(await close.count())await close.click();else await page.keyboard.press("Escape").catch(()=>{});
+}
+async function walkPortals(page,fixture,viewport,theme){
+ const mobile=page.locator(".mobile-global-nav");
+ if(await mobile.count()){
+  let dialog=await openMobileNavigation(page);
+  const parents=(await dialog.locator(".mobile-nav-sheet-list > button:not(.mobile-nav-subportal)").allTextContents()).map(v=>v.trim()).filter(Boolean);
+  await closeMobileNavigation(dialog,page);
+  for(const label of parents){
+   try{
+    dialog=await openMobileNavigation(page);
+    const parent=dialog.locator(".mobile-nav-sheet-list > button:not(.mobile-nav-subportal)").filter({hasText:label}).first();
+    await parent.click({timeout:2500});await page.waitForTimeout(120);
+    const children=(await dialog.locator("button.mobile-nav-subportal").allTextContents()).map(v=>v.trim()).filter(Boolean);
+    const title=(await page.locator(".topbar h2").first().textContent().catch(()=>""))?.trim()||label;
+    await closeMobileNavigation(dialog,page);
+    await inspectCurrent(page,fixture,viewport,theme,title+" · "+label);visited.add(label);
+    for(const child of children){
+     try{
+      dialog=await openMobileNavigation(page);
+      const parentAgain=dialog.locator(".mobile-nav-sheet-list > button:not(.mobile-nav-subportal)").filter({hasText:label}).first();
+      await parentAgain.click({timeout:1800});await page.waitForTimeout(70);
+      const sub=dialog.locator("button.mobile-nav-subportal").filter({hasText:child}).first();
+      await sub.click({timeout:1800});await page.waitForTimeout(120);
+      const childTitle=(await page.locator(".topbar h2").first().textContent().catch(()=>""))?.trim()||child;
+      await inspectCurrent(page,fixture,viewport,theme,childTitle+" · "+child);visited.add(child);
+      if(await dialog.count())await closeMobileNavigation(dialog,page);
+     }catch(error){failures.push({role:fixture.role,fixture:fixture.email,portal:child,screen:child,viewport,theme,element:"mobile sub-portal navigation",ratio:null,reason:"Could not open/test: "+error.message,screenshot:await captureNavigationFailure(page,fixture,child,error.message)})}
+    }
+   }catch(error){failures.push({role:fixture.role,fixture:fixture.email,portal:label,screen:label,viewport,theme,element:"mobile portal navigation",ratio:null,reason:"Could not open/test: "+error.message,screenshot:await captureNavigationFailure(page,fixture,label,error.message)})}
+  }
+ }else{
+  const select=page.locator(".desktop-webapp-navigation-roller select");
+  if(await select.count()){
+   const options=await select.locator("option").evaluateAll(items=>items.map(item=>({value:item.value,label:item.textContent.trim()})));
+   for(const option of options){try{await select.selectOption(option.value);await page.waitForTimeout(120);const title=(await page.locator(".topbar h2").first().textContent().catch(()=>""))?.trim()||option.label;await inspectCurrent(page,fixture,viewport,theme,title+" · "+option.label);visited.add(option.label)}catch(error){failures.push({role:fixture.role,fixture:fixture.email,portal:option.label,screen:option.label,viewport,theme,element:"navigation select",ratio:null,reason:error.message,screenshot:await captureNavigationFailure(page,fixture,option.label,error.message)})}}
+  }
+ }
+}
+async function walkBackNext(page,fixture,viewport,theme){
+ for(let i=0;i<60;i++){
+  const back=page.locator('.page-back-next-navigation button[aria-label^="Back to "]').first();
+  if(!await back.count()||await back.isDisabled())break;
+  try{await back.click({timeout:1500});await page.waitForTimeout(80)}catch{break}
+ }
+ for(let i=0;i<60;i++){
+  const next=page.locator('.page-back-next-navigation button[aria-label^="Next to "]').first();
+  if(!await next.count()||await next.isDisabled())break;
+  const label=(await next.getAttribute("aria-label")||"").replace(/^Next to /,"");
+  try{
+   await next.click({timeout:2500});await page.waitForTimeout(160);
+   const title=(await page.locator(".topbar h2").first().textContent().catch(()=>""))?.trim()||label;
+   await inspectCurrent(page,fixture,viewport,theme,title+" · "+label);visited.add(label);
+  }catch(error){failures.push({role:fixture.role,fixture:fixture.email,portal:label,screen:label,viewport,theme,element:"page back/next navigator",ratio:null,reason:"Could not open/test: "+error.message,screenshot:await captureNavigationFailure(page,fixture,label,error.message)});break}
+ }
+ const select=page.locator(".desktop-webapp-navigation-roller select").first();
+ if(await select.count()){
+  const options=await select.locator("option").evaluateAll(items=>items.map(item=>({value:item.value,label:item.textContent.trim()})));
+  for(const option of options){if(!option.value)continue;try{await select.selectOption(option.value);await page.waitForTimeout(100);const title=(await page.locator(".topbar h2").first().textContent().catch(()=>""))?.trim()||option.label;await inspectCurrent(page,fixture,viewport,theme,title+" · "+option.label);visited.add(option.label)}catch(error){failures.push({role:fixture.role,fixture:fixture.email,portal:option.label,screen:option.label,viewport,theme,element:"desktop sub-portal selector",ratio:null,reason:error.message,screenshot:await captureNavigationFailure(page,fixture,option.label,error.message)})}}
+ }
+}
+
+test("proof: invisible sample fails while readable sample passes",async({page})=>{
+ const prior=failures.length;
+ await page.route("**/__readability-proof.html",route=>route.fulfill({status:200,contentType:"text/html",body:fs.readFileSync("tests/fixtures/readability-proof.html","utf8")}));
+ await page.goto("/__readability-proof.html");
+ const elements=await inspectPage(page,{role:"PROOF",fixture:"proof",portal:"Proof",viewport:"proof",theme:"light"});
+ expect(elements.some(element=>element.text.includes("INTENTIONALLY INVISIBLE"))).toBeTruthy();
+ expect(elements.some(element=>element.text.includes("READABLE SAMPLE"))).toBeTruthy();
+ expect(failures.some(failure=>failure.fixture==="proof"&&failure.element.includes("#invisible-sample"))).toBeTruthy();
+ expect(failures.some(failure=>failure.fixture==="proof"&&failure.element.includes("#readable-sample"))).toBeFalsy();
+ failures.splice(prior);
+});
+
+for(const [index,fixture] of roles.entries()){
+ test("role access and readability smoke: "+fixture.role+" ["+fixture.email+"]",async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await login(page,fixture);
+  await inspectCurrent(page,fixture,"mobile","light","Dashboard");
+  if(index===0)await walkPortals(page,fixture,"mobile","light");
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({colorScheme:"dark"});
+  await page.reload();
+  await expect(page.locator(".topbar h2")).toContainText(/Dashboard|Portal/,{timeout:45000});
+  await inspectCurrent(page,fixture,"desktop","dark","Dashboard");
+  if(index===0)await walkBackNext(page,fixture,"desktop","dark");
+ });
+}
+
+test("complete portal, role-fixture and interaction-state coverage is mandatory",()=>{
+ const uncoveredPortals=expected.filter(portal=>![...visited].some(value=>value.toLowerCase().includes(portal.toLowerCase())));
+ const coveredFixtures=new Set(coverage.filter(item=>item.fixture&&item.fixture!=="proof").map(item=>item.fixture));
+ const uncoveredFixtures=roles.filter(fixture=>!coveredFixtures.has(fixture.email)).map(fixture=>fixture.email);
+ const uncoveredStates=coverage.filter(item=>item.fixture!=="proof").flatMap(item=>Object.entries(item.states||{}).filter(([state,status])=>!["tested","not-present"].includes(status)).map(([state,status])=>({fixture:item.fixture,portal:item.portal,state,status})));
+ expect(uncoveredPortals,"Every registered portal must be opened and inspected").toEqual([]);
+ expect(uncoveredFixtures,"Every declared application role must complete a browser session").toEqual([]);
+ expect(uncoveredStates,"Every available interaction state must be measured or explicitly absent").toEqual([]);
+ expect(failures,"All rendered readability failures must be repaired").toEqual([]);
+ expect(blockedRequests,"No non-loopback browser requests are permitted").toEqual([]);
+});
+
+test.afterAll(()=>{
+ const dir="artifacts/independent-visual-readability";fs.mkdirSync(dir,{recursive:true});
+ const uncoveredPortals=expected.filter(portal=>![...visited].some(value=>value.toLowerCase().includes(portal.toLowerCase())));
+ const coveredFixtures=new Set(coverage.filter(item=>item.fixture&&item.fixture!=="proof").map(item=>item.fixture));
+ const uncoveredFixtures=roles.filter(fixture=>!coveredFixtures.has(fixture.email)).map(fixture=>fixture.email);
+ const uncoveredStates=coverage.filter(item=>item.fixture!=="proof").flatMap(item=>Object.entries(item.states||{}).filter(([state,status])=>!["tested","not-present"].includes(status)).map(([state,status])=>({fixture:item.fixture,portal:item.portal,state,status})));
+ for(const portal of uncoveredPortals)failures.push({role:"ALL ROLES",fixture:"",portal,screen:"not opened",viewport:"all",theme:"all",element:"portal coverage",ratio:null,reason:"NOT COVERED — portal was not opened",screenshot:coverage[0]?.screenshot||null});
+ for(const fixture of uncoveredFixtures)failures.push({role:"ROLE FIXTURE",fixture,portal:"Role fixture",screen:"login",viewport:"mobile",theme:"light",element:"role browser session",ratio:null,reason:"ROLE NOT COVERED — login or browser audit did not complete",screenshot:null});
+ for(const item of uncoveredStates)failures.push({role:"ROLE FIXTURE",fixture:item.fixture,portal:item.portal,screen:item.portal,viewport:"all",theme:"all",element:item.state,ratio:null,reason:"INTERACTION STATE NOT COVERED: "+item.status,screenshot:null});
+ for(const request of blockedRequests)failures.push({role:request.role,fixture:request.fixture,portal:"Network",screen:"browser request",viewport:"all",theme:"all",element:request.url,ratio:null,reason:"Non-loopback request attempted: "+request.method,screenshot:null});
+ const report={generatedAt:new Date().toISOString(),thresholds:{normal:"4.5:1",large:"3:1",minimumFont:"12px"},coverage,failures,blockedNetworkAttempts:blockedRequests,uncoveredPortals,uncoveredRoleFixtures:uncoveredFixtures,uncoveredStates};
+ fs.writeFileSync(path.join(dir,"failure-register.json"),JSON.stringify(report,null,2)+"\n");
+ fs.writeFileSync(path.join(dir,"failure-register.csv"),["role,fixture,portal,screen,viewport,theme,element,ratio,reason,screenshot",...failures.map(failure=>[failure.role,failure.fixture||"",failure.portal,failure.screen,failure.viewport||"",failure.theme||"",failure.element,failure.ratio??"",failure.reason,failure.screenshot??""].map(value=>'"'+String(value).replaceAll('"','""')+'"').join(","))].join("\n")+"\n");
+ fs.writeFileSync(path.join(dir,"blocked-network-attempts.json"),JSON.stringify(blockedRequests,null,2)+"\n");
+});
