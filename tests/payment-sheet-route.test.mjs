@@ -121,4 +121,10 @@ test("payment bearer links remain reusable until signature or decision and autho
  assert.doesNotMatch(authoriser,/history\.replaceState/);
  assert.doesNotMatch(signer,/history\.replaceState/);
  assert.doesNotMatch(service,/authoriserTokenSecretForDelivery/,"raw authoriser bearer secrets are never persisted");
+ assert.match(service,/recipientDeliveryStatuses/,"approved rows are distributed to named Implementer and assigned Finance recipients");
+ assert.match(service,/financeCompiledPdf/,"Finance receives the final compiled authorised pages");
+ assert.match(router,/deliveryMatch/,"recipient document delivery is item scoped");
+ assert.match(router,/financeCompiledMatch/,"compiled Finance delivery is item scoped");
+ assert.match(service,/currentFinanceAttendantForRecord/,"Finance identity is re-resolved from the active register by UID");
+
 });
