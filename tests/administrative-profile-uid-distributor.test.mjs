@@ -51,8 +51,9 @@ test("unmatched UID remains explicit and is never guessed from email or registra
   const result = distributePcuUidContextToAdministrativeProfiles({
     principal, translatedPcuContext: translated,
     personnelRecords: [{ email: "staff@example.org", registrationNumber: "IRPA-1", recordRef: "employees/e-1", personRef: "people/p-1", recordType: "EMPLOYEE" }],
-    tenantId: "irpa"
+    tenantId: "irpa", subjectUid: "staff-uid-1"
   });
+  assert.equal(result.unresolvedSubjectUid, "staff-uid-1");
   assert.deepEqual(result.unresolvedAssignmentUids, ["staff-uid-1"]);
   assert.deepEqual(result.unresolvedDelegationUids, ["ed-uid", "delegate-uid"]);
 });
