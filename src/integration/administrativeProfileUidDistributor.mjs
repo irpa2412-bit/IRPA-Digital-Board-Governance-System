@@ -95,7 +95,9 @@ export function distributePcuUidContextToAdministrativeProfiles({
     const position = positionsByUid.get(positionUid);
     const personRecords = recordsByUid.get(personUid) || [];
     const requestedPersonRef = clean(appointment.personRef);
-    const matchingPeople = personRecords.filter(link => !requestedPersonRef || link.personRef === requestedPersonRef);
+    const matchingPeople = [...new Map(personRecords
+      .filter(link => !requestedPersonRef || link.personRef === requestedPersonRef)
+      .map(link => [link.personRef, link])).values()];
     if (!position || position.active === false || !personUid || matchingPeople.length !== 1) {
       appointmentIdentityLinks.push(Object.freeze({
         appointmentUid,
