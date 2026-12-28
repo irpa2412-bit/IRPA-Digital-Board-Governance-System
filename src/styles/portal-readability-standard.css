@@ -502,3 +502,23 @@
     margin-right: 0 !important;
   }
 }
+
+
+/* P1 cross-portal contrast repair: keep the Dashboard pane action dark enough
+   on its green surface, and use white text on the IT Operations blue action cards. */
+#root .app-shell main.content-area.dashboard-content-area .page.dashboard-command button.irpa-workspace-pane-collapse-toggle {
+  background: #155b3b !important;
+  background-color: #155b3b !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+#root .app-shell .content-area .page.it-operations-portal button.stat-card,
+#root .app-shell .content-area .page.it-operations-portal button.stat-card :where(span, strong, small, b) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+#root .app-shell .content-area .page.it-operations-portal button.stat-card {
+  background: linear-gradient(135deg, #084d89 0%, #0b5fa8 100%) !important;
+  background-color: #084d89 !important;
+}
