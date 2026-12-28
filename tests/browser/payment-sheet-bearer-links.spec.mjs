@@ -58,6 +58,10 @@ test("a selected signed-in authoriser confirms a signature and decides one payee
  await pane.getByLabel("Decision for Payee One").selectOption("AUTHORISED");
  await pane.getByLabel("Decision for Payee Two").selectOption("REJECTED");
  await pane.getByLabel("Rejection reason for Payee Two").fill("Supporting particulars need correction.");
+ await page.getByRole("button",{name:"Submit selected decision"}).click();
+ await expect(pane.getByRole("alert")).toContainText("one signed payee row at a time");
+ expect(decisionRequest).toBeNull();
+ await pane.getByLabel("Decision for Payee Two").selectOption("");
  await page.getByRole("button",{name:"Draw my signature"}).click();
  const canvas=page.getByLabel("Draw signature"),bounds=await canvas.boundingBox();
  expect(bounds).toBeTruthy();
@@ -68,10 +72,6 @@ test("a selected signed-in authoriser confirms a signature and decides one payee
  await page.mouse.up();
  await page.getByRole("button",{name:"Confirm Signature"}).click();
  await expect(pane.getByText("Signature confirmed for this decision.")).toBeVisible();
- await page.getByRole("button",{name:"Submit selected decision"}).click();
- await expect(pane.getByRole("alert")).toContainText("one signed payee row at a time");
- expect(decisionRequest).toBeNull();
- await pane.getByLabel("Decision for Payee Two").selectOption("");
  await page.getByRole("button",{name:"Submit selected decision"}).click();
  await expect.poll(()=>decisionRequest).not.toBeNull();
  expect(decisionRequest.headers.authorization).toMatch(/^Bearer\s+/i);
