@@ -1417,11 +1417,13 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(await sha256Hex(bytes)!==asset.copyHash)throw fail("Signer-copy integrity check failed.",409,"PAYMENT_SHEET_COPY_HASH_MISMATCH");
       return {bytes,hash:asset.copyHash};
     },
-    async saveParticulars({id,signerId,particulars,actor,sendSignerNotice,appUrl}) {
+    async saveParticulars({id,signerId,sessionToken,particulars,sendSignerNotice,appUrl}) {
       const record=await getRecord(id),index=record.signers.findIndex(row=>row.signerId===String(signerId));
       if(index<0)throw fail("Signer row not found.",404);
-      const row=record.signers[index],isSigner=String(actor?.uid||"")===String(row.uid||"");
-      if(!isSigner)throw fail("Only the assigned signer may provide their receiving bank or mobile-money details.",403,"PAYMENT_PARTICULARS_SIGNER_ONLY");
+      const row=record.signers[index],sessionParts=String(sessionToken||"").split(".");
+      const sessionValid=sessionParts.length===3&&sessionParts[0]===id&&sessionParts[1]===String(signerId)&&await sha256Hex(new TextEncoder().encode(sessionParts[2]))===String(row.sessionTokenHash||"");
+      if(!sessionValid||row.sessionTokenStatus!=="active"||Date.parse(String(row.sessionExpiresAt||""))<=now().getTime())throw fail("An active item-scoped signer session is required to submit payment particulars.",403,"PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN");
+      const actor={uid:"PAYEE:"+String(row.signerId),email:String(row.email||"")};
       if(row.particularsMode!=="signer")throw fail("Signer-provided receiving details are required.",409,"PAYMENT_PARTICULARS_ENTRY_FORBIDDEN");
       if(!particulars||typeof particulars!=="object"||Array.isArray(particulars))throw fail("Payment particulars are required.");
       if(["PAID","AUTHORISED","REJECTED"].includes(String(row.status)))throw fail("Authorised or rejected payment particulars are locked; a decided row cannot be reopened.",409,"PAYMENT_PARTICULARS_LOCKED");
@@ -1456,7 +1458,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         next.emailLinkTokenHistory=[...(row.emailLinkTokenHistory||[]),...(oldHash?[{tokenHash:oldHash,status:"replaced",replacedAt:now().toISOString()}]:[])].slice(-20);
         next.tokenHash=issued.record.tokenHash;next.emailHash=issued.record.emailHash;next.invitationStatus="QUEUED";
         const base=String(appUrl||"").replace(/\/$/,"");
-        if(/^https:\/\//i.test(base))reissueLink=base+"/?paymentSignerToken="+encodeURIComponent(id+"."+row.signerId+"."+issued.token);
+        if(/^https:\/\//i.test(base))reissueLink=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-signer."+id+"."+row.signerId+"."+issued.token);
         record.status="IN_PROGRESS";
       }
       record.signers[index]=next;
