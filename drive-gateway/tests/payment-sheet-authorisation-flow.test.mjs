@@ -36,9 +36,14 @@ async function setup(data=record()){
   const signature=await storage.put({path:"payment-sheets/"+ID+"/signers/"+row.signerId+"/signature.json",bytes:payload,contentType:"application/json"});
   row.signatureStorageId=signature.id;
  }
+ const authoriserSecret="9".repeat(64);
+ data.authoriserTokenHash=await sha256Hex(new TextEncoder().encode(authoriserSecret));
+ data.authoriserTokenStatus="issued";
+ data.authoriserTokenExpiresAt="2026-12-28T10:00:00.000Z";
  await meta.create("paymentSheets",ID,data);
  const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async()=>true,now:()=>new Date("2026-12-27T09:00:00.000Z")});
- return {meta,storage,service};
+ const opened=await service.openAuthoriser({id:ID,token:ID+"."+authoriserSecret});
+ return {meta,storage,service,authoriserSessionToken:opened.sessionToken,authoriserToken:ID+"."+authoriserSecret};
 }
 
 test("authoriser can decide only complete signed rows and records the authority evidence",async()=>{
