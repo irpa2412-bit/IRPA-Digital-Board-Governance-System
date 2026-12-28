@@ -26,7 +26,8 @@ test("unverified, missing or non-Firebase identity cannot become a principal", (
 
 test("Administrative Profiles identity link is keyed by exact UID and preserves tenant and provenance", () => {
   const link = createInstitutionalUidLink({
-    principal,
+    verifierPrincipal: principal,
+    expectedUid: auth.uid,
     tenantId: "irpa",
     recordType: "EMPLOYEE",
     recordRef: "employees/employee-001",
@@ -34,6 +35,7 @@ test("Administrative Profiles identity link is keyed by exact UID and preserves 
     record: { uid: auth.uid, tenantId: "irpa", status: "ACTIVE", email: "staff@example.org" }
   });
   assert.equal(link.uid, auth.uid);
+  assert.equal(link.verifiedByUid, auth.uid);
   assert.equal(link.personRef, "person/employee-001");
   assert.equal(link.recordRef, "employees/employee-001");
   assert.equal(link.recordStatus, "ACTIVE");
@@ -42,7 +44,7 @@ test("Administrative Profiles identity link is keyed by exact UID and preserves 
 });
 
 test("email, name, registration number and document ID cannot substitute for UID", () => {
-  const common = { principal, tenantId: "irpa", recordType: "EMPLOYEE", recordRef: "employees/1", personRef: "person/1" };
+  const common = { verifierPrincipal: principal, expectedUid: auth.uid, tenantId: "irpa", recordType: "EMPLOYEE", recordRef: "employees/1", personRef: "person/1" };
   assert.throws(() => createInstitutionalUidLink({ ...common, record: { email: "staff@example.org", name: "Staff", registrationNumber: "IRPA-1" } }), e => e.code === "UID_RECORD_MISMATCH");
   assert.throws(() => createInstitutionalUidLink({ ...common, record: { id: auth.uid } }), e => e.code === "UID_RECORD_MISMATCH");
   assert.throws(() => createInstitutionalUidLink({ ...common, record: { uid: "another-uid" } }), e => e.code === "UID_RECORD_MISMATCH");
@@ -50,7 +52,7 @@ test("email, name, registration number and document ID cannot substitute for UID
 
 test("UID link rejects cross-tenant identity records", () => {
   assert.throws(() => createInstitutionalUidLink({
-    principal, tenantId: "irpa", recordType: "EMPLOYEE", recordRef: "employees/1", personRef: "person/1",
+    verifierPrincipal: principal, expectedUid: auth.uid, tenantId: "irpa", recordType: "EMPLOYEE", recordRef: "employees/1", personRef: "person/1",
     record: { uid: auth.uid, tenantId: "other-tenant" }
   }), e => e.code === "UID_TENANT_MISMATCH");
 });
