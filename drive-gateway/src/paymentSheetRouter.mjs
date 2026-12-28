@@ -5,6 +5,18 @@ const MAX_SOURCE_BYTES=10*1024*1024;
 const MAX_PNG_TOTAL_BYTES=20*1024*1024;
 const fail=(message,status=400,code="PAYMENT_SHEET_REQUEST_INVALID")=>Object.assign(new Error(message),{status,code});
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers});
+function authoriserRejection(resolution){
+ const code=String(resolution?.reasonCode||"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+ const messages={
+  PAYMENT_SHEET_AUTHORISER_EMAIL_INVALID:"Enter a valid email address for the current Executive Director or an active ED delegate.",
+  PAYMENT_SHEET_ED_REGISTER_AMBIGUOUS:"The current Executive Director appointment cannot be verified uniquely. No invitations were sent.",
+  PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED:"This email does not match an active Employee Register email. Enter the Executive Director's or an active ED delegate's registered email.",
+  PAYMENT_SHEET_AUTHORISER_EMAIL_AMBIGUOUS:"This email matches more than one Employee Register record. Use a unique registered email.",
+  PAYMENT_SHEET_ED_DELEGATION_REQUIRED:"This person is not currently delegated by the Executive Director to authorise Payment Sheets. Choose the current Executive Director or an active ED delegate. No invitations were sent.",
+  PAYMENT_SHEET_ED_DELEGATION_AMBIGUOUS:"More than one current ED delegation matches this person. Resolve the overlapping delegation records before sending."
+ };
+ return fail(messages[code]||"This person is not authorised to approve Payment Sheets. Choose the current Executive Director or an active ED delegate. No invitations were sent.",403,code);
+}
 async function requireFreshUser(ctx,request){const user=await ctx.authenticate(request);if(!user?.uid)throw fail("Authentication is required.",401,"AUTH_REQUIRED");if(typeof ctx.verifyFreshEmail!=="function")throw fail("Fresh Firebase email verification is unavailable.",503,"PAYMENT_SHEET_EMAIL_VERIFICATION_UNAVAILABLE");return ctx.verifyFreshEmail(user);}
 async function requireRegisteredRequester(ctx,user){
  if(typeof ctx.resolvePaymentSheetRequester!=="function")throw fail("The active Member/Employee register resolver is unavailable.",503,"PAYMENT_SHEET_REQUESTER_REGISTER_UNAVAILABLE");
@@ -111,10 +123,10 @@ export async function handlePaymentSheetRoute(request,ctx){
   if(method==="POST"&&authoriserAssignmentMatch){
    const user=await requireFreshUser(ctx,request);
    let body;try{body=await request.json();}catch{throw fail("An authoriser email is required.");}
-   let authoriserResolution=null;
-   if(typeof ctx.resolvePaymentSheetAuthoriserEmail==="function"){
-    try{authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(body.email);}catch{authoriserResolution=null;}
-   }
+   if(typeof ctx.resolvePaymentSheetAuthoriserEmail!=="function")throw fail("The Employee Register and ED delegation resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
+   const authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(body.email);
+   if(authoriserResolution?.authorised!==true)throw authoriserRejection(authoriserResolution);
+   if(String(authoriserResolution.uid||"")===String(user.uid||""))throw fail("The requester cannot authorise their own Payment Sheet. Choose another current ED-authorised person.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
    const result=await withPaymentSheetLock(ctx,authoriserAssignmentMatch[1],()=>service.assignAuthoriser({id:authoriserAssignmentMatch[1],actor:user,email:body.email,authoriserResolution}));
    return json(result,200,{"cache-control":"no-store",...headers});
   }
@@ -128,7 +140,11 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);
    const requester=await requireRegisteredRequester(ctx,user);
    let body;try{body=await request.json();}catch{throw fail("Structured payment-sheet entries are invalid.");}
-   const result=await service.createStructured({input:body,requester});
+   if(typeof ctx.resolvePaymentSheetAuthoriserEmail!=="function")throw fail("The Employee Register and ED delegation resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
+   const authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(body.authoriserEmail);
+   if(authoriserResolution?.authorised!==true)throw authoriserRejection(authoriserResolution);
+   if(String(authoriserResolution.uid||"")===String(user.uid||""))throw fail("The requester cannot authorise their own Payment Sheet. Choose another current ED-authorised person; no invitations were sent.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+   const result=await service.createStructured({input:body,requester,authoriserResolution});
    return json(result,201,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&preparePath){
