@@ -27,18 +27,19 @@ export function createFinancialApprovalRouter(deps) {
     return statuses.some(value=>["active","activated","registered"].includes(value));
   };
   const registerRoles=record=>{
-    const roles=[record?.role,record?.title,record?.position,record?.departmentalRole];
-    const at=Date.now();
+    const at=Date.now(),hasCurrentAppointment=Boolean(record?.currentAppointment&&typeof record.currentAppointment==="object");
     const appointmentIsCurrent=appointment=>{
       if(!appointment||typeof appointment!=="object")return false;
       const from=appointment.effectiveFrom||appointment.startDate||appointment.validFrom;
       const to=appointment.effectiveTo||appointment.endDate||appointment.validTo;
       const start=from?Date.parse(from):NaN,end=to?Date.parse(to):NaN;
-      return (!Number.isFinite(start)||start<=at)&&(!Number.isFinite(end)||end>=at);
+      return Number.isFinite(start)&&start<=at&&(!Number.isFinite(end)||end>=at);
     };
-    if(appointmentIsCurrent(record?.currentAppointment))roles.push(record.currentAppointment.title,record.currentAppointment.position,record.currentAppointment.designation);
+    const directCurrent=!hasCurrentAppointment||appointmentIsCurrent(record.currentAppointment);
+    const roles=directCurrent?[record?.role,record?.title,record?.position,record?.departmentalRole]:[];
+    if(hasCurrentAppointment&&directCurrent)roles.push(record.currentAppointment.title,record.currentAppointment.position,record.currentAppointment.designation);
     for(const appointment of Array.isArray(record?.appointments)?record.appointments:[])if(appointment?.current!==false&&appointmentIsCurrent(appointment))roles.push(appointment?.title,appointment?.position,appointment?.designation);
-    for(const value of [record?.roles,record?.assignedRoles,record?.selectedRoles])if(Array.isArray(value))roles.push(...value);
+    if(directCurrent)for(const value of [record?.roles,record?.assignedRoles,record?.selectedRoles])if(Array.isArray(value))roles.push(...value);
     return [...new Set(roles.map(value=>clean(value)).filter(Boolean))];
   };
 
