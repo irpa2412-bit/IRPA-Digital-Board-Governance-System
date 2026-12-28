@@ -17,7 +17,7 @@ test("authorised row delivery reaches the named Implementer and register-resolve
  const signaturePayload=new TextEncoder().encode(JSON.stringify({type:"typed",value:"Payee One",signerName:"Payee One",signedDate:"2026-12-28"}));
  const signature=await storage.put({path:"payment-sheets/"+ID+"/signature.json",bytes:signaturePayload,contentType:"application/json"});
  const record={
-  id:ID,documentType:"PAYMENT_SHEET",paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1"},
+  id:ID,documentType:"PAYMENT_SHEET",paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0"},
   requesterUid:"requester-1",documentOwnerUid:"requester-1",requesterEmail:"requester@example.org",
   implementerEmail:"implementer@example.org",deliveryRecipientsRequired:true,
   financeAttendantUid:"finance-1",financeAttendant:{uid:"finance-1"},
