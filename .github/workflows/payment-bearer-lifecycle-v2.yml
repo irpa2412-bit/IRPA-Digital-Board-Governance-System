@@ -36,8 +36,13 @@ jobs:
           npx --yes eslint@9 --config scripts/eslint-payment-no-undef.config.mjs
           drive-gateway/src/paymentSheet.mjs
           drive-gateway/src/paymentSheetRouter.mjs
+          drive-gateway/src/paymentSheetFinanceAttendant.mjs
           src/pages/PaymentSheetAuthoriserPage.jsx
           src/pages/PaymentSheetSigningPage.jsx
+          src/pages/PaymentSheetDeliveryPage.jsx
+          src/pages/EmailSigningReadOnlyPage.jsx
+          src/pages/StructuredPaymentSheetPalette.jsx
+          src/utils/signature/paymentSheetRoute.mjs
           tests/payment-sheet-route.test.mjs
           tests/browser/payment-sheet-signing-mobile.spec.mjs
       - name: Payment route contract tests
