@@ -208,7 +208,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.deepEqual(tasksData.tasks[0].rows.map(row=>row.signerId),[firstId]);
 
  const firstDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
-  method:"POST",user:"delegate-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}]}
+  method:"POST",user:"delegate-uid",body:{signature:{type:"typed",value:"ED Delegate"},decisions:[{signerId:firstId,decision:"AUTHORISED"}]}
  });
  assert.equal(firstDecision.status,200);
  current=await meta.get("paymentSheets",sheetId);
