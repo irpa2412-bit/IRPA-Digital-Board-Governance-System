@@ -25,6 +25,7 @@ const baseResponse = {
   contractVersion: AUTHORITY_CHAIN_CONTRACT_VERSION,
   sourcePortal: AUTHORITY_PORTALS.PCU,
   responseType: "CONTEXT",
+  requesterUid: "staff-uid-1",
   subjectUid: "staff-uid-2",
   purpose: baseInquiry.purpose,
   correlationId: baseInquiry.correlationId,
@@ -64,6 +65,8 @@ test("rejects inquiries without a field allowlist", () => {
 test("validates a current PCU context response without granting authority", () => {
   const result = validateAuthorityResponse(baseResponse, {
     sourcePortal: AUTHORITY_PORTALS.PCU,
+    requesterUid: baseInquiry.requesterUid,
+    requestedFields: baseInquiry.requestedFields,
     subjectUid: baseInquiry.subjectUid,
     purpose: baseInquiry.purpose,
     correlationId: baseInquiry.correlationId
@@ -75,6 +78,8 @@ test("validates a current PCU context response without granting authority", () =
 test("rejects a response from the wrong source", () => {
   assert.throws(() => validateAuthorityResponse(baseResponse, {
     sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
+    requesterUid: baseInquiry.requesterUid,
+    requestedFields: baseInquiry.requestedFields,
     subjectUid: baseInquiry.subjectUid,
     purpose: baseInquiry.purpose,
     correlationId: baseInquiry.correlationId
@@ -113,6 +118,8 @@ test("rejects an Administrative Profiles context response masquerading as approv
 test("Authorization & Approvals must return an explicit referenced decision", () => {
   const inquiry = {
     sourcePortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
+    requesterUid: "authorizer-uid",
+    requestedFields: ["decision", "decisionRef"],
     subjectUid: "staff-uid-2",
     purpose: "Evaluate requested action",
     correlationId: "corr-auth-1"
@@ -120,6 +127,7 @@ test("Authorization & Approvals must return an explicit referenced decision", ()
   const response = {
     ...baseResponse,
     sourcePortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
+    requesterUid: "authorizer-uid",
     responseType: "AUTHORIZATION_DECISION",
     subjectUid: inquiry.subjectUid,
     purpose: inquiry.purpose,
@@ -135,4 +143,28 @@ test("all six release gates are required before a connection can be enabled", ()
   assert.equal(isAuthorityConnectionEnabled(complete), true);
   for (const key of Object.keys(complete)) assert.equal(isAuthorityConnectionEnabled({ ...complete, [key]: false }), false, key);
   assert.equal(isAuthorityConnectionEnabled({ ...complete, ownerReleaseAuthorized: "true" }), false);
+});
+
+test("rejects a response that includes fields outside the requested allowlist", () => {
+  assert.throws(() => validateAuthorityResponse({
+    ...baseResponse,
+    data: { tenantId: "irpa", privatePersonnelNotes: "not requested" }
+  }, {
+    sourcePortal: AUTHORITY_PORTALS.PCU,
+    requesterUid: baseInquiry.requesterUid,
+    subjectUid: baseInquiry.subjectUid,
+    purpose: baseInquiry.purpose,
+    correlationId: baseInquiry.correlationId,
+    requestedFields: baseInquiry.requestedFields
+  }, { now: new Date("2026-12-29T10:00:02.000Z") }), e => e.code === "FIELD_ALLOWLIST_VIOLATION");
+});
+test("rejects a response evaluated for a different requester", () => {
+  assert.throws(() => validateAuthorityResponse(baseResponse, {
+    sourcePortal: AUTHORITY_PORTALS.PCU,
+    requesterUid: "different-user",
+    subjectUid: baseInquiry.subjectUid,
+    purpose: baseInquiry.purpose,
+    correlationId: baseInquiry.correlationId,
+    requestedFields: baseInquiry.requestedFields
+  }, { now: new Date("2026-12-29T10:00:02.000Z") }), e => e.code === "REQUESTER_MISMATCH");
 });
