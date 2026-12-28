@@ -100,7 +100,7 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
       authorityContextRef: sourceRef("POSITION", position.id),
       authorityContextRefs: Object.freeze([sourceRef("POSITION", position.id), ...(clean(position.mandateId) ? [sourceRef("MANDATE", position.mandateId)] : [])]),
       status: clean(position.status),
-      active: !["REMOVED", "RETIRED", "INACTIVE"].includes(clean(position.status).toUpperCase()),
+      active: clean(position.status).toUpperCase() === "ACTIVE",
       version: position.version ?? null,
       permissionsActivated: false,
       grantedClaims: Object.freeze([]),
