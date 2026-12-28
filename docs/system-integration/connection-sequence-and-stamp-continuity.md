@@ -136,3 +136,14 @@ Stamp verification is a cross-cutting acceptance gate for any integration change
 ## 7. Explicit exclusions
 
 This specification does not authorize merge, deployment, live connectivity, feature-flag activation, Firestore rules publication, production data migration, secrets or account changes, or edits to protected portal internals. Each implementation slice must be a separate, reviewable change with exact path scope, tests and applicable owner authorization.
+
+
+## 8. Sequencing precedence
+
+This owner-specified candidate order governs the first implementation sequence and takes precedence over any more generic or differently ordered examples in the original integration-hub delivery stages:
+
+1. First establish the Authorization & Approvals ↔ Administrative Profiles & Archives ↔ PCU authority foundation.
+2. Next qualify Finance and Procurement independently, before connecting either to that foundation.
+3. After each candidate independently qualifies, connect Finance and Procurement to the foundation one at a time.
+
+Roles Assignment remains an institutional source and must be inventoried and connected where required by the verified personnel/assignment contract; it is not a reason to postpone the explicitly selected first-candidate group. The Universal Forms Catalogue remains a cross-portal read-only capability and can be qualified as an independent adapter without changing this authority-candidate order.
