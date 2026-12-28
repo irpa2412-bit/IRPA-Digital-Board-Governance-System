@@ -153,7 +153,7 @@ import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
-import { createPaymentSheetAuthoriserResolver, createPaymentSheetAuthoriserEmailResolver } from "./paymentSheetAuthorisation.mjs";
+import { createPaymentSheetAuthoriserResolver, createPaymentSheetAuthoriserEmailResolver, createPaymentSheetAuthoriserUidResolver } from "./paymentSheetAuthorisation.mjs";
 
 async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice) {
       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
@@ -951,6 +951,9 @@ async function createFeatureModuleContext(moduleName, env) {
   const resolvePaymentSheetAuthoriserEmail = moduleName === "payment-sheet"
     ? createPaymentSheetAuthoriserEmailResolver(paymentSheetAuthoriserDeps)
     : undefined;
+  const resolvePaymentSheetAuthoriserUid = moduleName === "payment-sheet"
+    ? createPaymentSheetAuthoriserUidResolver(paymentSheetAuthoriserDeps)
+    : undefined;
   const sha256Bytes = async bytes => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
     .map(value => value.toString(16).padStart(2, "0")).join("");
   const storage = Object.freeze({
@@ -1227,7 +1230,7 @@ async function createFeatureModuleContext(moduleName, env) {
     },
     resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
-    ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail} : {}),
+    ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail,resolvePaymentSheetAuthoriserUid} : {}),
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
       if(!uid)throw Object.assign(new Error("A verified Firebase account is required."),{status:401,code:"AUTH_REQUIRED"});
