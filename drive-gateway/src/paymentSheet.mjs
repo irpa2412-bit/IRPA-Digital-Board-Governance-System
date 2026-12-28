@@ -944,7 +944,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await meta.create("paymentSheets_audit",crypto.randomUUID(),{paymentSheetId:record.id,...provenanceFields(record),event:"PAYMENT_SHEET_TRIAL_CLEANED",actorOffice:"Document Owner",actorUid:String(actor.uid),capacity:"DOCUMENT_OWNER",at:now().toISOString()});
       return {ok:true,id,status:"TRIAL_CLEANED",deletedStorageObjects:storageIds.size,auditRetained:true};
     },
-    async assignAuthoriser({id,actor,email,authoriserResolution=null}) {
+    async assignAuthoriser({id,actor,email,authoriserResolution=null,sendLink,appUrl}) {
       const record=await getRecord(id),uid=String(actor?.uid||""),nextEmail=clean(email).toLowerCase();
       if(!uid||uid!==String(record.requesterUid||"")||uid!==String(record.documentOwnerUid||""))throw fail("Only the authenticated requester may assign the Payment Sheet authoriser.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
       if(!(record.signers||[]).some(row=>String(row.status)==="SIGNED"))throw fail("A nominated authoriser may be assigned or changed only after at least one payee has signed.",409,"PAYMENT_SHEET_AUTHORISER_REASSIGN_AFTER_SIGNING");
@@ -959,9 +959,21 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       record.authoriserAuthorityRole=nomination.authorityRole||null;
       record.authoriserEdUid=nomination.edUid||null;
       record.authoriserDelegationId=nomination.delegationId||null;
-      await appendAudit(record,{event:"PAYMENT_SHEET_AUTHORISER_REASSIGNED",actorUid:uid,at:now().toISOString(),authoriserEmail:nextEmail,authoriserUid:nomination.uid,authoriserAuthorityRole:nomination.authorityRole||null,authoriserDelegationId:nomination.delegationId||null});
+      const previousTokenHash=String(record.authoriserTokenHash||""),tokenSecret=randomHex(32);
+      record.authoriserTokenHash=await sha256Hex(new TextEncoder().encode(tokenSecret));
+      record.authoriserTokenStatus="issued";record.authoriserTokenExpiresAt=new Date(now().getTime()+7*24*60*60*1000).toISOString();
+      record.authoriserTokenHistory=[...(record.authoriserTokenHistory||[]),...(previousTokenHash?[{tokenHash:previousTokenHash,status:"replaced",replacedAt:now().toISOString()}]:[])].slice(-20);
+      record.authoriserSessionTokenHash=null;record.authoriserSessionStatus="revoked";record.authoriserSessionExpiresAt=null;
+      let linkStatus="FAILED";
+      if(typeof sendLink==="function"&&/^https:\/\//i.test(String(appUrl||""))){
+        const link=String(appUrl).replace(/\/$/,"")+"/?emailSignToken="+encodeURIComponent("irpa-payment-authoriser."+id+"."+tokenSecret);
+        try{const sent=await sendLink({email:nextEmail,link,kind:"authoriser"});if(sent?.accepted!==true)throw new Error("Authoriser email was not accepted by SMTP.");linkStatus="SENT";record.authoriserLinkSentAt=now().toISOString();}
+        catch(error){linkStatus="FAILED";record.authoriserLinkFailureCode=String(error?.code||"MAIL_DELIVERY_FAILED");}
+      }
+      record.authoriserLinkDeliveryStatus=linkStatus;
+      await appendAudit(record,{event:"PAYMENT_SHEET_AUTHORISER_REASSIGNED",actorUid:uid,at:now().toISOString(),authoriserEmail:nextEmail,authoriserUid:nomination.uid,authoriserAuthorityRole:nomination.authorityRole||null,authoriserDelegationId:nomination.delegationId||null,linkStatus});
       await saveRecord(record);
-      return {ok:true,id:record.id,authoriserEmail:nextEmail,authoriserStatus:"ASSIGNED",authoriserAssigned:true,authoriserAuthorityRole:nomination.authorityRole||null,reasonCode:null};
+      return {ok:true,id:record.id,authoriserEmail:nextEmail,authoriserStatus:"ASSIGNED",authoriserAssigned:true,authoriserAuthorityRole:nomination.authorityRole||null,authoriserLinkStatus:linkStatus,reasonCode:null};
     },
     async authoriseRows({id,authoriserSessionToken,authority,decisions,appUrl=""}) {
       const record=await getRecord(id),sessionParts=String(authoriserSessionToken||"").split("."),uid=String(record.authoriserUid||"");
