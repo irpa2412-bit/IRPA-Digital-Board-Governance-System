@@ -147,6 +147,7 @@ export async function handlePaymentSheetRoute(request,ctx){
    if(typeof ctx.resolvePaymentSheetAuthoriserEmail!=="function")throw fail("The Employee Register and ED delegation resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
    const authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(body.authoriserEmail);
    if(authoriserResolution?.authorised===true&&String(authoriserResolution.uid||"")===String(user.uid||""))throw fail("The requester cannot authorise their own Payment Sheet. Choose another current ED-authorised person.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+   if(authoriserResolution?.authorised!==true)throw authoriserRejection(authoriserResolution);
    const result=await service.createStructured({input:body,requester,authoriserResolution});
    return json(result,201,{"cache-control":"no-store",...headers});
   }
