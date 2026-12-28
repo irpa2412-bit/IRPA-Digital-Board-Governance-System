@@ -54,6 +54,7 @@ export function createAuthorityInquiry(input = {}) {
   const requesterUid = text(input.requesterUid);
   const tenantId = text(input.tenantId);
   const subjectUid = text(input.subjectUid);
+  const positionUid = text(input.positionUid);
   const purpose = text(input.purpose);
   const correlationId = text(input.correlationId);
   const requestedAt = validTimestamp(input.requestedAt || new Date().toISOString());
@@ -64,6 +65,8 @@ export function createAuthorityInquiry(input = {}) {
   if (!connection) fail("No authority-chain contract permits this source/consumer direction.", "INVALID_CHAIN_DIRECTION");
   if (!requesterUid || !tenantId || !subjectUid || !purpose || !correlationId || !requestedAt)
     fail("Inquiry identity, subject, purpose, correlation ID and timestamp are required.", "INCOMPLETE_INQUIRY");
+  if (requesterPortal === AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS && !positionUid)
+    fail("Authorization & Approvals inquiries must identify the PCU Position UID whose capacity is being evaluated.", "POSITION_UID_REQUIRED");
   if (!Array.isArray(input.requestedFields) || input.requestedFields.length === 0 ||
       input.requestedFields.some(field => !text(field)))
     fail("Inquiry must request an explicit, non-empty field allowlist.", "INVALID_FIELD_ALLOWLIST");
@@ -76,6 +79,7 @@ export function createAuthorityInquiry(input = {}) {
     requesterUid,
     tenantId,
     subjectUid,
+    positionUid: positionUid || null,
     purpose,
     requestedFields: Object.freeze([...new Set(input.requestedFields.map(text))]),
     correlationId,
@@ -101,6 +105,8 @@ export function validateAuthorityResponse(response = {}, expected = {}, options 
     fail("Authority response tenant does not match the scoped inquiry.", "TENANT_MISMATCH");
   if (response.subjectUid !== expected.subjectUid || !text(response.subjectUid))
     fail("Authority response subject does not match the requested subject.", "SUBJECT_MISMATCH");
+  if (expected.positionUid && response.positionUid !== expected.positionUid)
+    fail("Authority response Position UID does not match the requested institutional capacity.", "POSITION_UID_MISMATCH");
   if (response.purpose !== expected.purpose || !text(response.purpose))
     fail("Authority response purpose does not match the inquiry.", "PURPOSE_MISMATCH");
   if (!text(response.correlationId) || response.correlationId !== expected.correlationId)
@@ -136,6 +142,7 @@ export function validateAuthorityResponse(response = {}, expected = {}, options 
     requesterUid: response.requesterUid,
     tenantId: response.tenantId,
     subjectUid: response.subjectUid,
+    ...(response.positionUid ? { positionUid: response.positionUid } : {}),
     purpose: response.purpose,
     correlationId: response.correlationId,
     evaluatedAt: evaluatedAt.toISOString(),
