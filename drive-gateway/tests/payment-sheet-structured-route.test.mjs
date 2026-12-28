@@ -7,35 +7,40 @@ const sha256Hex=bytes=>createHash("sha256").update(bytes).digest("hex");
 import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 
-test("registered IRPA Member can create a structured Payment Sheet through the real Gateway handler",async()=>{
- const meta=memoryMeta(),storage=memoryStorage(),mail=[];
+test("an unassigned authoriser never blocks payee invitations",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),mail=[],secret=Buffer.alloc(32,8).toString("base64url");
  const ctx={
   firestore:meta,storage,
   authenticate:async()=>({uid:"ordinary-member",email:"member@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
   resolvePaymentSheetRequester:async user=>user?.uid==="ordinary-member"?{active:true,role:"Member",sourceCollection:"members"}:{active:false},
-  resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").toLowerCase()==="delegate@example.org"?{authorised:true,status:"ASSIGNED",email:"delegate@example.org",uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
-  corsHeaders:()=>({}),
-  paymentSheetEncryptionKey:"",
-  paymentSheetActualDataGate:async()=>false,
+  resolvePaymentSheetAuthoriserEmail:async()=>({authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"}),
+  corsHeaders:()=>({}),paymentSheetEncryptionKey:secret,paymentSheetActualDataGate:async()=>false,
   appUrl:"https://irpa.example.org",
   mailer:{sendPaymentSheetLink:async message=>{mail.push(message);return{accepted:true};}}
  };
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
    documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"ordinary-member",authoriserEmail:"unknown@example.org",title:"Field allowance",period:"December 2026",
-   ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",
+   ownerCollectionEmail:"member@example.org",ownerCollectionEmailConfirmation:"member@example.org",
    paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"ordinary-member"},
    signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:3}]
   })
  }),ctx);
- assert.equal(response.status,403,"an undelegated authoriser blocks creation before any payment record or invitation exists");
- const payload=await response.json();
- assert.equal(payload.code,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
- assert.equal((await meta.list("paymentSheets")).length,0,"a sheet cannot be created with an unassigned authoriser");
- assert.equal(mail.length,0,"no invitation is sent before a current ED office-holder or delegate is verified");
+ assert.equal(response.status,201,"an invalid authoriser does not block creation of payee signing");
+ const created=await response.json(),record=await meta.get("paymentSheets",created.id);
+ assert.equal(record.authoriserStatus,"NOT_FOUND");
+ assert.equal(record.authoriserUid,null);
+ const terms=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+created.id+"/terms",{
+  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"})
+ }),ctx);
+ assert.equal(terms.status,200);
+ const sent=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+created.id+"/send",{method:"POST"}),ctx);
+ assert.equal(sent.status,200,"payee and payer links are sent without a delegated authoriser");
+ assert.equal(mail.filter(item=>item.kind==="signer").length,1);
+ assert.equal(mail.filter(item=>item.kind==="owner").length,1);
+ assert.equal(mail.some(item=>item.kind==="authoriser"||item.kind==="payment-sheet-signed-row-authoriser-notice"),false);
 });
-
 test("IT Specialist creates and sends, signer uses existing email-link flow, and authoriser decides per row",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),mail=[],secret=Buffer.alloc(32,7).toString("base64url");
  const identities={
@@ -104,11 +109,6 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   assert.equal(initialRecord.authoriserUid,"delegate-uid");
  const terms=await call("/api/payment-sheets/"+sheetId+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}});
  assert.equal(terms.status,200);
- delegationActive=false;
- const revokedBeforeDispatch=await call("/api/payment-sheets/"+sheetId+"/send",{method:"POST"});
- assert.equal(revokedBeforeDispatch.status,403,"a revoked ED delegation blocks dispatch before any invitation is sent");
- assert.equal(mail.length,0,"no payee, owner or authoriser link is sent to an expired delegation");
- delegationActive=true;
  const sent=await call("/api/payment-sheets/"+sheetId+"/send",{method:"POST"});
  assert.equal(sent.status,200);
  assert.equal(mail.filter(item=>item.kind==="signer").length,2);
@@ -199,20 +199,18 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   assert.equal((await signed.json()).status,"SIGNED");
   return row.signerId;
  };
+ delegationActive=false;
  const firstId=await signRow({index:0,user:"requester-uid",email:"requester@example.org"});
-  const authoriserNotice=mail.filter(item=>item.kind==="payment-sheet-signed-row-authoriser-notice").at(-1);
-  assert.ok(authoriserNotice,"signing a payee row immediately notifies the selected authoriser");
-  assert.equal(authoriserNotice.email,"delegate@example.org");
-  assert.equal(new URL(authoriserNotice.link).searchParams.get("emailSignToken"),"irpa-payment-authoriser."+sheetId);
-  assert.deepEqual(Object.keys(authoriserNotice).sort(),["email","kind","link"],"authoriser email contains only the recipient, kind and secure link; no amount or bank particulars");
+ assert.equal(mail.filter(item=>item.kind==="payment-sheet-signed-row-authoriser-notice").length,0,"a revoked delegate does not receive a stale signed-row notice");
  current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["SIGNED","SENT"]);
  assert.equal(current.status,"IN_PROGRESS","a partially signed structured sheet remains in progress");
- assert.equal(current.authoriserStatus,"ASSIGNED","the delegated authoriser is nominated before invitations are sent");
+ assert.equal(current.authoriserStatus,"NOT_FOUND","payee signing continues after the selected delegation expires");
+ assert.equal(current.authoriserUid,null);
 
  const requesterRegister=await call("/api/payment-sheets/"+sheetId+"/manage");
  assert.equal(requesterRegister.status,200);
- assert.equal((await requesterRegister.json()).canReassignAuthoriser,false,"the delegated authoriser is already assigned before payee signing");
+ assert.equal((await requesterRegister.json()).canReassignAuthoriser,true,"the requester can nominate a replacement after delegation expiry without re-signing the payee row");
  const rejectedNomination=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"unknown@example.org"}});
  assert.equal(rejectedNomination.status,200,"an undelegated replacement is recorded while payee signing remains complete");
  assert.equal((await rejectedNomination.json()).authoriserStatus,"NOT_FOUND");
@@ -227,6 +225,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const blockedReentry=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"unknown@example.org"}});
  assert.equal(blockedReentry.status,409,"the server blocks re-entry of the rejected authoriser email for this sheet");
  assert.equal((await blockedReentry.json()).code,"PAYMENT_SHEET_AUTHORISER_EMAIL_BLOCKED");
+ delegationActive=true;
  const replacement=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"delegate@example.org"}});
  assert.equal(replacement.status,200,"the requester can assign a new delegated authoriser without payees signing again");
  assert.equal((await replacement.json()).authoriserStatus,"ASSIGNED");
@@ -289,6 +288,11 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(await sha256Hex(afterFirstCompiledBytes),current.compiledSheetHash);
 
  const secondId=await signRow({index:1,user:"two-uid",email:"two@example.org"});
+ const currentAuthoriserNotice=mail.filter(item=>item.kind==="payment-sheet-signed-row-authoriser-notice").at(-1);
+ assert.ok(currentAuthoriserNotice,"the replacement authoriser is notified immediately when another payee signs");
+ assert.equal(currentAuthoriserNotice.email,"delegate@example.org");
+ assert.equal(new URL(currentAuthoriserNotice.link).searchParams.get("emailSignToken"),"irpa-payment-authoriser."+sheetId);
+ assert.deepEqual(Object.keys(currentAuthoriserNotice).sort(),["email","kind","link"]);
  current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["AUTHORISED","SIGNED"]);
  assert.equal(current.status,"AWAITING_AUTHORISATION");
