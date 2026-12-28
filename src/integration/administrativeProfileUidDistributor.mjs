@@ -30,10 +30,16 @@ export function distributePcuUidContextToAdministrativeProfiles({
     fail("Administrative Profiles personnel records must be supplied as a list.", "INVALID_PERSONNEL_RECORDS");
   }
 
+  const assignments = translatedPcuContext.dutyContext?.assignments || [];
+  const delegations = translatedPcuContext.delegationContext || [];
+  const targetedUids = new Set([
+    ...assignments.map(item => clean(item.assignmentTargetUid)),
+    ...delegations.flatMap(item => [clean(item.delegatorUid), clean(item.delegateUid)])
+  ].filter(Boolean));
   const recordsByUid = new Map();
   for (const record of personnelRecords) {
     const uid = clean(record?.uid || record?.firebaseAuthUid || record?.authUid);
-    if (!uid) continue;
+    if (!uid || !targetedUids.has(uid)) continue;
     const recordTenant = clean(record?.tenantId || record?.institutionalTenantId);
     if (recordTenant && recordTenant !== tenant) continue;
     const recordRef = clean(record?.recordRef);
@@ -43,7 +49,8 @@ export function distributePcuUidContextToAdministrativeProfiles({
       fail("UID-matched personnel records require explicit recordRef, personRef and recordType provenance.", "INCOMPLETE_PERSONNEL_PROVENANCE");
     }
     const link = createInstitutionalUidLink({
-      principal: { ...verifiedPrincipal, uid },
+      verifierPrincipal: verifiedPrincipal,
+      expectedUid: uid,
       tenantId: tenant,
       recordType,
       recordRef,
@@ -57,7 +64,7 @@ export function distributePcuUidContextToAdministrativeProfiles({
 
   const assignmentIdentityLinks = [];
   const unresolvedAssignmentUids = [];
-  for (const assignment of translatedPcuContext.dutyContext?.assignments || []) {
+  for (const assignment of assignments) {
     const uid = clean(assignment.assignmentTargetUid);
     if (!uid) continue;
     const links = recordsByUid.get(uid) || [];
@@ -72,7 +79,7 @@ export function distributePcuUidContextToAdministrativeProfiles({
 
   const delegationIdentityLinks = [];
   const unresolvedDelegationUids = [];
-  for (const delegation of translatedPcuContext.delegationContext || []) {
+  for (const delegation of delegations) {
     for (const role of ["delegator", "delegate"]) {
       const uid = clean(delegation[role + "Uid"]);
       if (!uid) continue;
