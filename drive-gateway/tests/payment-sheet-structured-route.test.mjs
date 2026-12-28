@@ -235,7 +235,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(authoriserOpen.status,200,"authoriser bearer link opens without Firebase sign-in");
  const authoriserSession=(await authoriserOpen.json()).sessionToken;
  const firstDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
-  method:"POST",sessionToken:authoriserSession,body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}]}
+  method:"POST",sessionToken:authoriserSession,body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
  });
  assert.equal(firstDecision.status,200);
  current=await meta.get("paymentSheets",sheetId);
@@ -253,6 +253,9 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["AUTHORISED","SIGNED"]);
  assert.equal(current.status,"AWAITING_AUTHORISATION");
+ const refreshedRows=await call("/api/payment-sheets/"+sheetId+"/authoriser/rows",{sessionToken:authoriserSession});
+ assert.equal(refreshedRows.status,200,"the same bearer session can refresh newly signed rows without login");
+ assert.deepEqual((await refreshedRows.json()).rows.map(row=>row.signerId),[secondId]);
  const beforeSecondDecision=await call("/api/payment-sheets/"+sheetId+"/compiled.pdf");
  assert.equal(beforeSecondDecision.status,200);
  const beforeSecondDecisionBytes=new Uint8Array(await beforeSecondDecision.arrayBuffer());
