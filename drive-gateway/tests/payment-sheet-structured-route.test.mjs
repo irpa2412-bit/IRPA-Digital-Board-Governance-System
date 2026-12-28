@@ -131,10 +131,25 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(sent.status,200);
  assert.equal(mail.filter(item=>item.kind==="signer").length,2);
  assert.equal(mail.filter(item=>item.kind==="owner").length,1);
-  const signerLink=new URL(mail.find(item=>item.kind==="signer").link);
+ const firstRowId=createdData.signers[0].signerId,secondRowId=createdData.signers[1].signerId;
+ const firstOldLink=new URL(mail.find(item=>item.kind==="signer"&&item.email==="requester@example.org").link);
+ const firstOldToken=firstOldLink.searchParams.get("emailSignToken").slice("irpa-payment-signer.".length);
+ const replacedFirst=await call("/api/payment-sheets/"+sheetId+"/signers/"+firstRowId+"/invitation/replace",{method:"POST"});
+ assert.equal(replacedFirst.status,200,"the authenticated requester can replace a payee bearer invitation");
+ const firstOldOpen=await call("/api/payment-sheets/"+sheetId+"/signers/"+firstRowId+"/open",{method:"POST",body:{token:firstOldToken}});
+ assert.equal(firstOldOpen.status,401,"the previous payee token is invalid immediately after replacement");
+ const secondOldLink=new URL(mail.find(item=>item.kind==="signer"&&item.email==="two@example.org").link);
+ const secondOldToken=secondOldLink.searchParams.get("emailSignToken").slice("irpa-payment-signer.".length);
+ const revokedSecond=await call("/api/payment-sheets/"+sheetId+"/signers/"+secondRowId+"/invitation/revoke",{method:"POST"});
+ assert.equal(revokedSecond.status,200,"the authenticated requester can revoke an unsigned payee invitation");
+ const revokedOpen=await call("/api/payment-sheets/"+sheetId+"/signers/"+secondRowId+"/open",{method:"POST",body:{token:secondOldToken}});
+ assert.equal(revokedOpen.status,403,"a revoked payee token cannot open its row");
+ const replacedSecond=await call("/api/payment-sheets/"+sheetId+"/signers/"+secondRowId+"/invitation/replace",{method:"POST"});
+ assert.equal(replacedSecond.status,200,"a revoked invitation can be replaced without changing the payee row");
+  const signerLink=new URL(mail.filter(item=>item.kind==="signer"&&item.email==="requester@example.org").at(-1).link);
   assert.ok(String(signerLink.searchParams.get("emailSignToken")||"").startsWith("irpa-payment-signer."),"payee invitations reuse the existing email-signature route with the payment signer prefix");
   assert.equal(signerLink.searchParams.has("paymentSignerToken"),false,"payee invitations do not add a second direct route");
-  const secondInvitation=mail.find(item=>item.kind==="signer"&&item.email==="two@example.org");
+  const secondInvitation=mail.filter(item=>item.kind==="signer"&&item.email==="two@example.org").at(-1);
   const secondToken=new URL(secondInvitation.link).searchParams.get("emailSignToken").slice("irpa-payment-signer.".length).split(".").join(".");
   const crossRow=await call("/api/payment-sheets/"+sheetId+"/signers/"+createdData.signers[0].signerId+"/open",{method:"POST",body:{token:secondToken}});
   assert.equal(crossRow.status,403,"a signer cannot open another payee's row, even with that row's invitation token");
@@ -162,7 +177,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal((await dioComment.json()).appendOnly,true);
 
  const signRow=async({index,user,email})=>{
-  const row=createdData.signers[index],invite=mail.find(item=>item.kind==="signer"&&item.email===email);
+  const row=createdData.signers[index],invite=mail.filter(item=>item.kind==="signer"&&item.email===email).at(-1);
   assert.ok(invite,"signer has a delivered email-link request");
   const invitationToken=new URL(invite.link).searchParams.get("emailSignToken")||"";
   assert.ok(invitationToken.startsWith("irpa-payment-signer."),"signer opens the existing email-signature invitation route");
