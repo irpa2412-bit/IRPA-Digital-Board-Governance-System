@@ -9,6 +9,7 @@ on:
       - "drive-gateway/src/paymentSheetFinanceAttendant.mjs"
       - "drive-gateway/src/paymentSheetRouter.mjs"
       - "drive-gateway/tests/payment-sheet-delivery.test.mjs"
+      - "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs"
       - "drive-gateway/tests/payment-sheet-finance-attendant.test.mjs"
       - "drive-gateway/tests/payment-sheet-structured-route.test.mjs"
       - "drive-gateway/tests/payment-sheet.test.mjs"
@@ -21,6 +22,8 @@ on:
       - "src/utils/signature/paymentSheetRoute.mjs"
       - "tests/payment-sheet-route.test.mjs"
       - "tests/browser/payment-sheet-signing-mobile.spec.mjs"
+      - "tests/browser/structured-payment-sheet-harness.jsx"
+      - "tests/browser/structured-payment-sheet-real-routes.spec.mjs"
       - "scripts/eslint-payment-no-undef.config.mjs"
       - ".github/workflows/payment-bearer-lifecycle-v2.yml"
   push:
@@ -54,6 +57,9 @@ jobs:
           drive-gateway/src/paymentSheetFinanceAttendant.mjs
           drive-gateway/tests/payment-sheet-finance-attendant.test.mjs
           drive-gateway/tests/payment-sheet-delivery.test.mjs
+          drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs
+          drive-gateway/tests/payment-sheet-structured-route.test.mjs
+          drive-gateway/tests/payment-sheet.test.mjs
           src/components/PaymentSheetCompletePdfViewer.jsx
           src/pages/PaymentSheetAuthoriserPage.jsx
           src/pages/PaymentSheetSigningPage.jsx
@@ -63,6 +69,8 @@ jobs:
           src/utils/signature/paymentSheetRoute.mjs
           tests/payment-sheet-route.test.mjs
           tests/browser/payment-sheet-signing-mobile.spec.mjs
+          tests/browser/structured-payment-sheet-harness.jsx
+          tests/browser/structured-payment-sheet-real-routes.spec.mjs
       - name: Payment route contract tests
         run: npm run test:payment-sheet-route
       - name: Install Gateway dependencies
