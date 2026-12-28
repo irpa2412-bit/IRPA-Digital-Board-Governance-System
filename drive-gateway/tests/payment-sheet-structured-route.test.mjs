@@ -232,7 +232,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const overviewData=await overview.json();
  assert.equal(overviewData.authoriser.authorityRole,"ED Delegate");
  assert.deepEqual(overviewData.rows.map(row=>row.signerId),[firstId]);
- const missingSignature=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"delegate-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"typed",value:"ED Delegate"}}});
+ const missingSignature=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"delegate-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}]}});
  assert.equal(missingSignature.status,400,"an authoriser decision requires a captured signature");
 
  const firstDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
