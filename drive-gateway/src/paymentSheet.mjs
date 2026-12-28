@@ -687,7 +687,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!/^https:\/\//i.test(base))throw fail("A secure application URL is required for payment-sheet links.",503,"PAYMENT_SHEET_APP_URL_UNAVAILABLE");
       const ownerLink=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-owner."+id);
       let authoriserLink="";
-      if(record.authoriserStatus==="ASSIGNED"&&record.authoriserUid){
+      const authoriserAlreadyDelivered=record.authoriserLinkDeliveryStatus==="SENT";
+      if(record.authoriserStatus==="ASSIGNED"&&record.authoriserUid&&!authoriserAlreadyDelivered){
         const previousAuthoriserTokenHash=String(record.authoriserTokenHash||"");
         const authoriserSecret=randomHex(32);
         record.authoriserTokenHash=await sha256Hex(new TextEncoder().encode(authoriserSecret));
@@ -696,7 +697,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         record.authoriserTokenHistory=[...(record.authoriserTokenHistory||[]),...(previousAuthoriserTokenHash?[{tokenHash:previousAuthoriserTokenHash,status:"replaced",replacedAt:now().toISOString()}]:[])].slice(-20);
         record.authoriserSessionTokenHash=null;record.authoriserSessionExpiresAt=null;record.authoriserSessionStatus="revoked";
         authoriserLink=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-authoriser."+id+"."+authoriserSecret);
-      }else{
+      }else if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid){
         record.authoriserLinkDeliveryStatus="NOT_ASSIGNED";
         record.authoriserTokenHash=null;record.authoriserTokenStatus="not_issued";
       }
@@ -732,6 +733,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       });
       const authoriserTask=(async()=>{
         if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid){record.authoriserLinkDeliveryStatus="NOT_ASSIGNED";await persistDispatchProgress();return;}
+        if(authoriserAlreadyDelivered)return;
         try{
           const sent=await sendLink({email:record.authoriserEmail,link:authoriserLink,kind:"authoriser"});
           if(sent?.accepted!==true)throw new Error("Payment-sheet authoriser email was not accepted by SMTP.");
@@ -838,7 +840,14 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const invitationExpiry=Date.parse(String(row.paymentInvitationExpiresAt||""));
       if(!Number.isFinite(invitationExpiry)||invitationExpiry<=now().getTime())throw fail("This payment-sheet invitation has expired or has no expiry. Contact the document owner for a new invitation.",410,"PAYMENT_SHEET_INVITATION_EXPIRED");
       if(!["issued","opened"].includes(String(row.emailLinkStatus||"")))throw fail("This invitation has already been redeemed or revoked. Request a replacement link.",410,"PAYMENT_SHEET_SIGNER_LINK_REDEEMED");
-      const inspected=await inspectEmailSigningLink({token,envelope:{id,status:"InProgress"},signer:{id:row.signerId,status:row.status,identityType:"email-link",tokenHash:row.tokenHash,emailLinkStatus:row.emailLinkStatus,paymentInvitationExpiresAt:row.paymentInvitationExpiresAt,emailLinkTokenHistory:row.emailLinkTokenHistory||[]},now:now()});
+      let inspected;
+      try{
+        inspected=await inspectEmailSigningLink({token,envelope:{id,status:"InProgress"},signer:{id:row.signerId,status:row.status,identityType:"email-link",tokenHash:row.tokenHash,emailLinkStatus:row.emailLinkStatus,paymentInvitationExpiresAt:row.paymentInvitationExpiresAt,emailLinkTokenHistory:row.emailLinkTokenHistory||[]},now:now()});
+      }catch(error){
+        const tokenParts=String(token||"").split(".");
+        if(tokenParts.length!==3||tokenParts[0]!==id||tokenParts[1]!==String(row.signerId))throw fail("This signer invitation is not assigned to this payee row.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+        throw fail("This signer invitation is invalid, replaced or unavailable.",401,"PAYMENT_SHEET_SIGNER_LINK_INVALID");
+      }
       if(!inspected.ok)throw fail("This signer invitation is unavailable.",401,"PAYMENT_SHEET_SIGNER_LINK_INVALID");
       const session=createFreshSigningSession({envelopeId:id,signerId:row.signerId});
       const sessionHash=await sha256Hex(new TextEncoder().encode(session.secret)),expiresAt=new Date(now().getTime()+15*60*1000).toISOString();
