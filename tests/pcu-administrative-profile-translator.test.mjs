@@ -31,6 +31,8 @@ test("translates PCU duty and assignment terms without converting them into appo
   assert.equal(result.dutyContext.duties[0].title, "Coordinate programmes");
   assert.equal(result.dutyContext.assignments[0].assignmentTargetType, "NAMED_PERSON_IDENTITY");
   assert.equal(result.dutyContext.assignments[0].assignmentTargetRef, "PCU:IDENTITY:staff-uid-1");
+  assert.equal(result.dutyContext.assignments[0].assignmentTargetUid, "staff-uid-1");
+  assert.equal(result.dutyContext.assignments[0].assignmentIdentityKey, "FIREBASE_AUTH_UID");
   assert.match(result.dutyContext.assignments[0].semantics, /NOT_AN_APPOINTMENT/);
   assert.equal(result.authorityBoundary.appointmentsRemainInAdministrativeProfiles, true);
 });
@@ -113,6 +115,9 @@ test("preserves PCU delegation scope, limits, dates and pending status without a
   assert.equal(delegation.startsAt, "2026-12-29T00:00:00.000Z");
   assert.equal(delegation.endsAt, "2027-01-05T00:00:00.000Z");
   assert.equal(delegation.status, "PENDING_APPROVAL");
+  assert.equal(delegation.delegatorUid, "uid-ed");
+  assert.equal(delegation.delegateUid, "uid-delegate");
+  assert.equal(delegation.identityKey, "FIREBASE_AUTH_UID");
   assert.equal(delegation.permissionsActivated, false);
   assert.deepEqual(delegation.grantedClaims, []);
 });
