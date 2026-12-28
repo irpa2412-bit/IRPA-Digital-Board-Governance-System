@@ -14,7 +14,7 @@ export default defineConfig({
     screenshot: "only-on-failure"
   },
   webServer: {
-    command: 'npx firebase emulators:exec --config tests/payment-sheet-fixtures/firebase-emulator.json --only auth,firestore --project demo-irpa-dgbs --non-interactive "node tests/payment-sheet-fixtures/gateway-server.mjs & GATEWAY_PID=$!; npm run dev -- --host 127.0.0.1 --port 4175 --strictPort; kill $GATEWAY_PID"',
+    command: 'npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs --non-interactive "node tests/payment-sheet-fixtures/gateway-server.mjs & GATEWAY_PID=$!; npm run dev -- --host 127.0.0.1 --port 4175 --strictPort; kill $GATEWAY_PID"',
     url: "http://127.0.0.1:4175/",
     env: {
       VITE_USE_FIREBASE_EMULATORS: "true",
