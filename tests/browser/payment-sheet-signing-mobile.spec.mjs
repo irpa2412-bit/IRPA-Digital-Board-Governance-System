@@ -71,7 +71,7 @@ test("owner collection page fits a phone viewport and keeps rows readable",async
 test("signer page fits a phone viewport and completes a signing interaction in under 60 seconds",async({page})=>{
  page.on("console",message=>console.log("[PAYMENT_SHEET_SIGNER_CONSOLE]",message.type(),message.text()));
  page.on("pageerror",error=>console.log("[PAYMENT_SHEET_SIGNER_PAGEERROR]",error.message));
- page.on("requestfailed",request=>console.log("[PAYMENT_SHEET_SIGNER_REQUEST_FAILED]",request.url(),request.failure()?.errorText));
+ page.on("requestfailed",request=>{if(request.url().startsWith("blob:")&&request.failure()?.errorText==="net::ERR_ABORTED")return;console.log("[PAYMENT_SHEET_SIGNER_REQUEST_FAILED]",request.url(),request.failure()?.errorText);});
  page.on("response",response=>{if(response.url().includes("/api/payment-sheets/"))console.log("[PAYMENT_SHEET_SIGNER_RESPONSE]",response.status(),response.url());});
  test.setTimeout(65000);
  await page.setViewportSize({width:360,height:800});
