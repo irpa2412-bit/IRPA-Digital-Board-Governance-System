@@ -84,7 +84,7 @@ test("Authorization & Approvals evaluates the exact validated context received t
     }),
     readContext: async value => ({
       recordRefs: ["adminProfiles/personnel/subject-1", "PCU:ORG_NODE:executive-directorate"],
-      data: { authorityContext: { nodeRef: "PCU:ORG_NODE:executive-directorate", mandateRef: "PCU:MANDATE:mandate-1" } }
+      data: { authorityContext: { nodeRef: "PCU:ORG_NODE:executive-directorate", mandateRef: "PCU:MANDATE:mandate-1" }, subjectIdentityLinks: [{ uid: "subject-1", identityProvider: "FIREBASE_AUTH", identityVerified: true, tenantId: "irpa", recordRef: "adminProfiles/personnel/subject-1", permissionsActivated: false, grantedClaims: [] }] }
     }),
     evaluateAuthorization: async value => {
       evaluated = value;
@@ -100,7 +100,7 @@ test("Authorization & Approvals evaluates the exact validated context received t
     ...inquiry,
     requesterPortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
     sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
-    requestedFields: ["authorityContext"]
+    requestedFields: ["authorityContext", "subjectIdentityLinks"]
   });
   assert.deepEqual(evaluated.authorityContext, {
     authorityContext: { nodeRef: "PCU:ORG_NODE:executive-directorate", mandateRef: "PCU:MANDATE:mandate-1" }
@@ -110,6 +110,7 @@ test("Authorization & Approvals evaluates the exact validated context received t
   ]);
   assert.equal(evaluated.principal.uid, "requester-1");
   assert.equal(evaluated.principal.identityProvider, "FIREBASE_AUTH");
+  assert.equal(evaluated.subjectIdentityLink.uid, "subject-1");
   assert.equal(result.responseType, "AUTHORITY_EVALUATION");
   assert.equal(result.contextSourcePortal, AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES);
   assert.equal(result.decisionPortal, AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS);
@@ -188,4 +189,24 @@ test("authority adapter refuses to run without trusted Firebase UID authenticati
     recordInquiryAudit: async () => {}
   });
   await assert.rejects(handle(inquiry), error => error.code === "AUTHORITY_ADAPTER_UNAVAILABLE");
+});
+
+test("Authorization & Approvals fails closed when Administrative Profiles cannot resolve the subject UID", async () => {
+  const handle = createAuthorityChainAdapter({
+    now: fixedNow,
+    authenticateRequester,
+    authorizeInquiry: async () => ({ allowed: true }),
+    readContext: async () => ({
+      recordRefs: ["adminProfiles/personnel/other-subject"],
+      data: { authorityContext: {}, subjectIdentityLinks: [] }
+    }),
+    evaluateAuthorization: async () => { throw new Error("must not evaluate without subject UID"); },
+    recordInquiryAudit: async () => {}
+  });
+  await assert.rejects(handle({
+    ...inquiry,
+    requesterPortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
+    sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
+    requestedFields: ["authorityContext", "subjectIdentityLinks"]
+  }), error => error.code === "SUBJECT_UID_UNRESOLVED" && error.status === 403);
 });
