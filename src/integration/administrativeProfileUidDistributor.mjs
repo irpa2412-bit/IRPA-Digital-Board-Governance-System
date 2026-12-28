@@ -1,4 +1,4 @@
-import { createInstitutionalUidLink } from "./uidIdentityContract.mjs";
+import { createInstitutionalUidLink, createVerifiedUidPrincipal } from "./uidIdentityContract.mjs";
 
 const clean = value => typeof value === "string" ? value.trim() : "";
 const fail = (message, code) => {
@@ -20,6 +20,7 @@ export function distributePcuUidContextToAdministrativeProfiles({
   tenantId
 } = {}) {
   const tenant = clean(tenantId);
+  const verifiedPrincipal = createVerifiedUidPrincipal({ verified: principal?.authenticated === true, provider: principal?.identityProvider, uid: principal?.uid });
   if (!tenant || translatedPcuContext?.sourcePortal !== "PCU" ||
       translatedPcuContext?.tenantId !== tenant ||
       !translatedPcuContext?.authorityContext) {
@@ -42,7 +43,7 @@ export function distributePcuUidContextToAdministrativeProfiles({
       fail("UID-matched personnel records require explicit recordRef, personRef and recordType provenance.", "INCOMPLETE_PERSONNEL_PROVENANCE");
     }
     const link = createInstitutionalUidLink({
-      principal: { ...principal, uid },
+      principal: { ...verifiedPrincipal, uid },
       tenantId: tenant,
       recordType,
       recordRef,
@@ -98,7 +99,7 @@ export function distributePcuUidContextToAdministrativeProfiles({
     sourcePortal: "PCU",
     destinationPortal: "ADMINISTRATIVE_PROFILES",
     tenantId: tenant,
-    principalUid: clean(principal?.uid),
+    principalUid: verifiedPrincipal.uid,
     identityProvider: "FIREBASE_AUTH",
     authorityContext: translatedPcuContext.authorityContext,
     identityLinks: Object.freeze(identityLinks),
