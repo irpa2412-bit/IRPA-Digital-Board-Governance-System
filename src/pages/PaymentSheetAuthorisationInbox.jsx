@@ -60,7 +60,7 @@ export default function PaymentSheetAuthorisationInbox(){
    const user=auth.currentUser;if(!user)throw new Error("Sign in again before submitting authorisation.");
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(task.id)+"/authorisation",{
     method:"POST",headers:{Authorization:"Bearer "+await user.getIdToken(true),"content-type":"application/json",Accept:"application/json"},
-    credentials:"omit",cache:"no-store",body:JSON.stringify({decisions:selected.map(row=>({signerId:row.signerId,decision:row.decision,reason:row.reason||""})),signature:confirmedSignature})
+    credentials:"omit",cache:"no-store",body:JSON.stringify({decisions:selected.map(row=>({signerId:row.signerId,decision:row.decision,reason:row.reason||""})),signature:{type:"drawn",value:confirmedSignature}})
    });
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"The authorisation decision was not accepted.");
