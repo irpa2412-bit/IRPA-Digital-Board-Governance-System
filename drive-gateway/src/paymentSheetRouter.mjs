@@ -289,7 +289,7 @@ export async function handlePaymentSheetRoute(request,ctx){
     if(assignedRecord?.documentType!=="PAYMENT_SHEET"||assignedRecord?.authoriserStatus!=="ASSIGNED"||!assignedUid)throw fail("This Payment Sheet has no current assigned authoriser.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
     if(assignedRecord?.requesterUid===user.uid)throw fail("The requester cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
     if(assignedUid!==String(user.uid)||String(assignedRecord?.authoriserEmail||"").trim().toLowerCase()!==String(user.email||"").trim().toLowerCase())throw fail("The authenticated account does not match the assigned authoriser.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
-    return service.openAuthoriser({id:authoriserOpenMatch[1],token:String(body.token||"")});
+    return service.openAuthoriser({id:authoriserOpenMatch[1],token:String(body.token||""),actorUid:String(user.uid)});
    });
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
