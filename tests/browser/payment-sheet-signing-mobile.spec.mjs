@@ -34,7 +34,7 @@ test("actual PDF.js source rendering is raster-masked before Gateway PDF creatio
 test("owner collection page fits a phone viewport and keeps rows readable",async({page})=>{
  page.on("console",message=>console.log("[PAYMENT_SHEET_OWNER_CONSOLE]",message.type(),message.text()));
  page.on("pageerror",error=>console.log("[PAYMENT_SHEET_OWNER_PAGEERROR]",error.message));
- page.on("requestfailed",request=>console.log("[PAYMENT_SHEET_OWNER_REQUEST_FAILED]",request.url(),request.failure()?.errorText));
+ page.on("requestfailed",request=>{if(request.url().startsWith("blob:")&&request.failure()?.errorText==="net::ERR_ABORTED")return;console.log("[PAYMENT_SHEET_OWNER_REQUEST_FAILED]",request.url(),request.failure()?.errorText);});
  page.on("response",response=>{if(response.url().includes("/api/payment-sheets/"))console.log("[PAYMENT_SHEET_OWNER_RESPONSE]",response.status(),response.url());});
  await page.setViewportSize({width:360,height:800});
  const ownerAssetSessionHeaders=[];
