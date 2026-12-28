@@ -261,13 +261,14 @@ test("active registered Executive Director and Internal Oversight roles may crea
    authenticate:async()=>({uid:"oversight-user",email:"oversight@example.org",emailVerified:true}),
    verifyFreshEmail:async user=>user,
    resolvePaymentSheetRequester:async()=>({active:true,role,sourceCollection:"employees"}),
+   resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").toLowerCase()==="delegate@example.org"?{authorised:true,status:"ASSIGNED",uid:"delegate-uid",email:"delegate@example.org",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
    paymentSheetActualDataGate:async()=>false,
    corsHeaders:()=>({})
   };
   const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
    method:"POST",headers:{"content-type":"application/json"},
    body:JSON.stringify({
-    documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"oversight-user",
+    documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"oversight-user",authoriserEmail:"delegate@example.org",
     title:"Field allowance",period:"December 2026",
     ownerCollectionEmail:"oversight@example.org",ownerCollectionEmailConfirmation:"oversight@example.org",
     paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:declarationText,acceptedAt:"2026-12-28T00:00:00.000Z",actorUid:"oversight-user"},
