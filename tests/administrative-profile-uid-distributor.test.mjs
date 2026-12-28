@@ -29,6 +29,8 @@ test("Administrative Profiles distributes PCU person assignments by exact Fireba
   assert.equal(result.assignmentIdentityLinks[0].resolved, true);
   assert.equal(result.assignmentIdentityLinks[0].identityLinks[0].recordRef, "employees/e-1");
   assert.equal(result.identityProvider, "FIREBASE_AUTH");
+  assert.equal(result.principalUid, "actor-uid");
+  assert.strictEqual(result.authorityContext, translated.authorityContext, "Administrative Profiles must preserve the PCU authority context unchanged");
   assert.equal(result.permissionsActivated, false);
   assert.deepEqual(result.grantedClaims, []);
 });
