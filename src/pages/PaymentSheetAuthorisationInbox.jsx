@@ -61,9 +61,9 @@ export default function PaymentSheetAuthorisationInbox(){
    });
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"The authorisation decision was not accepted.");
-   setMessage("The selected signer-row decision was recorded.");
    setConfirmedSignature("");setSignaturePadOpen(false);
    await refresh();
+   setMessage("The selected signer-row decision was recorded.");
   }catch(e){setError(e?.message||"The authorisation decision failed.");}
   finally{setBusyId("");}
  };
