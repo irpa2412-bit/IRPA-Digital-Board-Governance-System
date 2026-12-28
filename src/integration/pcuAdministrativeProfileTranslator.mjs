@@ -52,6 +52,7 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
   const dutyAssignments = list(input.dutyAssignments);
   const mandates = list(input.mandates);
   const approvalWorkflows = list(input.approvalWorkflows);
+  const delegations = list(input.delegations);
 
   const nodeTypeById = new Map(nodeTypes.map(item => [clean(item.id), item]));
   const nodeById = new Map(nodes.map(item => [clean(item.id), item]));
@@ -127,6 +128,72 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
     });
   });
 
+  const translatedDelegations = delegations.map(delegation => {
+    if (delegation.tenantId !== tenantId)
+      fail("Cross-tenant PCU delegation rejected during translation.", "TENANT_MISMATCH");
+    return Object.freeze({
+      sourceRef: sourceRef("DELEGATION", delegation.id),
+      delegatorRef: sourceRef("IDENTITY", delegation.delegatorId),
+      delegateRef: sourceRef("IDENTITY", delegation.delegateId),
+      scopes: Object.freeze([...list(delegation.scopes)]),
+      startsAt: delegation.startsAt ?? null,
+      endsAt: delegation.endsAt ?? null,
+      limits: delegation.limits ?? "",
+      evidenceReference: delegation.evidenceReference ?? "",
+      status: clean(delegation.status),
+      sourceVersion: delegation.version ?? null,
+      permissionsActivated: false,
+      grantedClaims: Object.freeze([]),
+      semantics: "PCU_DELEGATION_RECORD_PRESERVED; EFFECTIVE_AUTHORITY_REQUIRES_INDEPENDENT_APPROVAL_AND_RUNTIME_VALIDATION"
+    });
+  });
+
+  const authorityContext = Object.freeze({
+    sourcePortal: "PCU",
+    tenantId,
+    sourceRecordRefs: Object.freeze([
+      ...nodes.map(item => sourceRef("ORG_NODE", item.id)),
+      ...reportingEdges.map(item => sourceRef("REPORTING_EDGE", item.id)),
+      ...duties.map(item => sourceRef("DUTY", item.id)),
+      ...dutyAssignments.map(item => sourceRef("DUTY_ASSIGNMENT", item.id)),
+      ...mandates.map(item => sourceRef("MANDATE", item.id)),
+      ...approvalWorkflows.map(item => sourceRef("APPROVAL_WORKFLOW", item.id)),
+      ...delegations.map(item => sourceRef("DELEGATION", item.id))
+    ]),
+    hierarchy: Object.freeze(translatedNodes.map(node => Object.freeze({
+      sourceRef: node.sourceRef,
+      displayName: node.displayName,
+      nodeType: node.nodeType,
+      parentNodeRefs: node.parentNodeRefs,
+      active: node.active,
+      sourceVersion: node.sourceVersion,
+      semantics: "PCU_DEFINED_POSITION_OR_UNIT_CONTEXT; DOES_NOT_IDENTIFY_THE_CURRENT_OCCUPANT"
+    }))),
+    reportingRelationships: Object.freeze(translatedReporting),
+    mandateContext: Object.freeze(mandates.map(item => Object.freeze({
+      sourceRef: sourceRef("MANDATE", item.id),
+      sourceRecord: Object.freeze({ ...item }),
+      semantics: "PCU_MANDATE_MEANING_PRESERVED; NO_ADDITIONAL_SCOPE_INFERRED"
+    }))),
+    dutyContext: Object.freeze(translatedDuties),
+    dutyAssignments: Object.freeze(translatedAssignments),
+    delegationContext: Object.freeze(translatedDelegations),
+    workflowStructure: Object.freeze(approvalWorkflows.map(item => Object.freeze({
+      sourceRef: sourceRef("APPROVAL_WORKFLOW", item.id),
+      sourceRecord: Object.freeze({ ...item }),
+      semantics: "PCU_WORKFLOW_STRUCTURE_PRESERVED; NOT_A_LIVE_AUTHORIZATION_DECISION"
+    }))),
+    interpretationRules: Object.freeze({
+      positionIsNotOccupant: true,
+      reportingIsNotApprovalAuthority: true,
+      dutyAssignmentIsNotAppointment: true,
+      mandateScopeMustNotBeExpanded: true,
+      delegationStatusScopeLimitsAndDatesMustBePreserved: true,
+      effectiveAuthorityRequiresAuthoritativeApprovalAndActionTimeValidation: true,
+      pcUContextAloneGrantsOperationalPermissions: false
+    })
+  });
+
   return Object.freeze({
     translationVersion: "PCU-TO-ADMIN-PROFILES-V1",
     sourcePortal: "PCU",
@@ -138,7 +205,8 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
       ...duties.map(item => sourceRef("DUTY", item.id)),
       ...dutyAssignments.map(item => sourceRef("DUTY_ASSIGNMENT", item.id)),
       ...mandates.map(item => sourceRef("MANDATE", item.id)),
-      ...approvalWorkflows.map(item => sourceRef("APPROVAL_WORKFLOW", item.id))
+      ...approvalWorkflows.map(item => sourceRef("APPROVAL_WORKFLOW", item.id)),
+      ...delegations.map(item => sourceRef("DELEGATION", item.id))
     ]),
     terminology: PCU_PROFILE_TERMINOLOGY,
     organisationalContext: Object.freeze({
@@ -163,6 +231,8 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
       version: item.version ?? null,
       semantics: "STRUCTURE_REFERENCE_ONLY_DECISIONS_REMAIN_WITH_AUTHORIZATION_AND_APPROVALS"
     }))),
+    delegationContext: Object.freeze(translatedDelegations),
+    authorityContext,
     authorityBoundary: Object.freeze({
       appointmentsRemainInAdministrativeProfiles: true,
       delegationsRemainInTheirAuthoritativeRecords: true,
