@@ -20,6 +20,12 @@ test("payment authoriser invitation selects only its no-login bearer signing pag
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678.short"),{mode:"invalid"});
 });
 
+test("Implementer and Finance delivery invitations are item-scoped and distinct from signer or authoriser links",()=>{
+ assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-delivery.sheet_12345678.row-one"),{mode:"delivery",sheetId:"sheet_12345678",documentId:"row-one"});
+ assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-finance-compiled.sheet_12345678"),{mode:"delivery",sheetId:"sheet_12345678",documentId:"compiled"});
+ assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-delivery.sheet_12345678"),{mode:"invalid"});
+});
+
 test("payment owner collection link selects only the owner collection page",()=>{
  assert.deepEqual(resolvePaymentSheetRoute("?paymentOwnerSheet=sheet_12345678"),{
   mode:"owner",ownerSheetId:"sheet_12345678"
