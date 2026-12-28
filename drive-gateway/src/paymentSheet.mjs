@@ -1609,6 +1609,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(String(actor?.uid||"")!==attendant.uid)throw fail("Only the assigned active Finance attendant may attach verification evidence.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       const row=(record.signers||[]).find(item=>String(item.signerId)===String(signerId));
       if(!row||row.status!=="AUTHORISED"||row.confirmed!==true||row.flagged===true)throw fail("Verification evidence can be attached only to an authorised, confirmed and unflagged row.",409,"PAYMENT_SHEET_FINANCE_VERIFICATION_ROW_INVALID");
+      if(row.paymentMethod!=="mobile_money"||row.mobileNumberVerified!==true)throw fail("The optional attachment supports an already verified mobile-money number only.",409,"PAYMENT_SHEET_MOBILE_VERIFICATION_NOT_COMPLETE");
       const payload=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes||[]);
       const type=String(contentType||"").toLowerCase();
       if(!["application/pdf","image/png","image/jpeg"].includes(type)||payload.length<8||payload.length>5*1024*1024)throw fail("Attach an optional PDF, PNG or JPEG verification file no larger than 5 MB.",422,"PAYMENT_SHEET_FINANCE_VERIFICATION_FILE_INVALID");
