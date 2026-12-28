@@ -196,7 +196,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const assignedRegister=await call("/api/payment-sheets/"+sheetId+"/manage");
  assert.equal((await assignedRegister.json()).canReassignAuthoriser,false,"a valid authoriser removes the reassignment prompt");
 
- const requesterDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"requester-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}]}});
+ const requesterDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"requester-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"typed",value:"ED Delegate"}}});
  assert.equal(requesterDecision.status,403,"the requester cannot authorise their own payment sheet");
  const edTasks=await call("/api/payment-sheets/authorisation-tasks",{user:"ed-uid"});
  assert.equal(edTasks.status,200);
@@ -206,6 +206,13 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const tasksData=await tasks.json();
  assert.equal(tasksData.tasks.length,1);
  assert.deepEqual(tasksData.tasks[0].rows.map(row=>row.signerId),[firstId]);
+ const overview=await call("/api/payment-sheets/"+sheetId+"/authorisation",{user:"delegate-uid"});
+ assert.equal(overview.status,200,"the assigned authoriser can review verified signed-row particulars");
+ const overviewData=await overview.json();
+ assert.equal(overviewData.authoriser.authorityRole,"ED Delegate");
+ assert.deepEqual(overviewData.rows.map(row=>row.signerId),[firstId]);
+ const missingSignature=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"delegate-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}]}});
+ assert.equal(missingSignature.status,400,"an authoriser decision requires a captured signature");
 
  const firstDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
   method:"POST",user:"delegate-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}]}
@@ -213,6 +220,8 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(firstDecision.status,200);
  current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["AUTHORISED","SENT"]);
+ assert.match(current.signers[0].authorisation.signatureHash,/^[a-f0-9]{64}$/);
+ assert.ok(current.signers[0].authorisation.signatureStorageId,"the authoriser signature is stored privately");
  assert.equal(current.status,"IN_PROGRESS","a later SENT row must not erase the earlier AUTHORISED decision");
  const afterFirstCompiled=await call("/api/payment-sheets/"+sheetId+"/compiled.pdf");
  assert.equal(afterFirstCompiled.status,200);
@@ -235,12 +244,12 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(await sha256Hex(beforeSecondDecisionBytes),current.compiledSheetHash);
 
  const missingReason=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
-  method:"POST",user:"delegate-uid",body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"  "}]}
+  method:"POST",user:"delegate-uid",body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"  "}],signature:{type:"typed",value:"ED Delegate"}}
  });
  assert.equal(missingReason.status,422);
  assert.equal((await missingReason.json()).code,"PAYMENT_SHEET_REJECTION_REASON_REQUIRED");
  const rejected=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
-  method:"POST",user:"delegate-uid",body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"Supporting particulars need correction."}]}
+  method:"POST",user:"delegate-uid",body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"Supporting particulars need correction."}],signature:{type:"typed",value:"ED Delegate"}}
  });
  assert.equal(rejected.status,200);
  current=await meta.get("paymentSheets",sheetId);
