@@ -7,7 +7,7 @@ import {getMySignatureProfile} from "../firebase/signaturePlatform.js";
 import {loginWithEmail,loginWithGoogle} from "../firebase/auth.js";
 import {auth} from "../firebase/config.js";
 import PaymentSheetSigningPage from "./PaymentSheetSigningPage.jsx";
-import {resolvePaymentEmailSigningRoute} from "../utils/signature/paymentSheetRoute.mjs";
+import {resolvePaymentEmailSigningRoute} from "../utils/paymentSheetEmailRoute.mjs";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 pdfjsLib.GlobalWorkerOptions.workerSrc=pdfWorker;
