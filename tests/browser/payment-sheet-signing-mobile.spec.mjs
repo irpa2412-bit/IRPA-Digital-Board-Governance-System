@@ -148,11 +148,15 @@ test("delegated authoriser bearer link survives reload and reviews the complete 
  await page.screenshot({path:"artifacts/payment-sheet-authoriser-open-no-login.png",fullPage:true});
  await page.reload();
  await expect(page.getByText("Signer One")).toBeVisible();
- await expect(page.locator('iframe[title="Complete signed payment sheet"]')).toBeVisible();
+ await expect(page.getByRole("region",{name:"Complete signed payment sheet"})).toBeVisible();
+ await expect(page.getByText("Page 1 of 2")).toBeVisible();
+ await expect(page.getByText("Page 2 of 2")).toBeVisible();
  expect(opened).toBe(2);expect(documentReads).toBe(2);
  await page.screenshot({path:"artifacts/payment-sheet-authoriser-refresh-document.png",fullPage:true});
  await page.setViewportSize({width:1280,height:900});
- await expect(page.locator('iframe[title="Complete signed payment sheet"]')).toBeVisible();
+ await expect(page.getByRole("region",{name:"Complete signed payment sheet"})).toBeVisible();
+ await expect(page.getByText("Page 1 of 2")).toBeVisible();
+ await expect(page.getByText("Page 2 of 2")).toBeVisible();
  await page.screenshot({path:"artifacts/payment-sheet-authoriser-desktop-document.png",fullPage:true});
  await page.setViewportSize({width:360,height:800});
  await page.getByLabel("Decision for Signer One").selectOption("AUTHORISED");
