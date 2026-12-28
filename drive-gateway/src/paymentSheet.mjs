@@ -1580,7 +1580,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         if(!rows.length)continue;
         const rejectedRows=record.signers.filter(row=>row.status==="REJECTED").length;
         const allDecided=record.signers.every(row=>["AUTHORISED","REJECTED"].includes(String(row.status)));
-        tasks.push({id:record.id,title:record.title,period:record.period,status:record.status,createdAt:record.createdAt||null,currency:record.currency||"TZS",authorisedRows:rows.length,rejectedRows,totalAuthorisedAmount:rows.reduce((sum,row)=>sum+(Number.isFinite(Number(row.amount))?Number(row.amount):0),0),allDecided,compiledSheetAvailable:Boolean(allDecided&&record.compiledSheetStorageId&&record.compiledSheetHash),compiledSheetHash:record.compiledSheetHash||null,compiledSheetUpdatedAt:record.compiledSheetUpdatedAt||null});
+        tasks.push({id:record.id,title:record.title,period:record.period,status:record.status,createdAt:record.createdAt||null,currency:record.currency||"TZS",authorisedRows:rows.length,rejectedRows,totalAuthorisedAmount:rows.reduce((sum,row)=>sum+(Number.isFinite(Number(row.amount))?Number(row.amount):0),0),allDecided,compiledSheetAvailable:Boolean(allDecided&&record.compiledSheetStorageId&&record.compiledSheetHash),compiledSheetHash:record.compiledSheetHash||null,compiledSheetUpdatedAt:record.compiledSheetUpdatedAt||null,rows:rows.map(row=>({signerId:row.signerId,signerName:row.signerName,paymentMethod:row.paymentMethod,mobileNumberVerified:row.mobileNumberVerified===true,verificationAttachmentAvailable:Boolean(row.financeVerificationAttachment?.storageId),verificationAttachmentName:row.financeVerificationAttachment?.fileName||null}))});
         if(tasks.length>=100)break;
       }
       return tasks;
@@ -1601,6 +1601,32 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(hash!==String(row.signedHash).toLowerCase())throw fail("The authorised document failed integrity verification.",409,"PAYMENT_SHEET_SIGNED_HASH_MISMATCH");
       await appendReadAudit(record,{event:implementer?"PAYMENT_SHEET_IMPLEMENTER_DOCUMENT_READ":"PAYMENT_SHEET_FINANCE_DOCUMENT_READ",actorUid:actor?.uid,actorEmail:email,signerId:String(row.signerId),capacity:implementer?"NAMED_IMPLEMENTER":"ASSIGNED_FINANCE_ATTENDANT"});
       return bytes;
+    },
+    async saveFinanceVerificationAttachment({id,signerId,actor,bytes,fileName,contentType}) {
+      const record=await getRecord(id),attendant=await currentFinanceAttendantForRecord(record);
+      if(String(actor?.uid||"")!==attendant.uid)throw fail("Only the assigned active Finance attendant may attach verification evidence.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+      const row=(record.signers||[]).find(item=>String(item.signerId)===String(signerId));
+      if(!row||row.status!=="AUTHORISED"||row.confirmed!==true||row.flagged===true)throw fail("Verification evidence can be attached only to an authorised, confirmed and unflagged row.",409,"PAYMENT_SHEET_FINANCE_VERIFICATION_ROW_INVALID");
+      const payload=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes||[]);
+      const type=String(contentType||"").toLowerCase();
+      if(!["application/pdf","image/png","image/jpeg"].includes(type)||payload.length<8||payload.length>5*1024*1024)throw fail("Attach an optional PDF, PNG or JPEG verification file no larger than 5 MB.",422,"PAYMENT_SHEET_FINANCE_VERIFICATION_FILE_INVALID");
+      const safeName=clean(fileName).replace(/[^A-Za-z0-9._-]/g,"_").slice(-120)||"verification-attachment";
+      const storageId=await privatePut("payment-sheets/"+id+"/finance-verification/"+row.signerId+"/attachment.bin",payload,type,"FINANCE_VERIFICATION_ATTACHMENT");
+      const hash=await sha256Hex(payload),uploadedAt=now().toISOString();
+      row.financeVerificationAttachment={storageId,hash,fileName:safeName,contentType:type,size:payload.length,uploadedAt,uploadedByUid:String(actor.uid)};
+      await appendAudit(record,{event:"PAYMENT_SHEET_FINANCE_VERIFICATION_ATTACHMENT_SAVED",actorOffice:"Assigned Finance Attendant",actorUid:actor.uid,signerId:String(row.signerId),fileHash:hash,fileSize:payload.length,contentType:type,at:uploadedAt});
+      await saveRecord(record);
+      return {ok:true,signerId:String(row.signerId),attachment:{fileName:safeName,contentType:type,size:payload.length,hash,uploadedAt}};
+    },
+    async financeVerificationAttachment({id,signerId,actor}) {
+      const record=await getRecord(id),attendant=await currentFinanceAttendantForRecord(record);
+      if(String(actor?.uid||"")!==attendant.uid)throw fail("Only the assigned active Finance attendant may retrieve verification evidence.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+      const row=(record.signers||[]).find(item=>String(item.signerId)===String(signerId)),attachment=row?.financeVerificationAttachment;
+      if(!row||row.status!=="AUTHORISED"||!attachment?.storageId||!attachment?.hash)throw fail("No optional Finance verification attachment is stored for this authorised row.",404,"PAYMENT_SHEET_FINANCE_VERIFICATION_ATTACHMENT_NOT_FOUND");
+      const bytes=await privateGet(attachment.storageId),hash=await sha256Hex(bytes);
+      if(hash!==String(attachment.hash).toLowerCase())throw fail("The Finance verification attachment failed integrity verification.",409,"PAYMENT_SHEET_FINANCE_VERIFICATION_HASH_MISMATCH");
+      await appendReadAudit(record,{event:"PAYMENT_SHEET_FINANCE_VERIFICATION_ATTACHMENT_READ",actorOffice:"Assigned Finance Attendant",actorUid:actor.uid,signerId:String(row.signerId),fileHash:hash,capacity:"ASSIGNED_FINANCE_ATTENDANT"});
+      return {bytes,hash,contentType:attachment.contentType,fileName:attachment.fileName};
     },
     async financeCompiledPdf({id,actor}) {
       const record=await getRecord(id);
