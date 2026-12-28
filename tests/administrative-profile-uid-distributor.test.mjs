@@ -9,6 +9,7 @@ const pcu = {
   tenantId: "irpa",
   nodeTypes: [],
   nodes: [],
+  positions: [{ id: "position-ed", tenantId: "irpa", positionUid: "pcu-position-uid-ed", title: "Executive Director", status: "ACTIVE", version: 2 }],
   reportingEdges: [],
   duties: [{ id: "duty-1", tenantId: "irpa", title: "Duty", status: "ACTIVE" }],
   dutyAssignments: [{ id: "assignment-1", tenantId: "irpa", assigneeType: "IDENTITY", assigneeId: "staff-uid-1", dutyId: "duty-1", status: "ASSIGNED" }],
@@ -74,4 +75,62 @@ test("distribution rejects incomplete personnel provenance rather than substitut
     personnelRecords: [{ uid: "staff-uid-1", tenantId: "irpa", status: "ACTIVE" }],
     tenantId: "irpa"
   }), error => error.code === "INCOMPLETE_PERSONNEL_PROVENANCE");
+});
+
+const appointment = {
+  tenantId: "irpa",
+  sourcePortal: "ADMINISTRATIVE_PROFILES",
+  appointmentUid: "appointment-ed-2026-001",
+  recordRef: "appointments/appointment-ed-2026-001",
+  positionUid: "pcu-position-uid-ed",
+  personUid: "ed-uid",
+  personRef: "people/p-2",
+  status: "ACTIVE",
+  effectiveFrom: "2026-12-01T00:00:00.000Z",
+  effectiveTo: null,
+  scope: ["position-mandate"],
+  limits: ["as defined by PCU position context"]
+};
+
+test("links the PCU Position UID to the exact verified person UID through the appointment record", () => {
+  const result = distributePcuUidContextToAdministrativeProfiles({
+    principal, translatedPcuContext: translated, personnelRecords: personnel,
+    appointments: [appointment], tenantId: "irpa"
+  });
+  const resolved = result.appointmentIdentityLinks[0];
+  assert.equal(resolved.resolved, true);
+  assert.equal(resolved.positionUid, "pcu-position-uid-ed");
+  assert.equal(resolved.personUid, "ed-uid");
+  assert.equal(resolved.binding.positionUid, "pcu-position-uid-ed");
+  assert.equal(resolved.binding.personUid, "ed-uid");
+  assert.equal(resolved.binding.appointmentUid, "appointment-ed-2026-001");
+  assert.equal(resolved.binding.positionAuthorityContextRef, "PCU:POSITION:position-ed");
+  assert.equal(resolved.binding.appointmentStatus, "ACTIVE");
+  assert.equal(resolved.binding.authorityActivated, false);
+  assert.equal(result.permissionsActivated, false);
+  assert.deepEqual(result.grantedClaims, []);
+});
+
+test("an appointment with an unknown Position UID remains unresolved and grants no capacity", () => {
+  const result = distributePcuUidContextToAdministrativeProfiles({
+    principal, translatedPcuContext: translated, personnelRecords: personnel,
+    appointments: [{ ...appointment, positionUid: "unknown-position-uid" }], tenantId: "irpa"
+  });
+  assert.equal(result.appointmentIdentityLinks[0].resolved, false);
+  assert.equal(result.appointmentIdentityLinks[0].reason, "POSITION_UID_UNRESOLVED");
+  assert.deepEqual(result.unresolvedAppointmentUids, ["appointment-ed-2026-001"]);
+});
+
+test("duplicate appointment UIDs are rejected", () => {
+  assert.throws(() => distributePcuUidContextToAdministrativeProfiles({
+    principal, translatedPcuContext: translated, personnelRecords: personnel,
+    appointments: [appointment, appointment], tenantId: "irpa"
+  }), error => error.code === "DUPLICATE_APPOINTMENT_UID");
+});
+
+test("cross-tenant appointment records are rejected before binding", () => {
+  assert.throws(() => distributePcuUidContextToAdministrativeProfiles({
+    principal, translatedPcuContext: translated, personnelRecords: personnel,
+    appointments: [{ ...appointment, tenantId: "other" }], tenantId: "irpa"
+  }), error => error.code === "INCOMPLETE_APPOINTMENT_PROVENANCE");
 });
