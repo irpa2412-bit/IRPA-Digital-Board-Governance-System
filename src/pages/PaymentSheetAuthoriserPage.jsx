@@ -1,5 +1,6 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
+import PaymentSheetCompletePdfViewer from "../components/PaymentSheetCompletePdfViewer.jsx";
 
 const panel={width:"calc(100% - 24px)",maxWidth:900,boxSizing:"border-box",margin:"12px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
@@ -96,7 +97,7 @@ export default function PaymentSheetAuthoriserPage({token=""}){
   {sheet&&!loading&&<section>
    <p>Payment sheet: <strong>{sheet.title||"Payment Sheet"}</strong> · {sheet.period||""}</p>
    <p>Only payee rows already signed and verified by the Gateway are shown here. This invitation cannot open another sheet or another person’s signing copy.</p>
-   {documentUrl?<section aria-label="Complete signed payment sheet" style={{width:"100%",margin:"12px 0",border:"1px solid var(--border)",borderRadius:8,overflow:"hidden"}}><iframe title="Complete signed payment sheet" src={documentUrl} style={{display:"block",width:"100%",height:"min(78vh,900px)",minHeight:520,border:0,background:"#fff"}}/></section>:<p role="status">The complete signed document will appear here immediately after a payee finalises signing. If it does not render, refresh this invitation; any document error will be shown above.</p>}
+   {documentUrl?<PaymentSheetCompletePdfViewer src={documentUrl} label="Complete signed payment sheet"/>:<p role="status">The complete signed document will appear here immediately after a payee finalises signing.</p>}
    <button type="button" style={{...button,background:"#4b5563",marginBottom:10}} onClick={refreshRows} disabled={busy||complete}>Refresh signed payee rows and document</button>
    <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:520}}>
     <thead><tr><th style={{textAlign:"left",padding:8}}>Payee</th><th style={{textAlign:"left",padding:8}}>Amount</th><th style={{textAlign:"left",padding:8}}>Signed</th><th style={{textAlign:"left",padding:8}}>Decision</th></tr></thead>
