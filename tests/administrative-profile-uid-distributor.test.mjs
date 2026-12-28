@@ -134,3 +134,13 @@ test("cross-tenant appointment records are rejected before binding", () => {
     appointments: [{ ...appointment, tenantId: "other" }], tenantId: "irpa"
   }), error => error.code === "INCOMPLETE_APPOINTMENT_PROVENANCE");
 });
+
+test("duplicate personnel records for one canonical person reference do not create false appointment ambiguity", () => {
+  const result = distributePcuUidContextToAdministrativeProfiles({
+    principal, translatedPcuContext: translated,
+    personnelRecords: [...personnel, { ...personnel[1], recordRef: "employees/e-2-secondary" }],
+    appointments: [appointment], tenantId: "irpa"
+  });
+  assert.equal(result.appointmentIdentityLinks[0].resolved, true);
+  assert.equal(result.appointmentIdentityLinks[0].binding.personUid, "ed-uid");
+});
