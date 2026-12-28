@@ -6,7 +6,7 @@ const pcu = {
   tenantId: "irpa",
   nodeTypes: [{ id: "directorate", label: "Directorate" }, { id: "unit", label: "Unit" }],
   nodes: [
-    { id: "executive-directorate", tenantId: "irpa", typeId: "directorate", name: "Executive Directorate", parentIds: [], active: true, version: 2 },
+    { id: "executive-directorate", tenantId: "irpa", typeId: "directorate", name: "Executive Directorate", positionUid: "pcu-position-uid-ed", parentIds: [], active: true, version: 2 },
     { id: "programmes-unit", tenantId: "irpa", typeId: "unit", name: "Programmes Unit", parentIds: ["executive-directorate"], active: true }
   ],
   reportingEdges: [{ id: "edge-1", tenantId: "irpa", fromNodeId: "programmes-unit", toNodeId: "executive-directorate", relationship: "REPORTS_TO", active: true }],
@@ -21,6 +21,9 @@ test("translates PCU organisation vocabulary into explicit personnel-context lan
   assert.equal(result.translationVersion, "PCU-TO-ADMIN-PROFILES-V1");
   assert.equal(result.destinationPortal, "ADMINISTRATIVE_PROFILES");
   assert.equal(result.organisationalContext.nodes[0].displayName, "Executive Directorate");
+  assert.equal(result.organisationalContext.nodes[0].positionUid, "pcu-position-uid-ed");
+  assert.equal(result.organisationalContext.nodes[0].positionIdentityKey, "PCU_POSITION_UID");
+  assert.equal(result.organisationalContext.nodes[1].positionUid, null, "position UID is never inferred for a unit without an explicit PCU identity");
   assert.equal(result.organisationalContext.nodes[1].nodeType, "Unit");
   assert.deepEqual(result.organisationalContext.nodes[1].parentNodeRefs, ["PCU:ORG_NODE:executive-directorate"]);
   assert.equal(result.organisationalContext.reportingRelationships[0].toNodeRef, "PCU:ORG_NODE:executive-directorate");
@@ -127,4 +130,14 @@ test("rejects cross-tenant PCU delegation records", () => {
     ...pcu,
     delegations: [{ id: "delegation-2", tenantId: "other-tenant", delegatorId: "a", delegateId: "b", scopes: ["x"] }]
   }), error => error.code === "TENANT_MISMATCH");
+});
+
+test("carries PCU position UIDs unchanged and never derives them from node IDs or names", () => {
+  const result = translatePcuContextForAdministrativeProfiles({
+    ...pcu,
+    nodes: pcu.nodes.map(node => ({ ...node, positionUid: undefined }))
+  });
+  assert.equal(result.organisationalContext.nodes[0].positionUid, null);
+  assert.equal(result.organisationalContext.nodes[0].positionIdentityKey, null);
+  assert.equal(result.authorityContext.hierarchy[0].positionUid, undefined);
 });
