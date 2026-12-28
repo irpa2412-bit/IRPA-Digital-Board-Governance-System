@@ -78,7 +78,8 @@ test("a selected signed-in authoriser confirms a signature and decides one payee
  expect(decisionRequest.headers["x-payment-session"]).toBeUndefined();
  expect(decisionRequest.body.decisions).toHaveLength(1);
  expect(decisionRequest.body.decisions[0].signerId).toBe("row-one");
- expect(decisionRequest.body.signature).toMatch(/^data:image\/png;base64,/);
+ expect(decisionRequest.body.signature).toEqual(expect.objectContaining({type:"drawn"}));
+ expect(decisionRequest.body.signature.value).toMatch(/^data:image\/png;base64,/);
  await expect(pane.getByText("The selected signer-row decision was recorded.")).toBeVisible();
  await expect(pane.getByTestId("payment-sheet-authorisation-empty-reason")).toContainText("No signed signer rows");
 });
