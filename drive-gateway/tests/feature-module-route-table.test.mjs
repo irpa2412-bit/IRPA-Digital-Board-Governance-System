@@ -2,15 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-function routeLines(source) {
-  return source.split("\n").filter(line =>
-    /pathname\s*(?:===|\.startsWith\()/.test(line) &&
-    !line.includes("/api/word-signing") &&
-    !line.includes("/api/electronic-stamp") &&
+function normalize(value){return String(value||"").replace(/\\s+/g," ").trim()}
+function routeLines(source){
+  const blocks=source.match(/if\\s*\\(\\s*pathname[\\s\\S]*?\\)\\s*\\{[\\s\\S]*?\\}/g)||[];
+  return blocks.map(normalize).filter(line=>
+    !line.includes("/api/word-signing")&&
+    !line.includes("/api/electronic-stamp")&&
     !line.includes("/api/auth/access-authority-session")
   );
 }
-
 test("dispatcher preserves existing routes and registers Finance/Procurement and employee payment Worker routes", () => {
   const baseline = JSON.parse(readFileSync(new URL("./fixtures/dispatcher-route-table-baseline.json", import.meta.url), "utf8"));
   const current = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
@@ -20,6 +20,8 @@ test("dispatcher preserves existing routes and registers Finance/Procurement and
     '      if (pathname.startsWith("/api/requests-authorisation/")) {'
   ];
   const currentRoutes = routeLines(current);
-  for (const route of added) assert.equal(currentRoutes.filter(line => line === route).length, 1);
-  assert.deepEqual(currentRoutes.filter(line => !added.includes(line)), baseline.filter(line => !added.includes(line)));
+  const addedNormalized = added.map(normalize);
+  const baselineNormalized = baseline.map(normalize);
+  for (const route of addedNormalized) assert.equal(currentRoutes.filter(line => line === route).length, 1);
+  assert.deepEqual(currentRoutes.filter(line => !addedNormalized.includes(line)), baselineNormalized.filter(line => !addedNormalized.includes(line)));
 });
