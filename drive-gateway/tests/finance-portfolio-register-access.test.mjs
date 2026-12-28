@@ -19,7 +19,7 @@ function harness({uid="finance-1",records={}}={}){
 const request=()=>new Request("https://worker.test/api/finance/portfolio/access",{method:"GET"});
 
 test("Gateway grants full Finance Portfolio access to an active Employee Register Finance Officer",async()=>{
- const h=harness({records:{"employees/finance-1":{uid:"finance-1",status:"Active",employmentStatus:"Active",currentAppointment:{title:"Finance Officer"}}}});
+ const h=harness({records:{"employees/finance-1":{uid:"finance-1",status:"Active",employmentStatus:"Active",currentAppointment:{title:"Finance Officer",effectiveFrom:"2026-01-01",effectiveTo:"2027-12-31"}}}});
  const response=await h.route(request(),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/portfolio/access");
  const body=await response.json();
  assert.equal(response.status,200);assert.equal(body.allowed,true);assert.equal(body.financeStaff,true);assert.equal(body.readOnly,false);
@@ -52,6 +52,14 @@ test("Gateway preserves read-only Finance access for the Executive Director",asy
  const response=await h.route(request(),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/portfolio/access");
  const body=await response.json();
  assert.equal(response.status,200);assert.equal(body.allowed,true);assert.equal(body.financeStaff,false);assert.equal(body.readOnly,true);
+});
+
+
+test("Gateway refuses a stale Finance title when the current appointment has expired",async()=>{
+ const h=harness({records:{"employees/finance-1":{uid:"finance-1",status:"Active",role:"Finance Officer",currentAppointment:{title:"Programme Officer",effectiveFrom:"2024-01-01",effectiveTo:"2025-12-31"}}}});
+ const response=await h.route(request(),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/portfolio/access");
+ const body=await response.json();
+ assert.equal(response.status,403);assert.equal(body.code,"FINANCE_REGISTER_ROLE_REQUIRED");
 });
 
 test("Gateway rejects unsupported methods on the Finance Portfolio access route",async()=>{
