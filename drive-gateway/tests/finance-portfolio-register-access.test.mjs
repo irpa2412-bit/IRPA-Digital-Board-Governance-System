@@ -67,3 +67,11 @@ test("Gateway rejects unsupported methods on the Finance Portfolio access route"
  const response=await h.route(new Request("https://worker.test/api/finance/portfolio/access",{method:"POST"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/portfolio/access");
  assert.equal(response.status,405);
 });
+
+test("Gateway preserves read-only Finance access for the Director of Internal Oversight",async()=>{
+ const h=harness({records:{"employees/finance-1":{uid:"finance-1",status:"Active",role:"Director Internal Oversight"}}});
+ const response=await h.route(request(),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/portfolio/access");
+ const body=await response.json();
+ assert.equal(response.status,200);assert.equal(body.allowed,true);assert.equal(body.financeStaff,false);assert.equal(body.readOnly,true);
+ assert.deepEqual(body.roles,["Director Internal Oversight"]);
+});
