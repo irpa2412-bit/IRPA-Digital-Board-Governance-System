@@ -3,6 +3,7 @@
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
+import {createPaymentSheetFinanceAttendantResolver,createPaymentSheetFinanceAttendantLister} from "./paymentSheetFinanceAttendant.mjs";
 import { stampPdf as stampCashReceiptPdf, sha256 as hashCashReceiptBytes } from "./stampCore.mjs";
 import {IRPA_DOCUMENT_TYPES} from "../../src/documents/irpaDocumentTypes.mjs";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
@@ -945,6 +946,8 @@ async function createFeatureModuleContext(moduleName, env) {
     firestoreDocumentToPlain,
     now: () => new Date()
   };
+  const resolvePaymentSheetFinanceAttendantForUid=createPaymentSheetFinanceAttendantResolver({env,getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain});
+  const listPaymentSheetFinanceAttendants=createPaymentSheetFinanceAttendantLister({env,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain});
   const resolvePaymentSheetAuthoriser = moduleName === "payment-sheet"
     ? createPaymentSheetAuthoriserResolver({...paymentSheetAuthoriserDeps,verifyExecutiveDirector})
     : undefined;
@@ -1230,6 +1233,9 @@ async function createFeatureModuleContext(moduleName, env) {
     },
     resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
+    resolvePaymentSheetFinanceAttendant: async uid => resolvePaymentSheetFinanceAttendantForUid(uid),
+    listPaymentSheetFinanceAttendants: async () => listPaymentSheetFinanceAttendants(),
+    verifyPaymentSheetExecutiveDirector: async user => {const verified=await verifyGatewaySigningAuthority(env,user,"Executive Director");return verified?.verified===true;},
     ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail,resolvePaymentSheetAuthoriserUid} : {}),
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
