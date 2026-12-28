@@ -1,4 +1,5 @@
 import { createInstitutionalUidLink, createVerifiedUidPrincipal } from "./uidIdentityContract.mjs";
+import { createPositionAppointmentUidLink } from "./positionAppointmentUidLink.mjs";
 
 const clean = value => typeof value === "string" ? value.trim() : "";
 const fail = (message, code) => {
@@ -10,13 +11,16 @@ const fail = (message, code) => {
  *
  * PCU context remains immutable. This layer associates PCU person-targeted
  * references with institutional personnel records only through exact,
- * verified Firebase UID matches. It does not infer appointments, permissions
- * or effective authority from those identity links.
+ * verified Firebase UID matches. Appointment bindings additionally join an
+ * explicit PCU Position UID to a Firebase Person UID through the authoritative
+ * Administrative Profiles appointment record. This does not infer
+ * appointments, permissions or effective authority.
  */
 export function distributePcuUidContextToAdministrativeProfiles({
   principal,
   translatedPcuContext,
   personnelRecords = [],
+  appointments = [],
   tenantId,
   subjectUid
 } = {}) {
@@ -30,6 +34,9 @@ export function distributePcuUidContextToAdministrativeProfiles({
   if (!Array.isArray(personnelRecords)) {
     fail("Administrative Profiles personnel records must be supplied as a list.", "INVALID_PERSONNEL_RECORDS");
   }
+  if (!Array.isArray(appointments)) {
+    fail("Administrative Profiles appointment records must be supplied as a list.", "INVALID_APPOINTMENT_RECORDS");
+  }
 
   const requestedSubjectUid = clean(subjectUid);
   const assignments = translatedPcuContext.dutyContext?.assignments || [];
@@ -37,6 +44,7 @@ export function distributePcuUidContextToAdministrativeProfiles({
   const targetedUids = new Set([
     ...assignments.map(item => clean(item.assignmentTargetUid)),
     ...delegations.flatMap(item => [clean(item.delegatorUid), clean(item.delegateUid)]),
+    ...appointments.map(item => clean(item.personUid)),
     requestedSubjectUid
   ].filter(Boolean));
   const recordsByUid = new Map();
@@ -44,12 +52,12 @@ export function distributePcuUidContextToAdministrativeProfiles({
     const uid = clean(record?.uid || record?.firebaseAuthUid || record?.authUid);
     if (!uid || !targetedUids.has(uid)) continue;
     const recordTenant = clean(record?.tenantId || record?.institutionalTenantId);
-    if (recordTenant && recordTenant !== tenant) continue;
+    if (recordTenant !== tenant) continue;
     const recordRef = clean(record?.recordRef);
     const personRef = clean(record?.personRef);
     const recordType = clean(record?.recordType);
     if (!recordRef || !personRef || !recordType) {
-      fail("UID-matched personnel records require explicit recordRef, personRef and recordType provenance.", "INCOMPLETE_PERSONNEL_PROVENANCE");
+      fail("UID-matched personnel records require explicit tenant, recordRef, personRef and recordType provenance.", "INCOMPLETE_PERSONNEL_PROVENANCE");
     }
     const link = createInstitutionalUidLink({
       verifierPrincipal: verifiedPrincipal,
@@ -63,6 +71,78 @@ export function distributePcuUidContextToAdministrativeProfiles({
     const list = recordsByUid.get(uid) || [];
     list.push(link);
     recordsByUid.set(uid, list);
+  }
+
+  const positions = translatedPcuContext.positionContext || translatedPcuContext.authorityContext.positions || [];
+  const positionsByUid = new Map(positions.filter(item => clean(item.positionUid)).map(item => [clean(item.positionUid), item]));
+  const seenAppointmentUids = new Set();
+  const appointmentIdentityLinks = [];
+  const unresolvedAppointmentUids = [];
+  for (const appointment of appointments) {
+    const appointmentUid = clean(appointment?.appointmentUid);
+    const appointmentRef = clean(appointment?.recordRef || appointment?.sourceRef);
+    const positionUid = clean(appointment?.positionUid);
+    const personUid = clean(appointment?.personUid);
+    if (!appointmentUid || !appointmentRef || !positionUid || !personUid ||
+        clean(appointment?.sourcePortal) !== "ADMINISTRATIVE_PROFILES" ||
+        clean(appointment?.tenantId) !== tenant) {
+      fail("Appointment bindings require a tenant-scoped Administrative Profiles source record with explicit appointment, position and person UIDs.", "INCOMPLETE_APPOINTMENT_PROVENANCE");
+    }
+    if (seenAppointmentUids.has(appointmentUid))
+      fail("Appointment UIDs must be unique in one distribution response.", "DUPLICATE_APPOINTMENT_UID");
+    seenAppointmentUids.add(appointmentUid);
+
+    const position = positionsByUid.get(positionUid);
+    const personRecords = recordsByUid.get(personUid) || [];
+    const requestedPersonRef = clean(appointment.personRef);
+    const matchingPeople = personRecords.filter(link => !requestedPersonRef || link.personRef === requestedPersonRef);
+    if (!position || position.active === false || !personUid || matchingPeople.length !== 1) {
+      appointmentIdentityLinks.push(Object.freeze({
+        appointmentUid,
+        appointmentSourceRef: appointmentRef,
+        positionUid,
+        personUid,
+        resolved: false,
+        reason: !position ? "POSITION_UID_UNRESOLVED" : matchingPeople.length === 0 ? "PERSON_UID_UNRESOLVED" : "PERSON_IDENTITY_AMBIGUOUS",
+        binding: null
+      }));
+      unresolvedAppointmentUids.push(appointmentUid);
+      continue;
+    }
+
+    const personLink = matchingPeople[0];
+    const binding = createPositionAppointmentUidLink({
+      tenantId: tenant,
+      position: {
+        ...position,
+        identityKey: position.positionIdentityKey,
+        sourceRef: position.sourceRef,
+        sourcePortal: position.sourcePortal,
+        authorityContextRef: position.authorityContextRef
+      },
+      person: {
+        tenantId: tenant,
+        personUid,
+        identityKey: "FIREBASE_AUTH_UID",
+        identityProvider: personLink.identityProvider,
+        identityVerified: personLink.identityVerified,
+        sourceRef: personLink.personRef
+      },
+      appointment: {
+        ...appointment,
+        sourceRef: appointmentRef,
+        sourcePortal: "ADMINISTRATIVE_PROFILES"
+      }
+    });
+    appointmentIdentityLinks.push(Object.freeze({
+      appointmentUid,
+      appointmentSourceRef: appointmentRef,
+      positionUid,
+      personUid,
+      resolved: true,
+      reason: null,
+      binding
+    }));
   }
 
   const subjectIdentityLinks = requestedSubjectUid ? Object.freeze([...(recordsByUid.get(requestedSubjectUid) || [])]) : Object.freeze([]);
@@ -119,6 +199,8 @@ export function distributePcuUidContextToAdministrativeProfiles({
     unresolvedSubjectUid: requestedSubjectUid && subjectIdentityLinks.length === 0 ? requestedSubjectUid : null,
     assignmentIdentityLinks: Object.freeze(assignmentIdentityLinks),
     delegationIdentityLinks: Object.freeze(delegationIdentityLinks),
+    appointmentIdentityLinks: Object.freeze(appointmentIdentityLinks),
+    unresolvedAppointmentUids: Object.freeze([...new Set(unresolvedAppointmentUids)]),
     unresolvedAssignmentUids: Object.freeze([...new Set(unresolvedAssignmentUids)]),
     unresolvedDelegationUids: Object.freeze([...new Set(unresolvedDelegationUids)]),
     permissionsActivated: false,
