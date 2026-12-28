@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 
-const PANE_SELECTOR = ".panel, .module-panel, .welcome-panel, section[aria-labelledby], section[aria-label]";
+const PANE_SELECTOR = ".panel, .module-panel, .welcome-panel";
 const SKIP_SELECTOR = [
   "button", "input", "select", "textarea", "a",
   '[role="button"]', '[role="alert"]', '[role="status"]', "[aria-live]",
