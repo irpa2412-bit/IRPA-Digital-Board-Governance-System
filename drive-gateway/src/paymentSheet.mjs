@@ -755,7 +755,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         await persistDispatchProgress();
       })();
       const [deliveries]=await Promise.all([Promise.all(signerTasks),ownerTask,authoriserTask]);
-      record.status=record.signers.every(row=>row.invitationStatus==="SENT")&&record.ownerCollectionLinkStatus==="SENT"&&record.authoriserLinkDeliveryStatus==="SENT"?"INVITATIONS_SENT":"INVITATION_FAILURE";
+      record.status=record.signers.every(row=>row.invitationStatus==="SENT")&&record.ownerCollectionLinkStatus==="SENT"&&(record.authoriserStatus!=="ASSIGNED"||record.authoriserLinkDeliveryStatus==="SENT")?"INVITATIONS_SENT":"INVITATION_FAILURE";
       await appendAudit(record,{event:"PAYMENT_SHEET_INVITATIONS_DISPATCHED",actorUid:String(actor.uid),at:now().toISOString(),deliveries:deliveries.map(({signerId,status})=>({signerId,status})),ownerLinkStatus:record.ownerCollectionLinkStatus||"NOT_SENT",authoriserLinkStatus:record.authoriserLinkDeliveryStatus||"NOT_SENT",retry:retrying,signingMode:"PARALLEL"});
       await saveRecord(record);
       return {id,status:record.status,signers:deliveries,ownerCollectionLinkStatus:record.ownerCollectionLinkStatus,authoriserLinkStatus:record.authoriserLinkDeliveryStatus,signingMode:"PARALLEL"};
@@ -957,8 +957,18 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!(record.signers||[]).some(row=>String(row.status)==="SIGNED"))throw fail("A nominated authoriser may be assigned or changed only after at least one payee has signed.",409,"PAYMENT_SHEET_AUTHORISER_REASSIGN_AFTER_SIGNING");
       if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(nextEmail)||nextEmail.length>254)throw fail("Enter a valid authoriser email address.",422,"PAYMENT_SHEET_AUTHORISER_EMAIL_REQUIRED");
       if((record.signers||[]).some(row=>["AUTHORISED","REJECTED"].includes(String(row.status))))throw fail("The nominated authoriser cannot be changed after a signer-row decision has been recorded.",409,"PAYMENT_SHEET_AUTHORISER_ALREADY_DECIDED");
+      const blocked=(record.authoriserBlockedEmails||[]).some(item=>String(item.email||"").trim().toLowerCase()===nextEmail);
+      if(blocked)throw fail("This email was already rejected as an authoriser for this payment session. Enter a different registered ED delegate; the rejected address is blocked for this sheet.",409,"PAYMENT_SHEET_AUTHORISER_EMAIL_BLOCKED");
       const nomination=authoriserResolution?.authorised===true&&String(authoriserResolution.email||"").toLowerCase()===nextEmail?authoriserResolution:null;
-      if(!nomination)throw fail("This email is not the current Executive Director or a person with an active ED-issued Payment Sheet delegation. Choose a delegated authoriser before sending invitations.",403,String(authoriserResolution?.reasonCode||"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"));
+      if(!nomination){
+        const reasonCode=String(authoriserResolution?.reasonCode||"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+        record.authoriserBlockedEmails=[...(record.authoriserBlockedEmails||[]),{email:nextEmail,reasonCode,blockedAt:now().toISOString()}];
+        record.authoriserEmail=nextEmail;record.authoriserUid=null;record.authoriserStatus="NOT_FOUND";record.authoriserResolutionReasonCode=reasonCode;
+        record.authoriserTokenHash=null;record.authoriserTokenStatus="revoked";record.authoriserSessionTokenHash=null;record.authoriserSessionStatus="revoked";record.authoriserSessionExpiresAt=null;
+        await appendAudit(record,{event:"PAYMENT_SHEET_AUTHORISER_NOT_FOUND",actorUid:uid,at:now().toISOString(),authoriserEmail:nextEmail,reasonCode});
+        await saveRecord(record);
+        return {ok:true,id:record.id,authoriserEmail:nextEmail,authoriserStatus:"NOT_FOUND",authoriserAssigned:false,reasonCode,blocked:true};
+      }
       if(String(nomination.uid||"")===uid)throw fail("The requester cannot authorise their own Payment Sheet. Choose another current ED-authorised person.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
       record.authoriserEmail=nextEmail;
       record.authoriserStatus="ASSIGNED";
