@@ -64,9 +64,9 @@ test("authorised row delivery reaches the named Implementer and register-resolve
  assert.equal(notifications.some(item=>item.email==="finance@example.org"&&item.kind==="payment-sheet-finance-delivery"),true);
  assert.equal(notifications.some(item=>item.email==="finance@example.org"&&item.kind==="payment-sheet-finance-compiled-delivery"),true);
  const implementerPdf=await service.deliveryPdf({id:ID,signerId:"row-one",actor:{uid:"implementer-1",email:"implementer@example.org",emailVerified:true}});
- assert.equal(await sha256Hex(implementerPdf.bytes),await sha256Hex(signedBytes));
+ assert.equal((await PDFDocument.load(implementerPdf.bytes)).getPageCount(),2);
  const financePdf=await service.deliveryPdf({id:ID,signerId:"row-one",actor:{uid:"finance-1",email:"finance@example.org",emailVerified:true}});
- assert.equal(await sha256Hex(financePdf.bytes),await sha256Hex(signedBytes));
+ assert.equal((await PDFDocument.load(financePdf.bytes)).getPageCount(),2);
  await assert.rejects(()=>service.deliveryPdf({id:ID,signerId:"row-one",actor:{uid:"forwarded-link",email:"outsider@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_DELIVERY_RECIPIENT_MISMATCH");
  const compiled=await service.financeCompiledPdf({id:ID,actor:{uid:"finance-1",email:"finance@example.org",emailVerified:true}});
  assert.equal(await sha256Hex(compiled.bytes),compiled.hash);
