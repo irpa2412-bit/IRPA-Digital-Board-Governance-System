@@ -174,3 +174,12 @@ test("delegated authoriser bearer link survives reload and reviews the complete 
  expect(decided).toBe(true);
  await page.screenshot({path:"artifacts/payment-sheet-authoriser-decision-recorded.png",fullPage:true});
 });
+
+test("authoriser gets a clear rendering error when the signed PDF is invalid",async({page})=>{
+ await mkdir("artifacts",{recursive:true});
+ await page.route(gateway+"/authoriser/open",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"IN_PROGRESS",sessionToken:"PAY-test1234.authoriser.error-session",rows:[{signerId:"signer-one",signerName:"Signer One",amount:125000,currency:"TZS",signedAt:"2026-12-28T10:00:00Z"}]})}));
+ await page.route(gateway+"/authoriser/document.pdf",route=>route.fulfill({status:200,contentType:"application/pdf",headers:{"x-document-sha256":"0".repeat(64)},body:"not a PDF"}));
+ await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser");
+ await expect(page.getByRole("alert")).toContainText("The Gateway did not return a valid complete signed payment-sheet PDF.");
+ await page.screenshot({path:"artifacts/payment-sheet-authoriser-document-error.png",fullPage:true});
+});
