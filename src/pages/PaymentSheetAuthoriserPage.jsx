@@ -39,6 +39,11 @@ export default function PaymentSheetAuthoriserPage({token=""}){
    setSheet(previous=>({...previous,rows:data.rows||[]}));
   }catch(e){setError(e?.message||"The signed payee rows could not be refreshed.");}
  };
+ useEffect(()=>{
+  if(!sheet?.id||!sessionToken||complete)return;
+  const timer=setInterval(()=>{void refreshRows();},10000);
+  return()=>clearInterval(timer);
+ },[sheet?.id,sessionToken,complete]);
  const pointerDown=event=>{
   const canvas=canvasRef.current;if(!canvas||complete)return;
   drawingRef.current=true;canvas.setPointerCapture?.(event.pointerId);
