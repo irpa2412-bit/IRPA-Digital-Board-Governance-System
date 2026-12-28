@@ -55,6 +55,6 @@ test("authorised row delivery reaches the named Implementer and register-resolve
  assert.equal(await sha256Hex(financePdf.bytes),await sha256Hex(signedBytes));
  await assert.rejects(()=>service.deliveryPdf({id:ID,signerId:"row-one",actor:{uid:"forwarded-link",email:"outsider@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_DELIVERY_RECIPIENT_MISMATCH");
  const compiled=await service.financeCompiledPdf({id:ID,actor:{uid:"finance-1",email:"finance@example.org",emailVerified:true}});
- assert.equal(await sha256Hex(compiled.bytes),record.compiledSheetHash||await sha256Hex(compiled.bytes));
+ assert.equal(await sha256Hex(compiled.bytes),compiled.hash);
  await assert.rejects(()=>service.financeCompiledPdf({id:ID,actor:{uid:"outsider",email:"finance@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_FINANCE_ACCESS_FORBIDDEN");
 });
