@@ -27,6 +27,11 @@ export function createPositionAppointmentUidLink({ tenantId, position, person, a
       clean(appointment.positionUid) !== positionUid ||
       clean(appointment.personUid) !== personUid)
     fail("The authoritative appointment must explicitly bind this PCU Position UID to this Firebase Person UID.", "POSITION_APPOINTMENT_UID_MISMATCH");
+  if (!clean(position.sourcePortal) || clean(position.sourcePortal) !== "PCU" ||
+      !clean(person.identityProvider) || clean(person.identityProvider) !== "FIREBASE_AUTH" ||
+      person.identityVerified !== true ||
+      clean(appointment.sourcePortal) !== "ADMINISTRATIVE_PROFILES")
+    fail("Position, verified person identity and appointment must retain their authoritative portal provenance.", "POSITION_APPOINTMENT_PROVENANCE_REQUIRED");
   const authorityContextRef = clean(position.authorityContextRef);
   if (!authorityContextRef)
     fail("Position authority context must retain its PCU source reference.", "MISSING_POSITION_AUTHORITY_CONTEXT");
@@ -48,7 +53,9 @@ export function createPositionAppointmentUidLink({ tenantId, position, person, a
     appointmentLimits: appointment.limits ?? null,
     positionAuthorityContextRef: authorityContextRef,
     authoritySource: "PCU_POSITION_CONTEXT_VIA_ADMINISTRATIVE_PROFILES",
-    bindingVerified: true,
+    bindingValidated: true,
+    authoritativeSourceVerificationRequired: true,
+    identityVerificationRequired: true,
     authorityActivated: false,
     permissionsActivated: false,
     grantedClaims: Object.freeze([]),
