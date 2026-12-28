@@ -45,8 +45,7 @@ async function setup(data=record()){
 
 test("authoriser can decide only complete signed rows and records the authority evidence",async()=>{
  const {meta,service}=await setup();
- const result=await service.authoriseRows({signature:{type:"drawn",value:DRAWN_SIGNATURE},
-  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},
+ const result=await service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},
   authority,
   signature:DRAWN_SIGNATURE,
   decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
@@ -82,13 +81,11 @@ test("Finance output includes only AUTHORISED rows and excludes rejected signer 
 
 test("rejection requires a reason and keeps the other signer row independent",async()=>{
  const {meta,service}=await setup();
- await assert.rejects(()=>service.authoriseRows({signature:{type:"drawn",value:DRAWN_SIGNATURE},
-  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
+ await assert.rejects(()=>service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
   signature:DRAWN_SIGNATURE,
   decisions:[{signerId:"row-1",decision:"REJECTED",reason:"  "}]
  }),error=>error.code==="PAYMENT_SHEET_REJECTION_REASON_REQUIRED");
- await service.authoriseRows({signature:{type:"drawn",value:DRAWN_SIGNATURE},
-  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
+ await service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
   signature:DRAWN_SIGNATURE,
   decisions:[{signerId:"row-1",decision:"REJECTED",reason:"Signature does not match the required declaration."}]
  });
@@ -101,8 +98,7 @@ test("rejection requires a reason and keeps the other signer row independent",as
 test("a delegate may authorise on a current ED-issued delegation without a hard-coded job-title list",async()=>{
  const {meta,service}=await setup(record({authoriserEmail:"alternate@example.org",authoriserUid:"alternate-1",authoriserAuthorityRole:"ED Delegate",authoriserDelegationId:"grant-1"}));
  const delegatedAuthority={uid:"alternate-1",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-1",delegationId:"grant-1"};
- const result=await service.authoriseRows({signature:{type:"drawn",value:DRAWN_SIGNATURE},
-  id:ID,actor:{uid:"alternate-1",email:"alternate@example.org",emailVerified:true},authority:delegatedAuthority,
+ const result=await service.authoriseRows({  id:ID,actor:{uid:"alternate-1",email:"alternate@example.org",emailVerified:true},authority:delegatedAuthority,
   signature:DRAWN_SIGNATURE,
   decisions:[{signerId:"row-1",decision:"AUTHORISED"},{signerId:"row-2",decision:"REJECTED",reason:"Supporting particulars are inconsistent."}]
  });
@@ -115,9 +111,8 @@ test("a delegate may authorise on a current ED-issued delegation without a hard-
 
 test("requester self-authorisation is rejected even when the requester claims the ED authority",async()=>{
  const {service}=await setup(record({authoriserUid:"requester-1",authoriserEmail:"requester@example.org"}));
- await assert.rejects(()=>service.authoriseRows({signature:{type:"drawn",value:DRAWN_SIGNATURE},
-  id:ID,actor:{uid:"requester-1",email:"requester@example.org",emailVerified:true},
-  authority:{...authority,uid:"requester-1",edUid:"requester-1"},
+ await assert.rejects(()=>service.authoriseRows({  id:ID,actor:{uid:"requester-1",email:"requester@example.org",emailVerified:true},
+  authority:{...authority,uid:"requester-1",edUid:"requester-1"},signature:DRAWN_SIGNATURE,
   decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
  }),error=>error.code==="PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
 });
@@ -132,8 +127,7 @@ test("unsigned, flagged, unconfirmed and hashless rows cannot be authorised",asy
  ]){
   const rows=record();rows.signers[0]={...rows.signers[0],...changes};
   const {service}=await setup(rows);
-  await assert.rejects(()=>service.authoriseRows({signature:{type:"drawn",value:DRAWN_SIGNATURE},
-   id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
+  await assert.rejects(()=>service.authoriseRows({   id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
    signature:DRAWN_SIGNATURE,
    decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
   }),error=>error.code==="PAYMENT_SHEET_ROW_NOT_READY_FOR_AUTHORISATION");
@@ -146,8 +140,7 @@ test("authorisation fails closed when a stored signer PDF hash no longer matches
  const stored=current.signers[0].signedStorageId;
  const original=storage.objs.get(stored);
  original.bytes=new TextEncoder().encode("%PDF-1.4\\nTAMPERED\\n%%EOF");
- await assert.rejects(()=>service.authoriseRows({signature:{type:"drawn",value:DRAWN_SIGNATURE},
-  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
+ await assert.rejects(()=>service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
   signature:DRAWN_SIGNATURE,
   decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
  }),error=>error.code==="PAYMENT_SHEET_SIGNED_DOCUMENT_HASH_MISMATCH");
@@ -165,21 +158,18 @@ test("structured Payment Sheets cannot be marked PAID or interpreted as payment 
 test("the new authorisation operation rejects pre-Stage-2 PDF/masking records",async()=>{
  const legacy=record();delete legacy.confidentialityDeclaration;
  const {service}=await setup(legacy);
- await assert.rejects(()=>service.authoriseRows({signature:{type:"drawn",value:DRAWN_SIGNATURE},
-  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
+ await assert.rejects(()=>service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
  }),error=>error.code==="PAYMENT_SHEET_STAGE2_RECORD_REQUIRED");
 });
 
 test("duplicate rows and already-decided rows cannot be processed twice",async()=>{
  const {service}=await setup();
- await assert.rejects(()=>service.authoriseRows({signature:{type:"drawn",value:DRAWN_SIGNATURE},
-  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
+ await assert.rejects(()=>service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
   signature:DRAWN_SIGNATURE,
   decisions:[{signerId:"row-1",decision:"AUTHORISED"},{signerId:"row-1",decision:"REJECTED",reason:"duplicate"}]
  }),error=>error.code==="PAYMENT_SHEET_DECISION_DUPLICATE");
  await service.authoriseRows({signature:{type:"drawn",value:DRAWN_SIGNATURE},id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
- await assert.rejects(()=>service.authoriseRows({signature:{type:"drawn",value:DRAWN_SIGNATURE},
-  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
+ await assert.rejects(()=>service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
   signature:DRAWN_SIGNATURE,
   decisions:[{signerId:"row-1",decision:"REJECTED",reason:"second decision"}]
  }),error=>error.code==="PAYMENT_SHEET_ROW_NOT_READY_FOR_AUTHORISATION");
