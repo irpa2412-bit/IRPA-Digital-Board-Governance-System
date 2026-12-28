@@ -156,8 +156,15 @@ test("carries PCU position UIDs unchanged and never derives them from node IDs o
 test("rejects duplicate PCU position UIDs within one tenant", () => {
   assert.throws(() => translatePcuContextForAdministrativeProfiles({
     ...pcu,
-    nodes: pcu.nodes.map(node => ({ ...node, positionUid: "duplicate-position-uid" }))
+    positions: [
+      ...pcu.positions,
+      { ...pcu.positions[0], id: "position-record-2", positionUid: "pcu-position-uid-ed" }
+    ]
   }), error => error.code === "DUPLICATE_POSITION_UID");
+  assert.throws(() => translatePcuContextForAdministrativeProfiles({
+    ...pcu,
+    nodes: pcu.nodes.map(node => ({ ...node, positionUid: "pcu-position-uid-ed" }))
+  }), error => error.code === "AMBIGUOUS_POSITION_NODE_MAPPING");
 });
 
 test("rejects PCU position records from another tenant", () => {
@@ -165,4 +172,16 @@ test("rejects PCU position records from another tenant", () => {
     ...pcu,
     positions: [{ ...pcu.positions[0], tenantId: "other-tenant" }]
   }), error => error.code === "TENANT_MISMATCH");
+});
+
+
+test("allows an organisational node to reference its canonical position UID", () => {
+  const result = translatePcuContextForAdministrativeProfiles({
+    ...pcu,
+    nodes: [{ ...pcu.nodes[0], positionUid: "pcu-position-uid-ed" }]
+  });
+  assert.equal(result.organisationalContext.nodes[0].positionUid, "pcu-position-uid-ed");
+  assert.equal(result.positionContext[0].positionUid, "pcu-position-uid-ed");
+  assert.equal(result.organisationalContext.nodes[0].positionIdentityKey, "PCU_POSITION_UID");
+  assert.equal(result.positionContext[0].positionIdentityKey, "PCU_POSITION_UID");
 });
