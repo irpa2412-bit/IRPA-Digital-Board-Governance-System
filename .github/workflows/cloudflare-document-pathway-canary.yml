@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   preflight:
+    if: false # retired: canonical Gateway workflow owns production deployment
     name: Verify safe pre-canary production state
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -77,6 +78,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   canary:
+    if: false # retired: canonical Gateway workflow owns production deployment
     name: Deploy and verify the isolated fixture canary
     needs: preflight
     if: needs.preflight.outputs.current_v2 == 'false' && needs.preflight.outputs.current_canary_count == '0'

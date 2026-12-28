@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[IRPA-AUTHORITY-CORS-DEPLOY-ONCE]') }}
+    if: false # retired: canonical Gateway workflow owns production deployment; former guard was workflow_dispatch or the one-time marker
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 15
