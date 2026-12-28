@@ -129,6 +129,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  const mail=await emailsResponse.json();
  const signerMail=mail.emails.find(item=>item.kind==="signer"&&item.email===signer1Email);
  expect(signerMail?.link).toBeTruthy();
+ expect(mail.emails.some(item=>item.kind==="authoriser"||item.kind==="authoriser-signed-payee"),"the delegated authoriser must not be emailed at dispatch").toBe(false);
  const ownerMail=mail.emails.find(item=>item.kind==="owner"&&item.email===senderEmail);
  expect(ownerMail?.link).toBeTruthy();
  await page.screenshot({path:test.info().outputPath("02-sender-dispatch-confirmation.png"),fullPage:true});
