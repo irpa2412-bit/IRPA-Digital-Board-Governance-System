@@ -47,6 +47,7 @@ export function createAuthorityInquiry(input = {}) {
   const requesterPortal = text(input.requesterPortal);
   const sourcePortal = text(input.sourcePortal);
   const requesterUid = text(input.requesterUid);
+  const tenantId = text(input.tenantId);
   const subjectUid = text(input.subjectUid);
   const purpose = text(input.purpose);
   const correlationId = text(input.correlationId);
@@ -56,7 +57,7 @@ export function createAuthorityInquiry(input = {}) {
     fail("Inquiry must identify known authority-chain portals.", "INVALID_PORTAL");
   const connection = AUTHORITY_CONNECTIONS.find(item => item.source === sourcePortal && item.consumer === requesterPortal);
   if (!connection) fail("No authority-chain contract permits this source/consumer direction.", "INVALID_CHAIN_DIRECTION");
-  if (!requesterUid || !subjectUid || !purpose || !correlationId || !requestedAt)
+  if (!requesterUid || !tenantId || !subjectUid || !purpose || !correlationId || !requestedAt)
     fail("Inquiry identity, subject, purpose, correlation ID and timestamp are required.", "INCOMPLETE_INQUIRY");
   if (!Array.isArray(input.requestedFields) || input.requestedFields.length === 0 ||
       input.requestedFields.some(field => !text(field)))
@@ -68,6 +69,7 @@ export function createAuthorityInquiry(input = {}) {
     requesterPortal,
     sourcePortal,
     requesterUid,
+    tenantId,
     subjectUid,
     purpose,
     requestedFields: Object.freeze([...new Set(input.requestedFields.map(text))]),
@@ -90,6 +92,8 @@ export function validateAuthorityResponse(response = {}, expected = {}, options 
     fail("Authority response source does not match the requested source.", "SOURCE_MISMATCH");
   if (response.requesterUid !== expected.requesterUid || !text(response.requesterUid))
     fail("Authority response requester does not match the authenticated inquiry actor.", "REQUESTER_MISMATCH");
+  if (response.tenantId !== expected.tenantId || !text(response.tenantId))
+    fail("Authority response tenant does not match the scoped inquiry.", "TENANT_MISMATCH");
   if (response.subjectUid !== expected.subjectUid || !text(response.subjectUid))
     fail("Authority response subject does not match the requested subject.", "SUBJECT_MISMATCH");
   if (response.purpose !== expected.purpose || !text(response.purpose))
@@ -124,6 +128,8 @@ export function validateAuthorityResponse(response = {}, expected = {}, options 
   return Object.freeze({
     contractVersion: response.contractVersion,
     sourcePortal,
+    requesterUid: response.requesterUid,
+    tenantId: response.tenantId,
     subjectUid: response.subjectUid,
     purpose: response.purpose,
     correlationId: response.correlationId,
