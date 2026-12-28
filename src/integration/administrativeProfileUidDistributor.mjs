@@ -17,7 +17,8 @@ export function distributePcuUidContextToAdministrativeProfiles({
   principal,
   translatedPcuContext,
   personnelRecords = [],
-  tenantId
+  tenantId,
+  subjectUid
 } = {}) {
   const tenant = clean(tenantId);
   const verifiedPrincipal = createVerifiedUidPrincipal({ verified: principal?.authenticated === true, provider: principal?.identityProvider, uid: principal?.uid });
@@ -30,11 +31,13 @@ export function distributePcuUidContextToAdministrativeProfiles({
     fail("Administrative Profiles personnel records must be supplied as a list.", "INVALID_PERSONNEL_RECORDS");
   }
 
+  const requestedSubjectUid = clean(subjectUid);
   const assignments = translatedPcuContext.dutyContext?.assignments || [];
   const delegations = translatedPcuContext.delegationContext || [];
   const targetedUids = new Set([
     ...assignments.map(item => clean(item.assignmentTargetUid)),
-    ...delegations.flatMap(item => [clean(item.delegatorUid), clean(item.delegateUid)])
+    ...delegations.flatMap(item => [clean(item.delegatorUid), clean(item.delegateUid)]),
+    requestedSubjectUid
   ].filter(Boolean));
   const recordsByUid = new Map();
   for (const record of personnelRecords) {
@@ -62,6 +65,7 @@ export function distributePcuUidContextToAdministrativeProfiles({
     recordsByUid.set(uid, list);
   }
 
+  const subjectIdentityLinks = requestedSubjectUid ? Object.freeze([...(recordsByUid.get(requestedSubjectUid) || [])]) : Object.freeze([]);
   const assignmentIdentityLinks = [];
   const unresolvedAssignmentUids = [];
   for (const assignment of assignments) {
@@ -110,6 +114,9 @@ export function distributePcuUidContextToAdministrativeProfiles({
     identityProvider: "FIREBASE_AUTH",
     authorityContext: translatedPcuContext.authorityContext,
     identityLinks: Object.freeze(identityLinks),
+    subjectUid: requestedSubjectUid || null,
+    subjectIdentityLinks,
+    unresolvedSubjectUid: requestedSubjectUid && subjectIdentityLinks.length === 0 ? requestedSubjectUid : null,
     assignmentIdentityLinks: Object.freeze(assignmentIdentityLinks),
     delegationIdentityLinks: Object.freeze(delegationIdentityLinks),
     unresolvedAssignmentUids: Object.freeze([...new Set(unresolvedAssignmentUids)]),
