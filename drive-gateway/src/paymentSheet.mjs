@@ -831,7 +831,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!signedRows.length)throw fail("No payee has completed signing yet.",404,"PAYMENT_SHEET_SIGNED_DOCUMENT_NOT_READY");
       const storageId=record.compiledSheetStorageId||record.originalStorageId,expectedHash=record.compiledSheetHash||record.originalHash;
       const compiledBytes=await privateGet(storageId);
-      if(!(compiledBytes instanceof Uint8Array)||compiledBytes.length<5||String.fromCharCode(...compiledBytes.subarray(0,5)!=="%PDF-"||await sha256Hex(compiledBytes)!==String(expectedHash||""))throw fail("The complete signed payment sheet failed its Gateway integrity check.",409,"PAYMENT_SHEET_SIGNED_DOCUMENT_HASH_MISMATCH");
+      if(!(compiledBytes instanceof Uint8Array)||compiledBytes.length<5||String.fromCharCode(...compiledBytes.subarray(0,5))!=="%PDF-"||await sha256Hex(compiledBytes)!==String(expectedHash||""))throw fail("The complete signed payment sheet failed its Gateway integrity check.",409,"PAYMENT_SHEET_SIGNED_DOCUMENT_HASH_MISMATCH");
       const reviewPdf=await PDFDocument.load(compiledBytes,{updateMetadata:false});
       for(const row of signedRows){
         if(!row.requesterPaymentDetailsStorageId)continue;
