@@ -56,6 +56,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.setViewportSize({width:390,height:844});
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender");
  await expect(page.getByRole("heading",{name:"Payment Sheet"})).toBeVisible();
+ await page.getByLabel("Payment Sheet authoriser email").fill("delegate@example.org");
  await assertPaymentSheetContrast(page,"palette");
  await expect(page.getByLabel("Payment sheet title")).toHaveCount(0);
  await expect(page.getByLabel("Payment period")).toHaveCount(0);
