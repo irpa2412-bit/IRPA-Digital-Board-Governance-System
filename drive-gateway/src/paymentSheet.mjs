@@ -579,6 +579,7 @@ export function createFinancePaymentPdf({record,rows}) {
       row("Decision","AUTHORISED",{strong:true});
       row("Authorising UID",decision.authorisedByUid||decision.actorUid||item.authorisedByUid||"Recorded in audit trail");
       row("Decision date and time (EAT)",decision.decidedAt||decision.authorisedAt||item.authorisedAt||"Timestamp recorded");
+      row("Authoriser signature evidence SHA-256",decision.signatureHash||"Not supplied",{strong:true});
       row("Decision note",decision.reason||decision.note||"No additional note recorded.");
     }
     section("Final release and record integrity");
