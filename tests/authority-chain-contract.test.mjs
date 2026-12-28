@@ -82,6 +82,7 @@ test("rejects a response from the wrong source", () => {
   assert.throws(() => validateAuthorityResponse(baseResponse, {
     sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
     requesterUid: baseInquiry.requesterUid,
+    tenantId: baseInquiry.tenantId,
     requestedFields: baseInquiry.requestedFields,
     subjectUid: baseInquiry.subjectUid,
     purpose: baseInquiry.purpose,
@@ -92,6 +93,7 @@ test("rejects stale source context and requires fresh evaluation", () => {
   assert.throws(() => validateAuthorityResponse(baseResponse, {
     sourcePortal: AUTHORITY_PORTALS.PCU,
     requesterUid: baseInquiry.requesterUid,
+    tenantId: baseInquiry.tenantId,
     requestedFields: baseInquiry.requestedFields,
     subjectUid: baseInquiry.subjectUid,
     purpose: baseInquiry.purpose,
@@ -102,6 +104,7 @@ test("rejects PCU context that attempts to issue claims or activate permissions"
   assert.throws(() => validateAuthorityResponse({ ...baseResponse, permissionsActivated: true }, {
     sourcePortal: AUTHORITY_PORTALS.PCU,
     requesterUid: baseInquiry.requesterUid,
+    tenantId: baseInquiry.tenantId,
     requestedFields: baseInquiry.requestedFields,
     subjectUid: baseInquiry.subjectUid,
     purpose: baseInquiry.purpose,
@@ -118,6 +121,7 @@ test("rejects an Administrative Profiles context response masquerading as approv
   }, {
     sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
     requesterUid: baseInquiry.requesterUid,
+    tenantId: baseInquiry.tenantId,
     requestedFields: baseInquiry.requestedFields,
     subjectUid: baseInquiry.subjectUid,
     purpose: baseInquiry.purpose,
