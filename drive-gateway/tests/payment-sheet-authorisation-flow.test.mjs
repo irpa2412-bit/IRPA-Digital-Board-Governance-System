@@ -44,7 +44,7 @@ async function setup(data=record()){
  data.authoriserTokenExpiresAt="2026-12-28T10:00:00.000Z";
  await meta.create("paymentSheets",ID,data);
  const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async()=>true,now:()=>new Date("2026-12-27T09:00:00.000Z")});
- const opened=await service.openAuthoriser({id:ID,token:ID+"."+authoriserSecret});
+ const opened=await service.openAuthoriser({id:ID,token:ID+"."+authoriserSecret,actorUid:String(data.authoriserUid||"")});
  return {meta,storage,service,authoriserSessionToken:opened.sessionToken,authoriserToken:ID+"."+authoriserSecret};
 }
 async function freshAuthoriserBearer(meta,tokenSecret="8".repeat(64)){
