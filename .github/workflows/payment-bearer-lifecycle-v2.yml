@@ -77,6 +77,9 @@ jobs:
         run: npm ci
         working-directory: drive-gateway
       - name: Gateway tests
+        env:
+          IRPA_PAYMENT_SHEET_TEST_ISOLATION: "1"
+          NODE_OPTIONS: --import=../tests/payment-sheet-fixtures/deny-production-network.mjs
         run: npm test
         working-directory: drive-gateway
       - name: Install Chromium
