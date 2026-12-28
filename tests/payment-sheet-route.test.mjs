@@ -27,6 +27,14 @@ test("requester progress link selects the authenticated requester register",()=>
  });
 });
 
+test("authorised document delivery links select a verified recipient document route",()=>{
+ assert.deepEqual(resolvePaymentSheetRoute("?portal=Signature%20Platform&paymentDelivery=PAY-test1234.signer-1"),{mode:"delivery",sheetId:"PAY-test1234",documentId:"signer-1"});
+ assert.deepEqual(resolvePaymentSheetRoute("?portal=Signature%20Platform&paymentDelivery=PAY-test1234.compiled"),{mode:"delivery",sheetId:"PAY-test1234",documentId:"compiled"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentDelivery=bad%20id.signer-1"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentDelivery=PAY-test1234.signer-1&paymentOwnerSheet=PAY-test1234"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentDelivery=PAY-test1234.signer-1&paymentDelivery=PAY-test1234.signer-2"),{mode:"invalid"});
+});
+
 test("authority oversight link selects only the verified oversight page",()=>{
  assert.deepEqual(resolvePaymentSheetRoute("?portal=Signature%20Platform&paymentOversightSheet=sheet_12345678"),{mode:"oversight",sheetId:"sheet_12345678"});
 });
@@ -36,10 +44,12 @@ test("direct payment invitation URL parameters are the only link credentials nee
  assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=sheet.signer.invitation"),{mode:"signer",signerToken:"sheet.signer.invitation"});
  assert.deepEqual(resolvePaymentSheetRoute("?paymentOwnerSheet=sheet_12345678"),{mode:"owner",ownerSheetId:"sheet_12345678"});
 });
-test("ambiguous signer, owner and oversight links fail closed",()=>{
+test("ambiguous signer, owner, oversight and delivery links fail closed",()=>{
  assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=token&paymentOwnerSheet=sheet_12345678"),{mode:"invalid"});
  assert.deepEqual(resolvePaymentSheetRoute("?paymentOwnerSheet=sheet_12345678&paymentOversightSheet=sheet_12345678"),{mode:"invalid"});
  assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=token&paymentOversightSheet=sheet_12345678"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentDelivery=PAY-test1234.signer-1&paymentOversightSheet=sheet_12345678"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentDelivery=PAY-test1234.signer-1&paymentSignerToken=token"),{mode:"invalid"});
  assert.deepEqual(resolvePaymentSheetRoute("?paymentRequesterSheet=sheet_12345678&paymentOwnerSheet=sheet_12345678"),{mode:"invalid"});
  assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=first&paymentSignerToken=second"),{mode:"invalid"});
  assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=same&paymentSignerToken=same"),{mode:"invalid"});
