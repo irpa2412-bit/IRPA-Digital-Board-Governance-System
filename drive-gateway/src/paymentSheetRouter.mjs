@@ -126,8 +126,7 @@ export async function handlePaymentSheetRoute(request,ctx){
    let body;try{body=await request.json();}catch{throw fail("An authoriser email is required.");}
    if(typeof ctx.resolvePaymentSheetAuthoriserEmail!=="function")throw fail("The Employee Register and ED delegation resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
    const authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(body.email);
-   if(authoriserResolution?.authorised!==true)throw authoriserRejection(authoriserResolution);
-   if(String(authoriserResolution.uid||"")===String(user.uid||""))throw fail("The requester cannot authorise their own Payment Sheet. Choose another current ED-authorised person.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+   if(authoriserResolution?.authorised===true&&String(authoriserResolution.uid||"")===String(user.uid||""))throw fail("The requester cannot authorise their own Payment Sheet. Choose another current ED-authorised person.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
    const sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
    const result=await withPaymentSheetLock(ctx,authoriserAssignmentMatch[1],()=>service.assignAuthoriser({id:authoriserAssignmentMatch[1],actor:user,email:body.email,authoriserResolution,sendLink,appUrl:ctx.appUrl}));
    return json(result,200,{"cache-control":"no-store",...headers});
@@ -144,8 +143,7 @@ export async function handlePaymentSheetRoute(request,ctx){
    let body;try{body=await request.json();}catch{throw fail("Structured payment-sheet entries are invalid.");}
    if(typeof ctx.resolvePaymentSheetAuthoriserEmail!=="function")throw fail("The Employee Register and ED delegation resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
    const authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(body.authoriserEmail);
-   if(authoriserResolution?.authorised!==true)throw authoriserRejection(authoriserResolution);
-   if(String(authoriserResolution.uid||"")===String(user.uid||""))throw fail("The requester cannot authorise their own Payment Sheet. Choose another current ED-authorised person; no invitations were sent.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+   if(authoriserResolution?.authorised===true&&String(authoriserResolution.uid||"")===String(user.uid||""))throw fail("The requester cannot authorise their own Payment Sheet. Choose another current ED-authorised person.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
    const result=await service.createStructured({input:body,requester,authoriserResolution});
    return json(result,201,{"cache-control":"no-store",...headers});
   }
