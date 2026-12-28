@@ -2,7 +2,8 @@ import React,{useCallback,useEffect,useState} from "react";
 import {onAuthStateChanged} from "firebase/auth";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
-import {getMySignatureProfile} from "../firebase/signaturePlatform.js";
+import {doc,getDoc} from "firebase/firestore";
+import {db} from "../firebase/config";
 import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmationPad.jsx";
 
 const panel={width:"calc(100% - 24px)",maxWidth:1100,boxSizing:"border-box",margin:"14px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
@@ -20,8 +21,9 @@ export default function PaymentSheetAuthorisationInbox(){
    const user=auth.currentUser;
    if(!user)throw new Error("Sign in to check pending Payment Sheet authorisations.");
    if(!gateway)throw new Error("The secure Gateway URL is unavailable.");
-   const profile=await getMySignatureProfile().catch(()=>null);
-   const usableProfile=profile?.uid===user.uid&&String(profile.status||"").toLowerCase()==="active"&&Boolean(profile.signatureUrl)?profile:null;
+   const profileSnapshot=await getDoc(doc(db,"signatureProfiles",user.uid)).catch(()=>null);
+   const profile=profileSnapshot?.exists()?profileSnapshot.data():null;
+   const usableProfile=profile?.uid===user.uid&&String(profile.email||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(profile.status||"").toLowerCase()==="active"&&Boolean(profile.signatureUrl)?profile:null;
    setSignatureProfile(usableProfile);
    const response=await fetch(gateway+"/api/payment-sheets/authorisation-tasks",{
     headers:{Authorization:"Bearer "+await user.getIdToken(true),Accept:"application/json"},
