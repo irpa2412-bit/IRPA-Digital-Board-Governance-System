@@ -89,7 +89,7 @@ test("fresh authoriser email link signs in, accepts the access-category declarat
  await page.setViewportSize({width:390,height:844});
  await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{
   const headers=await route.request().allHeaders();
-  expect(headers.authorization).toMatch(/^Bearer\\s+/i);
+  expect(headers.authorization).toMatch(/^Bearer\s+/i);
   expect(headers["x-payment-session"]).toBeUndefined();
   openCalls+=1;
   if(!declarationAccepted)return route.fulfill({status:428,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:false,code:"PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED",error:"Access-category declaration required."})});
@@ -97,7 +97,7 @@ test("fresh authoriser email link signs in, accepts the access-category declarat
  });
  await page.route("**/api/payment-sheets/PAY-test1234/authoriser/access-declaration",async route=>{
   const headers=await route.request().allHeaders();
-  expect(headers.authorization).toMatch(/^Bearer\\s+/i);
+  expect(headers.authorization).toMatch(/^Bearer\s+/i);
   declarationRequest={headers,body:route.request().postDataJSON()};
   declarationAccepted=true;
   return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,accepted:true,acceptedAt:"2026-12-28T07:00:00.000Z"})});
@@ -140,7 +140,7 @@ test("already signed-in authoriser with a completed declaration opens the emaile
  await page.screenshot({path:test.info().outputPath("authoriser-direct-open-phone.png"),fullPage:true});
  await page.setViewportSize({width:1440,height:900});
  await page.screenshot({path:test.info().outputPath("authoriser-direct-open-laptop.png"),fullPage:true});
- expect(openAuthorization).toMatch(/^Bearer\\s+/i);
+ expect(openAuthorization).toMatch(/^Bearer\s+/i);
 });
 
 test("forwarded authoriser link refuses a different signed-in user without disclosing the document",async({page})=>{
@@ -160,5 +160,5 @@ test("forwarded authoriser link refuses a different signed-in user without discl
  await page.screenshot({path:test.info().outputPath("authoriser-forwarded-refused-phone.png"),fullPage:true});
  await page.setViewportSize({width:1440,height:900});
  await page.screenshot({path:test.info().outputPath("authoriser-forwarded-refused-laptop.png"),fullPage:true});
- expect(observedAuthorization).toMatch(/^Bearer\\s+/i);
+ expect(observedAuthorization).toMatch(/^Bearer\s+/i);
 });
