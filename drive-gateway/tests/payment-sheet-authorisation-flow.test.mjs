@@ -250,6 +250,15 @@ test("the Gateway requires authenticated current authority to open and decide, a
  }),ctx);
  assert.equal(opened.status,200,"the authenticated assigned ED can redeem the invitation");
  const sessionToken=(await opened.json()).sessionToken;
+ const noLoginRows=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/rows",{
+  method:"GET",headers:{"X-Payment-Session":sessionToken}
+ }),ctx);
+ assert.equal(noLoginRows.status,401,"a payment session alone cannot expose signed payment rows");
+ const authenticatedRows=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/rows",{
+  method:"GET",headers:{"x-test-uid":"ed-1","X-Payment-Session":sessionToken}
+ }),ctx);
+ assert.equal(authenticatedRows.status,200);
+ assert.equal((await authenticatedRows.json()).rows.length,2);
  const noLoginDecision=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
   method:"POST",headers:{"content-type":"application/json","X-Payment-Session":sessionToken},
   body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE})
