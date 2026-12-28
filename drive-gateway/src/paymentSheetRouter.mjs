@@ -277,8 +277,16 @@ export async function handlePaymentSheetRoute(request,ctx){
    return new Response(bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-payment-finance-report.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox",...headers}});
   }
   if(method==="POST"&&authoriserOpenMatch){
+   if(typeof ctx.resolvePaymentSheetAuthoriserUid!=="function")throw fail("The current Employee Register and ED-delegation UID resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
    let body;try{body=await request.json();}catch{throw fail("Authoriser bearer token is required.");}
-   const result=await withPaymentSheetLock(ctx,authoriserOpenMatch[1],()=>service.openAuthoriser({id:authoriserOpenMatch[1],token:String(body.token||"")}));
+   const result=await withPaymentSheetLock(ctx,authoriserOpenMatch[1],async()=>{
+    const assignedRecord=await ctx.firestore.get("paymentSheets",authoriserOpenMatch[1]);
+    const assignedUid=String(assignedRecord?.authoriserUid||"");
+    if(assignedRecord?.documentType!=="PAYMENT_SHEET"||assignedRecord?.authoriserStatus!=="ASSIGNED"||!assignedUid)throw fail("This Payment Sheet has no current assigned authoriser.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
+    const authority=await ctx.resolvePaymentSheetAuthoriserUid(assignedUid);
+    if(String(authority?.uid||"")!==assignedUid)throw fail("The assigned authoriser is no longer eligible to open this Payment Sheet.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+    return service.openAuthoriser({id:authoriserOpenMatch[1],token:String(body.token||"")});
+   });
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="GET"&&authoriserRowsMatch){
