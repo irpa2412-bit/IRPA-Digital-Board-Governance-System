@@ -3,6 +3,7 @@ import {
   createAuthorityInquiry,
   validateAuthorityResponse
 } from "../../src/integration/authorityChainContract.mjs";
+import { createVerifiedUidPrincipal, assertSameUid } from "./uidIdentityContract.mjs";
 
 const fail = (message, code, status = 503) => {
   throw Object.assign(new Error(message), { code, status });
@@ -20,11 +21,16 @@ const clean = value => typeof value === "string" ? value.trim() : "";
 export function createAuthorityChainAdapter(deps = {}) {
   return async function handleAuthorityInquiry(input = {}) {
     if (typeof deps.authorizeInquiry !== "function" ||
-        typeof deps.recordInquiryAudit !== "function")
-      fail("Authority inquiry authorization and audit services are required.", "AUTHORITY_ADAPTER_UNAVAILABLE");
+        typeof deps.recordInquiryAudit !== "function" ||
+        typeof deps.authenticateRequester !== "function")
+      fail("Verified UID authentication, inquiry authorization and audit services are required.", "AUTHORITY_ADAPTER_UNAVAILABLE");
 
-    const inquiry = createAuthorityInquiry(input);
+    const verifiedAuthContext = await deps.authenticateRequester(input);
+    const principal = createVerifiedUidPrincipal(verifiedAuthContext);
+    if (input.requesterUid) assertSameUid(principal.uid, input.requesterUid);
+    const inquiry = createAuthorityInquiry({ ...input, requesterUid: principal.uid });
     const authorization = await deps.authorizeInquiry({
+      principal,
       requesterUid: inquiry.requesterUid,
       requesterPortal: inquiry.requesterPortal,
       sourcePortal: inquiry.sourcePortal,
@@ -37,6 +43,8 @@ export function createAuthorityChainAdapter(deps = {}) {
     if (authorization?.allowed !== true) {
       await deps.recordInquiryAudit({
         ...inquiry,
+        authenticatedUid: principal.uid,
+        identityProvider: principal.identityProvider,
         outcome: "DENIED",
         sourceRecordRefs: [],
         decisionRef: null
@@ -49,6 +57,7 @@ export function createAuthorityChainAdapter(deps = {}) {
 
     const sourceResult = await deps.readContext({
       sourcePortal: inquiry.sourcePortal,
+      principal,
       requesterUid: inquiry.requesterUid,
       tenantId: inquiry.tenantId,
       subjectUid: inquiry.subjectUid,
@@ -88,6 +97,7 @@ export function createAuthorityChainAdapter(deps = {}) {
 
       const decision = await deps.evaluateAuthorization({
         inquiry,
+        principal,
         authorityContext: validatedContext.data,
         authorityContextRecordRefs: validatedContext.recordRefs
       });
@@ -123,6 +133,8 @@ export function createAuthorityChainAdapter(deps = {}) {
     // Audit metadata and source lineage only; never persist protected context data.
     await deps.recordInquiryAudit({
       ...inquiry,
+      authenticatedUid: principal.uid,
+      identityProvider: principal.identityProvider,
       outcome,
       sourceRecordRefs,
       decisionRef
