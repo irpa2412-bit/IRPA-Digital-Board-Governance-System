@@ -213,8 +213,8 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  const authoriserMail=afterFirstPayeeMail.emails.find(item=>item.kind==="authoriser-signed-payee"&&item.email==="delegate@example.org");
  expect(authoriserMail?.link,"delegated authoriser is emailed only after this payee finalises").toBeTruthy();
  const authoriserEmailToken=new URL(authoriserMail.link).searchParams.get("emailSignToken");
- expect(authoriserEmailToken).toMatch(/^irpa-payment-authoriser\\./);
- authoriserToken=authoriserEmailToken.replace(/^irpa-payment-authoriser\\./,"");
+ expect(authoriserEmailToken).toMatch(/^irpa-payment-authoriser\./);
+ authoriserToken=authoriserEmailToken.replace(/^irpa-payment-authoriser\./,"");
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?paymentAuthoriserToken="+encodeURIComponent(authoriserToken));
  await expect(page.locator('[data-payment-sheet-authoriser-page="true"]')).toBeVisible({timeout:20000});
  await expect(page.getByRole("heading",{name:"Authoriser review — confidential payment sheet"})).toBeVisible();
