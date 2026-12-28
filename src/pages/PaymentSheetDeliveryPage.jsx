@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from "react";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
+import PaymentSheetCompletePdfViewer from "../components/PaymentSheetCompletePdfViewer.jsx";
 
 export default function PaymentSheetDeliveryPage({sheetId,documentId}){
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[pdfUrl,setPdfUrl]=useState("");
@@ -33,6 +34,6 @@ export default function PaymentSheetDeliveryPage({sheetId,documentId}){
   <p>Access is checked by the Gateway against the verified Implementer email or the active Finance attendant UID. The link itself is not an access credential and forwarding it does not grant access.</p>
   {loading&&<p role="status">Verifying recipient and retrieving the authorised PDF…</p>}
   {error&&<p role="alert" className="error-message">{error}</p>}
-  {pdfUrl&&<><div style={{display:"flex",justifyContent:"flex-end",marginBottom:10}}><a className="primary-button" href={pdfUrl} download={"IRPA-authorised-payment-sheet-"+sheetId+".pdf"}>Download authorised PDF</a></div><iframe title="Authorised Payment Sheet document" src={pdfUrl} style={{width:"100%",height:"78vh",border:"1px solid var(--border)",borderRadius:8}}/></>}
+  {pdfUrl&&<><div style={{display:"flex",justifyContent:"flex-end",marginBottom:10}}><a className="primary-button" href={pdfUrl} download={"IRPA-authorised-payment-sheet-"+sheetId+".pdf"}>Download authorised PDF</a></div><PaymentSheetCompletePdfViewer src={pdfUrl} label="Authorised Payment Sheet document"/></>}
  </main>;
 }
