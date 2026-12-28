@@ -192,7 +192,9 @@ test("payment signing uses a payment-only pad copy while the shared signature pa
     assert.ok(paymentPage.includes('import bankDirectoryData from "../data/payment/east-africa-bank-directory.json";'));
   assert.ok(paymentPage.includes("const bankDirectory=bankDirectoryData.entries||[];"));
   assert.ok(paymentPage.includes("const bankSuggestions=bankQuery.length>=2?bankDirectory.filter("));
-  assert.ok(paymentPage.includes("const selectBankRecord=bank=>{setParticulars(previous=>({...previous,swiftCode:bank.swiftCode}));};"));
+  assert.ok(paymentPage.includes("const selectBankRecord=bank=>{if(!bank?.officialSourceUrl||!bank.swiftCode)return;setParticulars(previous=>({...previous,swiftCode:bank.swiftCode}));};"));
+  assert.ok(paymentPage.includes("Boolean(row.officialSourceUrl)"));
+  assert.ok(paymentPage.includes("Official source: <a href={swiftSource.officialSourceUrl}"));
   assert.ok(!paymentPage.includes("https://bicswiftcode.com/api"),"bank suggestions must remain local-only");
   assert.ok(paymentPage.includes('aria-label="Bank country"'));
   assert.ok(paymentPage.includes('aria-label="SWIFT / BIC code — accept suggestion or enter manually"'));
