@@ -811,7 +811,6 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(suppliedHash!==String(record.authoriserTokenHash||""))throw fail("This authoriser invitation is invalid or has been replaced.",401,"PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
       const expiry=Date.parse(String(record.authoriserTokenExpiresAt||""));
       if(!Number.isFinite(expiry)||expiry<=now().getTime())throw fail("This authoriser invitation has expired. Ask the requester for a replacement link.",410,"PAYMENT_SHEET_AUTHORISER_LINK_EXPIRED");
-      if(!(record.signers||[]).some(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true))throw fail("No signed payee rows are available yet. The invitation remains valid; open it again after a payee signs.",409,"PAYMENT_SHEET_AUTHORISER_ROWS_NOT_READY");
       const sessionSecret=randomHex(32),sessionToken=id+".authoriser."+sessionSecret,sessionHash=await sha256Hex(new TextEncoder().encode(sessionSecret)),expiresAt=new Date(now().getTime()+15*60*1000).toISOString();
       record.authoriserTokenStatus="redeemed";record.authoriserTokenRedeemedAt=now().toISOString();
       record.authoriserSessionTokenHash=sessionHash;record.authoriserSessionExpiresAt=expiresAt;record.authoriserSessionStatus="active";
