@@ -23,6 +23,7 @@ test("Finance attendant role is taken from the current register appointment and 
  assert.equal(getPaymentSheetFinanceRole(employee("f3","Programme Officer"),NOW.getTime()),null);
  assert.equal(getPaymentSheetFinanceRole(employee("f4","Programme Officer",{currentAppointment:{title:"Finance Manager",effectiveFrom:"2026-01-01",effectiveTo:"2026-12-27"}}),NOW.getTime()),null);
  assert.equal(getPaymentSheetFinanceRole(employee("f5","Programme Officer",{currentAppointment:{title:"Finance Manager",effectiveFrom:"2026-01-01",effectiveTo:"2027-01-01"}}),NOW.getTime()),"Finance Manager");
+ assert.equal(getPaymentSheetFinanceRole(employee("f6","Programme Officer",{currentAppointment:{title:"Finance Manager",current:false}}),NOW.getTime()),null);
 });
 
 test("only active Finance Employee Register and Member Register UIDs can be assigned",async()=>{
