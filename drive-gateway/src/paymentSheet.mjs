@@ -1572,13 +1572,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const records=await meta.list("paymentSheets"),tasks=[];
       for(const record of Array.isArray(records)?records:[]){
         if(record?.documentType!=="PAYMENT_SHEET"||record?.designatedFinanceOffice!=="Finance"||!Array.isArray(record.signers))continue;
-        if(record.financeAttendantUid){
-          const attendant=await currentFinanceAttendantForRecord(record).catch(()=>null);
-          if(!attendant||String(actor?.uid||"")!==attendant.uid)continue;
-        }else{
-          const authorised=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,"Finance")===true;
-          if(!authorised)continue;
-        }
+        if(!record.financeAttendantUid)continue;
+        const attendant=await currentFinanceAttendantForRecord(record).catch(()=>null);
+        if(!attendant||String(actor?.uid||"")!==attendant.uid)continue;
         const rows=record.signers.filter(row=>row.status==="AUTHORISED"&&row.confirmed===true&&row.flagged!==true);
         if(!rows.length)continue;
         const rejectedRows=record.signers.filter(row=>row.status==="REJECTED").length;
@@ -1607,13 +1603,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     },
     async financeCompiledPdf({id,actor}) {
       const record=await getRecord(id);
-      if(record.financeAttendantUid){
-        const attendant=await currentFinanceAttendantForRecord(record);
-        if(String(actor?.uid||"")!==attendant.uid)throw fail("The compiled authorised pages are available only to the currently registered Finance attendant assigned to this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
-      }else{
-        const financeAuthorized=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
-        if(financeAuthorized!==true)throw fail("Compiled authorised pages are restricted to the designated Finance office for this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
-      }
+      const attendant=await currentFinanceAttendantForRecord(record);
+      if(String(actor?.uid||"")!==attendant.uid)throw fail("The compiled authorised pages are available only to the currently registered Finance attendant assigned to this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       const allDecided=(record.signers||[]).length>0&&(record.signers||[]).every(row=>["AUTHORISED","REJECTED"].includes(String(row.status)));
       const authorisedRows=(record.signers||[]).filter(row=>row.status==="AUTHORISED"&&row.confirmed===true&&row.flagged!==true);
       if(!allDecided||!authorisedRows.length||!record.compiledSheetStorageId||!record.compiledSheetHash)throw fail("The final compiled authorised pages are available after every signer row has an authorisation decision.",409,"PAYMENT_SHEET_FINAL_COMPILATION_PENDING");
@@ -1624,13 +1615,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     },
     async financePdf({id,actor}) {
       const record=await getRecord(id);
-      if(record.financeAttendantUid){
-        const attendant=await currentFinanceAttendantForRecord(record);
-        if(String(actor?.uid||"")!==attendant.uid)throw fail("The Finance PDF is available only to the currently registered Finance attendant assigned to this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
-      }else{
-        const financeAuthorized=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
-        if(financeAuthorized!==true)throw fail("Finance payment PDF access is restricted to the designated Finance office for this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
-      }
+      const attendant=await currentFinanceAttendantForRecord(record);
+      if(String(actor?.uid||"")!==attendant.uid)throw fail("The Finance PDF is available only to the currently registered Finance attendant assigned to this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       const rows=[];
       for(const row of record.signers) {
         if((row.authorisation?row.status!=="AUTHORISED":!["SIGNED","PAID"].includes(row.status))||row.confirmed!==true||row.flagged===true||(row.paymentMethod==="mobile_money"&&row.mobileNumberVerified!==true))continue;
