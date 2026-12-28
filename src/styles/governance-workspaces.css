@@ -1,0 +1,35 @@
+/* Documents workflow stage filters use light button surfaces with WCAG-AA label contrast. */
+#root .app-shell .content-area:not(.dashboard-content-area) .page.governance-documents-workspace button.stat-card.workflow-stage {
+  color: #18364f !important;
+  -webkit-text-fill-color: #18364f !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border: 1px solid #718a80 !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page.governance-documents-workspace button.stat-card.workflow-stage.active-stage {
+  background: #edf5f0 !important;
+  background-color: #edf5f0 !important;
+  border-color: #155b3b !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page.governance-documents-workspace button.stat-card.workflow-stage:hover {
+  background: #f4f8f5 !important;
+  background-color: #f4f8f5 !important;
+}
+
+/* Keep collapse controls reachable when a pane is wider than the phone/tablet
+   viewport. A collapsed pane hides its title from layout, so the only visible
+   action remains at the start of its control bar. */
+#root .app-shell .content-area .page.governance-documents-workspace .irpa-workspace-pane-collapse-bar,
+#root .app-shell .content-area .finance-portal .irpa-workspace-pane-collapse-bar {
+  justify-content: flex-start !important;
+}
+#root .app-shell .content-area .page.governance-documents-workspace .irpa-workspace-pane-collapse-bar > .irpa-workspace-pane-collapse-title,
+#root .app-shell .content-area .finance-portal .irpa-workspace-pane-collapse-bar > .irpa-workspace-pane-collapse-title {
+  flex: 0 1 auto !important;
+  max-width: calc(100% - 124px);
+}
+#root .app-shell .content-area .page.governance-documents-workspace .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar > .irpa-workspace-pane-collapse-title,
+#root .app-shell .content-area .finance-portal .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar > .irpa-workspace-pane-collapse-title {
+  display: none !important;
+}

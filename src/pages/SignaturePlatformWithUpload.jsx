@@ -42,7 +42,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
   if(paletteAccess.status!=="allowed"&&signingType==="PAYMENT_SHEET")setSigningType("");
  },[paletteAccess.status,signingType]);
 
- return <div className="page signature-portal-scope">
+ return <div className="signature-portal-scope">
   {!signerOnly&&<>
    <ControlledDocumentUpload
     purpose="Signature Source Document"
