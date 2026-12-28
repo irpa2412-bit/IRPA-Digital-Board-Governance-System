@@ -258,8 +258,12 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.notEqual(guessedAuthoriser.status,200,"a sheet ID alone cannot open an authoriser item");
  const alteredAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:authoriserToken.slice(0,-1)+(authoriserToken.endsWith("a")?"b":"a")}});
  assert.equal(alteredAuthoriser.status,401,"an altered authoriser bearer token is rejected");
+ delegationActive=false;
+ const revokedBeforeOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:authoriserToken}});
+ assert.equal(revokedBeforeOpen.status,403,"a revoked ED delegation cannot redeem an invitation or view signed payee data");
+ delegationActive=true;
  const authoriserOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:authoriserToken}});
- assert.equal(authoriserOpen.status,200,"authoriser bearer link opens without Firebase sign-in");
+ assert.equal(authoriserOpen.status,200,"authoriser bearer link opens without Firebase sign-in after current delegation verification");
  const authoriserSession=(await authoriserOpen.json()).sessionToken;
  const replayAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:authoriserToken}});
  assert.equal(replayAuthoriser.status,410,"authoriser invitation token is single-use");
