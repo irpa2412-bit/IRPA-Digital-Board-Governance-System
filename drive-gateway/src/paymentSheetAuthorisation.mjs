@@ -106,3 +106,27 @@ export function createPaymentSheetAuthoriserEmailResolver({getFirestoreAdminAcce
   return {authorised:true,status:"ASSIGNED",uid,email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid,delegationId:grant.id,appointmentTitle:appointment};
  };
 }
+/** Resolve the currently assigned authoriser by immutable register UID for a bearer-link decision.
+ * This intentionally does not authenticate an account or trust an email supplied by the browser.
+ * The UID is loaded from the Payment Sheet assignment and rechecked against current register/delegation data.
+ */
+export function createPaymentSheetAuthoriserUidResolver({getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,now=()=>new Date()}={}){
+ if(typeof getFirestoreAdminAccessToken!=="function"||typeof getFirestoreDocumentsByField!=="function"||typeof firestoreDocumentToPlain!=="function")throw new Error("Payment-sheet authoriser UID resolution requires the Employee Register and delegation readers.");
+ const read=makeRegisterReader({getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,now});
+ const findGrants=createGrantLookup({getFirestoreDocumentsByField,firestoreDocumentToPlain});
+ return async function resolvePaymentSheetAuthoriserUid(uidValue){
+  const uid=clean(uidValue);
+  if(!uid)throw fail("The assigned authoriser UID is missing.",403,"PAYMENT_SHEET_AUTHORISER_UID_REQUIRED");
+  const {at,token,currentEmployees}=await read(),eds=currentEmployees.filter(row=>currentAppointments(row,at).some(item=>normalized(appointmentTitle(item,row))==="executivedirector"));
+  if(eds.length!==1)throw fail("A single current Executive Director appointment could not be verified; authorisation is blocked.",503,"PAYMENT_SHEET_ED_REGISTER_AMBIGUOUS");
+  const ed=eds[0],edUid=String(ed.uid),actor=currentEmployees.find(row=>String(row.uid)===uid);
+  if(!actor)throw fail("The assigned authoriser no longer has an active current Employee Register appointment.",403,"PAYMENT_SHEET_AUTHORISER_APPOINTMENT_REQUIRED");
+  const email=employeeEmails(actor)[0]||"";
+  if(uid===edUid)return {uid,authoriserEmail:email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,delegationId:null,appointmentTitle:"Executive Director",resolvedAt:at.toISOString()};
+  const {grants,appointment}=await findGrants(uid,edUid,actor,at,token);
+  if(!grants.length)throw fail("The assigned UID no longer has a current, approved Executive Director delegation for Payment Sheet authorisation.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+  if(grants.length>1)throw fail("More than one current delegation covers this Payment Sheet; resolve the overlapping delegation records before proceeding.",409,"PAYMENT_SHEET_ED_DELEGATION_AMBIGUOUS");
+  const grant=grants[0];
+  return {uid,authoriserEmail:email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid,delegationId:grant.id,delegationScope:{portal:grant.portal,docTypes:grant.docTypes,effectiveFrom:grant.effectiveFrom,effectiveTo:grant.effectiveTo||null},appointmentTitle:appointment,resolvedAt:at.toISOString()};
+ };
+}

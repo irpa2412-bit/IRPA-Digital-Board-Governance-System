@@ -14,6 +14,12 @@ test("payment signer invitation selects only the authenticated signer page",()=>
  });
 });
 
+test("payment authoriser invitation selects only its no-login bearer signing page",()=>{
+ const secret="a".repeat(64);
+ assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678."+secret),{mode:"authoriser",authoriserToken:"sheet_12345678."+secret});
+ assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678.short"),{mode:"invalid"});
+});
+
 test("payment owner collection link selects only the owner collection page",()=>{
  assert.deepEqual(resolvePaymentSheetRoute("?paymentOwnerSheet=sheet_12345678"),{
   mode:"owner",ownerSheetId:"sheet_12345678"
@@ -73,16 +79,21 @@ test("email-signature route parser recognises payer and payee links, rejects mal
  assert.equal(resolvePaymentEmailSigningRoute("ordinary-email-signature-token"),null);
 });
 
-test("payee signing requires verified email identity, not an IRPA Signature Profile",()=>{
+test("payee and authoriser links open without Firebase sign-in while requester/owner pages remain authenticated",()=>{
  const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
- const page=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
+ const emailPage=readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
+ const payee=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
+ const authoriser=readFileSync(new URL("../src/pages/PaymentSheetAuthoriserPage.jsx",import.meta.url),"utf8");
  assert.ok(app.includes("return <EmailSigningReadOnlyPage token={emailSigningToken}/>"));
- assert.ok(page.includes("current.emailVerified!==true"));
- assert.ok(page.includes("auth.currentUser"));
- assert.ok(!page.includes("getMySignatureProfile"));
- assert.ok(page.includes("You do not need an IRPA Signature Profile"));
- assert.ok(page.includes("You are the payer/requester"));
- assert.ok(page.includes("You are the payee"));
- assert.ok(page.includes("registerWithEmail"));
- assert.ok(page.includes("Use another email address"));
+ assert.ok(emailPage.includes('route?.mode==="authoriser"'));
+ assert.ok(emailPage.includes("PaymentSheetAuthoriserPage token={route.authoriserToken}"));
+ assert.ok(payee.includes('if(signerToken){'));
+ assert.ok(payee.includes('headers:{"X-Payment-Session":activeSession'));
+ assert.ok(!payee.includes("getMySignatureProfile"));
+ assert.ok(authoriser.includes("/authoriser/open"));
+ assert.ok(authoriser.includes("X-Payment-Session"));
+ assert.ok(authoriser.includes('signature:{type:"drawn"'));
+ assert.ok(!authoriser.includes("firebase/auth"));
+ assert.ok(payee.includes("if(ownerSheetId)"));
+ assert.ok(payee.includes("Authorization:\"Bearer \"+idToken"),"the requester/owner collection still requires Firebase authentication");
 });
