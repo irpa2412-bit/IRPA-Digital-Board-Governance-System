@@ -5,7 +5,8 @@ const browserWorkerGlobals=Object.fromEntries([
  "localStorage","sessionStorage","FileReader","Image","ResizeObserver","MutationObserver",
  "requestAnimationFrame","cancelAnimationFrame","location","history","getComputedStyle","HTMLElement","Element",
  "URLSearchParams","HTMLCanvasElement","ImageData","CanvasRenderingContext2D","Event","DOMException","AbortSignal",
- "ReadableStream","TransformStream","CompressionStream"
+ "ReadableStream","TransformStream","CompressionStream","caches","WebSocket","WebSocketPair","URLPattern","CacheStorage",
+ "process","Buffer"
 ].map(name=>[name,"readonly"]));
 export default [{
  files:["**/*.mjs","**/*.jsx"],
