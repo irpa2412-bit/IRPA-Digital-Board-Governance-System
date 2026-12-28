@@ -38,7 +38,7 @@ function reviewCopyPack(forms){
  .review-stamp{font-size:14px}
  .form-group{margin:24px 0}
  .form-copy{border:1px solid #94a3b8;border-radius:8px;padding:14px;margin:14px 0;break-inside:avoid}
- .copy-stamp{font-size:11px;border-width:1px}
+ .copy-stamp{font-size:12px;border-width:1px}
  .status-approved{color:#166534}
  .status-pending{color:#9a3412}
  table{width:100%;border-collapse:collapse;margin-top:12px}
