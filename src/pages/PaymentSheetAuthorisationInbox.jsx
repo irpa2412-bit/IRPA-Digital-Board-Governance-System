@@ -2,6 +2,8 @@ import React,{useCallback,useEffect,useState} from "react";
 import {onAuthStateChanged} from "firebase/auth";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
+import {getMySignatureProfile} from "../firebase/signaturePlatform.js";
+import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmationPad.jsx";
 
 const panel={width:"calc(100% - 24px)",maxWidth:1100,boxSizing:"border-box",margin:"14px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
@@ -10,6 +12,7 @@ const input={width:"100%",boxSizing:"border-box",padding:9,border:"1px solid var
 export default function PaymentSheetAuthorisationInbox(){
  const [available,setAvailable]=useState(false),[authority,setAuthority]=useState(null),[tasks,setTasks]=useState([]),[availabilityReason,setAvailabilityReason]=useState("Sign in to check whether you have Payment Sheet authorisation tasks.");
  const [decisions,setDecisions]=useState({}),[loading,setLoading]=useState(true),[busyId,setBusyId]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState("");
+ const [signatureProfile,setSignatureProfile]=useState(null),[confirmedSignature,setConfirmedSignature]=useState(""),[signaturePadOpen,setSignaturePadOpen]=useState(false);
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
  const refresh=useCallback(async()=>{
   setLoading(true);setError("");setMessage("");
@@ -17,12 +20,15 @@ export default function PaymentSheetAuthorisationInbox(){
    const user=auth.currentUser;
    if(!user)throw new Error("Sign in to check pending Payment Sheet authorisations.");
    if(!gateway)throw new Error("The secure Gateway URL is unavailable.");
+   const profile=await getMySignatureProfile().catch(()=>null);
+   const usableProfile=profile?.uid===user.uid&&String(profile.status||"").toLowerCase()==="active"&&Boolean(profile.signatureUrl)?profile:null;
+   setSignatureProfile(usableProfile);
    const response=await fetch(gateway+"/api/payment-sheets/authorisation-tasks",{
     headers:{Authorization:"Bearer "+await user.getIdToken(true),Accept:"application/json"},
     credentials:"omit",cache:"no-store"
    });
    const data=await response.json().catch(()=>({}));
-   if(response.status===403){setAvailable(false);setAuthority(null);setTasks([]);setAvailabilityReason("No authorisation items are assigned to this account: only the current Executive Director or an active ED delegate can decide signed Payment Sheet rows.");return;}
+   if(response.status===403){setAvailable(false);setAuthority(null);setTasks([]);setSignatureProfile(null);setConfirmedSignature("");setAvailabilityReason("No authorisation items are assigned to this account: only the current Executive Director or an active ED delegate can decide signed Payment Sheet rows.");return;}
    if(!response.ok||data.ok!==true)throw new Error(data.error||"Pending Payment Sheet authorisations are unavailable.");
    setAvailable(true);setAvailabilityReason("");setAuthority(data.authority||null);setTasks(Array.isArray(data.tasks)?data.tasks:[]);
    setDecisions(old=>{
@@ -33,7 +39,7 @@ export default function PaymentSheetAuthorisationInbox(){
     }
     return next;
    });
-  }catch(e){const reason=e?.message||"Unable to retrieve Payment Sheet authorisations.";setAvailable(false);setAuthority(null);setTasks([]);setAvailabilityReason("No authorisation items are shown: "+reason);setError(reason);}
+  }catch(e){const reason=e?.message||"Unable to retrieve Payment Sheet authorisations.";setAvailable(false);setAuthority(null);setTasks([]);setSignatureProfile(null);setConfirmedSignature("");setAvailabilityReason("No authorisation items are shown: "+reason);setError(reason);}
   finally{setLoading(false);}
  },[gateway]);
  useEffect(()=>{const unsubscribe=onAuthStateChanged(auth,()=>{void refresh();});return unsubscribe;},[refresh]);
@@ -43,18 +49,20 @@ export default function PaymentSheetAuthorisationInbox(){
  const submit=async task=>{
   setError("");setMessage("");
   const selected=(task.rows||[]).map(row=>({signerId:row.signerId,...(decisions[task.id]?.[row.signerId]||{})})).filter(row=>row.decision);
-  if(!selected.length){setError("Select AUTHORISED or REJECTED for at least one signed row.");return;}
+  if(selected.length!==1){setError("Authorise or reject one signed payee row at a time.");return;}
   if(selected.some(row=>row.decision==="REJECTED"&&!String(row.reason||"").trim())){setError("Every rejected row requires a reason.");return;}
+  if(!confirmedSignature){setError("Confirm your saved signature or draw your signature before submitting this row.");return;}
   setBusyId(task.id);
   try{
    const user=auth.currentUser;if(!user)throw new Error("Sign in again before submitting authorisation.");
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(task.id)+"/authorisation",{
     method:"POST",headers:{Authorization:"Bearer "+await user.getIdToken(true),"content-type":"application/json",Accept:"application/json"},
-    credentials:"omit",cache:"no-store",body:JSON.stringify({decisions:selected.map(row=>({signerId:row.signerId,decision:row.decision,reason:row.reason||""}))})
+    credentials:"omit",cache:"no-store",body:JSON.stringify({decisions:selected.map(row=>({signerId:row.signerId,decision:row.decision,reason:row.reason||""})),signature:confirmedSignature})
    });
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"The authorisation decision was not accepted.");
-   setMessage("The selected signer-row decisions were recorded.");
+   setMessage("The selected signer-row decision was recorded.");
+   setConfirmedSignature("");setSignaturePadOpen(false);
    await refresh();
   }catch(e){setError(e?.message||"The authorisation decision failed.");}
   finally{setBusyId("");}
@@ -95,9 +103,12 @@ export default function PaymentSheetAuthorisationInbox(){
      </div>;
     })}
    </div>
-   <div style={{display:"flex",justifyContent:"flex-end",marginTop:10}}>
-    <button type="button" style={button} onClick={()=>void submit(task)} disabled={loading||busyId===task.id||Boolean(busyId)}>{busyId===task.id?"Recording…":"Submit selected decisions"}</button>
+   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginTop:10}}>
+    <span>{confirmedSignature?"Signature confirmed for this decision.":signatureProfile?"Saved Signature Profile specimen available; confirm it before submission.":"No active saved signature found; draw your signature before submission."}</span>
+    <button type="button" className="secondary-button" onClick={()=>setSignaturePadOpen(true)} disabled={loading||Boolean(busyId)}>{signatureProfile?"Confirm my saved signature":"Draw my signature"}</button>
+    <button type="button" style={button} onClick={()=>void submit(task)} disabled={loading||busyId===task.id||Boolean(busyId)}>{busyId===task.id?"Recording…":"Submit selected decision"}</button>
    </div>
   </article>)}
+  {signaturePadOpen&&<SignatureFieldConfirmationPad field={{type:"Signature",page:1,x:0,y:0}} savedSignatureUrl={signatureProfile?.signatureUrl||""} allowDraw={!signatureProfile?.signatureUrl} allowTyped={false} onCancel={()=>setSignaturePadOpen(false)} onConfirm={async value=>{setConfirmedSignature(value);setSignaturePadOpen(false);}}/>}
  </section>;
 }
