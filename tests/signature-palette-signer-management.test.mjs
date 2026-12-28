@@ -65,13 +65,14 @@ test("the structured Payment Sheet is the payment-specific palette exposed in Si
   assert.ok(palette.includes('data-payment-sheet-palette="structured"'));
   assert.ok(palette.includes('background:"var(--panel, #fff)"'),"preserve the original Payment Sheet entry-pane background");
   assert.ok(!palette.includes('color:"var(--text)"'),"do not change the existing Payment Sheet entry-pane foreground");
-  assert.ok(!palette.includes("authoriserEmail"),"authoriser nomination belongs to the requester register after payee signing, not the sheet entry pane");
+  assert.ok(palette.includes("authoriserEmail"),"the requester must nominate a verified ED or active ED delegate before sending invitations");
+  assert.ok(palette.includes('aria-label="Payment Sheet authoriser email"'));
   assert.ok(palette.includes("/api/payment-sheets/structured"));
   assert.ok(!palette.includes("sourceUrl="));
   assert.ok(!palette.includes("maskingRegion"));
 });
 
-test("authoriser reassignment belongs to the requester owner link after signing, not the Payment Sheet entry pane",()=>{
+test("authoriser nomination starts in the Payment Sheet entry pane and reassignment remains available in the requester owner link",()=>{
  const palette=fs.readFileSync("src/pages/StructuredPaymentSheetPalette.jsx","utf8");
  const ownerPage=fs.readFileSync("src/pages/PaymentSheetSigningPage.jsx","utf8");
  assert.ok(!palette.includes("authoriserEmail"));
