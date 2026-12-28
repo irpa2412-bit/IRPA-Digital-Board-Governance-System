@@ -27,7 +27,7 @@ async function requireRegisteredRequester(ctx,user){
 function serviceFor(ctx){
  const meta={get:(collection,id)=>ctx.firestore.get(collection,id),list:(collection,field,value,limit)=>ctx.firestore.list(collection,field,value,limit),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record),delete:(collection,id)=>{if(collection!=="paymentSheets"||typeof ctx.firestore.delete!=="function")throw fail("Only owner-approved TRIAL payment-sheet records can be deleted.",403,"PAYMENT_SHEET_TRIAL_CLEANUP_UNAVAILABLE");return ctx.firestore.delete(collection,id);}};
  const storage={put:item=>ctx.storage.put(item),get:id=>ctx.storage.get("payment-sheets/",String(id)),delete:id=>ctx.storage.delete?.("payment-sheets/",String(id))};
- return createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:ctx.paymentSheetEncryptionKey},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},notifyRequester:message=>ctx.mailer?.sendPaymentSheetLink?.(message),resolvePaymentFinanceAuthority:ctx.resolvePaymentFinanceAuthority,resolveActualDataGate:ctx.paymentSheetActualDataGate,now:()=>ctx.clock?.()||new Date()});
+ return createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:ctx.paymentSheetEncryptionKey},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},notifyRequester:message=>ctx.mailer?.sendPaymentSheetLink?.(message),resolvePaymentFinanceAuthority:ctx.resolvePaymentFinanceAuthority,resolveActualDataGate:ctx.paymentSheetActualDataGate,resolvePaymentSheetFinanceAttendant:ctx.resolvePaymentSheetFinanceAttendant,listPaymentSheetFinanceAttendants:ctx.listPaymentSheetFinanceAttendants,verifyPaymentSheetExecutiveDirector:ctx.verifyPaymentSheetExecutiveDirector,now:()=>ctx.clock?.()||new Date()});
 }
 function isFile(value){return value&&typeof value.arrayBuffer==="function"&&typeof value.name==="string";}
 const localPaymentLocks=new Map();
@@ -65,6 +65,8 @@ export async function handlePaymentSheetRoute(request,ctx){
  const preparePath=path==="/api/payment-sheets/prepare";
  const authorisationTasksPath=path==="/api/payment-sheets/authorisation-tasks";
  const financeTasksPath=path==="/api/payment-sheets/finance-tasks";
+ const financeAttendantsPath=path==="/api/payment-sheets/finance-attendants";
+ const financeAttendantAssignmentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance-attendant$/);
  const authorisationMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authorisation$/);
  const authoriserAssignmentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser$/);
  const sendMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/send$/);
@@ -95,6 +97,17 @@ export async function handlePaymentSheetRoute(request,ctx){
     const user=await requireFreshUser(ctx,request);
     const tasks=await service.financeTasks({actor:user});
     return json({ok:true,tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+   }
+   if(method==="GET"&&financeAttendantsPath){
+    await requireFreshUser(ctx,request);
+    if(typeof ctx.listPaymentSheetFinanceAttendants!=="function")throw fail("The active Employee Register / Member Register Finance-attendant list is unavailable.",503,"PAYMENT_SHEET_FINANCE_ATTENDANT_RESOLVER_UNAVAILABLE");
+    const attendants=await ctx.listPaymentSheetFinanceAttendants();
+    return json({ok:true,attendants:Array.isArray(attendants)?attendants:[]},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+   }
+   if(method==="POST"&&financeAttendantAssignmentMatch){
+    const user=await requireFreshUser(ctx,request),body=await request.json().catch(()=>({}));
+    const result=await withPaymentSheetLock(ctx,financeAttendantAssignmentMatch[1],()=>service.assignFinanceAttendant({id:financeAttendantAssignmentMatch[1],actor:user,financeAttendantUid:body.financeAttendantUid}));
+    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
    }
    if(method==="GET"&&authorisationTasksPath){
    const user=await requireFreshUser(ctx,request);
