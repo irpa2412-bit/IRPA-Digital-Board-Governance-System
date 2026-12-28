@@ -84,11 +84,11 @@ test("Authorization & Approvals evaluates the exact validated context received t
         value.sourcePortal === AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES
     }),
     readContext: async value => ({
-      recordRefs: ["adminProfiles/personnel/subject-1", "people/person-1", "PCU:POSITION:position-1", "adminProfiles/appointments/appointment-1"],
+      recordRefs: ["adminProfiles/personnel/subject-1", "people/person-1", "PCU:POSITION:position-1", "adminProfiles/appointments/appointment-1", "adminProfiles/appointments/appointment-previous"],
       data: {
         authorityContext: { positionUid: "pcu-position-uid-ed", positionRef: "PCU:POSITION:position-1", mandateRef: "PCU:MANDATE:mandate-1" },
         subjectIdentityLinks: [{ uid: "subject-1", identityProvider: "FIREBASE_AUTH", identityVerified: true, tenantId: "irpa", recordRef: "adminProfiles/personnel/subject-1", permissionsActivated: false, grantedClaims: [] }],
-        appointmentIdentityLinks: [{ resolved: true, binding: { bindingValidated: true, tenantId: "irpa", positionUid: "pcu-position-uid-ed", personUid: "subject-1", appointmentUid: "appointment-1", appointmentStatus: "ACTIVE", permissionsActivated: false, authorityActivated: false, grantedClaims: [], positionSourceRef: "PCU:POSITION:position-1", personSourceRef: "people/person-1", appointmentSourceRef: "adminProfiles/appointments/appointment-1", positionAuthorityContextRef: "PCU:POSITION:position-1" } }]
+        appointmentIdentityLinks: [{ resolved: true, binding: { bindingValidated: true, tenantId: "irpa", positionUid: "pcu-position-uid-ed", personUid: "subject-1", appointmentUid: "appointment-1", appointmentStatus: "ACTIVE", effectiveFrom: "2026-12-01T00:00:00.000Z", effectiveTo: null, permissionsActivated: false, authorityActivated: false, grantedClaims: [], positionSourceRef: "PCU:POSITION:position-1", personSourceRef: "people/person-1", appointmentSourceRef: "adminProfiles/appointments/appointment-1", positionAuthorityContextRef: "PCU:POSITION:position-1" } }, { resolved: true, binding: { bindingValidated: true, tenantId: "irpa", positionUid: "pcu-position-uid-ed", personUid: "subject-1", appointmentUid: "appointment-previous", appointmentStatus: "REVOKED", effectiveFrom: "2025-01-01T00:00:00.000Z", effectiveTo: "2026-01-01T00:00:00.000Z", permissionsActivated: false, authorityActivated: false, grantedClaims: [], positionSourceRef: "PCU:POSITION:position-1", personSourceRef: "people/person-1", appointmentSourceRef: "adminProfiles/appointments/appointment-previous", positionAuthorityContextRef: "PCU:POSITION:position-1" } }]
       }
     }),
     evaluateAuthorization: async value => {
@@ -117,8 +117,10 @@ test("Authorization & Approvals evaluates the exact validated context received t
   assert.equal(evaluated.principal.identityProvider, "FIREBASE_AUTH");
   assert.equal(evaluated.subjectIdentityLink.uid, "subject-1");
   assert.equal(evaluated.positionUid, "pcu-position-uid-ed");
-  assert.equal(evaluated.positionAppointmentLink.appointmentUid, "appointment-1");
-  assert.equal(evaluated.positionAppointmentLink.personUid, "subject-1");
+  assert.equal(evaluated.positionAppointmentLinks.length, 2);
+  assert.equal(evaluated.positionAppointmentLinks[0].appointmentUid, "appointment-1");
+  assert.equal(evaluated.positionAppointmentLinks[0].personUid, "subject-1");
+  assert.equal(evaluated.positionAppointmentLinks[1].appointmentStatus, "REVOKED", "A&A receives historical appointment status and must evaluate current validity");
   assert.equal(result.responseType, "AUTHORITY_EVALUATION");
   assert.equal(result.contextSourcePortal, AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES);
   assert.equal(result.decisionPortal, AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS);
@@ -128,7 +130,8 @@ test("Authorization & Approvals evaluates the exact validated context received t
   assert.deepEqual(result.grantedClaims, []);
   assert.equal(audits[0].outcome, "ALLOW");
   assert.ok(audits[0].sourceRecordRefs.includes("PCU:ORG_NODE:executive-directorate"));
-  assert.ok(audits[0].sourceRecordRefs.includes("appointments/appointment-1"));
+  assert.ok(audits[0].sourceRecordRefs.includes("adminProfiles/appointments/appointment-1"));
+  assert.ok(audits[0].sourceRecordRefs.includes("adminProfiles/appointments/appointment-previous"));
   assert.equal("authorityContext" in audits[0], false);
 });
 
