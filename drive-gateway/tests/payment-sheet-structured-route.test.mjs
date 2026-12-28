@@ -214,6 +214,11 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  current=await meta.get("paymentSheets",sheetId);
  assert.equal(current.authoriserStatus,"NOT_FOUND");
  assert.equal(current.authoriserBlockedEmails.at(-1).email,"unknown@example.org");
+ const returnedToRequester=await call("/api/payment-sheets/"+sheetId+"/collection",{user:"requester-uid"});
+ assert.equal(returnedToRequester.status,200);
+ const returnedData=await returnedToRequester.json();
+ assert.equal(returnedData.authoriserStatus,"NOT_FOUND");
+ assert.equal(returnedData.rows.find(row=>row.signerId===firstId).status,"SIGNED","the signed payee row returns to the requester without being reset");
  const blockedReentry=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"unknown@example.org"}});
  assert.equal(blockedReentry.status,409,"the server blocks re-entry of the rejected authoriser email for this sheet");
  assert.equal((await blockedReentry.json()).code,"PAYMENT_SHEET_AUTHORISER_EMAIL_BLOCKED");
@@ -249,6 +254,10 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const initialAuthoriserToken=String(initialAuthoriserLink.searchParams.get("emailSignToken")||"").slice("irpa-payment-authoriser.".length);
  const authoriserLink=new URL(mail.filter(item=>item.kind==="authoriser").at(-1).link);
  const authoriserToken=String(authoriserLink.searchParams.get("emailSignToken")||"").slice("irpa-payment-authoriser.".length);
+ const guessedAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:sheetId}});
+ assert.notEqual(guessedAuthoriser.status,200,"a sheet ID alone cannot open an authoriser item");
+ const alteredAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:authoriserToken.slice(0,-1)+(authoriserToken.endsWith("a")?"b":"a")}});
+ assert.equal(alteredAuthoriser.status,401,"an altered authoriser bearer token is rejected");
  const authoriserOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:authoriserToken}});
  assert.equal(authoriserOpen.status,200,"authoriser bearer link opens without Firebase sign-in");
  const authoriserSession=(await authoriserOpen.json()).sessionToken;
