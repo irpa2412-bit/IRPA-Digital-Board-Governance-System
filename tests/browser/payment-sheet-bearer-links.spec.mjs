@@ -10,7 +10,7 @@ test("Payment Sheet authorisation inbox sends an authenticated identity token an
  const pane=page.getByTestId("payment-sheet-authorisation-pane");
  await expect(pane).toBeVisible();
  await expect(pane.getByRole("heading",{name:"Pending signer-row authorisations"})).toBeVisible();
- await expect(pane.getByRole("alert")).toContainText("PAYMENT_SHEET_AUTHORISER_REQUIRED");
+ await expect(pane.getByTestId("payment-sheet-authorisation-empty-reason")).toContainText("only the current Executive Director or an active ED delegate");
  await expect.poll(()=>observed).not.toBeNull();
  expect(observed.authorization).toMatch(/^Bearer\s+/i);
  expect(observed["x-payment-session"]).toBeUndefined();
@@ -28,23 +28,22 @@ test("a signed-in authoriser whose current ED delegation is revoked cannot load 
  await page.goto("/tests/browser/signature-type-palette-harness.html?paneOnly=true");
  const pane=page.getByTestId("payment-sheet-authorisation-pane");
  await expect(pane).toBeVisible();
- await expect(pane.getByRole("alert")).toContainText("The assigned authoriser is no longer delegated.");
+ await expect(pane.getByTestId("payment-sheet-authorisation-empty-reason")).toContainText("only the current Executive Director or an active ED delegate");
  expect(requests).toBeGreaterThan(0);
  await expect(pane.getByTestId("payment-sheet-authorisation-empty-reason")).toBeVisible();
 });
 
 test("a selected signed-in authoriser confirms a signature and decides one payee row at a time",async({page})=>{
- let taskReads=0,decisionRequest=null;
+ let decisionRequest=null;
  await page.route("**/api/payment-sheets/authorisation-tasks",async route=>{
-  taskReads+=1;
-  const tasks=taskReads===1?[{
+  const tasks=decisionRequest?[]:[{
    id:"PAY-test1234",title:"Field allowance",period:"December 2026",status:"AWAITING_AUTHORISATION",
    rows:[
     {signerId:"row-one",signerName:"Payee One",amount:90000,currency:"TZS",signedAt:"2026-12-28T06:00:00.000Z"},
     {signerId:"row-two",signerName:"Payee Two",amount:120000,currency:"TZS",signedAt:"2026-12-28T06:05:00.000Z"}
    ]
   }]:[];
-  await route.fulfill({status:200,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:true,authority:{role:"ED Delegate",capacity:"DELEGATE"},tasks})});
+  await route.fulfill({status:200,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:true,authority:{authorityRole:"ED Delegate",capacity:"DELEGATE"},tasks})});
  });
  await page.route("**/api/payment-sheets/PAY-test1234/authorisation",async route=>{
   const headers=await route.request().allHeaders();
