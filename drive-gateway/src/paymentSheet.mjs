@@ -606,10 +606,23 @@ export function resolvePaymentSheetRecordProvenance({input={},id="",actualDataGa
     : {recordOrigin:"TRIAL",environment:"TRIAL",trialData:true,fixture:true,fixtureRunId:String(id||"").slice(0,120)};
 }
 
-export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,notifyRequester,sendInvitation,audit,resolvePaymentFinanceAuthority,resolveActualDataGate,now=()=>new Date()}={}) {
+export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,notifyRequester,sendInvitation,audit,resolvePaymentFinanceAuthority,resolveActualDataGate,resolvePaymentSheetFinanceAttendant,listPaymentSheetFinanceAttendants,verifyPaymentSheetExecutiveDirector,now=()=>new Date()}={}) {
   if(!meta||!storage) throw new Error("Payment Sheet metadata and private storage adapters are required.");
   const secret=()=>env?.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||"";
   const actualDataGateOpen=async()=>typeof resolveActualDataGate==="function"&&await resolveActualDataGate()===true;
+  const resolveCurrentFinanceAttendant=async uid=>{
+    if(typeof resolvePaymentSheetFinanceAttendant!=="function")throw fail("Employee Register / Member Register Finance-attendant lookup is unavailable.",503,"PAYMENT_SHEET_FINANCE_ATTENDANT_RESOLVER_UNAVAILABLE");
+    const current=await resolvePaymentSheetFinanceAttendant(String(uid||""));
+    if(!current?.uid||String(current.uid)!==String(uid||""))throw fail("Select an active Employee Register or Member Register identity for the Finance attendant.",422,"PAYMENT_SHEET_FINANCE_ATTENDANT_INVALID");
+    if(!["employees","members"].includes(String(current.sourceCollection||"")))throw fail("The Finance attendant must be resolved from an Employee Register or Member Register record.",403,"PAYMENT_SHEET_FINANCE_ATTENDANT_SOURCE_INVALID");
+    return {uid:String(current.uid),sourceCollection:String(current.sourceCollection),sourceRecordId:String(current.sourceRecordId||""),displayName:String(current.displayName||current.uid),role:String(current.role||""),email:clean(current.email).toLowerCase(),engagementType:current.engagementType?String(current.engagementType):null};
+  };
+  const currentFinanceAttendantForRecord=async record=>{
+    const uid=String(record.financeAttendantUid||"").trim();
+    if(!uid)throw fail("This payment sheet has no assigned Finance attendant.",403,"PAYMENT_SHEET_FINANCE_ATTENDANT_NOT_ASSIGNED");
+    return resolveCurrentFinanceAttendant(uid);
+  };
+  const isPaymentSheetExecutiveDirector=async actor=>typeof verifyPaymentSheetExecutiveDirector==="function"&&await verifyPaymentSheetExecutiveDirector(actor)===true;
   const getRecord=async id=>{const value=await meta.get("paymentSheets",id);if(!value)throw fail("Payment sheet not found.",404,"PAYMENT_SHEET_NOT_FOUND");return value;};
   const saveRecord=async record=>{await meta.update("paymentSheets",record.id,record);return record;};
   const provenanceFields=record=>({recordOrigin:record.recordOrigin,environment:record.environment,trialData:record.trialData===true,fixture:record.fixture===true,fixtureRunId:record.fixtureRunId||null,...(isStructuredPaymentSheet(record)?{}:{confidentialityLevel:record.confidentialityLevel||"L2"})});
