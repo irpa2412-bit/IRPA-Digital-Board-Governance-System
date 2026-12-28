@@ -957,6 +957,8 @@ function applyPaneToggleContrast(button, collapsed) {
   button.style.setProperty("background-image", "none", "important");
   button.style.setProperty("color", collapsed ? "#123d2c" : "#ffffff", "important");
   button.style.setProperty("-webkit-text-fill-color", collapsed ? "#123d2c" : "#ffffff", "important");
+  // Do not expose intermediate transition colours that fail WCAG AA during rapid pane expansion/collapse.
+  button.style.setProperty("transition", "none", "important");
 }
 
 function syncPaneControlState(pane, heading) {
