@@ -1,38 +1,46 @@
-import React,{useState}from"react";
+import React,{useEffect,useState}from"react";
+import {onAuthStateChanged} from "firebase/auth";
 import SignaturePlatform from"./SignaturePlatform";
 import ControlledDocumentUpload from"../components/ControlledDocumentUpload";
 import SignatureRecoveryOwnerEnvelopes from"./SignatureRecoveryOwnerEnvelopes";
-import ConfidentialPaymentSheetPalette from "./ConfidentialPaymentSheetPalette";
+
+import StructuredPaymentSheetPalette from "./StructuredPaymentSheetPalette";
 import PaymentSheetSigningPage from "./PaymentSheetSigningPage";
 import PaymentSheetOversightPage from "./PaymentSheetOversightPage";
+import PaymentSheetRequesterPage from "./PaymentSheetRequesterPage";
+import PaymentSheetAuthorisationInbox from "./PaymentSheetAuthorisationInbox";
 import { resolvePaymentSheetRoute } from "../utils/signature/paymentSheetRoute.mjs";
+import {auth} from "../firebase/config";
+import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 import "../utils/signature/signature-portal.css";
+
 function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeId=null}){
  const [doc,setDoc]=useState(null);
- const [paymentMode,setPaymentMode]=useState(false);
- const [paymentSigners,setPaymentSigners]=useState([]);
- const [signerName,setSignerName]=useState("");
- const [signerEmail,setSignerEmail]=useState("");
- const [ownerCollectionEmail,setOwnerCollectionEmail]=useState("");
- const [ownerCollectionEmailConfirmation,setOwnerCollectionEmailConfirmation]=useState("");
- const [confidentialityDeclared,setConfidentialityDeclared]=useState(false);
-
- const addPaymentSigner=async()=>{
-  const name=signerName.trim(),email=signerEmail.trim().toLowerCase();
-  if(!name||!/^\S+@\S+\.\S+$/.test(email))return;
-  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(email));
-  const signerId="email-"+[...new Uint8Array(digest)].map(v=>v.toString(16).padStart(2,"0")).join("");
-  setPaymentSigners(prev=>prev.some(item=>item.email===email)?prev:[...prev,{uid:signerId,name,email}]);
-  setSignerName("");
-  setSignerEmail("");
- };
-
- const sourceUrl=doc?.fileUrl||doc?.documentUrl||"";
- const normalizedOwnerCollectionEmail=ownerCollectionEmail.trim().toLowerCase();
- const normalizedOwnerCollectionEmailConfirmation=ownerCollectionEmailConfirmation.trim().toLowerCase();
- const ownerEmailValid=/^[^\s@<>]+@[^\s@<>]+[.][^\s@<>]+$/.test(normalizedOwnerCollectionEmail)&&normalizedOwnerCollectionEmail.length<=254;
- const ownerEmailConfirmed=ownerEmailValid&&normalizedOwnerCollectionEmail===normalizedOwnerCollectionEmailConfirmation;
- const paymentPaletteReady=paymentMode&&confidentialityDeclared&&ownerEmailConfirmed;
+ const [signingType,setSigningType]=useState("");
+ const [declarationAccepted,setDeclarationAccepted]=useState(false);
+ const [declarationAcceptedAt,setDeclarationAcceptedAt]=useState("");
+ const [paletteAccess,setPaletteAccess]=useState({status:"checking",reason:""});
+ const paymentSheetPaletteAllowed=paletteAccess.status==="allowed";
+ useEffect(()=>{
+  let active=true,requestVersion=0;
+  const checkRequester=async(current,version)=>{
+   setPaletteAccess({status:"checking",reason:""});
+   if(!current){if(active&&version===requestVersion)setPaletteAccess({status:"denied",reason:"Sign in with an active IRPA Member or Employee account to prepare a Payment Sheet."});return;}
+   try{
+    const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
+    if(!gateway)throw new Error("The secure Gateway URL is unavailable.");
+    const response=await fetch(gateway+"/api/payment-sheets/palette-access",{headers:{Authorization:"Bearer "+await current.getIdToken(true),Accept:"application/json"},credentials:"omit",cache:"no-store"});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||result.ok!==true)throw new Error(result.error||"The Member/Employee register check is unavailable.");
+    if(active&&version===requestVersion)setPaletteAccess({status:result.allowed===true?"allowed":"denied",reason:result.allowed===true?"": "No active Member or Employee register record is linked to this signed-in account."});
+   }catch(error){if(active&&version===requestVersion)setPaletteAccess({status:"denied",reason:error?.message||"The Member/Employee register check failed."});}
+  };
+  const unsubscribe=onAuthStateChanged(auth,current=>{const version=++requestVersion;void checkRequester(current,version);});
+  return()=>{active=false;unsubscribe();};
+ },[]);
+ useEffect(()=>{
+  if(paletteAccess.status!=="allowed"&&signingType==="PAYMENT_SHEET")setSigningType("");
+ },[paletteAccess.status,signingType]);
 
  return <div className="signature-portal-scope">
   {!signerOnly&&<>
@@ -43,72 +51,65 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
     submitLabel="Upload Document"
     onUploaded={value=>{
      setDoc(value);
-     setPaymentMode(false);
-     setPaymentSigners([]);
-     setOwnerCollectionEmail("");
-     setOwnerCollectionEmailConfirmation("");
-     setConfidentialityDeclared(false);
+     setSigningType("");
+     setDeclarationAccepted(false);
     }}
    />
-   {doc&&<div className="success-message action-feedback">PDF uploaded: <strong>{doc.title}</strong>. The uploaded PDF is selected automatically below. You can immediately create the authorization, review, signature and approval workflow.</div>}
-   {doc&&<section className="panel signature-confidential-payment-workspace" style={{marginTop:14}} data-confidential-payment-sheet-entry="true" aria-label="Confidential payment sheet preparation">
-    <label style={{display:"flex",gap:10,alignItems:"center",fontWeight:800}}>
-     <input type="checkbox" checked={paymentMode} onChange={event=>{
-      const enabled=event.target.checked;
-      setPaymentMode(enabled);
-      if(!enabled){
-       setConfidentialityDeclared(false);
-       setOwnerCollectionEmail("");
-       setOwnerCollectionEmailConfirmation("");
-      }
-     }}/>
-     Prepare Confidential Payment Sheet (PDF) — secure signer-copy preparation
-    </label>
-    {paymentMode&&<>
-     <p className="muted">Add each intended signer, then mark the shared fields and that signer's own row/signature area. The Gateway independently checks image-only redaction, stores the original privately and binds each isolated copy to its signer. No invitation is sent in Stage 1.</p>
-     <div className="signature-confidential-payment-owner-email" data-testid="payment-sheet-owner-collection-email">
-      <label>Email for collecting signatures (document owner)
-       <input type="email" required autoComplete="email" value={ownerCollectionEmail} onChange={event=>{
-        setOwnerCollectionEmail(event.target.value);
-        setOwnerCollectionEmailConfirmation("");
-       }} placeholder="Enter the email that will collect the completed signatures"/>
-      </label>
-      <label>Confirm owner's collection email
-       <input type="email" required autoComplete="off" value={ownerCollectionEmailConfirmation} onChange={event=>setOwnerCollectionEmailConfirmation(event.target.value)} placeholder="Re-enter the collection email"/>
-      </label>
-      <p className="signature-confidential-payment-locked" role="status">
-       {ownerCollectionEmailConfirmation?(ownerEmailConfirmed?"Collection email confirmed.":"The two email addresses must match exactly."):"Enter and confirm the collection email. It may belong to someone other than the signed-in user."}
-      </p>
-     </div>
-     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:8}}>
-      <label>Signer name<input value={signerName} onChange={event=>setSignerName(event.target.value)} placeholder="Full name"/></label>
-      <label>Signer email<input type="email" value={signerEmail} onChange={event=>setSignerEmail(event.target.value)} placeholder="name@example.org"/></label>
-      <div style={{display:"flex",alignItems:"end"}}>
-       <button type="button" onClick={addPaymentSigner} disabled={!signerName.trim()||!/^[^\s@<>]+@[^\s@<>]+[.][^\s@<>]+$/.test(signerEmail.trim())}>Add signer</button>
-      </div>
-     </div>
-     {paymentSigners.length>0&&<div style={{display:"grid",gap:6,marginTop:10}}>
-      {paymentSigners.map(s=><div key={s.uid} style={{display:"flex",justifyContent:"space-between",gap:8}}>
-       <span>{s.name} · {s.email}</span>
-       <button type="button" className="text-button" onClick={()=>setPaymentSigners(prev=>prev.filter(x=>x.uid!==s.uid))}>Remove</button>
-      </div>)}
-     </div>}
-     <label className="signature-confidential-payment-declaration">
-      <input type="checkbox" checked={confidentialityDeclared} onChange={event=>setConfidentialityDeclared(event.target.checked)}/>
-      <span><strong>Confidentiality declaration:</strong> I confirm that this is an authorised confidential payment document, that the shared regions and signer-specific regions will be reviewed for accuracy, and that no unmasked source content will be distributed to signers.</span>
-     </label>
-     {paymentPaletteReady
-      ? <ConfidentialPaymentSheetPalette sourceUrl={sourceUrl} documentId={doc.id} recipients={paymentSigners} ownerCollectionEmail={normalizedOwnerCollectionEmail}/>
-      : <p className="signature-confidential-payment-locked" role="status">{!confidentialityDeclared?"Accept the confidentiality declaration to open the existing payment-sheet masking palette.": "Confirm the owner's collection email to open the existing payment-sheet masking palette."}</p>}
-     <p className="muted">After every signer copy is reviewed and Gateway-validated, accept payer terms and dispatch the parallel signer invitations and owner collection link. Payment status, requester compilation and authorised oversight remain within this payment-only workflow.</p>
-    </>}
-   </section>}
+   {doc&&<div className="success-message action-feedback">PDF uploaded: <strong>{doc.title}</strong>. It is available to the NORMAL signature workflow. The structured Payment Sheet does not use this PDF.</div>}
   </>}
-  {!paymentMode&&<SignaturePlatform signerOnly={signerOnly} signingEnvelopeId={signingEnvelopeId} initialDocument={doc}/>}
+  <section className="panel signature-type-selection" data-testid="signature-type-gate" aria-label="Signing declaration and type selection">
+   <h3>Signing declaration and type</h3>
+   <label className="signature-confidential-payment-declaration" data-testid="signature-type-declaration">
+    <input type="checkbox" checked={declarationAccepted} onChange={event=>{
+     setDeclarationAccepted(event.target.checked);
+     setDeclarationAcceptedAt(event.target.checked?new Date().toISOString():"");
+     if(!event.target.checked)setSigningType("");
+    }}/>
+    <span><strong>Declaration:</strong> I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.</span>
+   </label>
+   {!declarationAccepted
+    ? <p className="signature-confidential-payment-locked" role="status">Complete the declaration before selecting a signing type or opening a signature palette.</p>
+    : <fieldset className="signature-type-choice-group" data-testid="signature-type-selection" aria-describedby="signature-type-choice-help">
+       <legend>Choose signing type</legend>
+       <p id="signature-type-choice-help" className="signature-type-choice-group__help">Select one signing route. The matching palette opens only after you choose it.</p>
+       <div className="signature-type-choice-grid">
+        <label className={"signature-type-choice"+(signingType==="NORMAL"?" is-selected":"")} data-testid="signature-type-normal-choice">
+         <span className="signature-type-choice__card">
+          <span className="signature-type-choice__topline">
+           <input type="radio" name="signatureType" value="NORMAL" checked={signingType==="NORMAL"} onChange={()=>setSigningType("NORMAL")}/>
+           <span className="signature-type-choice__eyebrow">STANDARD DOCUMENT SIGNING</span>
+           <span className="signature-type-choice__status">{signingType==="NORMAL"?"SELECTED":"SELECT"}</span>
+          </span>
+          <strong className="signature-type-choice__title">NORMAL</strong>
+          <span className="signature-type-choice__description">Use the existing Signature Invitation palette for ordinary document signing, signer assignments and signature fields.</span>
+         </span>
+        </label>
+        {paymentSheetPaletteAllowed&&<label className={"signature-type-choice"+(signingType==="PAYMENT_SHEET"?" is-selected":"")} data-testid="signature-type-payment-sheet-choice">
+         <span className="signature-type-choice__card">
+          <span className="signature-type-choice__topline">
+           <input type="radio" name="signatureType" value="PAYMENT_SHEET" checked={signingType==="PAYMENT_SHEET"} onChange={()=>setSigningType("PAYMENT_SHEET")}/>
+           <span className="signature-type-choice__eyebrow">PAYMENT SHEET</span>
+           <span className="signature-type-choice__status">{signingType==="PAYMENT_SHEET"?"SELECTED":"SELECT"}</span>
+          </span>
+          <strong className="signature-type-choice__title">PAYMENT SHEET</strong>
+          <span className="signature-type-choice__description">Open the Payment Sheet palette. Each signer receives only the individual payment document prepared for them.</span>
+         </span>
+        </label>}
+       </div>
+       {paletteAccess.status==="denied"&&<p className="signature-confidential-payment-locked" role="status" data-testid="payment-sheet-palette-access-denied">{paletteAccess.reason||"An active IRPA Member or Employee register identity is required to initiate a Payment Sheet."}</p>}
+       {signingType&&<p className="signature-type-choice-group__selected" role="status" aria-live="polite">{signingType==="NORMAL"?"Selected: NORMAL — standard document-signing workflow.":"Selected: PAYMENT SHEET — individual payee signing documents."}</p>}
+      </fieldset>}
+  </section>
+  {declarationAccepted&&signingType==="NORMAL"&&<section data-testid="normal-signature-palette" aria-label="Normal signature palette">
+   <SignaturePlatform signerOnly={signerOnly} signingEnvelopeId={signingEnvelopeId} initialDocument={doc}/>
+  </section>}
+  {declarationAccepted&&paymentSheetPaletteAllowed&&signingType==="PAYMENT_SHEET"&&<section data-testid="payment-sheet-palette" aria-label="Payment Sheet palette">
+   <StructuredPaymentSheetPalette declarationAccepted={declarationAccepted} declarationAcceptedAt={declarationAcceptedAt}/>
+  </section>}
+  {!signerOnly&&<PaymentSheetAuthorisationInbox/>}
   {!signerOnly&&<SignatureRecoveryOwnerEnvelopes/>}
  </div>;
 }
-
 
 export default function SignaturePlatformWithUpload(props={}) {
  const route=resolvePaymentSheetRoute(window.location.search);
@@ -116,5 +117,6 @@ export default function SignaturePlatformWithUpload(props={}) {
  if(route?.mode==="signer")return <PaymentSheetSigningPage signerToken={route.signerToken}/>;
  if(route?.mode==="owner")return <PaymentSheetSigningPage ownerSheetId={route.ownerSheetId}/>;
  if(route?.mode==="oversight")return <PaymentSheetOversightPage sheetId={route.sheetId}/>;
+ if(route?.mode==="requester")return <PaymentSheetRequesterPage sheetId={route.sheetId}/>;
  return <SignaturePlatformWithUploadWorkspace {...props}/>;
 }

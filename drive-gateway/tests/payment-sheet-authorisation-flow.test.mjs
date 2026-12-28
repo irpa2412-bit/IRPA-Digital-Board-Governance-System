@@ -1,0 +1,376 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createPaymentSheetService,sha256Hex,createFinancePaymentPdf} from "../src/paymentSheet.mjs";
+import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
+import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
+import {PDFDocument} from "pdf-lib";
+
+const ID="PAY-AUTH-TEST-12345678";
+const HASH="a".repeat(64);
+const DRAWN_SIGNATURE_DATA_URL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+const DRAWN_SIGNATURE={type:"drawn",value:DRAWN_SIGNATURE_DATA_URL};
+const authority={uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null};
+function record(overrides={}){
+ return {
+  id:ID,documentType:"PAYMENT_SHEET",requesterUid:"requester-1",documentOwnerUid:"requester-1",authoriserEmail:"ed@example.org",authoriserStatus:"ASSIGNED",authoriserUid:"ed-1",
+  title:"Field activity allowance",period:"December 2026",status:"IN_PROGRESS",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0"},audit:[],
+  signers:[
+   {signerId:"row-1",signerName:"Signer One",email:"one@example.org",status:"SIGNED",confirmed:true,flagged:false,signedStorageId:"signed-one",signedHash:HASH,signedAt:"2026-12-27T08:00:00.000Z"},
+   {signerId:"row-2",signerName:"Signer Two",email:"two@example.org",status:"SIGNED",confirmed:true,flagged:false,signedStorageId:"signed-two",signedHash:"b".repeat(64),signedAt:"2026-12-27T08:05:00.000Z"}
+  ],
+  ...overrides
+ };
+}
+async function setup(data=record()){
+ const meta=memoryMeta(),storage=memoryStorage();
+ const sourcePdf=await PDFDocument.create({updateMetadata:false});sourcePdf.addPage([612,792]);
+ const sourceBytes=new Uint8Array(await sourcePdf.save({useObjectStreams:false,updateMetadata:false}));
+ const original=await storage.put({path:"payment-sheets/"+ID+"/requester-original.pdf",bytes:sourceBytes,contentType:"application/pdf"});
+ data.originalStorageId=original.id;data.originalHash=await sha256Hex(sourceBytes);
+ for(const row of data.signers||[]){
+  const priorStorageId=row.signedStorageId,priorHash=row.signedHash;
+  const bytes=new TextEncoder().encode("%PDF-1.4\\nSynthetic signed PDF for "+row.signerId+"\\n%%EOF");
+  const asset=await storage.put({path:"payment-sheets/"+ID+"/signed-"+row.signerId+".pdf",bytes,contentType:"application/pdf"});
+  if(priorStorageId)row.signedStorageId=asset.id;
+  if(priorHash===HASH||priorHash==="b".repeat(64))row.signedHash=await sha256Hex(bytes);
+  row.signatureField={page:1,x:10,y:20,width:30,height:8};row.nameField={page:1,x:10,y:30,width:30,height:5};row.dateField={page:1,x:45,y:30,width:20,height:5};
+  const payload=new TextEncoder().encode(JSON.stringify({type:"typed",value:"Synthetic signature",signerName:row.signerName||"Signer",signedDate:"2026-12-27"}));
+  const signature=await storage.put({path:"payment-sheets/"+ID+"/signers/"+row.signerId+"/signature.json",bytes:payload,contentType:"application/json"});
+  row.signatureStorageId=signature.id;
+ }
+ const authoriserSecret="9".repeat(64);
+ data.authoriserTokenHash=await sha256Hex(new TextEncoder().encode(authoriserSecret));
+ data.authoriserTokenStatus="issued";
+ data.authoriserTokenExpiresAt="2026-12-28T10:00:00.000Z";
+ await meta.create("paymentSheets",ID,data);
+ const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async()=>true,now:()=>new Date("2026-12-27T09:00:00.000Z")});
+ const opened=await service.openAuthoriser({id:ID,token:ID+"."+authoriserSecret});
+ return {meta,storage,service,authoriserSessionToken:opened.sessionToken,authoriserToken:ID+"."+authoriserSecret};
+}
+async function freshAuthoriserBearer(meta,tokenSecret="8".repeat(64)){
+ const stored=await meta.get("paymentSheets",ID);
+ stored.authoriserTokenHash=await sha256Hex(new TextEncoder().encode(tokenSecret));
+ stored.authoriserTokenStatus="issued";
+ stored.authoriserTokenExpiresAt="2026-12-28T10:00:00.000Z";
+ await meta.update("paymentSheets",ID,stored);
+ return ID+"."+tokenSecret;
+}
+
+test("authoriser can decide only complete signed rows and records the authority evidence",async()=>{
+ const {meta,service,authoriserSessionToken}=await setup();
+ const result=await service.authoriseRows({authoriserSessionToken,signature:{type:"drawn",value:DRAWN_SIGNATURE},
+  id:ID,authoriserSessionToken,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},
+  authority,
+  signature:DRAWN_SIGNATURE,
+  decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
+ });
+ assert.equal(result.ok,true);
+ assert.equal(result.allDecided,false);
+ assert.equal(result.status,"AWAITING_AUTHORISATION");
+ const stored=await meta.get("paymentSheets",ID);
+ assert.equal(stored.signers[0].status,"AUTHORISED");
+ assert.equal(stored.signers[0].authorisation.actorUid,"ed-1");
+ assert.equal(stored.signers[0].authorisation.authorityRole,"Executive Director");
+ assert.equal(stored.signers[0].authorisation.edUid,"ed-1");
+ assert.equal(stored.signers[1].status,"SIGNED");
+ assert.equal(stored.audit.at(-1).event,"PAYMENT_SIGNER_AUTHORISED");
+});
+
+test("Finance output includes only AUTHORISED rows and excludes rejected signer rows",async()=>{
+ const {meta,service,authoriserSessionToken}=await setup(record({
+  signers:[
+   {signerId:"row-1",signerName:"Authorised Signer",status:"SIGNED",confirmed:true,flagged:false,signedStorageId:"signed-one",signedHash:HASH,amount:100000,currency:"TZS",paymentMethod:"bank_account"},
+   {signerId:"row-2",signerName:"Rejected Signer",status:"SIGNED",confirmed:true,flagged:false,signedStorageId:"signed-two",signedHash:"b".repeat(64),amount:200000,currency:"TZS",paymentMethod:"bank_account"}
+  ]
+ }));
+ await service.authoriseRows({authoriserSessionToken,signature:{type:"drawn",value:DRAWN_SIGNATURE},id:ID,authoriserSessionToken,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,decisions:[
+  {signerId:"row-1",decision:"AUTHORISED"},
+  {signerId:"row-2",decision:"REJECTED",reason:"Supporting detail is incomplete."}
+ ]});
+ const bytes=await service.financePdf({id:ID,authoriserSessionToken,actor:{uid:"finance-1"}});
+ const stored=await meta.get("paymentSheets",ID);
+ const expected=await createFinancePaymentPdf({record:stored,rows:[{...stored.signers[0],particulars:{}}]});
+ assert.equal(await sha256Hex(bytes),await sha256Hex(expected),"Finance output must contain only the authorised row, never the rejected row.");
+});
+
+test("rejection requires a reason and keeps the other signer row independent",async()=>{
+ const {meta,service,authoriserSessionToken}=await setup();
+ await assert.rejects(()=>service.authoriseRows({authoriserSessionToken,signature:{type:"drawn",value:DRAWN_SIGNATURE},
+  id:ID,authoriserSessionToken,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
+  signature:DRAWN_SIGNATURE,
+  decisions:[{signerId:"row-1",decision:"REJECTED",reason:"  "}]
+ }),error=>error.code==="PAYMENT_SHEET_REJECTION_REASON_REQUIRED");
+ await service.authoriseRows({authoriserSessionToken,signature:{type:"drawn",value:DRAWN_SIGNATURE},
+  id:ID,authoriserSessionToken,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
+  signature:DRAWN_SIGNATURE,
+  decisions:[{signerId:"row-1",decision:"REJECTED",reason:"Signature does not match the required declaration."}]
+ });
+ const stored=await meta.get("paymentSheets",ID);
+ assert.equal(stored.signers[0].status,"REJECTED");
+ assert.equal(stored.signers[0].rejectionReason,"Signature does not match the required declaration.");
+ assert.equal(stored.signers[1].status,"SIGNED");
+});
+
+test("a delegate may authorise on a current ED-issued delegation without a hard-coded job-title list",async()=>{
+ const {meta,service,authoriserSessionToken}=await setup(record({authoriserEmail:"alternate@example.org",authoriserUid:"alternate-1",authoriserAuthorityRole:"ED Delegate",authoriserDelegationId:"grant-1"}));
+ const delegatedAuthority={uid:"alternate-1",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-1",delegationId:"grant-1"};
+ const result=await service.authoriseRows({authoriserSessionToken,signature:{type:"drawn",value:DRAWN_SIGNATURE},
+  id:ID,authoriserSessionToken,actor:{uid:"alternate-1",email:"alternate@example.org",emailVerified:true},authority:delegatedAuthority,
+  signature:DRAWN_SIGNATURE,
+  decisions:[{signerId:"row-1",decision:"AUTHORISED"},{signerId:"row-2",decision:"REJECTED",reason:"Supporting particulars are inconsistent."}]
+ });
+ const stored=await meta.get("paymentSheets",ID);
+ assert.equal(result.status,"PARTIALLY_AUTHORISED");
+ assert.equal(stored.signers[0].authorisation.delegationId,"grant-1");
+ assert.equal(stored.signers[1].authorisation.authorityRole,"ED Delegate");
+ assert.equal(stored.signers[1].rejectionReason,"Supporting particulars are inconsistent.");
+});
+
+test("requester self-authorisation is rejected even when the requester claims the ED authority",async()=>{
+ const {service,authoriserSessionToken}=await setup(record({authoriserUid:"requester-1",authoriserEmail:"requester@example.org"}));
+ await assert.rejects(()=>service.authoriseRows({authoriserSessionToken,signature:{type:"drawn",value:DRAWN_SIGNATURE},
+  id:ID,authoriserSessionToken,actor:{uid:"requester-1",email:"requester@example.org",emailVerified:true},
+  authority:{...authority,uid:"requester-1",edUid:"requester-1"},
+  decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
+ }),error=>error.code==="PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+});
+
+test("unsigned, flagged, unconfirmed and hashless rows cannot be authorised",async()=>{
+ for(const changes of [
+  {status:"SENT"},
+  {flagged:true},
+  {confirmed:false},
+  {signedStorageId:null},
+  {signedHash:"invalid"}
+ ]){
+  const rows=record();rows.signers[0]={...rows.signers[0],...changes};
+  const {service,authoriserSessionToken}=await setup(rows);
+  await assert.rejects(()=>service.authoriseRows({authoriserSessionToken,signature:{type:"drawn",value:DRAWN_SIGNATURE},
+   id:ID,authoriserSessionToken,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
+   signature:DRAWN_SIGNATURE,
+   decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
+  }),error=>error.code==="PAYMENT_SHEET_ROW_NOT_READY_FOR_AUTHORISATION");
+ }
+});
+
+test("authorisation fails closed when a stored signer PDF hash no longer matches",async()=>{
+ const {service,storage,meta,authoriserSessionToken}=await setup();
+ const current=await meta.get("paymentSheets",ID);
+ const stored=current.signers[0].signedStorageId;
+ const original=storage.objs.get(stored);
+ original.bytes=new TextEncoder().encode("%PDF-1.4\\nTAMPERED\\n%%EOF");
+ await assert.rejects(()=>service.authoriseRows({authoriserSessionToken,signature:{type:"drawn",value:DRAWN_SIGNATURE},
+  id:ID,authoriserSessionToken,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
+  signature:DRAWN_SIGNATURE,
+  decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
+ }),error=>error.code==="PAYMENT_SHEET_SIGNED_DOCUMENT_HASH_MISMATCH");
+ const after=await meta.get("paymentSheets",ID);
+ assert.equal(after.signers[0].status,"SIGNED");
+});
+
+test("structured Payment Sheets cannot be marked PAID or interpreted as payment execution",async()=>{
+ const {service,authoriserSessionToken}=await setup();
+ await assert.rejects(()=>service.markPaid({
+  id:ID,signerId:"row-1",actor:{uid:"requester-1",email:"requester@example.org",emailVerified:true},idempotencyKey:"paid-key"
+ }),error=>error.code==="PAYMENT_SHEET_NO_PAYMENT_EXECUTION");
+});
+
+test("the new authorisation operation rejects pre-Stage-2 PDF/masking records",async()=>{
+ const legacy=record();delete legacy.confidentialityDeclaration;
+ const {service,authoriserSessionToken}=await setup(legacy);
+ await assert.rejects(()=>service.authoriseRows({authoriserSessionToken,signature:{type:"drawn",value:DRAWN_SIGNATURE},
+  id:ID,authoriserSessionToken,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
+ }),error=>error.code==="PAYMENT_SHEET_STAGE2_RECORD_REQUIRED");
+});
+
+test("duplicate rows and already-decided rows cannot be processed twice",async()=>{
+ const {service,authoriserSessionToken}=await setup();
+ await assert.rejects(()=>service.authoriseRows({authoriserSessionToken,signature:{type:"drawn",value:DRAWN_SIGNATURE},
+  id:ID,authoriserSessionToken,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
+  signature:DRAWN_SIGNATURE,
+  decisions:[{signerId:"row-1",decision:"AUTHORISED"},{signerId:"row-1",decision:"REJECTED",reason:"duplicate"}]
+ }),error=>error.code==="PAYMENT_SHEET_DECISION_DUPLICATE");
+ await service.authoriseRows({authoriserSessionToken,signature:{type:"drawn",value:DRAWN_SIGNATURE},id:ID,authoriserSessionToken,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ await assert.rejects(()=>service.authoriseRows({authoriserSessionToken,signature:{type:"drawn",value:DRAWN_SIGNATURE},
+  id:ID,authoriserSessionToken,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
+  signature:DRAWN_SIGNATURE,
+  decisions:[{signerId:"row-1",decision:"REJECTED",reason:"second decision"}]
+ }),error=>error.code==="PAYMENT_SHEET_ROW_NOT_READY_FOR_AUTHORISATION");
+});
+
+test("the Gateway exposes pending per-row authorisation tasks only to a current resolved authoriser",async()=>{
+ const {meta,storage}=await setup();
+ const ctx={
+  firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  authenticate:async()=>({uid:"ed-1",email:"ed@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentSheetAuthoriser:async user=>user.uid==="ed-1"?authority:null,
+  corsHeaders:()=>({})
+ };
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/authorisation-tasks"),ctx);
+ assert.equal(response.status,200);
+ const payload=await response.json();
+ assert.equal(payload.ok,true);
+ assert.equal(payload.tasks.length,1);
+ assert.equal(payload.tasks[0].id,ID,JSON.stringify({expected:ID,actual:payload.tasks[0],all:payload.tasks}));
+ assert.deepEqual(payload.tasks[0].rows.map(row=>row.signerId),["row-1","row-2"]);
+});
+
+test("the authorisation inbox denies accounts with no resolved ED or delegated authority",async()=>{
+ const {meta,storage}=await setup();
+ const ctx={
+  firestore:meta,
+  storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  authenticate:async()=>({uid:"dio-1",email:"dio@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentSheetAuthoriser:async()=>null,
+  corsHeaders:()=>({})
+ };
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/authorisation-tasks"),ctx);
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).code,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
+});
+
+test("the Gateway decision route uses a bearer session and revalidates the assigned UID under the sheet lock",async()=>{
+ const {meta,storage}=await setup();
+ const authoriserToken=await freshAuthoriserBearer(meta);
+ const ctx={
+  firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  resolvePaymentSheetAuthoriserUid:async uid=>uid==="ed-1"?authority:null,
+  corsHeaders:()=>({})
+ };
+ const opened=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/open",{
+  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:authoriserToken})
+ }),ctx);
+ assert.equal(opened.status,200,"the authoriser bearer token opens without authentication headers");
+ const sessionToken=(await opened.json()).sessionToken;
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
+  method:"POST",headers:{"content-type":"application/json","X-Payment-Session":sessionToken},
+  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE_DATA_URL}})
+ }),ctx);
+ assert.equal(response.status,200);
+ const payload=await response.json();
+ assert.equal(payload.ok,true);
+ const stored=await meta.get("paymentSheets",ID);
+ assert.equal(stored.signers[0].status,"AUTHORISED");
+ assert.equal(stored.signers[1].status,"SIGNED");
+});
+
+test("the Gateway rejects requester self-authorisation on the no-login bearer route",async()=>{
+ const {meta,storage}=await setup(record({requesterUid:"ed-1",documentOwnerUid:"ed-1",authoriserUid:"ed-1"}));
+ const authoriserToken=await freshAuthoriserBearer(meta);
+ const ctx={
+  firestore:meta,storage,
+  resolvePaymentSheetAuthoriserUid:async uid=>uid==="ed-1"?authority:null,
+  corsHeaders:()=>({})
+ };
+ const opened=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/open",{
+  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:authoriserToken})
+ }),ctx);
+ assert.equal(opened.status,200);
+ const sessionToken=(await opened.json()).sessionToken;
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
+  method:"POST",headers:{"content-type":"application/json","X-Payment-Session":sessionToken},
+  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE_DATA_URL}})
+ }),ctx);
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).code,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+});
+
+
+test("active registered Executive Director and Internal Oversight roles may create structured Payment Sheets",async()=>{
+ const declarationText="I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.";
+ for(const role of [
+  "Executive Director",
+  "Directorate of Internal Oversight",
+  "Internal Oversight Personnel",
+  "Director of Internal Oversight"
+ ]){
+  const meta=memoryMeta(),storage=memoryStorage();
+  const ctx={
+   firestore:meta,storage,
+   authenticate:async()=>({uid:"oversight-user",email:"oversight@example.org",emailVerified:true}),
+   verifyFreshEmail:async user=>user,
+   resolvePaymentSheetRequester:async()=>({active:true,role,sourceCollection:"employees"}),
+   resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").toLowerCase()==="delegate@example.org"?{authorised:true,status:"ASSIGNED",uid:"delegate-uid",email:"delegate@example.org",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
+   paymentSheetActualDataGate:async()=>false,
+   corsHeaders:()=>({})
+  };
+  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
+   method:"POST",headers:{"content-type":"application/json"},
+   body:JSON.stringify({
+    documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"oversight-user",authoriserEmail:"delegate@example.org",
+    title:"Field allowance",period:"December 2026",
+    ownerCollectionEmail:"oversight@example.org",ownerCollectionEmailConfirmation:"oversight@example.org",
+    paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:declarationText,acceptedAt:"2026-12-28T00:00:00.000Z",actorUid:"oversight-user"},
+    signers:[{email:"payee@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:2}]
+   })
+  }),ctx);
+  assert.equal(response.status,201,role);
+  const created=await response.json();
+  assert.equal(created.ok,true,role);
+  const stored=await meta.get("paymentSheets",created.id);
+  assert.equal(stored.requesterUid,"oversight-user",role);
+  assert.equal(stored.requesterRole,role,role);
+  assert.equal(stored.requesterRegisterCollection,"employees",role);
+  assert.equal(stored.status,"PREPARED",role);
+ }
+});
+
+test("Executive Director and DIO aliases cannot use the legacy PDF preparation endpoint",async()=>{
+ for(const role of ["Executive Director","Directorate of Internal Oversight","Internal Oversight Personnel","Director of Internal Oversight"]){
+  const ctx={
+   authenticate:async()=>({uid:"oversight-user",email:"oversight@example.org",emailVerified:true}),
+   resolvePaymentSheetRequester:async()=>({active:true,role:"IT Specialist",sourceCollection:"employees"}),
+   resolvePaymentOversightAuthority:async()=>null,
+   corsHeaders:()=>({})
+  };
+  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",body:""}),ctx);
+  assert.equal(response.status,410,role);
+  assert.equal((await response.json()).code,"PAYMENT_SHEET_LEGACY_MASKING_RETIRED",role);
+ }
+});
+
+
+test("Finance inbox lists only sheets with authorised confirmed rows and reveals no payee particulars",async()=>{
+ const {service,authoriserSessionToken}=await setup(record({
+  designatedFinanceOffice:"Finance",
+  signers:[
+   {signerId:"row-1",signerName:"Authorised Signer",status:"AUTHORISED",confirmed:true,flagged:false,amount:100000,currency:"TZS"},
+   {signerId:"row-2",signerName:"Pending Signer",status:"SIGNED",confirmed:true,flagged:false,amount:200000,currency:"TZS"}
+  ]
+ }));
+ const tasks=await service.financeTasks({actor:{uid:"finance-1"}});
+ assert.equal(tasks.length,1);
+ assert.equal(tasks[0].id,ID);
+ assert.equal(tasks[0].authorisedRows,1);
+ assert.equal(tasks[0].totalAuthorisedAmount,100000);
+ assert.equal(Object.hasOwn(tasks[0],"signers"),false);
+ assert.equal(Object.hasOwn(tasks[0],"requesterEmail"),false);
+});
+
+test("Finance inbox rejects an actor who is not in the designated Finance office",async()=>{
+ const {meta,storage}=await setup(record({designatedFinanceOffice:"Finance"}));
+ const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async()=>false});
+ await assert.rejects(()=>service.financeTasks({actor:{uid:"unassigned-user"}}),error=>error.code==="PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+});
+
+test("Gateway exposes the authorised Finance inbox only after fresh identity verification",async()=>{
+ const {meta,storage}=await setup(record({
+  designatedFinanceOffice:"Finance",
+  signers:[{signerId:"row-1",signerName:"Authorised Signer",status:"AUTHORISED",confirmed:true,flagged:false,amount:100000,currency:"TZS"}]
+ }));
+ const ctx={
+  firestore:meta,storage,
+  authenticate:async()=>({uid:"finance-1",email:"finance@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentFinanceAuthority:async()=>true,
+  corsHeaders:()=>({})
+ };
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/finance-tasks"),ctx);
+ assert.equal(response.status,200);
+ const payload=await response.json();
+ assert.equal(payload.ok,true);
+ assert.equal(payload.tasks.length,1);
+ assert.equal(payload.tasks[0].id,ID);
+});

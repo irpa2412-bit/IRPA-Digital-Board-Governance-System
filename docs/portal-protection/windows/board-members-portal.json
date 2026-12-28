@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-26T03:48:41.485Z",
-  "expiresAt": "2026-12-29T03:48:41.485Z",
-  "lastActivityAt": "2026-12-26T03:48:41.485Z",
+  "openedAt": "2026-12-27T07:03:01.459Z",
+  "expiresAt": "2026-12-30T07:03:01.459Z",
+  "lastActivityAt": "2026-12-27T07:03:01.459Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; this shared component is separately validated by every owning portal's existing lock tests. No portal authority or archive data policy changes. Board Members Portal supervision display is assigned to the Board Secretary, not the Executive Director; profile disclosure is read-only.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
@@ -33,7 +33,8 @@
     "tests/board-secretary-supervision-link.test.mjs",
     "src/components/FinanceAccountingEngine.jsx",
     "src/components/FinanceDonorControlCockpit.jsx",
-    "src/components/DonorFunderRelations.jsx"
+    "src/components/DonorFunderRelations.jsx",
+    "src/components/PaymentSheetSignaturePad.jsx"
   ],
   "activityLog": [
     {
@@ -169,6 +170,17 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1600#issuecomment-8083843744",
       "command": "renew",
       "reason": "72-hour renewal solely to run required CI checks for PR #1600; preserve existing scope, gates, lock tests and prohibited-change boundaries; no Board Members Portal behaviour changes.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-27T07:03:01.459Z",
+      "expiresAt": "2026-12-30T07:03:01.459Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114421426",
+      "command": "renew",
+      "reason": "Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
     }

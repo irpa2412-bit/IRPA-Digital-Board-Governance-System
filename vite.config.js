@@ -19,7 +19,15 @@ export default defineConfig(({ mode }) => {
   const assetBuildId = String(process.env.GITHUB_SHA || process.env.VITE_BUILD_COMMIT || process.env.VITE_BUILD_STAMP || "local")
     .replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 12);
   const fixtureInputs = authenticatedBrowserFixture
-    ? { input: { main: resolve(process.cwd(), "index.html"), fundraisingRegistryHarness: resolve(process.cwd(), "tests/browser/fundraising-registry-harness.html") } }
+    ? {
+        input: {
+          main: resolve(process.cwd(), "index.html"),
+          signatureTypePaletteHarness: resolve(process.cwd(), "tests/browser/signature-type-palette-harness.html"),
+          structuredPaymentSheetHarness: resolve(process.cwd(), "tests/browser/structured-payment-sheet-harness.html"),
+          fundraisingRegistryHarness: resolve(process.cwd(), "tests/browser/fundraising-registry-harness.html"),
+          paymentSheetSigningHarness: resolve(process.cwd(), "tests/browser/payment-sheet-signing-harness.html")
+        }
+      }
     : {};
 
   if (stagingBuild && !configuredGatewayUrl) {
@@ -51,6 +59,22 @@ export default defineConfig(({ mode }) => {
         "firebase/storage": "/src/firebase/signatureStorage.js"
       }
     },
+    // Prebundle the PDF.js worker in the isolated authenticated browser fixture.
+    // This prevents Vite from optimizing it on first page load and reloading the
+    // browser context while the payment-sheet raster-mask assertions are running.
+    optimizeDeps: authenticatedBrowserFixture ? {
+      include: [
+        "firebase/functions",
+        "firebase/messaging",
+        "livekit-client",
+        "xlsx",
+        "jszip",
+        "mammoth",
+        "dompurify",
+        "pptx-viewer",
+        "pdfjs-dist/build/pdf.worker.min.mjs"
+      ]
+    } : undefined,
     build: {
       minify: process.env.VITE_DIAGNOSTIC_UNMINIFIED === "true" ? false : "esbuild",
       sourcemap: process.env.VITE_DIAGNOSTIC_UNMINIFIED === "true",

@@ -11,7 +11,6 @@ on:
       - "src/pages/**"
       - "src/firebase/documentLifecycle.js"
       - "scripts/production-document-e2e-fixtures.cjs"
-      - "scripts/read-firestore-quota-metrics.cjs"
       - ".github/workflows/documents-go-live-production-e2e.yml"
       - ".github/workflows/cloudflare-document-pathway-canary.yml"
       - ".github/workflows/document-governance-stage2-ci.yml"
@@ -24,7 +23,6 @@ on:
       - "src/pages/**"
       - "src/firebase/documentLifecycle.js"
       - "scripts/production-document-e2e-fixtures.cjs"
-      - "scripts/read-firestore-quota-metrics.cjs"
       - ".github/workflows/documents-go-live-production-e2e.yml"
       - ".github/workflows/cloudflare-document-pathway-canary.yml"
       - ".github/workflows/document-governance-stage2-ci.yml"
@@ -65,25 +63,9 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npm run build
-      - name: Validate persistent production E2E and quota metrics scripts
+      - name: Validate persistent production E2E fixture script
         run: |
           node --check scripts/production-document-e2e-fixtures.cjs
-          node --check scripts/read-firestore-quota-metrics.cjs
           ruby -e 'require "yaml"; YAML.load_file(".github/workflows/documents-go-live-production-e2e.yml")'
           ruby -e 'require "yaml"; YAML.load_file(".github/workflows/cloudflare-document-pathway-canary.yml")'
 
-  firestore-quota-metrics:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Install existing Firebase Admin dependencies
-        run: npm --prefix functions install --omit=dev --no-audit --no-fund
-      - name: Read Firestore quota and usage metrics (read-only)
-        continue-on-error: true
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
-        run: NODE_PATH="$GITHUB_WORKSPACE/functions/node_modules" node scripts/read-firestore-quota-metrics.cjs

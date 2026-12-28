@@ -153,6 +153,46 @@ import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
+import { createPaymentSheetAuthoriserResolver, createPaymentSheetAuthoriserEmailResolver, createPaymentSheetAuthoriserUidResolver } from "./paymentSheetAuthorisation.mjs";
+
+async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice) {
+      const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
+      const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
+      const memberActive=identity?.memberActivated===true,employeeActive=identity?.employeeActive===true;
+      if(!memberActive&&!employeeActive)return false;
+      const unwrap=value=>{
+        if(!value||typeof value!=="object")return value;
+        if(Object.prototype.hasOwnProperty.call(value,"stringValue"))return value.stringValue;
+        if(Object.prototype.hasOwnProperty.call(value,"booleanValue"))return value.booleanValue;
+        if(Object.prototype.hasOwnProperty.call(value,"integerValue"))return Number(value.integerValue);
+        if(Object.prototype.hasOwnProperty.call(value,"doubleValue"))return Number(value.doubleValue);
+        if(Object.prototype.hasOwnProperty.call(value,"timestampValue"))return value.timestampValue;
+        if(Object.prototype.hasOwnProperty.call(value,"nullValue"))return null;
+        if(value.arrayValue)return (value.arrayValue.values||[]).map(unwrap);
+        if(value.mapValue)return unwrapRecord({fields:value.mapValue.fields||{}});
+        return value;
+      };
+      const unwrapRecord=record=>Object.fromEntries(Object.entries(record?.fields||record||{}).map(([key,value])=>[key,unwrap(value)]));
+      const member=memberActive?unwrapRecord(identity.memberRecord)||{}:{},employee=employeeActive?unwrapRecord(identity.employeeRecord)||{}:{};
+      const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
+      const expected=normalise(designatedOffice);
+      if(!expected)return false;
+      const assignedOffices=[member.office,member.department,member.departmentName,member.unit,member.unitName,employee.office,employee.department,employee.departmentName,employee.unit,employee.unitName].map(normalise).filter(Boolean);
+      return assignedOffices.includes(expected);
+    }
+
+async function resolvePaymentSheetRequester(env,user) {
+  const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
+  const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
+  const employeeActive=identity?.employeeActive===true,memberActive=identity?.memberActivated===true;
+  if(!employeeActive&&!memberActive)return {active:false,role:null,sourceCollection:null};
+  const sourceCollection=employeeActive?"employees":"members";
+  const profile=firestoreDocumentToPlain(employeeActive?identity.employeeRecord:identity.memberRecord)||{};
+  const candidates=gatewayAuthorityCandidates(profile);
+  const itSpecialistRole=candidates.find(role=>normalizeGatewayAuthority(role)==="it specialist");
+  const selectedRole=itSpecialistRole||candidates[0]||(employeeActive?"Employee":"Member");
+  return {active:true,role:resolveGatewayAuthorityLabel(profile,selectedRole)||selectedRole,sourceCollection};
+}
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -295,7 +335,7 @@ async function createStaffFormSignatureEnvelope({env,request,actorUid}){
   return{envelopeId:created.envelopeId,externalReference,signerUid,signerEmail,status:created.status};
 }
 
-const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,createStaffFormSignatureEnvelope,json,corsHeaders});
+const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,createStaffFormSignatureEnvelope,json,corsHeaders});
 const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
 const externalFormsRouter = createExternalFormsRouter({
   authenticateFirebaseRequest,
@@ -854,6 +894,7 @@ async function createFeatureFirestoreDocument(env, collection, id, token, fields
   return response.json();
 }
 
+
 async function createFeatureModuleContext(moduleName, env) {
   const moduleCollections = moduleName === "word-signing"
     ? new Set(["wordSigning_envelopes", "wordSigning_versions", "wordSigning_audit"])
@@ -898,6 +939,21 @@ async function createFeatureModuleContext(moduleName, env) {
     }
     return { ...identity, ...authority };
   };
+  const paymentSheetAuthoriserDeps = {
+    getFirestoreAdminAccessToken: () => getFirestoreAdminAccessToken(env),
+    getFirestoreDocumentsByField: (...args) => getFirestoreDocumentsByField(env, ...args),
+    firestoreDocumentToPlain,
+    now: () => new Date()
+  };
+  const resolvePaymentSheetAuthoriser = moduleName === "payment-sheet"
+    ? createPaymentSheetAuthoriserResolver({...paymentSheetAuthoriserDeps,verifyExecutiveDirector})
+    : undefined;
+  const resolvePaymentSheetAuthoriserEmail = moduleName === "payment-sheet"
+    ? createPaymentSheetAuthoriserEmailResolver(paymentSheetAuthoriserDeps)
+    : undefined;
+  const resolvePaymentSheetAuthoriserUid = moduleName === "payment-sheet"
+    ? createPaymentSheetAuthoriserUidResolver(paymentSheetAuthoriserDeps)
+    : undefined;
   const sha256Bytes = async bytes => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
     .map(value => value.toString(16).padStart(2, "0")).join("");
   const storage = Object.freeze({
@@ -1150,8 +1206,16 @@ async function createFeatureModuleContext(moduleName, env) {
         verifyExecutiveDirector: async () => verifyExecutiveDirector(user)
       });
     },
-    ...(moduleName === "payment-sheet" ? { paymentSheetProcessor: env.PAYMENT_SHEET_PROCESSOR } : {}),
+    ...(moduleName === "payment-sheet" ? {
+      paymentSheetProcessor: env.PAYMENT_SHEET_PROCESSOR
+    } : {}),
     paymentSheetEncryptionKey: String(env.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||""),
+    paymentSheetActualDataGate: async () => {
+      const token = await getFirestoreAdminAccessToken(env);
+      const gate = await getFirestoreDocument(env, "systemSettings/actualDataAccess", token);
+      const fields = gate?.fields || {};
+      return fields.enabled?.booleanValue === true && fields.status?.stringValue === "OPEN" && fields.finalTestsAttested?.booleanValue === true;
+    },
     resolvePaymentOversightAuthority: async user => {
       for(const role of ["Director Internal Oversight","Executive Director"]){
         try{
@@ -1164,33 +1228,9 @@ async function createFeatureModuleContext(moduleName, env) {
       }
       return null;
     },
-    resolvePaymentFinanceAuthority: async user => {
-      const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
-      const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
-      const memberActive=identity?.memberActivated===true,employeeActive=identity?.employeeActive===true;
-      if(!memberActive&&!employeeActive)return false;
-      const unwrap=value=>{
-        if(!value||typeof value!=="object")return value;
-        if(Object.prototype.hasOwnProperty.call(value,"stringValue"))return value.stringValue;
-        if(Object.prototype.hasOwnProperty.call(value,"booleanValue"))return value.booleanValue;
-        if(Object.prototype.hasOwnProperty.call(value,"integerValue"))return Number(value.integerValue);
-        if(Object.prototype.hasOwnProperty.call(value,"doubleValue"))return Number(value.doubleValue);
-        if(Object.prototype.hasOwnProperty.call(value,"timestampValue"))return value.timestampValue;
-        if(Object.prototype.hasOwnProperty.call(value,"nullValue"))return null;
-        if(value.arrayValue)return (value.arrayValue.values||[]).map(unwrap);
-        if(value.mapValue)return unwrapRecord({fields:value.mapValue.fields||{}});
-        return value;
-      };
-      const unwrapRecord=record=>Object.fromEntries(Object.entries(record?.fields||record||{}).map(([key,value])=>[key,unwrap(value)]));
-      const member=memberActive?unwrapRecord(identity.memberRecord)||{}:{},employee=employeeActive?unwrapRecord(identity.employeeRecord)||{}:{};
-      const roles=[member.role,member.title,member.position,member.jobTitle,member.departmentalRole,member.currentAppointment?.title,member.currentAppointment?.position,member.currentAppointment?.designation,...(Array.isArray(member.roles)?member.roles:[]),...(Array.isArray(member.assignedRoles)?member.assignedRoles:[]),...(Array.isArray(member.selectedRoles)?member.selectedRoles:[]),employee.role,employee.title,employee.position,employee.jobTitle,employee.departmentalRole,employee.currentAppointment?.title,employee.currentAppointment?.position,employee.currentAppointment?.designation,...(Array.isArray(employee.roles)?employee.roles:[]),...(Array.isArray(employee.assignedRoles)?employee.assignedRoles:[]),...(Array.isArray(employee.selectedRoles)?employee.selectedRoles:[])].filter(Boolean);
-      const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
-      const financeRoleKeys=new Set(["executivedirector","accountingofficer","directorfinanceadministration","directorfinanceandadministration","directoroffinanceadministration","directoroffinanceandadministration","dfa","financemanager","financeadministrator","accountant","accountingofficer","financeofficer","financepersonnel","chieffinancialofficer","financialcontroller","financedirector"]);
-      const financeDepartments=new Set(["finance","financeadministration","financeandadministration","financedepartment","accountingandfinance","administrationfinance"]);
-      const financeUnits=new Set(["finance","financeunit","financeadministrationunit","financeandadministrationunit","accountingunit","financeadministration","financeandadministration","financedepartment","accounting"]);
-      const financeStaff=employeeActive&&financeDepartments.has(normalise(employee.department||employee.departmentName))&&financeUnits.has(normalise(employee.unit||employee.unitName));
-      return roles.some(role=>financeRoleKeys.has(normalise(role)))||financeStaff;
-    },
+    resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
+    resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
+    ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail,resolvePaymentSheetAuthoriserUid} : {}),
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
       if(!uid)throw Object.assign(new Error("A verified Firebase account is required."),{status:401,code:"AUTH_REQUIRED"});
@@ -1232,6 +1272,25 @@ async function createFeatureModuleContext(moduleName, env) {
           throw failure;
         }
         return updateFirestoreDocument(env, name + "/" + safeId, token, featureFirestoreFields(fields), mask || Object.keys(fields || {}));
+      },
+      async delete(collection, id) {
+        const name = requireCollection(collection);
+        if (moduleName !== "payment-sheet" || name !== "paymentSheets") {
+          const failure = new Error("Payment-sheet cleanup may delete only paymentSheets records.");
+          failure.status = 403; failure.code = "FEATURE_MODULE_DELETE_FORBIDDEN"; throw failure;
+        }
+        const safeId = cleanId(id);
+        if (!safeId) throw new Error("A valid payment-sheet record ID is required.");
+        const token = await getAdminToken();
+        const url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(String(env.FIREBASE_PROJECT_ID || "")) +
+          "/databases/(default)/documents/" + encodeURIComponent(name) + "/" + encodeURIComponent(safeId);
+        const response = await fetch(url, {method:"DELETE",headers:{Authorization:"Bearer " + token}});
+        if (response.status === 404) return false;
+        if (!response.ok) {
+          const failure = new Error("Payment-sheet TRIAL record cleanup failed with HTTP " + response.status + ".");
+          failure.status = response.status; failure.code = "PAYMENT_TRIAL_CLEANUP_FAILED"; throw failure;
+        }
+        return true;
       }
     }),
     storage,
@@ -1261,10 +1320,16 @@ async function createFeatureModuleContext(moduleName, env) {
         let parsed;
         try{parsed=new URL(link);}catch{throw new Error("Payment-sheet email link is invalid.");}
         if(!recipient||parsed.protocol!=="https:"||parsed.origin!==expectedOrigin||/[\r\n]/.test(link))throw new Error("Payment-sheet email recipient or secure link is invalid.");
-        const html='<p><a href="'+escapeMailHtml(link)+'">Open your secure IRPA link</a></p>';
         const kind=String(message?.kind||"");
-        const subject=kind==="signer"?"Secure signature invitation":kind==="owner"?"Payment sheet collection link":"Payment sheet signature update";
-        const result=await smtpSend(env,{to:recipient,subject,text:"Open your secure IRPA link: "+link,html,fromName:"IRPA Digital Signing"});
+        const introduction=kind==="owner"
+          ?"You are receiving this link as the requester and payer. It is a confirmation step before the intended payment to the payee's account. Open the payment sheet to review the payment record and confirm the payee's receiving particulars before proceeding. This link does not approve or execute a bank or mobile-money transfer."
+          :kind==="signer"
+            ?"You are receiving this link as the payee. Review your assigned payment details, enter your own receiving particulars and sign. The requester has selected the payment method; you cannot change it from this link. Signing records confirmation only and does not execute a transfer."
+            :"A payment-sheet signing update is available. Open the secure IRPA link to review it.";
+        const html='<p>'+escapeMailHtml(introduction)+'</p><p><a href="'+escapeMailHtml(link)+'">Open the secure payment-sheet link</a></p>';
+        const subject=kind==="signer"?"Payment details — payee signature requested":kind==="owner"?"Payment confirmation — requester action required":"Payment sheet signature update";
+        const text=introduction+"\n\nOpen the secure payment-sheet link: "+link;
+        const result=await smtpSend(env,{to:recipient,subject,text,html,fromName:"IRPA Digital Signing"});
         return {accepted:true,result:String(result||"").slice(0,120)};
       }} : {})    }),
     appUrl:String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\/$/,""),
@@ -1638,7 +1703,7 @@ export default {
                   storageId=stored.id;
                 }
                 const issuedAt=String(issued?.issuedAt||new Date().toISOString());
-                await updateFirestoreDocument(env,"documents/"+documentId,token,toFields({status:"ISSUED",issuanceStatus:"ISSUED",approvalStatus:"APPROVED",sourceFileId:storageId,primaryStorageId:storageId,fileId:storageId,fileName,contentType:"application/pdf",sha256:options.finalHash,finalHash:options.finalHash,signatureEnvelopeId:options.envelopeId,signatureVerificationStatus:"VERIFIED",signatureCompletedAt:gatewayEnvelope.completion.completedAt,issuedAt,requestId:current.id}),["status","issuanceStatus","approvalStatus","sourceFileId","primaryStorageId","fileId","fileName","contentType","sha256","finalHash","signatureEnvelopeId","signatureVerificationStatus","signatureCompletedAt","issuedAt","requestId"]);
+                await updateFirestoreDocument(env,"documents/"+documentId,token,toFields({status:"ISSUED",issuanceStatus:"ISSUED",approvalStatus:"APPROVED",sourceFileId:storageId,primaryStorageId:storageId,fileId:storageId,fileName,contentType:"application/pdf",sha256:options.finalHash,finalHash:options.finalHash,signatureEnvelopeId:options.envelopeId,signatureVerificationStatus:"VERIFIED",signatureCompletedAt:gatewayEnvelope.completion.completedAt,issuedAt,requestId:current.id,archiveReference:current.archiveReference||null}),["status","issuanceStatus","approvalStatus","sourceFileId","primaryStorageId","fileId","fileName","contentType","sha256","finalHash","signatureEnvelopeId","signatureVerificationStatus","signatureCompletedAt","issuedAt","requestId","archiveReference"]);
                 return{issued:true,documentId,reference:String(issued?.reference||""),sha256:options.finalHash,issuedAt,storageId};
               };
               const fileIssuedStaffFormInMyDocuments=async(issuedDocument,{requesterUid,destination,idempotencyKey})=>{
@@ -2893,6 +2958,10 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     if (!source || !source.fields) return json({ok:false,step,error:"The selected controlled document was not found."},404,corsHeaders(request));
     const sourceData = firestoreDocumentToPlain(source) || {};
     const confidentialityLevel=officeAttribution?resolveOfficeConfidentialityLevel(sourceData):null;
+    const sourceClassification=String(sourceData.classification||sourceData.documentClassification||draft.documentClassification||"").trim().toLowerCase();
+    const confidentialRequired=draft.confidentialDocument===true||sourceClassification==="confidential";
+    const declaration=draft.confidentialityDeclaration&&typeof draft.confidentialityDeclaration==="object"?draft.confidentialityDeclaration:null;
+    if(confidentialRequired&&(!declaration||declaration.accepted!==true||declaration.version!=="IRPA-CONFIDENTIAL-SIGNING-1.0"||declaration.text!=="I confirm that this document is confidential and should be handled only by people authorised to access it under IRPA's applicable confidentiality and access controls. I understand that this declaration does not grant access or change existing signing or approval authorities."||declaration.actorUid!==uid))return json({ok:false,step,error:"A valid owner acknowledgement of the IRPA confidential-signing declaration is required before this envelope can be saved."},400,corsHeaders(request));
     if(officeAttribution&&!confidentialityLevel)return json({ok:false,step,error:"The source document has no supported confidentiality level; office-owned signing is blocked."},409,corsHeaders(request));
     if(officeContext&&!officeDelegationScopeAllowsDocument(officeContext.verification,sourceData))return json({ok:false,step,error:"The active office delegation does not cover this document type."},403,corsHeaders(request));
     const sourceOwnershipAllowed=officeAttribution?signatureDraftOwnershipAllowed(sourceData,uid,false,officeAttribution.ownerProfileId):signatureDraftOwnershipAllowed(sourceData,uid,activeAdmin);
@@ -2921,12 +2990,12 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     if (!participantUids.includes(uid)) return json({ok:false,step,error:"The authenticated owner must be a participant in the signing envelope."},400,corsHeaders(request));
     if (fields.some(field => field && field.signerUid && !participantUids.includes(String(field.signerUid)))) return json({ok:false,step,error:"Every assigned field must belong to a participant in this envelope."},400,corsHeaders(request));
     const now = new Date().toISOString();
-    const envelope = {...draft,envelopeReference:envelopeId,title:String(draft.title).trim(),documentId,senderUid:uid,senderEmail:email,ownerUid:uid,ownerEmail:email,...(officeAttribution?{ownerProfileId:officeAttribution.ownerProfileId,ownerProfileFolderId:officeContext.ownerProfileFolderId,confidentialityLevel,ownerAuthorityRole:officeAttribution.ownerAuthorityRole,ownerAuthorityCapacity:officeAttribution.ownerAuthorityCapacity,ownerAuthorityDelegationId:officeAttribution.ownerAuthorityDelegationId,ownerAuthorityActorSourceRecordId:officeAttribution.ownerAuthorityActorSourceRecordId,ownerAuthorityVerificationMethod:officeAttribution.ownerAuthorityVerificationMethod,ownerAuthorityDelegationScope:officeAttribution.ownerAuthorityDelegationScope,ownerAttributionRuleVersion:officeAttribution.ownerAttributionRuleVersion,ownerAuthoritySourceCollection:officeAttribution.ownerAuthoritySourceCollection,ownerAuthoritySourceRecordId:officeAttribution.ownerAuthoritySourceRecordId,ownerName:officeAttribution.ownerName,ownerTitle:officeAttribution.ownerTitle}:{}),recordOrigin:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION",trialData:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL",status:"Draft",signingMode,recipients,fields,participantUids,actionUids:Array.from(new Set(fields.map(field=>String(field && field.signerUid || "")).filter(Boolean))),updatedAt:now,...(existing?{}:{createdAt:now})};
+    const envelope = {...draft,envelopeReference:envelopeId,title:String(draft.title).trim(),documentId,senderUid:uid,senderEmail:email,ownerUid:uid,ownerEmail:email,documentClassification:confidentialRequired?"Confidential":draft.documentClassification||sourceData.classification||"Public",confidentialDocument:confidentialRequired,confidentialityDeclaration:confidentialRequired?{accepted:true,version:declaration.version,text:declaration.text,acceptedAt:now,actorUid:uid}:null,...(officeAttribution?{ownerProfileId:officeAttribution.ownerProfileId,ownerProfileFolderId:officeContext.ownerProfileFolderId,confidentialityLevel,ownerAuthorityRole:officeAttribution.ownerAuthorityRole,ownerAuthorityCapacity:officeAttribution.ownerAuthorityCapacity,ownerAuthorityDelegationId:officeAttribution.ownerAuthorityDelegationId,ownerAuthorityActorSourceRecordId:officeAttribution.ownerAuthorityActorSourceRecordId,ownerAuthorityVerificationMethod:officeAttribution.ownerAuthorityVerificationMethod,ownerAuthorityDelegationScope:officeAttribution.ownerAuthorityDelegationScope,ownerAttributionRuleVersion:officeAttribution.ownerAttributionRuleVersion,ownerAuthoritySourceCollection:officeAttribution.ownerAuthoritySourceCollection,ownerAuthoritySourceRecordId:officeAttribution.ownerAuthoritySourceRecordId,ownerName:officeAttribution.ownerName,ownerTitle:officeAttribution.ownerTitle}:{}),recordOrigin:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION",trialData:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL",status:"Draft",signingMode,recipients,fields,participantUids,actionUids:Array.from(new Set(fields.map(field=>String(field && field.signerUid || "")).filter(Boolean))),updatedAt:now,...(existing?{}:{createdAt:now})};
     delete envelope.id;
     step = "Commit envelope, source-document link and audit event atomically";
     const base = "projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents";
     const eventId = "signature-draft-" + Date.now() + "-" + crypto.randomUUID().slice(0,10);
-    const event = {envelopeId,event:"Owner Section Saved",details:{ownerUid:uid,ownerProfileId:officeAttribution?.ownerProfileId||null,ownerAuthorityRole:officeAttribution?.ownerAuthorityRole||null,ownerAuthorityCapacity:officeAttribution?.ownerAuthorityCapacity||null,ownerSignatureRequired:ownerSigningEnabled,assignedOwnerSignatureFieldIds:ownerSignatureFields.map(field=>String(field.fieldId||"")),fieldCount:fields.filter(field=>field && field.signerUid===uid).length,recipientCount:recipients.length,writePath:"authenticated-worker"},actorUid:uid,actorEmail:email,createdAt:now};
+    const event = {envelopeId,event:"Owner Section Saved",details:{ownerUid:uid,confidentialDocument:confidentialRequired,confidentialityDeclarationAccepted:confidentialRequired,confidentialityDeclarationVersion:confidentialRequired?declaration.version:null,ownerProfileId:officeAttribution?.ownerProfileId||null,ownerAuthorityRole:officeAttribution?.ownerAuthorityRole||null,ownerAuthorityCapacity:officeAttribution?.ownerAuthorityCapacity||null,ownerSignatureRequired:ownerSigningEnabled,assignedOwnerSignatureFieldIds:ownerSignatureFields.map(field=>String(field.fieldId||"")),fieldCount:fields.filter(field=>field && field.signerUid===uid).length,recipientCount:recipients.length,writePath:"authenticated-worker"},actorUid:uid,actorEmail:email,createdAt:now};
     const docFields = {signatureEnvelopeId:signatureDraftFirestoreValue(envelopeId),signatureReference:signatureDraftFirestoreValue(envelopeId),signatureStatus:signatureDraftFirestoreValue("Draft"),signatureOwnerUid:signatureDraftFirestoreValue(uid),workflowOwnerSectionSaved:signatureDraftFirestoreValue(true),authorizationRequestId:signatureDraftFirestoreValue(draft.authorizationRequestId || null),authorizationReference:signatureDraftFirestoreValue(draft.authorizationReference || null),updatedAt:signatureDraftFirestoreValue(now)};
     const writes = [
       {update:{name:base+"/signatureEnvelopes/"+envelopeId,fields:signatureDraftFirestoreValue(envelope).mapValue.fields},updateMask:{fieldPaths:Object.keys(envelope)},currentDocument:{exists:Boolean(existing)}},

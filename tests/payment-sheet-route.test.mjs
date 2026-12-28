@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resolvePaymentSheetRoute } from "../src/utils/signature/paymentSheetRoute.mjs";
+import { resolvePaymentSheetRoute, resolvePaymentEmailSigningRoute } from "../src/utils/signature/paymentSheetRoute.mjs";
 
 test("ordinary Signature Portal navigation keeps the existing workspace",()=>{
  assert.equal(resolvePaymentSheetRoute("?portal=Signature%20Platform"),null);
@@ -9,33 +9,91 @@ test("ordinary Signature Portal navigation keeps the existing workspace",()=>{
 });
 
 test("payment signer invitation selects only the authenticated signer page",()=>{
- assert.deepEqual(resolvePaymentSheetRoute("?portal=Signature%20Platform&paymentSignerToken=sheet.signer.invitation"),{
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=sheet.signer.invitation"),{
   mode:"signer",signerToken:"sheet.signer.invitation"
  });
 });
 
+test("payment authoriser invitation selects only its no-login bearer signing page",()=>{
+ const secret="a".repeat(64);
+ assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678."+secret),{mode:"authoriser",authoriserToken:"sheet_12345678."+secret});
+ assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678.short"),{mode:"invalid"});
+});
+
 test("payment owner collection link selects only the owner collection page",()=>{
- assert.deepEqual(resolvePaymentSheetRoute("?portal=Signature%20Platform&paymentOwnerSheet=sheet_12345678"),{
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentOwnerSheet=sheet_12345678"),{
   mode:"owner",ownerSheetId:"sheet_12345678"
+ });
+});
+
+
+test("requester progress link selects the authenticated requester register",()=>{
+ assert.deepEqual(resolvePaymentSheetRoute("?portal=Signature%20Platform&paymentRequesterSheet=sheet_12345678"),{
+  mode:"requester",sheetId:"sheet_12345678"
  });
 });
 
 test("authority oversight link selects only the verified oversight page",()=>{
  assert.deepEqual(resolvePaymentSheetRoute("?portal=Signature%20Platform&paymentOversightSheet=sheet_12345678"),{mode:"oversight",sheetId:"sheet_12345678"});
 });
+
+
+test("direct payment invitation URL parameters are the only link credentials needed for the route",()=>{
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=sheet.signer.invitation"),{mode:"signer",signerToken:"sheet.signer.invitation"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentOwnerSheet=sheet_12345678"),{mode:"owner",ownerSheetId:"sheet_12345678"});
+});
 test("ambiguous signer, owner and oversight links fail closed",()=>{
  assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=token&paymentOwnerSheet=sheet_12345678"),{mode:"invalid"});
  assert.deepEqual(resolvePaymentSheetRoute("?paymentOwnerSheet=sheet_12345678&paymentOversightSheet=sheet_12345678"),{mode:"invalid"});
  assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=token&paymentOversightSheet=sheet_12345678"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentRequesterSheet=sheet_12345678&paymentOwnerSheet=sheet_12345678"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=first&paymentSignerToken=second"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=same&paymentSignerToken=same"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentSignerToken=&paymentSignerToken=valid"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentSheetRoute("?paymentOwnerSheet=sheet_12345678&paymentOwnerSheet=sheet_87654321"),{mode:"invalid"});
 });
 
 
-test("payment route stays inside Signature Portal and reuses the existing portal deep-link",()=>{
+test("payment links use the ordinary email-signature entrypoint before general auth and profile checks",()=>{
  const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
- const portal=readFileSync(new URL("../src/pages/SignaturePlatformWithUpload.jsx",import.meta.url),"utf8");
- assert.match(app,/new URLSearchParams\(window\.location\.search\)\.get\("portal"\)/);
- assert.doesNotMatch(app,/PaymentSheetSigningPage|paymentSignerToken|paymentOwnerSheet/);
- assert.match(portal,/resolvePaymentSheetRoute\(window\.location\.search\)/);
- assert.match(portal,/PaymentSheetSigningPage signerToken=/);
- assert.match(portal,/PaymentSheetSigningPage ownerSheetId=/);
+ const page=readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
+ const paymentPage=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
+ const emailRoute=app.indexOf('const emailSigningToken=params.get("emailSignToken");if(emailSigningToken)return <EmailSigningReadOnlyPage token={emailSigningToken}/>');
+ const authGate=app.indexOf("if(!user)return <AuthScreen/>");
+ const profileGate=app.indexOf("if(profile===undefined)");
+ assert.ok(emailRoute>=0&&emailRoute<authGate&&emailRoute<profileGate,"payment invitations must reuse the ordinary email-signature entrypoint before generic login/profile gates");
+ assert.doesNotMatch(app,/paymentSignerToken|paymentOwnerSheet/,"the shared App entrypoint is not changed for payment-specific query parameters");
+ assert.match(page,/resolvePaymentEmailSigningRoute\(token\)/);
+ assert.match(page,/PaymentSheetSigningPage signerToken=/);
+ assert.match(page,/PaymentSheetSigningPage ownerSheetId=/);
+ assert.ok(!paymentPage.includes("getMySignatureProfile"));
+});
+
+test("email-signature route parser recognises payer and payee links, rejects malformed tokens, and leaves ordinary signature tokens unchanged",()=>{
+ const token="a".repeat(64);
+ assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-owner.sheet_12345678"),{mode:"owner",ownerSheetId:"sheet_12345678"});
+ assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-signer.sheet_12345678.signer_1."+token),{mode:"signer",signerToken:"sheet_12345678.signer_1."+token});
+ assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-signer.sheet_12345678.signer_1."+token+".extra"),{mode:"invalid"},"payment signing tokens with extra dot-separated material must not be accepted");
+ assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-owner.invalid id"),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-signer.sheet_12345678.signer_1.short"),{mode:"invalid"});
+ assert.equal(resolvePaymentEmailSigningRoute("ordinary-email-signature-token"),null);
+});
+
+test("payee and authoriser links open without Firebase sign-in while requester/owner pages remain authenticated",()=>{
+ const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
+ const emailPage=readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
+ const payee=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
+ const authoriser=readFileSync(new URL("../src/pages/PaymentSheetAuthoriserPage.jsx",import.meta.url),"utf8");
+ assert.ok(app.includes("return <EmailSigningReadOnlyPage token={emailSigningToken}/>"));
+ assert.ok(emailPage.includes('route?.mode==="authoriser"'));
+ assert.ok(emailPage.includes("PaymentSheetAuthoriserPage token={route.authoriserToken}"));
+ assert.ok(payee.includes('if(signerToken){'));
+ assert.ok(payee.includes('headers:{"X-Payment-Session":activeSession'));
+ assert.ok(!payee.includes("getMySignatureProfile"));
+ assert.ok(authoriser.includes("/authoriser/open"));
+ assert.ok(authoriser.includes("X-Payment-Session"));
+ assert.ok(authoriser.includes('signature:{type:"drawn"'));
+ assert.ok(!authoriser.includes("firebase/auth"));
+ assert.ok(payee.includes("if(ownerSheetId)"));
+ assert.ok(payee.includes("Authorization:\"Bearer \"+idToken"),"the requester/owner collection still requires Firebase authentication");
 });

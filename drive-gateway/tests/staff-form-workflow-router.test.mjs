@@ -37,7 +37,9 @@ test("staff-form implementation keeps self-approval, profile, stage and finance 
  assert.match(source,/nextRequiredStage/);
  assert.match(source,/EMERGENCY_LOAN_TERMS_REQUIRED/);
  assert.match(source,/FINANCE_FIELDS_APPLICANT_FORBIDDEN/);
-  assert.match(source,/MAX_FIELDS_PER_OFFICER=3/);
+  assert.doesNotMatch(source,/MAX_FIELDS_PER_OFFICER|OFFICER_FIELD_LIMIT_EXCEEDED/);
+ assert.match(source,/routeStages\.some\(s=>String\(s\.assigneeUid\)===who\.uid\)/);
+ assert.match(source,/SELF_APPROVAL_FORBIDDEN/);
  assert.match(source,/STAGE_FIELD_SCOPE_FORBIDDEN/);
  assert.match(source,/STAGE_FIELDS_UPDATED/);
  assert.match(source,/STAGE_FIELDS_REQUIRED/);
@@ -61,6 +63,8 @@ test("ED profile exposes the staff-form route editor while Employee Payments rem
  assert.doesNotMatch(profile,/{isExecutive&&stampSessionVerified&&approverAuthorisationVerified&&<StaffFormWorkflowSettings\/>}/);
  assert.match(editor,/Save authorisation route/);
  assert.match(editor,/Add approval stage/);
+ assert.match(editor,/Staff may hold multiple roles and authorise all fields assigned to their stages/);
+ assert.match(editor,/<select multiple/);
  assert.match(payments,/Review complete form/);
  assert.doesNotMatch(payments,/VITE_STAFF_FORM_SIGNATURE_DECLARATION_ENABLED/);
  assert.match(payments,/Prerequisite declaration/);
@@ -127,7 +131,7 @@ test("stage authorisation is limited to its assigned fields and audited separate
  const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
  const ui=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
  assert.match(source,/authorisedFields:decision==="APPROVE"\?\(stage\.fieldNames\|\|\[\]\):\[\]/);
- assert.match(source,/OFFICER_FIELD_LIMIT_EXCEEDED/);
+ assert.match(source,/STAGE_FIELD_SCOPE_FORBIDDEN|STAGE_FIELDS_REQUIRED/);
  assert.match(ui,/Submitted fields — visible for review/);
  assert.match(ui,/Assigned for authorisation/);
  assert.match(ui,/Only the fields assigned to this approval stage/);

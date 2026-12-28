@@ -70,7 +70,7 @@
     "test:system-forms-baseline": "node --test tests/form-execution-registry.test.mjs tests/initiator-form-review.test.mjs tests/organizational-application-registry.test.mjs tests/irpa-document-types.test.mjs tests/initiator-document-access.test.mjs tests/irpa-unified-document-form-standard.test.mjs drive-gateway/tests/staff-form-workflow-router.test.mjs drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
     "contract:system-forms-d49": "node --test tests/system-forms-d49-contract.test.mjs",
     "test:staff-form-contract": "node --test drive-gateway/tests/staff-form-workflow-*.test.mjs tests/system-forms-d49-contract.test.mjs",
-    "test:payment-sheet-mobile-browser": "npx playwright test --config=playwright.signature-coordinate.config.mjs tests/browser/payment-sheet-signing-mobile.spec.mjs",
+    "test:payment-sheet-mobile-browser": "npx playwright test --config=playwright.payment-sheet.config.mjs tests/browser/payment-sheet-signing-mobile.spec.mjs",
     "test:payment-sheet-route": "node --test tests/payment-sheet-route.test.mjs"
   },
   "dependencies": {

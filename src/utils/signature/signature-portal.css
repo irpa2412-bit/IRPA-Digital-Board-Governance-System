@@ -71,3 +71,191 @@
   color: #7c2d12;
   font-weight: 700;
 }
+
+
+/* Signature type selector — distinct, high-contrast cards scoped to this portal. */
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-selection {
+  padding: 22px !important;
+  border: 1px solid #a7b9ae !important;
+  border-top: 5px solid #1d6544 !important;
+  border-radius: 15px !important;
+  background: #f9fbfa !important;
+  box-shadow: 0 10px 24px rgba(19, 55, 38, 0.09) !important;
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-selection > h3 {
+  margin: 0 0 14px !important;
+  color: #17372b !important;
+  -webkit-text-fill-color: #17372b !important;
+  font-size: 20px !important;
+  font-weight: 850 !important;
+  line-height: 1.3 !important;
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice-group {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice-group > legend {
+  width: 100%;
+  margin: 0 0 5px;
+  padding: 0;
+  color: #17372b !important;
+  -webkit-text-fill-color: #17372b !important;
+  font-size: 16px !important;
+  font-weight: 850 !important;
+  line-height: 1.4 !important;
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice-group__help {
+  margin: 0 0 4px !important;
+  color: #435b4f !important;
+  -webkit-text-fill-color: #435b4f !important;
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 13px;
+  width: 100%;
+  min-width: 0;
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice__card {
+  display: grid;
+  align-content: start;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+  min-height: 166px;
+  padding: 16px;
+  border: 2px solid #7b9285;
+  border-left: 5px solid #557865;
+  border-radius: 13px;
+  background: #ffffff;
+  color: #18372b;
+  box-shadow: 0 3px 10px rgba(19, 55, 38, 0.07);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice__topline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice__topline input[type="radio"] {
+  flex: 0 0 20px;
+  width: 20px !important;
+  min-width: 20px;
+  height: 20px !important;
+  min-height: 20px !important;
+  margin: 0 2px 0 0;
+  padding: 0;
+  accent-color: #155c3c;
+  cursor: pointer;
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice__eyebrow {
+  flex: 1 1 9rem;
+  min-width: 0;
+  color: #405d4d !important;
+  -webkit-text-fill-color: #405d4d !important;
+  font-size: 12px !important;
+  font-weight: 850 !important;
+  letter-spacing: 0.075em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice__status {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  border: 1px solid #9bac9f;
+  border-radius: 999px;
+  background: #edf2ef;
+  color: #40584b !important;
+  -webkit-text-fill-color: #40584b !important;
+  font-size: 12px !important;
+  font-weight: 850 !important;
+  letter-spacing: 0.045em;
+  line-height: 1.2;
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice__title {
+  display: block;
+  color: #17372b !important;
+  -webkit-text-fill-color: #17372b !important;
+  font-size: 23px !important;
+  font-weight: 900 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.015em;
+  overflow-wrap: anywhere;
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice__description {
+  display: block;
+  color: #40584b !important;
+  -webkit-text-fill-color: #40584b !important;
+  font-size: 14px !important;
+  font-weight: 550 !important;
+  line-height: 1.5 !important;
+  overflow-wrap: anywhere;
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice:hover .signature-type-choice__card {
+  border-color: #376e4f;
+  border-left-color: #1b6542;
+  box-shadow: 0 7px 16px rgba(19, 55, 38, 0.13);
+  transform: translateY(-1px);
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice:focus-within .signature-type-choice__card {
+  outline: 3px solid #075f3d;
+  outline-offset: 3px;
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice.is-selected .signature-type-choice__card {
+  border-color: #155c3c;
+  border-left-color: #b27b12;
+  background: #f0f7f2;
+  box-shadow: 0 0 0 2px rgba(21, 92, 60, 0.15), 0 7px 17px rgba(19, 55, 38, 0.12);
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice.is-selected .signature-type-choice__status {
+  border-color: #155c3c;
+  background: #155c3c;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice-group__selected {
+  margin: 2px 0 0 !important;
+  padding: 11px 13px !important;
+  border-left: 4px solid #155c3c;
+  border-radius: 7px;
+  background: #eaf3ed !important;
+  color: #173d2c !important;
+  -webkit-text-fill-color: #173d2c !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  line-height: 1.45 !important;
+}
+@media (max-width: 680px) {
+  :is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-selection {
+    padding: 17px !important;
+  }
+  :is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  :is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice__card {
+    min-height: 138px;
+    padding: 14px;
+  }
+  :is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice__title {
+    font-size: 21px !important;
+  }
+}

@@ -467,6 +467,26 @@
       "command": "renew",
       "reason": "Continue the approved cross-portal readability and information architecture repair in PR #1588; preserve existing scope, prohibitions, baseline evidence and lock tests.",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-27T07:02:39.616Z",
+      "expiresAt": "2026-12-30T07:02:39.616Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114415035",
+      "command": "renew",
+      "reason": "Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-27T22:03:16.595Z",
+      "expiresAt": "2026-12-30T22:03:16.595Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal Keep the Signature Portal repair window open for 72 hours for the owner-directed payment-sheet testing work: keep the payment authorisation pane persistently visible with an explanatory empty state; add the registered IT Specialist role as a requester without hard-coded person/email; and test IT Specialist creation and dispatch, signer signing, and authoriser decision. Preserve existing requester roles, signer privacy, authoriser workflow and email-link signing. No Firestore rules, secrets or flags.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1652#issuecomment-8131554669",
+      "command": "renew",
+      "reason": "Keep the Signature Portal repair window open for 72 hours for the owner-directed payment-sheet testing work: keep the payment authorisation pane persistently visible with an explanatory empty state; add the registered IT Specialist role as a requester without hard-coded person/email; and test IT Specialist creation and dispatch, signer signing, and authoriser decision. Preserve existing requester roles, signer privacy, authoriser workflow and email-link signing. No Firestore rules, secrets or flags.",
+      "prNumber": null
     }
   ],
   "repairWindow": {
@@ -674,7 +694,7 @@
     "affectedPortals": [
       "Signature Portal"
     ],
-    "reason": "Owner instructions on 2026-12-22: preserve the authenticated Gateway signing procedure; restore the white presentation and explicit exit procedure; include every assigned field in finalization; and enforce no submission without completion. The same active Signature Portal window also records the D56 shared client transport change: the existing Signature Platform fetch layer forwards the selected office authority session to its Gateway requests; no shared storage helper or Meeting Portal runtime behavior is changed.",
+    "reason": "Owner instructions on 2026-12-22: preserve the authenticated Gateway signing procedure; restore the white presentation and explicit exit procedure; include every assigned field in finalization; and enforce no submission without completion. The same active Signature Portal window also records the D56 shared client transport change: the existing Signature Platform fetch layer forwards the selected office authority session to its Gateway requests; no shared storage helper or Meeting Portal runtime behavior is changed. Additional owner-approved testing work (28 December 2026): persistent Payment Sheet authorisation pane with explanatory empty state; register-backed Member/Employee requester resolution including IT Specialist; isolated IT Specialist create/send, signer sign and authoriser decision test. Existing requester roles, signer privacy, authoriser steps and email-link signing remain unchanged.",
     "files": [
       "src/App.jsx",
       "src/components/OrganisationalRelationshipSupport.jsx",
@@ -690,9 +710,28 @@
       "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
       "tests/signature-gateway-signing-pathway.test.mjs",
       "src/firebase/signaturePlatform.js",
-      "src/utils/signature/signature-portal.css"
+      "src/utils/signature/signature-portal.css",
+      "src/pages/SignaturePlatform.jsx",
+      "src/components/PaymentSheetSignaturePad.jsx",
+      "src/pages/PaymentSheetAuthorisationInbox.jsx",
+      "drive-gateway/src/paymentSheetRouter.mjs",
+      "drive-gateway/src/featureModuleDispatcher.mjs",
+      "drive-gateway/tests/payment-sheet-structured-route.test.mjs",
+      "drive-gateway/tests/feature-module-dispatcher.test.mjs",
+      "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs",
+      "drive-gateway/tests/payment-sheet-durable-object.workerd.test.mjs",
+      "tests/signature-palette-signer-management.test.mjs",
+      "tests/browser/signature-type-palette-gate.spec.mjs",
+      "tests/browser/signature-type-palette-harness.jsx",
+      "tests/payment-sheet-fixtures/gateway-server.mjs",
+      "docs/portal-protection/records/signature-portal.json",
+      "docs/portal-protection/windows/signature-portal.json",
+      "drive-gateway/src/index.js",
+      "drive-gateway/src/paymentSheet.mjs",
+      "drive-gateway/tests/payment-sheet.test.mjs",
+      "src/pages/SignaturePlatformWithUpload.jsx"
     ],
-    "expectedEffect": "The Gateway keeps its existing authenticated session and signing workflow, displays a white interface with a visible leave-session control, constrains signature previews to assigned boxes, requires every assigned Signature/Initials/Text/Number/Comment/Remarks/Name/Title/Checkbox/Date field to be complete before submission, sends a date value that the Gateway replaces with its authoritative server timestamp, persists all completed signer field values for PDF finalization, and rejects incomplete submissions server-side.",
+    "expectedEffect": "The Gateway keeps its existing authenticated session and signing workflow, displays a white interface with a visible leave-session control, constrains signature previews to assigned boxes, requires every assigned Signature/Initials/Text/Number/Comment/Remarks/Name/Title/Checkbox/Date field to be complete before submission, sends a date value that the Gateway replaces with its authoritative server timestamp, persists all completed signer field values for PDF finalization, and rejects incomplete submissions server-side. This PR also adds a distinct confidential-document declaration to the Signature Portal's Prepare Envelope workflow: the authenticated document owner must acknowledge the declaration before a confidential draft is accepted; the version, declaration text, timestamp and actor UID are persisted and restored, and Gateway independently validates the acknowledgement. Existing ordinary signing, payment-sheet masking declarations and external-signature prerequisite declarations remain separate. The Payment Sheet authorisation pane remains visible when no rows are waiting and explains whether the signed-in user lacks current ED/delegation authority or there are simply no signed rows. Payment Sheet palette access and create/send are resolved against an active Member/Employee register identity; the role recorded for the requester is taken from that register, including IT Specialist, with no person/email allowlist. Existing requester roles, signer privacy, authoriser workflow and email-link routes remain unchanged.",
     "prohibitedChanges": [
       "Do not change Gateway token format, authentication, signer identity, assignment, signing order, session validation, consent or submission authorization.",
       "Do not change the 100% per-page signature setting, PDF stamping geometry, hashes, certificates, audit chain, archive or distribution semantics; only ensure all assigned completed field values reach the existing PDF finalizer.",
@@ -700,7 +739,12 @@
       "Do not weaken profile-based server authorization, document classification/owner/department/role checks or download SHA-256 verification.",
       "Do not change Firestore rules, Worker routes, secrets, environment variables, SMTP settings, Worker bindings or production data.",
       "Do not weaken required tests, portal-protection checks, branch protection, production canaries or rollback controls.",
-      "Shared shell, organisational relationship, authorisation workflow and Firestore dependency files are listed for inherited cross-portal governance coverage only; do not modify them in this repair."
+      "Shared shell, organisational relationship, authorisation workflow and Firestore dependency files are listed for inherited cross-portal governance coverage only; do not modify them in this repair.",
+      "Do not change ordinary signing identity, signer assignment, signing order, tokens, sessions, signatures, PDF stamping, hashes, certificates, archive or distribution semantics.",
+      "Do not merge the confidential-document declaration with the separate confidential payment-sheet masking declaration or external-signature prerequisite declaration.",
+      "Do not change Firestore rules, secrets, environment variables, Worker bindings, production flags, actual-data access settings or production data.",
+      "Do not remove existing requester roles or restrict active registered IRPA Members or Employees by office title.",
+      "Do not alter signer privacy, own-row-only access, authoriser decision steps or the existing email-link signing system."
     ],
     "lockTests": [
       "tests/signature-gateway-signing-pathway.test.mjs",
@@ -708,7 +752,11 @@
       "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
       "tests/signature-firestore-diagnostics.test.mjs",
       "drive-gateway/tests/emailSignerIsolation.test.mjs",
-      "drive-gateway/tests/controlled-authenticated-signing-flow.test.mjs"
+      "drive-gateway/tests/controlled-authenticated-signing-flow.test.mjs",
+      "tests/signature-palette-signer-management.test.mjs",
+      "tests/browser/signature-type-palette-gate.spec.mjs",
+      "drive-gateway/tests/payment-sheet-structured-route.test.mjs",
+      "drive-gateway/tests/feature-module-dispatcher.test.mjs"
     ],
     "scopeAmendments": [
       {
@@ -721,6 +769,30 @@
           "src/firebase/signaturePlatform.js"
         ],
         "reason": "The Signature Platform fetch layer propagates the selected access-authority session to Gateway requests used by the D56 office-profile signing pathway. This file is already within the existing Signature Portal repair-window scope. The shared storage helper is unchanged; no portal guard, repair window, registry, signing authority, Firestore rules, secrets, tokens, signed documents or deployment configuration is changed."
+      },
+      {
+        "prNumber": 1607,
+        "operation": "Confidential document signing declaration",
+        "affectedPortals": [
+          "Signature Portal"
+        ],
+        "files": [
+          "src/pages/SignaturePlatform.jsx",
+          "src/firebase/signaturePlatform.js",
+          "drive-gateway/src/index.js"
+        ],
+        "reason": "Owner instruction to continue PR #1607. Add an explicit confidential-document choice and owner acknowledgement to the Signature Portal signing-draft workflow; persist and restore the declaration and enforce the authenticated owner's acknowledgement in Gateway. The shared SignaturePlatform page is co-owned by Meeting Portal; its independent record and lock tests remain applicable. Ordinary signing, payment-sheet masking and external-signature prerequisite declarations remain separate.",
+        "expectedEffect": "Confidential documents cannot enter signing-draft preparation without an explicit acknowledgement from the authenticated document owner. The exact declaration version and text, acceptance timestamp and actor UID are retained and audited; reopening a draft restores the acknowledgement state.",
+        "prohibitedChanges": [
+          "No changes to ordinary signing semantics, signer identity, assignment, signing order, token/session lifecycle, PDF stamping, hashes, certificates, archive or distribution.",
+          "No Firestore rules, secrets, environment variables, Worker bindings, production flags, actual-data settings or production data changes.",
+          "No assistant-run signing/payment trials, invitations, signer or owner link opening, or production login."
+        ],
+        "lockTests": [
+          "tests/signature-confidentiality-declaration.test.mjs",
+          "tests/signature-workflow-policy.test.mjs",
+          "tests/meeting-portal-protection.test.mjs"
+        ]
       }
     ]
   },
@@ -876,5 +948,46 @@
     "tests/signature-firestore-diagnostics.test.mjs",
     "drive-gateway/tests/emailSignerIsolation.test.mjs",
     "drive-gateway/tests/controlled-authenticated-signing-flow.test.mjs"
+  ],
+  "scopeAmendments": [
+    {
+      "prNumber": 1652,
+      "operation": "Payment Sheet requester register access and persistent authorisation-pane testing",
+      "affectedPortals": [
+        "Signature Portal"
+      ],
+      "files": [
+        "src/pages/PaymentSheetAuthorisationInbox.jsx",
+        "drive-gateway/src/paymentSheetRouter.mjs",
+        "drive-gateway/src/featureModuleDispatcher.mjs",
+        "drive-gateway/tests/payment-sheet-structured-route.test.mjs",
+        "drive-gateway/tests/feature-module-dispatcher.test.mjs",
+        "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs",
+        "drive-gateway/tests/payment-sheet-durable-object.workerd.test.mjs",
+        "tests/signature-palette-signer-management.test.mjs",
+        "tests/browser/signature-type-palette-gate.spec.mjs",
+        "tests/browser/signature-type-palette-harness.jsx",
+        "tests/payment-sheet-fixtures/gateway-server.mjs",
+        "docs/portal-protection/records/signature-portal.json",
+        "docs/portal-protection/windows/signature-portal.json",
+        "drive-gateway/src/index.js",
+        "drive-gateway/src/paymentSheet.mjs",
+        "drive-gateway/tests/payment-sheet.test.mjs",
+        "src/pages/SignaturePlatformWithUpload.jsx"
+      ],
+      "reason": "Owner instruction on 28 December 2026: keep the Payment Sheet authorisation pane visible with a clear empty-state reason; admit active registered Member/Employee requesters including IT Specialist by register role rather than person/email; preserve all existing requester roles, signer privacy, authoriser steps and email-link signing.",
+      "expectedEffect": "Active registered Member/Employee accounts can prepare and dispatch structured Payment Sheets, and the requester role/source is recorded from the authoritative register. The IT Specialist test completes creation and dispatch, existing email-link signer signing, and authoriser decision. The authorisation pane remains mounted and explains the no-items reason.",
+      "prohibitedChanges": [
+        "No Firestore rules, secrets, flags, production data or deployment settings.",
+        "No change to sign-in, signer privacy, email-link format/session or authoriser decision behavior.",
+        "No removal of existing requester roles or changes to other portals."
+      ],
+      "lockTests": [
+        "tests/signature-palette-signer-management.test.mjs",
+        "tests/browser/signature-type-palette-gate.spec.mjs",
+        "drive-gateway/tests/payment-sheet-structured-route.test.mjs",
+        "drive-gateway/tests/feature-module-dispatcher.test.mjs"
+      ]
+    }
   ]
 }

@@ -64,6 +64,42 @@ beforeEach(async () => {
 });
 
 
+test("confidential payment sheets and their audit events are Gateway-only for every Firebase client", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db=context.firestore();
+    await db.doc("paymentSheets/private-sheet").set({
+      id:"private-sheet",requesterUid:"owner-user",confidentialityLevel:"L2",
+      originalStorageId:"payment-sheets/private-sheet/requester-original.pdf",
+      signers:[{signerId:"signer-one",uid:"signer-user",status:"SIGNED"}]
+    });
+    await db.doc("paymentSheets_audit/private-event").set({
+      paymentSheetId:"private-sheet",actorUid:"owner-user",event:"PAYMENT_SIGNER_SIGNED"
+    });
+  });
+  const principals=[
+    ["owner-user",{email:"owner@example.test"}],
+    ["signer-user",{email:"signer@example.test"}],
+    ["finance-user",{email:"finance@example.test",irpaRoles:["Finance Manager"]}],
+    ["dio-user",{email:"dio@example.test",irpaRoles:["Director Internal Oversight"]}],
+    ["ed-user",{email:"ed@example.test",irpaRoles:["Executive Director"]}],
+    ["admin-user",{email:"admin@example.test",admin:true}]
+  ];
+  for(const [uid,claims] of principals){
+    const db=testEnv.authenticatedContext(uid,claims).firestore();
+    for(const collection of ["paymentSheets","paymentSheets_audit"]){
+      const document=db.doc(collection+(collection==="paymentSheets"?"/private-sheet":"/private-event"));
+      await assertFails(document.get());
+      await assertFails(db.collection(collection).get());
+      await assertFails(document.set({attemptedBy:uid}));
+      await assertFails(document.update({attemptedBy:uid}));
+      await assertFails(document.delete());
+    }
+  }
+  const anonymous=testEnv.unauthenticatedContext().firestore();
+  await assertFails(anonymous.doc("paymentSheets/private-sheet").get());
+  await assertFails(anonymous.doc("paymentSheets_audit/private-event").get());
+});
+
 test("member and employee records grant non-ongoing Meeting Portal access regardless of status; ongoing meetings remain participant-only", async () => {
   await testEnv.withSecurityRulesDisabled(async context=>{
     const db=context.firestore();
