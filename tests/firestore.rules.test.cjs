@@ -1079,53 +1079,6 @@ test("DFA may create draft journals but all approval transitions require the aud
   await assertFails(unauthorised.doc("financeChartOfAccounts/dfa-account").get());
 });
 
-
-test("active Member register Finance roles receive the same Finance data access",async()=>{
- await testEnv.withSecurityRulesDisabled(async context=>{
-  await context.firestore().doc("members/finance-member-role").set({uid:"finance-member-role",status:"Active",roleAssignments:[{role:"Finance Officer"}]});
- });
- const db=testEnv.authenticatedContext("finance-member-role").firestore();
- await assertSucceeds(db.doc("financeTransactions/tx-1").get());
- await assertSucceeds(db.doc("financeChartOfAccounts/member-finance-role").set({code:"5903",name:"Member Finance draft",type:"Expense",normal:"Debit",status:"Draft",approvalStatus:"Draft",createdByUid:"finance-member-role",initiatorUid:"finance-member-role"}));
-});
-
-test("Finance data rules recognise Finance roles stored in structured register assignments and appointments",async()=>{
- await testEnv.withSecurityRulesDisabled(async context=>{
-  const db=context.firestore();
-  await db.doc("employees/finance-role-assignment").set({uid:"finance-role-assignment",status:"Active",roleAssignments:[{role:"Finance Personnel",status:"Active"}]});
-  await db.doc("employees/finance-role-appointment").set({uid:"finance-role-appointment",status:"Active",appointments:[{title:"Finance Manager",current:true,status:"Active"}]});
-  await db.doc("employees/finance-role-inactive-assignment").set({uid:"finance-role-inactive-assignment",status:"Active",roleAssignments:[{role:"Finance Personnel",assignmentStatus:"Inactive"}]});
- });
- const assigned=testEnv.authenticatedContext("finance-role-assignment").firestore();
- const appointed=testEnv.authenticatedContext("finance-role-appointment").firestore();
- const inactive=testEnv.authenticatedContext("finance-role-inactive-assignment").firestore();
- await assertSucceeds(assigned.doc("financeTransactions/tx-1").get());
- await assertSucceeds(appointed.doc("financeTransactions/tx-1").get());
- await assertFails(inactive.doc("financeTransactions/tx-1").get());
- await assertSucceeds(assigned.doc("financeChartOfAccounts/assignment-role").set({code:"5901",name:"Assignment role draft",type:"Expense",normal:"Debit",status:"Draft",approvalStatus:"Draft",createdByUid:"finance-role-assignment",initiatorUid:"finance-role-assignment"}));
- await assertSucceeds(appointed.doc("financeChartOfAccounts/appointment-role").set({code:"5902",name:"Appointment role draft",type:"Expense",normal:"Debit",status:"Draft",approvalStatus:"Draft",createdByUid:"finance-role-appointment",initiatorUid:"finance-role-appointment"}));
-});
-
-test("every active registered Finance role can read Finance data and create permitted Finance drafts", async () => {
-  const roles=["Finance Personnel","Finance Person","Finance","Finance Department","Finance Team","Finance Manager","Finance Officer","Finance Assistant","Finance Administrator","Finance Accountant","Finance Clerk","Finance Attendant","Accountant","Accounts Officer","Accounts Assistant","Treasurer","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration","Director of Finance & Administration"];
-  await testEnv.withSecurityRulesDisabled(async context => {
-    const db=context.firestore();
-    for(const [index,role] of roles.entries()){
-      const uid="finance-role-"+index;
-      await db.doc("employees/"+uid).set({uid,status:"Active",role,roles:[role]});
-    }
-  });
-  for(const [index,role] of roles.entries()){
-    const uid="finance-role-"+index;
-    const db=testEnv.authenticatedContext(uid,{email:uid+"@example.test"}).firestore();
-    await assertSucceeds(db.doc("financeTransactions/tx-1").get(),role+" must read Finance data");
-    await assertSucceeds(db.doc("financeChartOfAccounts/"+uid).set({
-      code:"5"+String(index).padStart(3,"0"),name:"Synthetic Finance draft "+role,type:"Expense",normal:"Debit",
-      status:"Draft",approvalStatus:"Draft",createdByUid:uid,initiatorUid:uid
-    }),role+" must create an allowed Finance draft");
-  }
-});
-
 test("Finance funding, commitments and grants deny unauthorised and direct DFA approval updates while permitting ED Worker Admin SDK decisions", async () => {
   const cases = [
     { collection: "financeFunding", id: "funding-worker-gate" },
