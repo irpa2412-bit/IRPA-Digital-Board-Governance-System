@@ -144,7 +144,7 @@ export async function handlePaymentSheetRoute(request,ctx){
     const authority=await ctx.resolvePaymentSheetAuthoriser(user);
     if(!authority||String(authority.uid||"")!==String(user.uid||""))throw fail("The signed-in account is not currently authorised for Payment Sheet decisions.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
     const result=await service.authorisationDocumentPdf({id:authoriserDocumentMatch[1],actor:user,authority});
-    return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'inline; filename="IRPA-complete-signed-payment-sheet.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers}});
+    return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'inline; filename="IRPA-complete-signed-payment-sheet.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers,"access-control-expose-headers":[headers["access-control-expose-headers"],"x-document-sha256"].filter(Boolean).join(", ")}});
    }
    if(method==="POST"&&authoriserDeclarationMatch){
     const user=await requireFreshUser(ctx,request);

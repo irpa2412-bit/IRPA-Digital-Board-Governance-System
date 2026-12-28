@@ -52,7 +52,7 @@ test("a selected signed-in authoriser confirms a signature and decides one payee
  const reviewPdfBytes=Buffer.from(await reviewPdf.save({useObjectStreams:false,updateMetadata:false}));
  const reviewPdfHash=createHash("sha256").update(reviewPdfBytes).digest("hex");
  await page.route("**/api/payment-sheets/PAY-test1234/authoriser/document.pdf",async route=>{
-  await route.fulfill({status:200,headers:{"content-type":"application/pdf","cache-control":"no-store","x-document-sha256":reviewPdfHash},body:reviewPdfBytes});
+  await route.fulfill({status:200,headers:{"content-type":"application/pdf","cache-control":"no-store","x-document-sha256":reviewPdfHash,"access-control-expose-headers":"x-document-sha256"},body:reviewPdfBytes});
  });
  await page.route("**/api/payment-sheets/PAY-test1234/authorisation",async route=>{
   const headers=await route.request().allHeaders();
