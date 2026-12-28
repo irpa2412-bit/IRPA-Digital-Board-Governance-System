@@ -147,27 +147,33 @@ export async function expandAllWorkspacePanes(page) {
       let ancestor = element.parentElement;
       while (ancestor) {
         const style = window.getComputedStyle(ancestor);
-        if (/(auto|scroll|overlay|hidden)/.test(style.overflowY)
-          && ancestor.scrollHeight > ancestor.clientHeight + 1) {
-          scrollableAncestors.push(ancestor);
-        }
+        const scrollsX = /(auto|scroll|overlay|hidden)/.test(style.overflowX)
+          && ancestor.scrollWidth > ancestor.clientWidth + 1;
+        const scrollsY = /(auto|scroll|overlay|hidden)/.test(style.overflowY)
+          && ancestor.scrollHeight > ancestor.clientHeight + 1;
+        if (scrollsX || scrollsY) scrollableAncestors.push({ element:ancestor, scrollsX, scrollsY });
         ancestor = ancestor.parentElement;
       }
-      // Scroll the nearest clipping container first. Scrolling outer containers
-      // before inner containers can move the target back underneath an ancestor
-      // clip (especially in the nested mobile/tablet workspaces).
-      scrollableAncestors.forEach((container) => {
+      // Reveal the target through the nearest clipping ancestor first. Both axes
+      // matter: Finance tables and their handoff panes can extend beyond a tablet
+      // viewport even when the vertical scroll position is correct.
+      scrollableAncestors.forEach(({element:container,scrollsX,scrollsY}) => {
         const targetRect = element.getBoundingClientRect();
         const containerRect = container.getBoundingClientRect();
-        const top = containerRect.top + 4;
-        const bottom = containerRect.bottom - 4;
-        if (targetRect.top < top) {
-          container.scrollTop -= top - targetRect.top;
-        } else if (targetRect.bottom > bottom) {
-          container.scrollTop += targetRect.bottom - bottom;
+        if (scrollsX) {
+          const left = containerRect.left + container.clientLeft + 4;
+          const right = left + container.clientWidth - 8;
+          if (targetRect.left < left) container.scrollLeft -= left - targetRect.left;
+          else if (targetRect.right > right) container.scrollLeft += targetRect.right - right;
+        }
+        if (scrollsY) {
+          const top = containerRect.top + container.clientTop + 4;
+          const bottom = top + container.clientHeight - 8;
+          if (targetRect.top < top) container.scrollTop -= top - targetRect.top;
+          else if (targetRect.bottom > bottom) container.scrollTop += targetRect.bottom - bottom;
         }
       });
-      element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      element.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
       const finalRect = element.getBoundingClientRect();
       if (finalRect.top < 0) window.scrollBy(0, finalRect.top - 12);
       else if (finalRect.bottom > window.innerHeight) window.scrollBy(0, finalRect.bottom - window.innerHeight + 12);
@@ -176,6 +182,17 @@ export async function expandAllWorkspacePanes(page) {
     await expect(toggle, "the pane EXPAND control must be inside the viewport").toBeInViewport();
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect.poll(
+      () => toggle.evaluate((element) => {
+        const style = window.getComputedStyle(element);
+        return style.backgroundColor === "rgb(21, 91, 59)"
+          && style.color === "rgb(255, 255, 255)";
+      }),
+      {
+        timeout: 3000,
+        message: "Expanded pane control must settle to its final WCAG AA colours before readability checks"
+      }
+    ).toBe(true);
     expanded += 1;
     idlePasses = 0;
   }
