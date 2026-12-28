@@ -21,7 +21,7 @@ function record(overrides={}){
   ...overrides
  };
 }
-async function setup(data=record()){
+async function setup(data=record(),options={}){
  const meta=memoryMeta(),storage=memoryStorage();
  const sourcePdf=await PDFDocument.create({updateMetadata:false});sourcePdf.addPage([612,792]);
  const sourceBytes=new Uint8Array(await sourcePdf.save({useObjectStreams:false,updateMetadata:false}));
@@ -44,8 +44,10 @@ async function setup(data=record()){
  data.authoriserTokenExpiresAt="2026-12-28T10:00:00.000Z";
  await meta.create("paymentSheets",ID,data);
  const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async()=>true,now:()=>new Date("2026-12-27T09:00:00.000Z")});
- const opened=await service.openAuthoriser({id:ID,token:ID+"."+authoriserSecret,actorUid:String(data.authoriserUid||"")});
- return {meta,storage,service,authoriserSessionToken:opened.sessionToken,authoriserToken:ID+"."+authoriserSecret};
+ const authoriserToken=ID+"."+authoriserSecret;
+ if(options.skipAuthoriserOpen===true)return {meta,storage,service,authoriserSessionToken:null,authoriserToken};
+ const opened=await service.openAuthoriser({id:ID,token:authoriserToken,actorUid:String(data.authoriserUid||"")});
+ return {meta,storage,service,authoriserSessionToken:opened.sessionToken,authoriserToken};
 }
 async function freshAuthoriserBearer(meta,tokenSecret="8".repeat(64)){
  const stored=await meta.get("paymentSheets",ID);
@@ -127,12 +129,9 @@ test("a delegate may authorise on a current ED-issued delegation without a hard-
 });
 
 test("requester self-authorisation is rejected even when the requester claims the ED authority",async()=>{
- const {service,authoriserSessionToken}=await setup(record({authoriserUid:"requester-1",authoriserEmail:"requester@example.org"}));
- await assert.rejects(()=>service.authoriseRows({authoriserSessionToken,signature:{type:"drawn",value:DRAWN_SIGNATURE},
-  id:ID,authoriserSessionToken,actor:{uid:"requester-1",email:"requester@example.org",emailVerified:true},
-  authority:{...authority,uid:"requester-1",edUid:"requester-1"},
-  decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
- }),error=>error.code==="PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+ const {service,authoriserToken}=await setup(record({authoriserUid:"requester-1",authoriserEmail:"requester@example.org"}),{skipAuthoriserOpen:true});
+ await assert.rejects(()=>service.openAuthoriser({id:ID,token:authoriserToken,actorUid:"requester-1"}),
+  error=>error.code==="PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
 });
 
 test("unsigned, flagged, unconfirmed and hashless rows cannot be authorised",async()=>{
@@ -276,8 +275,7 @@ test("the Gateway requires authenticated current authority to open and decide, a
 });
 
 test("the Gateway rejects requester self-authorisation even with a valid authenticated ED session",async()=>{
- const {meta,storage}=await setup(record({requesterUid:"ed-1",documentOwnerUid:"ed-1",authoriserUid:"ed-1"}));
- const authoriserToken=await freshAuthoriserBearer(meta);
+ const {meta,storage,authoriserToken}=await setup(record({requesterUid:"ed-1",documentOwnerUid:"ed-1",authoriserUid:"ed-1"}),{skipAuthoriserOpen:true});
  const ctx={
   firestore:meta,storage,
   authenticate:async request=>request.headers.get("x-test-uid")==="ed-1"?{uid:"ed-1",email:"ed@example.org",emailVerified:true}:null,
