@@ -142,3 +142,10 @@ test("carries PCU position UIDs unchanged and never derives them from node IDs o
   assert.equal(result.authorityContext.hierarchy[0].positionUid, null);
   assert.equal(result.authorityContext.hierarchy[1].positionUid, null);
 });
+
+test("rejects duplicate PCU position UIDs within one tenant", () => {
+  assert.throws(() => translatePcuContextForAdministrativeProfiles({
+    ...pcu,
+    nodes: pcu.nodes.map(node => ({ ...node, positionUid: "duplicate-position-uid" }))
+  }), error => error.code === "DUPLICATE_POSITION_UID");
+});
