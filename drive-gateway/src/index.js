@@ -3,6 +3,7 @@
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
+import {createPaymentSheetFinanceAttendantResolver,createPaymentSheetFinanceAttendantLister} from "./paymentSheetFinanceAttendant.mjs";
 import { stampPdf as stampCashReceiptPdf, sha256 as hashCashReceiptBytes } from "./stampCore.mjs";
 import {IRPA_DOCUMENT_TYPES} from "../../src/documents/irpaDocumentTypes.mjs";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
@@ -192,92 +193,6 @@ async function resolvePaymentSheetRequester(env,user) {
   const itSpecialistRole=candidates.find(role=>normalizeGatewayAuthority(role)==="it specialist");
   const selectedRole=itSpecialistRole||candidates[0]||(employeeActive?"Employee":"Member");
   return {active:true,role:resolveGatewayAuthorityLabel(profile,selectedRole)||selectedRole,sourceCollection};
-}
-
-function paymentAttendantStatusActive(value){
-  return ["active","activated","registered"].includes(String(value||"").trim().toLowerCase());
-}
-function paymentAttendantRecordActive(record,collection){
-  const statuses=[record?.status,record?.employmentStatus,record?.registrationStatus].filter(value=>value!==null&&value!==undefined&&String(value).trim()!=="").map(value=>String(value).trim().toLowerCase());
-  if(statuses.some(value=>["inactive","suspended","former","terminated","archived"].includes(value)))return false;
-  return statuses.some(paymentAttendantStatusActive)||(collection==="members"&&record?.accountActivated===true);
-}
-function paymentAttendantDisplayName(record,uid){
-  return String(record?.displayName||record?.fullName||record?.name||[record?.firstName,record?.middleName,record?.lastName].filter(Boolean).join(" ")||uid).trim();
-}
-function paymentAttendantRoleValues(record){
-  const at=Date.now(),hasCurrentAppointment=Boolean(record?.currentAppointment&&typeof record.currentAppointment==="object");
-  const appointmentIsCurrent=appointment=>{
-    if(!appointment||typeof appointment!=="object")return false;
-    const from=appointment.effectiveFrom||appointment.startDate||appointment.appointedAt||appointment.createdAt;
-    const to=appointment.effectiveTo||appointment.endDate||appointment.expiresAt;
-    const start=from?Date.parse(from):NaN,end=to?Date.parse(to):NaN;
-    return (!Number.isFinite(start)||start<=at)&&(!Number.isFinite(end)||end>=at);
-  };
-  const directCurrent=!hasCurrentAppointment||appointmentIsCurrent(record.currentAppointment);
-  const roles=directCurrent?[record?.role,record?.title,record?.position,record?.departmentalRole]:[];
-  if(hasCurrentAppointment&&directCurrent)roles.push(record.currentAppointment.title,record.currentAppointment.position,record.currentAppointment.designation);
-  for(const appointment of Array.isArray(record?.appointments)?record.appointments:[])if(appointment?.current!==false&&appointmentIsCurrent(appointment))roles.push(appointment?.title,appointment?.position,appointment?.designation);
-  if(directCurrent)for(const value of [record?.roles,record?.assignedRoles,record?.selectedRoles])if(Array.isArray(value))roles.push(...value);
-  return [...new Set(roles.map(value=>String(value||"").trim()).filter(Boolean))];
-}
-function paymentAttendantFinanceRole(record){
-  return paymentAttendantRoleValues(record).some(value=>{
-    const key=String(value||"").toLowerCase().replace(/[^a-z0-9]/g,"");
-    return key.startsWith("finance")||key.startsWith("account")||["directorfinanceadministration","directorfinanceandadministration","directoroffinanceadministration","directoroffinanceandadministration","dfa"].includes(key);
-  });
-}
-async function resolvePaymentSheetFinanceAttendantForUid(env,uidValue){
-  const uid=String(uidValue||"").trim();
-  if(!uid)return null;
-  const token=await getFirestoreAdminAccessToken(env);
-  const records=[];
-  for(const collection of ["employees","members"]){
-    const byId=await getFirestoreDocument(env,collection+"/"+uid,token);
-    const byUid=await getFirestoreDocumentsByField(env,collection,"uid",uid,token,5);
-    for(const raw of [byId,...byUid]){
-      if(!raw?.fields)continue;
-      const id=String(raw.name||"").split("/").pop()||uid;
-      const record=firestoreDocumentToPlain(raw)||{};
-      if(String(record.uid||id)!==uid)continue;
-      const active=paymentAttendantRecordActive(record,collection)&&record.accountActivated!==false;
-      if(!active||!paymentAttendantFinanceRole(record))continue;
-      const role=paymentAttendantRoleValues(record).find(value=>{const key=value.toLowerCase().replace(/[^a-z0-9]/g,"");return key.startsWith("finance")||key.startsWith("account")||["directorfinanceadministration","directorfinanceandadministration","directoroffinanceadministration","directoroffinanceandadministration","dfa"].includes(key);});
-      records.push({uid,sourceCollection:collection,sourceRecordId:id,displayName:paymentAttendantDisplayName(record,uid),role,email:String(record.email||record.emailAddress||"").trim().toLowerCase(),engagementType:String(record.engagementType||record.personnelType||record.engagementStatus||"").trim()||null,record});
-    }
-  }
-  const unique=[...new Map(records.map(item=>[item.sourceCollection+":"+item.sourceRecordId,item])).values()];
-  if(!unique.length)return null;
-  const employee=unique.find(item=>item.sourceCollection==="employees");
-  const chosen=employee||unique[0];
-  return {uid:chosen.uid,sourceCollection:chosen.sourceCollection,sourceRecordId:chosen.sourceRecordId,displayName:chosen.displayName,email:chosen.email,engagementType:chosen.engagementType};
-}
-async function listPaymentSheetFinanceAttendants(env){
-  const token=await getFirestoreAdminAccessToken(env);
-  const queries=[
-    ["employees","status","Active"],["employees","status","Activated"],["employees","employmentStatus","Active"],
-    ["employees","registrationStatus","Activated"],["employees","accountActivated",true],
-    ["members","status","Active"],["members","status","Activated"],["members","registrationStatus","Activated"],
-    ["members","accountActivated",true]
-  ];
-  const documents=await Promise.all(queries.map(([collection,field,value])=>getFirestoreDocumentsByField(env,collection,field,value,token,250)));
-  const byId=new Map();
-  for(let i=0;i<queries.length;i++){
-    const [collection]=queries[i];
-    for(const raw of documents[i]||[]){
-      if(!raw?.fields)continue;
-      const id=String(raw.name||"").split("/").pop();
-      const record=firestoreDocumentToPlain(raw)||{},uid=String(record.uid||id).trim();
-      if(!uid||uid!==id)continue;
-      const active=paymentAttendantRecordActive(record,collection)&&record.accountActivated!==false;
-      if(!active||!paymentAttendantFinanceRole(record))continue;
-      const key=uid;
-      if(byId.has(key))continue;
-      const role=paymentAttendantRoleValues(record).find(value=>{const key=value.toLowerCase().replace(/[^a-z0-9]/g,"");return key.startsWith("finance")||key.startsWith("account")||["directorfinanceadministration","directorfinanceandadministration","directoroffinanceadministration","directoroffinanceandadministration","dfa"].includes(key);});
-      byId.set(key,{uid,sourceCollection:collection,sourceRecordId:id,displayName:paymentAttendantDisplayName(record,uid),role,engagementType:String(record.engagementType||record.personnelType||record.engagementStatus||"").trim()||null});
-    }
-  }
-  return [...byId.values()].sort((a,b)=>a.displayName.localeCompare(b.displayName));
 }
 
 function getFirebaseProjectId(env) {
@@ -1031,6 +946,8 @@ async function createFeatureModuleContext(moduleName, env) {
     firestoreDocumentToPlain,
     now: () => new Date()
   };
+  const resolvePaymentSheetFinanceAttendantForUid=createPaymentSheetFinanceAttendantResolver({env,getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain});
+  const listPaymentSheetFinanceAttendants=createPaymentSheetFinanceAttendantLister({env,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain});
   const resolvePaymentSheetAuthoriser = moduleName === "payment-sheet"
     ? createPaymentSheetAuthoriserResolver({...paymentSheetAuthoriserDeps,verifyExecutiveDirector})
     : undefined;
@@ -1313,8 +1230,8 @@ async function createFeatureModuleContext(moduleName, env) {
     },
     resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
-    resolvePaymentSheetFinanceAttendant: async uid => resolvePaymentSheetFinanceAttendantForUid(env,uid),
-    listPaymentSheetFinanceAttendants: async () => listPaymentSheetFinanceAttendants(env),
+    resolvePaymentSheetFinanceAttendant: async uid => resolvePaymentSheetFinanceAttendantForUid(uid),
+    listPaymentSheetFinanceAttendants: async () => listPaymentSheetFinanceAttendants(),
     verifyPaymentSheetExecutiveDirector: async user => {const verified=await verifyGatewaySigningAuthority(env,user,"Executive Director");return verified?.verified===true;},
     ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail} : {}),
     verifyFreshEmail: async user => {
