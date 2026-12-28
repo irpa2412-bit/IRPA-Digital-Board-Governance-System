@@ -122,9 +122,11 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(initialRecord.authoriserEmail,"delegate@example.org");
   assert.equal(initialRecord.authoriserUid,"delegate-uid");
   assert.equal(initialRecord.financeAttendantUid,"finance-attendant-uid");
- const attendantList=await call("/api/payment-sheets/finance-attendants",{user:"requester-uid"});
+ const attendantList=await call("/api/payment-sheets/"+sheetId+"/finance-attendants",{user:"requester-uid"});
  assert.equal(attendantList.status,200);
  assert.equal((await attendantList.json()).attendants[0].uid,"finance-attendant-uid");
+ const unrelatedAttendantList=await call("/api/payment-sheets/"+sheetId+"/finance-attendants",{user:"two-uid"});
+ assert.equal(unrelatedAttendantList.status,403,"only the document owner or verified ED can view Finance attendant identities");
  const reassignedByOwner=await call("/api/payment-sheets/"+sheetId+"/finance-attendant",{method:"POST",user:"requester-uid",body:{financeAttendantUid:"finance-attendant-uid"}});
  assert.equal(reassignedByOwner.status,200,"the verified document owner can assign or replace the Finance attendant");
  const reassignedByEd=await call("/api/payment-sheets/"+sheetId+"/finance-attendant",{method:"POST",user:"ed-uid",body:{financeAttendantUid:"finance-attendant-uid"}});
