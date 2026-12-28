@@ -1,5 +1,6 @@
 import {test,expect} from "playwright/test";
 import {createHash} from "node:crypto";
+import {mkdir} from "node:fs/promises";
 const gateway="**/api/payment-sheets/PAY-test1234";
 const pdf="%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF";
 const pdfHash=createHash("sha256").update(pdf).digest("hex");
@@ -99,4 +100,54 @@ test("signer page fits a phone viewport and completes a signing interaction in u
  const dimensions=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,document:document.documentElement.scrollWidth,body:document.body.scrollWidth}));
  expect(dimensions.document,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
  expect(dimensions.body,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
+});
+
+test("delegated authoriser bearer link survives reload and reviews the complete signed document without login",async({page})=>{
+ await mkdir("artifacts",{recursive:true});
+ await page.setViewportSize({width:360,height:800});
+ const session="PAY-test1234.authoriser.session-secret";
+ let opened=0,documentReads=0,decided=false;
+ await page.route(gateway+"/authoriser/open",async route=>{
+  expect(route.request().headers().authorization).toBeUndefined();
+  expect(route.request().postDataJSON().token).toBe("PAY-test1234."+"a".repeat(64));
+  opened++;
+  return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"IN_PROGRESS",sessionToken:session,rows:[{signerId:"signer-one",signerName:"Signer One",amount:125000,currency:"TZS",signedAt:"2026-12-28T10:00:00Z"}]})});
+ });
+ await page.route(gateway+"/authoriser/document.pdf",async route=>{
+  expect(route.request().headers()["x-payment-session"]).toBe(session);
+  expect(route.request().headers().authorization).toBeUndefined();
+  documentReads++;
+  return route.fulfill({status:200,contentType:"application/pdf",headers:{"x-document-sha256":pdfHash},body:pdf});
+ });
+ await page.route(gateway+"/authoriser/rows",async route=>{
+  expect(route.request().headers()["x-payment-session"]).toBe(session);
+  return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,id:"PAY-test1234",rows:[{signerId:"signer-one",signerName:"Signer One",amount:125000,currency:"TZS",signedAt:"2026-12-28T10:00:00Z"}]})});
+ });
+ await page.route(gateway+"/authorisation",async route=>{
+  expect(route.request().headers().authorization).toBeUndefined();
+  expect(route.request().headers()["x-payment-session"]).toBe(session);
+  const body=route.request().postDataJSON();
+  expect(body.decisions).toEqual([{signerId:"signer-one",decision:"AUTHORISED",reason:""}]);
+  decided=true;
+  return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allDecided:true,status:"AUTHORISED"})});
+ });
+ await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser");
+ await expect(page.getByRole("heading",{name:/Authoriser review/})).toBeVisible();
+ await expect(page.getByText("Signer One")).toBeVisible();
+ await expect(page.getByText(/complete signed document/i)).toBeVisible();
+ await expect(page.locator('iframe[title="Complete signed payment sheet"]')).toBeVisible();
+ await page.screenshot({path:"artifacts/payment-sheet-authoriser-open-no-login.png",fullPage:true});
+ await page.reload();
+ await expect(page.getByText("Signer One")).toBeVisible();
+ await expect(page.locator('iframe[title="Complete signed payment sheet"]')).toBeVisible();
+ expect(opened).toBe(2);expect(documentReads).toBe(2);
+ await page.screenshot({path:"artifacts/payment-sheet-authoriser-refresh-document.png",fullPage:true});
+ await page.getByLabel("Decision for Signer One").selectOption("AUTHORISED");
+ const canvas=page.getByLabel("Draw authoriser signature");
+ const bounds=await canvas.boundingBox();expect(bounds).not.toBeNull();
+ await page.mouse.move(bounds.x+30,bounds.y+40);await page.mouse.down();await page.mouse.move(bounds.x+150,bounds.y+100,{steps:8});await page.mouse.up();
+ await page.getByRole("button",{name:"Submit authorisation decisions"}).click();
+ await expect(page.getByText(/All payee rows have a recorded decision/)).toBeVisible();
+ expect(decided).toBe(true);
+ await page.screenshot({path:"artifacts/payment-sheet-authoriser-decision-recorded.png",fullPage:true});
 });
