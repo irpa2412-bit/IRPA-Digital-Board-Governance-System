@@ -34,7 +34,7 @@ export async function createAuthorizationWorkflow(input){
  const idempotencyKey=String(input.idempotencyKey||crypto.randomUUID());const result=await authorizationGateway("/api/authorization-workflow/create",{method:"POST",idempotencyKey,body:{input:{...input,signatureDeclaration}}});
  return result.id;
 }
-export async function transitionAuthorization(id,next,reason=""){export async function getAuthorizationCheckerAssignments(){const result=await authorizationGateway("/api/authorization-workflow/checker-assignments");return result.assignments||[]}
+export async function getAuthorizationCheckerAssignments(){const result=await authorizationGateway("/api/authorization-workflow/checker-assignments");return result.assignments||[]}
 export async function assignAuthorizationChecker(id,checkerUid){if(!id||!checkerUid)throw new Error("An authorisation request and checker are required.");const result=await authorizationGateway("/api/authorization-workflow/"+encodeURIComponent(id)+"/assign-checker",{method:"POST",body:{checkerUid}});return result.record}
 export async function transitionAuthorization(id,next,reason=""){
  const actor=uid();if(!actor)throw new Error("Authentication is required.");

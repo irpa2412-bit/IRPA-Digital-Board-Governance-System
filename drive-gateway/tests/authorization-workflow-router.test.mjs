@@ -96,15 +96,14 @@ test("the requester cannot be assigned as the document checker",async()=>{
  assert.equal(calls.some(call=>call.url.includes(":commit")),false);
 });
 
-test("inactive Member Register identities cannot use the Authorization Gateway",async()=>{
-function setupCheckerAssignment({actorUid="ed-1",actorRole="Executive Director",checkerRecord=null,extraProfiles=[]}={}){
+function setupCheckerAssignment({actorUid="ed-1",actorRole="Executive Director",identitySource="employee",checkerRecord=null,extraProfiles=[]}={}){
  const calls=[],record=checkerRecord||{id:"auth-checker-1",workflowType:"Authorization",module:"Authorization & Approvals",organizationalRequest:true,status:"Submitted",reference:"IRPA-AUTH-2026-0001",title:"Field activity",requestedByUid:"requester-1",requestedByName:"Requester",approverUid:"approver-1",approverName:"Approver",implementerUid:"approver-1",checkerUid:null,checkerName:null,involvedUids:["requester-1","approver-1"],history:[],workflowVersion:1,checkerAssignmentVersion:0};
  const profiles=[{uid:actorUid,status:"Active",currentAppointment:{title:actorRole,effectiveFrom:"2020-01-01"}},...extraProfiles];
  const router=createAuthorizationWorkflowRouter({
   authenticateFirebaseRequest:async()=>({user_id:actorUid,email:actorUid+"@example.org"}),
   readAccessAuthoritySession:async()=>({authorityRole:actorRole}),
   getFirestoreAdminAccessToken:async()=>"token",
-  getFirestoreDocumentsByField:async(env,collection,field,value)=>collection==="employees"?profiles.filter(p=>p.uid===value):collection==="workflowActions"?[record]:[],
+  getFirestoreDocumentsByField:async(env,collection,field,value)=>collection==="employees"?(identitySource==="employee"?profiles.filter(p=>p.uid===value):[]):collection==="members"?(identitySource==="member"?profiles.filter(p=>p.uid===value):[]):collection==="workflowActions"?[record]:[],
   firestoreDocumentToPlain:value=>value,
   json:(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{...headers,"content-type":"application/json"}}),
   corsHeaders:()=>({}),
@@ -125,6 +124,14 @@ test("ED can assign a dedicated active Employee Register checker to a submitted 
  const result=await response.json();
  assert.equal(response.status,200);assert.equal(result.record.checkerUid,"checker-1");assert.equal(result.record.checkerName,"Checker One");
  assert.equal(result.record.checkerAssignedByUid,"ed-1");assert.ok(result.record.involvedUids.includes("checker-1"));assert.ok(calls.some(call=>call.url.includes(":commit")));
+});
+
+test("Member Register identities cannot exercise the Executive Director checker-assignment route",async()=>{
+ const {router,calls}=setupCheckerAssignment({actorUid:"ed-member",actorRole:"Executive Director",identitySource:"member"});
+ const response=await router(request("/api/authorization-workflow/auth-checker-1/assign-checker",{checkerUid:"checker-1"}),{FIREBASE_PROJECT_ID:"demo"});
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).code,"ED_CHECKER_ASSIGNMENT_REQUIRED");
+ assert.equal(calls.some(call=>call.url.includes(":commit")),false);
 });
 
 test("checker assignment is refused when the actor is not the current Executive Director",async()=>{

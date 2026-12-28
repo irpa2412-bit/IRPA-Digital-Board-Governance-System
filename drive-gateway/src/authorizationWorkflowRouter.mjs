@@ -86,7 +86,7 @@ export function createAuthorizationWorkflowRouter(deps){
     return json({ok:true,archives},200,headers);
    }
    if(pathname==="/api/authorization-workflow/checker-assignments"&&request.method==="GET"){
-    if(who.identitySource!=="employees"||norm(title(who.profile))!==norm("Executive Director"))fail(403,"ED_CHECKER_ASSIGNMENT_REQUIRED","Only the current Executive Director office-holder in the Employee Register may assign document checkers.");
+    if(who.identitySource!=="employees"||!active(who.profile)||!current(who.profile)||norm(title(who.profile))!==norm("Executive Director"))fail(403,"ED_CHECKER_ASSIGNMENT_REQUIRED","Only the current Executive Director office-holder in the Employee Register may assign document checkers.");
     const rows=await getFirestoreDocumentsByField(env,"workflowActions","module",MODULE,who.token,1000);
     const assignments=(rows||[]).map(raw=>{const row=firestoreDocumentToPlain(raw)||{};return{...row,id:clean(String(raw?.name||"").split("/").pop()||row.id||row.documentId)}}).filter(row=>row.workflowType===WORKFLOW&&row.module===MODULE&&row.organizationalRequest===true&&row.status==="Submitted").map(row=>({id:row.id,reference:clean(row.reference),title:clean(row.title),requesterName:clean(row.requestedByName||row.requestedByEmail),requestCategory:clean(row.requestCategory),checkerUid:clean(row.checkerUid||row.reviewerUid),checkerName:clean(row.checkerName||row.reviewerName),status:clean(row.status)})).filter(row=>row.id);
     return json({ok:true,assignments},200,headers);
@@ -130,7 +130,7 @@ export function createAuthorizationWorkflowRouter(deps){
    const match=pathname.match(/^\/api\/authorization-workflow\/([A-Za-z0-9_-]{1,128})\/transition$/);
    const checkerAssignmentMatch=pathname.match(/^\/api\/authorization-workflow\/([A-Za-z0-9_-]{1,128})\/assign-checker$/);
    if(checkerAssignmentMatch&&request.method==="POST"){
-    if(norm(title(who.profile))!==norm("Executive Director"))fail(403,"ED_CHECKER_ASSIGNMENT_REQUIRED","Only the current Executive Director may assign document checkers.");
+    if(who.identitySource!=="employees"||!active(who.profile)||!current(who.profile)||norm(title(who.profile))!==norm("Executive Director"))fail(403,"ED_CHECKER_ASSIGNMENT_REQUIRED","Only the current Executive Director office-holder in the Employee Register may assign document checkers.");
     const id=checkerAssignmentMatch[1],raw=await getDoc(env,who.token,"workflowActions",id);
     if(!raw)fail(404,"AUTHORIZATION_NOT_FOUND","Authorization request not found.");
     const record=decode(raw);
