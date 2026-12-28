@@ -102,7 +102,7 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);
    if(typeof ctx.resolvePaymentSheetAuthoriser!=="function")throw fail("The Executive Director/delegation authority resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
    const authority=await ctx.resolvePaymentSheetAuthoriser(user);
-   if(!authority||String(authority.uid||"")!==String(user.uid||"")||!["Executive Director","ED Delegate"].includes(String(authority.authorityRole||"")))throw fail("Only the current Executive Director or an active ED delegate may view pending Payment Sheet authorisations.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
+   if(!authority||String(authority.uid||"")!==String(user.uid||""))throw fail("The signed-in UID does not resolve to current Payment Sheet authorisation authority.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
    const [inProgress,signed,awaiting]=await Promise.all([
     ctx.firestore.list("paymentSheets","status","IN_PROGRESS",100),
     ctx.firestore.list("paymentSheets","status","SIGNED",100),
@@ -279,7 +279,7 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);
    if(typeof ctx.resolvePaymentSheetAuthoriser!=="function")throw fail("The current Executive Director/delegation authority resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
    const authority=await ctx.resolvePaymentSheetAuthoriser(user);
-   if(!authority||String(authority.uid||"")!==String(user.uid||"")||!["Executive Director","ED Delegate"].includes(String(authority.authorityRole||"")))throw fail("Only the currently authorised, signed-in Executive Director or active ED delegate may decide Payment Sheet rows.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
+   if(!authority||String(authority.uid||"")!==String(user.uid||""))throw fail("The signed-in UID does not resolve to current Payment Sheet authorisation authority.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
    let body;try{body=await request.json();}catch{throw fail("Payment-sheet authorisation decisions are invalid.");}
    const result=await withPaymentSheetLock(ctx,authorisationMatch[1],async()=>{
     const record=await ctx.firestore.get("paymentSheets",authorisationMatch[1]);
