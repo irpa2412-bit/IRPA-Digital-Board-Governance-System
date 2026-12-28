@@ -97,7 +97,11 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
   return Object.freeze({
     authenticate: base.authenticate,
     ...(module.name === "payment-sheet" ? {verifyFreshEmail: base.verifyFreshEmail} : {}),
+ feat/payment-sheet-row-authorisation-20261227
     ...(module.name === "payment-sheet" ? {paymentSheetEncryptionKey:base.paymentSheetEncryptionKey,paymentSheetActualDataGate:base.paymentSheetActualDataGate,resolvePaymentFinanceAuthority:base.resolvePaymentFinanceAuthority,resolvePaymentOversightAuthority:base.resolvePaymentOversightAuthority,resolvePaymentPaletteAuthority:base.resolvePaymentPaletteAuthority,resolvePaymentSheetAuthoriserCandidates:base.resolvePaymentSheetAuthoriserCandidates,assertPaymentSheetAuthoriserEligible:base.assertPaymentSheetAuthoriserEligible,resolvePaymentSheetFinanceAttendant:base.resolvePaymentSheetFinanceAttendant,listPaymentSheetFinanceAttendants:base.listPaymentSheetFinanceAttendants,verifyPaymentSheetExecutiveDirector:base.verifyPaymentSheetExecutiveDirector} : {}),
+
+    ...(module.name === "payment-sheet" ? {paymentSheetEncryptionKey:base.paymentSheetEncryptionKey,paymentSheetActualDataGate:base.paymentSheetActualDataGate,resolvePaymentFinanceAuthority:base.resolvePaymentFinanceAuthority,resolvePaymentOversightAuthority:base.resolvePaymentOversightAuthority,resolvePaymentSheetRequester:base.resolvePaymentSheetRequester,resolvePaymentSheetAuthoriser:base.resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail:base.resolvePaymentSheetAuthoriserEmail} : {}),
+ main
     ...(module.name === "payment-sheet" ? {paymentSheetProcessor:base.paymentSheetProcessor} : {}),
     firestore,
     storage,

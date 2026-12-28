@@ -56,6 +56,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.setViewportSize({width:390,height:844});
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender");
  await expect(page.getByRole("heading",{name:"Payment Sheet"})).toBeVisible();
+ await page.getByLabel("Payment Sheet authoriser email").fill("delegate@example.org");
  await assertPaymentSheetContrast(page,"palette");
  await expect(page.getByLabel("Payment sheet title")).toHaveCount(0);
  await expect(page.getByLabel("Payment period")).toHaveCount(0);
@@ -63,7 +64,6 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await expect(page.getByLabel("Owner collection email")).toHaveCount(0);
  await expect(page.getByLabel("Payment sheet currency")).toHaveValue("TZS");
  await expect(page.getByRole("button",{name:"Send signature requests"})).toHaveCount(0);
- await page.locator('[data-payment-sheet-palette="structured"] input[type="checkbox"]').check();
  await page.getByLabel("Payee / signer email 1").fill("bad-email");
  await page.getByLabel("Daily amount 1").fill("25000");
  await page.getByLabel("Days 1").fill("4");
@@ -79,6 +79,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.screenshot({path:test.info().outputPath("03-negative-days.png"),fullPage:true});
  await page.getByLabel("Days 1").fill("4");
  await page.getByLabel("Payee payment method 1").selectOption("bank_account");
+ await page.getByLabel("Payment Sheet authoriser email").fill("delegate@example.org");
  await expect(page.getByTestId("payment-sheet-row-total-1")).toContainText("100,000.00 TZS");
  await expect(page.getByTestId("payment-sheet-grand-total")).toContainText("100,000.00 TZS");
  await expect(page.getByRole("button",{name:"Send signature requests"})).toBeVisible();
@@ -244,8 +245,8 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await assertPaymentSheetContrast(page,"requester");
  await expect(page.locator("tbody tr")).toHaveCount(3);
  await expect(page.locator("tbody tr").nth(0).locator("td").nth(1)).toHaveText("Signed",{timeout:20000});
- await expect(page.locator("tbody tr").nth(1).locator("td").nth(1)).toHaveText("Pending");
- await expect(page.locator("tbody tr").nth(2).locator("td").nth(1)).toHaveText("Pending");
+ await expect(page.locator("tbody tr").nth(1).locator("td").nth(1)).toHaveText("Sent");
+ await expect(page.locator("tbody tr").nth(2).locator("td").nth(1)).toHaveText("Sent");
  await page.screenshot({path:test.info().outputPath("14-sender-requester-register-signed-and-pending.png"),fullPage:true});
  const sourceDownload=page.waitForEvent("download");
  await page.getByRole("button",{name:"Download full source sheet"}).click();

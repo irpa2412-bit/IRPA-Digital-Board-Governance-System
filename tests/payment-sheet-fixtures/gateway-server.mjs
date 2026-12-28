@@ -1,9 +1,9 @@
 import http from "node:http";
 import {handlePaymentSheetRoute} from "../../drive-gateway/src/paymentSheetRouter.mjs";
-import {resolvePaymentSheetPaletteAuthority} from "../../drive-gateway/src/paymentSheet.mjs";
 import {memoryMeta,memoryStorage} from "../../drive-gateway/src/adapters.mjs";
 
 const meta=memoryMeta(),objects=memoryStorage(),emails=[];
+const syntheticEmployeeRegister=Object.freeze({status:"active",accountActivated:true,role:"IT Specialist"});
 const storage={
  put:item=>objects.put(item),
  get:async(_prefix,id)=>objects.get(id),
@@ -31,12 +31,18 @@ const ctx={
   "vary":"Origin"
  }),
  paymentSheetEncryptionKey:Buffer.alloc(32,9).toString("base64url"),
+ feat/payment-sheet-row-authorisation-20261227
  resolvePaymentPaletteAuthority:user=>resolvePaymentSheetPaletteAuthority({user,verifyAuthority:async(candidate,role)=>({verified:String(candidate?.email||"").toLowerCase()==="irpa-test-sender@example.invalid"&&role==="Executive Director",authorityRole:role}),verifyOffice:async()=>false}),
  resolvePaymentSheetAuthoriserCandidates:async requesterUid=>String(requesterUid)!=="synthetic-authoriser"?[{uid:"synthetic-authoriser",displayName:"Synthetic Authoriser",email:"authoriser@example.invalid",authorityRole:"Executive Director",appointmentTitle:"Executive Director"}]:[],
  assertPaymentSheetAuthoriserEligible:async ({requesterUid,authoriserUid})=>{if(String(authoriserUid)==="synthetic-authoriser"&&String(requesterUid)!=="synthetic-authoriser")return{uid:"synthetic-authoriser",displayName:"Synthetic Authoriser",email:"authoriser@example.invalid",authorityRole:"Executive Director",appointmentTitle:"Executive Director"};throw Object.assign(new Error("Not eligible"),{status:403,code:"APPROVER_NOT_ELIGIBLE"});},
  resolvePaymentSheetFinanceAttendant:async uid=>String(uid)==="synthetic-finance-attendant"?{uid:"synthetic-finance-attendant",displayName:"Synthetic Finance Attendant",sourceCollection:"employees",sourceRecordId:"synthetic-finance-attendant",engagementType:"Staff"}:null,
  listPaymentSheetFinanceAttendants:async()=>[{uid:"synthetic-finance-attendant",displayName:"Synthetic Finance Attendant",sourceCollection:"employees",sourceRecordId:"synthetic-finance-attendant",engagementType:"Staff"}],
  verifyPaymentSheetExecutiveDirector:async user=>String(user?.uid||"")==="synthetic-authoriser",
+
+ resolvePaymentSheetRequester:user=>user?.uid&&syntheticEmployeeRegister.status==="active"&&syntheticEmployeeRegister.accountActivated===true?{active:true,role:syntheticEmployeeRegister.role,sourceCollection:"employees"}:{active:false,role:null,sourceCollection:null},
+ resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").trim().toLowerCase()==="delegate@example.org"?{authorised:true,status:"ASSIGNED",uid:"synthetic-delegate-uid",email:"delegate@example.org",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"synthetic-ed-uid",delegationId:"synthetic-payment-sheet-delegation"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
+ resolvePaymentSheetAuthoriser:async user=>user?.uid==="synthetic-delegate-uid"?{uid:"synthetic-delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"synthetic-ed-uid",delegationId:"synthetic-payment-sheet-delegation"}:null,
+ main
  paymentSheetActualDataGate:async()=>false,
  appUrl:"https://test.irpa.example",
  mailer:{sendPaymentSheetLink:async message=>{emails.push({...message,at:new Date().toISOString()});return{accepted:true};}}

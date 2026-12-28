@@ -6,7 +6,7 @@ const panel={width:"calc(100% - 24px)",maxWidth:900,boxSizing:"border-box",margi
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
 
 export default function PaymentSheetRequesterPage({sheetId=""}){
- const [record,setRecord]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState("");
+ const [record,setRecord]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(""),[authoriserEmail,setAuthoriserEmail]=useState(""),[authoriserBusy,setAuthoriserBusy]=useState(false),[authoriserMessage,setAuthoriserMessage]=useState("");
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
  const refresh=useCallback(async()=>{
   setLoading(true);setError("");
@@ -17,11 +17,25 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/manage",{headers:{Authorization:"Bearer "+token,Accept:"application/json"},credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"This payment-sheet register is restricted to its authenticated requester.");
-   setRecord(data);
+   setRecord(data);setAuthoriserEmail(String(data.authoriserEmail||""));
   }catch(e){setError(e?.message||"The requester payment-sheet register is unavailable.");}
   finally{setLoading(false);}
  },[gateway,sheetId]);
  useEffect(()=>{refresh();},[refresh]);
+ const assignAuthoriser=async()=>{
+  setError("");setAuthoriserMessage("");
+  const email=authoriserEmail.trim().toLowerCase();
+  if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)){setError("Enter a valid authoriser email.");return;}
+  setAuthoriserBusy(true);
+  try{
+   const current=auth.currentUser;if(!current)throw new Error("Sign in as the payment-sheet requester.");
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser",{method:"POST",headers:{Authorization:"Bearer "+await current.getIdToken(true),"content-type":"application/json",Accept:"application/json"},body:JSON.stringify({email}),credentials:"omit",cache:"no-store"});
+   const data=await response.json().catch(()=>({}));if(!response.ok||data.ok!==true)throw new Error(data.error||"The authoriser assignment could not be recorded.");
+   setAuthoriserMessage(data.authoriserStatus==="ASSIGNED"?"Authoriser assigned. The matched current ED or ED delegate can now see the signed rows.":"No authoriser found for that email. Check the address or choose another authorised officer.");
+   await refresh();
+  }catch(e){setError(e?.message||"The authoriser assignment failed.");}
+  finally{setAuthoriserBusy(false);}
+ };
  const downloadFullSheet=async(asset)=>{
   setError("");
   try{
@@ -53,16 +67,35 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
   {error&&<p role="alert">{error}</p>}
   {record&&<>
    <h3>{record.title} · {record.period}</h3>
+ feat/payment-sheet-row-authorisation-20261227
    <p>Payment Sheet status: <strong>{record.status}</strong></p>
    {record.authoriser&&<p>Current AUTHORISER: <strong>{record.authoriser.displayName}</strong> · {record.authoriser.authorityRole}</p>}
+
+   <p>Signing status: <strong>{record.status}</strong></p>
+   <p>Authoriser: <strong>{record.authoriserStatus==="ASSIGNED"?record.authoriserEmail:"No authoriser"}</strong></p>
+   {record.canReassignAuthoriser&&<section aria-label="Assign another Payment Sheet authoriser" style={{margin:"12px 0",padding:12,border:"1px solid var(--border)",borderRadius:8}}>
+    <h3 style={{marginTop:0}}>Assign authoriser</h3>
+    <p>No current authorised officer is assigned, or the previous assignment is no longer valid. Enter the current Executive Director’s email or an employee email with an active ED-issued Payment Sheet approver delegation. An unregistered or unauthorised address returns as “No authoriser”; it does not stop payee signing.</p>
+    <label>Authoriser email<input aria-label="Replacement Payment Sheet authoriser email" type="email" value={authoriserEmail} onChange={event=>setAuthoriserEmail(event.target.value)} style={{display:"block",width:"100%",maxWidth:440,boxSizing:"border-box",padding:9,marginTop:5}}/></label>
+    <button type="button" style={{...button,marginTop:8}} disabled={authoriserBusy||!authoriserEmail.trim()} onClick={assignAuthoriser}>{authoriserBusy?"Checking…":"Assign authoriser"}</button>
+    {authoriserMessage&&<p role="status">{authoriserMessage}</p>}
+   </section>}
+   {!record.canReassignAuthoriser&&record.authoriserStatus!=="ASSIGNED"&&<p role="status">Payee signatures are pending. If no authorised officer matches the nominated email, this sheet returns here for reassignment after a payee signs.</p>}
+ main
    <div style={{display:"flex",gap:8,flexWrap:"wrap",margin:"10px 0"}}><button type="button" style={button} onClick={()=>downloadFullSheet("source")}>Download full source sheet</button><button type="button" style={button} onClick={()=>downloadFullSheet("compiled")}>Download compiled sheet</button></div>
    <div style={{overflowX:"auto"}}>
     <table style={{width:"100%",minWidth:620,borderCollapse:"collapse"}}>
      <thead><tr><th style={{textAlign:"left",padding:8}}>Signer</th><th style={{textAlign:"left",padding:8}}>Signature</th><th style={{textAlign:"left",padding:8}}>Signed at</th><th style={{textAlign:"left",padding:8}}>Requester documents</th></tr></thead>
      <tbody>{(record.rows||[]).map(row=><tr key={row.signerId} data-testid={"requester-row-"+row.signerId}>
+ feat/payment-sheet-row-authorisation-20261227
        <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.workflowStatus||row.status}</td>
        <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.authorisationStatus||"PENDING"}{row.rejectionReason&&<p>{row.rejectionReason}</p>}</td>
       <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signedAt||"—"}</td>
+
+      <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signerName}</td>
+      <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="PAID"?"Paid":row.status==="AUTHORISED"?"Authorised":row.status==="REJECTED"?"Rejected":row.status==="SIGNED"?"Signed":row.status==="SENT"?"Sent":"Pending"}</td>
+      <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signedAt||"—"}{row.status==="REJECTED"&&row.rejectionReason&&<p style={{margin:"4px 0 0",fontSize:12}}>Reason: {row.rejectionReason}</p>}{row.authorisation&&<p style={{margin:"4px 0 0",fontSize:12}}>Decision recorded {new Date(row.authorisation.decidedAt).toLocaleString("en-GB")}</p>}</td>
+ main
       <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.requesterSignedDocumentAvailable?<div style={{display:"grid",gap:6}}>
        <button type="button" style={button} onClick={()=>download(row,"signed")}>Download signed document</button>
        {row.requesterPaymentDetailsAvailable&&<button type="button" style={button} onClick={()=>download(row,"details")}>Download Gateway payment details</button>}

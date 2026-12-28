@@ -3,6 +3,7 @@ import {createRoot} from "react-dom/client";
 import {createUserWithEmailAndPassword,signInWithEmailAndPassword} from "firebase/auth";
 import {auth} from "../../src/firebase/config.js";
 import SignaturePlatformWithUpload from "../../src/pages/SignaturePlatformWithUpload.jsx";
+import PaymentSheetAuthorisationInbox from "../../src/pages/PaymentSheetAuthorisationInbox.jsx";
 
 async function authenticate(){
  const email="signature-type-gate@example.org",password="Synthetic-Signature-Type-Gate-2026";
@@ -16,4 +17,4 @@ async function authenticate(){
  if(!credential.user.emailVerified)throw new Error("Synthetic signature test identity is not verified.");
 }
 const root=createRoot(document.getElementById("root"));
-authenticate().then(()=>root.render(<SignaturePlatformWithUpload signerOnly={true}/>)).catch(error=>root.render(<p role="alert">{error?.message||"Test identity setup failed."}</p>));
+authenticate().then(()=>{const params=new URLSearchParams(window.location.search);if(params.get("paneOnly")==="true")root.render(<PaymentSheetAuthorisationInbox/>);else root.render(<SignaturePlatformWithUpload signerOnly={params.get("signerOnly")!=="false"}/>);}).catch(error=>root.render(<p role="alert">{error?.message||"Test identity setup failed."}</p>));

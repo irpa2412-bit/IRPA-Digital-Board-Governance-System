@@ -153,8 +153,12 @@ import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
+feat/payment-sheet-row-authorisation-20261227
 import { resolvePaymentSheetPaletteAuthority } from "./paymentSheet.mjs";
 import { resolveApprovers, assertApproverEligible } from "./employeeRegisterApproverResolver.mjs";
+
+import { createPaymentSheetAuthoriserResolver, createPaymentSheetAuthoriserEmailResolver } from "./paymentSheetAuthorisation.mjs";
+main
 
 async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice) {
       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
@@ -182,6 +186,7 @@ async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice
       return assignedOffices.includes(expected);
     }
 
+ feat/payment-sheet-row-authorisation-20261227
 function paymentAttendantStatusActive(value){
   return ["active","activated","registered"].includes(String(value||"").trim().toLowerCase());
 }
@@ -242,6 +247,19 @@ async function listPaymentSheetFinanceAttendants(env){
     }
   }
   return [...byId.values()].sort((a,b)=>a.displayName.localeCompare(b.displayName));
+
+async function resolvePaymentSheetRequester(env,user) {
+  const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
+  const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
+  const employeeActive=identity?.employeeActive===true,memberActive=identity?.memberActivated===true;
+  if(!employeeActive&&!memberActive)return {active:false,role:null,sourceCollection:null};
+  const sourceCollection=employeeActive?"employees":"members";
+  const profile=firestoreDocumentToPlain(employeeActive?identity.employeeRecord:identity.memberRecord)||{};
+  const candidates=gatewayAuthorityCandidates(profile);
+  const itSpecialistRole=candidates.find(role=>normalizeGatewayAuthority(role)==="it specialist");
+  const selectedRole=itSpecialistRole||candidates[0]||(employeeActive?"Employee":"Member");
+  return {active:true,role:resolveGatewayAuthorityLabel(profile,selectedRole)||selectedRole,sourceCollection};
+ main
 }
 
 function getFirebaseProjectId(env) {
@@ -989,6 +1007,18 @@ async function createFeatureModuleContext(moduleName, env) {
     }
     return { ...identity, ...authority };
   };
+  const paymentSheetAuthoriserDeps = {
+    getFirestoreAdminAccessToken: () => getFirestoreAdminAccessToken(env),
+    getFirestoreDocumentsByField: (...args) => getFirestoreDocumentsByField(env, ...args),
+    firestoreDocumentToPlain,
+    now: () => new Date()
+  };
+  const resolvePaymentSheetAuthoriser = moduleName === "payment-sheet"
+    ? createPaymentSheetAuthoriserResolver({...paymentSheetAuthoriserDeps,verifyExecutiveDirector})
+    : undefined;
+  const resolvePaymentSheetAuthoriserEmail = moduleName === "payment-sheet"
+    ? createPaymentSheetAuthoriserEmailResolver(paymentSheetAuthoriserDeps)
+    : undefined;
   const sha256Bytes = async bytes => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
     .map(value => value.toString(16).padStart(2, "0")).join("");
   const storage = Object.freeze({
@@ -1263,12 +1293,9 @@ async function createFeatureModuleContext(moduleName, env) {
       }
       return null;
     },
-    resolvePaymentPaletteAuthority: async user => resolvePaymentSheetPaletteAuthority({
-      user,
-      verifyAuthority: (actor,role) => verifyGatewaySigningAuthority(env,actor,role),
-      verifyOffice: (actor,office) => resolvePaymentFinanceAuthorityForOffice(env,actor,office)
-    }),
+    resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
+ feat/payment-sheet-row-authorisation-20261227
     resolvePaymentSheetFinanceAttendant: async uid => resolvePaymentSheetFinanceAttendantForUid(env,uid),
     listPaymentSheetFinanceAttendants: async () => listPaymentSheetFinanceAttendants(env),
     verifyPaymentSheetExecutiveDirector: async user => {const verified=await verifyGatewaySigningAuthority(env,user,"Executive Director");return verified?.verified===true;},
@@ -1280,6 +1307,9 @@ async function createFeatureModuleContext(moduleName, env) {
       const resolverDeps={getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain};
       return assertApproverEligible({portal:"FINANCE",docType:"PAYMENT_SHEET",requesterId:String(requesterUid||""),approverId:String(authoriserUid||""),deps:resolverDeps,env,context:{initiatorUid:String(requesterUid||"")}});
     },
+
+    ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail} : {}),
+ main
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
       if(!uid)throw Object.assign(new Error("A verified Firebase account is required."),{status:401,code:"AUTH_REQUIRED"});
@@ -1371,7 +1401,7 @@ async function createFeatureModuleContext(moduleName, env) {
         if(!recipient||parsed.protocol!=="https:"||parsed.origin!==expectedOrigin||/[\r\n]/.test(link))throw new Error("Payment-sheet email recipient or secure link is invalid.");
         const kind=String(message?.kind||"");
         const introduction=kind==="owner"
-          ?"You are receiving this link as the requester and payer. It is a confirmation step before the intended payment to the payee's account. Open the confidential sheet to review the payment record and confirm the payee's receiving particulars before proceeding. This link does not approve or execute a bank or mobile-money transfer."
+          ?"You are receiving this link as the requester and payer. It is a confirmation step before the intended payment to the payee's account. Open the payment sheet to review the payment record and confirm the payee's receiving particulars before proceeding. This link does not approve or execute a bank or mobile-money transfer."
           :kind==="signer"
             ?"You are receiving this link as the payee. Review your assigned payment details, enter your own receiving particulars and sign. The requester has selected the payment method; you cannot change it from this link. Signing records confirmation only and does not execute a transfer."
             :"A payment-sheet signing update is available. Open the secure IRPA link to review it.";

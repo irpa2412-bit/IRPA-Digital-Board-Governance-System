@@ -16,21 +16,21 @@ function contrastRatio(foreground,background){
  return (values[0]+0.05)/(values[1]+0.05);
 }
 
-test("declaration gates both high-contrast signing choices and their palettes",async({page})=>{
+test("declaration gates NORMAL and PAYMENT SHEET signing choices and their palettes",async({page})=>{
  await page.setViewportSize({width:390,height:844});
- await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:true,authorityRole:"Finance Personnel"})}));
+ await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:true,requesterRole:"IT Specialist"})}));
  await page.goto("/tests/browser/signature-type-palette-harness.html");
  const gate=page.getByTestId("signature-type-gate");
  await expect(gate).toBeVisible();
  await expect(page.getByTestId("signature-type-selection")).toHaveCount(0);
  await expect(page.getByTestId("normal-signature-palette")).toHaveCount(0);
- await expect(page.getByTestId("confidential-payment-sheet-palette")).toHaveCount(0);
+ await expect(page.getByTestId("payment-sheet-palette")).toHaveCount(0);
  await page.screenshot({path:test.info().outputPath("01-declaration-required.png"),fullPage:true});
 
  await page.getByTestId("signature-type-declaration").locator("input").check();
  const choices=page.getByTestId("signature-type-selection");
  const normalChoice=page.getByTestId("signature-type-normal-choice");
- const confidentialChoice=page.getByTestId("signature-type-confidential-choice");
+ const confidentialChoice=page.getByTestId("signature-type-payment-sheet-choice");
  await expect(choices).toBeVisible();
  await expect(choices.getByRole("radio")).toHaveCount(2);
  await expect(normalChoice).toBeVisible();
@@ -63,36 +63,61 @@ test("declaration gates both high-contrast signing choices and their palettes",a
  await confidentialChoice.getByRole("radio").check();
  await expect(confidentialChoice).toHaveClass(/is-selected/);
  await expect(normalChoice).not.toHaveClass(/is-selected/);
- await expect(page.getByText("Selected: CONFIDENTIAL — confidential Payment Sheet palette.")).toBeVisible();
- const confidential=page.getByTestId("confidential-payment-sheet-palette");
+ await expect(page.getByText("Selected: PAYMENT SHEET — individual payee signing documents.")).toBeVisible();
+ const confidential=page.getByTestId("payment-sheet-palette");
  await expect(confidential).toBeVisible();
  await expect(confidential.getByRole("heading",{name:"Payment Sheet"})).toBeVisible();
  await expect(normal).toHaveCount(0);
- await page.screenshot({path:test.info().outputPath("04-confidential-payment-sheet-palette.png"),fullPage:true});
+ await page.screenshot({path:test.info().outputPath("04-payment-sheet-palette.png"),fullPage:true});
 
  await normalChoice.getByRole("radio").check();
  await expect(page.getByTestId("normal-signature-palette")).toBeVisible();
- await expect(page.getByTestId("confidential-payment-sheet-palette")).toHaveCount(0);
+ await expect(page.getByTestId("payment-sheet-palette")).toHaveCount(0);
  await page.screenshot({path:test.info().outputPath("05-switched-back-to-normal.png"),fullPage:true});
 
  await page.getByTestId("signature-type-declaration").locator("input").uncheck();
  await expect(page.getByTestId("signature-type-selection")).toHaveCount(0);
  await expect(page.getByTestId("normal-signature-palette")).toHaveCount(0);
- await expect(page.getByTestId("confidential-payment-sheet-palette")).toHaveCount(0);
+ await expect(page.getByTestId("payment-sheet-palette")).toHaveCount(0);
 });
 
-test("unlisted authority cannot see or open the CONFIDENTIAL palette",async({page})=>{
+test("an IT Specialist with an active Employee Register role can see and open the Payment Sheet palette",async({page})=>{
  await page.setViewportSize({width:390,height:844});
- await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:false,authorityRole:null})}));
+ await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:true,requesterRole:"IT Specialist"})}));
  await page.goto("/tests/browser/signature-type-palette-harness.html");
  await page.getByTestId("signature-type-declaration").locator("input").check();
  const choices=page.getByTestId("signature-type-selection");
- await expect(choices.getByRole("radio")).toHaveCount(1);
- await expect(page.getByTestId("signature-type-normal-choice")).toBeVisible();
- await expect(page.getByTestId("signature-type-confidential-choice")).toHaveCount(0);
- await expect(page.getByText(/reserved for the Executive Director, Director of Internal Oversight and registered Finance Persons/i)).toBeVisible();
- await expect(page.getByTestId("confidential-payment-sheet-palette")).toHaveCount(0);
- await page.getByTestId("signature-type-normal-choice").getByRole("radio").check();
- await expect(page.getByTestId("normal-signature-palette")).toBeVisible();
- await expect(page.getByTestId("confidential-payment-sheet-palette")).toHaveCount(0);
+ const normal=page.getByTestId("signature-type-normal-choice");
+ const confidential=page.getByTestId("signature-type-payment-sheet-choice");
+ await expect(choices.getByRole("radio")).toHaveCount(2);
+ await expect(normal).toBeVisible();
+ await expect(confidential).toBeVisible();
+ await confidential.getByRole("radio").check();
+ await expect(page.getByTestId("payment-sheet-palette")).toBeVisible();
+ await expect(page.getByTestId("payment-sheet-palette").getByRole("heading",{name:"Payment Sheet"})).toBeVisible();
+});
+
+
+test("payment authorisation pane stays visible and explains why no items are waiting",async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:false,requesterRole:""})}));
+ await page.route("**/api/payment-sheets/authorisation-tasks",route=>route.fulfill({status:403,contentType:"application/json",body:JSON.stringify({ok:false,error:"No current authoriser authority."})}));
+ await page.goto("/tests/browser/signature-type-palette-harness.html?paneOnly=true");
+ const pane=page.getByTestId("payment-sheet-authorisation-pane");
+ await expect(pane).toBeVisible();
+ await expect(pane.getByRole("heading",{name:"Pending signer-row authorisations"})).toBeVisible();
+ await expect(page.getByTestId("payment-sheet-authorisation-empty-reason")).toContainText("only the current Executive Director or an active ED delegate");
+ await expect(pane).toBeVisible();
+});
+
+
+test("authoriser keeps the pane visible when authority is valid but the queue is empty",async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:true,requesterRole:"IT Specialist"})}));
+ await page.route("**/api/payment-sheets/authorisation-tasks",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,authority:{role:"Executive Director",capacity:"OFFICE_HOLDER"},tasks:[]})}));
+ await page.goto("/tests/browser/signature-type-palette-harness.html?signerOnly=false");
+ const pane=page.getByTestId("payment-sheet-authorisation-pane");
+ await expect(pane).toBeVisible();
+ await expect(page.getByTestId("payment-sheet-authorisation-empty-reason")).toContainText("No signed signer rows are currently awaiting your decision.");
+ await expect(pane.getByText(/Verified authority: Executive Director/)).toBeVisible();
 });
