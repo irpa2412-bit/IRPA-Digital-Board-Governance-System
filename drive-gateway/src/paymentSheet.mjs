@@ -1512,7 +1512,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       return {ok:true,id,events:events.map(({id:_id,paymentSheetId,event,actorOffice,actorUid,capacity,at})=>({event,actorOffice,actorUid,capacity,at}))};
     },
     async markPaid({id,signerId,actor,idempotencyKey,financeAuthorized=false}) {
-      throw fail("Payment Sheets are supporting authorisation documents only. Paid marks and payment execution are not available.",409,"PAYMENT_SHEET_SUPPORTING_DOCUMENT_ONLY");
+      throw fail("Payment Sheet authorisation documents do not execute or mark payments as paid.",409,"PAYMENT_SHEET_NO_PAYMENT_EXECUTION");
       const record=await getRecord(id);
       if(isStructuredPaymentSheet(record))throw fail("A structured Payment Sheet ends at AUTHORISED or REJECTED and does not record payment execution or a PAID state.",409,"PAYMENT_SHEET_NO_PAYMENT_EXECUTION");
       const designatedFinance=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
