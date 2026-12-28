@@ -810,6 +810,18 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!valid||record.authoriserSessionStatus!=="active")throw fail("The authoriser item session is invalid or has been decided.",403,"PAYMENT_SHEET_AUTHORISER_SESSION_FORBIDDEN");
       return {ok:true,id,rows:(record.signers||[]).filter(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true).map(row=>({signerId:row.signerId,signerName:row.signerName,amount:row.amount,currency:row.currency,signedAt:row.signedAt||null}))};
     },
+    async authoriserDocumentForSession({id,sessionToken}) {
+      const record=await getRecord(id),parts=String(sessionToken||"").split(".");
+      const valid=parts.length===3&&parts[0]===id&&parts[1]==="authoriser"&&/^[a-f0-9]{64}$/i.test(parts[2])&&await sha256Hex(new TextEncoder().encode(parts[2]))===String(record.authoriserSessionTokenHash||"");
+      if(!valid||record.authoriserSessionStatus!=="active")throw fail("The authoriser item session is invalid or has been decided.",403,"PAYMENT_SHEET_AUTHORISER_SESSION_FORBIDDEN");
+      const signedRows=(record.signers||[]).filter(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true);
+      if(!signedRows.length)throw fail("No payee has completed signing yet.",404,"PAYMENT_SHEET_SIGNED_DOCUMENT_NOT_READY");
+      const storageId=record.compiledSheetStorageId||record.originalStorageId,expectedHash=record.compiledSheetHash||record.originalHash;
+      const bytes=await privateGet(storageId);
+      if(!(bytes instanceof Uint8Array)||bytes.length<5||String.fromCharCode(...bytes.subarray(0,5))!=="%PDF-"||await sha256Hex(bytes)!==String(expectedHash||""))throw fail("The complete signed payment sheet failed its Gateway integrity check.",409,"PAYMENT_SHEET_SIGNED_DOCUMENT_HASH_MISMATCH");
+      await appendReadAudit(record,{event:"PAYMENT_AUTHORISER_COMPLETE_SIGNED_DOCUMENT_READ",actorOffice:"ASSIGNED_AUTHORISER",actorIdentityType:"PAYMENT_AUTHORISER_BEARER",capacity:"ITEM_SCOPED_SESSION"});
+      return {bytes,hash:expectedHash};
+    },
     async openSigner({id,signerId,token}) {
       const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
       if(!row||row.invitationStatus!=="SENT")throw fail("This signer invitation is unavailable.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
