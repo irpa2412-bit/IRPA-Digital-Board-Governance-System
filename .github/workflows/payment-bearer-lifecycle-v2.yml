@@ -38,6 +38,7 @@ jobs:
           drive-gateway/src/paymentSheetRouter.mjs
           drive-gateway/src/paymentSheetFinanceAttendant.mjs
           drive-gateway/tests/payment-sheet-finance-attendant.test.mjs
+          drive-gateway/tests/payment-sheet-delivery.test.mjs
           src/pages/PaymentSheetAuthoriserPage.jsx
           src/pages/PaymentSheetSigningPage.jsx
           src/pages/PaymentSheetDeliveryPage.jsx
