@@ -27,7 +27,7 @@ async function requireRegisteredRequester(ctx,user){
 function serviceFor(ctx){
  const meta={get:(collection,id)=>ctx.firestore.get(collection,id),list:(collection,field,value,limit)=>ctx.firestore.list(collection,field,value,limit),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record),delete:(collection,id)=>{if(collection!=="paymentSheets"||typeof ctx.firestore.delete!=="function")throw fail("Only owner-approved TRIAL payment-sheet records can be deleted.",403,"PAYMENT_SHEET_TRIAL_CLEANUP_UNAVAILABLE");return ctx.firestore.delete(collection,id);}};
  const storage={put:item=>ctx.storage.put(item),get:id=>ctx.storage.get("payment-sheets/",String(id)),delete:id=>ctx.storage.delete?.("payment-sheets/",String(id))};
- return createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:ctx.paymentSheetEncryptionKey},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},notifyRequester:message=>ctx.mailer?.sendPaymentSheetLink?.(message),resolvePaymentFinanceAuthority:ctx.resolvePaymentFinanceAuthority,resolveActualDataGate:ctx.paymentSheetActualDataGate,now:()=>ctx.clock?.()||new Date()});
+ return createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:ctx.paymentSheetEncryptionKey},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},notifyRequester:message=>ctx.mailer?.sendPaymentSheetLink?.(message),resolvePaymentFinanceAuthority:ctx.resolvePaymentFinanceAuthority,resolveActualDataGate:ctx.paymentSheetActualDataGate,resolvePaymentSheetFinanceAttendant:ctx.resolvePaymentSheetFinanceAttendant,listPaymentSheetFinanceAttendants:ctx.listPaymentSheetFinanceAttendants,verifyPaymentSheetExecutiveDirector:ctx.verifyPaymentSheetExecutiveDirector,now:()=>ctx.clock?.()||new Date()});
 }
 function isFile(value){return value&&typeof value.arrayBuffer==="function"&&typeof value.name==="string";}
 const localPaymentLocks=new Map();
@@ -65,6 +65,10 @@ export async function handlePaymentSheetRoute(request,ctx){
  const preparePath=path==="/api/payment-sheets/prepare";
  const authorisationTasksPath=path==="/api/payment-sheets/authorisation-tasks";
  const financeTasksPath=path==="/api/payment-sheets/finance-tasks";
+ const financeAttendantsPath=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance-attendants$/);
+ const financeAttendantAssignmentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance-attendant$/);
+ const financeCompiledMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance-compiled\.pdf$/);
+ const deliveryMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/delivery\/([A-Za-z0-9_-]{1,100})$/);
  const authorisationMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authorisation$/);
  const authoriserAssignmentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser$/);
  const authoriserOpenMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/open$/);
@@ -100,6 +104,16 @@ export async function handlePaymentSheetRoute(request,ctx){
     const user=await requireFreshUser(ctx,request);
     const tasks=await service.financeTasks({actor:user});
     return json({ok:true,tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+   }
+   if(method==="GET"&&financeAttendantsPath){
+    const user=await requireFreshUser(ctx,request);
+    const result=await service.listFinanceAttendants({id:financeAttendantsPath[1],actor:user});
+    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+   }
+   if(method==="POST"&&financeAttendantAssignmentMatch){
+    const user=await requireFreshUser(ctx,request),body=await request.json().catch(()=>({}));
+    const result=await withPaymentSheetLock(ctx,financeAttendantAssignmentMatch[1],()=>service.assignFinanceAttendant({id:financeAttendantAssignmentMatch[1],actor:user,financeAttendantUid:body.financeAttendantUid}));
+    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
    }
    if(method==="GET"&&authorisationTasksPath){
    const user=await requireFreshUser(ctx,request);
@@ -277,6 +291,16 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);
    const bytes=await service.financePdf({id:financeMatch[1],actor:user});
    return new Response(bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-payment-finance-report.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox",...headers}});
+  }
+  if(method==="GET"&&financeCompiledMatch){
+   const user=await requireFreshUser(ctx,request);
+   const result=await service.financeCompiledPdf({id:financeCompiledMatch[1],actor:user});
+   return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'inline; filename="IRPA-final-authorised-payment-sheet.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers}});
+  }
+  if(method==="GET"&&deliveryMatch){
+   const user=await requireFreshUser(ctx,request);
+   const result=await service.deliveryPdf({id:deliveryMatch[1],signerId:deliveryMatch[2],actor:user});
+   return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'inline; filename="IRPA-authorised-payment-sheet-row.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers}});
   }
   if(method==="POST"&&authoriserOpenMatch){
    if(typeof ctx.resolvePaymentSheetAuthoriserUid!=="function")throw fail("The current Employee Register and ED-delegation UID resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
