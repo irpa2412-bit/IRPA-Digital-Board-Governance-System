@@ -128,7 +128,8 @@ export function distributePcuUidContextToAdministrativeProfiles({
         identityKey: "FIREBASE_AUTH_UID",
         identityProvider: personLink.identityProvider,
         identityVerified: personLink.identityVerified,
-        sourceRef: personLink.personRef
+        sourceRef: personLink.recordRef,
+        personRef: personLink.personRef
       },
       appointment: {
         ...appointment,
