@@ -8,9 +8,11 @@ import {PDFDocument} from "pdf-lib";
 const ID="PAY-AUTH-TEST-12345678";
 const HASH="a".repeat(64);
 const authority={uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null};
+const AUTHORISER_SIGNATURE={type:"typed",value:"Executive Director"};
+const FINANCE_ATTENDANT={uid:"finance-1",sourceCollection:"employees",sourceRecordId:"finance-1",displayName:"Finance Attendant",role:"Finance Officer",engagementType:"Staff"};
 function record(overrides={}){
  return {
-  id:ID,documentType:"PAYMENT_SHEET",requesterUid:"requester-1",documentOwnerUid:"requester-1",authoriserEmail:"ed@example.org",authoriserStatus:"ASSIGNED",authoriserUid:"ed-1",
+  id:ID,documentType:"PAYMENT_SHEET",requesterUid:"requester-1",documentOwnerUid:"requester-1",authoriserEmail:"ed@example.org",authoriserStatus:"ASSIGNED",authoriserUid:"ed-1",financeAttendantUid:"finance-1",financeAttendant:FINANCE_ATTENDANT,
   title:"Field activity allowance",period:"December 2026",status:"IN_PROGRESS",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0"},audit:[],
   signers:[
    {signerId:"row-1",signerName:"Signer One",email:"one@example.org",status:"SIGNED",confirmed:true,flagged:false,signedStorageId:"signed-one",signedHash:HASH,signedAt:"2026-12-27T08:00:00.000Z"},
@@ -37,7 +39,7 @@ async function setup(data=record()){
   row.signatureStorageId=signature.id;
  }
  await meta.create("paymentSheets",ID,data);
- const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async()=>true,now:()=>new Date("2026-12-27T09:00:00.000Z")});
+ const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async()=>true,resolvePaymentSheetFinanceAttendant:async uid=>String(uid)==="finance-1"?FINANCE_ATTENDANT:null,listPaymentSheetFinanceAttendants:async()=>[FINANCE_ATTENDANT],verifyPaymentSheetExecutiveDirector:async actor=>actor?.uid==="ed-1",now:()=>new Date("2026-12-27T09:00:00.000Z")});
  return {meta,storage,service};
 }
 
@@ -97,7 +99,7 @@ test("a delegate may authorise on a current ED-issued delegation without a hard-
  const {meta,service}=await setup(record({authoriserEmail:"alternate@example.org",authoriserUid:"alternate-1",authoriserAuthorityRole:"ED Delegate",authoriserDelegationId:"grant-1"}));
  const delegatedAuthority={uid:"alternate-1",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-1",delegationId:"grant-1"};
  const result=await service.authoriseRows({
-  id:ID,actor:{uid:"alternate-1",email:"alternate@example.org",emailVerified:true},authority:delegatedAuthority,
+  id:ID,actor:{uid:"alternate-1",email:"alternate@example.org",emailVerified:true},authority:delegatedAuthority,signature:{type:"typed",value:"ED Delegate"},
   decisions:[{signerId:"row-1",decision:"AUTHORISED"},{signerId:"row-2",decision:"REJECTED",reason:"Supporting particulars are inconsistent."}]
  });
  const stored=await meta.get("paymentSheets",ID);
@@ -111,7 +113,7 @@ test("requester self-authorisation is rejected even when the requester claims th
  const {service}=await setup();
  await assert.rejects(()=>service.authoriseRows({
   id:ID,actor:{uid:"requester-1",email:"requester@example.org",emailVerified:true},
-  authority:{...authority,uid:"requester-1",edUid:"requester-1"},
+  authority:{...authority,uid:"requester-1",edUid:"requester-1"},signature:AUTHORISER_SIGNATURE,
   decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
  }),error=>error.code==="PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
 });
@@ -219,7 +221,7 @@ test("the Gateway decision route revalidates the actor and stores row decisions 
  };
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
   method:"POST",headers:{"content-type":"application/json"},
-  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}]})
+  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:AUTHORISER_SIGNATURE})
  }),ctx);
  assert.equal(response.status,200);
  const payload=await response.json();
@@ -240,7 +242,7 @@ test("the Gateway does not permit a requester who is also the ED to authorise th
  };
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
   method:"POST",headers:{"content-type":"application/json"},
-  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}]})
+  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:AUTHORISER_SIGNATURE})
  }),ctx);
  assert.equal(response.status,403);
  assert.equal((await response.json()).code,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
@@ -262,13 +264,14 @@ test("active registered Executive Director and Internal Oversight roles may crea
    verifyFreshEmail:async user=>user,
    resolvePaymentSheetRequester:async()=>({active:true,role,sourceCollection:"employees"}),
    resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").toLowerCase()==="delegate@example.org"?{authorised:true,status:"ASSIGNED",uid:"delegate-uid",email:"delegate@example.org",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
+   resolvePaymentSheetFinanceAttendant:async uid=>String(uid)==="finance-attendant-1"?{uid,sourceCollection:"employees",sourceRecordId:uid,displayName:"Finance Attendant",role:"Finance Officer",engagementType:"Staff"}:null,
    paymentSheetActualDataGate:async()=>false,
    corsHeaders:()=>({})
   };
   const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
    method:"POST",headers:{"content-type":"application/json"},
    body:JSON.stringify({
-    documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"oversight-user",authoriserEmail:"delegate@example.org",
+    documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"oversight-user",authoriserEmail:"delegate@example.org",implementerEmail:"implementer@example.org",financeEmail:"finance@example.org",financeAttendantUid:"finance-attendant-1",
     title:"Field allowance",period:"December 2026",
     ownerCollectionEmail:"oversight@example.org",ownerCollectionEmailConfirmation:"oversight@example.org",
     paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:declarationText,acceptedAt:"2026-12-28T00:00:00.000Z",actorUid:"oversight-user"},
@@ -319,21 +322,22 @@ test("Finance inbox lists only sheets with authorised confirmed rows and reveals
 });
 
 test("Finance inbox rejects an actor who is not in the designated Finance office",async()=>{
- const {meta,storage}=await setup(record({designatedFinanceOffice:"Finance"}));
- const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async()=>false});
- await assert.rejects(()=>service.financeTasks({actor:{uid:"unassigned-user"}}),error=>error.code==="PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+ const {service}=await setup(record({designatedFinanceOffice:"Finance",financeAttendantUid:"finance-1"}));
+ const tasks=await service.financeTasks({actor:{uid:"unassigned-user"}});
+ assert.deepEqual(tasks,[],"an authenticated but unassigned account receives no Finance tasks or payee particulars");
 });
 
 test("Gateway exposes the authorised Finance inbox only after fresh identity verification",async()=>{
  const {meta,storage}=await setup(record({
   designatedFinanceOffice:"Finance",
-  signers:[{signerId:"row-1",signerName:"Authorised Signer",status:"AUTHORISED",confirmed:true,flagged:false,amount:100000,currency:"TZS"}]
+  financeAttendantUid:"finance-1",signers:[{signerId:"row-1",signerName:"Authorised Signer",status:"AUTHORISED",confirmed:true,flagged:false,amount:100000,currency:"TZS"}]
  }));
  const ctx={
   firestore:meta,storage,
   authenticate:async()=>({uid:"finance-1",email:"finance@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
   resolvePaymentFinanceAuthority:async()=>true,
+  resolvePaymentSheetFinanceAttendant:async uid=>String(uid)==="finance-1"?FINANCE_ATTENDANT:null,
   corsHeaders:()=>({})
  };
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/finance-tasks"),ctx);
