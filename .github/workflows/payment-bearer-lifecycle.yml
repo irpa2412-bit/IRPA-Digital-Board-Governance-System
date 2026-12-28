@@ -34,7 +34,7 @@ jobs:
         run: npm ci
       - name: no-undef lint
         run: >-
-          npx --yes eslint@9 --no-config-lookup --no-ignore
+          npx --yes eslint@9 --no-config-lookup --no-ignore --no-warn-ignored --ext .mjs,.jsx
           --rule "no-undef:error"
           --parser-options '{"ecmaVersion":"latest","sourceType":"module","ecmaFeatures":{"jsx":true}}'
           --global window --global document --global URL --global fetch --global crypto
@@ -42,6 +42,7 @@ jobs:
           --global Response --global Request --global Headers --global FormData --global File
           --global setTimeout --global clearTimeout --global setInterval --global clearInterval
           --global console --global navigator --global performance --global structuredClone
+          --global DecompressionStream --global TextDecoder
           drive-gateway/src/paymentSheet.mjs
           drive-gateway/src/paymentSheetRouter.mjs
           src/pages/PaymentSheetAuthoriserPage.jsx
