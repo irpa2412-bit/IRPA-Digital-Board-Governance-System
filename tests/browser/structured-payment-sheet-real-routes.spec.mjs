@@ -137,6 +137,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
   if(response.url().includes("/api/payment-sheets/")&&response.url().endsWith("/open"))response.text().then(body=>{signerNetworkResponses.push(body);try{signer1SessionToken=JSON.parse(body).signer?.sessionToken||"";}catch{}}).catch(()=>{});
   if(response.url().includes("/api/payment-sheets/")&&response.url().endsWith("/copy.pdf"))response.text().then(body=>{signerCopyText=body;signerNetworkResponses.push(body);}).catch(()=>{});
  });
+ const payeeSigningStartedAt=Date.now();
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=signer&paymentSignerToken="+encodeURIComponent(signerToken));
  await expect(page.getByText("Your assigned copy")).toBeVisible({timeout:20000});
  await assertPaymentSheetContrast(page,"signer");
@@ -193,6 +194,9 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.screenshot({path:test.info().outputPath("11-signer-signature-ready.png"),fullPage:true});
  await page.getByRole("button",{name:"Sign this payment sheet"}).click();
  await expect(page.getByText("Your signature has been recorded.")).toBeVisible({timeout:20000});
+ const payeeSigningElapsedMs=Date.now()-payeeSigningStartedAt;
+ console.log("[PAYMENT_SHEET_PAYEE_SIGNING_ELAPSED_MS]",payeeSigningElapsedMs);
+ expect(payeeSigningElapsedMs,"a payee must complete the signing experience in under 60 seconds").toBeLessThan(60000);
  await expect.poll(async()=>{const response=await request.get("http://127.0.0.1:4176/__test/emails");const data=await response.json();return data.emails.some(item=>item.kind==="requester-notice"&&item.email===senderEmail);}).toBe(true);
  await page.screenshot({path:test.info().outputPath("12-signer-completion.png"),fullPage:true});
  const secondMail=mail.emails.find(item=>item.kind==="signer"&&item.email===signer2Email);
