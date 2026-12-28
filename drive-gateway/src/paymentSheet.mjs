@@ -788,9 +788,11 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid||parts.length!==2||parts[0]!==id||!/^[a-f0-9]{64}$/i.test(parts[1]))throw fail("This authoriser invitation is unavailable.",403,"PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
       if(!["issued","opened"].includes(String(record.authoriserTokenStatus||"")))throw fail("This authoriser invitation has been decided, replaced or revoked.",410,"PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
       const suppliedHash=await sha256Hex(new TextEncoder().encode(parts[1]));
-      if(suppliedHash!==String(record.authoriserTokenHash||""))throw fail("This authoriser invitation is invalid or has been replaced.",401,"PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
+      const validTokenHash=suppliedHash===String(record.authoriserTokenHash||"")||(record.authoriserTokenHistory||[]).some(item=>String(item.tokenHash||"")===suppliedHash&&["issued","opened"].includes(String(item.status||"")));
+      if(!validTokenHash)throw fail("This authoriser invitation is invalid, decided or revoked.",401,"PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
       const sessionSecret=randomHex(32),sessionToken=id+".authoriser."+sessionSecret,sessionHash=await sha256Hex(new TextEncoder().encode(sessionSecret));
       record.authoriserTokenStatus="opened";record.authoriserTokenOpenedAt=now().toISOString();
+      record.authoriserTokenHistory=(record.authoriserTokenHistory||[]).map(item=>String(item.tokenHash||"")===suppliedHash?{...item,status:"opened",openedAt:now().toISOString()}:item);
       record.authoriserSessionTokenHash=sessionHash;record.authoriserSessionExpiresAt=null;record.authoriserSessionStatus="active";
       await appendAudit(record,{event:"PAYMENT_AUTHORISER_BEARER_LINK_REDEEMED",actorUid:String(record.authoriserUid),actorIdentityType:"PAYMENT_AUTHORISER_BEARER",at:now().toISOString()});
       await saveRecord(record);
@@ -910,15 +912,11 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       let authoriserNotificationStatus="NOT_CONFIGURED";
       if(typeof sendAuthoriserNotice==="function"&&record.authoriserStatus==="ASSIGNED"&&record.authoriserUid&&record.authoriserEmail){
         try{
-          let authoriserSecret=String(record.authoriserTokenSecretForDelivery||"");
-          if(!authoriserSecret){
-            authoriserSecret=randomHex(32);
-            record.authoriserTokenHash=await sha256Hex(new TextEncoder().encode(authoriserSecret));
-            record.authoriserTokenStatus="issued";
-            record.authoriserTokenExpiresAt=null;
-            record.authoriserLinkDeliveryStatus="PENDING";
-            record.authoriserTokenSecretForDelivery=authoriserSecret;
-          }
+          const authoriserSecret=randomHex(32),authoriserTokenHash=await sha256Hex(new TextEncoder().encode(authoriserSecret));
+          record.authoriserTokenHistory=[...(record.authoriserTokenHistory||[]),{tokenHash:authoriserTokenHash,status:"issued",issuedAt:now().toISOString(),signerId:row.signerId}].slice(-50);
+          record.authoriserTokenStatus="issued";
+          record.authoriserTokenExpiresAt=null;
+          record.authoriserLinkDeliveryStatus="PENDING";
           const link=String(appUrl||"").replace(/\/$/,"")+"/?emailSignToken="+encodeURIComponent("irpa-payment-authoriser."+id+"."+authoriserSecret);
           const sent=await sendAuthoriserNotice({email:record.authoriserEmail,link,kind:"authoriser-signed-payee",signerId:row.signerId});
           if(sent?.accepted!==true)throw new Error("Payment-sheet authoriser email was not accepted by SMTP.");
@@ -1127,7 +1125,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       record.compiledAuthorisedSignerIds=record.signers.filter(row=>row.status==="AUTHORISED").map(row=>String(row.signerId));
       record.compiledAuthorisedAt=at;
       for(const event of decisionEvents)await appendAudit(record,event);
-      if(allDecided){record.authoriserSessionTokenHash=null;record.authoriserSessionStatus="used";record.authoriserSessionExpiresAt=null;}
+      if(allDecided){record.authoriserSessionTokenHash=null;record.authoriserSessionStatus="used";record.authoriserSessionExpiresAt=null;record.authoriserTokenStatus="decided";record.authoriserTokenHistory=(record.authoriserTokenHistory||[]).map(item=>({...item,status:"decided",decidedAt:at}));}
       await saveRecord(record);
       if(previousCompiledStorageId&&previousCompiledStorageId!==compiled.storageId){try{await storage.delete?.(previousCompiledStorageId);}catch{/* keep the committed decision when best-effort stale compilation cleanup fails */}}
       let requesterNotificationStatus="NOT_CONFIGURED";
