@@ -175,16 +175,17 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["SIGNED","SENT"]);
  assert.equal(current.status,"IN_PROGRESS","a partially signed structured sheet remains in progress");
- assert.equal(current.authoriserStatus,"NO_AUTHORISER");
+ assert.equal(current.authoriserStatus,"ASSIGNED","the delegated authoriser is nominated before invitations are sent");
 
  const requesterRegister=await call("/api/payment-sheets/"+sheetId+"/manage");
  assert.equal(requesterRegister.status,200);
- assert.equal((await requesterRegister.json()).canReassignAuthoriser,true,"the requester receives the assignment control after a payee signs");
+ assert.equal((await requesterRegister.json()).canReassignAuthoriser,false,"the delegated authoriser is already assigned before payee signing");
  const rejectedNomination=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"unknown@example.org"}});
- assert.equal(rejectedNomination.status,200);
- assert.equal((await rejectedNomination.json()).authoriserAssigned,false,"an unauthorised email is returned as no authoriser");
+ assert.equal(rejectedNomination.status,403,"an undelegated replacement authoriser is refused");
+ assert.equal((await rejectedNomination.json()).code,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
  current=await meta.get("paymentSheets",sheetId);
- assert.equal(current.authoriserStatus,"NO_AUTHORISER");
+ assert.equal(current.authoriserStatus,"ASSIGNED","the valid delegate remains assigned when an invalid replacement is refused");
+ assert.equal(current.authoriserEmail,"delegate@example.org");
  const assigned=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"delegate@example.org"}});
  assert.equal(assigned.status,200);
  assert.equal((await assigned.json()).authoriserAssigned,true);
