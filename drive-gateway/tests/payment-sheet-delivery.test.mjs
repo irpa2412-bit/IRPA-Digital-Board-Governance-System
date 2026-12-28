@@ -58,6 +58,10 @@ test("authorised row delivery reaches the named Implementer and register-resolve
  });
  assert.equal(result.allDecided,true);
  assert.equal(result.requesterNotificationStatus,"SENT");
+ assert.equal(notifications.some(item=>item.email==="requester@example.org"),true,"requester receives the decision notice");
+ const archived=await meta.get("paymentSheets",ID);
+ assert.equal(archived.signers[0].status,"AUTHORISED","the authorised decision is retained in the payment-sheet archive");
+ assert.ok(archived.audit.some(event=>event.event==="PAYMENT_SIGNER_AUTHORISED"),"the audit archive records the authorisation event");
  assert.deepEqual(result.recipientDeliveryStatuses.map(item=>item.recipientRole),["IMPLEMENTER","FINANCE"]);
  assert.equal(result.compiledFinanceNotificationStatus,"SENT");
  assert.equal(notifications.some(item=>item.email==="implementer@example.org"&&item.kind==="payment-sheet-implementer-delivery"),true);
