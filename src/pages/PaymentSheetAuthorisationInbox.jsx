@@ -50,7 +50,7 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
     setDecisions(nextDecisions);
   }catch(e){if(sequence!==refreshSequence.current)return;const reason=e?.message||"Unable to retrieve Payment Sheet authorisations.";setAvailable(false);setAuthority(null);setTasks([]);setDecisions({});setSignatureProfile(null);setSignatureProfileError("");setConfirmedSignature("");setAvailabilityReason("No authorisation items are shown: "+reason);setError(reason);}
   finally{if(sequence===refreshSequence.current)setLoading(false);}
- },[gateway]);
+ },[gateway,sheetId]);
  useEffect(()=>{const unsubscribe=onAuthStateChanged(auth,user=>{void refresh(user);});return ()=>{unsubscribe();refreshSequence.current++;};},[refresh]);
  const update=(sheetId,signerId,field,value)=>{
   if(field==="decision"){setConfirmedSignature("");setSignaturePadOpen(false);}

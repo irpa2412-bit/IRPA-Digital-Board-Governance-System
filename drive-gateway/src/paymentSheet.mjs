@@ -1075,9 +1075,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(capacity==="DELEGATE"&&(!delegationId||edUid===uid))throw fail("A current ED delegation record is required for an alternate authoriser.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
       if(!["OFFICE_HOLDER","DELEGATE"].includes(capacity))throw fail("The resolved authority record has no valid office-holder or delegation capacity.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
       if(uid!==String(record.authoriserUid||"")||record.authoriserStatus!=="ASSIGNED")throw fail("The signed-in UID is not the currently selected authoriser for this Payment Sheet.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
+      if(uid===String(record.requesterUid||"")||uid===String(record.documentOwnerUid||""))throw fail("The requester/document owner cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
        const accessDeclaration=record.authoriserAccessDeclaration;
        if(accessDeclaration?.accepted!==true||accessDeclaration.version!==PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION||String(accessDeclaration.actorUid||"")!==uid)throw fail("Accept the Payment Sheet authorisation access-category declaration before deciding rows.",403,"PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED");
-      if(uid===String(record.requesterUid||"")||uid===String(record.documentOwnerUid||""))throw fail("The requester/document owner cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
       if(!Array.isArray(decisions)||decisions.length!==1)throw fail("Authorise or reject one signed payee row at a time.",422,"PAYMENT_SHEET_ONE_ROW_AT_A_TIME");
       const validatedSignature=await validateSignatureInput(signature);
       if(validatedSignature.type!=="drawn")throw fail("A drawn or explicitly confirmed saved PNG signature is required for Payment Sheet authorisation.",422,"PAYMENT_SHEET_AUTHORISER_SIGNATURE_REQUIRED");

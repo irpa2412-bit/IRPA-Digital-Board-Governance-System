@@ -250,7 +250,11 @@ test("the Gateway authorisation route requires a signed-in selected current auth
  const legacy=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/open",{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:ID+"."+"9".repeat(64)})
  }),ctxFor(null));
- assert.equal(legacy,null,"the former bearer authoriser route is not registered");
+ assert.equal(legacy.status,401,"the former bearer authoriser POST route is refused without sign-in");
+  const legacySignedIn=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/open",{
+   method:"POST",headers:{"content-type":"application/json","Authorization":"Bearer synthetic-id-token"},body:JSON.stringify({token:ID+"."+"9".repeat(64)})
+  }),ctxFor({uid:"ed-1",email:"ed@example.org",emailVerified:true}));
+  assert.equal(legacySignedIn.status,405,"a signed-in account still cannot use the former bearer authoriser POST route");
  const anonymous=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE})
  }),ctxFor(null));

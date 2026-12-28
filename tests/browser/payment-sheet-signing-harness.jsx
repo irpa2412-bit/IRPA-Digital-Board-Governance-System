@@ -12,7 +12,6 @@ import {copyAllowedPaymentRegions,ensurePaymentPdfJsMapCompatibility} from "../.
 ensurePaymentPdfJsMapCompatibility();
 pdfjsLib.GlobalWorkerOptions.workerPort=new PdfWorker();
 const params=new URLSearchParams(window.location.search);
-const owner=params.get("mode")==="owner";
 window.__paymentSheetMaskPixelProbe=()=>{
  const source=document.createElement("canvas");source.width=100;source.height=100;
  const src=source.getContext("2d");
