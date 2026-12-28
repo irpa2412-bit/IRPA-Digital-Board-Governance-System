@@ -43,7 +43,7 @@ const ctx={
 const server=http.createServer(async(req,res)=>{
  if(req.url==="/health"){res.writeHead(200,{"content-type":"application/json"});res.end(JSON.stringify({ok:true,environment:"TEST",routeHandler:"handlePaymentSheetRoute"}));return;}
  if(req.url==="/__test/emails"){res.writeHead(200,{"content-type":"application/json","access-control-allow-origin":"*"});res.end(JSON.stringify({emails}));return;}
- const testRecordMatch=req.url.match(/^\\/__test\\/payment-sheets\\/([A-Za-z0-9_-]{8,80})$/);
+ const testRecordMatch=req.url.match(/^\/__test\/payment-sheets\/([A-Za-z0-9_-]{8,80})$/);
  if(testRecordMatch){const record=await meta.get("paymentSheets",testRecordMatch[1]);if(!record){res.writeHead(404,{"content-type":"application/json"});res.end(JSON.stringify({ok:false}));return;}res.writeHead(200,{"content-type":"application/json","access-control-allow-origin":"*"});res.end(JSON.stringify({ok:true,id:record.id,status:record.status,rows:(record.signers||[]).map(row=>({signerId:row.signerId,status:row.status})),auditEvents:(record.audit||[]).map(event=>event.event),deliveryNotifications:(record.signers||[]).flatMap(row=>row.deliveryNotifications||[])}));return;}
  if(req.url==="/__test/verify-email"&&req.method==="POST"){
   try{
