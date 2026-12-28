@@ -59,11 +59,14 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  const syntheticEmail=role=>["irpa","test",role].join("-")+"@example.invalid";
  const senderEmail=syntheticEmail("sender"),signer1Email=syntheticEmail("signer"),signer2Email=syntheticEmail("signer2"),signer3Email=syntheticEmail("signer3");
  const externalRequests=[];
+ let authoriserToken="";
  page.on("request",requestEvent=>{const url=new URL(requestEvent.url());if(url.protocol!=="blob:"&&!["127.0.0.1","localhost"].includes(url.hostname))externalRequests.push(requestEvent.url());});
  await page.setViewportSize({width:390,height:844});
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender");
  await expect(page.getByRole("heading",{name:"Payment Sheet"})).toBeVisible();
  await page.getByLabel("Payment Sheet authoriser email").fill("delegate@example.org");
+ await page.getByLabel("Payment Sheet implementer email").fill("implementer@example.org");
+ await page.getByLabel("Payment Sheet Finance attendant UID").fill("synthetic-finance-uid");
  await assertPaymentSheetContrast(page,"palette");
  await expect(page.getByLabel("Payment sheet title")).toHaveCount(0);
  await expect(page.getByLabel("Payment period")).toHaveCount(0);
@@ -209,7 +212,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  expect(authoriserMail?.link,"delegated authoriser is emailed only after this payee finalises").toBeTruthy();
  const authoriserEmailToken=new URL(authoriserMail.link).searchParams.get("emailSignToken");
  expect(authoriserEmailToken).toMatch(/^irpa-payment-authoriser\\./);
- const authoriserToken=authoriserEmailToken.replace(/^irpa-payment-authoriser\\./,"");
+ authoriserToken=authoriserEmailToken.replace(/^irpa-payment-authoriser\\./,"");
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?paymentAuthoriserToken="+encodeURIComponent(authoriserToken));
  await expect(page.locator('[data-payment-sheet-authoriser-page="true"]')).toBeVisible({timeout:20000});
  await expect(page.getByRole("heading",{name:"Authoriser review — confidential payment sheet"})).toBeVisible();
@@ -300,6 +303,35 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await expect(page.locator("tbody tr").nth(2).locator("td").nth(1)).toHaveText("Pending");
  await assertPaymentSheetContrast(page,"owner");
  await page.screenshot({path:test.info().outputPath("16-owner-collection-signed-and-pending.png"),fullPage:true});
+ await page.goto("/tests/browser/structured-payment-sheet-harness.html?paymentAuthoriserToken="+encodeURIComponent(authoriserToken));
+ await expect(page.getByText("Payee One")).toBeVisible({timeout:20000});
+ await expectAllPaymentSheetPagesRendered(page);
+ await page.getByLabel("Decision for Payee One").selectOption("AUTHORISED");
+ const authoriserCanvas=page.getByLabel("Draw authoriser signature"),authoriserBounds=await authoriserCanvas.boundingBox();
+ expect(authoriserBounds).toBeTruthy();
+ await page.mouse.move(authoriserBounds.x+35,authoriserBounds.y+90);
+ await page.mouse.down();
+ await page.mouse.move(authoriserBounds.x+110,authoriserBounds.y+65,{steps:8});
+ await page.mouse.move(authoriserBounds.x+180,authoriserBounds.y+100,{steps:8});
+ await page.mouse.move(authoriserBounds.x+250,authoriserBounds.y+60,{steps:8});
+ await page.mouse.up();
+ await page.getByRole("button",{name:"Submit authorisation decisions"}).click();
+ await expect(page.getByText("Decisions recorded. Refresh signed payee rows to review any later signatures.")).toBeVisible({timeout:20000});
+ const deliveryEmailsResponse=await request.get("http://127.0.0.1:4176/__test/emails");
+ const deliveryEmails=(await deliveryEmailsResponse.json()).emails;
+ expect(deliveryEmails.some(item=>item.kind==="requester-authorisation-notice"&&item.email===senderEmail)).toBe(true);
+ expect(deliveryEmails.some(item=>item.kind==="payment-sheet-implementer-delivery"&&item.email==="implementer@example.org")).toBe(true);
+ expect(deliveryEmails.some(item=>item.kind==="payment-sheet-finance-delivery"&&item.email==="finance@example.org")).toBe(true);
+ const archiveResponse=await request.get("http://127.0.0.1:4176/__test/payment-sheets/"+encodeURIComponent(createdId));
+ const archive=await archiveResponse.json();
+ expect(archive.rows.find(row=>row.signerId===firstSignerId)?.status).toBe("AUTHORISED");
+ expect(archive.auditEvents).toContain("PAYMENT_SIGNER_AUTHORISED");
+ expect(archive.auditEvents).toContain("PAYMENT_SHEET_AUTHORISED_DOCUMENT_DELIVERY_SENT");
+ expect(archive.deliveryNotifications).toContainEqual({signerId:firstSignerId,recipientRole:"IMPLEMENTER",status:"SENT"});
+ expect(archive.deliveryNotifications).toContainEqual({signerId:firstSignerId,recipientRole:"FINANCE",status:"SENT"});
+ await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender&paymentRequesterSheet="+encodeURIComponent(createdId));
+ await expect(page.locator("tbody tr").nth(0).locator("td").nth(1)).toHaveText("Authorised",{timeout:20000});
+ await page.screenshot({path:test.info().outputPath("17-requester-authorisation-and-delivery-receipt.png"),fullPage:true});
  const ownerTestRows=[
   ["sheetId","signerEmail","dailyAmountTZS","days","rowTotalTZS","ownerStatus","typedBankName","acceptedSuggestedBIC","savedManualBIC"],
   [createdId,signer1Email,25000,4,100000,"SIGNED","Accessbank","ACTZTZTZ","MANATZTX"],
