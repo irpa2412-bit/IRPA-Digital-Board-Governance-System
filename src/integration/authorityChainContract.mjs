@@ -88,6 +88,8 @@ export function validateAuthorityResponse(response = {}, expected = {}, options 
     fail("Authority response contract version is missing or incompatible.", "CONTRACT_VERSION_MISMATCH");
   if (!validPortal(sourcePortal) || sourcePortal !== expectedSourcePortal)
     fail("Authority response source does not match the requested source.", "SOURCE_MISMATCH");
+  if (response.requesterUid !== expected.requesterUid || !text(response.requesterUid))
+    fail("Authority response requester does not match the authenticated inquiry actor.", "REQUESTER_MISMATCH");
   if (response.subjectUid !== expected.subjectUid || !text(response.subjectUid))
     fail("Authority response subject does not match the requested subject.", "SUBJECT_MISMATCH");
   if (response.purpose !== expected.purpose || !text(response.purpose))
@@ -106,6 +108,9 @@ export function validateAuthorityResponse(response = {}, expected = {}, options 
     fail("Authority response must identify its source record references.", "MISSING_SOURCE_REFERENCES");
   if (!response.data || typeof response.data !== "object" || Array.isArray(response.data))
     fail("Authority response data must be a structured object.", "INVALID_RESPONSE_DATA");
+  if (!Array.isArray(expected.requestedFields) || expected.requestedFields.length === 0 ||
+      Object.keys(response.data).some(field => !expected.requestedFields.includes(field)))
+    fail("Authority response contains fields outside the inquiry allowlist.", "FIELD_ALLOWLIST_VIOLATION");
 
   if (sourcePortal === AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS) {
     if (responseType !== "AUTHORIZATION_DECISION" ||
