@@ -36,7 +36,7 @@ test("owner collection page fits a phone viewport and keeps rows readable",async
  page.on("response",response=>{if(response.url().includes("/api/payment-sheets/"))console.log("[PAYMENT_SHEET_OWNER_RESPONSE]",response.status(),response.url());});
  await page.setViewportSize({width:360,height:800});
  const ownerAssetSessionHeaders=[];
- await page.route("**/api/payment-sheets/finance-attendants",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,attendants:[{uid:"finance-attendant-uid",displayName:"Finance Attendant",sourceCollection:"employees",engagementType:"Staff"}]})}));
+ await page.route("**/api/payment-sheets/PAY-test1234/finance-attendants",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,attendants:[{uid:"finance-attendant-uid",displayName:"Finance Attendant",sourceCollection:"employees",engagementType:"Staff"}]})}));
  await page.route("**/api/payment-sheets/PAY-test1234/finance-attendant",async route=>{expect(route.request().postDataJSON().financeAttendantUid).toBe("finance-attendant-uid");return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,financeAttendant:{uid:"finance-attendant-uid",displayName:"Finance Attendant",sourceCollection:"employees"}})});});
  await page.route(/\/api\/payment-sheets\/PAY-test1234\/(?:collection|source\.pdf|compiled\.pdf|requester-signed\/s1\.pdf|requester-payment-details\/s1\.pdf)(?:\?.*)?$/,async route=>{
   const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET, OPTIONS","access-control-allow-headers":"authorization, x-payment-session, content-type","access-control-expose-headers":"x-document-sha256"};
