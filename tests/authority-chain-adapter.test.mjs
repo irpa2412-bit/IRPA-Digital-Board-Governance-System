@@ -108,10 +108,15 @@ test("Authorization & Approvals evaluates the exact validated context received t
     requestedFields: ["authorityContext", "subjectIdentityLinks", "appointmentIdentityLinks"]
   });
   assert.deepEqual(evaluated.authorityContext, {
-    authorityContext: { nodeRef: "PCU:ORG_NODE:executive-directorate", mandateRef: "PCU:MANDATE:mandate-1" }
+    authorityContext: { positionUid: "pcu-position-uid-ed", positionRef: "PCU:POSITION:position-1", mandateRef: "PCU:MANDATE:mandate-1" },
+    subjectIdentityLinks: [{ uid: "subject-1", identityProvider: "FIREBASE_AUTH", identityVerified: true, tenantId: "irpa", recordRef: "adminProfiles/personnel/subject-1", permissionsActivated: false, grantedClaims: [] }],
+    appointmentIdentityLinks: [
+      { resolved: true, binding: { bindingValidated: true, tenantId: "irpa", positionUid: "pcu-position-uid-ed", personUid: "subject-1", appointmentUid: "appointment-1", appointmentStatus: "ACTIVE", effectiveFrom: "2026-12-01T00:00:00.000Z", effectiveTo: null, permissionsActivated: false, authorityActivated: false, grantedClaims: [], positionSourceRef: "PCU:POSITION:position-1", personSourceRef: "people/person-1", appointmentSourceRef: "adminProfiles/appointments/appointment-1", positionAuthorityContextRef: "PCU:POSITION:position-1" } },
+      { resolved: true, binding: { bindingValidated: true, tenantId: "irpa", positionUid: "pcu-position-uid-ed", personUid: "subject-1", appointmentUid: "appointment-previous", appointmentStatus: "REVOKED", effectiveFrom: "2025-01-01T00:00:00.000Z", effectiveTo: "2026-01-01T00:00:00.000Z", permissionsActivated: false, authorityActivated: false, grantedClaims: [], positionSourceRef: "PCU:POSITION:position-1", personSourceRef: "people/person-1", appointmentSourceRef: "adminProfiles/appointments/appointment-previous", positionAuthorityContextRef: "PCU:POSITION:position-1" } }
+    ]
   });
   assert.deepEqual(evaluated.authorityContextRecordRefs, [
-    "adminProfiles/personnel/subject-1", "PCU:ORG_NODE:executive-directorate"
+    "adminProfiles/personnel/subject-1", "people/person-1", "PCU:POSITION:position-1", "adminProfiles/appointments/appointment-1", "adminProfiles/appointments/appointment-previous"
   ]);
   assert.equal(evaluated.principal.uid, "requester-1");
   assert.equal(evaluated.principal.identityProvider, "FIREBASE_AUTH");
@@ -129,7 +134,7 @@ test("Authorization & Approvals evaluates the exact validated context received t
   assert.equal(result.permissionsActivated, false);
   assert.deepEqual(result.grantedClaims, []);
   assert.equal(audits[0].outcome, "ALLOW");
-  assert.ok(audits[0].sourceRecordRefs.includes("PCU:ORG_NODE:executive-directorate"));
+  assert.ok(audits[0].sourceRecordRefs.includes("PCU:POSITION:position-1"));
   assert.ok(audits[0].sourceRecordRefs.includes("adminProfiles/appointments/appointment-1"));
   assert.ok(audits[0].sourceRecordRefs.includes("adminProfiles/appointments/appointment-previous"));
   assert.equal("authorityContext" in audits[0], false);
@@ -163,7 +168,7 @@ test("authorization evaluation fails closed when its decision service is absent"
     ...inquiry,
     requesterPortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
     sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
-    requestedFields: ["authorityContext", "subjectIdentityLinks"]
+    requestedFields: ["authorityContext", "subjectIdentityLinks", "appointmentIdentityLinks"]
   }), error => error.code === "AUTHORIZATION_SERVICE_UNAVAILABLE");
 });
 
