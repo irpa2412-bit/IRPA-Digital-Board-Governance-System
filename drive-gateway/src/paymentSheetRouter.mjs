@@ -80,6 +80,8 @@ export async function handlePaymentSheetRoute(request,ctx){
  const manageMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/manage$/);
  const payerMethodMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/payment-method$/);
  const particularsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/particulars$/);
+ const replaceInvitationMatch=path.match(/^\\/api\\/payment-sheets\\/([A-Za-z0-9_-]{8,80})\\/signers\\/([A-Za-z0-9_-]{1,100})\\/invitation\\/replace$/);
+ const revokeInvitationMatch=path.match(/^\\/api\\/payment-sheets\\/([A-Za-z0-9_-]{8,80})\\/signers\\/([A-Za-z0-9_-]{1,100})\\/invitation\\/revoke$/);
  const mobileMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/mobile-verification$/);
  const paidMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/paid$/);
  const requesterSignedMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-signed\/([A-Za-z0-9_-]{1,100})\.pdf$/);
@@ -232,6 +234,16 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{throw fail("The payer-selected payment method is required.");}
    const result=await withPaymentSheetLock(ctx,payerMethodMatch[1],()=>service.setRequesterPaymentMethod({id:payerMethodMatch[1],signerId:payerMethodMatch[2],paymentMethod:body.paymentMethod,actor:user}));
    return json(result,200,{"cache-control":"no-store",...headers});
+  }
+  if(method==="POST"&&replaceInvitationMatch){
+   const user=await requireFreshUser(ctx,request),sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
+   const result=await withPaymentSheetLock(ctx,replaceInvitationMatch[1],()=>service.replaceSignerInvitation({id:replaceInvitationMatch[1],signerId:replaceInvitationMatch[2],actor:user,sendLink,appUrl:ctx.appUrl}));
+   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+  }
+  if(method==="POST"&&revokeInvitationMatch){
+   const user=await requireFreshUser(ctx,request);
+   const result=await withPaymentSheetLock(ctx,revokeInvitationMatch[1],()=>service.revokeSignerInvitation({id:revokeInvitationMatch[1],signerId:revokeInvitationMatch[2],actor:user}));
+   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="POST"&&particularsMatch){
    let body;try{body=await request.json();}catch{throw fail("Payment particulars are required.");}
