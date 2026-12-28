@@ -316,8 +316,16 @@ export async function handlePaymentSheetRoute(request,ctx){
   if(method==="POST"&&sendMatch){
    const user=await requireFreshUser(ctx,request);
    const requester=await requireRegisteredRequester(ctx,user);
+   if(typeof ctx.resolvePaymentSheetAuthoriserUid!=="function")throw fail("The current Employee Register and ED-delegation UID resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
    const sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
-   const result=await withPaymentSheetLock(ctx,sendMatch[1],()=>service.dispatchInvitations({id:sendMatch[1],actor:requester,appUrl:ctx.appUrl,sendLink}));
+   const result=await withPaymentSheetLock(ctx,sendMatch[1],async()=>{
+    const assignedRecord=await ctx.firestore.get("paymentSheets",sendMatch[1]);
+    const assignedUid=String(assignedRecord?.authoriserUid||"");
+    if(assignedRecord?.documentType!=="PAYMENT_SHEET"||assignedRecord?.authoriserStatus!=="ASSIGNED"||!assignedUid)throw fail("A current Executive Director or active ED delegate must be assigned before invitations are sent.",409,"PAYMENT_SHEET_DELEGATED_AUTHORISER_REQUIRED");
+    const authority=await ctx.resolvePaymentSheetAuthoriserUid(assignedUid);
+    if(String(authority?.uid||"")!==assignedUid)throw fail("The assigned authoriser no longer has current Executive Director authority or an active ED delegation. No invitations were sent.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+    return service.dispatchInvitations({id:sendMatch[1],actor:requester,appUrl:ctx.appUrl,sendLink});
+   });
    return json({ok:true,...result},200,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&openMatch){
