@@ -46,7 +46,7 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
     setSessionToken(activeSession);
     setParticulars({...openData.signer.particulars,paymentMethod:signerPaymentMethod});
     setParticularsReady(openData.signer.particularsReady===true);setConfirmParticulars(false);
-    try{window.history.replaceState({},document.title,window.location.pathname+window.location.hash);}catch{}
+    // Keep the bearer invitation in the URL so refresh, back and reopening can renew the item session.
     return;
    }
    await auth.authStateReady?.();
