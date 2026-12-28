@@ -278,7 +278,7 @@ export async function handlePaymentSheetRoute(request,ctx){
     const assigned=await service.authoriserSessionIdentity({id:authorisationMatch[1],sessionToken});
     const authority=await ctx.resolvePaymentSheetAuthoriserUid(assigned.uid);
     if(String(authority?.uid||"")!==String(assigned.uid||""))throw fail("The assigned authoriser is no longer eligible to decide this Payment Sheet.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
-    return service.authoriseRows({id:authorisationMatch[1],authoriserSessionToken:sessionToken,authority,decisions:body.decisions,appUrl:ctx.appUrl});
+    return service.authoriseRows({id:authorisationMatch[1],authoriserSessionToken:sessionToken,authority,decisions:body.decisions,signature:body.signature,appUrl:ctx.appUrl});
    });
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
