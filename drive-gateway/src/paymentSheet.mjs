@@ -923,7 +923,23 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await saveRecord(record);
       return {ok:true,id:record.id,authoriserEmail:nextEmail,authoriserStatus:"ASSIGNED",authoriserAssigned:true,authoriserAuthorityRole:nomination.authorityRole||null,reasonCode:null};
     },
-    async authoriseRows({id,actor,authority,decisions,appUrl=""}) {
+    async authorisationOverview({id,actor,authority}) {
+      const record=await getRecord(id),uid=String(actor?.uid||"");
+      if(!isStructuredPaymentSheet(record))throw fail("Per-signer authorisation applies only to the current structured Payment Sheet workflow.",409,"PAYMENT_SHEET_STAGE2_RECORD_REQUIRED");
+      if(!uid||authority?.uid!==uid||!["Executive Director","ED Delegate"].includes(String(authority?.authorityRole||""))||!String(authority?.edUid||""))throw fail("The current Executive Director or a current ED delegate must be resolved by the Gateway before a decision.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
+      if(authority.authorityRole==="Executive Director"&&String(authority.edUid)!==uid)throw fail("The Executive Director office-holder identity does not match the authenticated actor.",403,"PAYMENT_SHEET_ED_IDENTITY_MISMATCH");
+      if(authority.authorityRole==="ED Delegate"&&(authority.capacity!=="DELEGATE"||!String(authority.delegationId||"")))throw fail("A valid ED delegation record is required for an alternate authoriser.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+      if(uid===String(record.requesterUid||"")||uid===String(record.documentOwnerUid||""))throw fail("The requester/document owner cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+      if(record.authoriserStatus!=="ASSIGNED"||String(record.authoriserUid||"")!==uid||clean(record.authoriserEmail).toLowerCase()!==clean(actor?.email).toLowerCase()||actor?.emailVerified!==true)throw fail("No authoriser is assigned to this verified account. The requester must assign an authorised ED or ED delegate before authorisation.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
+      const rows=[];
+      for(const row of record.signers||[]){
+        if(row.status!=="SIGNED")continue;
+        const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):{};
+        rows.push({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),status:String(row.status),amount:row.amount,currency:row.currency||record.currency||"TZS",paymentMethod:row.paymentMethod,signedAt:row.signedAt||null,particulars,mobileNumberVerified:row.mobileNumberVerified===true,flagged:row.flagged===true,confirmed:row.confirmed===true,rejectionReason:row.rejectionReason||""});
+      }
+      return {ok:true,id:record.id,title:record.title,period:record.period,status:record.status,authoriser:{uid,displayName:clean(actor?.displayName||actor?.name||actor?.email),authorityRole:authority.authorityRole,delegated:authority.authorityRole==="ED Delegate"},rows};
+    },
+    async authoriseRows({id,actor,authority,decisions,signature,appUrl=""}) {
       const record=await getRecord(id),uid=String(actor?.uid||"");
       if(!isStructuredPaymentSheet(record))throw fail("Per-signer authorisation applies only to the current structured Payment Sheet workflow.",409,"PAYMENT_SHEET_STAGE2_RECORD_REQUIRED");
       if(!uid||authority?.uid!==uid||!["Executive Director","ED Delegate"].includes(String(authority?.authorityRole||""))||!String(authority?.edUid||""))throw fail("The current Executive Director or a current ED delegate must be resolved by the Gateway before a decision.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
@@ -931,6 +947,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(authority.authorityRole==="ED Delegate"&&(authority.capacity!=="DELEGATE"||!String(authority.delegationId||"")))throw fail("A valid ED delegation record is required for an alternate authoriser.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
       if(uid===String(record.requesterUid||"")||uid===String(record.documentOwnerUid||""))throw fail("The requester/document owner cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
       if(record.authoriserStatus!=="ASSIGNED"||String(record.authoriserUid||"")!==uid||clean(record.authoriserEmail).toLowerCase()!==clean(actor?.email).toLowerCase()||actor?.emailVerified!==true)throw fail("No authoriser is assigned to this verified account. The requester must assign an authorised ED or ED delegate after payee signing.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
+      const checkedAuthoriserSignature=await validateSignatureInput(signature);
       if(!Array.isArray(decisions)||decisions.length<1||decisions.length>10)throw fail("Select at least one signed signer row for authorisation.",422,"PAYMENT_SHEET_DECISIONS_REQUIRED");
       const seen=new Set(),prepared=[];
       for(const decision of decisions){
@@ -950,6 +967,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const at=now().toISOString(),decisionEvents=[];
       for(const item of prepared){
         const {row,choice,reason}=item;
+        const signatureBytes=new TextEncoder().encode(JSON.stringify({type:checkedAuthoriserSignature.type,value:checkedAuthoriserSignature.value,authoriserUid:uid,authoriserEmail:clean(actor?.email).toLowerCase(),signerId:String(row.signerId),signedAt:at}));
+        const signatureStorageId=await privatePut("payment-sheets/"+id+"/authorisation/"+row.signerId+"/signature.json",signatureBytes,"application/json","AUTHORISER_SIGNATURE");
+        const signatureHash=await sha256Hex(signatureBytes);
         const evidence={
           decision:choice,
           actorUid:uid,
@@ -958,6 +978,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           edUid:String(authority.edUid),
           delegationId:authority.delegationId||null,
           decidedAt:at,
+          signatureStorageId,
+          signatureHash,
           reason:choice==="REJECTED"?reason:(reason||null)
         };
         row.status=choice;
@@ -979,7 +1001,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           delegationId:evidence.delegationId,
           at,
           reason:evidence.reason,
-          signedHash:row.signedHash
+          signedHash:row.signedHash,
+          authoriserSignatureHash:signatureHash
         });
       }
       updateStructuredPaymentSheetStatus(record);
