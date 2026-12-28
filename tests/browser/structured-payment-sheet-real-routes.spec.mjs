@@ -154,8 +154,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  expect(signerCopyText).not.toContain(signer3Email);
  expect(signerCopyText).not.toContain("54000");
  expect(signerCopyText).not.toContain("24000");
- const signer1Identity=await page.evaluate(async()=>({token:await window.__testAuth.currentUser.getIdToken(true)}));
- const changedSignerId=await request.get("http://127.0.0.1:4176/api/payment-sheets/"+encodeURIComponent(secondTokenParts[0])+"/signers/"+encodeURIComponent(secondTokenParts[1])+"/copy.pdf",{headers:{Authorization:"Bearer "+signer1Identity.token,"X-Payment-Session":signer1SessionToken}});
+ const changedSignerId=await request.get("http://127.0.0.1:4176/api/payment-sheets/"+encodeURIComponent(secondTokenParts[0])+"/signers/"+encodeURIComponent(secondTokenParts[1])+"/copy.pdf",{headers:{"X-Payment-Session":signer1SessionToken}});
  expect(changedSignerId.status()).toBe(403);
  for(const payload of signerNetworkResponses){expect(payload).not.toContain(signer2Email);expect(payload).not.toContain(signer3Email);expect(payload).not.toContain("54000");expect(payload).not.toContain("24000");}
  await expect(page.getByText(/Payment method selected by payer: Bank transfer/)).toBeVisible();
@@ -197,6 +196,23 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  const payeeSigningElapsedMs=Date.now()-payeeSigningStartedAt;
  console.log("[PAYMENT_SHEET_PAYEE_SIGNING_ELAPSED_MS]",payeeSigningElapsedMs);
  expect(payeeSigningElapsedMs,"a payee must complete the signing experience in under 60 seconds").toBeLessThan(60000);
+ const afterFirstPayeeResponse=await request.get("http://127.0.0.1:4176/__test/emails");
+ const afterFirstPayeeMail=await afterFirstPayeeResponse.json();
+ const authoriserMail=afterFirstPayeeMail.emails.find(item=>item.kind==="authoriser-signed-payee"&&item.email==="delegate@example.org");
+ expect(authoriserMail?.link,"delegated authoriser is emailed only after this payee finalises").toBeTruthy();
+ const authoriserEmailToken=new URL(authoriserMail.link).searchParams.get("emailSignToken");
+ expect(authoriserEmailToken).toMatch(/^irpa-payment-authoriser\\./);
+ const authoriserToken=authoriserEmailToken.replace(/^irpa-payment-authoriser\\./,"");
+ await page.goto("/tests/browser/structured-payment-sheet-harness.html?paymentAuthoriserToken="+encodeURIComponent(authoriserToken));
+ await expect(page.locator('[data-payment-sheet-authoriser-page="true"]')).toBeVisible({timeout:20000});
+ await expect(page.getByRole("heading",{name:"Authoriser review — confidential payment sheet"})).toBeVisible();
+ await expect(page.getByText("Payee One")).toBeVisible();
+ await expect(page.locator('iframe[title="Complete signed payment sheet"]')).toHaveAttribute("src",/^blob:/);
+ await page.screenshot({path:test.info().outputPath("12-authoriser-complete-signed-document-phone.png"),fullPage:true});
+ await page.reload();
+ await expect(page.getByText("Payee One")).toBeVisible({timeout:20000});
+ await expect(page.locator('iframe[title="Complete signed payment sheet"]')).toHaveAttribute("src",/^blob:/);
+ await page.screenshot({path:test.info().outputPath("12b-authoriser-complete-signed-document-reopened.png"),fullPage:true});
  await expect.poll(async()=>{const response=await request.get("http://127.0.0.1:4176/__test/emails");const data=await response.json();return data.emails.some(item=>item.kind==="requester-notice"&&item.email===senderEmail);}).toBe(true);
  await page.screenshot({path:test.info().outputPath("12-signer-completion.png"),fullPage:true});
  const secondMail=mail.emails.find(item=>item.kind==="signer"&&item.email===signer2Email);
