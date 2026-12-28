@@ -108,7 +108,7 @@ test("delegated authoriser bearer link survives reload and reviews the complete 
  await page.setViewportSize({width:360,height:800});
  const session="PAY-test1234.authoriser.session-secret";
  const completePdfDoc=await PDFDocument.create();
- completePdfDoc.addPage([612,792]).drawText("COMPLETE SIGNED PAYMENT SHEET — PAYEE ONE",{x:42,y:720});
+ completePdfDoc.addPage([612,792]).drawText("COMPLETE SIGNED PAYMENT SHEET - PAYEE ONE",{x:42,y:720});
  completePdfDoc.addPage([612,792]).drawText("PAYEE PARTICULARS AND SIGNATURE PAGE",{x:42,y:720});
  const completePdf=new Uint8Array(await completePdfDoc.save());
  const completePdfHash=createHash("sha256").update(completePdf).digest("hex");
