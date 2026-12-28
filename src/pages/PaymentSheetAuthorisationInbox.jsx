@@ -85,6 +85,7 @@ export default function PaymentSheetAuthorisationInbox(){
   </div>
   {loading&&<p role="status">Checking pending authorisations…</p>}
   {error&&<p role="alert">{error}</p>}
+  {signatureProfileError&&<p role="alert">{signatureProfileError}</p>}
   {message&&<p role="status">{message}</p>}
   {!loading&&!available&&<p role="status" data-testid="payment-sheet-authorisation-empty-reason">{availabilityReason}</p>}
   {!loading&&available&&tasks.length===0&&<p role="status" data-testid="payment-sheet-authorisation-empty-reason">No signed signer rows are currently awaiting your decision. This authorisation pane remains open; refresh to check again.</p>}
@@ -115,7 +116,7 @@ export default function PaymentSheetAuthorisationInbox(){
    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginTop:10}}>
     <span>{signatureProfileError?"Saved Signature Profile could not be verified; authorisation is blocked.":confirmedSignature?"Signature confirmed for this decision.":signatureProfile?"Saved Signature Profile specimen available; confirm it before submission.":"No saved signature profile found; draw your signature before submission."}</span>
     <button type="button" className="secondary-button" onClick={()=>setSignaturePadOpen(true)} disabled={loading||Boolean(busyId)||Boolean(signatureProfileError)}>{signatureProfile?"Confirm my saved signature":"Draw my signature"}</button>
-    <button type="button" style={button} onClick={()=>void submit(task)} disabled={loading||busyId===task.id||Boolean(busyId)}>{busyId===task.id?"Recording…":"Submit selected decision"}</button>
+    <button type="button" style={button} onClick={()=>void submit(task)} disabled={loading||busyId===task.id||Boolean(busyId)||Boolean(signatureProfileError)}>{busyId===task.id?"Recording…":"Submit selected decision"}</button>
    </div>
   </article>)}
   {signaturePadOpen&&<SignatureFieldConfirmationPad field={{type:"Signature",page:1,x:0,y:0}} savedSignatureUrl={signatureProfile?.signatureUrl||""} allowDraw={!signatureProfile?.signatureUrl} allowTyped={false} onCancel={()=>setSignaturePadOpen(false)} onConfirm={async value=>{setConfirmedSignature(value);setSignaturePadOpen(false);}}/>}
