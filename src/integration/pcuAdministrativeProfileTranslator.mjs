@@ -61,9 +61,19 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
   const nodeTypeById = new Map(nodeTypes.map(item => [clean(item.id), item]));
   const nodeById = new Map(nodes.map(item => [clean(item.id), item]));
   const dutyById = new Map(duties.map(item => [clean(item.id), item]));
-  const positionUids = [...nodes.map(node => clean(node.positionUid)), ...positions.map(position => clean(position.positionUid))].filter(Boolean);
-  if (new Set(positionUids).size !== positionUids.length)
-    fail("PCU position UIDs must be unique within their tenant.", "DUPLICATE_POSITION_UID");
+  // Position UID uniqueness applies to canonical PCU position records. An
+  // organisational node may legitimately reference the same UID as its
+  // canonical position; that is a foreign-key link, not a second position.
+  const canonicalPositionUids = positions.map(position => clean(position.positionUid)).filter(Boolean);
+  if (new Set(canonicalPositionUids).size !== canonicalPositionUids.length)
+    fail("Canonical PCU position records must have unique Position UIDs within their tenant.", "DUPLICATE_POSITION_UID");
+
+  // A Position UID may identify at most one organisational node in this
+  // projection. Multiple node references would make position-scoped duty
+  // distribution ambiguous even when the canonical position is unique.
+  const nodePositionUids = nodes.map(node => clean(node.positionUid)).filter(Boolean);
+  if (new Set(nodePositionUids).size !== nodePositionUids.length)
+    fail("A PCU Position UID cannot map to multiple organisational nodes.", "AMBIGUOUS_POSITION_NODE_MAPPING");
 
   const translatedNodes = nodes.map(node => {
     if (node.tenantId !== tenantId) fail("Cross-tenant PCU node rejected during translation.", "TENANT_MISMATCH");
