@@ -9,6 +9,7 @@ const inquiry = {
   requesterUid: "requester-1",
   tenantId: "irpa",
   subjectUid: "subject-1",
+  positionUid: "pcu-position-uid-ed",
   purpose: "Resolve organisation context",
   requestedFields: ["nodeRefs", "dutyRefs"],
   correlationId: "corr-1",
@@ -83,8 +84,12 @@ test("Authorization & Approvals evaluates the exact validated context received t
         value.sourcePortal === AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES
     }),
     readContext: async value => ({
-      recordRefs: ["adminProfiles/personnel/subject-1", "PCU:ORG_NODE:executive-directorate"],
-      data: { authorityContext: { nodeRef: "PCU:ORG_NODE:executive-directorate", mandateRef: "PCU:MANDATE:mandate-1" }, subjectIdentityLinks: [{ uid: "subject-1", identityProvider: "FIREBASE_AUTH", identityVerified: true, tenantId: "irpa", recordRef: "adminProfiles/personnel/subject-1", permissionsActivated: false, grantedClaims: [] }] }
+      recordRefs: ["adminProfiles/personnel/subject-1", "people/person-1", "PCU:POSITION:position-1", "adminProfiles/appointments/appointment-1"],
+      data: {
+        authorityContext: { positionUid: "pcu-position-uid-ed", positionRef: "PCU:POSITION:position-1", mandateRef: "PCU:MANDATE:mandate-1" },
+        subjectIdentityLinks: [{ uid: "subject-1", identityProvider: "FIREBASE_AUTH", identityVerified: true, tenantId: "irpa", recordRef: "adminProfiles/personnel/subject-1", permissionsActivated: false, grantedClaims: [] }],
+        appointmentIdentityLinks: [{ resolved: true, binding: { bindingValidated: true, tenantId: "irpa", positionUid: "pcu-position-uid-ed", personUid: "subject-1", appointmentUid: "appointment-1", appointmentStatus: "ACTIVE", permissionsActivated: false, authorityActivated: false, grantedClaims: [], positionSourceRef: "PCU:POSITION:position-1", personSourceRef: "people/person-1", appointmentSourceRef: "adminProfiles/appointments/appointment-1", positionAuthorityContextRef: "PCU:POSITION:position-1" } }]
+      }
     }),
     evaluateAuthorization: async value => {
       evaluated = value;
@@ -100,7 +105,7 @@ test("Authorization & Approvals evaluates the exact validated context received t
     ...inquiry,
     requesterPortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
     sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
-    requestedFields: ["authorityContext", "subjectIdentityLinks"]
+    requestedFields: ["authorityContext", "subjectIdentityLinks", "appointmentIdentityLinks"]
   });
   assert.deepEqual(evaluated.authorityContext, {
     authorityContext: { nodeRef: "PCU:ORG_NODE:executive-directorate", mandateRef: "PCU:MANDATE:mandate-1" }
@@ -111,6 +116,9 @@ test("Authorization & Approvals evaluates the exact validated context received t
   assert.equal(evaluated.principal.uid, "requester-1");
   assert.equal(evaluated.principal.identityProvider, "FIREBASE_AUTH");
   assert.equal(evaluated.subjectIdentityLink.uid, "subject-1");
+  assert.equal(evaluated.positionUid, "pcu-position-uid-ed");
+  assert.equal(evaluated.positionAppointmentLink.appointmentUid, "appointment-1");
+  assert.equal(evaluated.positionAppointmentLink.personUid, "subject-1");
   assert.equal(result.responseType, "AUTHORITY_EVALUATION");
   assert.equal(result.contextSourcePortal, AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES);
   assert.equal(result.decisionPortal, AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS);
@@ -145,7 +153,7 @@ test("authorization evaluation fails closed when its decision service is absent"
     now: fixedNow,
     authenticateRequester,
     authorizeInquiry: async () => ({ allowed: true }),
-    readContext: async () => ({ recordRefs: ["admin-profile-ref"], data: { authorityContext: {}, subjectIdentityLinks: [{ uid: "subject-1", identityProvider: "FIREBASE_AUTH", identityVerified: true, tenantId: "irpa", recordRef: "admin-profile-ref", permissionsActivated: false, grantedClaims: [] }] } }),
+    readContext: async () => ({ recordRefs: ["admin-profile-ref", "people/person-1", "PCU:POSITION:position-1", "adminProfiles/appointments/appointment-1"], data: { authorityContext: {}, subjectIdentityLinks: [{ uid: "subject-1", identityProvider: "FIREBASE_AUTH", identityVerified: true, tenantId: "irpa", recordRef: "admin-profile-ref", permissionsActivated: false, grantedClaims: [] }], appointmentIdentityLinks: [{ resolved: true, binding: { bindingValidated: true, tenantId: "irpa", positionUid: "pcu-position-uid-ed", personUid: "subject-1", appointmentUid: "appointment-1", appointmentStatus: "ACTIVE", permissionsActivated: false, authorityActivated: false, grantedClaims: [], positionSourceRef: "PCU:POSITION:position-1", personSourceRef: "people/person-1", appointmentSourceRef: "adminProfiles/appointments/appointment-1", positionAuthorityContextRef: "PCU:POSITION:position-1" } }] } }),
     recordInquiryAudit: async () => {}
   });
   await assert.rejects(handle({
@@ -209,4 +217,25 @@ test("Authorization & Approvals fails closed when Administrative Profiles cannot
     sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
     requestedFields: ["authorityContext", "subjectIdentityLinks"]
   }), error => error.code === "SUBJECT_UID_UNRESOLVED" && error.status === 403);
+});
+
+test("Authorization & Approvals fails closed when the subject has no appointment for the requested Position UID", async () => {
+  const handle = createAuthorityChainAdapter({
+    now: fixedNow, authenticateRequester,
+    authorizeInquiry: async () => ({ allowed: true }),
+    readContext: async () => ({
+      recordRefs: ["adminProfiles/personnel/subject-1", "people/person-1"],
+      data: {
+        subjectIdentityLinks: [{ uid: "subject-1", identityProvider: "FIREBASE_AUTH", identityVerified: true, tenantId: "irpa", recordRef: "adminProfiles/personnel/subject-1", permissionsActivated: false, grantedClaims: [] }],
+        appointmentIdentityLinks: []
+      }
+    }),
+    evaluateAuthorization: async () => { throw new Error("must not evaluate without a position appointment"); },
+    recordInquiryAudit: async () => {}
+  });
+  await assert.rejects(handle({
+    ...inquiry, requesterPortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
+    sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
+    requestedFields: ["subjectIdentityLinks", "appointmentIdentityLinks"]
+  }), error => error.code === "SUBJECT_POSITION_APPOINTMENT_UNRESOLVED" && error.status === 403);
 });
