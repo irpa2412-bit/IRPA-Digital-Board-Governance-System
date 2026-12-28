@@ -308,6 +308,10 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   const forwarded=await call("/api/payment-sheets/"+sheetId+"/delivery/"+firstId,{user:"two-uid"});
   assert.equal(forwarded.status,403,"forwarding the delivery link does not grant access");
 
+  const invalidVerificationForm=new FormData();
+  invalidVerificationForm.append("attachment",new Blob(["%PDF-1.4\nnot mobile evidence"],{type:"application/pdf"}),"unverified.pdf");
+  const invalidVerificationUpload=await call("/api/payment-sheets/"+sheetId+"/finance-verification/"+firstId,{method:"POST",user:"finance-attendant-uid",body:invalidVerificationForm});
+  assert.equal(invalidVerificationUpload.status,409,"verification evidence is optional and cannot be attached to an unverified bank row");
   const authorisedRecord=await meta.get("paymentSheets",sheetId);
   authorisedRecord.signers[0].paymentMethod="mobile_money";
   authorisedRecord.signers[0].mobileNumberVerified=true;
