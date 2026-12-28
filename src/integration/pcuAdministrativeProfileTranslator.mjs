@@ -57,6 +57,9 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
   const nodeTypeById = new Map(nodeTypes.map(item => [clean(item.id), item]));
   const nodeById = new Map(nodes.map(item => [clean(item.id), item]));
   const dutyById = new Map(duties.map(item => [clean(item.id), item]));
+  const positionUids = nodes.map(node => clean(node.positionUid)).filter(Boolean);
+  if (new Set(positionUids).size !== positionUids.length)
+    fail("PCU position UIDs must be unique within their tenant.", "DUPLICATE_POSITION_UID");
 
   const translatedNodes = nodes.map(node => {
     if (node.tenantId !== tenantId) fail("Cross-tenant PCU node rejected during translation.", "TENANT_MISMATCH");
