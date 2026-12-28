@@ -18,7 +18,7 @@ export function createFinancialApprovalRouter(deps) {
   const financeRoleKey=value=>String(value||"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
   const financeStaffRole=value=>{
     const key=financeRoleKey(value);
-    return key.startsWith("finance")||["accountant","directorfinanceadministration","directorfinanceandadministration","directoroffinanceadministration","directoroffinanceandadministration","dfa"].includes(key);
+    return key.startsWith("finance")||key.startsWith("account")||["accountant","directorfinanceadministration","directorfinanceandadministration","directoroffinanceadministration","directoroffinanceandadministration","dfa"].includes(key);
   };
   const supervisoryFinanceRole=value=>["executivedirector","directorinternaloversight","internaloversightdirector","internaloversightofficer"].includes(financeRoleKey(value));
   const activeRegisterRecord=record=>{
@@ -27,8 +27,17 @@ export function createFinancialApprovalRouter(deps) {
     return statuses.some(value=>["active","activated","registered"].includes(value));
   };
   const registerRoles=record=>{
-    const roles=[record?.role,record?.title,record?.position,record?.departmentalRole,record?.currentAppointment?.title,record?.currentAppointment?.position,record?.currentAppointment?.designation];
-    for(const appointment of Array.isArray(record?.appointments)?record.appointments:[])if(appointment?.current!==false)roles.push(appointment?.title,appointment?.position,appointment?.designation);
+    const roles=[record?.role,record?.title,record?.position,record?.departmentalRole];
+    const at=Date.now();
+    const appointmentIsCurrent=appointment=>{
+      if(!appointment||typeof appointment!=="object")return false;
+      const from=appointment.effectiveFrom||appointment.startDate||appointment.validFrom;
+      const to=appointment.effectiveTo||appointment.endDate||appointment.validTo;
+      const start=from?Date.parse(from):NaN,end=to?Date.parse(to):NaN;
+      return (!Number.isFinite(start)||start<=at)&&(!Number.isFinite(end)||end>=at);
+    };
+    if(appointmentIsCurrent(record?.currentAppointment))roles.push(record.currentAppointment.title,record.currentAppointment.position,record.currentAppointment.designation);
+    for(const appointment of Array.isArray(record?.appointments)?record.appointments:[])if(appointment?.current!==false&&appointmentIsCurrent(appointment))roles.push(appointment?.title,appointment?.position,appointment?.designation);
     for(const value of [record?.roles,record?.assignedRoles,record?.selectedRoles])if(Array.isArray(value))roles.push(...value);
     return [...new Set(roles.map(value=>clean(value)).filter(Boolean))];
   };
