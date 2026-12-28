@@ -24,6 +24,7 @@ on:
       - "tests/browser/payment-sheet-signing-mobile.spec.mjs"
       - "tests/browser/structured-payment-sheet-harness.jsx"
       - "tests/browser/structured-payment-sheet-real-routes.spec.mjs"
+      - "package.json"
       - "scripts/eslint-payment-no-undef.config.mjs"
       - ".github/workflows/payment-bearer-lifecycle-v2.yml"
   push:
