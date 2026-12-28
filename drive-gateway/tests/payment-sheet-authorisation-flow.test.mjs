@@ -51,7 +51,7 @@ async function freshAuthoriserBearer(meta,tokenSecret="8".repeat(64)){
  const stored=await meta.get("paymentSheets",ID);
  stored.authoriserTokenHash=await sha256Hex(new TextEncoder().encode(tokenSecret));
  stored.authoriserTokenStatus="issued";
- stored.authoriserTokenExpiresAt="2026-12-28T10:00:00.000Z";
+ stored.authoriserTokenExpiresAt="2027-01-02T10:00:00.000Z";
  await meta.update("paymentSheets",ID,stored);
  return ID+"."+tokenSecret;
 }
