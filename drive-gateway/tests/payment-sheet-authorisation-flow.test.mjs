@@ -6,11 +6,11 @@ import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 import {PDFDocument} from "pdf-lib";
 
 test("authoriser receives complete signed payment documents and payment particulars after declaration",async()=>{
- const {service}=await setup(),result=await service.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1"},authority});
+ const {service}=await setup(),result=await service.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority});
  assert.match(await sha256Hex(result.bytes),/^[a-f0-9]{64}$/);
  const pdf=await PDFDocument.load(result.bytes);assert.equal(pdf.getPageCount(),5);
  const {service:undeclared}=await setup(record({authoriserAccessDeclaration:null}));
- await assert.rejects(()=>undeclared.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1"},authority}),error=>error.code==="PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED");
+ await assert.rejects(()=>undeclared.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority}),error=>error.code==="PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED");
 });
 
 test("requester can retry failed and resend delivered authoriser notices",async()=>{

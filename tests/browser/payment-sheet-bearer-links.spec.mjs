@@ -1,4 +1,6 @@
 import {test,expect} from "playwright/test";
+import {createHash} from "node:crypto";
+import {PDFDocument} from "pdf-lib";
 
 test("Payment Sheet authorisation inbox sends an authenticated identity token and never a bearer session",async({page})=>{
  let observed=null;
@@ -45,6 +47,13 @@ test("a selected signed-in authoriser confirms a signature and decides one payee
   }];
   await route.fulfill({status:200,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:true,authority:{authorityRole:"ED Delegate",capacity:"DELEGATE"},tasks})});
  });
+ const reviewPdf=await PDFDocument.create({updateMetadata:false});
+ reviewPdf.addPage([612,792]).drawText("Complete signed Payment Sheet review copy",{x:40,y:740,size:14});
+ const reviewPdfBytes=Buffer.from(await reviewPdf.save({useObjectStreams:false,updateMetadata:false}));
+ const reviewPdfHash=createHash("sha256").update(reviewPdfBytes).digest("hex");
+ await page.route("**/api/payment-sheets/PAY-test1234/authoriser/document.pdf",async route=>{
+  await route.fulfill({status:200,headers:{"content-type":"application/pdf","cache-control":"no-store","x-document-sha256":reviewPdfHash},body:reviewPdfBytes});
+ });
  await page.route("**/api/payment-sheets/PAY-test1234/authorisation",async route=>{
   const headers=await route.request().allHeaders();
   decisionRequest={headers,body:route.request().postDataJSON()};
@@ -54,6 +63,7 @@ test("a selected signed-in authoriser confirms a signature and decides one payee
  const pane=page.getByTestId("payment-sheet-authorisation-pane");
  await expect(pane.getByText("Payee One")).toBeVisible();
  await expect(pane.getByText("Payee Two")).toBeVisible();
+ await expect(page.locator('iframe[title="Complete signed Payment Sheet PAY-test1234"]')).toBeVisible();
  await pane.getByLabel("Decision for Payee One").selectOption("AUTHORISED");
  await pane.getByLabel("Decision for Payee Two").selectOption("REJECTED");
  await pane.getByLabel("Rejection reason for Payee Two").fill("Supporting particulars need correction.");
