@@ -10,7 +10,7 @@ const panel={width:"calc(100% - 24px)",maxWidth:1100,boxSizing:"border-box",marg
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
 const input={width:"100%",boxSizing:"border-box",padding:9,border:"1px solid var(--border)",borderRadius:7,background:"var(--surface)",color:"var(--text)"};
 
-export default function PaymentSheetAuthorisationInbox(){
+export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
  const [available,setAvailable]=useState(false),[authority,setAuthority]=useState(null),[tasks,setTasks]=useState([]),[availabilityReason,setAvailabilityReason]=useState("Sign in to check whether you have Payment Sheet authorisation tasks.");
  const [decisions,setDecisions]=useState({}),[loading,setLoading]=useState(true),[busyId,setBusyId]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState("");
  const [signatureProfile,setSignatureProfile]=useState(null),[signatureProfileError,setSignatureProfileError]=useState(""),[confirmedSignature,setConfirmedSignature]=useState(""),[signaturePadOpen,setSignaturePadOpen]=useState(false);
@@ -31,21 +31,23 @@ export default function PaymentSheetAuthorisationInbox(){
    const usableProfile=profileMatches?profile:null;
    const profileError=profileReadError||(profileSnapshot?.exists()&&!profileMatches?"A saved Signature Profile exists but is not active or does not match this account. Contact the System Owner before authorising.":"");
    setSignatureProfile(usableProfile);setSignatureProfileError(profileError);
-   const response=await fetch(gateway+"/api/payment-sheets/authorisation-tasks",{
-    headers:{Authorization:"Bearer "+await user.getIdToken(true),Accept:"application/json"},
-    credentials:"omit",cache:"no-store"
-   });
-   const data=await response.json().catch(()=>({}));
+   const endpoint=sheetId?gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser/open":gateway+"/api/payment-sheets/authorisation-tasks";
+    const response=await fetch(endpoint,{
+     headers:{Authorization:"Bearer "+await user.getIdToken(true),Accept:"application/json"},
+     credentials:"omit",cache:"no-store"
+    });
+    const data=await response.json().catch(()=>({}));
    if(sequence!==refreshSequence.current)return;
    if(response.status===403){setAvailable(false);setAuthority(null);setTasks([]);setDecisions({});setSignatureProfile(null);setSignatureProfileError("");setConfirmedSignature("");setAvailabilityReason("No authorisation items are assigned to this account: only the current Executive Director or an active ED delegate can decide signed Payment Sheet rows.");return;}
    if(!response.ok||data.ok!==true)throw new Error(data.error||"Pending Payment Sheet authorisations are unavailable.");
-   setAvailable(true);setAvailabilityReason("");setAuthority(data.authority||null);setTasks(Array.isArray(data.tasks)?data.tasks:[]);
-   const nextDecisions={};
-   for(const task of data.tasks||[]){
-    nextDecisions[task.id]={};
-    for(const row of task.rows||[])nextDecisions[task.id][row.signerId]={decision:"",reason:""};
-   }
-   setDecisions(nextDecisions);
+   const availableTasks=sheetId?(data.task?[data.task]:[]):(Array.isArray(data.tasks)?data.tasks:[]);
+    setAvailable(true);setAvailabilityReason("");setAuthority(data.authority||null);setTasks(availableTasks);
+    const nextDecisions={};
+    for(const task of availableTasks){
+     nextDecisions[task.id]={};
+     for(const row of task.rows||[])nextDecisions[task.id][row.signerId]={decision:"",reason:""};
+    }
+    setDecisions(nextDecisions);
   }catch(e){if(sequence!==refreshSequence.current)return;const reason=e?.message||"Unable to retrieve Payment Sheet authorisations.";setAvailable(false);setAuthority(null);setTasks([]);setDecisions({});setSignatureProfile(null);setSignatureProfileError("");setConfirmedSignature("");setAvailabilityReason("No authorisation items are shown: "+reason);setError(reason);}
   finally{if(sequence===refreshSequence.current)setLoading(false);}
  },[gateway]);

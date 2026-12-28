@@ -3,7 +3,14 @@ export function resolvePaymentEmailSigningRoute(token="") {
  const ownerPrefix="irpa-payment-owner.";
  const signerPrefix="irpa-payment-signer.";
  const authoriserPrefix="irpa-payment-authoriser.";
- if(value.startsWith(authoriserPrefix))return {mode:"invalid"};
+ if(value.startsWith(authoriserPrefix)){
+  const parts=value.slice(authoriserPrefix.length).split(".");
+  const sheetId=parts[0]||"";
+  if(!/^[A-Za-z0-9_-]{8,80}$/.test(sheetId)||parts.length>2)return {mode:"invalid"};
+  // Historic bearer suffixes are retained only for URL compatibility and never grant access.
+  if(parts.length===2&&!/^[a-f0-9]{64}$/i.test(parts[1]))return {mode:"invalid"};
+  return {mode:"authoriser",sheetId};
+ }
  if(value.startsWith(ownerPrefix)){
   const ownerSheetId=value.slice(ownerPrefix.length);
   return /^[A-Za-z0-9_-]{8,80}$/.test(ownerSheetId)?{mode:"owner",ownerSheetId}:{mode:"invalid"};

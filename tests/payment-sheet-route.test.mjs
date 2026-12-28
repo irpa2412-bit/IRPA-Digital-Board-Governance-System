@@ -15,11 +15,12 @@ test("payment signer invitation selects only the authenticated signer page",()=>
  });
 });
 
-test("legacy payment authoriser bearer invitations fail closed and select no signing page",()=>{
+test("Payment Sheet authoriser email links identify one document but never supply bearer authority",()=>{
  const secret="a".repeat(64);
- assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678."+secret),{mode:"invalid"});
+ assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678"),{mode:"authoriser",sheetId:"sheet_12345678"});
+ assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678."+secret),{mode:"authoriser",sheetId:"sheet_12345678"},"historic bearer suffixes are ignored and do not grant access");
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678.short"),{mode:"invalid"});
- assert.deepEqual(resolveLegacySharedPaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678."+secret),{mode:"invalid"});
+ assert.deepEqual(resolveLegacySharedPaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678."+secret),{mode:"invalid"},"the generic email-signature parser does not become an authoriser pathway");
  assert.deepEqual(resolveLegacySharedPaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678.short"),{mode:"invalid"});
 });
 
@@ -75,6 +76,7 @@ test("payment links use the ordinary email-signature entrypoint before general a
 test("email-signature route parser recognises payer and payee links, rejects malformed tokens, and leaves ordinary signature tokens unchanged",()=>{
  const token="a".repeat(64);
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-owner.sheet_12345678"),{mode:"owner",ownerSheetId:"sheet_12345678"});
+  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678"),{mode:"authoriser",sheetId:"sheet_12345678"});
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-signer.sheet_12345678.signer_1."+token),{mode:"signer",signerToken:"sheet_12345678.signer_1."+token});
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-signer.sheet_12345678.signer_1."+token+".extra"),{mode:"invalid"},"payment signing tokens with extra dot-separated material must not be accepted");
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-owner.invalid id"),{mode:"invalid"});
@@ -82,19 +84,26 @@ test("email-signature route parser recognises payer and payee links, rejects mal
  assert.equal(resolvePaymentEmailSigningRoute("ordinary-email-signature-token"),null);
 });
 
-test("payee email links remain scoped while legacy authoriser links cannot bypass sign-in",()=>{
+test("payee links remain login-free and authoriser links open through authenticated direct access",()=>{
  const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
  const emailPage=readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
  const payee=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
  const authoriser=readFileSync(new URL("../src/pages/PaymentSheetAuthoriserPage.jsx",import.meta.url),"utf8");
+ const inbox=readFileSync(new URL("../src/pages/PaymentSheetAuthorisationInbox.jsx",import.meta.url),"utf8");
  assert.ok(app.includes("return <EmailSigningReadOnlyPage token={emailSigningToken}/>"));
  assert.ok(emailPage.includes('route?.mode==="signer"'));
- assert.ok(emailPage.includes('route?.mode==="invalid"'));
+ assert.ok(emailPage.includes('route?.mode==="authoriser"'));
+ assert.ok(emailPage.includes('<PaymentSheetAuthoriserPage sheetId={route.sheetId}/>'));
  assert.ok(payee.includes('if(signerToken){'));
  assert.ok(payee.includes('headers:{"X-Payment-Session":activeSession'));
  assert.ok(!payee.includes("getMySignatureProfile"));
- assert.match(authoriser,/requires sign-in/i);
- assert.match(authoriser,/Gateway verifies your account/i);
- assert.doesNotMatch(emailPage,/PaymentSheetAuthoriserPage/,"authoriser bearer links are not routed to a no-login authoriser page");
+ const signerBranch=payee.slice(payee.indexOf("if(signerToken){"),payee.indexOf("await auth.authStateReady?.()"));
+ assert.ok(signerBranch.includes("/open"));
+ assert.doesNotMatch(signerBranch,/Authorization:/,"the payee signer-token route does not attach a Firebase login token");
+ assert.doesNotMatch(signerBranch,/password|loginWithEmail|loginWithGoogle/i,"the payee signer-token path does not request credentials");
+ assert.match(authoriser,/Sign in and continue/i);
+ assert.match(authoriser,/ACCESS_DECLARATION_TEXT/);
+ assert.match(authoriser,/authoriser\/access-declaration/);
+ assert.ok(inbox.includes('sheetId?gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser/open"'));
  assert.ok(payee.includes("Authorization:\"Bearer \"+idToken"),"the requester/owner collection still requires Firebase authentication");
 });
