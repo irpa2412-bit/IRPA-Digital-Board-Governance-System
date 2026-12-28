@@ -22,17 +22,13 @@ Growth and functional development must be isolated:
 
 ## 2. First candidates — institutional authority foundation
 
-The first connectivity group is:
+The first connectivity chain is explicitly ordered:
 
-1. **Authorization & Approvals**
-2. **Administrative Profiles & Archives**
-3. **Portals Control Unit (PCU)**
+1. **Portals Control Unit (PCU)** — starting point for the organisation structure, reporting relationships, duties and governance context.
+2. **Administrative Profiles & Archives** — connects to PCU and supplies verified personnel identity, appointments, Secretariat role assignments and delegation records in that organisational context.
+3. **Authorization & Approvals** — connects after Administrative Profiles & Archives and consumes the verified institutional records and PCU context to resolve action-time initiator, checker and approver authority and record decisions.
 
-The initial relationship is:
-
-- Authorization & Approvals ↔ Administrative Profiles & Archives
-- Authorization & Approvals ↔ PCU
-- Administrative Profiles & Archives ↔ PCU
+The ordered chain is **PCU → Administrative Profiles & Archives → Authorization & Approvals**. Each link is qualified independently. The downstream portal consumes versioned, authorized responses from the upstream portal; it does not take ownership of upstream records or functions.
 
 These are complementary links, not a transfer of ownership of each portal's records.
 
@@ -46,7 +42,7 @@ These are complementary links, not a transfer of ownership of each portal's reco
 
 ### 2.2 Authority translation
 
-The three components jointly translate institutional records into an action-time authority decision:
+The three components jointly translate institutional records into an action-time authority decision, following the ordered chain PCU → Administrative Profiles & Archives → Authorization & Approvals:
 
 1. Authenticate the actor and identify the UID.
 2. Resolve the current personnel record and appointment from Administrative Profiles / authoritative registers.
@@ -59,9 +55,11 @@ Administrative Profiles remains the source for personnel/appointment/assignment/
 
 ### 2.3 First-group qualification order
 
-- Inventory the three portals, exact source records, protected paths, current lock tests and existing authority consumers.
-- Map identity, appointment, role assignment, delegation, PCU duty/reporting and authorization decision references.
-- Specify and test versioned read contracts and the action-time authority resolution contract.
+- **First — PCU:** inventory organisation, reporting, duty and governance records; define its versioned inquiry contract and prove independent operation.
+- **Second — Administrative Profiles & Archives:** qualify its PCU connection; map authenticated personnel, appointment, role assignment and delegation references against PCU context.
+- **Third — Authorization & Approvals:** qualify its connection to Administrative Profiles & Archives and PCU context; prove action-time authority resolution and decision/audit references.
+- Inventory exact source records, protected paths, current lock tests and existing authority consumers across all three.
+- Specify and test each versioned read contract and the action-time authority resolution contract.
 - Add adapters behind OFF-by-default switches, without replacing existing internal workflows.
 - Test expiry, revocation, termination, changed appointment/assignment, PCU hierarchy changes, ambiguous paths, missing dependencies, stale responses, no-self-approval and unauthorized inquiries.
 - Qualify each connection independently on its exact SHA. The master switch remains OFF until the foundation's end-to-end evidence and owner release authorization exist.
@@ -142,7 +140,7 @@ This specification does not authorize merge, deployment, live connectivity, feat
 
 This owner-specified candidate order governs the first implementation sequence and takes precedence over any more generic or differently ordered examples in the original integration-hub delivery stages:
 
-1. First establish the Authorization & Approvals ↔ Administrative Profiles & Archives ↔ PCU authority foundation.
+1. First establish the ordered authority chain: PCU → Administrative Profiles & Archives → Authorization & Approvals.
 2. Next qualify Finance and Procurement independently, before connecting either to that foundation.
 3. After each candidate independently qualifies, connect Finance and Procurement to the foundation one at a time.
 
