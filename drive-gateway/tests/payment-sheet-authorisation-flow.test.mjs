@@ -5,6 +5,51 @@ import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 import {PDFDocument} from "pdf-lib";
 
+test("authoriser receives complete signed payment documents and payment particulars after declaration",async()=>{
+ const {service}=await setup(),result=await service.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1"},authority});
+ assert.match(await sha256Hex(result.bytes),/^[a-f0-9]{64}$/);
+ const pdf=await PDFDocument.load(result.bytes);assert.equal(pdf.getPageCount(),5);
+ const {service:undeclared}=await setup(record({authoriserAccessDeclaration:null}));
+ await assert.rejects(()=>undeclared.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1"},authority}),error=>error.code==="PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED");
+});
+
+test("requester can retry failed and resend delivered authoriser notices",async()=>{
+ const {meta,service}=await setup(),current={authorised:true,uid:"ed-1",email:"ed@example.org"};
+ const failed=await service.retryAuthoriserNotice({id:ID,signerId:"row-1",actor:{uid:"requester-1"},authoriserResolution:current,sendLink:async()=>({accepted:false}),appUrl:"https://irpa.example.org"});
+ assert.equal(failed.deliveryStatus,"FAILED");let stored=await meta.get("paymentSheets",ID);
+ assert.equal(stored.signers[0].authoriserNotice.status,"FAILED");assert.equal(stored.signers[0].authoriserNotice.attempts,1);
+ const sent=await service.retryAuthoriserNotice({id:ID,signerId:"row-1",actor:{uid:"requester-1"},authoriserResolution:current,sendLink:async message=>({accepted:message.email==="ed@example.org"}),appUrl:"https://irpa.example.org"});
+ assert.equal(sent.deliveryStatus,"SENT");stored=await meta.get("paymentSheets",ID);
+ assert.equal(stored.signers[0].authoriserNotice.status,"SENT");assert.equal(stored.signers[0].authoriserNotice.attempts,2);
+ assert.equal(stored.audit.at(-1).event,"PAYMENT_SHEET_SIGNED_ROW_AUTHORISER_NOTICE_RESENT");
+ await assert.rejects(()=>service.retryAuthoriserNotice({id:ID,signerId:"row-2",actor:{uid:"other-user"},authoriserResolution:current,sendLink:async()=>({accepted:true}),appUrl:"https://irpa.example.org"}),error=>error.code==="PAYMENT_SHEET_OWNER_REQUIRED");
+});
+
+test("Gateway authoriser PDF endpoint requires the authenticated current authority",async()=>{
+ const {meta,storage}=await setup(),ctx={firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  authenticate:async()=>({uid:"ed-1",email:"ed@example.org",emailVerified:true}),verifyFreshEmail:async user=>user,
+  resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-1"?authority:null,corsHeaders:()=>({})};
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/document.pdf",{headers:{Authorization:"Bearer signed-in"}}),ctx);
+ assert.equal(response.status,200);assert.equal(response.headers.get("content-type"),"application/pdf");
+ const pdf=await PDFDocument.load(new Uint8Array(await response.arrayBuffer()));assert.equal(pdf.getPageCount(),5);
+});
+
+test("Gateway requester resend route persists failed delivery and success",async()=>{
+ const {meta,storage}=await setup();let accepted=false;
+ const ctx={firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  authenticate:async()=>({uid:"requester-1",email:"requester@example.org",emailVerified:true}),verifyFreshEmail:async user=>user,
+  resolvePaymentSheetAuthoriserEmail:async email=>({authorised:true,uid:"ed-1",email}),
+  mailer:{sendPaymentSheetLink:async message=>({accepted,email:message.email})},appUrl:"https://irpa.example.org",corsHeaders:()=>({})};
+ const url="https://gateway.test/api/payment-sheets/"+ID+"/authoriser/notices/row-1/resend";
+ const first=await handlePaymentSheetRoute(new Request(url,{method:"POST",headers:{Authorization:"Bearer requester","content-type":"application/json"},body:"{}"}),ctx);
+ assert.equal(first.status,200);assert.equal((await first.json()).deliveryStatus,"FAILED");accepted=true;
+ const second=await handlePaymentSheetRoute(new Request(url,{method:"POST",headers:{Authorization:"Bearer requester","content-type":"application/json"},body:"{}"}),ctx);
+ assert.equal(second.status,200);assert.equal((await second.json()).deliveryStatus,"SENT");
+ const stored=await meta.get("paymentSheets",ID);assert.equal(stored.signers[0].authoriserNotice.status,"SENT");assert.equal(stored.signers[0].authoriserNotice.attempts,2);
+});
+
+
+
 const ID="PAY-AUTH-TEST-12345678";
 const HASH="a".repeat(64);
 const DRAWN_SIGNATURE_DATA_URL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
@@ -29,10 +74,18 @@ async function setup(data=record()){
  data.originalStorageId=original.id;data.originalHash=await sha256Hex(sourceBytes);
  for(const row of data.signers||[]){
   const priorStorageId=row.signedStorageId,priorHash=row.signedHash;
-  const bytes=new TextEncoder().encode("%PDF-1.4\\nSynthetic signed PDF for "+row.signerId+"\\n%%EOF");
+  const signedPdf=await PDFDocument.create({updateMetadata:false});
+  signedPdf.addPage([612,792]).drawText("Synthetic signed PDF for "+row.signerId,{x:40,y:740,size:12});
+  const bytes=new Uint8Array(await signedPdf.save({useObjectStreams:false,updateMetadata:false}));
   const asset=await storage.put({path:"payment-sheets/"+ID+"/signed-"+row.signerId+".pdf",bytes,contentType:"application/pdf"});
   if(priorStorageId)row.signedStorageId=asset.id;
   if(priorHash===HASH||priorHash==="b".repeat(64))row.signedHash=await sha256Hex(bytes);
+  const particularsPdf=await PDFDocument.create({updateMetadata:false});
+  particularsPdf.addPage([612,792]).drawText("Synthetic Gateway payment particulars for "+row.signerId,{x:40,y:740,size:12});
+  const particularsBytes=new Uint8Array(await particularsPdf.save({useObjectStreams:false,updateMetadata:false}));
+  const particularsAsset=await storage.put({path:"payment-sheets/"+ID+"/particulars-"+row.signerId+".pdf",bytes:particularsBytes,contentType:"application/pdf"});
+  row.requesterPaymentDetailsStorageId=particularsAsset.id;
+  row.requesterPaymentDetailsHash=await sha256Hex(particularsBytes);
   row.signatureField={page:1,x:10,y:20,width:30,height:8};row.nameField={page:1,x:10,y:30,width:30,height:5};row.dateField={page:1,x:45,y:30,width:20,height:5};
   const payload=new TextEncoder().encode(JSON.stringify({type:"typed",value:"Synthetic signature",signerName:row.signerName||"Signer",signedDate:"2026-12-27"}));
   const signature=await storage.put({path:"payment-sheets/"+ID+"/signers/"+row.signerId+"/signature.json",bytes:payload,contentType:"application/json"});
