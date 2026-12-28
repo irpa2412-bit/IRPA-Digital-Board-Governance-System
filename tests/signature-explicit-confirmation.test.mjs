@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const platform = read("../src/pages/SignaturePlatform.jsx");
+const email = read("../src/pages/EmailSigningReadOnlyPage.jsx");
 const gatewayPortal = read("../src/pages/GatewaySigningPortal.jsx");
 const pad = read("../src/components/SignatureFieldConfirmationPad.jsx");
 const service = read("../src/firebase/signaturePlatform.js");
