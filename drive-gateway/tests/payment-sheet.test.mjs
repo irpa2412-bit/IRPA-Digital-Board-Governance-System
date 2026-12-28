@@ -507,6 +507,19 @@ test("Gateway artifact handoff rejects non-raster signer PDFs before storage",as
  assert.equal((await meta.list("paymentSheets")).length,0,"rejected artifacts must not create a payment record");
 });
 
+test("payment-sheet dispatch fails closed until a current ED or delegated authoriser is assigned",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
+ const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
+ const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1"},preparedPages:pages});
+ const actor={uid:"owner-1",email:"owner@example.org"};
+ await service.acceptPayerTerms({id:prepared.id,actor,termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"});
+ let deliveries=0;
+ await assert.rejects(()=>service.dispatchInvitations({id:prepared.id,actor,appUrl:"https://irpa.example.org",sendLink:async()=>{deliveries++;return{accepted:true};}}),error=>error.code==="PAYMENT_SHEET_DELEGATED_AUTHORISER_REQUIRED");
+ assert.equal(deliveries,0,"no payee, owner or authoriser bearer link may be sent before the authoriser is assigned");
+ const record=await meta.get("paymentSheets",prepared.id);
+ assert.equal(record.status,"PREPARED","a blocked dispatch must leave the sheet available for valid authoriser assignment");
+});
+
 test("failed payment-sheet invitations can be retried without resending already accepted signer links",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret},now:()=>new Date("2026-12-26T09:00:00Z")});
  const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
