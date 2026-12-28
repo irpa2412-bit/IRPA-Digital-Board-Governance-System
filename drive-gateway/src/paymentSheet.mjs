@@ -805,7 +805,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid||parts.length!==2||parts[0]!==id||!/^[a-f0-9]{64}$/i.test(parts[1]))throw fail("This authoriser invitation is unavailable.",403,"PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
       if(!["issued","opened"].includes(String(record.authoriserTokenStatus||"")))throw fail("This authoriser invitation has been decided, replaced or revoked.",410,"PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
       const suppliedHash=await sha256Hex(new TextEncoder().encode(parts[1]));
-      const validTokenHash=suppliedHash===String(record.authoriserTokenHash||"")||(record.authoriserTokenHistory||[]).some(item=>String(item.tokenHash||"")===suppliedHash&&["issued","opened"].includes(String(item.status||"")));
+      const validTokenHash=suppliedHash===String(record.authoriserTokenHash||"")||(record.authoriserTokenHistory||[]).some(item=>String(item.tokenHash||"")===suppliedHash&&["issued","opened"].includes(String(item.status||""))&&String(item.authoriserUid||"")===String(record.authoriserUid||"")&&String(item.delegationId||"")===String(record.authoriserDelegationId||""));
       if(!validTokenHash)throw fail("This authoriser invitation is invalid, decided or revoked.",401,"PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
       const sessionSecret=randomHex(32),sessionToken=id+".authoriser."+sessionSecret,sessionHash=await sha256Hex(new TextEncoder().encode(sessionSecret));
       record.authoriserTokenStatus="opened";record.authoriserTokenOpenedAt=now().toISOString();
@@ -953,7 +953,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(typeof sendAuthoriserNotice==="function"&&record.authoriserStatus==="ASSIGNED"&&record.authoriserUid&&record.authoriserEmail){
         try{
           const authoriserSecret=randomHex(32),authoriserTokenHash=await sha256Hex(new TextEncoder().encode(authoriserSecret));
-          record.authoriserTokenHistory=[...(record.authoriserTokenHistory||[]),{tokenHash:authoriserTokenHash,status:"issued",issuedAt:now().toISOString(),signerId:row.signerId}].slice(-50);
+          record.authoriserTokenHash=authoriserTokenHash;
+          record.authoriserTokenHistory=[...(record.authoriserTokenHistory||[]),{tokenHash:authoriserTokenHash,status:"issued",issuedAt:now().toISOString(),signerId:row.signerId,authoriserUid:record.authoriserUid,delegationId:record.authoriserDelegationId||null}].slice(-50);
           record.authoriserTokenStatus="issued";
           record.authoriserTokenExpiresAt=null;
           record.authoriserLinkDeliveryStatus="PENDING";
@@ -1068,15 +1069,16 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       record.authoriserAuthorityRole=nomination.authorityRole||null;
       record.authoriserEdUid=nomination.edUid||null;
       record.authoriserDelegationId=nomination.delegationId||null;
-      const previousTokenHash=String(record.authoriserTokenHash||""),tokenSecret=randomHex(32);
-      record.authoriserTokenHash=await sha256Hex(new TextEncoder().encode(tokenSecret));
-      record.authoriserTokenStatus="issued";record.authoriserTokenExpiresAt=new Date(now().getTime()+7*24*60*60*1000).toISOString();
-      record.authoriserTokenHistory=[...(record.authoriserTokenHistory||[]),...(previousTokenHash?[{tokenHash:previousTokenHash,status:"replaced",replacedAt:now().toISOString()}]:[])].slice(-20);
+      const tokenSecret=randomHex(32),tokenHash=await sha256Hex(new TextEncoder().encode(tokenSecret));
+      record.authoriserTokenHash=tokenHash;
+      record.authoriserTokenStatus="issued";record.authoriserTokenExpiresAt=null;
+      record.authoriserTokenHistory=[...(record.authoriserTokenHistory||[]),{tokenHash,status:"issued",issuedAt:now().toISOString(),authoriserUid:nomination.uid,delegationId:nomination.delegationId||null}].slice(-50);
       record.authoriserSessionTokenHash=null;record.authoriserSessionStatus="revoked";record.authoriserSessionExpiresAt=null;
       let linkStatus="FAILED";
       if(typeof sendLink==="function"&&/^https:\/\//i.test(String(appUrl||""))){
         const link=String(appUrl).replace(/\/$/,"")+"/?emailSignToken="+encodeURIComponent("irpa-payment-authoriser."+id+"."+tokenSecret);
-        try{const sent=await sendLink({email:nextEmail,link,kind:"authoriser"});if(sent?.accepted!==true)throw new Error("Authoriser email was not accepted by SMTP.");linkStatus="SENT";record.authoriserLinkSentAt=now().toISOString();}
+        await saveRecord(record);
+        try{const sent=await sendLink({email:nextEmail,link,kind:"authoriser-signed-payee"});if(sent?.accepted!==true)throw new Error("Authoriser email was not accepted by SMTP.");linkStatus="SENT";record.authoriserLinkSentAt=now().toISOString();}
         catch(error){linkStatus="FAILED";record.authoriserLinkFailureCode=String(error?.code||"MAIL_DELIVERY_FAILED");}
       }
       record.authoriserLinkDeliveryStatus=linkStatus;
