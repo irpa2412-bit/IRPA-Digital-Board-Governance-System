@@ -200,3 +200,54 @@ The consolidated system is complete only when evidence demonstrates:
 This contract PR does not itself implement or activate every portal adapter. It does not authorize production deployment, Firestore rules publication, production data migration, console changes, secrets/credentials/account changes, branch-protection changes, feature-flag activation, unrelated redesign or replacement of existing workflows.
 
 **Completion principle:** forms, institutional roles, initiators, approvers and delegations are shared institutional resources. Portals are connected operational interfaces—not independent authority systems. Connectivity is earned through qualification, verified through tests, and activated only under the applicable owner authorization.
+
+
+## 12. Succession-based, complementary integration and release switch
+
+The integration shall proceed as a **succession of complementary portal connections**. Each portal contributes its existing operational capability to the shared institutional framework; it does not become a replacement for the preceding portal or establish a competing authority system. The sequence continues until every registered portal and required shared component has qualified and the end-to-end system operates as one integrated whole.
+
+The sequence is dependency-led, not a blanket simultaneous rollout:
+
+1. Qualify the institutional source outlets (Roles Assignment and Administrative Profiles) so the shared personnel, appointment, assignment and delegation references are dependable.
+2. Qualify Authorization & Approvals against those shared records and prove central request/decision round-tripping.
+3. Qualify the Universal Forms Catalogue against the canonical form registry and prove that form discovery preserves each original workflow.
+4. Connect operational portals one at a time, in the order their dependencies and qualification evidence permit. Each connection complements the shared services and preserves its originating workflow.
+5. After each portal passes its own qualification, continue to the next outlet. Run end-to-end regression after each succession and again after the final portal is connected.
+
+This order is the integration sequence, not a claim that any portal has already qualified. If a dependency is not ready, later dependent outlets remain OFF; independent discovery or adapter work may continue in draft/test environments without activating live connectivity.
+
+### 12.1 Master and per-portal switches
+
+Use a two-level release gate:
+
+- **Master integration switch:** defaults `OFF`. While OFF, no portal adapter may serve live shared-integration traffic.
+- **Per-portal connection switch:** each defaults `OFF` independently. A portal cannot connect unless the master gate and its own portal gate are enabled.
+
+The effective connection condition is:
+
+`MASTER_ON && PORTAL_ON && QUALIFICATION_VERIFIED && OWNER_RELEASE_AUTHORIZED && DEPENDENCIES_HEALTHY`
+
+Every condition must be true at the server-enforced release boundary. Client-side state or a visible UI control is not sufficient.
+
+The switch design must provide:
+
+- default OFF for new environments, new portals and newly introduced adapters;
+- independent portal-level activation after that portal qualifies;
+- an immediate kill switch that forces the affected connection OFF;
+- fail-closed behavior if switch state, qualification state, identity, authority service or required dependency cannot be verified;
+- audit records for switch changes, actor, timestamp, target portal, release reference and reason;
+- no automatic activation merely because tests pass, a PR merges, a portal is linked in navigation or another portal is already connected.
+
+A portal switch may be turned ON only after its exact code SHA has passed its applicable unit, integration, security, regression and portal-lock checks; the connection's dependency checks pass; its protected-file scope has the required explicit authorization; and the owner has separately authorized that release. Passing qualification permits consideration of release; it does not itself activate the switch.
+
+### 12.2 Safe release and rollback
+
+Release one qualified portal at a time. Verify the live connection against its approved scope before proceeding to the next portal. If any security, authority, data-integrity, workflow-preservation or health check fails, switch that outlet OFF immediately; if the failure may affect shared services or other portals, turn the master switch OFF. Preserve audit evidence and existing portal workflows during rollback.
+
+The master switch and portal switches are release controls, not substitutes for server-side authorization. Even when connectivity is ON, every protected action must independently revalidate authenticated identity, current institutional authority, delegation status and separation of duties.
+
+No switch is activated by this draft PR. Implementation of switch storage, Gateway enforcement, audit handling and operational controls requires code changes, tests and the applicable owner-authorized scope. No production flag/configuration change is included here.
+
+## 13. Completion and end-to-end integration
+
+The entire integration is complete only after all registered outlets have individually qualified, each authorized connection has been released safely, and end-to-end evidence proves that the complementary portals operate through the common institutional records, catalogue and authorization route. A partially connected system must be reported as partially connected, with each outlet's exact qualification and switch state shown. The master switch remains OFF until the shared foundation and required end-to-end safety checks qualify.
