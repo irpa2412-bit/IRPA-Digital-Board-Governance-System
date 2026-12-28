@@ -1089,7 +1089,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async authoriseRows({id,authoriserSessionToken,authority,decisions,signature,appUrl=""}) {
       const record=await getRecord(id),sessionParts=String(authoriserSessionToken||"").split("."),uid=String(record.authoriserUid||"");
       const sessionValid=sessionParts.length===3&&sessionParts[0]===id&&sessionParts[1]==="authoriser"&&/^[a-f0-9]{64}$/i.test(sessionParts[2])&&await sha256Hex(new TextEncoder().encode(sessionParts[2]))===String(record.authoriserSessionTokenHash||"");
-      if(!sessionValid||record.authoriserSessionStatus!=="active"||Date.parse(String(record.authoriserSessionExpiresAt||""))<=now().getTime())throw fail("The authoriser item session is invalid or expired.",403,"PAYMENT_SHEET_AUTHORISER_SESSION_FORBIDDEN");
+      if(!sessionValid||record.authoriserSessionStatus!=="active")throw fail("The authoriser item session is invalid or has been decided.",403,"PAYMENT_SHEET_AUTHORISER_SESSION_FORBIDDEN");
       if(!isStructuredPaymentSheet(record))throw fail("Per-signer authorisation applies only to the current structured Payment Sheet workflow.",409,"PAYMENT_SHEET_STAGE2_RECORD_REQUIRED");
       if(!uid||authority?.uid!==uid||!["Executive Director","ED Delegate"].includes(String(authority?.authorityRole||""))||!String(authority?.edUid||""))throw fail("The current Executive Director or a current ED delegate must be resolved by the Gateway before a decision.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
       if(authority.authorityRole==="Executive Director"&&String(authority.edUid)!==uid)throw fail("The Executive Director office-holder identity does not match the authenticated actor.",403,"PAYMENT_SHEET_ED_IDENTITY_MISMATCH");
