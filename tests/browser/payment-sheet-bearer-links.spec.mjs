@@ -48,7 +48,7 @@ test("authoriser bearer invitation opens without login, refreshes signed rows an
  await page.mouse.move(bounds.x+250,bounds.y+60,{steps:8});
  await page.mouse.up();
  await page.getByRole("button",{name:"Submit authorisation decisions"}).click();
- await expect(page.getByText("Your authorisation decisions have been recorded.")).toBeVisible();
+ await expect(page.getByText("Decisions recorded. Refresh signed payee rows to review any later signatures.")).toBeVisible();
  expect(decisionHeaders?.authorization).toBeUndefined();
  expect(decisionHeaders?.["x-payment-session"]).toBe("PAY-test1234.authoriser.session-secret");
  expect(decisionBody?.signature?.type).toBe("drawn");
