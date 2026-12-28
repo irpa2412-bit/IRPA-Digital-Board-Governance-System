@@ -6,7 +6,7 @@ const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",c
 const input={width:"100%",boxSizing:"border-box",padding:9,border:"1px solid var(--border)",borderRadius:6};
 
 export default function PaymentSheetAuthoriserPage({token=""}){
- const [loading,setLoading]=useState(true),[error,setError]=useState(""),[sheet,setSheet]=useState(null),[sessionToken,setSessionToken]=useState(""),[decisions,setDecisions]=useState({}),[busy,setBusy]=useState(false),[complete,setComplete]=useState(false);
+ const [loading,setLoading]=useState(true),[error,setError]=useState(""),[sheet,setSheet]=useState(null),[sessionToken,setSessionToken]=useState(""),[decisions,setDecisions]=useState({}),[busy,setBusy]=useState(false),[complete,setComplete]=useState(false),[notice,setNotice]=useState("");
  const canvasRef=useRef(null),drawingRef=useRef(false),inkRef=useRef(false);
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
  const clearSignature=useCallback(()=>{const canvas=canvasRef.current;if(canvas){const context=canvas.getContext("2d");context.clearRect(0,0,canvas.width,canvas.height);}inkRef.current=false;},[]);
@@ -52,7 +52,7 @@ export default function PaymentSheetAuthoriserPage({token=""}){
  };
  const pointerUp=()=>{drawingRef.current=false;};
  const submit=async()=>{
-  setError("");
+  setError("");setNotice("");
   if(!sheet||!sessionToken||!gateway)throw new Error("The authorisation session is unavailable.");
   const rows=sheet.rows||[];
   const payload=rows.map(row=>({signerId:row.signerId,decision:decisions[row.signerId]?.decision||"",reason:String(decisions[row.signerId]?.reason||"").trim()}));
@@ -64,7 +64,8 @@ export default function PaymentSheetAuthoriserPage({token=""}){
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheet.id)+"/authorisation",{method:"POST",headers:{"X-Payment-Session":sessionToken,"content-type":"application/json",Accept:"application/json"},body:JSON.stringify({sessionToken,decisions:payload,signature:{type:"drawn",value:canvasRef.current.toDataURL("image/png")}}),credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"The Gateway did not accept the authorisation decisions.");
-   setComplete(true);setSessionToken("");setSheet(previous=>({...previous,status:data.status||previous.status}));
+   if(data.allDecided===true){setComplete(true);setSessionToken("");setNotice("All payee rows have a recorded decision. This invitation session is closed.");}
+   else{setDecisions({});clearSignature();setSheet(previous=>({...previous,status:data.status||previous.status,rows:(previous.rows||[]).filter(row=>!payload.some(item=>item.signerId===row.signerId))}));setNotice("Decisions recorded. Refresh signed payee rows to review any later signatures.");}
   }catch(e){setError(e?.message||"The authorisation decision could not be recorded.");}
   finally{setBusy(false);}
  };
@@ -72,6 +73,7 @@ export default function PaymentSheetAuthoriserPage({token=""}){
   <h2>Authoriser review — confidential payment sheet</h2>
   {loading&&<p role="status">Opening the secure authoriser invitation…</p>}
   {error&&<p role="alert" style={{color:"var(--error,var(--text))"}}>{error}</p>}
+  {notice&&!complete&&<p role="status">{notice}</p>}
   {sheet&&!loading&&<section>
    <p>Payment sheet: <strong>{sheet.title||"Payment Sheet"}</strong> · {sheet.period||""}</p>
    <p>Only payee rows already signed and verified by the Gateway are shown here. This invitation cannot open another sheet or another person’s signing copy.</p>
@@ -90,7 +92,7 @@ export default function PaymentSheetAuthoriserPage({token=""}){
     <canvas ref={canvasRef} width={900} height={240} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onPointerLeave={pointerUp} aria-label="Draw authoriser signature" style={{display:"block",width:"100%",height:160,border:"1px solid var(--border)",borderRadius:6,background:"#fff",touchAction:"none"}}/>
     <button type="button" style={{...button,background:"#4b5563",marginTop:8}} onClick={clearSignature} disabled={busy}>Clear signature</button>
    </section>}
-   {complete?<p role="status">Your authorisation decisions have been recorded. This link session cannot be used again.</p>:<button type="button" style={{...button,marginTop:14}} onClick={submit} disabled={busy||!sheet.rows.length}>{busy?"Recording decisions…":"Submit authorisation decisions"}</button>}
+   {complete?<p role="status">{notice||"Your authorisation decisions have been recorded."}</p>:<button type="button" style={{...button,marginTop:14}} onClick={submit} disabled={busy||!sheet.rows.length}>{busy?"Recording decisions…":"Submit authorisation decisions"}</button>}
   </section>}
   {!loading&&!sheet&&!error&&<p role="alert">This authoriser invitation is unavailable.</p>}
  </main>;
