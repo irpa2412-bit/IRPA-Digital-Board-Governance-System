@@ -676,7 +676,7 @@ test("payer method assignment is blocked after payee particulars or signature ex
 });
 
 
-test("payment invitation is a no-login bearer token scoped to one payee row and cannot be replayed",async()=>{
+test("payment invitation is a no-login bearer token scoped to one payee row and remains reusable until signed",async()=>{
  const now=new Date("2026-12-27T12:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
  const id="PAY-INVITE-12345678",signerId="row-one",secret="a".repeat(64);
  await meta.create("paymentSheets",id,{
@@ -693,13 +693,16 @@ test("payment invitation is a no-login bearer token scoped to one payee row and 
  assert.ok(opened.signer.sessionToken,"no Firebase account or user object is needed to redeem the bearer link");
  assert.equal(opened.signer.signerId,signerId);
  const saved=await meta.get("paymentSheets",id);
- assert.equal(saved.signers[0].emailLinkStatus,"redeemed");
+ assert.equal(saved.signers[0].emailLinkStatus,"opened");
  assert.equal(saved.signers[0].uid,null,"payee identity remains the invitation record, not a Firebase UID");
- await assert.rejects(()=>service.openSigner({id,signerId,token}),error=>error.code==="PAYMENT_SHEET_SIGNER_LINK_REDEEMED");
+ const reopened=await service.openSigner({id,signerId,token});
+ assert.ok(reopened.signer.sessionToken,"the same unsigned payee invitation renews its session after reload");
+ assert.notEqual(reopened.signer.sessionToken,opened.signer.sessionToken);
  await assert.rejects(()=>service.signerCopyForSession({id,signerId:"another-row",sessionToken:opened.signer.sessionToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
  const expiredId="PAY-INVITE-EXPIRED1",expiredSecret="b".repeat(64);
  await meta.create("paymentSheets",expiredId,{id:expiredId,documentType:"PAYMENT_SHEET",signers:[{signerId:"row-expired",email:"expired@example.org",status:"PENDING",invitationStatus:"SENT",tokenHash:await sha256Hex(new TextEncoder().encode(expiredSecret)),emailHash:await sha256Hex(new TextEncoder().encode("expired@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()-1).toISOString(),emailLinkTokenHistory:[]}]});
- await assert.rejects(()=>service.openSigner({id:expiredId,signerId:"row-expired",token:expiredId+".row-expired."+expiredSecret}),error=>error.code==="PAYMENT_SHEET_INVITATION_EXPIRED");
+ const renewedExpired=await service.openSigner({id:expiredId,signerId:"row-expired",token:expiredId+".row-expired."+expiredSecret});
+ assert.ok(renewedExpired.signer.sessionToken,"a previously issued unsigned payment invitation remains usable until the payee signs or the owner revokes it");
 });
 
 test("a redeemed payee session cannot submit particulars for a different existing payee row",async()=>{
