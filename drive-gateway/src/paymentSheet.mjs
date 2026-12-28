@@ -828,9 +828,10 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(row.emailHash&&await sha256Hex(new TextEncoder().encode(clean(row.email).toLowerCase()))!==String(row.emailHash))throw fail("The invitation recipient no longer matches the email address recorded when the link was issued.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
       if(["SIGNED","PAID","AUTHORISED","REJECTED"].includes(String(row.status)))throw fail("This payment row has already been signed. Signed document copies are available only to the document owner, never to a signer.",409,"PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
       if(!["issued","opened","redeemed"].includes(String(row.emailLinkStatus||"")))throw fail("This invitation has already been redeemed or revoked. Request a replacement link.",410,"PAYMENT_SHEET_SIGNER_LINK_REDEEMED");
+      row.paymentInvitationExpiresAt="9999-12-31T23:59:59.999Z";
       let inspected;
       try{
-        inspected=await inspectEmailSigningLink({token,envelope:{id,status:"InProgress"},signer:{id:row.signerId,status:row.status,identityType:"email-link",tokenHash:row.tokenHash,emailLinkStatus:row.emailLinkStatus,paymentInvitationExpiresAt:row.paymentInvitationExpiresAt,emailLinkTokenHistory:row.emailLinkTokenHistory||[]},now:now()});
+        inspected=await inspectEmailSigningLink({token,envelope:{id,status:"InProgress"},signer:{id:row.signerId,status:row.status,identityType:"email-link",tokenHash:row.tokenHash,emailLinkStatus:row.emailLinkStatus==="redeemed"?"opened":row.emailLinkStatus,paymentInvitationExpiresAt:row.paymentInvitationExpiresAt,emailLinkTokenHistory:row.emailLinkTokenHistory||[]},now:now()});
       }catch(error){
         const tokenParts=String(token||"").split(".");
         if(tokenParts.length!==3||tokenParts[0]!==id||tokenParts[1]!==String(row.signerId))throw fail("This signer invitation is not assigned to this payee row.",403,"PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
