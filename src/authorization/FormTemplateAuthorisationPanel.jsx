@@ -5,30 +5,31 @@ import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[char]));
 const fieldDescription=field=>field.required?"Required":"Optional";
 const GROUP_LABELS={DOCUMENTS:"Documents and Finance",STAFF:"Staff and employment",ORGANISATIONAL:"Other organisational forms"};
+const labelField=value=>String(value??"").replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/[_-]+/g," ").replace(/\s+/g," ").trim();
 function reviewCopyPack(forms){
  const groups=["DOCUMENTS","STAFF","ORGANISATIONAL"];
  const groupSections=groups.map(group=>{
   const entries=forms.filter(form=>form.group===group);
   if(!entries.length)return "";
   const copies=entries.map(form=>{
-   const rows=(form.fields||[]).map(field=>\`<tr><th>\${escapeHtml(field.label)}</th><td>\${escapeHtml(field.type||"text")}</td><td>\${field.required?"Required":"Optional"}</td><td>\${escapeHtml((field.options||[]).join(" / ")||"—")}</td><td>\${escapeHtml(field.fieldOwner||"APPLICANT")}</td></tr>\`).join("");
-   const preset=Object.entries(form.preset||{}).map(([key,value])=>\`<p><strong>\${escapeHtml(labelField(key))}:</strong> \${escapeHtml(value)}</p>\`).join("");
+   const rows=(form.fields||[]).map(field=>`<tr><th>${escapeHtml(field.label)}</th><td>${escapeHtml(field.type||"text")}</td><td>${field.required?"Required":"Optional"}</td><td>${escapeHtml((field.options||[]).join(" / ")||"—")}</td><td>${escapeHtml(field.fieldOwner||"APPLICANT")}</td></tr>`).join("");
+   const preset=Object.entries(form.preset||{}).map(([key,value])=>`<p><strong>${escapeHtml(labelField(key))}:</strong> ${escapeHtml(value)}</p>`).join("");
    const approval=form.status==="AUTHORISED"
-    ?\`<strong class="status-approved">CURRENT REGISTRY STATUS: AUTHORISED FOR USE</strong><p>Authorisation: \${escapeHtml(form.authorisation?.authorizationLabel||"Recorded")} · Version \${escapeHtml(form.authorisation?.version||"—")}</p>\`
-    :\`<strong class="status-pending">CURRENT REGISTRY STATUS: \${escapeHtml(form.status||"UNAUTHORISED")} — NOT AUTHORISED FOR USE</strong>\`;
-   return \`<article class="form-copy">
+    ?`<strong class="status-approved">CURRENT REGISTRY STATUS: AUTHORISED FOR USE</strong><p>Authorisation: ${escapeHtml(form.authorisation?.authorizationLabel||"Recorded")} · Version ${escapeHtml(form.authorisation?.version||"—")}</p>`
+    :`<strong class="status-pending">CURRENT REGISTRY STATUS: ${escapeHtml(form.status||"UNAUTHORISED")} — NOT AUTHORISED FOR USE</strong>`;
+   return `<article class="form-copy">
     <div class="copy-stamp">REVIEW COPY · NOT A SUBMISSION FORM</div>
-    <h3>\${escapeHtml(form.label)}</h3>
-    <p>\${escapeHtml(form.sourcePortal)} · \${escapeHtml(GROUP_LABELS[group]||group)} · \${(form.fields||[]).length} fields</p>
-    <p><strong>Form key:</strong> \${escapeHtml(form.formKey)} · <strong>Workflow type:</strong> \${escapeHtml(form.workflowType)}</p>
-    <p><strong>Template fingerprint:</strong> <code>\${escapeHtml(form.templateFingerprint||"Not returned")}</code></p>
-    \${approval}\${preset}
-    <table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Options</th><th>Field owner</th></tr></thead><tbody>\${rows}</tbody></table>
-   </article>\`;
+    <h3>${escapeHtml(form.label)}</h3>
+    <p>${escapeHtml(form.sourcePortal)} · ${escapeHtml(GROUP_LABELS[group]||group)} · ${(form.fields||[]).length} fields</p>
+    <p><strong>Form key:</strong> ${escapeHtml(form.formKey)} · <strong>Workflow type:</strong> ${escapeHtml(form.workflowType)}</p>
+    <p><strong>Template fingerprint:</strong> <code>${escapeHtml(form.templateFingerprint||"Not returned")}</code></p>
+    ${approval}${preset}
+    <table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Options</th><th>Field owner</th></tr></thead><tbody>${rows}</tbody></table>
+   </article>`;
   }).join("");
-  return \`<section class="form-group"><h2>\${escapeHtml(GROUP_LABELS[group]||group)} · \${entries.length} templates</h2>\${copies}</section>\`;
+  return `<section class="form-group"><h2>${escapeHtml(GROUP_LABELS[group]||group)} · ${entries.length} templates</h2>${copies}</section>`;
  }).join("");
- return \`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IRPA form template review pack</title>
+ return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IRPA form template review pack</title>
  <style>
  body{font:14px Arial,sans-serif;color:#17212b;margin:24px;line-height:1.45}
  header{border-bottom:4px solid #24533f;padding-bottom:16px;margin-bottom:22px}
@@ -47,15 +48,15 @@ function reviewCopyPack(forms){
  code{overflow-wrap:anywhere}
  @media print{body{margin:12mm}.form-copy{break-inside:avoid}}
  </style></head><body>
- <header><img src="\${escapeHtml(window.location.origin+"/assets/letterhead.svg")}" alt="IRPA institutional letterhead">
+ <header><img src="${escapeHtml(window.location.origin+"/assets/letterhead.svg")}" alt="IRPA institutional letterhead">
  <div class="review-stamp">ADMINISTRATIVE PROFILE REVIEW · NOT AUTHORISED FOR USE</div>
  <h1>IRPA system form template review pack</h1>
- <p>Source: current registered executable-form catalogue · \${forms.length} template entries · \${groups.length} template families</p>
- <p>Generated: \${escapeHtml(new Date().toISOString())}</p>
+ <p>Source: current registered executable-form catalogue · ${forms.length} template entries · ${groups.length} template families</p>
+ <p>Generated: ${escapeHtml(new Date().toISOString())}</p>
  <p>This is a review copy pack only. Downloading, viewing, or forwarding this pack does not approve, activate, publish, or change any form, workflow, permission, or stored record.</p></header>
- \${groupSections}
+ ${groupSections}
  <footer><strong>Approval boundary:</strong> Only the existing Gateway form-template authorisation workflow can authorise the exact reviewed template fingerprint. Approval requires the current Executive Director or a current ED delegate with the dedicated Form Template Authorisation scope. Board Secretary-only and ordinary administrator sessions are not eligible. Template changes require a new review. The source forms remain in their original portals; this pack is not an operational submission form.</footer>
- </body></html>\`;
+ </body></html>`;
 }
 function printableTemplate(form){
  const fields=(form.fields||[]).map(field=>`<tr><th>${escapeHtml(field.label)}</th><td>${field.options?.length?"Select: "+escapeHtml(field.options.join(" / ")):""}</td></tr>`).join("");
