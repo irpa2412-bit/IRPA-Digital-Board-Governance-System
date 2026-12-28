@@ -13,7 +13,7 @@ const money=value=>Number(value||0).toLocaleString("en-TZ",{minimumFractionDigit
 export default function PaymentSheetAuthorisationInbox(){
  const [available,setAvailable]=useState(false),[authority,setAuthority]=useState(null),[tasks,setTasks]=useState([]),[availabilityReason,setAvailabilityReason]=useState("Sign in to check whether you have Payment Sheet authorisation tasks.");
  const [overview,setOverview]=useState(null),[loading,setLoading]=useState(true),[busyId,setBusyId]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState("");
- const [rejectionReasons,setRejectionReasons]=useState({}),[signatureRow,setSignatureRow]=useState(null),[showSignaturePad,setShowSignaturePad]=useState(false);
+ const [rejectionReasons,setRejectionReasons]=useState({}),[signatureRow,setSignatureRow]=useState(null),[showSignaturePad,setShowSignaturePad]=useState(false),[financeAttendants,setFinanceAttendants]=useState([]),[financeAttendantUid,setFinanceAttendantUid]=useState(""),[financeAttendantBusy,setFinanceAttendantBusy]=useState(false),[financeAttendantMessage,setFinanceAttendantMessage]=useState("");
  const refresh=useCallback(async()=>{
   setLoading(true);setError("");setMessage("");
   try{
@@ -38,8 +38,27 @@ export default function PaymentSheetAuthorisationInbox(){
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(id)+"/authorisation",{headers:{Authorization:"Bearer "+await user.getIdToken(true),Accept:"application/json"},credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"The Gateway could not verify this assigned authorisation.");
-   setOverview(data);
+   setOverview(data);setFinanceAttendantUid(String(data.financeAttendantUid||""));setFinanceAttendantMessage("");
+   if(authority?.role==="Executive Director"){
+    const listResponse=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(id)+"/finance-attendants",{headers:{Authorization:"Bearer "+await user.getIdToken(true),Accept:"application/json"},credentials:"omit",cache:"no-store"});
+    const listData=await listResponse.json().catch(()=>({}));
+    if(!listResponse.ok||listData.ok!==true)throw new Error(listData.error||"The active Finance attendant register list is unavailable to the Executive Director.");
+    setFinanceAttendants(Array.isArray(listData.attendants)?listData.attendants:[]);
+   }else setFinanceAttendants([]);
   }catch(e){setError(e?.message||"Unable to open the authorisation details.");}
+ };
+ const assignFinanceAttendant=async()=>{
+  if(!overview||!financeAttendantUid||!financeAttendants.some(item=>item.uid===financeAttendantUid)){setError("Select an active Finance attendant from the register.");return;}
+  setFinanceAttendantBusy(true);setError("");setFinanceAttendantMessage("");
+  try{
+   const user=auth.currentUser;if(!user)throw new Error("Sign in again before assigning the Finance attendant.");
+   await user.reload();if(user.emailVerified!==true)throw new Error("Verify the Executive Director email before assigning the Finance attendant.");
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(overview.id)+"/finance-attendant",{method:"POST",headers:{Authorization:"Bearer "+await user.getIdToken(true),"content-type":"application/json",Accept:"application/json"},credentials:"omit",cache:"no-store",body:JSON.stringify({financeAttendantUid})});
+   const data=await response.json().catch(()=>({}));if(!response.ok||data.ok!==true)throw new Error(data.error||"The Finance attendant assignment failed.");
+   setOverview(previous=>({...previous,financeAttendantUid:data.financeAttendant?.uid||financeAttendantUid,financeAttendant:data.financeAttendant||null}));
+   setFinanceAttendantMessage("Finance attendant assignment recorded and active register role revalidated.");
+  }catch(e){setError(e?.message||"The Finance attendant assignment failed.");}
+  finally{setFinanceAttendantBusy(false);}
  };
  const decide=async(signatureValue)=>{
   const pending=signatureRow;if(!pending||!overview)return;
@@ -76,6 +95,13 @@ export default function PaymentSheetAuthorisationInbox(){
   </article>)}
   {overview&&<article style={{marginTop:14,padding:12,border:"1px solid var(--border)",borderRadius:9,background:"var(--surface)"}}>
    <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><div><h3 style={{margin:"0 0 4px"}}>{overview.title}</h3><p style={{margin:"0 0 10px",opacity:.78}}>{overview.period} · Reference {overview.id} · {overview.status}</p><p>Current authoriser: <strong>{overview.authoriser?.displayName}</strong> · {overview.authoriser?.authorityRole}{overview.authoriser?.delegated?" · active ED delegation":""}</p></div><button type="button" className="secondary-button" onClick={()=>setOverview(null)}>Back to inbox</button></div>
+   {authority?.role==="Executive Director"&&<section aria-label="Assign Finance attendant" style={{display:"grid",gap:8,padding:12,border:"1px solid var(--border)",borderRadius:8,marginBottom:12}}>
+    <strong>Finance attendant assignment</strong>
+    <p>Current attendant: {overview.financeAttendant?.displayName||overview.financeAttendantUid||"Not assigned"}{overview.financeAttendant?.role?" · "+overview.financeAttendant.role:""}. Only an active Finance role in the Employee Register or Member Register can be assigned.</p>
+    <label>Active Finance attendant<select aria-label="ED Finance attendant" style={input} value={financeAttendantUid} onChange={event=>setFinanceAttendantUid(event.target.value)}><option value="">Select Finance attendant</option>{financeAttendants.map(item=><option key={item.uid} value={item.uid}>{item.displayName} · {item.role} · {item.sourceCollection==="employees"?"Employee Register":"Member Register"}</option>)}</select></label>
+    <button type="button" style={button} disabled={financeAttendantBusy||!financeAttendantUid||financeAttendants.length===0} onClick={()=>void assignFinanceAttendant()}>{financeAttendantBusy?"Checking active register…":"Assign / replace Finance attendant"}</button>
+    {financeAttendantMessage&&<p role="status">{financeAttendantMessage}</p>}
+   </section>}
    <div style={{display:"grid",gap:10}}>
     {(overview.rows||[]).map(row=><section key={row.signerId} style={{padding:10,border:"1px solid var(--border)",borderRadius:8}}>
      <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><strong>{row.signerName}</strong><span>{row.currency||"TZS"} {money(row.amount)} · Signed {row.signedAt?new Date(row.signedAt).toLocaleString("en-GB"):"—"}</span></div>
