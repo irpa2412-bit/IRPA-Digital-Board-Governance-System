@@ -25,6 +25,18 @@ const paletteAuthorityForTest=user=>({
  "ed-uid":"Executive Director"
 }[String(user?.uid||"")]||null);
 const rect=(x,y,width,height)=>({page:1,x,y,width,height});
+async function openPayeeBearer({meta,service,id,signerId}){
+ const record=await meta.get("paymentSheets",id),row=record.signers.find(item=>item.signerId===signerId);
+ if(!row)throw new Error("Synthetic payee row not found: "+signerId);
+ const tokenSecret=await sha256Hex(new TextEncoder().encode("test-bearer:"+id+":"+signerId));
+ row.invitationStatus="SENT";row.status="SENT";row.emailLinkStatus="issued";
+ row.emailHash=await sha256Hex(new TextEncoder().encode(String(row.email||"").trim().toLowerCase()));
+ row.tokenHash=await sha256Hex(new TextEncoder().encode(tokenSecret));
+ row.paymentInvitationExpiresAt="2027-01-01T00:00:00.000Z";
+ await meta.update("paymentSheets",id,record);
+ const opened=await service.openSigner({id,signerId,token:id+"."+signerId+"."+tokenSecret});
+ return opened.signer.sessionToken;
+}
 const config=()=>validatePaymentSheetConfiguration({
   documentType:"PAYMENT_SHEET",title:"Synthetic field payments",period:"Dec 2026",
   sharedRegions:[rect(0,0,100,10),rect(0,10,100,8)],
