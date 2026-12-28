@@ -657,6 +657,7 @@ test("payment invitation is a no-login bearer token scoped to one payee row and 
  });
  const service=createPaymentSheetService({meta,storage,env:{},now:()=>now});
  const token=id+"."+signerId+"."+secret;
+ await assert.rejects(()=>service.openSigner({id,signerId,token:id+"."+signerId+"."+"c".repeat(64)}),error=>error.code==="PAYMENT_SHEET_SIGNER_LINK_INVALID");
  const opened=await service.openSigner({id,signerId,token});
  assert.ok(opened.signer.sessionToken,"no Firebase account or user object is needed to redeem the bearer link");
  assert.equal(opened.signer.signerId,signerId);
