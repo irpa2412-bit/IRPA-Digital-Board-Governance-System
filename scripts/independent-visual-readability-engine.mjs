@@ -38,7 +38,7 @@ function sampleBackground(image,rect){
  const common=[...counts].sort((a,b)=>b[1]-a[1])[0]?.[0];return common?common.split(",").map(Number):null;
 }
 function elementKey(e){return[e.selector,e.text,Math.round(e.rect.x),Math.round(e.rect.y),Math.round(e.rect.width),Math.round(e.rect.height)].join("|")}
-function stateFailure(ctx,state,element,reason,ratio=null){failures.push({role:ctx.role,portal:ctx.portal,screen:ctx.portal,viewport:ctx.viewport,theme:ctx.theme,state,element:element.selector+" "+element.text,ratio,reason,screenshot:null})}
+function stateFailure(ctx,state,element,reason,ratio=null){failures.push({role:ctx.role,fixture:ctx.fixture||"",portal:ctx.portal,screen:ctx.portal,viewport:ctx.viewport,theme:ctx.theme,state,element:element.selector+" "+element.text,ratio,reason,screenshot:null})}
 async function measureViewport(page,ctx,state){
  const image=decodePng(await page.screenshot({fullPage:false}));
  const elements=await page.evaluate(()=>{
@@ -73,7 +73,7 @@ async function scanNormal(page,ctx){
 async function firstUsable(page,selector,excludeNavigation=false){
  const list=page.locator(selector),count=await list.count();for(let i=0;i<count;i++){const item=list.nth(i);if(!await item.isVisible().catch(()=>false)||await item.isDisabled().catch(()=>false))continue;if(excludeNavigation&&await item.evaluate(e=>!!e.closest(".desktop-webapp-navigation-roller,.mobile-global-nav")).catch(()=>true))continue;return item}return null;
 }
-async function markState(ctx,state,status,reason=""){ctx.stateCoverage[state]=status;if(status==="failed")failures.push({role:ctx.role,portal:ctx.portal,screen:ctx.portal,viewport:ctx.viewport,theme:ctx.theme,state,element:"interaction-state",ratio:null,reason,screenshot:null})}
+async function markState(ctx,state,status,reason=""){ctx.stateCoverage[state]=status;if(status==="failed")failures.push({role:ctx.role,fixture:ctx.fixture||"",portal:ctx.portal,screen:ctx.portal,viewport:ctx.viewport,theme:ctx.theme,state,element:"interaction-state",ratio:null,reason,screenshot:null})}
 export async function inspectPage(page,ctx){
  await page.evaluate(()=>document.querySelectorAll("[data-irpa-visual-audit-marker]").forEach(e=>e.remove()));
  const original=await page.evaluate(()=>({x:scrollX,y:scrollY})),audit={...ctx,stateCoverage:{}},normalElements=await scanNormal(page,audit);
@@ -96,8 +96,8 @@ export async function inspectPage(page,ctx){
  if(popup){try{await popup.click({timeout:1500});await page.waitForTimeout(60);await measureViewport(page,audit,"popup");await markState(audit,"popup","tested");await page.keyboard.press("Escape").catch(()=>{})}catch(e){await markState(audit,"popup","failed","Could not open and inspect popup: "+e.message)}}else await markState(audit,"popup","not-present");
  const forms=page.locator("form:visible,input:visible,select:visible,textarea:visible");await markState(audit,"form",await forms.count()?"tested":"not-present");
  await page.evaluate(({x,y})=>window.scrollTo(x,y),original);
- const key=(ctx.role+"_"+ctx.portal+"_"+ctx.viewport+"_"+ctx.theme).replace(/[^a-z0-9_-]/gi,"_");fs.mkdirSync(output,{recursive:true});
- const pageFailures=failures.filter(f=>f.role===ctx.role&&f.portal===ctx.portal&&f.viewport===ctx.viewport&&f.theme===ctx.theme&&!f.screenshot);
+ const key=(ctx.role+"_"+(ctx.fixture||"")+"_"+ctx.portal+"_"+ctx.viewport+"_"+ctx.theme).replace(/[^a-z0-9_-]/gi,"_");fs.mkdirSync(output,{recursive:true});
+ const pageFailures=failures.filter(f=>f.role===ctx.role&&(f.fixture||"")===(ctx.fixture||"")&&f.portal===ctx.portal&&f.viewport===ctx.viewport&&f.theme===ctx.theme&&!f.screenshot);
  if(pageFailures.length){
   await page.evaluate(rows=>rows.forEach(row=>{if(row.element==="interaction-state"){const banner=document.createElement("div");banner.textContent="VISUAL AUDIT FAIL: "+row.reason;banner.setAttribute("data-irpa-visual-audit-marker","true");banner.style.cssText="position:fixed;z-index:2147483647;top:4px;left:4px;right:4px;padding:10px;background:#b00020;color:#fff;border:3px solid #fff;font:bold 14px sans-serif";document.body.append(banner);return}
    const text=row.element.split(" ").slice(1).join(" "),element=[...document.querySelectorAll("body *")].find(e=>e.children.length===0&&e.textContent.trim().slice(0,120)===text);if(!element)return;const r=element.getBoundingClientRect(),m=document.createElement("div");m.setAttribute("data-irpa-visual-audit-marker","true");m.style.cssText="position:fixed;z-index:2147483646;pointer-events:none;border:3px solid #ff1744;background:rgba(255,23,68,.12);left:"+r.left+"px;top:"+r.top+"px;width:"+r.width+"px;height:"+r.height+"px";document.body.append(m)}),pageFailures);
@@ -105,6 +105,6 @@ export async function inspectPage(page,ctx){
  }else await page.screenshot({path:path.join(output,key+"-PASS.png")});
  for(const failure of pageFailures)failure.screenshot=key+(pageFailures.length?"-FAIL.png":"-PASS.png");
  await page.evaluate(()=>document.querySelectorAll("[data-irpa-visual-audit-marker]").forEach(e=>e.remove()));
- coverage.push({role:ctx.role,portal:ctx.portal,viewport:ctx.viewport,theme:ctx.theme,elements:normalElements.length,states:audit.stateCoverage,screenshot:key+(pageFailures.length?"-FAIL.png":"-PASS.png")});
+ coverage.push({role:ctx.role,fixture:ctx.fixture||"",portal:ctx.portal,viewport:ctx.viewport,theme:ctx.theme,elements:normalElements.length,states:audit.stateCoverage,screenshot:key+(pageFailures.length?"-FAIL.png":"-PASS.png")});
  return normalElements;
 }
