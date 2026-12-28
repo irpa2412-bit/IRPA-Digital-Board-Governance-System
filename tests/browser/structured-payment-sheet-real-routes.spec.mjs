@@ -46,6 +46,13 @@ async function assertPaymentSheetContrast(page,label){
  await page.locator('[data-payment-sheet-signing-page],[data-payment-sheet-requester-page],[data-payment-sheet-oversight],[data-payment-sheet-palette]').first().evaluate(el=>el.classList.remove('surface-light'));
 }
 
+async function expectAllPaymentSheetPagesRendered(page){
+ const root=page.getByRole("region",{name:"Complete signed payment sheet"});
+ await expect(root).toBeVisible();
+ const total=await root.locator("canvas[aria-label^='Payment Sheet page ']").count();
+ expect(total,"the complete signed PDF must expose every page canvas").toBeGreaterThan(0);
+ await expect.poll(()=>root.locator('canvas[data-rendered="true"]').count(),{timeout:20000}).toBe(total);
+}
 import {writeFile} from "node:fs/promises";
 
 test("sender creates structured sheet, one signer signs, sender receives signed row through real Gateway routes",async({page,request})=>{
@@ -207,11 +214,11 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await expect(page.locator('[data-payment-sheet-authoriser-page="true"]')).toBeVisible({timeout:20000});
  await expect(page.getByRole("heading",{name:"Authoriser review — confidential payment sheet"})).toBeVisible();
  await expect(page.getByText("Payee One")).toBeVisible();
- await expect(page.locator('iframe[title="Complete signed payment sheet"]')).toHaveAttribute("src",/^blob:/);
+ await expectAllPaymentSheetPagesRendered(page);
  await page.screenshot({path:test.info().outputPath("12-authoriser-complete-signed-document-phone.png"),fullPage:true});
  await page.reload();
  await expect(page.getByText("Payee One")).toBeVisible({timeout:20000});
- await expect(page.locator('iframe[title="Complete signed payment sheet"]')).toHaveAttribute("src",/^blob:/);
+ await expectAllPaymentSheetPagesRendered(page);
  await page.screenshot({path:test.info().outputPath("12b-authoriser-complete-signed-document-reopened.png"),fullPage:true});
  await expect.poll(async()=>{const response=await request.get("http://127.0.0.1:4176/__test/emails");const data=await response.json();return data.emails.some(item=>item.kind==="requester-notice"&&item.email===senderEmail);}).toBe(true);
  await page.screenshot({path:test.info().outputPath("12-signer-completion.png"),fullPage:true});
