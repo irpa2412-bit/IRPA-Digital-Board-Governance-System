@@ -61,6 +61,7 @@ test("authorised row delivery reaches the named Implementer and register-resolve
  await assert.rejects(()=>service.deliveryPdf({id:ID,signerId:"row-one",actor:{uid:"forwarded-link",email:"outsider@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_DELIVERY_RECIPIENT_MISMATCH");
  const compiled=await service.financeCompiledPdf({id:ID,actor:{uid:"finance-1",email:"finance@example.org",emailVerified:true}});
  assert.equal(await sha256Hex(compiled.bytes),compiled.hash);
+ assert.equal((await PDFDocument.load(compiled.bytes)).getPageCount(),2,"Finance receives the authorised sheet plus the verified particulars page");
  const authoriserOpen=await service.openAuthoriser({id:ID,token:ID+"."+authoriserSecret});
  const authoriserDocument=await service.authoriserDocumentForSession({id:ID,sessionToken:authoriserOpen.sessionToken});
  const completePdf=await PDFDocument.load(authoriserDocument.bytes);
