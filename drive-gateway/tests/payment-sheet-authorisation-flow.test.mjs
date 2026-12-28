@@ -7,7 +7,8 @@ import {PDFDocument} from "pdf-lib";
 
 const ID="PAY-AUTH-TEST-12345678";
 const HASH="a".repeat(64);
-const DRAWN_SIGNATURE="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+const DRAWN_SIGNATURE_DATA_URL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+const DRAWN_SIGNATURE={type:"drawn",value:DRAWN_SIGNATURE_DATA_URL};
 const authority={uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null};
 function record(overrides={}){
  return {
@@ -45,6 +46,14 @@ async function setup(data=record()){
  const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async()=>true,now:()=>new Date("2026-12-27T09:00:00.000Z")});
  const opened=await service.openAuthoriser({id:ID,token:ID+"."+authoriserSecret});
  return {meta,storage,service,authoriserSessionToken:opened.sessionToken,authoriserToken:ID+"."+authoriserSecret};
+}
+async function freshAuthoriserBearer(meta,tokenSecret="8".repeat(64)){
+ const stored=await meta.get("paymentSheets",ID);
+ stored.authoriserTokenHash=await sha256Hex(new TextEncoder().encode(tokenSecret));
+ stored.authoriserTokenStatus="issued";
+ stored.authoriserTokenExpiresAt="2026-12-28T10:00:00.000Z";
+ await meta.update("paymentSheets",ID,stored);
+ return ID+"."+tokenSecret;
 }
 
 test("authoriser can decide only complete signed rows and records the authority evidence",async()=>{
@@ -118,7 +127,7 @@ test("a delegate may authorise on a current ED-issued delegation without a hard-
 });
 
 test("requester self-authorisation is rejected even when the requester claims the ED authority",async()=>{
- const {service,authoriserSessionToken}=await setup();
+ const {service,authoriserSessionToken}=await setup(record({authoriserUid:"requester-1",authoriserEmail:"requester@example.org"}));
  await assert.rejects(()=>service.authoriseRows({authoriserSessionToken,signature:{type:"drawn",value:DRAWN_SIGNATURE},
   id:ID,authoriserSessionToken,actor:{uid:"requester-1",email:"requester@example.org",emailVerified:true},
   authority:{...authority,uid:"requester-1",edUid:"requester-1"},
@@ -223,7 +232,8 @@ test("the authorisation inbox denies accounts with no resolved ED or delegated a
 });
 
 test("the Gateway decision route uses a bearer session and revalidates the assigned UID under the sheet lock",async()=>{
- const {meta,storage,authoriserToken}=await setup();
+ const {meta,storage}=await setup();
+ const authoriserToken=await freshAuthoriserBearer(meta);
  const ctx={
   firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   resolvePaymentSheetAuthoriserUid:async uid=>uid==="ed-1"?authority:null,
@@ -236,7 +246,7 @@ test("the Gateway decision route uses a bearer session and revalidates the assig
  const sessionToken=(await opened.json()).sessionToken;
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
   method:"POST",headers:{"content-type":"application/json","X-Payment-Session":sessionToken},
-  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}})
+  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE_DATA_URL}})
  }),ctx);
  assert.equal(response.status,200);
  const payload=await response.json();
@@ -247,7 +257,8 @@ test("the Gateway decision route uses a bearer session and revalidates the assig
 });
 
 test("the Gateway rejects requester self-authorisation on the no-login bearer route",async()=>{
- const {meta,storage,authoriserToken}=await setup(record({requesterUid:"ed-1",documentOwnerUid:"ed-1",authoriserUid:"ed-1"}));
+ const {meta,storage}=await setup(record({requesterUid:"ed-1",documentOwnerUid:"ed-1",authoriserUid:"ed-1"}));
+ const authoriserToken=await freshAuthoriserBearer(meta);
  const ctx={
   firestore:meta,storage,
   resolvePaymentSheetAuthoriserUid:async uid=>uid==="ed-1"?authority:null,
@@ -260,7 +271,7 @@ test("the Gateway rejects requester self-authorisation on the no-login bearer ro
  const sessionToken=(await opened.json()).sessionToken;
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
   method:"POST",headers:{"content-type":"application/json","X-Payment-Session":sessionToken},
-  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}})
+  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE_DATA_URL}})
  }),ctx);
  assert.equal(response.status,403);
  assert.equal((await response.json()).code,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
