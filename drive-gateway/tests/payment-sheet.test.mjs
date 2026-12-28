@@ -538,7 +538,8 @@ test("failed payment-sheet invitations can be retried without resending already 
  assert.equal(second.status,"INVITATIONS_SENT");
  assert.deepEqual(second.signers.map(item=>item.status),["SENT","ALREADY_SENT"]);
  assert.equal(second.ownerCollectionLinkStatus,"SENT");
- assert.equal(attempts.length,5,"the successful signer is not sent a duplicate invitation on recovery");
+ assert.equal(attempts.length,6,"only the failed payee and owner deliveries are retried; the authoriser invitation is sent once");
+ assert.equal(attempts.filter(item=>item==="authoriser:delegate@example.org").length,1,"a successfully delivered authoriser link is not replaced or resent during payee recovery");
  assert.equal(attempts.filter(item=>item==="signer:two@example.org").length,1);
  assert.equal(attempts.filter(item=>item==="signer:one@example.org").length,2);
  assert.equal(attempts.filter(item=>item==="owner:owner@example.org").length,2);
@@ -609,9 +610,11 @@ test("requester fixes each payee method; payees enter only matching receiving pa
  const created=await service.createStructured({input,requester:{uid:"bank-owner",email:"owner@example.org"},authoriserResolution:delegatedAuthoriserResolution});
  const record=await meta.get("paymentSheets",created.id),mobileId=record.signers[0].signerId,bankId=record.signers[1].signerId;
  record.signers[0].uid="mobile-signer-uid";record.signers[1].uid="bank-signer-uid";await meta.update("paymentSheets",created.id,record);
- const mobileSaved=await service.saveParticulars({id:created.id,signerId:mobileId,particulars:{provider:"Synthetic Provider",mobileNumber:"+255700000001",registeredName:"Synthetic Mobile Signer"},actor:{uid:"mobile-signer-uid"}});
+ const mobileSessionToken=await openPayeeBearer({meta,service,id:created.id,signerId:mobileId});
+ const bankSessionToken=await openPayeeBearer({meta,service,id:created.id,signerId:bankId});
+ const mobileSaved=await service.saveParticulars({id:created.id,signerId:mobileId,sessionToken:mobileSessionToken,particulars:{provider:"Synthetic Provider",mobileNumber:"+255700000001",registeredName:"Synthetic Mobile Signer"}});
  assert.equal(mobileSaved.ok,true);
- const bankSaved=await service.saveParticulars({id:created.id,signerId:bankId,particulars:{bankName:"Synthetic Global Bank",accountName:"Synthetic Bank Signer",accountNumber:"123456789",bankCountry:"GB",swiftCode:"SYNHGB2L"},actor:{uid:"bank-signer-uid"}});
+ const bankSaved=await service.saveParticulars({id:created.id,signerId:bankId,sessionToken:bankSessionToken,particulars:{bankName:"Synthetic Global Bank",accountName:"Synthetic Bank Signer",accountNumber:"123456789",bankCountry:"GB",swiftCode:"SYNHGB2L"}});
  assert.equal(bankSaved.ok,true);
  const updated=await meta.get("paymentSheets",created.id);
  assert.equal(updated.signers[0].paymentMethod,"mobile_money");
@@ -626,8 +629,9 @@ test("structured Payment Sheet rejects payee method changes, invalid methods and
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{}});
  const base={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"owner",authoriserEmail:delegatedAuthoriserEmail,title:"Field allowance",period:"December",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T04:00:00.000Z",actorUid:"owner"},signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:100,days:2}]};
  const created=await service.createStructured({input:base,requester:{uid:"owner",email:"owner@example.org"},authoriserResolution:delegatedAuthoriserResolution});
- const record=await meta.get("paymentSheets",created.id),signerId=record.signers[0].signerId;record.signers[0].uid="signer-uid";await meta.update("paymentSheets",created.id,record);
- await assert.rejects(()=>service.saveParticulars({id:created.id,signerId,particulars:{paymentMethod:"mobile_money"},actor:{uid:"signer-uid"}}),e=>e.code==="PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
+ const record=await meta.get("paymentSheets",created.id),signerId=record.signers[0].signerId;
+ const sessionToken=await openPayeeBearer({meta,service,id:created.id,signerId});
+ await assert.rejects(()=>service.saveParticulars({id:created.id,signerId,sessionToken,particulars:{paymentMethod:"mobile_money"}}),e=>e.code==="PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");
  await assert.rejects(()=>service.createStructured({input:{...base,signers:[...base.signers,{...base.signers[0]}]},requester:{uid:"owner"},authoriserResolution:delegatedAuthoriserResolution}),e=>e.code==="PAYMENT_SHEET_SIGNER_EMAIL_INVALID");
  await assert.rejects(()=>service.createStructured({input:{...base,signers:[{email:"one@example.org",paymentMethod:"cash",dailyAmount:100,days:2}]},requester:{uid:"owner"},authoriserResolution:delegatedAuthoriserResolution}),e=>e.code==="PAYMENT_SHEET_PAYMENT_METHOD_INVALID");
  await assert.rejects(()=>service.createStructured({input:{...base,signers:[{email:"one@example.org",dailyAmount:100,days:2}]},requester:{uid:"owner"},authoriserResolution:delegatedAuthoriserResolution}),e=>e.code==="PAYMENT_SHEET_PAYMENT_METHOD_INVALID");

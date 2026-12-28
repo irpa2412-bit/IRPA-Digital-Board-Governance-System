@@ -7,7 +7,6 @@ import {PDFDocument} from "pdf-lib";
 
 const ID="PAY-AUTH-TEST-12345678";
 const HASH="a".repeat(64);
-const DRAWN_SIGNATURE={type:"drawn",value:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/S3cAAAAASUVORK5CYII="};
 const DRAWN_SIGNATURE="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
 const authority={uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null};
 function record(overrides={}){
