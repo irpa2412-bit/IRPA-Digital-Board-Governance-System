@@ -85,6 +85,7 @@ export async function handlePaymentSheetRoute(request,ctx){
  const requesterSignedMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-signed\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const requesterPaymentDetailsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-payment-details\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const financeMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance\.pdf$/);
+ const financeCompiledMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance-compiled\.pdf$/);
  const sheetAssetMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/(source|compiled)\.pdf$/);
  const oversightMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/oversight$/);
  const oversightCommentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/oversight\/comments$/);
@@ -270,6 +271,11 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);
    const result=await service.requesterPaymentDetailsDocument({id:requesterPaymentDetailsMatch[1],signerId:requesterPaymentDetailsMatch[2],actor:user});
    return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-payment-particulars.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers}});
+  }
+  if(method==="GET"&&financeCompiledMatch){
+   const user=await requireFreshUser(ctx,request);
+   const bytes=await service.financeCompiledPdf({id:financeCompiledMatch[1],actor:user});
+   return new Response(bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-payment-compiled-authorised-pages.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox",...headers}});
   }
   if(method==="GET"&&financeMatch){
    const user=await requireFreshUser(ctx,request);
