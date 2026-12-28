@@ -6,10 +6,22 @@ const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",c
 const input={width:"100%",boxSizing:"border-box",padding:9,border:"1px solid var(--border)",borderRadius:6};
 
 export default function PaymentSheetAuthoriserPage({token=""}){
- const [loading,setLoading]=useState(true),[error,setError]=useState(""),[sheet,setSheet]=useState(null),[sessionToken,setSessionToken]=useState(""),[decisions,setDecisions]=useState({}),[busy,setBusy]=useState(false),[complete,setComplete]=useState(false),[notice,setNotice]=useState("");
+ const [loading,setLoading]=useState(true),[error,setError]=useState(""),[sheet,setSheet]=useState(null),[sessionToken,setSessionToken]=useState(""),[decisions,setDecisions]=useState({}),[busy,setBusy]=useState(false),[complete,setComplete]=useState(false),[notice,setNotice]=useState(""),[documentUrl,setDocumentUrl]=useState("");
  const canvasRef=useRef(null),drawingRef=useRef(false),inkRef=useRef(false);
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
  const clearSignature=useCallback(()=>{const canvas=canvasRef.current;if(canvas){const context=canvas.getContext("2d");context.clearRect(0,0,canvas.width,canvas.height);}inkRef.current=false;},[]);
+ const loadSignedDocument=useCallback(async(id,activeSession)=>{
+  const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(id)+"/authoriser/document.pdf",{headers:{"X-Payment-Session":activeSession,Accept:"application/pdf"},credentials:"omit",cache:"no-store"});
+  if(response.status===404){setDocumentUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return "";});return;}
+  if(!response.ok)throw new Error("The complete signed payment-sheet document could not be rendered. Gateway returned "+response.status+".");
+  const bytes=new Uint8Array(await response.arrayBuffer());
+  if(bytes.length<5||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("The Gateway did not return a valid complete signed payment-sheet PDF.");
+  const digest=await crypto.subtle.digest("SHA-256",bytes),hash=[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");
+  if(response.headers.get("x-document-sha256")!==hash)throw new Error("The complete signed payment-sheet document failed its SHA-256 integrity check.");
+  const next=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+  setDocumentUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return next;});
+ },[gateway]);
+ useEffect(()=>()=>{if(documentUrl)URL.revokeObjectURL(documentUrl);},[documentUrl]);
  useEffect(()=>{
   let cancelled=false;
   (async()=>{
@@ -23,12 +35,12 @@ export default function PaymentSheetAuthoriserPage({token=""}){
     if(cancelled)return;
     if(!data.sessionToken||!Array.isArray(data.rows))throw new Error("The Gateway did not return a valid item-scoped authorisation session.");
     setSheet(data);setSessionToken(data.sessionToken);
-    try{window.history.replaceState({},"",window.location.pathname+window.location.hash);}catch{}
+    if(data.rows.length){await loadSignedDocument(parts[0],data.sessionToken);}else{setDocumentUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return "";});}
    }catch(e){if(!cancelled)setError(e?.message||"The authoriser invitation could not be opened.");}
    finally{if(!cancelled)setLoading(false);}
   })();
   return()=>{cancelled=true;};
- },[gateway,token]);
+ },[gateway,token,loadSignedDocument]);
  const refreshRows=async()=>{
   if(!sheet?.id||!sessionToken||!gateway||complete)return;
   setError("");
@@ -37,7 +49,9 @@ export default function PaymentSheetAuthoriserPage({token=""}){
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"The assigned authoriser session is no longer valid.");
    setSheet(previous=>({...previous,rows:data.rows||[]}));
-  }catch(e){setError(e?.message||"The signed payee rows could not be refreshed.");}
+   if((data.rows||[]).length)await loadSignedDocument(sheet.id,sessionToken);
+   else setDocumentUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return "";});
+  }catch(e){setError(e?.message||"The signed payee rows or complete signed document could not be refreshed.");}
  };
  useEffect(()=>{
   if(!sheet?.id||!sessionToken||complete)return;
@@ -82,7 +96,8 @@ export default function PaymentSheetAuthoriserPage({token=""}){
   {sheet&&!loading&&<section>
    <p>Payment sheet: <strong>{sheet.title||"Payment Sheet"}</strong> · {sheet.period||""}</p>
    <p>Only payee rows already signed and verified by the Gateway are shown here. This invitation cannot open another sheet or another person’s signing copy.</p>
-   <button type="button" style={{...button,background:"#4b5563",marginBottom:10}} onClick={refreshRows} disabled={busy||complete}>Refresh signed payee rows</button>
+   {documentUrl?<section aria-label="Complete signed payment sheet" style={{width:"100%",margin:"12px 0",border:"1px solid var(--border)",borderRadius:8,overflow:"hidden"}}><iframe title="Complete signed payment sheet" src={documentUrl} style={{display:"block",width:"100%",height:"min(78vh,900px)",minHeight:520,border:0,background:"#fff"}}/></section>:<p role="status">The complete signed document will appear here immediately after a payee finalises signing. If it does not render, refresh this invitation; any document error will be shown above.</p>}
+   <button type="button" style={{...button,background:"#4b5563",marginBottom:10}} onClick={refreshRows} disabled={busy||complete}>Refresh signed payee rows and document</button>
    <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:520}}>
     <thead><tr><th style={{textAlign:"left",padding:8}}>Payee</th><th style={{textAlign:"left",padding:8}}>Amount</th><th style={{textAlign:"left",padding:8}}>Signed</th><th style={{textAlign:"left",padding:8}}>Decision</th></tr></thead>
     <tbody>{sheet.rows.map(row=><tr key={row.signerId}>
