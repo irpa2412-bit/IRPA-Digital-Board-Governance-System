@@ -1133,10 +1133,11 @@
       "sourceUrl": "https://github.com/listbase-org/swift-bic-codes-databases/blob/v2026.08/countries/TZ/README.md",
       "license": "MIT",
       "sourceRelease": "v2026.08",
-      "retrievedAt": "2026-12-28",
+      "retrievedAt": "2026-12-27",
       "officialSourceUrl": "https://www.bankofbaroda.co.tz/-/media/Project/BOB/CountryWebsites/Tanzania/uploads/tenders/Tender-for-Upanga-Branch-remodelling-10-01.pdf",
       "officialSourceLabel": "Bank of Baroda Tanzania official 2024 tender document",
-      "sourceType": "OFFICIAL_BANK"
+      "sourceType": "OFFICIAL_BANK",
+      "officialSourceCheckedAt": "2026-12-28"
     },
     {
       "countryCode": "TZ",
@@ -1172,10 +1173,11 @@
       "sourceUrl": "https://github.com/listbase-org/swift-bic-codes-databases/blob/v2026.08/countries/TZ/README.md",
       "license": "MIT",
       "sourceRelease": "v2026.08",
-      "retrievedAt": "2026-12-28",
+      "retrievedAt": "2026-12-27",
       "officialSourceUrl": "https://www.nbc.co.tz/en/talk-to-us/",
       "officialSourceLabel": "NBC official SWIFT-code contact page (international payments)",
-      "sourceType": "OFFICIAL_BANK"
+      "sourceType": "OFFICIAL_BANK",
+      "officialSourceCheckedAt": "2026-12-28"
     },
     {
       "countryCode": "TZ",
@@ -1187,10 +1189,11 @@
       "sourceUrl": "https://github.com/listbase-org/swift-bic-codes-databases/blob/v2026.08/countries/TZ/README.md",
       "license": "MIT",
       "sourceRelease": "v2026.08",
-      "retrievedAt": "2026-12-28",
+      "retrievedAt": "2026-12-27",
       "officialSourceUrl": "https://www.nmbbank.co.tz/treasury/financial-institutions/17-need-help/268-other",
       "officialSourceLabel": "NMB Bank official SWIFT-code FAQ",
-      "sourceType": "OFFICIAL_BANK"
+      "sourceType": "OFFICIAL_BANK",
+      "officialSourceCheckedAt": "2026-12-28"
     },
     {
       "countryCode": "UG",
