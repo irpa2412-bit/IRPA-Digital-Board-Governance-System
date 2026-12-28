@@ -36,6 +36,7 @@ export function createAuthorityChainAdapter(deps = {}) {
       sourcePortal: inquiry.sourcePortal,
       tenantId: inquiry.tenantId,
       subjectUid: inquiry.subjectUid,
+      positionUid: inquiry.positionUid,
       purpose: inquiry.purpose,
       correlationId: inquiry.correlationId
     });
@@ -70,6 +71,7 @@ export function createAuthorityChainAdapter(deps = {}) {
       requesterUid: inquiry.requesterUid,
       tenantId: inquiry.tenantId,
       subjectUid: inquiry.subjectUid,
+      ...(inquiry.positionUid ? { positionUid: inquiry.positionUid } : {}),
       purpose: inquiry.purpose,
       correlationId: inquiry.correlationId,
       evaluatedAt: (deps.now?.() || new Date()).toISOString(),
@@ -97,6 +99,31 @@ export function createAuthorityChainAdapter(deps = {}) {
       ) : null;
       if (!subjectLink)
         fail("Authorization & Approvals requires an exact, tenant-scoped Administrative Profiles UID identity link for the subject.", "SUBJECT_UID_UNRESOLVED", 403);
+
+      const appointmentLinks = validatedContext.data.appointmentIdentityLinks;
+      const appointmentLink = Array.isArray(appointmentLinks) ? appointmentLinks.find(item => {
+        const binding = item?.binding;
+        return item?.resolved === true &&
+          binding?.bindingValidated === true &&
+          binding?.tenantId === inquiry.tenantId &&
+          binding?.positionUid === inquiry.positionUid &&
+          binding?.personUid === inquiry.subjectUid &&
+          clean(binding?.appointmentUid) &&
+          clean(binding?.appointmentStatus) &&
+          binding?.permissionsActivated === false &&
+          binding?.authorityActivated === false &&
+          Array.isArray(binding?.grantedClaims) && binding.grantedClaims.length === 0 &&
+          clean(binding?.positionSourceRef) &&
+          clean(binding?.personSourceRef) &&
+          clean(binding?.appointmentSourceRef) &&
+          clean(binding?.positionAuthorityContextRef) &&
+          validatedContext.recordRefs.includes(clean(binding.positionSourceRef)) &&
+          validatedContext.recordRefs.includes(clean(binding.personSourceRef)) &&
+          validatedContext.recordRefs.includes(clean(binding.appointmentSourceRef)) &&
+          validatedContext.recordRefs.includes(clean(binding.positionAuthorityContextRef));
+      }) : null;
+      if (!appointmentLink)
+        fail("Authorization & Approvals requires a source-linked appointment binding between this exact PCU Position UID and Firebase Person UID.", "SUBJECT_POSITION_APPOINTMENT_UNRESOLVED", 403);
     }
 
     let result = validatedContext;
@@ -114,6 +141,8 @@ export function createAuthorityChainAdapter(deps = {}) {
         inquiry,
         principal,
         subjectIdentityLink: validatedContext.data.subjectIdentityLinks.find(link => link.uid === inquiry.subjectUid),
+        positionAppointmentLink: validatedContext.data.appointmentIdentityLinks.find(item => item?.resolved === true && item?.binding?.positionUid === inquiry.positionUid && item?.binding?.personUid === inquiry.subjectUid)?.binding,
+        positionUid: inquiry.positionUid,
         authorityContext: validatedContext.data,
         authorityContextRecordRefs: validatedContext.recordRefs
       });
@@ -135,6 +164,7 @@ export function createAuthorityChainAdapter(deps = {}) {
         requesterUid: inquiry.requesterUid,
         tenantId: inquiry.tenantId,
         subjectUid: inquiry.subjectUid,
+        positionUid: inquiry.positionUid,
         purpose: inquiry.purpose,
         correlationId: inquiry.correlationId,
         contextRecordRefs: validatedContext.recordRefs,
