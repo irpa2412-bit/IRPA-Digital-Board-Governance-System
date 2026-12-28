@@ -25,10 +25,14 @@ test("Payment Sheet authoriser email links identify one document but never suppl
 test("authoriser email identifiers use only the dedicated authenticated Payment Sheet route",()=>{
  const page=readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
  assert.match(page,/paymentSheetEmailRoute\.mjs/);
- assert.match(page,/<PaymentSheetAuthoriserPage sheetId=\{route\.sheetId\}\s*\/>);
+ assert.ok(page.includes("<PaymentSheetAuthoriserPage sheetId={route.sheetId}/>"),"the authoriser link opens the dedicated authenticated authoriser page");
  assert.doesNotMatch(page,/authoriserToken/,"the email entry page never forwards a bearer authoriser token");
 });
 
+test("Finance authorised Payment Sheets inbox remains directly visible in its portal",()=>{
+ const page=readFileSync(new URL("../src/pages/PaymentSheetFinanceInbox.jsx",import.meta.url),"utf8");
+ assert.match(page,/data-irpa-no-collapse/,"the Finance handoff inbox must not be hidden behind a collapsed workspace pane");
+});
 test("payment owner collection link selects only the owner collection page",()=>{
  assert.deepEqual(resolvePaymentSheetRoute("?paymentOwnerSheet=sheet_12345678"),{
   mode:"owner",ownerSheetId:"sheet_12345678"
