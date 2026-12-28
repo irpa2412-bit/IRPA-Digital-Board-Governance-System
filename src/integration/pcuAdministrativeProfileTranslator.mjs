@@ -47,6 +47,7 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
 
   const nodeTypes = list(input.nodeTypes);
   const nodes = list(input.nodes);
+  const positions = list(input.positions || input.jobDescriptions);
   const reportingEdges = list(input.reportingEdges);
   const duties = list(input.duties);
   const dutyAssignments = list(input.dutyAssignments);
@@ -57,7 +58,7 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
   const nodeTypeById = new Map(nodeTypes.map(item => [clean(item.id), item]));
   const nodeById = new Map(nodes.map(item => [clean(item.id), item]));
   const dutyById = new Map(duties.map(item => [clean(item.id), item]));
-  const positionUids = nodes.map(node => clean(node.positionUid)).filter(Boolean);
+  const positionUids = [...nodes.map(node => clean(node.positionUid)), ...positions.map(position => clean(position.positionUid))].filter(Boolean);
   if (new Set(positionUids).size !== positionUids.length)
     fail("PCU position UIDs must be unique within their tenant.", "DUPLICATE_POSITION_UID");
 
@@ -78,6 +79,30 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
       active: node.active !== false && node.status !== "REMOVED",
       sourceVersion: node.version ?? null,
       semantics: "ORGANISATIONAL_CONTEXT_ONLY"
+    });
+  });
+
+  const translatedPositions = positions.map(position => {
+    if (position.tenantId !== tenantId)
+      fail("Cross-tenant PCU position rejected during translation.", "TENANT_MISMATCH");
+    return Object.freeze({
+      sourceRef: sourceRef("POSITION", position.id),
+      sourcePortal: "PCU",
+      sourceTenantId: tenantId,
+      positionUid: clean(position.positionUid) || null,
+      positionIdentityKey: clean(position.positionUid) ? "PCU_POSITION_UID" : null,
+      positionId: clean(position.positionId) || null,
+      title: clean(position.title || position.name),
+      department: clean(position.department),
+      unit: clean(position.unit),
+      reportingLine: clean(position.reportingLine),
+      mandateRef: clean(position.mandateId) ? sourceRef("MANDATE", position.mandateId) : null,
+      status: clean(position.status),
+      active: !["REMOVED", "RETIRED", "INACTIVE"].includes(clean(position.status).toUpperCase()),
+      version: position.version ?? null,
+      permissionsActivated: false,
+      grantedClaims: Object.freeze([]),
+      semantics: "PCU_POSITION_IDENTITY_AND_AUTHORITY_CONTEXT; OCCUPANT_REQUIRES_SEPARATE_ADMINISTRATIVE_PROFILES_APPOINTMENT"
     });
   });
 
@@ -165,6 +190,7 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
     tenantId,
     sourceRecordRefs: Object.freeze([
       ...nodes.map(item => sourceRef("ORG_NODE", item.id)),
+      ...positions.map(item => sourceRef("POSITION", item.id)),
       ...reportingEdges.map(item => sourceRef("REPORTING_EDGE", item.id)),
       ...duties.map(item => sourceRef("DUTY", item.id)),
       ...dutyAssignments.map(item => sourceRef("DUTY_ASSIGNMENT", item.id)),
@@ -172,6 +198,7 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
       ...approvalWorkflows.map(item => sourceRef("APPROVAL_WORKFLOW", item.id)),
       ...delegations.map(item => sourceRef("DELEGATION", item.id))
     ]),
+    positions: Object.freeze(translatedPositions),
     hierarchy: Object.freeze(translatedNodes.map(node => Object.freeze({
       sourceRef: node.sourceRef,
       positionUid: node.positionUid,
@@ -223,6 +250,7 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
       ...delegations.map(item => sourceRef("DELEGATION", item.id))
     ]),
     terminology: PCU_PROFILE_TERMINOLOGY,
+    positionContext: Object.freeze(translatedPositions),
     organisationalContext: Object.freeze({
       nodeTypes: Object.freeze(nodeTypes.map(item => Object.freeze({ id: clean(item.id), label: clean(item.label) }))),
       nodes: Object.freeze(translatedNodes),
