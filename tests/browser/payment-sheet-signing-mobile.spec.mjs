@@ -72,6 +72,31 @@ test("owner collection page fits a phone viewport and keeps rows readable",async
  expect(dimensions.document,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
  expect(dimensions.body,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
 });
+test("assigned ED delegate reviews and signs one authorisation row in under 60 seconds",async({page})=>{
+ test.setTimeout(65000);
+ await page.setViewportSize({width:360,height:800});
+ await page.route("**/api/payment-sheets/authorisation-tasks",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,tasks:[{id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"SIGNED",rows:[{signerId:"s1",signerName:"Signer One",amount:125000,currency:"TZS",signedAt:"2026-12-28T08:00:00.000Z"}]}]})}));
+ await page.route(/\/api\/payment-sheets\/PAY-test1234\/authorisation$/,async route=>{
+  if(route.request().method()==="GET")return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"SIGNED",authoriser:{uid:"authoriser",displayName:"Synthetic ED Delegate",authorityRole:"ED Delegate",delegated:true},rows:[{signerId:"s1",signerName:"Signer One",status:"SIGNED",amount:125000,currency:"TZS",paymentMethod:"bank_account",signedAt:"2026-12-28T08:00:00.000Z",particulars:{bankName:"NMB Bank",accountName:"Signer One",accountNumber:"00012345",swiftCode:"NMIBTZTZ"},confirmed:true,flagged:false,mobileNumberVerified:false}]})});
+  const body=route.request().postDataJSON();
+  expect(body.decisions).toHaveLength(1);expect(body.decisions[0].decision).toBe("AUTHORISED");
+  expect(body.signature.type).toBe("drawn");expect(body.signature.value).toMatch(/^data:image\/png;base64,/);
+  return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,status:"AUTHORISED",allDecided:true})});
+ });
+ const started=Date.now();
+ await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=authoriser&mode=authoriser");
+ await expect(page.getByTestId("payment-sheet-authorisation-pane")).toBeVisible();
+ await expect(page.getByText("Field payments")).toBeVisible();
+ await page.getByRole("button",{name:"Review signed particulars"}).click();
+ await expect(page.getByText("Signer One")).toBeVisible();
+ await page.getByRole("button",{name:"AUTHORISE & SIGN"}).click();
+ await page.getByRole("button",{name:"Type",exact:true}).click();
+ await page.getByLabel("Type your signature").fill("Synthetic ED Delegate");
+ await page.getByRole("button",{name:"Confirm Signature"}).click();
+ await expect(page.getByText("Signed row decision recorded: AUTHORISED.")).toBeVisible({timeout:15000});
+ const elapsed=Date.now()-started;console.log("[PAYMENT_SHEET_AUTHORISER_SIGNING_TIME_MS] "+elapsed);
+ expect(elapsed).toBeLessThan(60000);
+});
 test("signer page fits a phone viewport and completes a signing interaction in under 60 seconds",async({page})=>{
  page.on("console",message=>console.log("[PAYMENT_SHEET_SIGNER_CONSOLE]",message.type(),message.text()));
  page.on("pageerror",error=>console.log("[PAYMENT_SHEET_SIGNER_PAGEERROR]",error.message));
