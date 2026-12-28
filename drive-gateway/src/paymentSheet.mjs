@@ -1740,8 +1740,16 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         finance=Boolean(attendant&&String(actor?.uid||"")===attendant.uid);
       }
       if(!implementer&&!finance)throw fail("This verified account is not the named Implementer or the currently assigned Finance attendant for this Payment Sheet.",403,"PAYMENT_SHEET_DELIVERY_RECIPIENT_MISMATCH");
-      const bytes=await privateGet(row.signedStorageId),hash=await sha256Hex(bytes);
-      if(hash!==String(row.signedHash).toLowerCase())throw fail("The authorised document failed integrity verification.",409,"PAYMENT_SHEET_SIGNED_HASH_MISMATCH");
+      const rowCompiled=await buildCompiledSheet(record,{baseStorageId:record.originalStorageId,signerIds:[row.signerId]});
+      const rowCompiledBytes=await privateGet(rowCompiled.storageId),reviewPdf=await PDFDocument.load(rowCompiledBytes,{updateMetadata:false});
+      if(row.requesterPaymentDetailsStorageId){
+        const detailsBytes=await privateGet(row.requesterPaymentDetailsStorageId);
+        if(await sha256Hex(detailsBytes)!==String(row.requesterPaymentDetailsHash||""))throw fail("The authorised payee particulars failed integrity verification.",409,"PAYMENT_SHEET_PARTICULARS_HASH_MISMATCH");
+        const detailsPdf=await PDFDocument.load(detailsBytes,{updateMetadata:false});
+        const pages=await reviewPdf.copyPages(detailsPdf,detailsPdf.getPageIndices());pages.forEach(page=>reviewPdf.addPage(page));
+      }
+      const bytes=new Uint8Array(await reviewPdf.save({useObjectStreams:false,addDefaultPage:false,updateMetadata:false})),hash=await sha256Hex(bytes);
+      await storage.delete?.(rowCompiled.storageId);
       await appendReadAudit(record,{event:implementer?"PAYMENT_SHEET_IMPLEMENTER_DOCUMENT_READ":"PAYMENT_SHEET_FINANCE_DOCUMENT_READ",actorOffice:implementer?"NAMED IMPLEMENTER":"ASSIGNED FINANCE ATTENDANT",actorUid:actor?.uid,capacity:implementer?"NAMED_IMPLEMENTER":"ASSIGNED_FINANCE_ATTENDANT"});
       return {bytes,hash,signerId:row.signerId};
     },
@@ -1749,10 +1757,18 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const record=await getRecord(id),attendant=await currentFinanceAttendantForRecord(record);
       if(String(actor?.uid||"")!==attendant.uid)throw fail("The compiled authorised pages are available only to the currently registered Finance attendant assigned to this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       if(!record.compiledSheetStorageId||!record.compiledSheetHash)throw fail("The compiled authorised pages are not ready.",404,"PAYMENT_FINANCE_COMPILED_PAGES_UNAVAILABLE");
-      const bytes=await privateGet(record.compiledSheetStorageId);
-      if(await sha256Hex(bytes)!==String(record.compiledSheetHash))throw fail("The compiled authorised pages failed integrity verification.",409,"PAYMENT_SHEET_COMPILED_HASH_MISMATCH");
-      await appendReadAudit(record,{event:"PAYMENT_FINANCE_COMPILED_PAGES_READ",actorOffice:"Assigned Finance Attendant",actorUid:actor?.uid,capacity:"ASSIGNED_FINANCE_ATTENDANT"});
-      return {bytes,hash:record.compiledSheetHash};
+      const compiledBytes=await privateGet(record.compiledSheetStorageId);
+      if(await sha256Hex(compiledBytes)!==String(record.compiledSheetHash))throw fail("The compiled authorised pages failed integrity verification.",409,"PAYMENT_SHEET_COMPILED_HASH_MISMATCH");
+      const reviewPdf=await PDFDocument.load(compiledBytes,{updateMetadata:false});
+      for(const row of (record.signers||[]).filter(item=>item.status==="AUTHORISED"&&item.confirmed===true&&item.flagged!==true&&item.requesterPaymentDetailsStorageId)){
+        const detailsBytes=await privateGet(row.requesterPaymentDetailsStorageId);
+        if(await sha256Hex(detailsBytes)!==String(row.requesterPaymentDetailsHash||""))throw fail("An authorised payee particulars page failed integrity verification.",409,"PAYMENT_SHEET_PARTICULARS_HASH_MISMATCH");
+        const detailsPdf=await PDFDocument.load(detailsBytes,{updateMetadata:false});
+        const pages=await reviewPdf.copyPages(detailsPdf,detailsPdf.getPageIndices());pages.forEach(page=>reviewPdf.addPage(page));
+      }
+      const bytes=new Uint8Array(await reviewPdf.save({useObjectStreams:false,addDefaultPage:false,updateMetadata:false})),hash=await sha256Hex(bytes);
+      await appendReadAudit(record,{event:"PAYMENT_FINANCE_COMPILED_PAGES_READ",actorOffice:"Assigned Finance Attendant",actorUid:actor?.uid,capacity:"ASSIGNED_FINANCE_ATTENDANT",pageCount:reviewPdf.getPageCount()});
+      return {bytes,hash};
     },
     async financePdf({id,actor}) {
       const record=await getRecord(id);
