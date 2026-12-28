@@ -1,6 +1,7 @@
 import {test,expect} from "playwright/test";
 import {createHash} from "node:crypto";
 import {mkdir} from "node:fs/promises";
+import {PDFDocument} from "pdf-lib";
 const gateway="**/api/payment-sheets/PAY-test1234";
 const pdf="%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF";
 const pdfHash=createHash("sha256").update(pdf).digest("hex");
@@ -106,6 +107,13 @@ test("delegated authoriser bearer link survives reload and reviews the complete 
  await mkdir("artifacts",{recursive:true});
  await page.setViewportSize({width:360,height:800});
  const session="PAY-test1234.authoriser.session-secret";
+ const completePdfDoc=await PDFDocument.create();
+ completePdfDoc.addPage([612,792]).drawText("COMPLETE SIGNED PAYMENT SHEET — PAYEE ONE",{x:42,y:720});
+ completePdfDoc.addPage([612,792]).drawText("PAYEE PARTICULARS AND SIGNATURE PAGE",{x:42,y:720});
+ const completePdf=new Uint8Array(await completePdfDoc.save());
+ const completePdfHash=createHash("sha256").update(completePdf).digest("hex");
+ const parsedCompletePdf=await PDFDocument.load(completePdf);
+ expect(parsedCompletePdf.getPageCount()).toBe(2);
  let opened=0,documentReads=0,decided=false;
  await page.route(gateway+"/authoriser/open",async route=>{
   expect(route.request().headers().authorization).toBeUndefined();
@@ -117,7 +125,7 @@ test("delegated authoriser bearer link survives reload and reviews the complete 
   expect(route.request().headers()["x-payment-session"]).toBe(session);
   expect(route.request().headers().authorization).toBeUndefined();
   documentReads++;
-  return route.fulfill({status:200,contentType:"application/pdf",headers:{"x-document-sha256":pdfHash},body:pdf});
+  return route.fulfill({status:200,contentType:"application/pdf",headers:{"x-document-sha256":completePdfHash},body:completePdf});
  });
  await page.route(gateway+"/authoriser/rows",async route=>{
   expect(route.request().headers()["x-payment-session"]).toBe(session);
@@ -142,6 +150,10 @@ test("delegated authoriser bearer link survives reload and reviews the complete 
  await expect(page.locator('iframe[title="Complete signed payment sheet"]')).toBeVisible();
  expect(opened).toBe(2);expect(documentReads).toBe(2);
  await page.screenshot({path:"artifacts/payment-sheet-authoriser-refresh-document.png",fullPage:true});
+ await page.setViewportSize({width:1280,height:900});
+ await expect(page.locator('iframe[title="Complete signed payment sheet"]')).toBeVisible();
+ await page.screenshot({path:"artifacts/payment-sheet-authoriser-desktop-document.png",fullPage:true});
+ await page.setViewportSize({width:360,height:800});
  await page.getByLabel("Decision for Signer One").selectOption("AUTHORISED");
  const canvas=page.getByLabel("Draw authoriser signature");
  const bounds=await canvas.boundingBox();expect(bounds).not.toBeNull();
