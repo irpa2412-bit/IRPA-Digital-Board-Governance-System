@@ -86,6 +86,7 @@ export function createAuthorityChainAdapter(deps = {}) {
       now: deps.now?.() || new Date(),
       maxAgeMs: deps.maxAgeMs
     });
+    let matchingAppointmentLinks = [];
 
     if (inquiry.requesterPortal === AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS) {
       const subjectLinks = validatedContext.data.subjectIdentityLinks;
@@ -102,7 +103,7 @@ export function createAuthorityChainAdapter(deps = {}) {
         fail("Authorization & Approvals requires an exact, tenant-scoped Administrative Profiles UID identity link for the subject.", "SUBJECT_UID_UNRESOLVED", 403);
 
       const appointmentLinks = validatedContext.data.appointmentIdentityLinks;
-      const matchingAppointmentLinks = Array.isArray(appointmentLinks) ? appointmentLinks.filter(item => {
+      matchingAppointmentLinks = Array.isArray(appointmentLinks) ? appointmentLinks.filter(item => {
         const binding = item?.binding;
         return item?.resolved === true &&
           binding?.bindingValidated === true &&
