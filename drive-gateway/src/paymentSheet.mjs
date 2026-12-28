@@ -760,6 +760,49 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await saveRecord(record);
       return {id,status:record.status,signers:deliveries,ownerCollectionLinkStatus:record.ownerCollectionLinkStatus,authoriserLinkStatus:record.authoriserLinkDeliveryStatus,signingMode:"PARALLEL"};
     },
+    async replaceSignerInvitation({id,signerId,actor,sendLink,appUrl}) {
+      const record=await getRecord(id),uid=String(actor?.uid||"");
+      if(!uid||uid!==String(record.requesterUid||"")||uid!==String(record.documentOwnerUid||""))throw fail("Only the authenticated requester/document owner may replace a payee invitation.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
+      const row=(record.signers||[]).find(item=>String(item.signerId)===String(signerId));
+      if(!row)throw fail("The payee row was not found.",404,"PAYMENT_SHEET_SIGNER_NOT_FOUND");
+      if(["SIGNED","PAID","AUTHORISED","REJECTED"].includes(String(row.status)))throw fail("A completed or decided payee row cannot receive a replacement invitation.",409,"PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
+      if(typeof sendLink!=="function")throw fail("Payment-sheet mail transport is unavailable.",503,"PAYMENT_SHEET_MAIL_UNAVAILABLE");
+      const base=String(appUrl||"").replace(/\/$/,"");
+      if(!/^https:\/\//i.test(base))throw fail("A secure application URL is required for payment-sheet links.",503,"PAYMENT_SHEET_APP_URL_UNAVAILABLE");
+      const previousHash=String(row.tokenHash||""),tokenSecret=randomHex(32);
+      const issued=await issueEmailSigningLink({envelopeId:id,signerId:row.signerId,email:row.email,now:now(),secret:tokenSecret,expiresAt:new Date(now().getTime()+7*24*60*60*1000).toISOString()});
+      row.paymentInvitationExpiresAt=issued.record.expiresAt;
+      row.emailLinkTokenHistory=[...(row.emailLinkTokenHistory||[]),...(previousHash?[{tokenHash:previousHash,status:"replaced",replacedAt:now().toISOString()}]:[])].slice(-20);
+      row.tokenHash=issued.record.tokenHash;row.emailHash=issued.record.emailHash;row.emailLinkStatus="issued";row.emailLinkRedeemedAt=null;row.emailLinkSessions=[];
+      row.sessionTokenHash=null;row.sessionTokenStatus="revoked";row.sessionExpiresAt=null;
+      const link=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-signer."+id+"."+row.signerId+"."+issued.token);
+      let deliveryStatus="FAILED";
+      try{
+        const sent=await sendLink({email:row.email,link,kind:"signer"});
+        if(sent?.accepted!==true)throw new Error("Payment-sheet signer email was not accepted by SMTP.");
+        row.invitationStatus="SENT";if(["PENDING","RESIGN_REQUIRED","REVOKED"].includes(String(row.status)))row.status="SENT";
+        row.invitationLinkSentAt=now().toISOString();deliveryStatus="SENT";
+      }catch(error){
+        row.invitationStatus="FAILED";row.invitationFailureCode=String(error?.code||"MAIL_DELIVERY_FAILED");
+      }
+      await appendAudit(record,{event:"PAYMENT_SIGNER_INVITATION_REPLACED",actorUid:uid,signerId:row.signerId,at:now().toISOString(),previousTokenHash:previousHash||null,newTokenHash:issued.record.tokenHash,deliveryStatus});
+      await saveRecord(record);
+      return {ok:true,id,signerId:row.signerId,invitationStatus:row.invitationStatus,deliveryStatus};
+    },
+    async revokeSignerInvitation({id,signerId,actor}) {
+      const record=await getRecord(id),uid=String(actor?.uid||"");
+      if(!uid||uid!==String(record.requesterUid||"")||uid!==String(record.documentOwnerUid||""))throw fail("Only the authenticated requester/document owner may revoke a payee invitation.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
+      const row=(record.signers||[]).find(item=>String(item.signerId)===String(signerId));
+      if(!row)throw fail("The payee row was not found.",404,"PAYMENT_SHEET_SIGNER_NOT_FOUND");
+      if(["SIGNED","PAID","AUTHORISED","REJECTED"].includes(String(row.status)))throw fail("A completed or decided payee row cannot have its invitation revoked.",409,"PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
+      const previousHash=String(row.tokenHash||"");
+      row.emailLinkTokenHistory=[...(row.emailLinkTokenHistory||[]),...(previousHash?[{tokenHash:previousHash,status:"revoked",revokedAt:now().toISOString()}]:[])].slice(-20);
+      row.tokenHash=null;row.emailLinkStatus="revoked";row.emailLinkRedeemedAt=null;row.emailLinkSessions=[];
+      row.sessionTokenHash=null;row.sessionTokenStatus="revoked";row.sessionExpiresAt=null;row.invitationStatus="REVOKED";row.status="REVOKED";
+      await appendAudit(record,{event:"PAYMENT_SIGNER_INVITATION_REVOKED",actorUid:uid,signerId:row.signerId,at:now().toISOString(),previousTokenHash:previousHash||null});
+      await saveRecord(record);
+      return {ok:true,id,signerId:row.signerId,invitationStatus:"REVOKED"};
+    },
     async openAuthoriser({id,token}) {
       const record=await getRecord(id),parts=String(token||"").split(".");
       if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid||parts.length!==2||parts[0]!==id||!/^[a-f0-9]{64}$/i.test(parts[1]))throw fail("This authoriser invitation is unavailable.",403,"PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
@@ -1160,7 +1203,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       }
       await appendReadAudit(record,{event:"PAYMENT_FULL_SHEET_OWNER_COLLECTION_READ",actorOffice:"Document Owner",actorUid:user?.uid,capacity:"DOCUMENT_OWNER"});
       const hasSignedPending=(record.signers||[]).some(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true);
-      return {ok:true,id,title:record.title,period:record.period,status:record.status,sessionToken,sessionExpiresAt:record.ownerCollectionSessionExpiresAt,sourceHash:record.originalHash,compiledSheetHash:record.compiledSheetHash||record.originalHash,compiledUpdatedAt:record.compiledSheetUpdatedAt||null,authoriserEmail:record.authoriserEmail||"",authoriserStatus:record.authoriserStatus||"NO_AUTHORISER",canReassignAuthoriser:!(record.signers||[]).some(row=>["AUTHORISED","REJECTED"].includes(String(row.status))),rows:record.signers.map(row=>({signerId:row.signerId,signerName:row.signerName,status:row.status,signedAt:row.signedAt||null,paidAt:row.paidAt||null}))};
+      return {ok:true,id,title:record.title,period:record.period,status:record.status,sessionToken,sessionExpiresAt:record.ownerCollectionSessionExpiresAt,sourceHash:record.originalHash,compiledSheetHash:record.compiledSheetHash||record.originalHash,compiledUpdatedAt:record.compiledSheetUpdatedAt||null,authoriserEmail:record.authoriserEmail||"",authoriserStatus:record.authoriserStatus||"NO_AUTHORISER",canReassignAuthoriser:!(record.signers||[]).some(row=>["AUTHORISED","REJECTED"].includes(String(row.status))),rows:record.signers.map(row=>({signerId:row.signerId,signerName:row.signerName,status:row.status,invitationStatus:row.invitationStatus||"NOT_SENT",canManageInvitation:!["SIGNED","PAID","AUTHORISED","REJECTED"].includes(String(row.status)),signedAt:row.signedAt||null,paidAt:row.paidAt||null}))};
     },
     async createStructured({input,requester,authoriserResolution=null}) {
       if(!requester?.uid||String(requester.uid)!==String(input?.requesterUid))throw fail("Requester identity mismatch.",403);
