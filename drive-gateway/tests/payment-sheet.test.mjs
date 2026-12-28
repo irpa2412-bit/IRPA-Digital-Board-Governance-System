@@ -610,6 +610,7 @@ test("requester fixes each payee method; payees enter only matching receiving pa
  const created=await service.createStructured({input,requester:{uid:"bank-owner",email:"owner@example.org"},authoriserResolution:delegatedAuthoriserResolution});
  const record=await meta.get("paymentSheets",created.id),mobileId=record.signers[0].signerId,bankId=record.signers[1].signerId;
  record.signers[0].uid="mobile-signer-uid";record.signers[1].uid="bank-signer-uid";await meta.update("paymentSheets",created.id,record);
+ await assert.rejects(()=>service.saveParticulars({id:created.id,signerId:mobileId,particulars:{provider:"Synthetic Provider",mobileNumber:"+255700000001",registeredName:"Synthetic Mobile Signer"}}),error=>error.code==="PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN","particulars cannot be saved before the bearer invitation is redeemed into an item-scoped session");
  const mobileSessionToken=await openPayeeBearer({meta,service,id:created.id,signerId:mobileId});
  const bankSessionToken=await openPayeeBearer({meta,service,id:created.id,signerId:bankId});
  const mobileSaved=await service.saveParticulars({id:created.id,signerId:mobileId,sessionToken:mobileSessionToken,particulars:{provider:"Synthetic Provider",mobileNumber:"+255700000001",registeredName:"Synthetic Mobile Signer"}});
