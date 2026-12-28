@@ -78,3 +78,48 @@ test("preserves acknowledgement and revocation as PCU assignment states only", (
   assert.equal(result.dutyContext.assignments[1].status, "REVOKED");
   assert.equal(result.dutyContext.assignments[1].revokedAt, "2026-12-29T10:00:00.000Z");
 });
+
+
+test("carries PCU hierarchy, reporting, mandate and duty meaning as authority context without inventing powers", () => {
+  const result = translatePcuContextForAdministrativeProfiles({
+    ...pcu,
+    mandates: [{ id: "mandate-1", tenantId: "irpa", title: "Programme mandate", scope: "Coordinate approved programmes", status: "ACTIVE", version: 4 }]
+  });
+  const context = result.authorityContext;
+  assert.equal(context.sourcePortal, "PCU");
+  assert.equal(context.tenantId, "irpa");
+  assert.equal(context.hierarchy[1].parentNodeRefs[0], "PCU:ORG_NODE:executive-directorate");
+  assert.equal(context.reportingRelationships[0].relationship, "REPORTS_TO");
+  assert.equal(context.mandateContext[0].sourceRecord.scope, "Coordinate approved programmes");
+  assert.equal(context.dutyAssignments[0].assignmentTargetType, "NAMED_PERSON_IDENTITY");
+  assert.equal(context.interpretationRules.positionIsNotOccupant, true);
+  assert.equal(context.interpretationRules.reportingIsNotApprovalAuthority, true);
+  assert.equal(context.interpretationRules.pcuContextAloneGrantsOperationalPermissions, false);
+});
+
+test("preserves PCU delegation scope, limits, dates and pending status without activating authority", () => {
+  const result = translatePcuContextForAdministrativeProfiles({
+    ...pcu,
+    delegations: [{
+      id: "delegation-1", tenantId: "irpa", delegatorId: "uid-ed", delegateId: "uid-delegate",
+      scopes: ["programme-approval"], startsAt: "2026-12-29T00:00:00.000Z",
+      endsAt: "2027-01-05T00:00:00.000Z", limits: "Up to approved project scope",
+      evidenceReference: "PCU:AUDIT:123", status: "PENDING_APPROVAL"
+    }]
+  });
+  const delegation = result.authorityContext.delegationContext[0];
+  assert.deepEqual(delegation.scopes, ["programme-approval"]);
+  assert.equal(delegation.limits, "Up to approved project scope");
+  assert.equal(delegation.startsAt, "2026-12-29T00:00:00.000Z");
+  assert.equal(delegation.endsAt, "2027-01-05T00:00:00.000Z");
+  assert.equal(delegation.status, "PENDING_APPROVAL");
+  assert.equal(delegation.permissionsActivated, false);
+  assert.deepEqual(delegation.grantedClaims, []);
+});
+
+test("rejects cross-tenant PCU delegation records", () => {
+  assert.throws(() => translatePcuContextForAdministrativeProfiles({
+    ...pcu,
+    delegations: [{ id: "delegation-2", tenantId: "other-tenant", delegatorId: "a", delegateId: "b", scopes: ["x"] }]
+  }), error => error.code === "TENANT_MISMATCH");
+});
