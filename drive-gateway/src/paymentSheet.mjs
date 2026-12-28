@@ -774,7 +774,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const record=await getRecord(id),index=record.signers.findIndex(item=>item.signerId===String(signerId));
       if(index<0)throw fail("Signer assignment not found.",404,"PAYMENT_SHEET_SIGNER_NOT_FOUND");
       const row=record.signers[index],parts=String(sessionToken||"").split(".");
-      const valid=parts.length===3&&parts[0]===id&&parts[1]===String(signerId)&&await sha256Hex(parts[2])===String(row.sessionTokenHash||"");
+      const valid=parts.length===3&&parts[0]===id&&parts[1]===String(signerId)&&await sha256Hex(new TextEncoder().encode(parts[2]))===String(row.sessionTokenHash||"");
       if(!valid||row.sessionTokenStatus!=="active"||Date.parse(String(row.sessionExpiresAt||""))<=now().getTime()||!row.sessionTokenHash)throw fail("An active item-scoped signer session is required.",403,"PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN");
       if(["SIGNED","PAID","AUTHORISED","REJECTED"].includes(String(row.status)))throw fail("This signer row has already been signed or decided. A second signature is not permitted.",409,"PAYMENT_SHEET_SIGN_ALREADY_USED");
       if(!["PENDING","SENT","RESIGN_REQUIRED"].includes(String(row.status)))throw fail("This signer row is not awaiting a signature.",409,"PAYMENT_SHEET_SIGN_STATE");
