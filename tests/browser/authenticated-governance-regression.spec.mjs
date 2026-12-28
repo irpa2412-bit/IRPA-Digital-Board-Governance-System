@@ -381,13 +381,6 @@ async function assertSharedReadability(page, module, width) {
   }));
   expect(dimensions.document, `horizontal overflow in ${module} at ${width}px`).toBeLessThanOrEqual(dimensions.viewport + 1);
 
-  if (module !== "Dashboard") {
-    const workspaceBackground = await page.locator(".content-area:not(.dashboard-content-area)")
-      .evaluate(el => getComputedStyle(el).backgroundColor);
-    expect(workspaceBackground, `shared Procurement-inspired workspace should be applied to ${module}`)
-      .toBe("rgb(248, 250, 249)");
-  }
-
   // Lazy-loaded portals may first render a visible shell while their actual workspace mounts.
   // Wait for real, visible portal copy rather than treating that transient shell as a readability failure.
   await expect.poll(async () => workspace.evaluate(root => {
@@ -409,7 +402,7 @@ async function assertSharedReadability(page, module, width) {
       const rect = el.getBoundingClientRect();
       const style = getComputedStyle(el);
       return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden" && (el.textContent || "").trim();
-    }).slice(0, 12);
+    });
     const luminance = color => {
       const m = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
       if (!m) return null;
@@ -443,10 +436,10 @@ async function assertSharedReadability(page, module, width) {
   });
   expect(samples.length, `portal should render visible text for readability checks in ${module}`).toBeGreaterThan(0);
   for (const sample of samples) {
-    if (sample.ratio !== null) {
-      expect(sample.ratio, `low text contrast in ${module}: ${sample.tag} "${sample.text}" (${sample.fg} on ${sample.bg})`)
-        .toBeGreaterThanOrEqual(4.5);
-    }
+    expect(sample.ratio, `text contrast must be measurable in ${module}: ${sample.tag} "${sample.text}" (${sample.fg} on ${sample.bg})`)
+      .not.toBeNull();
+    expect(sample.ratio, `WCAG AA text contrast below 4.5:1 in ${module}: ${sample.tag} "${sample.text}" (${sample.fg} on ${sample.bg})`)
+      .toBeGreaterThanOrEqual(4.5);
   }
 }
 
@@ -481,12 +474,17 @@ for (const viewport of [
     await page.getByRole("button", { name: "Sign In Securely" }).click();
     await expect(page.locator(".topbar h2")).toContainText(/Grant Intelligence.*Funding Opportunities/, { timeout: 45000 });
 
-    for (const module of APP_PORTALS) {
-      await page.goto("/?adminModule=" + encodeURIComponent(module));
-      await expect(page.locator(".topbar h2")).toBeVisible({ timeout: 30000 });
-      await expect(page.locator("[data-active-portal-content]:visible").first()).toBeVisible({ timeout: 30000 });
-      await expandAllWorkspacePanes(page);
-      await assertSharedReadability(page, module, viewport.width);
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      expect(await page.evaluate(() => window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"))
+        .toBe(colorScheme);
+      for (const module of APP_PORTALS) {
+        await page.goto("/?adminModule=" + encodeURIComponent(module));
+        await expect(page.locator(".topbar h2")).toBeVisible({ timeout: 30000 });
+        await expect(page.locator("[data-active-portal-content]:visible").first()).toBeVisible({ timeout: 30000 });
+        await expandAllWorkspacePanes(page);
+        await assertSharedReadability(page, module, viewport.width);
+      }
     }
 
     expect(completedExternalRequests, "isolated browser test must not complete external/production requests").toEqual([]);
