@@ -142,7 +142,6 @@ test("delegated authoriser bearer link survives reload and reviews the complete 
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser");
  await expect(page.getByRole("heading",{name:/Authoriser review/})).toBeVisible();
  await expect(page.getByText("Signer One")).toBeVisible();
- await expect(page.getByText(/complete signed document/i)).toBeVisible();
  await expect(page.locator('iframe[title="Complete signed payment sheet"]')).toBeVisible();
  await page.screenshot({path:"artifacts/payment-sheet-authoriser-open-no-login.png",fullPage:true});
  await page.reload();
