@@ -14,9 +14,10 @@ export function createPositionAppointmentUidLink({ tenantId, position, person, a
   const personUid = clean(person?.personUid);
   const appointmentUid = clean(appointment?.appointmentUid);
   const positionRef = clean(position?.sourceRef);
-  const personRef = clean(person?.sourceRef);
+  const personRecordRef = clean(person?.sourceRef);
+  const personRef = clean(person?.personRef);
   const appointmentRef = clean(appointment?.sourceRef);
-  if (!tenant || !positionUid || !personUid || !appointmentUid || !positionRef || !personRef || !appointmentRef)
+  if (!tenant || !positionUid || !personUid || !appointmentUid || !positionRef || !personRecordRef || !personRef || !appointmentRef)
     fail("Tenant, stable position/person/appointment UIDs and all three source references are required.", "INCOMPLETE_POSITION_APPOINTMENT_LINK");
   for (const record of [position, person, appointment]) {
     if (clean(record?.tenantId) !== tenant)
@@ -42,7 +43,8 @@ export function createPositionAppointmentUidLink({ tenantId, position, person, a
     positionSourceRef: positionRef,
     positionIdentityKey: "PCU_POSITION_UID",
     personUid,
-    personSourceRef: personRef,
+    personSourceRef: personRecordRef,
+    personRef,
     personIdentityKey: "FIREBASE_AUTH_UID",
     appointmentUid,
     appointmentSourceRef: appointmentRef,
