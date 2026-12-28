@@ -108,6 +108,8 @@ test("Authorization & Approvals evaluates the exact validated context received t
   assert.deepEqual(evaluated.authorityContextRecordRefs, [
     "adminProfiles/personnel/subject-1", "PCU:ORG_NODE:executive-directorate"
   ]);
+  assert.equal(evaluated.principal.uid, "requester-1");
+  assert.equal(evaluated.principal.identityProvider, "FIREBASE_AUTH");
   assert.equal(result.responseType, "AUTHORITY_EVALUATION");
   assert.equal(result.contextSourcePortal, AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES);
   assert.equal(result.decisionPortal, AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS);
