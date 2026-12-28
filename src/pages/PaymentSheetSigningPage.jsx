@@ -26,6 +26,29 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
   if(!silent)setLoading(true);setError("");setNeedsVerification(false);if(!silent){setCollection(null);setSigner(null);setSessionToken("");setSigned(false);}
   try{
    if(!gateway)throw new Error("The secure Gateway URL is unavailable.");
+   if(signerToken){
+    setAuthenticated(true);
+    const parts=String(signerToken||"").split(".");
+    if(parts.length!==3)throw new Error("The signer invitation link is invalid.");
+    const [sheetId,signerId]=parts;
+    const opened=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/signers/"+encodeURIComponent(signerId)+"/open",{method:"POST",headers:{"content-type":"application/json",Accept:"application/json"},body:JSON.stringify({token:signerToken}),credentials:"omit",cache:"no-store"});
+    const openData=await opened.json().catch(()=>({}));
+    if(!opened.ok||openData.ok!==true)throw new Error(openData.error||"This signer invitation is unavailable.");
+    const activeSession=String(openData.signer?.sessionToken||"");
+    if(!activeSession)throw new Error("The item-scoped signing session was not created.");
+    const copy=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/signers/"+encodeURIComponent(signerId)+"/copy.pdf",{headers:{"X-Payment-Session":activeSession,Accept:"application/pdf"},credentials:"omit",cache:"no-store"});
+    if(!copy.ok)throw new Error("The signer-specific PDF is unavailable.");
+    const bytes=new Uint8Array(await copy.arrayBuffer());
+    if(bytes.length<5||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("The Gateway did not return a valid signer PDF.");
+    setPdfUrl(URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})));
+    const signerPaymentMethod=String(openData.signer.paymentMethod||openData.signer.particulars?.paymentMethod||"").toLowerCase();
+    setSigner({...openData.signer,paymentMethod:signerPaymentMethod,sheetId,signerId});
+    setSessionToken(activeSession);
+    setParticulars({...openData.signer.particulars,paymentMethod:signerPaymentMethod});
+    setParticularsReady(openData.signer.particularsReady===true);setConfirmParticulars(false);
+    try{window.history.replaceState({},document.title,window.location.pathname+window.location.hash);}catch{}
+    return;
+   }
    await auth.authStateReady?.();
    const current=auth.currentUser;if(!current){setAuthenticated(false);setLoading(false);return;}
    setAuthenticated(true);
@@ -122,7 +145,7 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
  const swiftRecognised=bankDirectory.some(row=>row.countryCode===bankCountry&&row.swiftCode===swiftValue);
  const swiftWarning=swiftValue&&!swiftFormatValid?"SWIFT/BIC format is not valid. Check the characters and length; manual entry remains available.":swiftValue&&bankCountry&&swiftValue.slice(4,6)!==bankCountry?"The SWIFT/BIC country segment differs from the selected bank country; verify the code.":swiftValue&&!swiftRecognised?"This code is not in the selected country's directory. Manual entry is allowed; verify it with your bank.":"";
  const selectBankRecord=bank=>{setParticulars(previous=>({...previous,swiftCode:bank.swiftCode}));};
- useEffect(()=>{if(!signerToken||!signer||particularsReady)return;const timer=setInterval(()=>refresh({silent:true}),10000);return()=>clearInterval(timer);},[signerToken,signer?.signerId,particularsReady,refresh]);
+ useEffect(()=>{if(!ownerSheetId)return;const timer=setInterval(()=>refresh({silent:true}),10000);return()=>clearInterval(timer);},[ownerSheetId,refresh]);
  useEffect(()=>{if(!ownerSheetId)return;const timer=setInterval(()=>refresh({silent:true}),10000);return()=>clearInterval(timer);},[ownerSheetId,refresh]);
  useEffect(()=>()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl);},[pdfUrl]);
  useEffect(()=>()=>{const assets=new Set([ownerAssetsRef.current.sourceUrl,ownerAssetsRef.current.compiledUrl].filter(Boolean));for(const asset of assets)URL.revokeObjectURL(asset);ownerAssetsRef.current={sourceHash:"",compiledHash:"",sourceUrl:"",compiledUrl:""};},[]);
@@ -207,11 +230,9 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
  const saveSignerParticulars=async()=>{
   setError("");
   try{
-   const current=auth.currentUser;if(!current)throw new Error("Sign in again before saving particulars.");
    const submittedParticulars={...particulars,paymentMethod:String(signer?.paymentMethod||particulars.paymentMethod||"").toLowerCase()};
    if(!["bank_account","mobile_money"].includes(submittedParticulars.paymentMethod))throw new Error("The requester has not selected a valid payment method. Contact the requester before continuing.");
-   const idToken=await current.getIdToken(true);
-   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(signer.sheetId)+"/signers/"+encodeURIComponent(signer.signerId)+"/particulars",{method:"POST",headers:{Authorization:"Bearer "+idToken,"content-type":"application/json"},body:JSON.stringify({particulars:submittedParticulars}),credentials:"omit",cache:"no-store"});
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(signer.sheetId)+"/signers/"+encodeURIComponent(signer.signerId)+"/particulars",{method:"POST",headers:{"X-Payment-Session":sessionToken,"content-type":"application/json"},body:JSON.stringify({particulars:submittedParticulars}),credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));if(!response.ok||data.ok!==true)throw new Error(data.error||"Payment particulars could not be saved.");
    setParticularsReady(true);setConfirmParticulars(false);setSigner(value=>({...value,paymentMethod:submittedParticulars.paymentMethod,particularsReady:true,particularsVersion:Number(data.particularsVersion||value.particularsVersion||0)}));setShowSignaturePad(true);
   }catch(e){setError(e?.message||"Payment particulars could not be saved.");}
@@ -222,9 +243,7 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
    if(!signature.startsWith("data:image/png;base64,"))throw new Error("Draw or type your signature before submitting.");
    if(!consent)throw new Error("Confirm your consent to sign electronically.");
    if(!particularsReady||!confirmParticulars)throw new Error("Confirm your payment particulars before signing.");
-   const current=auth.currentUser;await current?.reload();if(current?.emailVerified!==true)throw new Error("Verify your email again before signing.");
-   const idToken=await current.getIdToken(true);
-   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(signer.sheetId)+"/signers/"+encodeURIComponent(signer.signerId)+"/sign",{method:"POST",headers:{Authorization:"Bearer "+idToken,"content-type":"application/json"},body:JSON.stringify({sessionToken,signature:{type:"drawn",value:signature},consent:true,confirmParticulars:true,particularsVersion:signer.particularsVersion}),credentials:"omit",cache:"no-store"});
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(signer.sheetId)+"/signers/"+encodeURIComponent(signer.signerId)+"/sign",{method:"POST",headers:{"X-Payment-Session":sessionToken,"content-type":"application/json"},body:JSON.stringify({signature:{type:"drawn",value:signature},consent:true,confirmParticulars:true,particularsVersion:signer.particularsVersion}),credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true){if(data.code==="PAYMENT_PARTICULARS_CHANGED"){await refresh({silent:true});setConfirmParticulars(false);}throw new Error(data.error||"The signature was not accepted.");}
    setSigned(true);setPdfUrl("");setSigner(value=>({...value,status:"SIGNED",signedAt:data.signedAt}));setError(data.notificationStatus==="FAILED"?"The signature was saved, but the owner notification failed. The owner collection page remains available.":"");
