@@ -953,7 +953,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):{};
         rows.push({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),status:String(row.status),amount:row.amount,currency:row.currency||record.currency||"TZS",paymentMethod:row.paymentMethod,signedAt:row.signedAt||null,particulars,mobileNumberVerified:row.mobileNumberVerified===true,flagged:row.flagged===true,confirmed:row.confirmed===true,rejectionReason:row.rejectionReason||""});
       }
-      return {ok:true,id:record.id,title:record.title,period:record.period,status:record.status,authoriser:{uid,displayName:clean(actor?.displayName||actor?.name||actor?.email),authorityRole:authority.authorityRole,delegated:authority.authorityRole==="ED Delegate"},rows};
+      return {ok:true,id:record.id,title:record.title,period:record.period,status:record.status,authoriser:{uid,displayName:clean(actor?.displayName||actor?.name||actor?.email),authorityRole:authority.authorityRole,delegated:authority.authorityRole==="ED Delegate"},financeAttendantUid:record.financeAttendantUid||"",financeAttendant:record.financeAttendant||null,rows};
     },
     async authoriseRows({id,actor,authority,decisions,signature,appUrl=""}) {
       const record=await getRecord(id),uid=String(actor?.uid||"");
