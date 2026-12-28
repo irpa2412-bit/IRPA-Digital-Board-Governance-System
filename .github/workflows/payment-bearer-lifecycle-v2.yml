@@ -70,6 +70,7 @@ jobs:
           tests/payment-sheet-route.test.mjs
           tests/browser/payment-sheet-signing-mobile.spec.mjs
           tests/browser/structured-payment-sheet-harness.jsx
+          tests/payment-sheet-fixtures/deny-production-network.mjs
           tests/browser/structured-payment-sheet-real-routes.spec.mjs
       - name: Payment route contract tests
         run: npm run test:payment-sheet-route
