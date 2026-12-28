@@ -15,6 +15,9 @@ test("registered IRPA Member can create a structured Payment Sheet through the r
   verifyFreshEmail:async user=>user,
   resolvePaymentSheetRequester:async user=>user?.uid==="ordinary-member"?{active:true,role:"Member",sourceCollection:"members"}:{active:false},
   resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").toLowerCase()==="delegate@example.org"?{authorised:true,status:"ASSIGNED",email:"delegate@example.org",uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
+  resolvePaymentSheetFinanceAttendant:async uid=>uid==="finance-attendant-uid"?{uid,sourceCollection:"employees",sourceRecordId:uid,displayName:"Finance Attendant",engagementType:"Staff"}:null,
+  listPaymentSheetFinanceAttendants:async()=>[{uid:"finance-attendant-uid",sourceCollection:"employees",sourceRecordId:"finance-attendant-uid",displayName:"Finance Attendant",engagementType:"Staff"}],
+  verifyPaymentSheetExecutiveDirector:async user=>user?.uid==="ed-uid",
   corsHeaders:()=>({}),
   paymentSheetEncryptionKey:"",
   paymentSheetActualDataGate:async()=>false,
@@ -24,7 +27,7 @@ test("registered IRPA Member can create a structured Payment Sheet through the r
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
    documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"ordinary-member",authoriserEmail:"delegate@example.org",title:"Field allowance",period:"December 2026",
-   ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",
+   ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",implementerEmail:"implementer@example.org",financeEmail:"finance@example.org",financeAttendantUid:"finance-attendant-uid",
    paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"ordinary-member"},
    signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:3}]
   })
@@ -47,6 +50,7 @@ test("registered IRPA Member can create a structured Payment Sheet through the r
  assert.equal(record.authoriserStatus,"ASSIGNED");
  assert.equal(record.authoriserEmail,"delegate@example.org");
  assert.equal(record.authoriserUid,"delegate-uid","the delegated authoriser is assigned before dispatch is possible");
+ assert.equal(record.financeAttendantUid,"finance-attendant-uid","the sheet records the selected Finance attendant by UID");
  assert.equal(mail.length,0,"create route stores the draft; dispatch remains the explicit send route");
 });
 
@@ -67,6 +71,9 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   verifyFreshEmail:async user=>user,
   resolvePaymentSheetRequester:async user=>user?.registeredRole?{active:true,role:user.registeredRole,sourceCollection:user.registerSourceCollection||"employees"}:{active:false},
   resolvePaymentSheetAuthoriserEmail:async email=>email==="ed@example.org"?{authorised:true,status:"ASSIGNED",uid:"ed-uid",email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid"}:email==="delegate@example.org"?{authorised:true,status:"ASSIGNED",uid:"delegate-uid",email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"},
+  resolvePaymentSheetFinanceAttendant:async uid=>uid==="finance-attendant-uid"?{uid,sourceCollection:"employees",sourceRecordId:uid,displayName:"Finance Attendant",engagementType:"Staff"}:null,
+  listPaymentSheetFinanceAttendants:async()=>[{uid:"finance-attendant-uid",sourceCollection:"employees",sourceRecordId:"finance-attendant-uid",displayName:"Finance Attendant",engagementType:"Staff"}],
+  verifyPaymentSheetExecutiveDirector:async user=>user?.uid==="ed-uid",
   resolvePaymentOversightAuthority:async user=>user?.uid==="ed-uid"?"Executive Director":user?.uid==="dio-uid"?"Director Internal Oversight":null,
     resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-uid"?authority:user?.uid==="delegate-uid"?{uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:null,
   resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").toLowerCase()==="ed@example.org"?{authorised:true,email:"ed@example.org",uid:"ed-uid",authorityRole:"Executive Director",edUid:"ed-uid",delegationId:null}:String(email||"").toLowerCase()==="delegate@example.org"?{authorised:true,email:"delegate@example.org",uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,email:String(email||"").toLowerCase(),reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
@@ -93,7 +100,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const created=await call("/api/payment-sheets/structured",{method:"POST",body:{
   documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",authoriserEmail:"delegate@example.org",
   title:"Field allowance",period:"December 2026",
-  ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",
+  ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",implementerEmail:"implementer@example.org",financeEmail:"finance@example.org",financeAttendantUid:"finance-attendant-uid",
   paymentSheetDeclaration,
   signers:[
    {email:"requester@example.org",paymentMethod:"bank_account",dailyAmountMinorUnits:3000000,days:3},
@@ -112,6 +119,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(initialRecord.authoriserStatus,"ASSIGNED","the ED delegate is nominated before invitations are sent");
  assert.equal(initialRecord.authoriserEmail,"delegate@example.org");
   assert.equal(initialRecord.authoriserUid,"delegate-uid");
+  assert.equal(initialRecord.financeAttendantUid,"finance-attendant-uid");
  const terms=await call("/api/payment-sheets/"+sheetId+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}});
  assert.equal(terms.status,200);
  const sent=await call("/api/payment-sheets/"+sheetId+"/send",{method:"POST"});
