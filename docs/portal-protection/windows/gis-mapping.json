@@ -5,21 +5,16 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-24T04:53:25.839Z",
-  "expiresAt": "2026-12-27T04:53:25.839Z",
-  "lastActivityAt": "2026-12-24T04:53:25.839Z",
+  "openedAt": "2026-12-28T05:19:01.027Z",
+  "expiresAt": "2026-12-31T05:19:01.027Z",
+  "lastActivityAt": "2026-12-28T05:19:01.027Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorised platform-wide contrast remediation covering the shared application shell, authentication controls and shared design tokens; GIS Mapping is an eighth independent owner and its existing lock tests remain mandatory.",
+  "reason": "Owner-authorized 72-hour repair window for the shared application-shell change required to expose the Finance Portfolio to active Finance roles verified by the Gateway against the Employee Register or Member Register. GIS Mapping remains an independent co-owner of src/App.jsx; no GIS-specific source, map data, permissions, Worker routes or runtime behavior are changed.",
   "scope": [
-    "docs/portal-protection/portal-register.json",
-    "docs/portal-protection/records/gis-mapping.json",
-    "docs/portal-protection/windows/gis-mapping.json",
-    "firestore.rules",
-    "firestore.staging.rules",
     "src/App.jsx",
-    "src/firebase/auth.js",
-    "src/styles/tokens.css"
+    "docs/portal-protection/windows/gis-mapping.json",
+    "docs/portal-protection/records/gis-mapping.json"
   ],
   "activityLog": [
     {
@@ -86,6 +81,14 @@
       "reason": "72-hour owner-authorized Firestore Rules restructuring and necessary regression tests. Preserve all existing authorization boundaries, access permissions and security protections.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-28T05:19:01.027Z",
+      "expiresAt": "2026-12-31T05:19:01.027Z",
+      "actor": "irpa2412-bit",
+      "action": "owner-approved-72-hour-renewal",
+      "description": "72-hour repair windows strictly needed for this work. Scope is limited to src/App.jsx and the GIS Mapping repair-window/Change Record evidence files; no Firestore rules, secrets, flags, email-link signing or GIS-specific runtime changes.",
+      "prNumber": 1653
     }
   ],
   "emergencyExpiresAt": null
