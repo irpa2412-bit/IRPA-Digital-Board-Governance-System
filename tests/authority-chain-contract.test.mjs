@@ -15,6 +15,7 @@ const baseInquiry = {
   requesterPortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
   sourcePortal: AUTHORITY_PORTALS.PCU,
   requesterUid: "staff-uid-1",
+  tenantId: "irpa",
   subjectUid: "staff-uid-2",
   purpose: "Resolve current organisation and duty context",
   requestedFields: ["tenantId", "nodeRefs", "dutyRefs"],
@@ -26,6 +27,7 @@ const baseResponse = {
   sourcePortal: AUTHORITY_PORTALS.PCU,
   responseType: "CONTEXT",
   requesterUid: "staff-uid-1",
+  tenantId: "irpa",
   subjectUid: "staff-uid-2",
   purpose: baseInquiry.purpose,
   correlationId: baseInquiry.correlationId,
@@ -66,6 +68,7 @@ test("validates a current PCU context response without granting authority", () =
   const result = validateAuthorityResponse(baseResponse, {
     sourcePortal: AUTHORITY_PORTALS.PCU,
     requesterUid: baseInquiry.requesterUid,
+    tenantId: baseInquiry.tenantId,
     requestedFields: baseInquiry.requestedFields,
     subjectUid: baseInquiry.subjectUid,
     purpose: baseInquiry.purpose,
@@ -125,6 +128,7 @@ test("Authorization & Approvals must return an explicit referenced decision", ()
   const inquiry = {
     sourcePortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
     requesterUid: "authorizer-uid",
+    tenantId: "irpa",
     requestedFields: ["decision", "decisionRef"],
     subjectUid: "staff-uid-2",
     purpose: "Evaluate requested action",
@@ -169,6 +173,7 @@ test("rejects a response evaluated for a different requester", () => {
   assert.throws(() => validateAuthorityResponse(baseResponse, {
     sourcePortal: AUTHORITY_PORTALS.PCU,
     requesterUid: "different-user",
+    tenantId: baseInquiry.tenantId,
     subjectUid: baseInquiry.subjectUid,
     purpose: baseInquiry.purpose,
     correlationId: baseInquiry.correlationId,
