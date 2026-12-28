@@ -77,6 +77,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}},
   corsHeaders:()=>({})
  };
+ const DRAWN_SIGNATURE="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
  const call=(path,{method="GET",user="requester-uid",body,sessionToken}={})=>{
   const headers={"x-test-uid":user,Accept:"application/json"};
   if(sessionToken)headers["X-Payment-Session"]=sessionToken;
@@ -198,7 +199,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const assignedRegister=await call("/api/payment-sheets/"+sheetId+"/manage");
  assert.equal((await assignedRegister.json()).canReassignAuthoriser,false,"a valid authoriser removes the reassignment prompt");
 
- const requesterDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"requester-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}]}});
+ const requesterDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"requester-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}});
  assert.equal(requesterDecision.status,403,"the requester cannot authorise their own payment sheet");
  const edTasks=await call("/api/payment-sheets/authorisation-tasks",{user:"ed-uid"});
  assert.equal(edTasks.status,200);
@@ -242,12 +243,12 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(await sha256Hex(beforeSecondDecisionBytes),current.compiledSheetHash);
 
  const missingReason=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
-  method:"POST",sessionToken:authoriserSession,body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"  "}]}
+  method:"POST",sessionToken:authoriserSession,body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"  "}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
  });
  assert.equal(missingReason.status,422);
  assert.equal((await missingReason.json()).code,"PAYMENT_SHEET_REJECTION_REASON_REQUIRED");
  const rejected=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
-  method:"POST",sessionToken:authoriserSession,body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"Supporting particulars need correction."}]}
+  method:"POST",sessionToken:authoriserSession,body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"Supporting particulars need correction."}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
  });
  assert.equal(rejected.status,200);
  current=await meta.get("paymentSheets",sheetId);
