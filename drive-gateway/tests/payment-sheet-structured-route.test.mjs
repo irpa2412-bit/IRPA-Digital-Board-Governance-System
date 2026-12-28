@@ -467,8 +467,8 @@ test("payee cannot change the payer-selected method through direct Gateway reque
  assert.equal(stored.signers[0].particularsCiphertext,null);
 });
 
-test("an undelegated authoriser email is rejected before a Payment Sheet or any invitation is created",async()=>{
- const meta=memoryMeta(),storage=memoryStorage(),mail=[];
+test("an undelegated authoriser nomination does not block payee or requester invitations",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),mail=[],secret=Buffer.alloc(32,9).toString("base64url");
  const ctx={
   firestore:meta,storage,
   authenticate:async()=>({uid:"requester-uid",email:"requester@example.org",emailVerified:true}),
@@ -477,8 +477,9 @@ test("an undelegated authoriser email is rejected before a Payment Sheet or any 
   resolvePaymentSheetAuthoriserEmail:async email=>email==="alternate@example.org"
    ?{authorised:true,status:"ASSIGNED",uid:"alternate-uid",email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"payment-sheet-grant"}
    :{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
-  paymentSheetActualDataGate:async()=>false,
-  mailer:{sendPaymentSheetLink:async message=>{mail.push(message);return{accepted:true};}},
+  paymentSheetEncryptionKey:secret,paymentSheetActualDataGate:async()=>false,
+  appUrl:"https://irpa.example.org",
+  mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}},
   corsHeaders:()=>({})
  };
  const declaration={accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"};
@@ -486,12 +487,33 @@ test("an undelegated authoriser email is rejected before a Payment Sheet or any 
   method:"POST",headers:{"content-type":"application/json"},
   body:JSON.stringify({documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",authoriserEmail:"unknown@example.org",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",paymentSheetDeclaration:declaration,signers:[{email:"payee@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:2}]})
  }),ctx);
- assert.equal(response.status,403);
- assert.equal((await response.json()).code,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
- assert.deepEqual(await meta.list("paymentSheets"),[],"an undelegated nomination must not create a sendable sheet");
- assert.equal(mail.length,0,"no signer or owner invitation is sent before a delegated authoriser is selected");
+ assert.equal(response.status,201);
+ const created=await response.json(),sheetId=created.id;
+ assert.ok(sheetId);
+ let record=await meta.get("paymentSheets",sheetId);
+ assert.equal(record.authoriserStatus,"NOT_FOUND");
+ assert.equal(record.authoriserUid,null);
+ assert.equal(mail.length,0,"creating the sheet does not send invitations before payer terms are accepted");
+ const terms=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+sheetId+"/terms",{
+  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"})
+ }),ctx);
+ assert.equal(terms.status,200);
+ const send=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+sheetId+"/send",{method:"POST"}),ctx);
+ assert.equal(send.status,200);
+ const dispatched=await send.json();
+ assert.equal(dispatched.status,"INVITATIONS_SENT");
+ assert.equal(dispatched.signers.length,1);
+ assert.equal(dispatched.signers[0].status,"SENT");
+ assert.equal(dispatched.ownerCollectionLinkStatus,"SENT");
+ assert.equal(dispatched.authoriserLinkStatus,"NOT_ASSIGNED");
+ assert.equal(mail.filter(item=>item.kind==="signer").length,1);
+ assert.equal(mail.filter(item=>item.kind==="owner").length,1);
+ assert.equal(mail.some(item=>item.kind==="authoriser"),false);
+ record=await meta.get("paymentSheets",sheetId);
+ assert.equal(record.status,"INVITATIONS_SENT");
+ assert.equal(record.signers[0].status,"SENT");
+ assert.equal(record.ownerCollectionLinkStatus,"SENT");
 });
-
 test("a missing authoriser email is refused before a Payment Sheet or invitation is created",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),mail=[];
  const ctx={
@@ -509,8 +531,8 @@ test("a missing authoriser email is refused before a Payment Sheet or invitation
   method:"POST",headers:{"content-type":"application/json"},
   body:JSON.stringify({documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",paymentSheetDeclaration:declaration,signers:[{email:"payee@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:2}]})
  }),ctx);
- assert.equal(response.status,403);
- assert.equal((await response.json()).code,"PAYMENT_SHEET_AUTHORISER_EMAIL_INVALID");
+ assert.equal(response.status,422);
+ assert.equal((await response.json()).code,"PAYMENT_SHEET_AUTHORISER_EMAIL_REQUIRED");
  assert.deepEqual(await meta.list("paymentSheets"),[]);
  assert.equal(mail.length,0);
 });
