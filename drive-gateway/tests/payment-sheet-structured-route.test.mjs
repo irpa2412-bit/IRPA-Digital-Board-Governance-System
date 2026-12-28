@@ -122,6 +122,15 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(initialRecord.authoriserEmail,"delegate@example.org");
   assert.equal(initialRecord.authoriserUid,"delegate-uid");
   assert.equal(initialRecord.financeAttendantUid,"finance-attendant-uid");
+ const attendantList=await call("/api/payment-sheets/finance-attendants",{user:"requester-uid"});
+ assert.equal(attendantList.status,200);
+ assert.equal((await attendantList.json()).attendants[0].uid,"finance-attendant-uid");
+ const reassignedByOwner=await call("/api/payment-sheets/"+sheetId+"/finance-attendant",{method:"POST",user:"requester-uid",body:{financeAttendantUid:"finance-attendant-uid"}});
+ assert.equal(reassignedByOwner.status,200,"the verified document owner can assign or replace the Finance attendant");
+ const reassignedByEd=await call("/api/payment-sheets/"+sheetId+"/finance-attendant",{method:"POST",user:"ed-uid",body:{financeAttendantUid:"finance-attendant-uid"}});
+ assert.equal(reassignedByEd.status,200,"the verified Executive Director can assign or replace the Finance attendant");
+ const deniedFinanceAssignment=await call("/api/payment-sheets/"+sheetId+"/finance-attendant",{method:"POST",user:"two-uid",body:{financeAttendantUid:"finance-attendant-uid"}});
+ assert.equal(deniedFinanceAssignment.status,403,"unrelated users cannot reassign the sheet's Finance attendant");
  const terms=await call("/api/payment-sheets/"+sheetId+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}});
  assert.equal(terms.status,200);
  const sent=await call("/api/payment-sheets/"+sheetId+"/send",{method:"POST"});
