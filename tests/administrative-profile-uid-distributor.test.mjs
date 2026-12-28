@@ -144,3 +144,17 @@ test("duplicate personnel records for one canonical person reference do not crea
   assert.equal(result.appointmentIdentityLinks[0].resolved, true);
   assert.equal(result.appointmentIdentityLinks[0].binding.personUid, "ed-uid");
 });
+
+test("draft or inactive PCU positions cannot be linked as current appointment capacity", () => {
+  const draftContext = translatePcuContextForAdministrativeProfiles({
+    ...pcu,
+    positions: pcu.positions.map(position => ({ ...position, status: "DRAFT_FOR_EXECUTIVE_DIRECTOR_REVIEW" }))
+  });
+  const result = distributePcuUidContextToAdministrativeProfiles({
+    principal, translatedPcuContext: draftContext, personnelRecords: personnel,
+    appointments: [appointment], tenantId: "irpa"
+  });
+  assert.equal(result.appointmentIdentityLinks[0].resolved, false);
+  assert.equal(result.appointmentIdentityLinks[0].reason, "POSITION_UID_UNRESOLVED");
+  assert.deepEqual(result.unresolvedAppointmentUids, ["appointment-ed-2026-001"]);
+});
