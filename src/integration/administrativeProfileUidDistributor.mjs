@@ -1,5 +1,6 @@
 import { createInstitutionalUidLink, createVerifiedUidPrincipal } from "./uidIdentityContract.mjs";
 import { createPositionAppointmentUidLink } from "./positionAppointmentUidLink.mjs";
+import { buildAppointedOfficerProfileDistribution } from "./appointedOfficerProfileDistribution.mjs";
 
 const clean = value => typeof value === "string" ? value.trim() : "";
 const fail = (message, code) => {
@@ -182,6 +183,18 @@ export function distributePcuUidContextToAdministrativeProfiles({
     }
   }
 
+  const officerProfileDistribution = requestedSubjectUid &&
+    appointments.some(item => clean(item?.personUid) === requestedSubjectUid)
+    ? buildAppointedOfficerProfileDistribution({
+        principal,
+        translatedPcuContext,
+        personnelRecords,
+        appointments: appointments.filter(item => clean(item?.personUid) === requestedSubjectUid),
+        tenantId: tenant,
+        subjectUid: requestedSubjectUid
+      })
+    : null;
+
   const referencedUids = new Set([
     ...assignmentIdentityLinks.map(item => item.uid),
     ...delegationIdentityLinks.map(item => item.uid)
@@ -203,6 +216,7 @@ export function distributePcuUidContextToAdministrativeProfiles({
     assignmentIdentityLinks: Object.freeze(assignmentIdentityLinks),
     delegationIdentityLinks: Object.freeze(delegationIdentityLinks),
     appointmentIdentityLinks: Object.freeze(appointmentIdentityLinks),
+    officerProfileDistribution,
     unresolvedAppointmentUids: Object.freeze([...new Set(unresolvedAppointmentUids)]),
     unresolvedAssignmentUids: Object.freeze([...new Set(unresolvedAssignmentUids)]),
     unresolvedDelegationUids: Object.freeze([...new Set(unresolvedDelegationUids)]),
