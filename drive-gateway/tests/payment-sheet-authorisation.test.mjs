@@ -80,16 +80,20 @@ test("an active ED-issued delegation authorises an appointed employee without a 
  assert.equal(result.edUid,"ed-1");
 });
 
-test("expired, revoked, wrong-ED and out-of-scope delegations fail closed",async()=>{
- for(const grant of [
-  delegated({effectiveTo:"2026-12-01"}),
-  delegated({revoked:true}),
-  delegated({edUid:"other-ed"}),
-  delegated({portal:"DOCUMENTS"}),
-  delegated({docTypes:["PAYMENT_VOUCHER"]}),
-  delegated({status:"REVOKED"}),
-  delegated({endedAt:"2026-12-01T00:00:00.000Z"})
- ]){
+test("an expired ED delegation is refused",async()=>{
+ const {resolve}=makeResolver({employees:[employee("ed-1","Executive Director"),employee("alternate-1","Programme Officer")],delegations:[delegated({effectiveTo:"2026-12-01"})]});
+ await assert.rejects(()=>resolve(verifiedUser("alternate-1")),error=>error.code==="PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+});
+
+test("a revoked ED delegation is refused",async()=>{
+ for(const grant of [delegated({revoked:true}),delegated({status:"REVOKED"}),delegated({revokedAt:"2026-12-01T00:00:00.000Z"}),delegated({endedAt:"2026-12-01T00:00:00.000Z"})]){
+  const {resolve}=makeResolver({employees:[employee("ed-1","Executive Director"),employee("alternate-1","Programme Officer")],delegations:[grant]});
+  await assert.rejects(()=>resolve(verifiedUser("alternate-1")),error=>error.code==="PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+ }
+});
+
+test("wrong-ED and out-of-scope delegations fail closed",async()=>{
+ for(const grant of [delegated({edUid:"other-ed"}),delegated({portal:"DOCUMENTS"}),delegated({docTypes:["PAYMENT_VOUCHER"]})]){
   const {resolve}=makeResolver({employees:[employee("ed-1","Executive Director"),employee("alternate-1","Programme Officer")],delegations:[grant]});
   await assert.rejects(()=>resolve(verifiedUser("alternate-1")),error=>error.code==="PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
  }
