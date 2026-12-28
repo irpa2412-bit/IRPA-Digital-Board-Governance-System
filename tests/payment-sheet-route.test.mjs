@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolvePaymentSheetRoute, resolvePaymentEmailSigningRoute } from "../src/utils/paymentSheetEmailRoute.mjs";
+import { resolvePaymentEmailSigningRoute as resolveLegacySharedPaymentEmailSigningRoute } from "../src/utils/signature/paymentSheetRoute.mjs";
 
 test("ordinary Signature Portal navigation keeps the existing workspace",()=>{
  assert.equal(resolvePaymentSheetRoute("?portal=Signature%20Platform"),null);
@@ -18,6 +19,8 @@ test("legacy payment authoriser bearer invitations fail closed and select no sig
  const secret="a".repeat(64);
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678."+secret),{mode:"invalid"});
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678.short"),{mode:"invalid"});
+ assert.deepEqual(resolveLegacySharedPaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678."+secret),{mode:"invalid"});
+ assert.deepEqual(resolveLegacySharedPaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678.short"),{mode:"invalid"});
 });
 
 test("payment owner collection link selects only the owner collection page",()=>{
