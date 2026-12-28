@@ -269,8 +269,8 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const renewedAuthoriserSession=(await replayAuthoriser.json()).sessionToken;
  const replacedAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:initialAuthoriserToken}});
  assert.equal(replacedAuthoriser.status,200,"earlier authoriser invitation links remain usable until the decision when the same delegate remains assigned");
+ authoriserSession=(await replacedAuthoriser.json()).sessionToken;
  delegationActive=false;
- authoriserSession=renewedAuthoriserSession;
  const revokedDelegationDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
   method:"POST",sessionToken:authoriserSession,body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
  });
