@@ -36,6 +36,8 @@ test("owner collection page fits a phone viewport and keeps rows readable",async
  page.on("response",response=>{if(response.url().includes("/api/payment-sheets/"))console.log("[PAYMENT_SHEET_OWNER_RESPONSE]",response.status(),response.url());});
  await page.setViewportSize({width:360,height:800});
  const ownerAssetSessionHeaders=[];
+ await page.route("**/api/payment-sheets/finance-attendants",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,attendants:[{uid:"finance-attendant-uid",displayName:"Finance Attendant",sourceCollection:"employees",engagementType:"Staff"}]})}));
+ await page.route("**/api/payment-sheets/PAY-test1234/finance-attendant",async route=>{expect(route.request().postDataJSON().financeAttendantUid).toBe("finance-attendant-uid");return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,financeAttendant:{uid:"finance-attendant-uid",displayName:"Finance Attendant",sourceCollection:"employees"}})});});
  await page.route(/\/api\/payment-sheets\/PAY-test1234\/(?:collection|source\.pdf|compiled\.pdf|requester-signed\/s1\.pdf|requester-payment-details\/s1\.pdf)(?:\?.*)?$/,async route=>{
   const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET, OPTIONS","access-control-allow-headers":"authorization, x-payment-session, content-type","access-control-expose-headers":"x-document-sha256"};
   if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers:cors});
@@ -43,7 +45,7 @@ test("owner collection page fits a phone viewport and keeps rows readable",async
   if(url.pathname.endsWith("/requester-signed/s1.pdf")||url.pathname.endsWith("/requester-payment-details/s1.pdf"))return route.fulfill({status:200,contentType:"application/pdf",headers:cors,body:pdf});
   if(url.pathname.endsWith("/collection")){
    expect(url.searchParams.has("session")).toBe(false);
-   return route.fulfill({status:200,contentType:"application/json",headers:cors,body:JSON.stringify({ok:true,id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"IN_PROGRESS",sessionToken:"owner-session",sourceHash:pdfHash,compiledSheetHash:pdfHash,rows:[{signerId:"s1",signerName:"Signer One",status:"SIGNED",signedAt:"2026-12-25T10:00:00Z"},{signerId:"s2",signerName:"Signer Two",status:"PENDING",signedAt:null},{signerId:"s3",signerName:"Signer Three",status:"PENDING",signedAt:null}]})});
+   return route.fulfill({status:200,contentType:"application/json",headers:cors,body:JSON.stringify({ok:true,id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"IN_PROGRESS",sessionToken:"owner-session",sourceHash:pdfHash,compiledSheetHash:pdfHash,canDownloadRequesterDocuments:true,financeAttendantUid:"finance-attendant-uid",financeAttendant:{uid:"finance-attendant-uid",displayName:"Finance Attendant",sourceCollection:"employees"},rows:[{signerId:"s1",signerName:"Signer One",status:"SIGNED",signedAt:"2026-12-25T10:00:00Z"},{signerId:"s2",signerName:"Signer Two",status:"PENDING",signedAt:null},{signerId:"s3",signerName:"Signer Three",status:"PENDING",signedAt:null}]})});
   }
   ownerAssetSessionHeaders.push(route.request().headers()["x-payment-session"]||"");
   return route.fulfill({status:200,contentType:"application/pdf",headers:{...cors,"x-document-sha256":pdfHash},body:pdf});
@@ -51,6 +53,10 @@ test("owner collection page fits a phone viewport and keeps rows readable",async
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=owner");
  await expect(page.getByText("Signer One")).toBeVisible();
  await expect(page.getByText("Signer Three")).toBeVisible();
+ await expect(page.getByLabel("Assigned Finance attendant")).toHaveValue("finance-attendant-uid");
+ await expect(page.getByText("Current assigned attendant:")).toBeVisible();
+ await page.getByRole("button",{name:"Assign / replace Finance attendant"}).click();
+ await expect(page.getByText("Finance attendant assigned. The Gateway will revalidate the active register UID on every Finance access.")).toBeVisible();
  await expect(page.locator("tbody tr")).toHaveCount(3);
  await expect(page.locator("tbody tr").nth(0).locator("td").nth(1)).toHaveText("Signed");
  await expect(page.locator("tbody tr").nth(1).locator("td").nth(1)).toHaveText("Pending");
