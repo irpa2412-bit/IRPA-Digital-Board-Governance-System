@@ -21,6 +21,8 @@ test("translates PCU organisation vocabulary into explicit personnel-context lan
   const result = translatePcuContextForAdministrativeProfiles(pcu);
   assert.equal(result.translationVersion, "PCU-TO-ADMIN-PROFILES-V1");
   assert.equal(result.destinationPortal, "ADMINISTRATIVE_PROFILES");
+  assert.equal(result.terminology.positionUid, "institutionalPositionIdentity");
+  assert.equal(result.terminology.positionIdentityKey, "PCU_POSITION_UID");
   assert.equal(result.organisationalContext.nodes[0].displayName, "Executive Directorate");
   assert.equal(result.organisationalContext.nodes[0].positionUid, null);
   assert.equal(result.organisationalContext.nodes[0].positionIdentityKey, null);
