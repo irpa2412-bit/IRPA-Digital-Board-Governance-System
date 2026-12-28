@@ -278,7 +278,8 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request),form=await request.formData(),file=form.get("attachment");
    if(!file||typeof file.arrayBuffer!=="function")throw fail("Select a PDF, PNG or JPEG verification attachment.",422,"PAYMENT_SHEET_FINANCE_VERIFICATION_FILE_INVALID");
    if(Number(file.size||0)>5*1024*1024)throw fail("The optional verification attachment must be no larger than 5 MB.",422,"PAYMENT_SHEET_FINANCE_VERIFICATION_FILE_INVALID");
-   const result=await withPaymentSheetLock(ctx,financeVerificationMatch[1],()=>service.saveFinanceVerificationAttachment({id:financeVerificationMatch[1],signerId:financeVerificationMatch[2],actor:user,bytes:new Uint8Array(await file.arrayBuffer()),fileName:file.name,contentType:file.type}));
+   const bytes=new Uint8Array(await file.arrayBuffer());
+   const result=await withPaymentSheetLock(ctx,financeVerificationMatch[1],()=>service.saveFinanceVerificationAttachment({id:financeVerificationMatch[1],signerId:financeVerificationMatch[2],actor:user,bytes,fileName:file.name,contentType:file.type}));
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="GET"&&financeVerificationMatch){
