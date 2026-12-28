@@ -9,6 +9,7 @@ const pcu = {
     { id: "executive-directorate", tenantId: "irpa", typeId: "directorate", name: "Executive Directorate", positionUid: "pcu-position-uid-ed", parentIds: [], active: true, version: 2 },
     { id: "programmes-unit", tenantId: "irpa", typeId: "unit", name: "Programmes Unit", parentIds: ["executive-directorate"], active: true }
   ],
+  positions: [{ id: "position-record-1", tenantId: "irpa", positionId: "position-key-1", positionUid: "pcu-position-uid-ed", title: "Executive Director", department: "Executive Office", unit: "Executive Office", reportingLine: "Board", status: "ACTIVE", version: 3 }],
   reportingEdges: [{ id: "edge-1", tenantId: "irpa", fromNodeId: "programmes-unit", toNodeId: "executive-directorate", relationship: "REPORTS_TO", active: true }],
   duties: [{ id: "duty-1", tenantId: "irpa", title: "Coordinate programmes", description: "Coordinate approved programmes.", parentMandateId: "mandate-1", cadence: "MONTHLY", performanceIndicators: ["progress report"], version: 1, status: "ACTIVE" }],
   dutyAssignments: [{ id: "assignment-1", tenantId: "irpa", assigneeType: "IDENTITY", assigneeId: "staff-uid-1", dutyId: "duty-1", status: "ASSIGNED", effectiveFrom: "2026-12-01T00:00:00.000Z", version: 1, permissionsActivated: false }],
@@ -23,6 +24,10 @@ test("translates PCU organisation vocabulary into explicit personnel-context lan
   assert.equal(result.organisationalContext.nodes[0].displayName, "Executive Directorate");
   assert.equal(result.organisationalContext.nodes[0].positionUid, "pcu-position-uid-ed");
   assert.equal(result.organisationalContext.nodes[0].positionIdentityKey, "PCU_POSITION_UID");
+  assert.equal(result.positionContext[0].positionUid, "pcu-position-uid-ed");
+  assert.equal(result.positionContext[0].sourceRef, "PCU:POSITION:position-record-1");
+  assert.ok(result.sourceRecordRefs.includes("PCU:POSITION:position-record-1"));
+  assert.ok(result.authorityContext.sourceRecordRefs.includes("PCU:POSITION:position-record-1"));
   assert.equal(result.organisationalContext.nodes[1].positionUid, null, "position UID is never inferred for a unit without an explicit PCU identity");
   assert.equal(result.organisationalContext.nodes[1].nodeType, "Unit");
   assert.deepEqual(result.organisationalContext.nodes[1].parentNodeRefs, ["PCU:ORG_NODE:executive-directorate"]);
@@ -135,12 +140,15 @@ test("rejects cross-tenant PCU delegation records", () => {
 test("carries PCU position UIDs unchanged and never derives them from node IDs or names", () => {
   const result = translatePcuContextForAdministrativeProfiles({
     ...pcu,
-    nodes: pcu.nodes.map(node => ({ ...node, positionUid: undefined }))
+    nodes: pcu.nodes.map(node => ({ ...node, positionUid: undefined })),
+    positions: pcu.positions.map(position => ({ ...position, positionUid: undefined }))
   });
   assert.equal(result.organisationalContext.nodes[0].positionUid, null);
   assert.equal(result.organisationalContext.nodes[0].positionIdentityKey, null);
   assert.equal(result.authorityContext.hierarchy[0].positionUid, null);
   assert.equal(result.authorityContext.hierarchy[1].positionUid, null);
+  assert.equal(result.positionContext[0].positionUid, null);
+  assert.equal(result.positionContext[0].positionIdentityKey, null);
 });
 
 test("rejects duplicate PCU position UIDs within one tenant", () => {
@@ -148,4 +156,11 @@ test("rejects duplicate PCU position UIDs within one tenant", () => {
     ...pcu,
     nodes: pcu.nodes.map(node => ({ ...node, positionUid: "duplicate-position-uid" }))
   }), error => error.code === "DUPLICATE_POSITION_UID");
+});
+
+test("rejects PCU position records from another tenant", () => {
+  assert.throws(() => translatePcuContextForAdministrativeProfiles({
+    ...pcu,
+    positions: [{ ...pcu.positions[0], tenantId: "other-tenant" }]
+  }), error => error.code === "TENANT_MISMATCH");
 });
