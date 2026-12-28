@@ -45,9 +45,10 @@ export default function PaymentSheetAuthorisationInbox(){
   finally{setLoading(false);}
  },[gateway]);
  useEffect(()=>{const unsubscribe=onAuthStateChanged(auth,()=>{void refresh();});return unsubscribe;},[refresh]);
- const update=(sheetId,signerId,field,value)=>setDecisions(old=>({
-  ...old,[sheetId]:{...(old[sheetId]||{}),[signerId]:{...(old[sheetId]?.[signerId]||{decision:"",reason:""}),[field]:value}}
- }));
+ const update=(sheetId,signerId,field,value)=>{
+  if(field==="decision"){setConfirmedSignature("");setSignaturePadOpen(false);}
+  setDecisions(old=>({...old,[sheetId]:{...(old[sheetId]||{}),[signerId]:{...(old[sheetId]?.[signerId]||{decision:"",reason:""}),[field]:value}}}));
+ };
  const submit=async task=>{
   setError("");setMessage("");
   const selected=(task.rows||[]).map(row=>({signerId:row.signerId,...(decisions[task.id]?.[row.signerId]||{})})).filter(row=>row.decision);
