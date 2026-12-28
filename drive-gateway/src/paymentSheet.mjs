@@ -574,6 +574,8 @@ export function createFinancePaymentPdf({record,rows}) {
         row("Mobile number",particulars.mobileNumber||"—");
         row("Mobile verification","VERIFIED");
       }
+      const verificationAttachment=item.financeVerificationAttachment;
+      row("Finance verification attachment",verificationAttachment?.storageId?String(verificationAttachment.fileName||"Attached")+" · SHA-256 "+String(verificationAttachment.hash||""):"Not supplied (optional)");
       const decision=item.authorisation||{};
       section("Row "+(index+1)+" — review and authorisation");
       row("Decision","AUTHORISED",{strong:true});
