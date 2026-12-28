@@ -1724,6 +1724,32 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           return {id:record.id,title:record.title,period:record.period,status:record.status,createdAt:record.createdAt||null,currency:record.currency||"TZS",authorisedRows:rows.length,totalAuthorisedAmount:rows.reduce((sum,row)=>sum+(Number.isFinite(Number(row.amount))?Number(row.amount):0),0)};
         });
     },
+    async deliveryPdf({id,signerId,actor}) {
+      const record=await getRecord(id),email=clean(actor?.email).toLowerCase();
+      if(actor?.emailVerified!==true||!email)throw fail("Verify the delivery email address before opening an authorised document.",403,"PAYMENT_SHEET_DELIVERY_EMAIL_UNVERIFIED");
+      const row=(record.signers||[]).find(item=>String(item.signerId)===String(signerId));
+      if(!row||row.status!=="AUTHORISED"||row.confirmed!==true||row.flagged===true||!row.signedStorageId||!row.signedHash)throw fail("Only a signed and authorised signer-row document can be delivered.",403,"PAYMENT_SHEET_AUTHORISED_DOCUMENT_REQUIRED");
+      const implementer=email===clean(record.implementerEmail).toLowerCase();
+      let finance=false;
+      if(record.financeAttendantUid){
+        const attendant=await currentFinanceAttendantForRecord(record).catch(()=>null);
+        finance=Boolean(attendant&&String(actor?.uid||"")===attendant.uid);
+      }
+      if(!implementer&&!finance)throw fail("This verified account is not the named Implementer or the currently assigned Finance attendant for this Payment Sheet.",403,"PAYMENT_SHEET_DELIVERY_RECIPIENT_MISMATCH");
+      const bytes=await privateGet(row.signedStorageId),hash=await sha256Hex(bytes);
+      if(hash!==String(row.signedHash).toLowerCase())throw fail("The authorised document failed integrity verification.",409,"PAYMENT_SHEET_SIGNED_HASH_MISMATCH");
+      await appendReadAudit(record,{event:implementer?"PAYMENT_SHEET_IMPLEMENTER_DOCUMENT_READ":"PAYMENT_SHEET_FINANCE_DOCUMENT_READ",actorOffice:implementer?"NAMED IMPLEMENTER":"ASSIGNED FINANCE ATTENDANT",actorUid:actor?.uid,capacity:implementer?"NAMED_IMPLEMENTER":"ASSIGNED_FINANCE_ATTENDANT"});
+      return {bytes,hash,signerId:row.signerId};
+    },
+    async financeCompiledPdf({id,actor}) {
+      const record=await getRecord(id),attendant=await currentFinanceAttendantForRecord(record);
+      if(String(actor?.uid||"")!==attendant.uid)throw fail("The compiled authorised pages are available only to the currently registered Finance attendant assigned to this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+      if(!record.compiledSheetStorageId||!record.compiledSheetHash)throw fail("The compiled authorised pages are not ready.",404,"PAYMENT_FINANCE_COMPILED_PAGES_UNAVAILABLE");
+      const bytes=await privateGet(record.compiledSheetStorageId);
+      if(await sha256Hex(bytes)!==String(record.compiledSheetHash))throw fail("The compiled authorised pages failed integrity verification.",409,"PAYMENT_SHEET_COMPILED_HASH_MISMATCH");
+      await appendReadAudit(record,{event:"PAYMENT_FINANCE_COMPILED_PAGES_READ",actorOffice:"Assigned Finance Attendant",actorUid:actor?.uid,capacity:"ASSIGNED_FINANCE_ATTENDANT"});
+      return {bytes,hash:record.compiledSheetHash};
+    },
     async financePdf({id,actor}) {
       const record=await getRecord(id);
       const financeAuthorized=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
