@@ -242,6 +242,7 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
     tenantId,
     sourceRecordRefs: Object.freeze([
       ...nodes.map(item => sourceRef("ORG_NODE", item.id)),
+      ...positions.map(item => sourceRef("POSITION", item.id)),
       ...reportingEdges.map(item => sourceRef("REPORTING_EDGE", item.id)),
       ...duties.map(item => sourceRef("DUTY", item.id)),
       ...dutyAssignments.map(item => sourceRef("DUTY_ASSIGNMENT", item.id)),
