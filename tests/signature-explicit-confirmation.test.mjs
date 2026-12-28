@@ -135,3 +135,10 @@ test("Gateway assigned Date fields provide an explicit calendar picker", () => {
   assert.match(pdf, /signer\.fieldValues\?\.\[field\.fieldId\] \|\| serverDateTime/);
   assert.doesNotMatch(gatewayPortal, /SERVER_TIMESTAMP_PENDING/);
 });
+
+
+test("final signed PDF date values remain a single-line East Africa Time stamp without field UI", () => {
+ assert.match(pdf,/return \`\$\{eat\.getUTCFullYear\(\)\}-\$\{pad\(eat\.getUTCMonth\(\) \+ 1\)\}-\$\{pad\(eat\.getUTCDate\(\)\)\} \$\{pad\(eat\.getUTCHours\(\)\)\}:\$\{pad\(eat\.getUTCMinutes\(\)\)\} EAT\`/);
+ assert.match(pdf,/field\.type === "Date"[\\s\\S]*?serverDateTime/);
+ assert.doesNotMatch(pdf,/Required|signature-signing-field|signature-placement-field/);
+});
