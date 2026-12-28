@@ -65,6 +65,10 @@ export function translatePcuContextForAdministrativeProfiles(input = {}) {
       sourceRef: sourceRef("ORG_NODE", node.id),
       sourcePortal: "PCU",
       sourceTenantId: tenantId,
+      // A position identity is issued and maintained by PCU. Never derive it
+      // from the node label, Firestore document ID or current office-holder.
+      positionUid: clean(node.positionUid) || null,
+      positionIdentityKey: clean(node.positionUid) ? "PCU_POSITION_UID" : null,
       displayName: clean(node.name),
       nodeType: type ? clean(type.label) || clean(type.id) : clean(node.typeId),
       parentNodeRefs: Object.freeze(list(node.parentIds).map(id => sourceRef("ORG_NODE", id))),
