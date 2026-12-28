@@ -3,12 +3,16 @@ import {onAuthStateChanged} from "firebase/auth";
 import SignaturePlatform from"./SignaturePlatform";
 import ControlledDocumentUpload from"../components/ControlledDocumentUpload";
 import SignatureRecoveryOwnerEnvelopes from"./SignatureRecoveryOwnerEnvelopes";
-import ConfidentialPaymentSheetPalette from "./ConfidentialPaymentSheetPalette";
+
 import StructuredPaymentSheetPalette from "./StructuredPaymentSheetPalette";
 import PaymentSheetSigningPage from "./PaymentSheetSigningPage";
 import PaymentSheetOversightPage from "./PaymentSheetOversightPage";
 import PaymentSheetRequesterPage from "./PaymentSheetRequesterPage";
+ fix/payment-signer-browser-recovery-20261227
 import {requestPaymentPaletteAuthority} from "../utils/paymentSheetPaletteAuthority.mjs";
+
+import PaymentSheetAuthorisationInbox from "./PaymentSheetAuthorisationInbox";
+ main
 import { resolvePaymentSheetRoute } from "../utils/signature/paymentSheetRoute.mjs";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
@@ -17,7 +21,8 @@ import "../utils/signature/signature-portal.css";
 function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeId=null}){
  const [doc,setDoc]=useState(null);
  const [signingType,setSigningType]=useState("");
- const [declarationAccepted,setDeclarationAccepted]=useState(false);
+ const [declarationAccepted,setDeclarationAccepted]=useState(false)
+ fix/payment-signer-browser-recovery-20261227
  // Preserve the existing PDF-based confidential workflow as a separate, explicitly selected path.
  const [showLegacyPaymentWorkflow,setShowLegacyPaymentWorkflow]=useState(false);
  const [paymentMode,setPaymentMode]=useState(false);
@@ -43,33 +48,31 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
    }
   };
   const unsubscribe=onAuthStateChanged(auth,current=>{const version=++requestVersion;void checkAuthority(current,version);});
+
+ const [declarationAcceptedAt,setDeclarationAcceptedAt]=useState("");
+ const [paletteAccess,setPaletteAccess]=useState({status:"checking",reason:""});
+ const paymentSheetPaletteAllowed=paletteAccess.status==="allowed";
+ useEffect(()=>{
+  let active=true,requestVersion=0;
+  const checkRequester=async(current,version)=>{
+   setPaletteAccess({status:"checking",reason:""});
+   if(!current){if(active&&version===requestVersion)setPaletteAccess({status:"denied",reason:"Sign in with an active IRPA Member or Employee account to prepare a Payment Sheet."});return;}
+   try{
+    const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
+    if(!gateway)throw new Error("The secure Gateway URL is unavailable.");
+    const response=await fetch(gateway+"/api/payment-sheets/palette-access",{headers:{Authorization:"Bearer "+await current.getIdToken(true),Accept:"application/json"},credentials:"omit",cache:"no-store"});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||result.ok!==true)throw new Error(result.error||"The Member/Employee register check is unavailable.");
+    if(active&&version===requestVersion)setPaletteAccess({status:result.allowed===true?"allowed":"denied",reason:result.allowed===true?"": "No active Member or Employee register record is linked to this signed-in account."});
+   }catch(error){if(active&&version===requestVersion)setPaletteAccess({status:"denied",reason:error?.message||"The Member/Employee register check failed."});}
+  };
+  const unsubscribe=onAuthStateChanged(auth,current=>{const version=++requestVersion;void checkRequester(current,version);});
+ main
   return()=>{active=false;unsubscribe();};
  },[authorityRetry]);
  useEffect(()=>{
-  if(paletteAuthority.status!=="allowed"&&signingType==="CONFIDENTIAL"){
-   setSigningType("");
-   setShowLegacyPaymentWorkflow(false);
-   setPaymentMode(false);
-   setConfidentialityDeclared(false);
-  }
- },[paletteAuthority.status,signingType]);
-
- const addPaymentSigner=async()=>{
-  const name=signerName.trim(),email=signerEmail.trim().toLowerCase();
-  if(!name||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email))return;
-  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(email));
-  const signerId="email-"+[...new Uint8Array(digest)].map(v=>v.toString(16).padStart(2,"0")).join("");
-  setPaymentSigners(prev=>prev.some(item=>item.email===email)?prev:[...prev,{uid:signerId,name,email}]);
-  setSignerName("");
-  setSignerEmail("");
- };
-
- const sourceUrl=doc?.fileUrl||doc?.documentUrl||"";
- const normalizedOwnerCollectionEmail=ownerCollectionEmail.trim().toLowerCase();
- const normalizedOwnerCollectionEmailConfirmation=ownerCollectionEmailConfirmation.trim().toLowerCase();
- const ownerEmailValid=/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(normalizedOwnerCollectionEmail)&&normalizedOwnerCollectionEmail.length<=254;
- const ownerEmailConfirmed=ownerEmailValid&&normalizedOwnerCollectionEmail===normalizedOwnerCollectionEmailConfirmation;
- const paymentPaletteReady=paymentMode&&confidentialityDeclared&&ownerEmailConfirmed;
+  if(paletteAccess.status!=="allowed"&&signingType==="PAYMENT_SHEET")setSigningType("");
+ },[paletteAccess.status,signingType]);
 
  return <div className="signature-portal-scope">
   {!signerOnly&&<>
@@ -82,26 +85,19 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
      setDoc(value);
      setSigningType("");
      setDeclarationAccepted(false);
-     setShowLegacyPaymentWorkflow(false);
-     setPaymentMode(false);
-     setPaymentSigners([]);
-     setSignerName("");
-     setSignerEmail("");
-     setOwnerCollectionEmail("");
-     setOwnerCollectionEmailConfirmation("");
-     setConfidentialityDeclared(false);
     }}
    />
-   {doc&&<div className="success-message action-feedback">PDF uploaded: <strong>{doc.title}</strong>. It is available to the NORMAL signature workflow. The structured CONFIDENTIAL Payment Sheet does not use this PDF.</div>}
+   {doc&&<div className="success-message action-feedback">PDF uploaded: <strong>{doc.title}</strong>. It is available to the NORMAL signature workflow. The structured Payment Sheet does not use this PDF.</div>}
   </>}
   <section className="panel signature-type-selection" data-testid="signature-type-gate" aria-label="Signing declaration and type selection">
    <h3>Signing declaration and type</h3>
    <label className="signature-confidential-payment-declaration" data-testid="signature-type-declaration">
     <input type="checkbox" checked={declarationAccepted} onChange={event=>{
      setDeclarationAccepted(event.target.checked);
+     setDeclarationAcceptedAt(event.target.checked?new Date().toISOString():"");
      if(!event.target.checked)setSigningType("");
     }}/>
-    <span><strong>Declaration:</strong> I confirm that I am authorised to initiate this signing workflow, have selected the correct signing type, and understand that each signer may access only the document content authorised for them. I will not distribute confidential source material beyond its authorised recipients.</span>
+    <span><strong>Declaration:</strong> I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.</span>
    </label>
    {!declarationAccepted
     ? <p className="signature-confidential-payment-locked" role="status">Complete the declaration before selecting a signing type or opening a signature palette.</p>
@@ -120,88 +116,35 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
           <span className="signature-type-choice__description">Use the existing Signature Invitation palette for ordinary document signing, signer assignments and signature fields.</span>
          </span>
         </label>
-        {confidentialPaletteAllowed&&<label className={"signature-type-choice"+(signingType==="CONFIDENTIAL"?" is-selected":"")} data-testid="signature-type-confidential-choice">
+        {paymentSheetPaletteAllowed&&<label className={"signature-type-choice"+(signingType==="PAYMENT_SHEET"?" is-selected":"")} data-testid="signature-type-payment-sheet-choice">
          <span className="signature-type-choice__card">
           <span className="signature-type-choice__topline">
-           <input type="radio" name="signatureType" value="CONFIDENTIAL" checked={signingType==="CONFIDENTIAL"} onChange={()=>setSigningType("CONFIDENTIAL")}/>
-           <span className="signature-type-choice__eyebrow">CONFIDENTIAL PAYMENT SHEET</span>
-           <span className="signature-type-choice__status">{signingType==="CONFIDENTIAL"?"SELECTED":"SELECT"}</span>
+           <input type="radio" name="signatureType" value="PAYMENT_SHEET" checked={signingType==="PAYMENT_SHEET"} onChange={()=>setSigningType("PAYMENT_SHEET")}/>
+           <span className="signature-type-choice__eyebrow">PAYMENT SHEET</span>
+           <span className="signature-type-choice__status">{signingType==="PAYMENT_SHEET"?"SELECTED":"SELECT"}</span>
           </span>
-          <strong className="signature-type-choice__title">CONFIDENTIAL</strong>
-          <span className="signature-type-choice__description">Open the confidential Payment Sheet palette. Each signer receives only the content and row authorised for them.</span>
+          <strong className="signature-type-choice__title">PAYMENT SHEET</strong>
+          <span className="signature-type-choice__description">Open the Payment Sheet palette. Each signer receives only the individual payment document prepared for them.</span>
          </span>
         </label>}
        </div>
+ fix/payment-signer-browser-recovery-20261227
        {paletteAuthority.status==="checking"&&<p className="signature-confidential-payment-locked" role="status">Verifying authority to open the CONFIDENTIAL Payment Sheet palette…</p>}
        {paletteAuthority.status==="error"&&<p className="signature-confidential-payment-locked" role="alert">{paletteAuthority.message} <button type="button" onClick={()=>setAuthorityRetry(value=>value+1)}>Retry authority check</button></p>}{paletteAuthority.status==="unauthenticated"&&<p className="signature-confidential-payment-locked" role="status">{paletteAuthority.message}</p>}{paletteAuthority.status==="denied"&&<p className="signature-confidential-payment-locked" role="status">The CONFIDENTIAL Payment Sheet palette is reserved for the Executive Director, Director of Internal Oversight and registered Finance Persons. This account is not authorised; NORMAL signing remains available.</p>}
        {signingType&&<p className="signature-type-choice-group__selected" role="status" aria-live="polite">{signingType==="NORMAL"?"Selected: NORMAL — standard document-signing workflow.":"Selected: CONFIDENTIAL — confidential Payment Sheet palette."}</p>}
+
+       {paletteAccess.status==="denied"&&<p className="signature-confidential-payment-locked" role="status" data-testid="payment-sheet-palette-access-denied">{paletteAccess.reason||"An active IRPA Member or Employee register identity is required to initiate a Payment Sheet."}</p>}
+       {signingType&&<p className="signature-type-choice-group__selected" role="status" aria-live="polite">{signingType==="NORMAL"?"Selected: NORMAL — standard document-signing workflow.":"Selected: PAYMENT SHEET — individual payee signing documents."}</p>}
+ main
       </fieldset>}
   </section>
   {declarationAccepted&&signingType==="NORMAL"&&<section data-testid="normal-signature-palette" aria-label="Normal signature palette">
    <SignaturePlatform signerOnly={signerOnly} signingEnvelopeId={signingEnvelopeId} initialDocument={doc}/>
   </section>}
-  {declarationAccepted&&confidentialPaletteAllowed&&signingType==="CONFIDENTIAL"&&<section data-testid="confidential-payment-sheet-palette" aria-label="Confidential Payment Sheet palette">
-   <StructuredPaymentSheetPalette/>
-   {!signerOnly&&<section className="signature-confidential-payment-workspace" style={{marginTop:16}} data-testid="existing-pdf-confidential-workflow">
-    <button type="button" className="text-button" onClick={()=>setShowLegacyPaymentWorkflow(value=>!value)}>
-     {showLegacyPaymentWorkflow?"Close existing PDF confidential workflow":"Open existing PDF confidential workflow"}
-    </button>
-    {showLegacyPaymentWorkflow&&<>
-     {!doc?<p role="status">Upload a source PDF above to use this existing PDF-based workflow. The new structured Payment Sheet above does not require a PDF.</p>:<section className="panel" style={{marginTop:12}} data-confidential-payment-sheet-entry="true" aria-label="Existing PDF confidential payment sheet preparation">
-      <label style={{display:"flex",gap:10,alignItems:"center",fontWeight:800}}>
-       <input type="checkbox" checked={paymentMode} onChange={event=>{
-        const enabled=event.target.checked;
-        setPaymentMode(enabled);
-        if(!enabled){
-         setConfidentialityDeclared(false);
-         setOwnerCollectionEmail("");
-         setOwnerCollectionEmailConfirmation("");
-        }
-       }}/>
-       Prepare existing Confidential Payment Sheet (PDF) — secure signer-copy preparation
-      </label>
-      {paymentMode&&<>
-       <p className="muted">This is the retained PDF-based workflow. Add each intended signer, then mark shared fields and that signer's own row/signature area. The Gateway independently checks image-only redaction, stores the original privately and binds each isolated copy to its signer. No invitation is sent in Stage 1.</p>
-       <div className="signature-confidential-payment-owner-email" data-testid="payment-sheet-owner-collection-email">
-        <label>Email for collecting signatures (document owner)
-         <input type="email" required autoComplete="email" value={ownerCollectionEmail} onChange={event=>{
-          setOwnerCollectionEmail(event.target.value);
-          setOwnerCollectionEmailConfirmation("");
-         }} placeholder="Enter the email that will collect the completed signatures"/>
-        </label>
-        <label>Confirm owner's collection email
-         <input type="email" required autoComplete="off" value={ownerCollectionEmailConfirmation} onChange={event=>setOwnerCollectionEmailConfirmation(event.target.value)} placeholder="Re-enter the collection email"/>
-        </label>
-        <p className="signature-confidential-payment-locked" role="status">
-         {ownerCollectionEmailConfirmation?(ownerEmailConfirmed?"Collection email confirmed.":"The two email addresses must match exactly."):"Enter and confirm the collection email. It may belong to someone other than the signed-in user."}
-        </p>
-       </div>
-       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:8}}>
-        <label>Signer name<input value={signerName} onChange={event=>setSignerName(event.target.value)} placeholder="Full name"/></label>
-        <label>Signer email<input type="email" value={signerEmail} onChange={event=>setSignerEmail(event.target.value)} placeholder="name@example.org"/></label>
-        <div style={{display:"flex",alignItems:"end"}}>
-         <button type="button" onClick={addPaymentSigner} disabled={!signerName.trim()||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(signerEmail.trim())}>Add signer</button>
-        </div>
-       </div>
-       {paymentSigners.length>0&&<div style={{display:"grid",gap:6,marginTop:10}}>
-        {paymentSigners.map(s=><div key={s.uid} style={{display:"flex",justifyContent:"space-between",gap:8}}>
-         <span>{s.name} · {s.email}</span>
-         <button type="button" className="text-button" onClick={()=>setPaymentSigners(prev=>prev.filter(x=>x.uid!==s.uid))}>Remove</button>
-        </div>)}
-       </div>}
-       <label className="signature-confidential-payment-declaration">
-        <input type="checkbox" checked={confidentialityDeclared} onChange={event=>setConfidentialityDeclared(event.target.checked)}/>
-        <span><strong>Confidentiality declaration:</strong> I confirm that this is an authorised confidential payment document, that the shared regions and signer-specific regions will be reviewed for accuracy, and that no unmasked source content will be distributed to signers.</span>
-       </label>
-       {paymentPaletteReady
-        ? <ConfidentialPaymentSheetPalette sourceUrl={sourceUrl} documentId={doc.id} recipients={paymentSigners} ownerCollectionEmail={normalizedOwnerCollectionEmail}/>
-        : <p className="signature-confidential-payment-locked" role="status">{!confidentialityDeclared?"Accept the confidentiality declaration to open the existing payment-sheet masking palette.":"Confirm the owner's collection email to open the existing payment-sheet masking palette."}</p>}
-       <p className="muted">The existing workflow retains its own PDF masking, signer-copy review and Gateway validation. It is separate from the structured Payment Sheet above.</p>
-      </>}
-     </section>}
-    </>}
-   </section>}
+  {declarationAccepted&&paymentSheetPaletteAllowed&&signingType==="PAYMENT_SHEET"&&<section data-testid="payment-sheet-palette" aria-label="Payment Sheet palette">
+   <StructuredPaymentSheetPalette declarationAccepted={declarationAccepted} declarationAcceptedAt={declarationAcceptedAt}/>
   </section>}
+  {!signerOnly&&<PaymentSheetAuthorisationInbox/>}
   {!signerOnly&&<SignatureRecoveryOwnerEnvelopes/>}
  </div>;
 }

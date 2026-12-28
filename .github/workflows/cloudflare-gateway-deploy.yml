@@ -205,7 +205,7 @@ jobs:
             }],
             migrations: [{
               tag: "esign-do-v1",
-              new_sqlite_classes: ["EsignRecordDurableObject"]
+              new_classes: ["EsignRecordDurableObject"]
             }]
           };
           fs.writeFileSync("wrangler.json", JSON.stringify(config, null, 2) + "\n");
@@ -250,8 +250,8 @@ jobs:
           }
           const migrations = Array.isArray(c.migrations) ? c.migrations : [];
           const migration = migrations.find(m => m?.tag === "esign-do-v1");
-          if (!migration || !Array.isArray(migration.new_sqlite_classes) || migration.new_sqlite_classes.length !== 1 ||
-              migration.new_sqlite_classes[0] !== "EsignRecordDurableObject") {
+          if (!migration || !Array.isArray(migration.new_classes) || migration.new_classes.length !== 1 ||
+              migration.new_classes[0] !== "EsignRecordDurableObject") {
             throw new Error("ESIGN_DO migration is missing or invalid. Deployment blocked.");
           }
           const topLevelKeys = new Set(["name", "main", "compatibility_date", "vars", "kv_namespaces", "durable_objects", "secrets_store_secrets", "migrations"]);

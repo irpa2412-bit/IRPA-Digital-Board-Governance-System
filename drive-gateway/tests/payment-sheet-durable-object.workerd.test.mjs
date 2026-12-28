@@ -120,7 +120,7 @@ async function createPaymentWorkerRuntime(t) {
     cpuLimit: 30_000, cf: false
   }));
   t.after(() => mf.dispose());
-  return { namespace: await mf.getDurableObjectNamespace("PAYMENT_SHEET_PROCESSOR"), bundleBytes: bundle.bytes };
+  return { namespace: await mf.getDurableObjectNamespace("PAYMENT_SHEET_PROCESSOR"), bundleBytes: bundle.bytes, worker: mf };
 }
 test("Workerd Durable Object serializes concurrent mutations for the same payment sheet",async t=>{
   const {namespace}=await createPaymentWorkerRuntime(t);
@@ -138,6 +138,15 @@ test("Workerd Durable Object serializes concurrent mutations for the same paymen
   assert.equal(second.response.status,200);assert.equal(second.data.ok,true);assert.notEqual(second.data.token,first.token);
   await stub.fetch(new Request("https://processor.test/unlock",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:second.data.token})}));
 });
+test("Gateway entry point imports and dispatches successfully in Workerd",async t=>{
+  const {namespace,bundleBytes,worker}=await createPaymentWorkerRuntime(t);
+  assert.ok(bundleBytes>0,"the Gateway entry point must bundle without unresolved source or npm imports");
+  assert.equal(typeof namespace.idFromName,"function","the declared payment-sheet Durable Object binding must load");
+  const response=await worker.dispatchFetch("https://gateway.test/__gateway_entrypoint_import_check__");
+  assert.ok(response&&typeof response.status==="number"&&typeof response.headers?.get==="function"&&typeof response.text==="function","the Workerd Gateway entry point must dispatch a Fetch Response");
+  assert.notEqual(response.status,500,"the Gateway entry point must not fail during module import or request dispatch");
+});
+
 async function createMultipartRequest(uploadId, ownerUid, options = {}) {
   const serialized = new Response(await uploadForm(options));
   const body = new Uint8Array(await serialized.arrayBuffer());
@@ -303,13 +312,13 @@ test("Workerd Durable Object rejects a non-black pixel outside the assigned sign
 });
 
 
-test("Gateway prepare route delegates three-signer PNG checking and PDF creation to Workerd", async t => {
-  const { namespace, bundleBytes } = await createPaymentWorkerRuntime(t);
+test("Gateway retires legacy PDF/raster preparation before invoking Workerd", async t => {
+  const { namespace } = await createPaymentWorkerRuntime(t);
   const meta = memoryMeta(), storage = memoryStorage(), collectionCalls = [];
   const ctx = {
     authenticate: async () => ({ uid: "owner-workerd", email: "owner@example.org", emailVerified: true }),
     verifyFreshEmail: async user => user,
-    resolvePaymentPaletteAuthority: async user => user?.uid==="owner-workerd"?"Finance Personnel":null,
+    resolvePaymentSheetRequester: async user => user?.uid==="owner-workerd"?{active:true,role:"IT Specialist",sourceCollection:"employees"}:{active:false,role:null,sourceCollection:null},
     paymentSheetProcessor: namespace,
     firestore: {
       get: (collection, id) => { collectionCalls.push(collection); return meta.get(collection, id); },
@@ -333,15 +342,8 @@ test("Gateway prepare route delegates three-signer PNG checking and PDF creation
   });
   const response = await handlePaymentSheetRoute(gatewayRequest, ctx);
   const result = await response.json();
-  assert.equal(response.status, 201, JSON.stringify(result));
-  assert.equal(result.status, "PREPARED");
-  assert.equal(result.signers.length, 3);
-  assert.deepEqual(collectionCalls, ["paymentSheets"]);
-  assert.equal(storage.objs.size, 4, "only original source and three signer PDFs are copied into payment-sheets storage");
-  assert.ok([...storage.objs.values()].every(item => String(item.path).startsWith("payment-sheets/")));
-  const record = await meta.get("paymentSheets", result.id);
-  assert.equal(record.ownerCollectionEmail, "owner@example.org");
-  assert.equal(record.signers.length, 3);
-  assert.equal(record.signerCopies.length, 3);
-  assert.ok(record.signerCopies.every(copy => /^[a-f0-9]{64}$/.test(copy.copyHash)));
+  assert.equal(response.status, 410, JSON.stringify(result));
+  assert.equal(result.code, "PAYMENT_SHEET_LEGACY_MASKING_RETIRED");
+  assert.deepEqual(collectionCalls, [], "the retired route does not access the payment-sheet register");
+  assert.equal(storage.objs.size, 0, "the retired route does not store a source or signer PDF");
 });

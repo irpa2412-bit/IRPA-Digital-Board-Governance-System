@@ -154,7 +154,7 @@ import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
-import { resolvePaymentSheetPaletteAuthority } from "./paymentSheet.mjs";
+import { createPaymentSheetAuthoriserResolver, createPaymentSheetAuthoriserEmailResolver } from "./paymentSheetAuthorisation.mjs";
 
 async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice) {
       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
@@ -181,6 +181,19 @@ async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice
       const assignedOffices=[member.office,member.department,member.departmentName,member.unit,member.unitName,employee.office,employee.department,employee.departmentName,employee.unit,employee.unitName].map(normalise).filter(Boolean);
       return assignedOffices.includes(expected);
     }
+
+async function resolvePaymentSheetRequester(env,user) {
+  const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
+  const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
+  const employeeActive=identity?.employeeActive===true,memberActive=identity?.memberActivated===true;
+  if(!employeeActive&&!memberActive)return {active:false,role:null,sourceCollection:null};
+  const sourceCollection=employeeActive?"employees":"members";
+  const profile=firestoreDocumentToPlain(employeeActive?identity.employeeRecord:identity.memberRecord)||{};
+  const candidates=gatewayAuthorityCandidates(profile);
+  const itSpecialistRole=candidates.find(role=>normalizeGatewayAuthority(role)==="it specialist");
+  const selectedRole=itSpecialistRole||candidates[0]||(employeeActive?"Employee":"Member");
+  return {active:true,role:resolveGatewayAuthorityLabel(profile,selectedRole)||selectedRole,sourceCollection};
+}
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -927,6 +940,18 @@ async function createFeatureModuleContext(moduleName, env) {
     }
     return { ...identity, ...authority };
   };
+  const paymentSheetAuthoriserDeps = {
+    getFirestoreAdminAccessToken: () => getFirestoreAdminAccessToken(env),
+    getFirestoreDocumentsByField: (...args) => getFirestoreDocumentsByField(env, ...args),
+    firestoreDocumentToPlain,
+    now: () => new Date()
+  };
+  const resolvePaymentSheetAuthoriser = moduleName === "payment-sheet"
+    ? createPaymentSheetAuthoriserResolver({...paymentSheetAuthoriserDeps,verifyExecutiveDirector})
+    : undefined;
+  const resolvePaymentSheetAuthoriserEmail = moduleName === "payment-sheet"
+    ? createPaymentSheetAuthoriserEmailResolver(paymentSheetAuthoriserDeps)
+    : undefined;
   const sha256Bytes = async bytes => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
     .map(value => value.toString(16).padStart(2, "0")).join("");
   const storage = Object.freeze({
@@ -1201,12 +1226,9 @@ async function createFeatureModuleContext(moduleName, env) {
       }
       return null;
     },
-    resolvePaymentPaletteAuthority: async user => resolvePaymentSheetPaletteAuthority({
-      user,
-      verifyAuthority: (actor,role) => verifyGatewaySigningAuthority(env,actor,role),
-      verifyOffice: (actor,office) => resolvePaymentFinanceAuthorityForOffice(env,actor,office)
-    }),
+    resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
+    ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail} : {}),
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
       if(!uid)throw Object.assign(new Error("A verified Firebase account is required."),{status:401,code:"AUTH_REQUIRED"});
@@ -1304,9 +1326,23 @@ async function createFeatureModuleContext(moduleName, env) {
         const expectedOrigin=new URL(String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app")).origin;
         let parsed;
         try{parsed=new URL(link);}catch{throw new Error("Payment-sheet email link is invalid.");}
+ fix/payment-signer-browser-recovery-20261227
         if(parsed.protocol!=="https:"||parsed.origin!==expectedOrigin||/[\r\n]/.test(link))throw new Error("Payment-sheet email recipient or secure link is invalid.");
         const email=buildPaymentSheetEmail({kind,link});
         const result=await smtpSend(env,{to:recipient,subject:email.subject,text:email.text,html:email.html,fromName:"IRPA Digital Signing"});
+
+        if(!recipient||parsed.protocol!=="https:"||parsed.origin!==expectedOrigin||/[\r\n]/.test(link))throw new Error("Payment-sheet email recipient or secure link is invalid.");
+        const kind=String(message?.kind||"");
+        const introduction=kind==="owner"
+          ?"You are receiving this link as the requester and payer. It is a confirmation step before the intended payment to the payee's account. Open the payment sheet to review the payment record and confirm the payee's receiving particulars before proceeding. This link does not approve or execute a bank or mobile-money transfer."
+          :kind==="signer"
+            ?"You are receiving this link as the payee. Review your assigned payment details, enter your own receiving particulars and sign. The requester has selected the payment method; you cannot change it from this link. Signing records confirmation only and does not execute a transfer."
+            :"A payment-sheet signing update is available. Open the secure IRPA link to review it.";
+        const html='<p>'+escapeMailHtml(introduction)+'</p><p><a href="'+escapeMailHtml(link)+'">Open the secure payment-sheet link</a></p>';
+        const subject=kind==="signer"?"Payment details — payee signature requested":kind==="owner"?"Payment confirmation — requester action required":"Payment sheet signature update";
+        const text=introduction+"\n\nOpen the secure payment-sheet link: "+link;
+        const result=await smtpSend(env,{to:recipient,subject,text,html,fromName:"IRPA Digital Signing"});
+ main
         return {accepted:true,result:String(result||"").slice(0,120)};
       }} : {})    }),
     appUrl:String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\/$/,""),

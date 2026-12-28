@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useState} from "react";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 
-const panel={width:"calc(100% - 24px)",maxWidth:1000,boxSizing:"border-box",margin:"12px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--panel, #fff)"};
+const panel={width:"calc(100% - 24px)",maxWidth:1000,boxSizing:"border-box",margin:"12px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
 async function verifiedPdf(response){
  if(!response.ok)throw new Error("The authorised payment-sheet PDF is unavailable.");
@@ -52,10 +52,10 @@ export default function PaymentSheetOversightPage({sheetId=""}){
   finally{setSaving(false);}
  };
  return <main style={panel} data-payment-sheet-oversight="true">
-  <h2>Confidential payment-sheet oversight</h2>
+  <h2>Payment Sheet oversight</h2>
   <p>Read-only source and requester-layout compilation. Access is verified against the current IRPA authority register on every Gateway request.</p>
   {loading&&<p role="status">Verifying authority and loading the payment-sheet record…</p>}
-  {error&&<p role="alert" style={{color:"var(--danger,#b91c1c)"}}>{error}</p>}
+  {error&&<p role="alert" style={{color:"var(--error,var(--text))"}}>{error}</p>}
   {overview&&<section>
    <h3>{overview.title} · {overview.period}</h3>
    <p>Verified capacity: <strong>{overview.role}</strong> · Status: <strong>{overview.status}</strong></p>
