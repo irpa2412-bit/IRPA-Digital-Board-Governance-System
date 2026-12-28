@@ -975,7 +975,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await saveRecord(record);
       return {ok:true,id:record.id,authoriserEmail:nextEmail,authoriserStatus:"ASSIGNED",authoriserAssigned:true,authoriserAuthorityRole:nomination.authorityRole||null,authoriserLinkStatus:linkStatus,reasonCode:null};
     },
-    async authoriseRows({id,authoriserSessionToken,authority,decisions,appUrl=""}) {
+    async authoriseRows({id,authoriserSessionToken,authority,decisions,signature,appUrl=""}) {
       const record=await getRecord(id),sessionParts=String(authoriserSessionToken||"").split("."),uid=String(record.authoriserUid||"");
       const sessionValid=sessionParts.length===3&&sessionParts[0]===id&&sessionParts[1]==="authoriser"&&/^[a-f0-9]{64}$/i.test(sessionParts[2])&&await sha256Hex(new TextEncoder().encode(sessionParts[2]))===String(record.authoriserSessionTokenHash||"");
       if(!sessionValid||record.authoriserSessionStatus!=="active"||Date.parse(String(record.authoriserSessionExpiresAt||""))<=now().getTime())throw fail("The authoriser item session is invalid or expired.",403,"PAYMENT_SHEET_AUTHORISER_SESSION_FORBIDDEN");
@@ -986,6 +986,11 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(uid===String(record.requesterUid||"")||uid===String(record.documentOwnerUid||""))throw fail("The requester/document owner cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
       if(record.authoriserStatus!=="ASSIGNED"||!uid||String(authority?.uid||"")!==uid)throw fail("The assigned authoriser UID no longer matches the current delegated authority.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
       if(!Array.isArray(decisions)||decisions.length<1||decisions.length>10)throw fail("Select at least one signed signer row for authorisation.",422,"PAYMENT_SHEET_DECISIONS_REQUIRED");
+      const checkedSignature=await validateSignatureInput(signature);
+      if(checkedSignature.type!=="drawn"||!String(checkedSignature.value||"").startsWith("data:image/png;base64,"))throw fail("The authoriser must draw a signature on this invitation page. Saved profile or typed signatures are not accepted.",422,"PAYMENT_SHEET_AUTHORISER_DRAWN_SIGNATURE_REQUIRED");
+      const signatureBytes=Uint8Array.from(atob(checkedSignature.value.slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
+      if(signatureBytes.length<16||signatureBytes.length>512*1024)throw fail("The drawn authoriser signature image is invalid or too large.",422,"PAYMENT_SHEET_AUTHORISER_SIGNATURE_INVALID");
+      const authoriserSignatureHash=await sha256Hex(signatureBytes);
       const seen=new Set(),prepared=[];
       for(const decision of decisions){
         const signerId=clean(decision?.signerId),choice=clean(decision?.decision).toUpperCase(),reason=clean(decision?.reason);
@@ -1002,6 +1007,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         prepared.push({row,choice,reason});
       }
       const at=now().toISOString(),decisionEvents=[];
+      const authoriserSignatureStorageId=await privatePut("payment-sheets/"+id+"/authoriser/signature-"+randomHex(12)+".png",signatureBytes,"image/png",null);
       for(const item of prepared){
         const {row,choice,reason}=item;
         const evidence={
@@ -1011,6 +1017,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           capacity:String(authority.capacity||""),
           edUid:String(authority.edUid),
           delegationId:authority.delegationId||null,
+          authoriserSignatureStorageId,
+          authoriserSignatureHash,
+          authoriserSignatureType:"DRAWN",
           decidedAt:at,
           reason:choice==="REJECTED"?reason:(reason||null)
         };
@@ -1031,6 +1040,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           capacity:evidence.capacity,
           edUid:evidence.edUid,
           delegationId:evidence.delegationId,
+          authoriserSignatureHash,
           at,
           reason:evidence.reason,
           signedHash:row.signedHash
