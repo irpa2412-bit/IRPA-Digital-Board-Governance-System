@@ -152,6 +152,9 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  const payeeSigningStartedAt=Date.now();
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=signer&paymentSignerToken="+encodeURIComponent(signerToken));
  await expect(page.getByText("Your assigned copy")).toBeVisible({timeout:20000});
+ await page.reload();
+ await expect(page.getByText("Your assigned copy")).toBeVisible({timeout:20000});
+ await page.screenshot({path:test.info().outputPath("03-payee-bearer-refresh-no-login.png"),fullPage:true});
  await assertPaymentSheetContrast(page,"signer");
  await expect(page.getByText(/Daily amount:/)).toContainText("25000");
  await expect(page.getByText(/Days:/)).toContainText("4");
@@ -205,6 +208,10 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.screenshot({path:test.info().outputPath("11-signer-signature-ready.png"),fullPage:true});
  await page.getByRole("button",{name:"Sign this payment sheet"}).click();
  await expect(page.getByText("Your signature has been recorded.")).toBeVisible({timeout:20000});
+ const replayPage=await page.context().newPage();
+ await replayPage.goto("/tests/browser/structured-payment-sheet-harness.html?paymentSignerToken="+encodeURIComponent(signerToken));
+ await expect(replayPage.getByRole("alert")).toContainText("already been signed",{timeout:20000});
+ await replayPage.close();
  const payeeSigningElapsedMs=Date.now()-payeeSigningStartedAt;
  console.log("[PAYMENT_SHEET_PAYEE_SIGNING_ELAPSED_MS]",payeeSigningElapsedMs);
  expect(payeeSigningElapsedMs,"a payee must complete the signing experience in under 60 seconds").toBeLessThan(60000);
