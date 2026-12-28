@@ -12,6 +12,9 @@ test("authorised row delivery reaches the named Implementer and register-resolve
  const source=await PDFDocument.create({updateMetadata:false});source.addPage([612,792]);
  const originalBytes=new Uint8Array(await source.save({useObjectStreams:false,updateMetadata:false}));
  const original=await storage.put({path:"payment-sheets/"+ID+"/original.pdf",bytes:originalBytes,contentType:"application/pdf"});
+ const compiledDoc=await PDFDocument.create({updateMetadata:false});compiledDoc.addPage([612,792]).drawText("SIGNED PAYEE SIGNATURE",{x:42,y:720});
+ const compiledBytes=new Uint8Array(await compiledDoc.save({useObjectStreams:false,updateMetadata:false}));
+ const compiledAsset=await storage.put({path:"payment-sheets/"+ID+"/compiled.pdf",bytes:compiledBytes,contentType:"application/pdf"});
  const signedBytes=new TextEncoder().encode("%PDF-1.4\nSynthetic signed payee PDF\n%%EOF");
  const signed=await storage.put({path:"payment-sheets/"+ID+"/signed.pdf",bytes:signedBytes,contentType:"application/pdf"});
  const detailsDoc=await PDFDocument.create({updateMetadata:false});detailsDoc.addPage([612,792]).drawText("BANK ACCOUNT PARTICULARS",{x:42,y:720});
@@ -28,6 +31,7 @@ test("authorised row delivery reaches the named Implementer and register-resolve
   authoriserStatus:"ASSIGNED",authoriserUid:"ed-1",authoriserEmail:"ed@example.org",
   authoriserTokenHash:await sha256Hex(new TextEncoder().encode(authoriserSecret)),authoriserTokenStatus:"issued",
   title:"Field payment",period:"December 2026",status:"IN_PROGRESS",originalStorageId:original.id,originalHash:await sha256Hex(originalBytes),
+  compiledSheetStorageId:compiledAsset.id,compiledSheetHash:await sha256Hex(compiledBytes),
   signers:[{signerId:"row-one",signerName:"Payee One",email:"payee@example.org",status:"SIGNED",confirmed:true,flagged:false,amount:125000,currency:"TZS",signedStorageId:signed.id,signedHash:await sha256Hex(signedBytes),requesterPaymentDetailsStorageId:details.id,requesterPaymentDetailsHash:await sha256Hex(detailsBytes),signatureStorageId:signature.id,signatureField:{page:1,x:10,y:20,width:30,height:8},nameField:{page:1,x:10,y:30,width:30,height:5},dateField:{page:1,x:45,y:30,width:20,height:5}}],
   audit:[]
  };
@@ -40,6 +44,11 @@ test("authorised row delivery reaches the named Implementer and register-resolve
   notifyRequester:async message=>{notifications.push(message);return {accepted:true};},
   now:()=>new Date("2026-12-28T12:00:00.000Z")
  });
+ const authoriserOpen=await service.openAuthoriser({id:ID,token:ID+"."+authoriserSecret});
+ const authoriserDocument=await service.authoriserDocumentForSession({id:ID,sessionToken:authoriserOpen.sessionToken});
+ const completePdf=await PDFDocument.load(authoriserDocument.bytes);
+ assert.equal(completePdf.getPageCount(),2,"the authoriser document contains the signed payment sheet and the verified payee particulars page");
+ assert.equal(await sha256Hex(authoriserDocument.bytes),authoriserDocument.hash);
  const result=await service.authoriseRows({
   id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},
   authority:{uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null},
@@ -62,10 +71,5 @@ test("authorised row delivery reaches the named Implementer and register-resolve
  const compiled=await service.financeCompiledPdf({id:ID,actor:{uid:"finance-1",email:"finance@example.org",emailVerified:true}});
  assert.equal(await sha256Hex(compiled.bytes),compiled.hash);
  assert.equal((await PDFDocument.load(compiled.bytes)).getPageCount(),2,"Finance receives the authorised sheet plus the verified particulars page");
- const authoriserOpen=await service.openAuthoriser({id:ID,token:ID+"."+authoriserSecret});
- const authoriserDocument=await service.authoriserDocumentForSession({id:ID,sessionToken:authoriserOpen.sessionToken});
- const completePdf=await PDFDocument.load(authoriserDocument.bytes);
- assert.equal(completePdf.getPageCount(),2,"the authoriser document contains the signed payment sheet and the verified payee particulars page");
- assert.equal(await sha256Hex(authoriserDocument.bytes),authoriserDocument.hash);
  await assert.rejects(()=>service.financeCompiledPdf({id:ID,actor:{uid:"outsider",email:"finance@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_FINANCE_ACCESS_FORBIDDEN");
 });
