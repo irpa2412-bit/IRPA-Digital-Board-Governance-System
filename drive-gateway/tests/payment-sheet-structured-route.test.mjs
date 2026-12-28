@@ -29,34 +29,11 @@ test("registered IRPA Member can create a structured Payment Sheet through the r
    signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:3}]
   })
  }),ctx);
- assert.equal(response.status,201);
+ assert.equal(response.status,403,"an undelegated authoriser blocks creation before any payment record or invitation exists");
  const payload=await response.json();
- assert.equal(payload.ok,true);
- assert.equal(payload.signers[0].total,90000);
- const record=await meta.get("paymentSheets",payload.id);
- assert.equal(record.signers[0].amount,90000);
- assert.equal(record.signers[0].dailyAmount,30000);
- assert.equal(record.signers[0].days,3);
- assert.equal(record.paymentMethod,"requester_selected_per_payee");
- assert.equal(record.signers[0].paymentMethod,"bank_account","the payer selects and locks the payee method before invitation dispatch");
- assert.equal(record.signers[0].invitationStatus,"NOT_SENT");
- assert.equal(record.paymentSheetDeclaration.accepted,true);
- assert.equal(record.paymentSheetDeclaration.actorUid,"ordinary-member");
- assert.equal(record.requesterRole,"Member","the requester role is recorded from the active Member Register identity");
- assert.equal(record.requesterRegisterCollection,"members");
- assert.equal(record.authoriserStatus,"NOT_FOUND","an undelegated nominated email is recorded without blocking payee signing");
- assert.equal(record.authoriserEmail,"unknown@example.org");
- assert.equal(record.authoriserUid,null);
- assert.equal(record.authoriserBlockedEmails[0].email,"unknown@example.org");
- assert.equal(record.authoriserBlockedEmails[0].reasonCode,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
- assert.equal(mail.length,0,"create route stores the draft; dispatch remains the explicit send route");
- const terms=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+payload.id+"/terms",{method:"POST",headers:{"x-test-uid":"ordinary-member","content-type":"application/json"},body:JSON.stringify({termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"})}),ctx);
- assert.equal(terms.status,200);
- const sent=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+payload.id+"/send",{method:"POST",headers:{"x-test-uid":"ordinary-member"}}),ctx);
- assert.equal(sent.status,200,"payee and owner invitations dispatch even when no delegated authoriser is found");
- assert.equal(mail.filter(item=>item.kind==="signer").length,1);
- assert.equal(mail.filter(item=>item.kind==="owner").length,1);
- assert.equal(mail.filter(item=>item.kind==="authoriser").length,0,"no bearer link is issued to an undelegated authoriser");
+ assert.equal(payload.code,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+ assert.equal((await meta.list("paymentSheets")).length,0,"a sheet cannot be created with an unassigned authoriser");
+ assert.equal(mail.length,0,"no invitation is sent before a current ED office-holder or delegate is verified");
 });
 
 test("IT Specialist creates and sends, signer uses existing email-link flow, and authoriser decides per row",async()=>{
