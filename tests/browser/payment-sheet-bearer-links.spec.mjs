@@ -70,3 +70,17 @@ test("authoriser bearer session displays live delegation rejection from the Gate
  await page.getByRole("button",{name:"Submit authorisation decisions"}).click();
  await expect(page.getByRole("alert")).toContainText("The assigned authoriser is no longer delegated.");
 });
+
+test("replayed authoriser bearer invitation is rejected without exposing signed payee rows or requiring login",async({page})=>{
+ let openAuthorization=null;
+ await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{
+  openAuthorization=route.request().headers().authorization;
+  await route.fulfill({status:410,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:false,code:"PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED",error:"This authoriser invitation has already been redeemed, replaced or revoked."})});
+ });
+ await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser");
+ await expect(page.getByRole("alert")).toContainText("already been redeemed");
+ expect(openAuthorization).toBeUndefined();
+ await expect(page.getByText("Payee One")).toHaveCount(0);
+ await expect(page.getByLabel("Email address")).toHaveCount(0);
+ await expect(page.getByLabel("Password")).toHaveCount(0);
+});
