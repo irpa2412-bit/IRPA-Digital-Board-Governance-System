@@ -69,6 +69,7 @@ export async function handlePaymentSheetRoute(request,ctx){
  const authoriserAssignmentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser$/);
  const authoriserOpenMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/open$/);
  const authoriserRowsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/rows$/);
+ const authoriserDocumentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/document\.pdf$/);
  const sendMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/send$/);
  const legacyCopyMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signer-copy\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const openMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/open$/);
@@ -301,6 +302,17 @@ export async function handlePaymentSheetRoute(request,ctx){
    });
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
+  if(method==="GET"&&authoriserDocumentMatch){
+   if(typeof ctx.resolvePaymentSheetAuthoriserUid!=="function")throw fail("The current Employee Register and ED-delegation UID resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
+   const sessionToken=String(request.headers.get("X-Payment-Session")||"");
+   const result=await withPaymentSheetLock(ctx,authoriserDocumentMatch[1],async()=>{
+    const assigned=await service.authoriserSessionIdentity({id:authoriserDocumentMatch[1],sessionToken});
+    const authority=await ctx.resolvePaymentSheetAuthoriserUid(assigned.uid);
+    if(String(authority?.uid||"")!==String(assigned.uid||""))throw fail("The assigned authoriser is no longer eligible to read this Payment Sheet.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+    return service.authoriserDocumentForSession({id:authoriserDocumentMatch[1],sessionToken});
+   });
+   return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'inline; filename="IRPA-signed-payment-sheet.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers}});
+  }
   if(method==="POST"&&authorisationMatch){
    if(typeof ctx.resolvePaymentSheetAuthoriserUid!=="function")throw fail("The current Employee Register and ED-delegation UID resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
    let body;try{body=await request.json();}catch{throw fail("Payment-sheet authorisation decisions are invalid.");}
@@ -340,7 +352,8 @@ export async function handlePaymentSheetRoute(request,ctx){
   if(method==="POST"&&signMatch){
    let body;try{body=await request.json();}catch{throw fail("Payment-sheet signature payload is invalid.");}
    const sendOwnerNotice=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
-   const result=await withPaymentSheetLock(ctx,signMatch[1],()=>service.signPaymentRow({id:signMatch[1],signerId:signMatch[2],sessionToken:String(body.sessionToken||request.headers.get("X-Payment-Session")||""),signature:body.signature,consent:body.consent,confirmParticulars:body.confirmParticulars===true,particularsVersion:body.particularsVersion,sendOwnerNotice,appUrl:ctx.appUrl}));
+   const sendAuthoriserNotice=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
+   const result=await withPaymentSheetLock(ctx,signMatch[1],()=>service.signPaymentRow({id:signMatch[1],signerId:signMatch[2],sessionToken:String(body.sessionToken||request.headers.get("X-Payment-Session")||""),signature:body.signature,consent:body.consent,confirmParticulars:body.confirmParticulars===true,particularsVersion:body.particularsVersion,sendOwnerNotice,sendAuthoriserNotice,appUrl:ctx.appUrl}));
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="GET"&&collectionMatch){
