@@ -6,7 +6,7 @@ const pcu = {
   tenantId: "irpa",
   nodeTypes: [{ id: "directorate", label: "Directorate" }, { id: "unit", label: "Unit" }],
   nodes: [
-    { id: "executive-directorate", tenantId: "irpa", typeId: "directorate", name: "Executive Directorate", positionUid: "pcu-position-uid-ed", parentIds: [], active: true, version: 2 },
+    { id: "executive-directorate", tenantId: "irpa", typeId: "directorate", name: "Executive Directorate", parentIds: [], active: true, version: 2 },
     { id: "programmes-unit", tenantId: "irpa", typeId: "unit", name: "Programmes Unit", parentIds: ["executive-directorate"], active: true }
   ],
   positions: [{ id: "position-record-1", tenantId: "irpa", positionId: "position-key-1", positionUid: "pcu-position-uid-ed", title: "Executive Director", department: "Executive Office", unit: "Executive Office", reportingLine: "Board", status: "ACTIVE", version: 3 }],
@@ -22,8 +22,8 @@ test("translates PCU organisation vocabulary into explicit personnel-context lan
   assert.equal(result.translationVersion, "PCU-TO-ADMIN-PROFILES-V1");
   assert.equal(result.destinationPortal, "ADMINISTRATIVE_PROFILES");
   assert.equal(result.organisationalContext.nodes[0].displayName, "Executive Directorate");
-  assert.equal(result.organisationalContext.nodes[0].positionUid, "pcu-position-uid-ed");
-  assert.equal(result.organisationalContext.nodes[0].positionIdentityKey, "PCU_POSITION_UID");
+  assert.equal(result.organisationalContext.nodes[0].positionUid, null);
+  assert.equal(result.organisationalContext.nodes[0].positionIdentityKey, null);
   assert.equal(result.positionContext[0].positionUid, "pcu-position-uid-ed");
   assert.equal(result.positionContext[0].sourceRef, "PCU:POSITION:position-record-1");
   assert.ok(result.sourceRecordRefs.includes("PCU:POSITION:position-record-1"));
