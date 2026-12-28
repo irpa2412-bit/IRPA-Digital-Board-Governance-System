@@ -687,7 +687,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!/^https:\/\//i.test(base))throw fail("A secure application URL is required for payment-sheet links.",503,"PAYMENT_SHEET_APP_URL_UNAVAILABLE");
       const ownerLink=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-owner."+id);
       let authoriserLink="";
-      const authoriserAlreadyDelivered=record.authoriserLinkDeliveryStatus==="SENT";
+      const authoriserAlreadyDelivered=record.authoriserStatus==="ASSIGNED"&&Boolean(record.authoriserUid)&&record.authoriserLinkDeliveryStatus==="SENT";
       if(record.authoriserStatus==="ASSIGNED"&&record.authoriserUid&&!authoriserAlreadyDelivered){
         const previousAuthoriserTokenHash=String(record.authoriserTokenHash||"");
         const authoriserSecret=randomHex(32);
