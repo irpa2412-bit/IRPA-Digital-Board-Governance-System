@@ -20,6 +20,13 @@ export const AUTHORITY_CHAIN = Object.freeze([
   AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS
 ]);
 
+/** Owner-defined power-flow model: PCU generates authority, Administrative Profiles distribute it, and Authorization & Approvals channel it into controlled decisions. */
+export const AUTHORITY_CHAIN_RESPONSIBILITIES = Object.freeze({
+  [AUTHORITY_PORTALS.PCU]: Object.freeze({ function: "POWER_GENERATOR", responsibility: "GENERATE_INSTITUTIONAL_AUTHORITY_CONTEXT", mayAlterUpstreamAuthority: false }),
+  [AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES]: Object.freeze({ function: "POWER_DISTRIBUTOR", responsibility: "FAITHFULLY_DISTRIBUTE_VERIFIED_AUTHORITY_CONTEXT", mayAlterUpstreamAuthority: false }),
+  [AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS]: Object.freeze({ function: "AUTHORITY_CONDUIT", responsibility: "CHANNEL_AUTHORITY_TO_ACTION_SPECIFIC_DECISIONS", mayAlterUpstreamAuthority: false })
+});
+
 export const AUTHORITY_CONNECTIONS = Object.freeze([
   Object.freeze({ id: "PCU_TO_ADMINISTRATIVE_PROFILES", source: AUTHORITY_PORTALS.PCU, consumer: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES }),
   Object.freeze({ id: "ADMINISTRATIVE_PROFILES_TO_AUTHORIZATION_APPROVALS", source: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES, consumer: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS })
