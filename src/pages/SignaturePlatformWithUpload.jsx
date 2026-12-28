@@ -9,6 +9,7 @@ import PaymentSheetSigningPage from "./PaymentSheetSigningPage";
 import PaymentSheetOversightPage from "./PaymentSheetOversightPage";
 import PaymentSheetRequesterPage from "./PaymentSheetRequesterPage";
 import PaymentSheetAuthorisationInbox from "./PaymentSheetAuthorisationInbox";
+import PaymentSheetDeliveryPage from "./PaymentSheetDeliveryPage";
 import { resolvePaymentSheetRoute } from "../utils/signature/paymentSheetRoute.mjs";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
@@ -118,5 +119,6 @@ export default function SignaturePlatformWithUpload(props={}) {
  if(route?.mode==="owner")return <PaymentSheetSigningPage ownerSheetId={route.ownerSheetId}/>;
  if(route?.mode==="oversight")return <PaymentSheetOversightPage sheetId={route.sheetId}/>;
  if(route?.mode==="requester")return <PaymentSheetRequesterPage sheetId={route.sheetId}/>;
+ if(route?.mode==="delivery")return <PaymentSheetDeliveryPage sheetId={route.sheetId} documentId={route.documentId}/>;
  return <SignaturePlatformWithUploadWorkspace {...props}/>;
 }
