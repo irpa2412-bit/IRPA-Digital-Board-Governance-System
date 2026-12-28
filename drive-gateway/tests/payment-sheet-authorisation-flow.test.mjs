@@ -69,8 +69,10 @@ test("Finance output includes only AUTHORISED rows and excludes rejected signer 
    {signerId:"row-2",signerName:"Rejected Signer",status:"SIGNED",confirmed:true,flagged:false,signedStorageId:"signed-two",signedHash:"b".repeat(64),amount:200000,currency:"TZS",paymentMethod:"bank_account"}
   ]
  }));
- await service.authoriseRows({signature:{type:"drawn",value:DRAWN_SIGNATURE},id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,decisions:[
-  {signerId:"row-1",decision:"AUTHORISED"},
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,decisions:[
+  {signerId:"row-1",decision:"AUTHORISED"}
+ ]});
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,decisions:[
   {signerId:"row-2",decision:"REJECTED",reason:"Supporting detail is incomplete."}
  ]});
  const bytes=await service.financePdf({id:ID,actor:{uid:"finance-1"}});
@@ -98,9 +100,11 @@ test("rejection requires a reason and keeps the other signer row independent",as
 test("a delegate may authorise on a current ED-issued delegation without a hard-coded job-title list",async()=>{
  const {meta,service}=await setup(record({authoriserEmail:"alternate@example.org",authoriserUid:"alternate-1",authoriserAuthorityRole:"ED Delegate",authoriserDelegationId:"grant-1"}));
  const delegatedAuthority={uid:"alternate-1",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-1",delegationId:"grant-1"};
- const result=await service.authoriseRows({  id:ID,actor:{uid:"alternate-1",email:"alternate@example.org",emailVerified:true},authority:delegatedAuthority,
-  signature:DRAWN_SIGNATURE,
-  decisions:[{signerId:"row-1",decision:"AUTHORISED"},{signerId:"row-2",decision:"REJECTED",reason:"Supporting particulars are inconsistent."}]
+ await service.authoriseRows({id:ID,actor:{uid:"alternate-1",email:"alternate@example.org",emailVerified:true},authority:delegatedAuthority,
+  signature:DRAWN_SIGNATURE,decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
+ });
+ const result=await service.authoriseRows({id:ID,actor:{uid:"alternate-1",email:"alternate@example.org",emailVerified:true},authority:delegatedAuthority,
+  signature:DRAWN_SIGNATURE,decisions:[{signerId:"row-2",decision:"REJECTED",reason:"Supporting particulars are inconsistent."}]
  });
  const stored=await meta.get("paymentSheets",ID);
  assert.equal(result.status,"PARTIALLY_AUTHORISED");
@@ -167,8 +171,8 @@ test("duplicate rows and already-decided rows cannot be processed twice",async()
  await assert.rejects(()=>service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
   signature:DRAWN_SIGNATURE,
   decisions:[{signerId:"row-1",decision:"AUTHORISED"},{signerId:"row-1",decision:"REJECTED",reason:"duplicate"}]
- }),error=>error.code==="PAYMENT_SHEET_DECISION_DUPLICATE");
- await service.authoriseRows({signature:{type:"drawn",value:DRAWN_SIGNATURE},id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ }),error=>error.code==="PAYMENT_SHEET_ONE_ROW_AT_A_TIME");
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
  await assert.rejects(()=>service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
   signature:DRAWN_SIGNATURE,
   decisions:[{signerId:"row-1",decision:"REJECTED",reason:"second decision"}]
