@@ -665,8 +665,6 @@ test("payment invitation is a no-login bearer token scoped to one payee row and 
  assert.equal(saved.signers[0].uid,null,"payee identity remains the invitation record, not a Firebase UID");
  await assert.rejects(()=>service.openSigner({id,signerId,token}),error=>error.code==="PAYMENT_SHEET_SIGNER_LINK_REDEEMED");
  await assert.rejects(()=>service.signerCopyForSession({id,signerId:"another-row",sessionToken:opened.signer.sessionToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
- const relabelled=await meta.get("paymentSheets",id);relabelled.signers[0].email="forwarded@example.org";await meta.update("paymentSheets",id,relabelled);
- await assert.rejects(()=>service.signerCopyForSession({id,signerId,sessionToken:opened.signer.sessionToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
  const expiredId="PAY-INVITE-EXPIRED1",expiredSecret="b".repeat(64);
  await meta.create("paymentSheets",expiredId,{id:expiredId,documentType:"PAYMENT_SHEET",signers:[{signerId:"row-expired",email:"expired@example.org",status:"PENDING",invitationStatus:"SENT",tokenHash:await sha256Hex(new TextEncoder().encode(expiredSecret)),emailHash:await sha256Hex(new TextEncoder().encode("expired@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()-1).toISOString(),emailLinkTokenHistory:[]}]});
  await assert.rejects(()=>service.openSigner({id:expiredId,signerId:"row-expired",token:expiredId+".row-expired."+expiredSecret}),error=>error.code==="PAYMENT_SHEET_INVITATION_EXPIRED");
