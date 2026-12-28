@@ -1180,13 +1180,49 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         }
         await saveRecord(record);
       }
+      const recipientDeliveryStatuses=[],deliveryBase=String(appUrl||"").replace(/\/$/,""),financeAttendant=await currentFinanceAttendantForRecord(record);
+      for(const {row,choice} of prepared){
+        if(choice!=="AUTHORISED")continue;
+        const deliveryLink=deliveryBase+"/?portal=Signature%20Platform&paymentDelivery="+encodeURIComponent(id+"."+row.signerId);
+        const recipients=[["IMPLEMENTER",clean(record.implementerEmail).toLowerCase()],["FINANCE",clean(financeAttendant.email).toLowerCase()]];
+        for(const [recipientRole,email] of recipients){
+          let status="NOT_CONFIGURED";
+          if(typeof notifyRequester==="function"&&email){
+            try{
+              const sent=await notifyRequester({email,link:deliveryLink,kind:recipientRole==="IMPLEMENTER"?"payment-sheet-implementer-delivery":"payment-sheet-finance-delivery"});
+              if(sent?.accepted!==true)throw new Error("Secure document delivery email was not accepted by SMTP.");
+              status="SENT";
+            }catch(error){status="FAILED";}
+          }
+          recipientDeliveryStatuses.push({signerId:row.signerId,recipientRole,status});
+          await appendAudit(record,{event:"PAYMENT_SHEET_AUTHORISED_DOCUMENT_DELIVERY_"+status,actorUid:uid,signerId:row.signerId,recipientRole,recipientEmail:email,at:now().toISOString()});
+        }
+        row.deliveryNotifications=recipientDeliveryStatuses.filter(item=>item.signerId===row.signerId);
+      }
+      let compiledFinanceNotificationStatus="NOT_READY";
+      const authorisedCount=record.signers.filter(row=>row.status==="AUTHORISED"&&row.confirmed===true&&row.flagged!==true).length;
+      if(allDecided&&authorisedCount>0&&clean(financeAttendant.email)&&typeof notifyRequester==="function"){
+        compiledFinanceNotificationStatus="FAILED";
+        try{
+          const compiledLink=deliveryBase+"/?portal=Signature%20Platform&paymentDelivery="+encodeURIComponent(id+".compiled");
+          const sent=await notifyRequester({email:clean(financeAttendant.email).toLowerCase(),link:compiledLink,kind:"payment-sheet-finance-compiled-delivery"});
+          if(sent?.accepted!==true)throw new Error("Final compiled Finance delivery email was not accepted by SMTP.");
+          compiledFinanceNotificationStatus="SENT";record.compiledFinanceDeliveredAt=now().toISOString();
+          await appendAudit(record,{event:"PAYMENT_SHEET_FINAL_COMPILED_FINANCE_DELIVERY_SENT",actorUid:uid,at:record.compiledFinanceDeliveredAt});
+        }catch(error){
+          await appendAudit(record,{event:"PAYMENT_SHEET_FINAL_COMPILED_FINANCE_DELIVERY_FAILED",actorUid:uid,at:now().toISOString(),code:String(error?.code||"MAIL_DELIVERY_FAILED")});
+        }
+      }
+      await saveRecord(record);
       return {
         ok:true,
         id:record.id,
         status:record.status,
         allDecided,
         requesterNotificationStatus,
-        rows:prepared.map(({row})=>({signerId:row.signerId,status:row.status,authorisedAt:row.authorisedAt,rejectionReason:row.rejectionReason}))
+        recipientDeliveryStatuses,
+        compiledFinanceNotificationStatus,
+        rows:prepared.map(({row})=>({signerId:row.signerId,status:row.status,authorisedAt:row.authorisedAt,rejectionReason:row.rejectionReason,deliveryNotifications:row.deliveryNotifications||[]}))
       };
     },
     async listFinanceAttendants({id,actor}) {
