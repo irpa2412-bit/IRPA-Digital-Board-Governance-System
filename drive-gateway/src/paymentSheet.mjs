@@ -686,6 +686,14 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const base=String(appUrl||"").replace(/\/$/,"");
       if(!/^https:\/\//i.test(base))throw fail("A secure application URL is required for payment-sheet links.",503,"PAYMENT_SHEET_APP_URL_UNAVAILABLE");
       const ownerLink=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-owner."+id);
+      const previousAuthoriserTokenHash=String(record.authoriserTokenHash||"");
+      const authoriserSecret=randomHex(32);
+      record.authoriserTokenHash=await sha256Hex(new TextEncoder().encode(authoriserSecret));
+      record.authoriserTokenStatus="issued";
+      record.authoriserTokenExpiresAt=new Date(now().getTime()+7*24*60*60*1000).toISOString();
+      record.authoriserTokenHistory=[...(record.authoriserTokenHistory||[]),...(previousAuthoriserTokenHash?[{tokenHash:previousAuthoriserTokenHash,status:"replaced",replacedAt:now().toISOString()}]:[])].slice(-20);
+      record.authoriserSessionTokenHash=null;record.authoriserSessionExpiresAt=null;record.authoriserSessionStatus="revoked";
+      const authoriserLink=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-authoriser."+id+"."+authoriserSecret);
       record.status="DISPATCHING";
       await appendAudit(record,{event:retrying?"PAYMENT_SHEET_DISPATCH_RETRY_STARTED":"PAYMENT_SHEET_DISPATCH_STARTED",actorUid:String(actor.uid),at:now().toISOString(),signerCount:record.signers.length});
       await saveRecord(record);
@@ -716,6 +724,17 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         await persistDispatchProgress();
         return delivery;
       });
+      const authoriserTask=(async()=>{
+        try{
+          const sent=await sendLink({email:record.authoriserEmail,link:authoriserLink,kind:"authoriser"});
+          if(sent?.accepted!==true)throw new Error("Payment-sheet authoriser email was not accepted by SMTP.");
+          record.authoriserLinkSentAt=now().toISOString();record.authoriserLinkDeliveryStatus="SENT";
+        }catch(error){
+          record.authoriserLinkDeliveryStatus="FAILED";
+          await appendAudit(record,{event:"PAYMENT_AUTHORISER_LINK_FAILED",at:now().toISOString(),authoriserUid:record.authoriserUid,code:String(error?.code||"MAIL_DELIVERY_FAILED")});
+        }
+        await persistDispatchProgress();
+      })();
       const ownerTask=(async()=>{
         if(record.ownerCollectionLinkStatus==="SENT")return;
         try{
@@ -728,11 +747,11 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         }
         await persistDispatchProgress();
       })();
-      const [deliveries]=await Promise.all([Promise.all(signerTasks),ownerTask]);
-      record.status=record.signers.every(row=>row.invitationStatus==="SENT")&&record.ownerCollectionLinkStatus==="SENT"?"INVITATIONS_SENT":"INVITATION_FAILURE";
-      await appendAudit(record,{event:"PAYMENT_SHEET_INVITATIONS_DISPATCHED",actorUid:String(actor.uid),at:now().toISOString(),deliveries:deliveries.map(({signerId,status})=>({signerId,status})),ownerLinkStatus:record.ownerCollectionLinkStatus||"NOT_SENT",retry:retrying,signingMode:"PARALLEL"});
+      const [deliveries]=await Promise.all([Promise.all(signerTasks),ownerTask,authoriserTask]);
+      record.status=record.signers.every(row=>row.invitationStatus==="SENT")&&record.ownerCollectionLinkStatus==="SENT"&&record.authoriserLinkDeliveryStatus==="SENT"?"INVITATIONS_SENT":"INVITATION_FAILURE";
+      await appendAudit(record,{event:"PAYMENT_SHEET_INVITATIONS_DISPATCHED",actorUid:String(actor.uid),at:now().toISOString(),deliveries:deliveries.map(({signerId,status})=>({signerId,status})),ownerLinkStatus:record.ownerCollectionLinkStatus||"NOT_SENT",authoriserLinkStatus:record.authoriserLinkDeliveryStatus||"NOT_SENT",retry:retrying,signingMode:"PARALLEL"});
       await saveRecord(record);
-      return {id,status:record.status,signers:deliveries,ownerCollectionLinkStatus:record.ownerCollectionLinkStatus,signingMode:"PARALLEL"};
+      return {id,status:record.status,signers:deliveries,ownerCollectionLinkStatus:record.ownerCollectionLinkStatus,authoriserLinkStatus:record.authoriserLinkDeliveryStatus,signingMode:"PARALLEL"};
     },
     async openSigner({id,signerId,token}) {
       const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
