@@ -701,6 +701,24 @@ test("payment invitation is a no-login bearer token scoped to one payee row and 
  await assert.rejects(()=>service.openSigner({id:expiredId,signerId:"row-expired",token:expiredId+".row-expired."+expiredSecret}),error=>error.code==="PAYMENT_SHEET_INVITATION_EXPIRED");
 });
 
+test("a redeemed payee session cannot submit particulars for a different existing payee row",async()=>{
+ const now=new Date("2026-12-27T12:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
+ const id="PAY-ROW-ISOLATION-1234",signerId="row-one",secret="d".repeat(64);
+ await meta.create("paymentSheets",id,{
+  id,documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",
+  confidentialityDeclaration:{accepted:true},originalHash:"source-hash",audit:[],signerCopies:[],
+  signers:[
+   {signerId,email:"one@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",tokenHash:await sha256Hex(new TextEncoder().encode(secret)),emailHash:await sha256Hex(new TextEncoder().encode("one@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()+60_000).toISOString(),emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0},
+   {signerId:"row-two",email:"two@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",tokenHash:"e".repeat(64),emailHash:await sha256Hex(new TextEncoder().encode("two@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()+60_000).toISOString(),emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}
+  ]
+ });
+ const service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret},now:()=>now});
+ const opened=await service.openSigner({id,signerId,token:id+"."+signerId+"."+secret});
+ await assert.rejects(()=>service.saveParticulars({id,signerId:"row-two",sessionToken:opened.signer.sessionToken,particulars:{bankName:"Synthetic Bank",accountName:"Other Payee",accountNumber:"123456"}}),error=>error.code==="PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN");
+ const stored=await meta.get("paymentSheets",id);
+ assert.equal(stored.signers[1].particularsCiphertext,null,"a payee session cannot write another person's row");
+});
+
 test("authoriser bearer link can be redeemed before the first payee signs and later receives only signed rows",async()=>{
  const now=new Date("2026-12-28T08:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
  const id="PAY-AUTH-EMPTY-1234",secret="d".repeat(64);
