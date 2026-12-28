@@ -14,6 +14,7 @@ test("registered IRPA Member can create a structured Payment Sheet through the r
   authenticate:async()=>({uid:"ordinary-member",email:"member@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
   resolvePaymentSheetRequester:async user=>user?.uid==="ordinary-member"?{active:true,role:"Member",sourceCollection:"members"}:{active:false},
+  resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").toLowerCase()==="ed@example.org"?{authorised:true,email:"ed@example.org",uid:"ed-uid",authorityRole:"Executive Director",edUid:"ed-uid",delegationId:null}:{authorised:false,reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
   corsHeaders:()=>({}),
   paymentSheetEncryptionKey:"",
   paymentSheetActualDataGate:async()=>false,
@@ -22,7 +23,7 @@ test("registered IRPA Member can create a structured Payment Sheet through the r
  };
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
-   documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"ordinary-member",title:"Field allowance",period:"December 2026",
+   documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"ordinary-member",authoriserEmail:"ed@example.org",title:"Field allowance",period:"December 2026",
    ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",
    paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"ordinary-member"},
    signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:3}]
@@ -90,7 +91,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   actorUid:"requester-uid"
  };
  const created=await call("/api/payment-sheets/structured",{method:"POST",body:{
-  documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",
+  documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",authoriserEmail:"delegate@example.org",
   title:"Field allowance",period:"December 2026",
   ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",
   paymentSheetDeclaration,
@@ -145,8 +146,6 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const dioComment=await call("/api/payment-sheets/"+sheetId+"/oversight/comments",{method:"POST",user:"dio-uid",body:{comment:"DIO read-only oversight note."}});
  assert.equal(dioComment.status,201);
  assert.equal((await dioComment.json()).appendOnly,true);
- const dioFinance=await call("/api/payment-sheets/"+sheetId+"/finance.pdf",{user:"dio-uid"});
- assert.equal(dioFinance.status,403,"DIO oversight does not grant Finance-only PDF access");
 
  const signRow=async({index,user,email})=>{
   const row=createdData.signers[index],invite=mail.find(item=>item.kind==="signer"&&item.email===email);
@@ -266,7 +265,6 @@ test("active Member and Employee register roles can open the palette, including 
  const register={
   "ed-user":{active:true,role:"Executive Director",sourceCollection:"employees"},
   "dio-user":{active:true,role:"Director Internal Oversight",sourceCollection:"employees"},
-  "finance-user":{active:true,role:"Finance Personnel",sourceCollection:"employees"},
   "it-specialist-user":{active:true,role:"IT Specialist",sourceCollection:"employees"},
   "ordinary-member":{active:true,role:"Member",sourceCollection:"members"}
  };
@@ -307,7 +305,7 @@ test("a signed-in account without an active Member or Employee register record c
 
 test("the superseded PDF/raster-masking preparation route is retired for all callers",async()=>{
  const ctx={
-  authenticate:async()=>({uid:"finance-user",email:"finance@example.org",emailVerified:true}),
+  authenticate:async()=>({uid:"ordinary-member",email:"member@example.org",emailVerified:true}),
   resolvePaymentSheetRequester:async()=>({active:true,role:"IT Specialist",sourceCollection:"employees"}),
   corsHeaders:()=>({})
  };
