@@ -830,10 +830,20 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const signedRows=(record.signers||[]).filter(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true);
       if(!signedRows.length)throw fail("No payee has completed signing yet.",404,"PAYMENT_SHEET_SIGNED_DOCUMENT_NOT_READY");
       const storageId=record.compiledSheetStorageId||record.originalStorageId,expectedHash=record.compiledSheetHash||record.originalHash;
-      const bytes=await privateGet(storageId);
-      if(!(bytes instanceof Uint8Array)||bytes.length<5||String.fromCharCode(...bytes.subarray(0,5))!=="%PDF-"||await sha256Hex(bytes)!==String(expectedHash||""))throw fail("The complete signed payment sheet failed its Gateway integrity check.",409,"PAYMENT_SHEET_SIGNED_DOCUMENT_HASH_MISMATCH");
-      await appendReadAudit(record,{event:"PAYMENT_AUTHORISER_COMPLETE_SIGNED_DOCUMENT_READ",actorOffice:"ASSIGNED_AUTHORISER",actorIdentityType:"PAYMENT_AUTHORISER_BEARER",capacity:"ITEM_SCOPED_SESSION"});
-      return {bytes,hash:expectedHash};
+      const compiledBytes=await privateGet(storageId);
+      if(!(compiledBytes instanceof Uint8Array)||compiledBytes.length<5||String.fromCharCode(...compiledBytes.subarray(0,5)!=="%PDF-"||await sha256Hex(compiledBytes)!==String(expectedHash||""))throw fail("The complete signed payment sheet failed its Gateway integrity check.",409,"PAYMENT_SHEET_SIGNED_DOCUMENT_HASH_MISMATCH");
+      const reviewPdf=await PDFDocument.load(compiledBytes,{updateMetadata:false});
+      for(const row of signedRows){
+        if(!row.requesterPaymentDetailsStorageId)continue;
+        const detailsBytes=await privateGet(row.requesterPaymentDetailsStorageId);
+        if(await sha256Hex(detailsBytes)!==String(row.requesterPaymentDetailsHash||""))throw fail("A payee particulars page failed its Gateway integrity check.",409,"PAYMENT_SHEET_PARTICULARS_HASH_MISMATCH");
+        const detailsPdf=await PDFDocument.load(detailsBytes,{updateMetadata:false});
+        const detailPages=await reviewPdf.copyPages(detailsPdf,detailsPdf.getPageIndices());
+        detailPages.forEach(page=>reviewPdf.addPage(page));
+      }
+      const bytes=new Uint8Array(await reviewPdf.save({useObjectStreams:false,addDefaultPage:false,updateMetadata:false})),hash=await sha256Hex(bytes);
+      await appendReadAudit(record,{event:"PAYMENT_AUTHORISER_COMPLETE_SIGNED_DOCUMENT_READ",actorOffice:"ASSIGNED_AUTHORISER",actorIdentityType:"PAYMENT_AUTHORISER_BEARER",capacity:"ITEM_SCOPED_SESSION",pageCount:reviewPdf.getPageCount(),signedPayeeCount:signedRows.length});
+      return {bytes,hash};
     },
     async openSigner({id,signerId,token}) {
       const record=await getRecord(id),row=record.signers.find(item=>item.signerId===String(signerId));
