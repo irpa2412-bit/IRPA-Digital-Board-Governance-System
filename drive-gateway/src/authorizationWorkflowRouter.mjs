@@ -151,9 +151,9 @@ export function createAuthorizationWorkflowRouter(deps){
     await commit(env,who.token,[{update:{name:raw.name,fields:encodeFields(changes)},updateMask:{fieldPaths:Object.keys(changes)},currentDocument:{updateTime:raw.updateTime}},{update:{name:firestoreName(env,"audit",auditId),fields:encodeFields(auditRecord)},currentDocument:{exists:false}}]);
     return json({ok:true,record:{...record,...changes}},200,headers);
    }
-   const match=pathname.match(/^\/api\/authorization-workflow\/([A-Za-z0-9_-]{1,128})\/transition$/);
-   if(match&&request.method==="POST"){
-    const id=match[1],next=clean(body.next),decision=body.decision&&typeof body.decision==="object"?body.decision:{reason:body.reason},reason=clean(decision.reason);
+   const transitionMatch=pathname.match(/^\/api\/authorization-workflow\/([A-Za-z0-9_-]{1,128})\/transition$/);
+   if(transitionMatch&&request.method==="POST"){
+    const id=transitionMatch[1],next=clean(body.next),decision=body.decision&&typeof body.decision==="object"?body.decision:{reason:body.reason},reason=clean(decision.reason);
     if(!next)fail(422,"TARGET_STAGE_REQUIRED","A target workflow stage is required.");
     if(["Returned","Rejected"].includes(next)&&!reason)fail(422,"DECISION_REASON_REQUIRED","A reason is required when returning or rejecting a request.");
     if(next==="Approved"&&!reason)fail(422,"APPROVAL_STATEMENT_REQUIRED","An approval decision statement is required.");
