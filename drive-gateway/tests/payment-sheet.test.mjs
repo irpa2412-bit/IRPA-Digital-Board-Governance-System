@@ -431,10 +431,10 @@ test("non-owner signer copies must be flattened, image-only and metadata-free", 
 
 test("Finance PDF access is granted only to the office designated on that sheet and is audited",async()=>{
  const meta=memoryMeta(),storage=memoryStorage();
- await meta.create("paymentSheets","office-sheet",{id:"office-sheet",recordOrigin:"TRIAL",environment:"TRIAL",trialData:true,fixture:true,fixtureRunId:"office-fixture",confidentialityLevel:"L2",designatedFinanceOffice:"Finance",requesterUid:"owner",documentOwnerUid:"owner",signers:[]});
+ await meta.create("paymentSheets","office-sheet",{id:"office-sheet",recordOrigin:"TRIAL",environment:"TRIAL",trialData:true,fixture:true,fixtureRunId:"office-fixture",confidentialityLevel:"L2",designatedFinanceOffice:"Finance",financeAttendantUid:"finance-office-holder",requesterUid:"owner",documentOwnerUid:"owner",signers:[]});
  const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async(actor,office)=>actor?.office===office});
  await assert.rejects(()=>service.financePdf({id:"office-sheet",actor:{uid:"staff",office:"Operations"}}),e=>e.code==="PAYMENT_FINANCE_ACCESS_FORBIDDEN");
- const bytes=await service.financePdf({id:"office-sheet",actor:{uid:"finance-office-holder",office:"Finance"}});
+ const bytes=await service.financePdf({id:"office-sheet",actor:{uid:"finance-office-holder",email:"finance-office@example.org",emailVerified:true}});
  assert.ok(bytes instanceof Uint8Array);
  const events=await meta.list("paymentSheets_audit");
  assert.equal(events.length,1);
