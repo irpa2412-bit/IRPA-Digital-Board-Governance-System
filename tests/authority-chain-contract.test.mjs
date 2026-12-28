@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   AUTHORITY_CHAIN,
+  AUTHORITY_CHAIN_RESPONSIBILITIES,
   AUTHORITY_CONNECTIONS,
   AUTHORITY_CONNECTION_DEFAULTS,
   AUTHORITY_CHAIN_CONTRACT_VERSION,
@@ -40,6 +41,16 @@ const baseResponse = {
 
 test("authority chain preserves the owner-selected order", () => {
   assert.deepEqual(AUTHORITY_CHAIN, ["PCU", "ADMINISTRATIVE_PROFILES", "AUTHORIZATION_APPROVALS"]);
+});
+
+test("authority chain implements the owner-defined generator, distributor and conduit responsibilities", () => {
+  assert.equal(AUTHORITY_CHAIN_RESPONSIBILITIES.PCU.function, "POWER_GENERATOR");
+  assert.equal(AUTHORITY_CHAIN_RESPONSIBILITIES.PCU.responsibility, "GENERATE_INSTITUTIONAL_AUTHORITY_CONTEXT");
+  assert.equal(AUTHORITY_CHAIN_RESPONSIBILITIES.ADMINISTRATIVE_PROFILES.function, "POWER_DISTRIBUTOR");
+  assert.equal(AUTHORITY_CHAIN_RESPONSIBILITIES.ADMINISTRATIVE_PROFILES.responsibility, "FAITHFULLY_DISTRIBUTE_VERIFIED_AUTHORITY_CONTEXT");
+  assert.equal(AUTHORITY_CHAIN_RESPONSIBILITIES.AUTHORIZATION_APPROVALS.function, "AUTHORITY_CONDUIT");
+  assert.equal(AUTHORITY_CHAIN_RESPONSIBILITIES.AUTHORIZATION_APPROVALS.responsibility, "CHANNEL_AUTHORITY_TO_ACTION_SPECIFIC_DECISIONS");
+  for (const responsibility of Object.values(AUTHORITY_CHAIN_RESPONSIBILITIES)) assert.equal(responsibility.mayAlterUpstreamAuthority, false);
 });
 test("contracts allow only the three explicit authority-chain links", () => {
   assert.deepEqual(AUTHORITY_CONNECTIONS.map(x => x.id), [
