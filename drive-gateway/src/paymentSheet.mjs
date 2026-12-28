@@ -1183,7 +1183,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const recipientDeliveryStatuses=[],deliveryBase=String(appUrl||"").replace(/\/$/,""),financeAttendant=await currentFinanceAttendantForRecord(record);
       for(const {row,choice} of prepared){
         if(choice!=="AUTHORISED")continue;
-        const deliveryLink=deliveryBase+"/?portal=Signature%20Platform&paymentDelivery="+encodeURIComponent(id+"."+row.signerId);
+        const deliveryLink=deliveryBase+"/?emailSignToken="+encodeURIComponent("irpa-payment-delivery."+id+"."+row.signerId);
         const recipients=[["IMPLEMENTER",clean(record.implementerEmail).toLowerCase()],["FINANCE",clean(financeAttendant.email).toLowerCase()]];
         for(const [recipientRole,email] of recipients){
           let status="NOT_CONFIGURED";
@@ -1204,7 +1204,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(allDecided&&authorisedCount>0&&clean(financeAttendant.email)&&typeof notifyRequester==="function"){
         compiledFinanceNotificationStatus="FAILED";
         try{
-          const compiledLink=deliveryBase+"/?portal=Signature%20Platform&paymentDelivery="+encodeURIComponent(id+".compiled");
+          const compiledLink=deliveryBase+"/?emailSignToken="+encodeURIComponent("irpa-payment-finance-compiled."+id);
           const sent=await notifyRequester({email:clean(financeAttendant.email).toLowerCase(),link:compiledLink,kind:"payment-sheet-finance-compiled-delivery"});
           if(sent?.accepted!==true)throw new Error("Final compiled Finance delivery email was not accepted by SMTP.");
           compiledFinanceNotificationStatus="SENT";record.compiledFinanceDeliveredAt=now().toISOString();
