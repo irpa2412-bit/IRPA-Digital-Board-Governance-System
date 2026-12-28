@@ -69,6 +69,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   "dio-uid":{uid:"dio-uid",email:"dio@example.org",emailVerified:true}
  };
  const authority={uid:"ed-uid",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid",delegationId:null};
+ let delegationActive=true;
  const ctx={
   firestore:meta,
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
@@ -78,7 +79,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   resolvePaymentSheetAuthoriserEmail:async email=>email==="ed@example.org"?{authorised:true,status:"ASSIGNED",uid:"ed-uid",email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid"}:email==="delegate@example.org"?{authorised:true,status:"ASSIGNED",uid:"delegate-uid",email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"},
   resolvePaymentOversightAuthority:async user=>user?.uid==="ed-uid"?"Executive Director":user?.uid==="dio-uid"?"Director Internal Oversight":null,
     resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-uid"?authority:user?.uid==="delegate-uid"?{uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:null,
-  resolvePaymentSheetAuthoriserUid:async uid=>uid==="delegate-uid"?{uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:uid==="ed-uid"?authority:null,
+  resolvePaymentSheetAuthoriserUid:async uid=>!delegationActive?null:uid==="delegate-uid"?{uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:uid==="ed-uid"?authority:null,
   resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").toLowerCase()==="ed@example.org"?{authorised:true,email:"ed@example.org",uid:"ed-uid",authorityRole:"Executive Director",edUid:"ed-uid",delegationId:null}:String(email||"").toLowerCase()==="delegate@example.org"?{authorised:true,email:"delegate@example.org",uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,email:String(email||"").toLowerCase(),reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
   paymentSheetEncryptionKey:secret,
   paymentSheetActualDataGate:async()=>false,
@@ -229,11 +230,23 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(tasksData.tasks.length,1);
  assert.deepEqual(tasksData.tasks[0].rows.map(row=>row.signerId),[firstId]);
 
+ const initialAuthoriserLink=new URL(mail.find(item=>item.kind==="authoriser").link);
+ const initialAuthoriserToken=String(initialAuthoriserLink.searchParams.get("emailSignToken")||"").slice("irpa-payment-authoriser.".length);
  const authoriserLink=new URL(mail.filter(item=>item.kind==="authoriser").at(-1).link);
  const authoriserToken=String(authoriserLink.searchParams.get("emailSignToken")||"").slice("irpa-payment-authoriser.".length);
  const authoriserOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:authoriserToken}});
  assert.equal(authoriserOpen.status,200,"authoriser bearer link opens without Firebase sign-in");
  const authoriserSession=(await authoriserOpen.json()).sessionToken;
+ const replayAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:authoriserToken}});
+ assert.equal(replayAuthoriser.status,410,"authoriser invitation token is single-use");
+ const replacedAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:initialAuthoriserToken}});
+ assert.notEqual(replacedAuthoriser.status,200,"replaced authoriser invitation cannot be redeemed");
+ delegationActive=false;
+ const revokedDelegationDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
+  method:"POST",sessionToken:authoriserSession,body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
+ });
+ assert.equal(revokedDelegationDecision.status,403,"Gateway rechecks the assigned UID's current ED delegation at decision time");
+ delegationActive=true;
  const firstDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
   method:"POST",sessionToken:authoriserSession,body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
  });
