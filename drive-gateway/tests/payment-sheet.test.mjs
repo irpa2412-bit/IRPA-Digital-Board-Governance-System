@@ -670,3 +670,25 @@ test("payment invitation is a no-login bearer token scoped to one payee row and 
  await meta.create("paymentSheets",expiredId,{id:expiredId,documentType:"PAYMENT_SHEET",signers:[{signerId:"row-expired",email:"expired@example.org",status:"PENDING",invitationStatus:"SENT",tokenHash:await sha256Hex(new TextEncoder().encode(expiredSecret)),emailHash:await sha256Hex(new TextEncoder().encode("expired@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()-1).toISOString(),emailLinkTokenHistory:[]}]});
  await assert.rejects(()=>service.openSigner({id:expiredId,signerId:"row-expired",token:expiredId+".row-expired."+expiredSecret}),error=>error.code==="PAYMENT_SHEET_INVITATION_EXPIRED");
 });
+
+test("authoriser bearer link can be redeemed before the first payee signs and later receives only signed rows",async()=>{
+ const now=new Date("2026-12-28T08:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
+ const id="PAY-AUTH-EMPTY-1234",secret="d".repeat(64);
+ await meta.create("paymentSheets",id,{
+  id,documentType:"PAYMENT_SHEET",authoriserStatus:"ASSIGNED",authoriserUid:"delegate-uid",authoriserEmail:"delegate@example.org",
+  authoriserTokenHash:await sha256Hex(new TextEncoder().encode(secret)),authoriserTokenStatus:"issued",
+  authoriserTokenExpiresAt:new Date(now.getTime()+60_000).toISOString(),signers:[],audit:[]
+ });
+ const service=createPaymentSheetService({meta,storage,env:{},now:()=>now});
+ const opened=await service.openAuthoriser({id,token:id+"."+secret});
+ assert.ok(opened.sessionToken,"authoriser redeems the bearer link without login or signed payee rows");
+ assert.deepEqual(opened.rows,[]);
+ let refreshed=await service.authoriserRowsForSession({id,sessionToken:opened.sessionToken});
+ assert.deepEqual(refreshed.rows,[]);
+ const record=await meta.get("paymentSheets",id);
+ record.signers=[{signerId:"row-owned",signerName:"Payee One",amount:90000,currency:"TZS",status:"SIGNED",confirmed:true,flagged:false,signedAt:"2026-12-28T08:01:00.000Z"}];
+ await meta.update("paymentSheets",id,record);
+ refreshed=await service.authoriserRowsForSession({id,sessionToken:opened.sessionToken});
+ assert.deepEqual(refreshed.rows.map(row=>row.signerId),["row-owned"]);
+ await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
+});
