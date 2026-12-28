@@ -151,6 +151,7 @@ test("Authorization & Approvals must return an explicit referenced decision", ()
     tenantId: "irpa",
     requestedFields: ["decision", "decisionRef"],
     subjectUid: "staff-uid-2",
+    positionUid: "pcu-position-uid-ed",
     purpose: "Evaluate requested action",
     correlationId: "corr-auth-1"
   };
@@ -160,6 +161,7 @@ test("Authorization & Approvals must return an explicit referenced decision", ()
     requesterUid: "authorizer-uid",
     responseType: "AUTHORIZATION_DECISION",
     subjectUid: inquiry.subjectUid,
+    positionUid: inquiry.positionUid,
     purpose: inquiry.purpose,
     correlationId: inquiry.correlationId,
     decision: "ALLOW",
@@ -200,4 +202,36 @@ test("rejects a response evaluated for a different requester", () => {
     correlationId: baseInquiry.correlationId,
     requestedFields: baseInquiry.requestedFields
   }, { now: new Date("2026-12-29T10:00:02.000Z") }), e => e.code === "REQUESTER_MISMATCH");
+});
+
+test("Authorization & Approvals requires a Position UID to identify the institutional capacity", () => {
+  assert.throws(() => createAuthorityInquiry({
+    ...baseInquiry,
+    requesterPortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
+    sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
+    positionUid: ""
+  }), error => error.code === "POSITION_UID_REQUIRED");
+});
+
+test("rejects Administrative Profiles context returned for a different Position UID", () => {
+  const inquiry = {
+    sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
+    requesterUid: "authorizer-uid",
+    tenantId: "irpa",
+    subjectUid: "staff-uid-2",
+    positionUid: "pcu-position-uid-ed",
+    purpose: "Evaluate requested action",
+    correlationId: "corr-position-1",
+    requestedFields: ["subjectIdentityLinks", "appointmentIdentityLinks"]
+  };
+  assert.throws(() => validateAuthorityResponse({
+    ...baseResponse,
+    sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
+    requesterUid: inquiry.requesterUid,
+    subjectUid: inquiry.subjectUid,
+    positionUid: "another-position-uid",
+    purpose: inquiry.purpose,
+    correlationId: inquiry.correlationId,
+    data: { subjectIdentityLinks: [], appointmentIdentityLinks: [] }
+  }, inquiry, { now: new Date("2026-12-29T10:00:02.000Z") }), error => error.code === "POSITION_UID_MISMATCH");
 });
