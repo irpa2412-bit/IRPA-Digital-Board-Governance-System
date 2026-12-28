@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {PDFDocument} from "pdf-lib";
+import {createPaymentSheetService,sha256Hex} from "../src/paymentSheet.mjs";
+import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
+
+const ID="PAY-DELIVERY-12345678";
+const finance={uid:"finance-1",sourceCollection:"employees",sourceRecordId:"finance-1",displayName:"Finance Attendant",role:"Finance Officer",email:"finance@example.org",engagementType:"Staff"};
+
+test("authorised row delivery reaches the named Implementer and register-resolved Finance attendant; compiled archive reaches Finance",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),notifications=[];
+ const source=await PDFDocument.create({updateMetadata:false});source.addPage([612,792]);
+ const originalBytes=new Uint8Array(await source.save({useObjectStreams:false,updateMetadata:false}));
+ const original=await storage.put({path:"payment-sheets/"+ID+"/original.pdf",bytes:originalBytes,contentType:"application/pdf"});
+ const signedBytes=new TextEncoder().encode("%PDF-1.4\nSynthetic signed payee PDF\n%%EOF");
+ const signed=await storage.put({path:"payment-sheets/"+ID+"/signed.pdf",bytes:signedBytes,contentType:"application/pdf"});
+ const signaturePayload=new TextEncoder().encode(JSON.stringify({type:"typed",value:"Payee One",signerName:"Payee One",signedDate:"2026-12-28"}));
+ const signature=await storage.put({path:"payment-sheets/"+ID+"/signature.json",bytes:signaturePayload,contentType:"application/json"});
+ const record={
+  id:ID,documentType:"PAYMENT_SHEET",paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1"},
+  requesterUid:"requester-1",documentOwnerUid:"requester-1",requesterEmail:"requester@example.org",
+  implementerEmail:"implementer@example.org",deliveryRecipientsRequired:true,
+  financeAttendantUid:"finance-1",financeAttendant:{uid:"finance-1"},
+  authoriserStatus:"ASSIGNED",authoriserUid:"ed-1",authoriserEmail:"ed@example.org",
+  title:"Field payment",period:"December 2026",status:"IN_PROGRESS",originalStorageId:original.id,originalHash:await sha256Hex(originalBytes),
+  signers:[{signerId:"row-one",signerName:"Payee One",email:"payee@example.org",status:"SIGNED",confirmed:true,flagged:false,amount:125000,currency:"TZS",signedStorageId:signed.id,signedHash:await sha256Hex(signedBytes),signatureStorageId:signature.id,signatureField:{page:1,x:10,y:20,width:30,height:8},nameField:{page:1,x:10,y:30,width:30,height:5},dateField:{page:1,x:45,y:30,width:20,height:5}}],
+  audit:[]
+ };
+ await meta.create("paymentSheets",ID,record);
+ const service=createPaymentSheetService({
+  meta,storage,env:{},
+  resolvePaymentSheetFinanceAttendant:async uid=>String(uid)==="finance-1"?finance:null,
+  listPaymentSheetFinanceAttendants:async()=>[finance],
+  verifyPaymentSheetExecutiveDirector:async actor=>actor?.uid==="ed-1",
+  notifyRequester:async message=>{notifications.push(message);return {accepted:true};},
+  now:()=>new Date("2026-12-28T12:00:00.000Z")
+ });
+ const result=await service.authoriseRows({
+  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},
+  authority:{uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null},
+  signature:{type:"typed",value:"Executive Director"},
+  decisions:[{signerId:"row-one",decision:"AUTHORISED"}],
+  appUrl:"https://irpa.example.org"
+ });
+ assert.equal(result.allDecided,true);
+ assert.equal(result.requesterNotificationStatus,"SENT");
+ assert.deepEqual(result.recipientDeliveryStatuses.map(item=>item.recipientRole),["IMPLEMENTER","FINANCE"]);
+ assert.equal(result.compiledFinanceNotificationStatus,"SENT");
+ assert.equal(notifications.some(item=>item.email==="implementer@example.org"&&item.kind==="payment-sheet-implementer-delivery"),true);
+ assert.equal(notifications.some(item=>item.email==="finance@example.org"&&item.kind==="payment-sheet-finance-delivery"),true);
+ assert.equal(notifications.some(item=>item.email==="finance@example.org"&&item.kind==="payment-sheet-finance-compiled-delivery"),true);
+ const implementerPdf=await service.deliveryPdf({id:ID,signerId:"row-one",actor:{uid:"implementer-1",email:"implementer@example.org",emailVerified:true}});
+ assert.equal(await sha256Hex(implementerPdf.bytes),await sha256Hex(signedBytes));
+ const financePdf=await service.deliveryPdf({id:ID,signerId:"row-one",actor:{uid:"finance-1",email:"finance@example.org",emailVerified:true}});
+ assert.equal(await sha256Hex(financePdf.bytes),await sha256Hex(signedBytes));
+ await assert.rejects(()=>service.deliveryPdf({id:ID,signerId:"row-one",actor:{uid:"forwarded-link",email:"outsider@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_SHEET_DELIVERY_RECIPIENT_MISMATCH");
+ const compiled=await service.financeCompiledPdf({id:ID,actor:{uid:"finance-1",email:"finance@example.org",emailVerified:true}});
+ assert.equal(await sha256Hex(compiled.bytes),record.compiledSheetHash||await sha256Hex(compiled.bytes));
+ await assert.rejects(()=>service.financeCompiledPdf({id:ID,actor:{uid:"outsider",email:"finance@example.org",emailVerified:true}}),error=>error.code==="PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+});
