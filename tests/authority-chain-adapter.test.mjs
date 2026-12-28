@@ -61,40 +61,81 @@ test("context adapter rejects fields outside the inquiry allowlist", async () =>
   await assert.rejects(handle(inquiry), error => error.code === "FIELD_ALLOWLIST_VIOLATION");
 });
 
-test("Authorization & Approvals returns a referenced decision, not a permission grant", async () => {
+test("Authorization & Approvals evaluates the exact validated context received through Administrative Profiles", async () => {
   const audits = [];
+  let evaluated;
   const handle = createAuthorityChainAdapter({
     now: fixedNow,
-    authorizeInquiry: async () => ({ allowed: true }),
-    evaluateAuthorization: async () => ({
-      decision: "ALLOW",
-      decisionRef: "auth-decision-1",
-      recordRefs: ["workflowActions/request-1", "authorityEvidence/record-1"]
+    authorizeInquiry: async value => ({
+      allowed: value.requesterPortal === AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS &&
+        value.sourcePortal === AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES
     }),
+    readContext: async value => ({
+      recordRefs: ["adminProfiles/personnel/subject-1", "PCU:ORG_NODE:executive-directorate"],
+      data: { authorityContext: { nodeRef: "PCU:ORG_NODE:executive-directorate", mandateRef: "PCU:MANDATE:mandate-1" } }
+    }),
+    evaluateAuthorization: async value => {
+      evaluated = value;
+      return {
+        decision: "ALLOW",
+        decisionRef: "auth-decision-1",
+        recordRefs: ["appointments/appointment-1", "delegations/delegation-1"]
+      };
+    },
     recordInquiryAudit: async value => audits.push(value)
   });
   const result = await handle({
     ...inquiry,
-    requesterPortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
-    sourcePortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
-    requestedFields: ["decision", "decisionRef"]
+    requesterPortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
+    sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
+    requestedFields: ["authorityContext"]
   });
+  assert.deepEqual(evaluated.authorityContext, {
+    authorityContext: { nodeRef: "PCU:ORG_NODE:executive-directorate", mandateRef: "PCU:MANDATE:mandate-1" }
+  });
+  assert.deepEqual(evaluated.authorityContextRecordRefs, [
+    "adminProfiles/personnel/subject-1", "PCU:ORG_NODE:executive-directorate"
+  ]);
+  assert.equal(result.responseType, "AUTHORITY_EVALUATION");
+  assert.equal(result.contextSourcePortal, AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES);
+  assert.equal(result.decisionPortal, AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS);
   assert.equal(result.decision, "ALLOW");
   assert.equal(result.decisionRef, "auth-decision-1");
   assert.equal(result.permissionsActivated, false);
   assert.deepEqual(result.grantedClaims, []);
   assert.equal(audits[0].outcome, "ALLOW");
+  assert.ok(audits[0].sourceRecordRefs.includes("PCU:ORG_NODE:executive-directorate"));
+  assert.ok(audits[0].sourceRecordRefs.includes("appointments/appointment-1"));
+  assert.equal("authorityContext" in audits[0], false);
 });
 
-test("authorization decision fails closed when its source service is absent", async () => {
+test("Authorization & Approvals cannot bypass Administrative Profiles", async () => {
   const handle = createAuthorityChainAdapter({
     authorizeInquiry: async () => ({ allowed: true }),
+    readContext: async () => ({ recordRefs: ["pcu-ref"], data: { authorityContext: {} } }),
+    evaluateAuthorization: async () => ({ decision: "ALLOW", decisionRef: "d-1", recordRefs: ["a-1"] }),
     recordInquiryAudit: async () => {}
   });
   await assert.rejects(handle({
     ...inquiry,
-    sourcePortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
-    requestedFields: ["decision", "decisionRef"]
+    requesterPortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
+    sourcePortal: AUTHORITY_PORTALS.PCU,
+    requestedFields: ["authorityContext"]
+  }), error => error.code === "INVALID_CHAIN_DIRECTION");
+});
+
+test("authorization evaluation fails closed when its decision service is absent", async () => {
+  const handle = createAuthorityChainAdapter({
+    now: fixedNow,
+    authorizeInquiry: async () => ({ allowed: true }),
+    readContext: async () => ({ recordRefs: ["admin-profile-ref"], data: { authorityContext: {} } }),
+    recordInquiryAudit: async () => {}
+  });
+  await assert.rejects(handle({
+    ...inquiry,
+    requesterPortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
+    sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
+    requestedFields: ["authorityContext"]
   }), error => error.code === "AUTHORIZATION_SERVICE_UNAVAILABLE");
 });
 
