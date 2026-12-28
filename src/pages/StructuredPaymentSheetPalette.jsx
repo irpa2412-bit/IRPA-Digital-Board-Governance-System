@@ -1,4 +1,4 @@
-import React,{useState} from "react";
+import React,{useEffect,useState} from "react";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 
@@ -21,13 +21,15 @@ const declarationVersion="IRPA-PAYMENT-SHEET-DECLARATION-1.0";
 const declarationText="I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.";
 export default function StructuredPaymentSheetPalette({declarationAccepted=false,declarationAcceptedAt=""}={}){
  const title="Payment Sheet",period=new Intl.DateTimeFormat("en-US",{month:"long",year:"numeric"}).format(new Date());
- const [rows,setRows]=useState([{email:"",paymentMethod:"",dailyAmount:"",days:""}]),[authoriserEmail,setAuthoriserEmail]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[result,setResult]=useState(null),[dataMode,setDataMode]=useState("TRIAL"),[actualConfirmed,setActualConfirmed]=useState(false);
+ const [rows,setRows]=useState([{email:"",paymentMethod:"",dailyAmount:"",days:""}]),[authoriserEmail,setAuthoriserEmail]=useState(""),[ownerEmail,setOwnerEmail]=useState(String(auth.currentUser?.email||"").trim().toLowerCase()),[ownerEmailConfirmation,setOwnerEmailConfirmation]=useState(""),[implementerEmail,setImplementerEmail]=useState(""),[financeEmail,setFinanceEmail]=useState(""),[financeAttendants,setFinanceAttendants]=useState([]),[financeAttendantUid,setFinanceAttendantUid]=useState(""),[attendantsLoading,setAttendantsLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[result,setResult]=useState(null),[dataMode,setDataMode]=useState("TRIAL"),[actualConfirmed,setActualConfirmed]=useState(false);
  const rowTotalMinor=row=>{const daily=toMinorUnits(row.dailyAmount),days=Number(row.days);const total=daily!==null&&Number.isInteger(days)&&days>0&&days<=MAX_DAYS?daily*days:0;return Number.isSafeInteger(total)?total:0;};
  const signerEmails=rows.map(row=>row.email.trim().toLowerCase()).filter(Boolean);
  const hasDuplicateEmails=new Set(signerEmails).size!==signerEmails.length;
  const rowsReady=rows.length>0&&rows.length<=10&&!hasDuplicateEmails&&rows.every(row=>emailPattern.test(row.email.trim().toLowerCase())&&["bank_account","mobile_money"].includes(String(row.paymentMethod||""))&&toMinorUnits(row.dailyAmount)!==null&&Number.isInteger(Number(row.days))&&Number(row.days)>0&&Number(row.days)<=MAX_DAYS);
  const sheetTotalMinor=rows.reduce((sum,row)=>sum+rowTotalMinor(row),0);
  const totalsSafe=Number.isSafeInteger(sheetTotalMinor)&&sheetTotalMinor<=MAX_SHEET_TOTAL_MINOR;
+ useEffect(()=>{let cancelled=false;(async()=>{setAttendantsLoading(true);try{const current=auth.currentUser;if(!current)throw new Error("Sign in to load the active Finance register.");let gateway=String(getGoogleDriveGatewayUrl()||"");while(gateway.endsWith("/"))gateway=gateway.slice(0,-1);if(!gateway)throw new Error("The secure Gateway URL is unavailable.");const response=await fetch(gateway+"/api/payment-sheets/finance-attendants",{headers:{Authorization:"Bearer "+await current.getIdToken(true),Accept:"application/json"},credentials:"omit",cache:"no-store"});const data=await response.json().catch(()=>({}));if(!response.ok||data.ok!==true)throw new Error(data.error||"The active Finance attendant list is unavailable.");if(!cancelled)setFinanceAttendants(Array.isArray(data.attendants)?data.attendants:[])}catch(e){if(!cancelled)setError(e?.message||"The active Finance attendant list could not be loaded.")}finally{if(!cancelled)setAttendantsLoading(false)}})();return()=>{cancelled=true}},[]);
+
  const update=(index,key,value)=>setRows(old=>old.map((row,i)=>i===index?{...row,[key]:value}:row));
  const addRow=()=>setRows(old=>old.length>=10?old:[...old,{email:"",paymentMethod:"",dailyAmount:"",days:""}]);
  const removeRow=index=>setRows(old=>old.filter((_,i)=>i!==index));
@@ -36,7 +38,10 @@ export default function StructuredPaymentSheetPalette({declarationAccepted=false
   try{
    const current=auth.currentUser;if(!current)throw new Error("Sign in before creating a payment sheet.");
    if(current.emailVerified!==true||!emailPattern.test(String(current.email||"").trim()))throw new Error("Verify the email address on your signed-in account before sending payment-sheet invitations.");
-   const ownerEmail=String(current.email).trim().toLowerCase();
+   const owner=ownerEmail.trim().toLowerCase(),ownerConfirmation=ownerEmailConfirmation.trim().toLowerCase(),implementer=implementerEmail.trim().toLowerCase(),finance=financeEmail.trim().toLowerCase();
+   if(!emailPattern.test(owner)||owner.length>254||ownerConfirmation!==owner)throw new Error("Enter and confirm the document owner's email address.");
+   if(!emailPattern.test(implementer)||!emailPattern.test(finance))throw new Error("Enter valid Implementer and Finance delivery email addresses.");
+   if(!financeAttendantUid||!financeAttendants.some(item=>item.uid===financeAttendantUid))throw new Error("Select the Finance attendant from the active Employee Register / Member Register list.");
    const signers=rows.map(row=>({email:row.email.trim().toLowerCase(),paymentMethod:String(row.paymentMethod||"").toLowerCase(),dailyAmountMinorUnits:toMinorUnits(row.dailyAmount),days:Number(row.days)}));
    if(!declarationAccepted||!Number.isFinite(Date.parse(String(declarationAcceptedAt||"")))||!rowsReady||!totalsSafe||signers.some(row=>!emailPattern.test(row.email)||!["bank_account","mobile_money"].includes(row.paymentMethod)||!Number.isSafeInteger(row.dailyAmountMinorUnits)||row.dailyAmountMinorUnits<=0||!Number.isInteger(row.days)||row.days<1||row.days>MAX_DAYS))throw new Error("For each payee, select a payment method, enter a unique valid email, positive whole days and daily amount, after completing the signing declaration.");
    if(dataMode==="ACTUAL"&&!actualConfirmed)throw new Error("Confirm the ACTUAL-data request before submitting.");
@@ -44,7 +49,7 @@ export default function StructuredPaymentSheetPalette({declarationAccepted=false
    const token=await current.getIdToken(true),gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
    if(!gateway)throw new Error("The secure Gateway URL is not configured.");
    const paymentSheetDeclaration={accepted:true,version:declarationVersion,text:declarationText,acceptedAt:String(declarationAcceptedAt),actorUid:current.uid};
-   const response=await fetch(gateway+"/api/payment-sheets/structured",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({documentType:"PAYMENT_SHEET",requesterUid:current.uid,title:title.trim(),period:period.trim(),ownerCollectionEmail:ownerEmail,ownerCollectionEmailConfirmation:ownerEmail,authoriserEmail:nominatedEmail,dataMode,actualDataConfirmed:dataMode==="ACTUAL"&&actualConfirmed,paymentSheetDeclaration,signers,currency:CURRENCY}),credentials:"omit",cache:"no-store"});
+   const response=await fetch(gateway+"/api/payment-sheets/structured",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({documentType:"PAYMENT_SHEET",requesterUid:current.uid,title:title.trim(),period:period.trim(),ownerCollectionEmail:owner,ownerCollectionEmailConfirmation:ownerConfirmation,implementerEmail:implementer,financeEmail:finance,financeAttendantUid,authoriserEmail:nominatedEmail,dataMode,actualDataConfirmed:dataMode==="ACTUAL"&&actualConfirmed,paymentSheetDeclaration,signers,currency:CURRENCY}),credentials:"omit",cache:"no-store"});
    const created=await response.json().catch(()=>({}));if(!response.ok||created.ok!==true)throw new Error(created.error||"Gateway could not create the structured payment sheet.");
    const terms=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(created.id)+"/terms",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}),credentials:"omit",cache:"no-store"});
    const accepted=await terms.json().catch(()=>({}));if(!terms.ok||accepted.ok!==true)throw new Error(accepted.error||"Payer terms were not accepted; the sheet remains an unsent draft.");
@@ -63,6 +68,19 @@ export default function StructuredPaymentSheetPalette({declarationAccepted=false
   {dataMode==="ACTUAL"&&<label style={{display:"flex",gap:8,alignItems:"flex-start",marginTop:8}}><input type="checkbox" checked={actualConfirmed} onChange={e=>setActualConfirmed(e.target.checked)}/>I explicitly confirm this ACTUAL-data request. The Gateway will reject it if the ACTUAL gate is closed.</label>}
   <label style={{display:"block",maxWidth:440,marginTop:12}}>Authoriser email (current Executive Director or active ED delegate)<input aria-label="Payment Sheet authoriser email" type="email" required value={authoriserEmail} onChange={e=>setAuthoriserEmail(e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
   <p>The Gateway verifies this email against the current Employee Register and the Executive Director’s active Payment Sheet delegation. An undelegated, expired or revoked appointment is rejected before any signer or owner invitation is sent.</p>
+  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:12}}>
+   <label>Document owner email<input aria-label="Document owner email" type="email" required value={ownerEmail} onChange={e=>setOwnerEmail(e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
+   <label>Confirm document owner email<input aria-label="Confirm document owner email" type="email" required value={ownerEmailConfirmation} onChange={e=>setOwnerEmailConfirmation(e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
+   <label>Implementer delivery email<input aria-label="Implementer delivery email" type="email" required value={implementerEmail} onChange={e=>setImplementerEmail(e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
+   <label>Finance delivery email<input aria-label="Finance delivery email" type="email" required value={financeEmail} onChange={e=>setFinanceEmail(e.target.value)} style={{display:"block",width:"100%",boxSizing:"border-box"}}/></label>
+  </div>
+  <label style={{display:"block",maxWidth:520,marginTop:12}}>Assigned Finance attendant (active register identity)
+   <select aria-label="Assigned Finance attendant" required value={financeAttendantUid} onChange={e=>setFinanceAttendantUid(e.target.value)} disabled={attendantsLoading||financeAttendants.length===0} style={{display:"block",width:"100%",boxSizing:"border-box",marginTop:5}}>
+    <option value="">{attendantsLoading?"Loading active Finance register…":"Select Finance attendant"}</option>
+    {financeAttendants.map(item=><option key={item.uid} value={item.uid}>{item.displayName} · {item.sourceCollection==="employees"?"Employee Register":"Member Register"}{item.engagementType?" · "+item.engagementType:""}</option>)}
+   </select>
+  </label>
+  <p>The Finance delivery email is a notification destination only. The Gateway revalidates the selected attendant by authenticated UID against the active Employee / Member Register before granting sheet-specific Finance access.</p>
   <h4>Payees (signers)</h4>
   <div style={{display:"grid",gap:10}}>
    {rows.map((row,index)=><div key={index} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:8,alignItems:"end",borderTop:"1px solid var(--border)",paddingTop:10}}>
@@ -78,9 +96,9 @@ export default function StructuredPaymentSheetPalette({declarationAccepted=false
   <p data-testid="payment-sheet-grand-total"><strong>Overall calculated total: {moneyFromMinor(sheetTotalMinor)} TZS</strong></p>
   <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
    <button type="button" style={button} disabled={rows.length>=10||busy} onClick={addRow}>Add payee</button>
-   {rowsReady&&<button type="button" style={button} data-testid="payment-sheet-send" disabled={busy||!totalsSafe||!declarationAccepted||!declarationAcceptedAt||!emailPattern.test(authoriserEmail.trim().toLowerCase())||(dataMode==="ACTUAL"&&!actualConfirmed)} onClick={submit}>{busy?"Creating and sending…":"Send signature requests"}</button>}
+   {rowsReady&&<button type="button" style={button} data-testid="payment-sheet-send" disabled={busy||attendantsLoading||!financeAttendantUid||!emailPattern.test(ownerEmail.trim().toLowerCase())||ownerEmailConfirmation.trim().toLowerCase()!==ownerEmail.trim().toLowerCase()||!emailPattern.test(implementerEmail.trim().toLowerCase())||!emailPattern.test(financeEmail.trim().toLowerCase())||!totalsSafe||!declarationAccepted||!declarationAcceptedAt||!emailPattern.test(authoriserEmail.trim().toLowerCase())||(dataMode==="ACTUAL"&&!actualConfirmed)} onClick={submit}>{busy?"Creating and sending…":"Send signature requests"}</button>}
   </div>
   {error&&<p role="alert" style={{color:"var(--danger,#b91c1c)"}}>{error}</p>}
-  {result&&<div role="status"><strong>Signature requests submitted.</strong><p>Overall total: {moneyFromMinor(Number.isSafeInteger(Number(result.totalAmountMinorUnits))?Number(result.totalAmountMinorUnits):Math.round(Number(result.totalAmount??0)*100)||sheetTotalMinor)} TZS</p><p>Payment sheet: {result.id}</p><p>Dispatch: {result.dispatch?.status||"submitted"}</p><ul>{result.signers?.map(row=><li key={row.signerId}>{row.email}: {row.dailyAmount} × {row.days} = {row.total} TZS</li>)}</ul></div>}
+  {result&&<div role="status"><strong>Signature requests submitted.</strong><p>Overall total: {moneyFromMinor(Number.isSafeInteger(Number(result.totalAmountMinorUnits))?Number(result.totalAmountMinorUnits):Math.round(Number(result.totalAmount??0)*100)||sheetTotalMinor)} TZS</p><p>Payment sheet: {result.id}</p>{result.financeAttendant&&<p>Finance attendant: {result.financeAttendant.displayName} · {result.financeAttendant.sourceCollection==="employees"?"Employee Register":"Member Register"}</p>}<p>Dispatch: {result.dispatch?.status||"submitted"}</p><ul>{result.signers?.map(row=><li key={row.signerId}>{row.email}: {row.dailyAmount} × {row.days} = {row.total} TZS</li>)}</ul></div>}
  </section>;
 }
