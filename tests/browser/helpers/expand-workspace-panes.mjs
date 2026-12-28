@@ -159,7 +159,9 @@ export async function expandAllWorkspacePanes(page) {
       // every scroll: using a stale rectangle can move an outer container while
       // leaving the target clipped in a nested workspace.
       element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
-      for (const container of scrollableAncestors) {
+      // Scroll outer containers before inner ones. An inner-first correction can be
+      // invalidated when a later outer scroll moves the entire clipped inner pane.
+      for (const container of [...scrollableAncestors].reverse()) {
         const targetRect = element.getBoundingClientRect();
         const containerRect = container.getBoundingClientRect();
         const visibleTop = Math.max(containerRect.top, 0) + 8;
