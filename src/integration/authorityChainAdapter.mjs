@@ -7,13 +7,15 @@ import {
 const fail = (message, code, status = 503) => {
   throw Object.assign(new Error(message), { code, status });
 };
+const clean = value => typeof value === "string" ? value.trim() : "";
 
 /**
- * Builds one server-side, source-authorized inquiry adapter.
+ * Builds one server-side, source-authorized authority-chain adapter.
  *
- * All I/O and institutional authorization are injected by the owning Gateway
- * route. This function never trusts browser-supplied roles, reads a portal's
- * private store directly, or turns a context response into permission.
+ * PCU context is read by Administrative Profiles. Authorization & Approvals
+ * receives that validated Administrative Profiles context and evaluates it
+ * against its own authoritative appointment/delegation records. The adapter
+ * never reads portal stores directly or converts context into permission.
  */
 export function createAuthorityChainAdapter(deps = {}) {
   return async function handleAuthorityInquiry(input = {}) {
@@ -42,68 +44,89 @@ export function createAuthorityChainAdapter(deps = {}) {
       fail("The source portal denied this purpose-specific inquiry.", "INQUIRY_FORBIDDEN", 403);
     }
 
-    let response;
-    if (inquiry.sourcePortal === AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS) {
-      if (typeof deps.evaluateAuthorization !== "function")
-        fail("Authorization & Approvals decision service is unavailable.", "AUTHORIZATION_SERVICE_UNAVAILABLE");
-      const result = await deps.evaluateAuthorization(inquiry);
-      response = {
-        contractVersion: inquiry.contractVersion,
-        sourcePortal: inquiry.sourcePortal,
-        requesterUid: inquiry.requesterUid,
-        tenantId: inquiry.tenantId,
-        subjectUid: inquiry.subjectUid,
-        purpose: inquiry.purpose,
-        correlationId: inquiry.correlationId,
-        evaluatedAt: (deps.now?.() || new Date()).toISOString(),
-        responseType: "AUTHORIZATION_DECISION",
-        decision: result?.decision,
-        decisionRef: result?.decisionRef,
-        recordRefs: result?.recordRefs,
-        data: { decision: result?.decision, decisionRef: result?.decisionRef },
-        permissionsActivated: false,
-        grantedClaims: []
-      };
-    } else {
-      if (typeof deps.readContext !== "function")
-        fail("The source portal context reader is unavailable.", "SOURCE_CONTEXT_UNAVAILABLE");
-      const result = await deps.readContext({
-        sourcePortal: inquiry.sourcePortal,
-        requesterUid: inquiry.requesterUid,
-        tenantId: inquiry.tenantId,
-        subjectUid: inquiry.subjectUid,
-        purpose: inquiry.purpose,
-        requestedFields: inquiry.requestedFields
-      });
-      response = {
-        contractVersion: inquiry.contractVersion,
-        sourcePortal: inquiry.sourcePortal,
-        requesterUid: inquiry.requesterUid,
-        tenantId: inquiry.tenantId,
-        subjectUid: inquiry.subjectUid,
-        purpose: inquiry.purpose,
-        correlationId: inquiry.correlationId,
-        evaluatedAt: (deps.now?.() || new Date()).toISOString(),
-        responseType: "CONTEXT",
-        recordRefs: result?.recordRefs,
-        data: result?.data,
-        permissionsActivated: false,
-        grantedClaims: []
-      };
-    }
+    if (typeof deps.readContext !== "function")
+      fail("The source portal context reader is unavailable.", "SOURCE_CONTEXT_UNAVAILABLE");
 
-    const validated = validateAuthorityResponse(response, inquiry, {
+    const sourceResult = await deps.readContext({
+      sourcePortal: inquiry.sourcePortal,
+      requesterUid: inquiry.requesterUid,
+      tenantId: inquiry.tenantId,
+      subjectUid: inquiry.subjectUid,
+      purpose: inquiry.purpose,
+      requestedFields: inquiry.requestedFields
+    });
+    const contextResponse = {
+      contractVersion: inquiry.contractVersion,
+      sourcePortal: inquiry.sourcePortal,
+      requesterUid: inquiry.requesterUid,
+      tenantId: inquiry.tenantId,
+      subjectUid: inquiry.subjectUid,
+      purpose: inquiry.purpose,
+      correlationId: inquiry.correlationId,
+      evaluatedAt: (deps.now?.() || new Date()).toISOString(),
+      responseType: "CONTEXT",
+      recordRefs: sourceResult?.recordRefs,
+      data: sourceResult?.data,
+      permissionsActivated: false,
+      grantedClaims: []
+    };
+    const validatedContext = validateAuthorityResponse(contextResponse, inquiry, {
       now: deps.now?.() || new Date(),
       maxAgeMs: deps.maxAgeMs
     });
 
-    // Audit metadata only; never persist the returned protected payload here.
+    let result = validatedContext;
+    let outcome = "CONTEXT_RETURNED";
+    let decisionRef = null;
+    let sourceRecordRefs = [...validatedContext.recordRefs];
+
+    if (inquiry.requesterPortal === AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS) {
+      if (inquiry.sourcePortal !== AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES)
+        fail("Authorization & Approvals must receive context through Administrative Profiles.", "INVALID_AUTHORITY_CHAIN");
+      if (typeof deps.evaluateAuthorization !== "function")
+        fail("Authorization & Approvals decision service is unavailable.", "AUTHORIZATION_SERVICE_UNAVAILABLE");
+
+      const decision = await deps.evaluateAuthorization({
+        inquiry,
+        authorityContext: validatedContext.data,
+        authorityContextRecordRefs: validatedContext.recordRefs
+      });
+      if (!["ALLOW", "DENY", "INDETERMINATE"].includes(decision?.decision) ||
+          !clean(decision?.decisionRef) ||
+          !Array.isArray(decision?.recordRefs) ||
+          decision.recordRefs.length === 0 ||
+          decision.recordRefs.some(ref => !clean(ref)))
+        fail("Authorization & Approvals must return a referenced, explicit decision.", "INVALID_AUTHORIZATION_DECISION");
+
+      decisionRef = clean(decision.decisionRef);
+      outcome = decision.decision;
+      sourceRecordRefs = [...new Set([...validatedContext.recordRefs, ...decision.recordRefs])];
+      result = Object.freeze({
+        contractVersion: inquiry.contractVersion,
+        responseType: "AUTHORITY_EVALUATION",
+        contextSourcePortal: validatedContext.sourcePortal,
+        decisionPortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
+        requesterUid: inquiry.requesterUid,
+        tenantId: inquiry.tenantId,
+        subjectUid: inquiry.subjectUid,
+        purpose: inquiry.purpose,
+        correlationId: inquiry.correlationId,
+        contextRecordRefs: validatedContext.recordRefs,
+        decisionRecordRefs: Object.freeze([...decision.recordRefs]),
+        decision: decision.decision,
+        decisionRef,
+        permissionsActivated: false,
+        grantedClaims: Object.freeze([])
+      });
+    }
+
+    // Audit metadata and source lineage only; never persist protected context data.
     await deps.recordInquiryAudit({
       ...inquiry,
-      outcome: validated.responseType === "AUTHORIZATION_DECISION" ? validated.decision : "CONTEXT_RETURNED",
-      sourceRecordRefs: validated.recordRefs,
-      decisionRef: validated.decisionRef || null
+      outcome,
+      sourceRecordRefs,
+      decisionRef
     });
-    return validated;
+    return result;
   };
 }
