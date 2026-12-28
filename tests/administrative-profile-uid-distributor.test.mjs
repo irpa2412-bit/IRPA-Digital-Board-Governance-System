@@ -158,3 +158,28 @@ test("draft or inactive PCU positions cannot be linked as current appointment ca
   assert.equal(result.appointmentIdentityLinks[0].reason, "POSITION_UID_UNRESOLVED");
   assert.deepEqual(result.unresolvedAppointmentUids, ["appointment-ed-2026-001"]);
 });
+
+
+test("UID distribution includes appointment, PCU duty assignments and position job description for the appointed officer profile", () => {
+  const officerContext = translatePcuContextForAdministrativeProfiles({
+    ...pcu,
+    positions: [{
+      ...pcu.positions[0], purpose: "Lead institutional delivery.",
+      keyDuties: ["Coordinate work", "Report results"], dailyActions: ["Review delivery status"]
+    }],
+    dutyAssignments: [
+      ...pcu.dutyAssignments,
+      { id: "assignment-ed", tenantId: "irpa", assigneeType: "IDENTITY", assigneeId: "ed-uid", dutyId: "duty-1", status: "ASSIGNED" }
+    ]
+  });
+  const result = distributePcuUidContextToAdministrativeProfiles({
+    principal, translatedPcuContext: officerContext, personnelRecords: personnel,
+    appointments: [appointment], tenantId: "irpa", subjectUid: "ed-uid"
+  });
+  assert.equal(result.officerProfileDistribution.subjectUid, "ed-uid");
+  assert.equal(result.officerProfileDistribution.appointmentRecords[0].appointmentUid, appointment.appointmentUid);
+  assert.equal(result.officerProfileDistribution.jobDescriptions[0].purpose, "Lead institutional delivery.");
+  assert.equal(result.officerProfileDistribution.dutyAssignments[0].dutyTitle, "Duty");
+  assert.equal(result.officerProfileDistribution.permissionsActivated, false);
+  assert.equal(result.officerProfileDistribution.authorityActivated, false);
+});
