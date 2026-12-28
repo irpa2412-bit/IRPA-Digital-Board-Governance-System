@@ -24,12 +24,15 @@ const personnel = [
 ];
 
 test("Administrative Profiles distributes PCU person assignments by exact Firebase UID", () => {
-  const result = distributePcuUidContextToAdministrativeProfiles({ principal, translatedPcuContext: translated, personnelRecords: personnel, tenantId: "irpa" });
+  const result = distributePcuUidContextToAdministrativeProfiles({ principal, translatedPcuContext: translated, personnelRecords: personnel, tenantId: "irpa", subjectUid: "staff-uid-1" });
   assert.equal(result.assignmentIdentityLinks[0].uid, "staff-uid-1");
   assert.equal(result.assignmentIdentityLinks[0].resolved, true);
   assert.equal(result.assignmentIdentityLinks[0].identityLinks[0].recordRef, "employees/e-1");
   assert.equal(result.identityProvider, "FIREBASE_AUTH");
   assert.equal(result.principalUid, "actor-uid");
+  assert.equal(result.subjectUid, "staff-uid-1");
+  assert.equal(result.subjectIdentityLinks[0].uid, "staff-uid-1");
+  assert.equal(result.unresolvedSubjectUid, null);
   assert.strictEqual(result.authorityContext, translated.authorityContext, "Administrative Profiles must preserve the PCU authority context unchanged");
   assert.equal(result.permissionsActivated, false);
   assert.deepEqual(result.grantedClaims, []);
