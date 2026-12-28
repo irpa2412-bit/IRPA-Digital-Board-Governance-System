@@ -65,7 +65,7 @@ export async function handlePaymentSheetRoute(request,ctx){
  const preparePath=path==="/api/payment-sheets/prepare";
  const authorisationTasksPath=path==="/api/payment-sheets/authorisation-tasks";
  const financeTasksPath=path==="/api/payment-sheets/finance-tasks";
- const financeAttendantsPath=path==="/api/payment-sheets/finance-attendants";
+ const financeAttendantsPath=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance-attendants$/);
  const financeAttendantAssignmentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance-attendant$/);
  const authorisationMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authorisation$/);
  const authoriserAssignmentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser$/);
@@ -102,10 +102,9 @@ export async function handlePaymentSheetRoute(request,ctx){
     return json({ok:true,tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
    }
    if(method==="GET"&&financeAttendantsPath){
-    await requireFreshUser(ctx,request);
-    if(typeof ctx.listPaymentSheetFinanceAttendants!=="function")throw fail("The active Employee Register / Member Register Finance-attendant list is unavailable.",503,"PAYMENT_SHEET_FINANCE_ATTENDANT_RESOLVER_UNAVAILABLE");
-    const attendants=await ctx.listPaymentSheetFinanceAttendants();
-    return json({ok:true,attendants:Array.isArray(attendants)?attendants:[]},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+    const user=await requireFreshUser(ctx,request);
+    const result=await service.listFinanceAttendants({id:financeAttendantsPath[1],actor:user});
+    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
    }
    if(method==="POST"&&financeAttendantAssignmentMatch){
     const user=await requireFreshUser(ctx,request),body=await request.json().catch(()=>({}));
