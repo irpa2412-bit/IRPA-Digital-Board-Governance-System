@@ -31,6 +31,10 @@ test("bundled East African BIC entries are unique, country-bound, sourced and st
     assert.equal(seen.has(entry.swiftCode),false,"duplicate BIC "+entry.swiftCode);
     seen.add(entry.swiftCode);
   }
+  const officialEntries=bankData.entries.filter(entry=>entry.officialSourceUrl);
+  assert.deepEqual(officialEntries.map(entry=>entry.swiftCode).sort(),["BARBTZTZ","NLCBTZTX","NMIBTZTZ"]);
+  assert.ok(officialEntries.every(entry=>entry.sourceType==="OFFICIAL_BANK"&&entry.officialSourceCheckedAt==="2026-12-28"));
+  assert.ok(officialEntries.every(entry=>entry.officialSourceUrl.startsWith("https://")&&entry.officialSourceLabel));
   for(const country of bankData.countries){
     assert.ok(country.sourceRecordCount>0);
     assert.ok(country.listedInstitutionCount>0);
@@ -67,10 +71,15 @@ test("signer bank lookup uses only bundled records and suggestion acceptance cha
   assert.ok(!signerPage.includes("SWIFT_DIRECTORY_API"));
   assert.ok(!signerPage.includes("swiftRows"));
   assert.ok(signerPage.includes("swiftCode:bank.swiftCode"));
+  assert.ok(signerPage.includes("Boolean(row.officialSourceUrl)"),"only official bank sources may appear in auto-fill suggestions");
+  assert.ok(signerPage.includes("const swiftSource=bankDirectory.find(row=>row.officialSourceUrl&&row.countryCode===bankCountry&&row.swiftCode===swiftValue);"));
   assert.ok(signerPage.includes("setParticulars(previous=>({...previous,swiftCode:bank.swiftCode}))"));
+  assert.ok(signerPage.includes("if(!bank?.officialSourceUrl||!bank.swiftCode)return"),"manual or unverified records must not auto-fill BIC");
   assert.ok(!signerPage.includes("bankName:bank.name"));
   assert.ok(signerPage.includes("bankDirectoryData.coverageLabel"));
   assert.ok(signerPage.includes("Check this SWIFT code with your bank before saving"));
+  assert.ok(signerPage.includes("Official source: <a href={swiftSource.officialSourceUrl}"));
+  assert.ok(signerPage.includes("SWIFT/BIC auto-fill is limited to values published by the bank itself."));
   assert.match(signerPage,/manual entry/i);
 });
 
