@@ -62,6 +62,7 @@ export function createAuthorityChainAdapter(deps = {}) {
       requesterUid: inquiry.requesterUid,
       tenantId: inquiry.tenantId,
       subjectUid: inquiry.subjectUid,
+      positionUid: inquiry.positionUid,
       purpose: inquiry.purpose,
       requestedFields: inquiry.requestedFields
     });
