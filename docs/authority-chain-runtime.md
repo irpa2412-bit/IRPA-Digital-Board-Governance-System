@@ -29,3 +29,10 @@ Existing free-text designation fields and archived documents without a verified 
 The master, owner-release, and per-connection switches remain OFF by default. Merging or deploying the code does not activate the authority chain. No Firestore rules, production flags, secrets, production records, or production authentication settings are changed by this implementation.
 
 Activation requires the separate owner-controlled release process and real, verified institutional records. Profile distribution alone never grants portal access, delegation, signature authority, or approval power.
+
+## Appointment compliance grace period — owner decision 29 December 2026
+
+The one-time compliance window opens at **29 December 2026, 00:00 East Africa Time (UTC+03:00)** and closes at **28 January 2027, 00:00 East Africa Time**. The closing instant is exclusive: at or after it, an appointment missing its system-UID-stamped Appointment Letter Document UID no longer authorizes appointed-officer actions. The Gateway authority evaluator returns `DENY / APPOINTMENT_COMPLIANCE_GRACE_EXPIRED`, suspending those appointment-scoped functions until the missing letter UID is correctly linked.
+
+This is a compliance window, not an authority shortcut. The authenticated Firebase Person UID, exact PCU Position UID, current appointment status/effective dates, stable Appointment UID, exact action scope and reviewable limits remain required throughout. It does not revive revoked, expired, future, ambiguous or self-authorising appointments; it does not grant new authority; it does not waive authoriser sign-in or separation of duties. A correctly linked system-stamped letter restores normal evaluation only after its source is verified.
+
