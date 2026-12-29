@@ -267,25 +267,13 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const revokedBeforeOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:authoriserToken}});
  assert.equal(revokedBeforeOpen.status,403,"a revoked ED delegation cannot redeem an invitation or view signed payee data");
  delegationActive=true;
- fix/payment-bearer-full-document-lifecycle-20261228
- const authoriserOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:authoriserToken}});
- assert.equal(authoriserOpen.status,200,"authoriser bearer link opens without Firebase sign-in after current delegation verification");
- let authoriserSession=(await authoriserOpen.json()).sessionToken;
- const replayAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:authoriserToken}});
- assert.equal(replayAuthoriser.status,200,"the same authoriser invitation remains usable after reload");
- const renewedAuthoriserSession=(await replayAuthoriser.json()).sessionToken;
- const replacedAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:initialAuthoriserToken}});
- assert.equal(replacedAuthoriser.status,200,"earlier authoriser invitation links remain usable until the decision when the same delegate remains assigned");
- authoriserSession=(await replacedAuthoriser.json()).sessionToken;
-
  const authoriserOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:authoriserToken}});
  assert.equal(authoriserOpen.status,200,"the signed-in assigned ED delegate can redeem the invitation after current delegation verification");
- const authoriserSession=(await authoriserOpen.json()).sessionToken;
+ authoriserSession=(await authoriserOpen.json()).sessionToken;
  const replayAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:authoriserToken}});
  assert.equal(replayAuthoriser.status,410,"authoriser invitation token is single-use");
  const replacedAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:initialAuthoriserToken}});
  assert.notEqual(replacedAuthoriser.status,200,"replaced authoriser invitation cannot be redeemed");
- main
  delegationActive=false;
  const revokedDelegationDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
   method:"POST",user:"delegate-uid",sessionToken:authoriserSession,body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
