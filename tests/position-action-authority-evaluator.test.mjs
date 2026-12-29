@@ -44,6 +44,24 @@ test("valid delegated authority requires current delegator appointment and exact
   assert.equal(result.decision,"ALLOW");
   assert.equal(result.capacity,"DELEGATE");
 });
+test("delegated officer remains scoped during the delegator appointment compliance grace period",()=>{
+  const result=evaluate({
+    delegations:[delegation()],
+    delegatorAppointments:[appointment({appointmentUid:"APPT-002",personUid:"person-2",appointmentLetterDocumentUid:""})]
+  });
+  assert.equal(result.decision,"ALLOW");
+  assert.equal(result.reasonCode,"APPOINTMENT_COMPLIANCE_GRACE_PERIOD");
+  assert.equal(result.capacity,"DELEGATE");
+});
+test("delegated officer functions are suspended when the delegator compliance grace period closes",()=>{
+  const result=evaluate({
+    delegations:[delegation({endsAt:"2027-12-31"})],
+    delegatorAppointments:[appointment({appointmentUid:"APPT-002",personUid:"person-2",effectiveTo:"2027-12-31",appointmentLetterDocumentUid:""})],
+    now:Date.parse("2027-01-28T00:00:00+03:00")
+  });
+  assert.equal(result.decision,"DENY");
+  assert.equal(result.reasonCode,"APPOINTMENT_COMPLIANCE_GRACE_EXPIRED");
+});
 test("undelegated officer is refused",()=>{
   const result=evaluate({appointments:[],delegations:[]});
   assert.equal(result.decision,"DENY");
@@ -74,10 +92,21 @@ test("self-approval is refused even with a current appointment",()=>{
   assert.equal(result.decision,"DENY");
   assert.equal(result.reasonCode,"SELF_AUTHORISATION_FORBIDDEN");
 });
-test("missing stamped appointment-letter UID is refused",()=>{
+test("existing appointed officer remains scoped during the 30-day appointment compliance grace period",()=>{
   const result=evaluate({appointments:[appointment({appointmentLetterDocumentUid:""})]});
+  assert.equal(result.decision,"ALLOW");
+  assert.equal(result.reasonCode,"APPOINTMENT_COMPLIANCE_GRACE_PERIOD");
+  assert.equal(result.capacity,"APPOINTEE_GRACE");
+});
+test("appointment compliance grace closes at the exact 30-day deadline and suspends appointed-officer functions",()=>{
+  const result=evaluate({appointments:[appointment({appointmentLetterDocumentUid:""})],now:Date.parse("2027-01-28T00:00:00+03:00")});
   assert.equal(result.decision,"DENY");
-  assert.equal(result.reasonCode,"APPOINTMENT_LETTER_UID_REQUIRED");
+  assert.equal(result.reasonCode,"APPOINTMENT_COMPLIANCE_GRACE_EXPIRED");
+});
+test("appointment compliance grace does not waive the exact Position UID or current appointment requirements",()=>{
+  const result=evaluate({appointments:[appointment({positionUid:"PCU-OTHER-POSITION",appointmentLetterDocumentUid:""})]});
+  assert.equal(result.decision,"DENY");
+  assert.equal(result.reasonCode,"NO_CURRENT_APPOINTMENT_OR_DELEGATION");
 });
 test("unverified Gateway authority session is refused",()=>{
   const result=evaluate({appointments:[appointment()],authorityVerified:false});

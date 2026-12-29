@@ -19,7 +19,32 @@ export default function PcuMandateJobDescriptionManager({user,isAdmin=false}){
  const importMissing=()=>runAction("Import missing IRPA baseline records",async()=>{
   let addedMandates=0,existingMandates=0,addedDescriptions=0,existingDescriptions=0;const batch=writeBatch(db);
   for(const item of model.mandates){const ref=doc(db,base,"mandates",item.id),snap=await getDoc(ref);if(snap.exists()){existingMandates++;continue;}batch.set(ref,{...item,tenantId:tenant,recordType:"MANDATE",permissionsActivated:false,createdByUid:user.uid,createdAt:serverTimestamp(),recordOrigin:"ACTUAL"});addedMandates++;}
-  for(const item of model.jobDescriptions){const ref=doc(db,base,"jobDescriptions",item.id),snap=await getDoc(ref);if(snap.exists()){existingDescriptions++;continue;}batch.set(ref,{...item,tenantId:tenant,recordType:"JOB_DESCRIPTION",positionUid:item.positionUid||uid(),positionIdentityKey:"PCU_POSITION_UID",permissionsActivated:false,createdByUid:user.uid,createdAt:serverTimestamp(),recordOrigin:"ACTUAL"});addedDescriptions++;}
+  for(const item of model.jobDescriptions){
+   const ref=doc(db,base,"jobDescriptions",item.id),snap=await getDoc(ref);
+   const isExecutiveDirector=item.positionId==="executive-director";
+   if(snap.exists()){
+    existingDescriptions++;
+    const existing=snap.data()||{};
+    const patch={};
+    if(!textValue(existing.positionUid)){
+     patch.positionUid="IRPA-PCU-POS-"+uid().replace(/-/g,"").toUpperCase();
+     patch.positionIdentityKey="PCU_POSITION_UID";
+     patch.positionUidGeneratedAt=serverTimestamp();
+     patch.positionUidGeneratedByUid=user.uid;
+     patch.positionUidGenerationVersion="PCU-UID-2026-12-29";
+    }
+    if(isExecutiveDirector){
+     patch.uidLifecycle="PERMANENT";
+     patch.identityPurpose="ORGANISATION_SYSTEM_OWNER";
+     patch.ownerIdentityDesignation="EXECUTIVE_DIRECTOR";
+    }
+    if(Object.keys(patch).length){batch.set(ref,{...patch,updatedAt:serverTimestamp()},{merge:true});addedDescriptions++;}
+    continue;
+   }
+   const positionUid=textValue(item.positionUid)||"IRPA-PCU-POS-"+uid().replace(/-/g,"").toUpperCase();
+   batch.set(ref,{...item,tenantId:tenant,recordType:"JOB_DESCRIPTION",positionUid,positionIdentityKey:"PCU_POSITION_UID",positionUidGeneratedAt:serverTimestamp(),positionUidGeneratedByUid:user.uid,positionUidGenerationVersion:"PCU-UID-2026-12-29",...(isExecutiveDirector?{uidLifecycle:"PERMANENT",identityPurpose:"ORGANISATION_SYSTEM_OWNER",ownerIdentityDesignation:"EXECUTIVE_DIRECTOR"}:{}),permissionsActivated:false,createdByUid:user.uid,createdAt:serverTimestamp(),recordOrigin:"ACTUAL"});
+   addedDescriptions++;
+  }
   writeAudit(batch,"PCU_OPERATING_MODEL_BASELINE_IMPORTED",{addedMandates,existingMandates,addedDescriptions,existingDescriptions,seedVersion:model.schemaVersion});
   if(addedMandates+addedDescriptions>0||true)await batch.commit();
   setMessage("Baseline import committed. Existing records were preserved; live registers will reflect the saved state.");return "baseline";
