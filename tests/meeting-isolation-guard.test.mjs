@@ -631,11 +631,11 @@ guardTest("email-link pathway rebuild is a complete paired Signature Portal inte
 });
 
 guardTest("Finance Portfolio Gateway access is an exact paired integration and does not exempt unrelated portal changes", () => {
-  assert.match(guard, /const financePortfolioGatewayAccessPaths = new Set\(\[/);
-  assert.match(guard, /const financePortfolioGatewayAccessRequired = \[/);
-  assert.match(guard, /const financePortfolioGatewayAccess =/);
-  assert.match(guard, /changed\.every\\(path => financePortfolioGatewayAccessPaths\.has\\(path\\)\\)/);
-  assert.match(guard, /!financePortfolioGatewayAccess/);
+  assert.ok(guard.includes("const financePortfolioGatewayAccessPaths = new Set(["));
+  assert.ok(guard.includes("const financePortfolioGatewayAccessRequired = ["));
+  assert.ok(guard.includes("const financePortfolioGatewayAccess ="));
+  assert.ok(guard.includes("changed.every(path => financePortfolioGatewayAccessPaths.has(path))"));
+  assert.ok(guard.includes("!financePortfolioGatewayAccess"));
   for (const path of [
     "docs/portal-protection/records/gis-mapping.json",
     "docs/portal-protection/windows/gis-mapping.json",
