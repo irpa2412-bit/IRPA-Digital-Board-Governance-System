@@ -175,12 +175,15 @@ test("delegated authoriser invitation requires Firebase sign-in and reviews the 
  await expect(page.locator('canvas[aria-label="Payment Sheet page 2"]')).toHaveAttribute("data-rendered","true");
  await page.screenshot({path:"artifacts/payment-sheet-authoriser-desktop-document.png",fullPage:true});
  await page.setViewportSize({width:360,height:800});
+ const authoriserCeremonyStartedAt=Date.now();
  await page.getByLabel("Decision for Signer One").selectOption("AUTHORISED");
  const canvas=page.getByLabel("Draw authoriser signature");
  const bounds=await canvas.boundingBox();expect(bounds).not.toBeNull();
  await page.mouse.move(bounds.x+30,bounds.y+40);await page.mouse.down();await page.mouse.move(bounds.x+150,bounds.y+100,{steps:8});await page.mouse.up();
  await page.getByRole("button",{name:"Submit authorisation decisions"}).click();
  await expect(page.getByText(/All payee rows have a recorded decision/)).toBeVisible();
+ const authoriserCeremonyElapsedMs=Date.now()-authoriserCeremonyStartedAt;
+ expect(authoriserCeremonyElapsedMs,"each authoriser row ceremony must complete in under 45 seconds").toBeLessThan(45000);
  expect(decided).toBe(true);
  await page.screenshot({path:"artifacts/payment-sheet-authoriser-decision-recorded.png",fullPage:true});
 });
