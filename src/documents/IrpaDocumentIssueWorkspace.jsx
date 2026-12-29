@@ -354,7 +354,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   if(!pending)return;
   setBusy(true);setError("");setMessage("");
   try{
-   const excelWorkbook=buildIrpaFormWorkbookForIssue({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});\n    const financeWorkbook=pending.spec.department==="Finance"?excelWorkbook:null;
+   const excelWorkbook=buildIrpaFormWorkbookForIssue({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
+   const financeWorkbook=pending.spec.department==="Finance"?excelWorkbook:null;
    const pdfBytes=await renderLetterheadPdf({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
    const attachment=await attachIssuedIrpaDocumentPdf(pending.result.documentId,pdfBytes,financeWorkbook);
    let destinationError="";
