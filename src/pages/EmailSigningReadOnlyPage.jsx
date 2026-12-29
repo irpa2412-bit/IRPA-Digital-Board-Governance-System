@@ -324,11 +324,7 @@ export default function EmailSigningReadOnlyPage({token}){
  if(route?.mode==="authoriser")return <PaymentSheetAuthoriserPage sheetId={route.sheetId}/>;
  if(route?.mode==="owner")return <PaymentSheetSigningPage ownerSheetId={route.ownerSheetId}/>;
  if(route?.mode==="signer")return <PaymentSheetSigningPage signerToken={route.signerToken}/>;
- fix/payment-bearer-full-document-lifecycle-20261228
- if(route?.mode==="authoriser")return <PaymentSheetAuthoriserPage token={route.authoriserToken}/>;
  if(route?.mode==="delivery")return <PaymentSheetDeliveryPage sheetId={route.sheetId} documentId={route.documentId}/>;
-
- main
  if(route?.mode==="invalid")return <main role="alert" style={{maxWidth:680,margin:"24px auto",padding:20}}>This payment-signing invitation is invalid. Request a new secure link from the payer.</main>;
  return <EmailSigningDocumentPage token={token}/>;
 }
