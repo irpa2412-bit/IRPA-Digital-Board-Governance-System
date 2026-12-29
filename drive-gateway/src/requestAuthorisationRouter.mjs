@@ -194,7 +194,8 @@ export function createRequestAuthorisationRouter(deps = {}) {
           seniorityRank: item.seniorityRank,
           email: item.email || "",
           ruleVersion: item.ruleVersion || "IRPA-EMPLOYEE-APPROVER-V1",
-          delegationId: item.delegationId || null
+          delegationId: item.delegationId || null,
+          delegated: item.delegated === true
         })) });
       }
 
