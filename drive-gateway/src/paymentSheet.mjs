@@ -863,11 +863,6 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const sessionSecret=randomHex(32),sessionToken=id+".authoriser."+sessionSecret,sessionHash=await sha256Hex(new TextEncoder().encode(sessionSecret));
       record.authoriserTokenStatus="opened";record.authoriserTokenRedeemedAt=now().toISOString();
    
-      if(!["issued","opened"].includes(String(record.authoriserTokenStatus||"")))throw fail("This authoriser invitation has been decided, replaced or revoked.",410,"PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
-      const suppliedHash=await sha256Hex(new TextEncoder().encode(parts[1]));
-      if(suppliedHash!==String(record.authoriserTokenHash||""))throw fail("This authoriser invitation is invalid or has been replaced.",401,"PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
-      const sessionSecret=randomHex(32),sessionToken=id+".authoriser."+sessionSecret,sessionHash=await sha256Hex(new TextEncoder().encode(sessionSecret));
-      record.authoriserTokenStatus="opened";record.authoriserTokenRedeemedAt=null;
       record.authoriserSessionTokenHash=sessionHash;record.authoriserSessionExpiresAt=null;record.authoriserSessionStatus="active";
       await appendAudit(record,{event:"PAYMENT_AUTHORISER_AUTHENTICATED_SESSION_OPENED",actorUid:authenticatedUid,actorIdentityType:"AUTHENTICATED_EMPLOYEE",at:now().toISOString()});
       await saveRecord(record);
