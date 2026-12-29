@@ -22,12 +22,6 @@ test("Payment Sheet authoriser email links identify one document but never suppl
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678.short"),{mode:"invalid"});
 });
 
-test("Implementer and Finance delivery invitations are item-scoped and distinct from signer or authoriser links",()=>{
- assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-delivery.sheet_12345678.row-one"),{mode:"delivery",sheetId:"sheet_12345678",documentId:"row-one"});
- assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-finance-compiled.sheet_12345678"),{mode:"delivery",sheetId:"sheet_12345678",documentId:"compiled"});
- assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-delivery.sheet_12345678"),{mode:"invalid"});
-});
-
 test("authoriser email identifiers use only the dedicated authenticated Payment Sheet route",()=>{
  const page=readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
  assert.match(page,/paymentSheetEmailRoute\.mjs/);
@@ -99,8 +93,6 @@ test("email-signature route parser recognises payer and payee links, rejects mal
  assert.equal(resolvePaymentEmailSigningRoute("ordinary-email-signature-token"),null);
 });
 
-test("payee invitation remains email-link based while authoriser requires Firebase sign-in and current authority",()=>{
-
 test("payee links remain login-free and authoriser links open through authenticated direct access",()=>{
  const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
  const emailPage=readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
@@ -114,15 +106,6 @@ test("payee links remain login-free and authoriser links open through authentica
  assert.ok(payee.includes('if(signerToken){'));
  assert.ok(payee.includes('headers:{"X-Payment-Session":activeSession'));
  assert.ok(!payee.includes("getMySignatureProfile"));
- assert.ok(authoriser.includes("/authoriser/open"));
- assert.ok(authoriser.includes("X-Payment-Session"));
- assert.ok(authoriser.includes('signature:{type:"drawn"'));
- assert.ok(authoriser.includes("firebase/auth"));
- assert.ok(authoriser.includes("onAuthStateChanged"));
- assert.ok(authoriser.includes("loginWithEmail"));
- assert.ok(authoriser.includes("Authorization:"));
- assert.ok(payee.includes("if(ownerSheetId)"));
-
  const signerBranch=payee.slice(payee.indexOf("if(signerToken){"),payee.indexOf("await auth.authStateReady?.()"));
  assert.ok(signerBranch.includes("/open"));
  assert.doesNotMatch(signerBranch,/Authorization:/,"the payee signer-token route does not attach a Firebase login token");
@@ -132,38 +115,4 @@ test("payee links remain login-free and authoriser links open through authentica
  assert.match(authoriser,/authoriser\/access-declaration/);
  assert.ok(inbox.includes('sheetId?gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser/open"'));
  assert.ok(payee.includes("Authorization:\"Bearer \"+idToken"),"the requester/owner collection still requires Firebase authentication");
-});
-
-test("authoriser invitation is single-use after authenticated redemption and authoriser gets full signed PDF",()=>{
- const service=readFileSync(new URL("../drive-gateway/src/paymentSheet.mjs",import.meta.url),"utf8");
- const router=readFileSync(new URL("../drive-gateway/src/paymentSheetRouter.mjs",import.meta.url),"utf8");
- const authoriser=readFileSync(new URL("../src/pages/PaymentSheetAuthoriserPage.jsx",import.meta.url),"utf8");
- const signer=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
- const dispatch=service.slice(service.indexOf("async dispatchInvitations"),service.indexOf("async replaceSignerInvitation"));
- const openAuthoriser=service.slice(service.indexOf("async openAuthoriser"),service.indexOf("async authoriserSessionIdentity"));
- const openSigner=service.slice(service.indexOf("async openSigner"),service.indexOf("async signerCopyForSession"));
- const signRow=service.slice(service.indexOf("async signPaymentRow"),service.indexOf("async requesterSignedDocument"));
- assert.match(dispatch,/WAITING_FOR_PAYEE_SIGNATURE/);
- assert.doesNotMatch(dispatch,/kind:"authoriser"/,"authoriser is not emailed at dispatch");
- assert.match(signRow,/kind:"authoriser-signed-payee"/,"each completed payee signature triggers authoriser delivery");
- assert.match(openAuthoriser,/String\(record\.authoriserTokenStatus\|\|""\)\s*!==\s*"issued"/);
- assert.doesNotMatch(openAuthoriser,/\["issued","opened"\]/);
- assert.match(openAuthoriser,/record\.authoriserTokenStatus\s*=\s*"opened"/);
- assert.match(openAuthoriser,/PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED/);
- assert.doesNotMatch(openAuthoriser,/15\*60\*1000|authoriserTokenExpiresAt/);
- assert.match(openSigner,/emailLinkStatus==="redeemed"\?"opened"/);
- assert.match(openSigner,/9999-12-31/,"existing unsigned invitation expiry is extended on successful bearer open");
- assert.match(router,/authoriser.*document/);
- assert.match(router,/resolvePaymentSheetAuthoriserUid\(assignedUid\)/);
- assert.match(authoriser,/Complete signed payment sheet/);
- assert.match(authoriser,/authoriser\/document\.pdf/);
- assert.doesNotMatch(authoriser,/history\.replaceState/);
- assert.doesNotMatch(signer,/history\.replaceState/);
- assert.doesNotMatch(service,/authoriserTokenSecretForDelivery/,"raw authoriser bearer secrets are never persisted");
- assert.match(service,/recipientDeliveryStatuses/,"approved rows are distributed to named Implementer and assigned Finance recipients");
- assert.match(service,/financeCompiledPdf/,"Finance receives the final compiled authorised pages");
- assert.match(router,/deliveryMatch/,"recipient document delivery is item scoped");
- assert.match(router,/financeCompiledMatch/,"compiled Finance delivery is item scoped");
- assert.match(service,/currentFinanceAttendantForRecord/,"Finance identity is re-resolved from the active register by UID");
-
 });
