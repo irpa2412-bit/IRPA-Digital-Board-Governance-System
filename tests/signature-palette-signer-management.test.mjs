@@ -130,7 +130,7 @@ test("structured Payment Sheet calculates row and grand totals and sends to the 
  assert.ok(palette.includes("IRPA-PAYMENT-SHEET-DECLARATION-1.0"));
  assert.ok(palette.includes("paymentSheetDeclaration,signers"));
  assert.ok(palette.includes("actorUid:current.uid"));
- assert.ok(palette.includes('disabled={busy||!totalsSafe||!declarationAccepted||!declarationAcceptedAt||!emailPattern.test(authoriserEmail.trim().toLowerCase())||(dataMode==="ACTUAL"&&!actualConfirmed)}'));
+ assert.ok(palette.includes('disabled={busy||!totalsSafe||!declarationAccepted||!declarationAcceptedAt||!emailPattern.test(authoriserEmail.trim().toLowerCase())||!emailPattern.test(implementerEmail.trim().toLowerCase())||!/^[A-Za-z0-9_-]{6,128}$/.test(financeAttendantUid.trim())||(dataMode==="ACTUAL"&&!actualConfirmed)}'),"dispatch remains disabled until the authoriser, named Implementer and register-verified Finance UID are all supplied");
 });
 
 test("both signature palettes are gated by the declaration before either can open",()=>{
