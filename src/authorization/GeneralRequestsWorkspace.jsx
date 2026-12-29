@@ -91,7 +91,8 @@ export default function GeneralRequestsWorkspace({ onSupportingDocumentUploaded 
       if (!active) return;
       const rows = result.authorisers || [];
       setAuthorisers(rows);
-      setAuthoriserUid(current => rows.some(row => row.uid === current) ? current : (rows[0]?.uid || ""));
+      // Keep the selection explicit. Never preselect an officer for an ED-originated request.
+      setAuthoriserUid(current => rows.some(row => row.uid === current) ? current : "");
     }).catch(reason => { if (active) setError(reason?.message || "Eligible authorisers could not be loaded."); });
     return () => { active = false; };
   }, [tier, category, documentType]);
