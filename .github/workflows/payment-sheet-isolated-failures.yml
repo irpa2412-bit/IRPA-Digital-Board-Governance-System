@@ -1,0 +1,121 @@
+name: Payment Sheet Isolated Failure Tests
+
+on:
+  pull_request:
+    paths:
+      - "drive-gateway/src/paymentSheet.mjs"
+      - "drive-gateway/src/paymentSheetRouter.mjs"
+      - "drive-gateway/tests/payment-sheet-structured-route.test.mjs"
+      - "src/pages/PaymentSheetAuthoriserPage.jsx"
+      - "src/pages/PaymentSheetSigningPage.jsx"
+      - "tests/browser/payment-sheet-signing-mobile.spec.mjs"
+      - "tests/browser/structured-payment-sheet-real-routes.spec.mjs"
+      - "tests/browser/payment-sheet-signing-harness.jsx"
+      - "tests/browser/structured-payment-sheet-harness.jsx"
+      - "tests/payment-sheet-fixtures/**"
+      - "playwright.payment-sheet.config.mjs"
+      - ".github/workflows/payment-sheet-isolated-failures.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gateway-structured-route:
+    name: Isolated Gateway structured-route test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: drive-gateway/package-lock.json
+      - name: Install Gateway dependencies
+        run: npm ci
+        working-directory: drive-gateway
+      - name: Run only payment-sheet-structured-route.test.mjs
+        env:
+          IRPA_PAYMENT_SHEET_TEST_ISOLATION: "1"
+          NODE_OPTIONS: --import=../tests/payment-sheet-fixtures/deny-production-network.mjs
+        run: node --test tests/payment-sheet-structured-route.test.mjs
+        working-directory: drive-gateway
+
+  authoriser-review-browser:
+    name: Isolated authenticated authoriser review browser test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install application dependencies
+        run: npm ci
+      - name: Install pinned Playwright runner
+        run: npm install --no-save --no-package-lock playwright@1.56.1
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run only authenticated authoriser review test
+        run: >-
+          npx playwright test --config=playwright.payment-sheet.config.mjs
+          tests/browser/payment-sheet-signing-mobile.spec.mjs
+          --grep "delegated authoriser invitation requires Firebase sign-in"
+
+  authoriser-invalid-pdf-browser:
+    name: Isolated invalid signed-PDF browser test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install application dependencies
+        run: npm ci
+      - name: Install pinned Playwright runner
+        run: npm install --no-save --no-package-lock playwright@1.56.1
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run only invalid signed-PDF rendering test
+        run: >-
+          npx playwright test --config=playwright.payment-sheet.config.mjs
+          tests/browser/payment-sheet-signing-mobile.spec.mjs
+          --grep "authoriser gets a clear rendering error when the signed PDF is invalid"
+
+  real-routes-authoriser-notice-browser:
+    name: Isolated real-route authoriser notification browser test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install application dependencies
+        run: npm ci
+      - name: Install pinned Playwright runner
+        run: npm install --no-save --no-package-lock playwright@1.56.1
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run only real-route payee and authoriser-notice test
+        run: >-
+          npx playwright test --config=playwright.payment-sheet.config.mjs
+          tests/browser/structured-payment-sheet-real-routes.spec.mjs
+          --grep "sender creates structured sheet, one signer signs, sender receives signed row through real Gateway routes"
