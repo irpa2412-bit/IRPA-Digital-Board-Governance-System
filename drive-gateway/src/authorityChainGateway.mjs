@@ -244,11 +244,25 @@ export function createAuthorityChainGatewayRouter(deps = {}) {
           }
           fail("Unsupported authority-chain source portal.", "INVALID_SOURCE_PORTAL", 400);
         },
-        evaluateAuthorization: async ({ inquiry, positionAppointmentLinks }) => ({
-          decision:"INDETERMINATE",
-          decisionRef:`GATEWAY_AUTHORITY_EVALUATION:${inquiry.correlationId}`,
-          recordRefs:positionAppointmentLinks.map(item => item.appointmentSourceRef)
-        }),
+        evaluateAuthorization: async ({ inquiry, positionAppointmentLinks }) => {
+          const appointmentRefs = positionAppointmentLinks.map(item => item.appointmentSourceRef);
+          const decisionRef = await writeAudit(env,{
+            eventType:"AUTHORITY_EVALUATION_INDETERMINATE",
+            requesterUid:inquiry.requesterUid,
+            subjectUid:inquiry.subjectUid,
+            positionUid:inquiry.positionUid,
+            purpose:inquiry.purpose,
+            correlationId:inquiry.correlationId,
+            decision:"INDETERMINATE",
+            reasonCode:"ACTION_AUTHORITY_EVALUATOR_NOT_YET_CONNECTED",
+            sourceRecordRefs:appointmentRefs
+          });
+          return {
+            decision:"INDETERMINATE",
+            decisionRef,
+            recordRefs:[...appointmentRefs,decisionRef]
+          };
+        },
         recordInquiryAudit: async event => { await writeAudit(env,event); }
       });
       const result = await handleInquiry({
