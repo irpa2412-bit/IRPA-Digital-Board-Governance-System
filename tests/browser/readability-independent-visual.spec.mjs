@@ -133,6 +133,33 @@ async function walkPortals(page,fixture,viewport,theme){
   }
  }
 }
+async function walkDesktopSidebar(page,fixture,viewport,theme){
+ const sidebar=page.locator(".sidebar");
+ if(!await sidebar.count())return;
+ const parents=sidebar.locator(".nav-item:not(.nav-child)");
+ const parentCount=await parents.count();
+ for(let i=0;i<parentCount;i++){
+  const parent=parents.nth(i);
+  const label=(await parent.innerText().catch(()=>"")).replace(/\\s+/g," ").trim();
+  if(!label||!await parent.isVisible().catch(()=>false))continue;
+  try{
+   await parent.click({timeout:2500});await page.waitForTimeout(100);
+   const title=(await page.locator(".topbar h2").first().textContent().catch(()=>""))?.trim()||label;
+   await inspectCurrent(page,fixture,viewport,theme,title+" · "+label);visited.add(label);
+   const children=sidebar.locator(".nav-item.nav-child");
+   const childLabels=(await children.allTextContents()).map(value=>value.replace(/\\s+/g," ").trim()).filter(Boolean);
+   for(const childLabel of childLabels){
+    try{
+     const child=sidebar.locator(".nav-item.nav-child").filter({hasText:childLabel}).first();
+     if(!await child.isVisible().catch(()=>false))continue;
+     await child.click({timeout:2500});await page.waitForTimeout(100);
+     const childTitle=(await page.locator(".topbar h2").first().textContent().catch(()=>""))?.trim()||childLabel;
+     await inspectCurrent(page,fixture,viewport,theme,childTitle+" · "+childLabel);visited.add(childLabel);
+    }catch(error){failures.push({role:fixture.role,fixture:fixture.email,portal:childLabel,screen:childLabel,viewport,theme,element:"desktop sidebar sub-portal navigation",ratio:null,reason:"Could not open/test: "+error.message,screenshot:await captureNavigationFailure(page,fixture,childLabel,error.message)})}
+   }
+  }catch(error){failures.push({role:fixture.role,fixture:fixture.email,portal:label,screen:label,viewport,theme,element:"desktop sidebar portal navigation",ratio:null,reason:"Could not open/test: "+error.message,screenshot:await captureNavigationFailure(page,fixture,label,error.message)})}
+ }
+}
 async function walkBackNext(page,fixture,viewport,theme){
  for(let i=0;i<60;i++){
   const back=page.locator('.page-back-next-navigation button[aria-label^="Back to "]').first();
@@ -179,7 +206,7 @@ for(const [index,fixture] of roles.entries()){
   await page.reload();
   await expect(page.locator(".topbar h2")).toContainText(/Dashboard|Portal/,{timeout:45000});
   await inspectCurrent(page,fixture,"desktop","dark","Dashboard");
-  if(index===0)await walkBackNext(page,fixture,"desktop","dark");
+  if(index===0){await walkBackNext(page,fixture,"desktop","dark");await walkDesktopSidebar(page,fixture,"desktop","dark");}
  });
 }
 
