@@ -7,6 +7,8 @@ import{auth,db,firebaseConfig}from"../firebase/config";
 import{getIdToken}from"firebase/auth";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import{getAccessAuthoritySession}from"../firebase/data";
+import FormTemplateAuthorisationPanel from "../authorization/FormTemplateAuthorisationPanel.jsx";
+import{requestAuthorityChainInquiry,getAdministrativeAppointments,createAdministrativeAppointment,revokeAdministrativeAppointment}from"../firebase/authorityChainGatewayApi";
 import{uploadBytes,ref,storage}from"../firebase/signatureStorage";
 import StaffFormWorkflowSettings from "./StaffFormWorkflowSettings";
 import PcuExecutiveAuthorizationExtension from "./PcuExecutiveAuthorizationExtension";
@@ -56,6 +58,9 @@ async function createAdministrativeProfileIfMissing(refDoc,profile){
 export default function AdministrativeProfiles({profile,employee,admin=false,selectedAuthority="",user}){
  const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState(""),[stampDiagnostics,setStampDiagnostics]=useState([]),[stampTroubleshooting,setStampTroubleshooting]=useState(false),[stampOriginalBlob,setStampOriginalBlob]=useState(null),[stampInkMode,setStampInkMode]=useState("light-blue"),[stampInkColor,setStampInkColor]=useState(DEFAULT_STAMP_INK),[stampInkDirty,setStampInkDirty]=useState(false),[stampSessionVerified,setStampSessionVerified]=useState(false);const[directoryPage,setDirectoryPage]=useState(1),[archivePage,setArchivePage]=useState(1),[archiveCategoryFilter,setArchiveCategoryFilter]=useState("ALL"),[archiveSearch,setArchiveSearch]=useState("");const[profileChecklistView,setProfileChecklistView]=useState("OUTSTANDING");const[archiveDiagnostics,setArchiveDiagnostics]=useState([]),[archiveUncertain,setArchiveUncertain]=useState(false);const runArchiveStage=(stage,operation)=>runPersonnelArchiveStage(stage,operation,{onStage:item=>{setArchiveDiagnostics(old=>[...old,item].slice(-20));if(item.status==="TIMED_OUT")setArchiveUncertain(true);}});
  const [approverEmployees,setApproverEmployees]=useState([]),[paymentSheetEmployees,setPaymentSheetEmployees]=useState([]),[initiatorEmployees,setInitiatorEmployees]=useState([]),[approverDocumentTypes,setApproverDocumentTypes]=useState([]),[approverDelegations,setApproverDelegations]=useState([]),[approverHistory,setApproverHistory]=useState([]),[approverForm,setApproverForm]=useState({employeeUid:"",grantType:"APPROVER",portal:"BOTH",docTypes:["PAYMENT_VOUCHER"],effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:""}),[approverEditId,setApproverEditId]=useState(""),[approverBusy,setApproverBusy]=useState(false),[approverError,setApproverError]=useState(""),[approverMessage,setApproverMessage]=useState(""),[approverAuthorisationVerified,setApproverAuthorisationVerified]=useState(false);
+ const [pcuAuthorityContext,setPcuAuthorityContext]=useState(null),[pcuContextLoading,setPcuContextLoading]=useState(false),[pcuContextError,setPcuContextError]=useState("");
+ const [appointmentRows,setAppointmentRows]=useState([]),[appointmentLoading,setAppointmentLoading]=useState(false),[appointmentBusy,setAppointmentBusy]=useState(false),[appointmentError,setAppointmentError]=useState(""),[appointmentMessage,setAppointmentMessage]=useState("");
+ const [appointmentForm,setAppointmentForm]=useState({positionUid:"",effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:"",scopeText:"",limits:"",appointmentLetterDocumentUid:""});
  const uid=auth.currentUser?.uid||user?.uid||"";
  useEffect(()=>{
   let active=true;
@@ -73,6 +78,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  const canEmployee=admin||isExecutive||roles.some(r=>["Director Human Resources","HR Manager","HR Officer"].includes(r));
  const canBoard=admin||isExecutive||roles.some(r=>["Board Secretary","Secretary to the Board"].includes(r));
  const permitted=canEmployee||canBoard;
+ useEffect(()=>{let active=true;setAppointmentRows([]);setAppointmentError("");setAppointmentMessage("");if(selectedProfile?.subjectUid&&canEmployee){setAppointmentLoading(true);getAdministrativeAppointments(selectedProfile.subjectUid).then(result=>{if(active)setAppointmentRows(Array.isArray(result.appointments)?result.appointments:[]);}).catch(error=>{if(active)setAppointmentError((error.code?error.code+": ":"")+(error.message||"Unable to load appointment register."));}).finally(()=>{if(active)setAppointmentLoading(false);});}return()=>{active=false;};},[selectedProfile?.subjectUid,canEmployee]);
  const stampApi=async(action,{method="POST",body=null,contentType="application/octet-stream"}={})=>{
    const started=performance.now();
    const url=getGoogleDriveGatewayUrl()+"/api/admin-profile/"+action;
@@ -260,6 +266,17 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      setForm({...blank,...Object.fromEntries(Object.keys(blank).map(k=>[k,value[k]??base[k]??blank[k]]))});
      const ds=await runArchiveStage("ARCHIVE_INBOX_READ",()=>getDocs(query(collection(db,"administrativeProfileDocuments"),where("profileId","==",id))));
      setDocuments(ds.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>clean(b.uploadedAt).localeCompare(clean(a.uploadedAt))));
+     setPcuAuthorityContext(null);setPcuContextError("");setPcuContextLoading(true);
+     try{
+       const context=await requestAuthorityChainInquiry({
+         requesterPortal:"ADMINISTRATIVE_PROFILES",sourcePortal:"PCU",tenantId:"irpa",
+         subjectUid, purpose:"Distribute PCU position, mandate, reporting and duty context to the selected Administrative Profile",
+         requestedFields:["authorityContext","subjectIdentityLinks","appointmentIdentityLinks","officerProfileDistribution"]
+       });
+       setPcuAuthorityContext(context?.data||null);
+     }catch(contextError){setPcuContextError(contextError?.code?contextError.code+": "+(contextError.message||"Gateway inquiry failed"):contextError?.message||"PCU context is unavailable.");}
+     finally{setPcuContextLoading(false);}
+
  
    }catch(e){setError(e?.message||"Unable to open the administrative profile.");}
    finally{setBusy(false);}
@@ -276,6 +293,34 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      await addDoc(collection(db,"administrativeProfileAudit"),{profileId:selectedProfile.id,recordType:selectedProfile.recordType,subjectRecordId:selectedProfile.subjectRecordId,action:"ADMINISTRATIVE_PROFILE_UPDATED",actorUid:uid,actorEmail:auth.currentUser?.email||"",createdAt:serverTimestamp()});
      setSelectedProfile(old=>({...old,...form}));setMessage("Administrative profile saved. Existing individual workspace profile was not modified.");await load();
    }catch(e){setError(e?.message||"Unable to save administrative profile.");}finally{setBusy(false);}
+ }
+ async function submitAppointment(e){
+   e.preventDefault();if(!selectedProfile?.subjectUid)return;
+   const scope=appointmentForm.scopeText.split(",").map(value=>value.trim()).filter(Boolean);
+   if(!appointmentForm.positionUid||!appointmentForm.effectiveFrom||!scope.length||!appointmentForm.appointmentLetterDocumentUid.trim()){setAppointmentError("Enter the exact Position UID, effective-from date, one or more exact action scopes, and the stamped Appointment Letter Document UID.");return;}
+   setAppointmentBusy(true);setAppointmentError("");setAppointmentMessage("");
+   try{
+     const result=await createAdministrativeAppointment({
+       personUid:selectedProfile.subjectUid,positionUid:appointmentForm.positionUid,
+       effectiveFrom:appointmentForm.effectiveFrom,effectiveTo:appointmentForm.effectiveTo||null,
+       scope,limits:appointmentForm.limits.trim(),
+       appointmentLetterDocumentUid:appointmentForm.appointmentLetterDocumentUid.trim()
+     });
+     setAppointmentRows(old=>[{...result.appointment},...old]);
+     setAppointmentForm(current=>({...current,effectiveTo:"",scopeText:"",limits:"",appointmentLetterDocumentUid:""}));
+     setAppointmentMessage("Appointment registered through Gateway. System-generated Appointment UID: "+result.appointment.appointmentUid);
+   }catch(error){setAppointmentError((error.code?error.code+": ":"")+(error.message||"Unable to register appointment."));}
+   finally{setAppointmentBusy(false);}
+ }
+ async function revokeAppointment(item){
+   if(!selectedProfile?.subjectUid||!item?.appointmentUid)return;
+   setAppointmentBusy(true);setAppointmentError("");setAppointmentMessage("");
+   try{
+     const result=await revokeAdministrativeAppointment(selectedProfile.subjectUid,item.appointmentUid);
+     setAppointmentRows(old=>old.map(row=>row.appointmentUid===item.appointmentUid?result.appointment:row));
+     setAppointmentMessage("Appointment "+item.appointmentUid+" was revoked through Gateway.");
+   }catch(error){setAppointmentError((error.code?error.code+": ":"")+(error.message||"Unable to revoke appointment."));}
+   finally{setAppointmentBusy(false);}
  }
  async function downloadDocument(item){
    if(archiveUncertain){setError("A personnel archive stage timed out. Refresh this page and verify the archive before retrying.");return}
@@ -313,9 +358,13 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      setDocuments(old=>[{id:created.id,...row},...old]);setFile(null);setDocType("");e.target.reset();setMessage("Document uploaded to the restricted Google Drive personnel archive and registered in the administrative profile.");
    }catch(e){setError(e?.message||"Unable to upload the personnel record.");}finally{setBusy(false);}
  }
- if(!permitted)return <div className="page"><div className="panel"><h1>Administrative Profiles &amp; Archives</h1><p>This workspace is restricted to designated HR records custodians, the Board Secretary, Executive Director and system administrators.</p></div></div>;
+ if(!permitted)return <div className="page">
+  <FormTemplateAuthorisationPanel/>
+  <div className="panel"><h1>Administrative Profiles &amp; Archives</h1><p>This workspace is restricted to designated HR records custodians, the Board Secretary, Executive Director and system administrators. The separate form-template approval control above is shown only when the Gateway verifies the current ED or a valid ED delegate with the dedicated form-template scope.</p></div>
+ </div>;
  return <div className="page members-personnel-page">
   <div className="page-header"><div><span className="eyebrow">RESTRICTED INSTITUTIONAL RECORDS</span><h1>Administrative Profiles &amp; Archives</h1><p>Separate administrative records. Existing member and employee workspaces are not modified by this module.</p></div></div>
+  <FormTemplateAuthorisationPanel/>
   {isExecutive&&stampSessionVerified&&<div className="panel"><div className="panel-header"><div><h2>Executive Director electronic stamp</h2><span>Manage the institutional stamp image used by document stamping.</span></div></div>
    <div className="form-grid"><div className="form-field"><label>Upload / replace stamp image (PNG or JPEG)</label><input type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" data-irpa-no-gate onChange={e=>{setStampFile(e.target.files?.[0]||null);setStampError("");setStampMessage(e.target.files?.[0]?"Ready to upload: "+e.target.files[0].name:"");}}/><small>Image type is verified by the Gateway from its file signature. The original upload is retained unchanged.</small></div><div className="form-field"><label>Stored stamp status</label><strong>{stampExists?(stampEnabled?"Enabled":"Disabled"):"No stored image"}</strong></div><div className="form-field"><label>Ink colour</label><select value={stampInkMode} onChange={e=>previewStampInk(e.target.value,stampInkColor)}><option value="light-blue">Light blue (default)</option><option value="original">Original colours</option><option value="custom">Custom</option></select></div>{stampInkMode==="custom"&&<div className="form-field"><label>Custom ink colour</label><input type="color" value={stampInkColor} onChange={e=>previewStampInk("custom",e.target.value)}/></div>}</div>
    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}><button type="button" onClick={()=>manageStamp("upload")} disabled={stampBusy||!stampFile}>{stampBusy?(stampFile?"Uploading…":"Processing…"):"Upload / Replace"}</button><button type="button" className="secondary-button" onClick={loadStampImage} disabled={stampBusy}>View stored image</button><button type="button" className="secondary-button" onClick={saveStampInk} disabled={stampBusy||!stampOriginalBlob||!stampInkDirty}>Save ink setting</button><button type="button" className="secondary-button" onClick={()=>manageStamp("disable")} disabled={stampBusy||!stampExists||!stampEnabled}>Disable stamp</button><button type="button" className="secondary-button" onClick={()=>manageStamp("remove")} disabled={stampBusy||!stampExists}>Remove stamp</button></div>
@@ -340,7 +389,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    <h3>Delegation powers catalogue</h3>
    <p>Catalogue entries below are derived from the Worker-provided document types and the existing APPROVER / INITIATOR delegation model. Creating, editing, ending and revoking remains restricted to the active Executive Director authority. Confidential Payment Sheet authority is APPROVER-only: the Worker offers current Employee Register appointments for an explicit Payment Sheet-only ED delegation, without a separate post-title list; Board Secretary-only appointments remain excluded.</p>
    <div className="table-responsive"><table><thead><tr><th>Power</th><th>Portal</th><th>Scope</th><th>Delegation</th></tr></thead><tbody>
-    {approverDocumentTypes.filter(item=>["PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","DONOR_INVOICE","INVOICE","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT","PAYMENT_SHEET"].includes(item.value)).map(item=><React.Fragment key={item.value}>
+    {approverDocumentTypes.filter(item=>["PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","DONOR_INVOICE","INVOICE","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER","PETTY_CASH_VOUCHER","DONOR_FINANCIAL_REPORT","PAYMENT_SHEET"].includes(item.value)).map(item=><React.Fragment key={item.value}>
      {item.value!=="INVOICE"&&<tr><td>{item.portal==="DOCUMENTS"?"Document issuance approval":item.portal==="FINANCE"?"Finance approval / payment":item.portal==="PROCUREMENT"?"Procurement review / PO approval":"Management approval"} — {item.label}</td><td>{item.portal}</td><td>{item.value}</td><td>APPROVER — enabled</td></tr>}
      {(item.portal==="FINANCE"||item.value==="DONOR_INVOICE"||item.value==="INVOICE")&&<tr><td>Initiate financial issuance — {item.label}</td><td>{item.portal}</td><td>{item.value}</td><td>INITIATOR — enabled</td></tr>}
     </React.Fragment>)}
@@ -377,6 +426,25 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    </div>
    {selectedProfile&&<div className="auth-message" style={{marginTop:12}}><strong>{selectedProfile.recordType==="BOARD_MEMBER"?"BOARD MEMBER ARCHIVE":"EMPLOYEE HR ARCHIVE"}</strong><span style={{display:"block"}}>Registered Firebase UID: <strong>{selectedProfile.subjectUid||"UID NOT VERIFIED"}</strong></span><span style={{display:"block"}}>Records custodian: {selectedProfile.custodian}. Archive status: {selectedProfile.archiveStatus||"Not yet provisioned"}.</span></div>}
   </div>
+  {selectedProfile&&canEmployee&&<section className="panel" aria-labelledby="appointment-register-heading">
+   <div className="panel-header"><div><span className="eyebrow">ADMINISTRATIVE PROFILES · APPOINTMENT REGISTER</span><h2 id="appointment-register-heading">Appointments</h2><p className="panel-description">Enter only an appointment supported by an existing PCU Position UID and a registered, system-UID-stamped Appointment Letter. The Gateway generates the Appointment UID. No appointment is inferred from a title, profile or duty assignment.</p></div></div>
+   {appointmentError&&<p className="error-message" role="alert">{appointmentError}</p>}{appointmentMessage&&<p className="success-message" role="status">{appointmentMessage}</p>}
+   <form onSubmit={submitAppointment}>
+    <div className="form-grid">
+     <div className="form-field"><label>Person UID</label><input value={selectedProfile.subjectUid||""} readOnly aria-readonly="true"/></div>
+     <div className="form-field"><label>Exact PCU Position UID</label><select value={appointmentForm.positionUid} onChange={e=>setAppointmentForm(old=>({...old,positionUid:e.target.value}))} required><option value="">Select an existing active PCU position</option>{(pcuAuthorityContext?.authorityContext?.positions||[]).filter(item=>item.positionUid&&item.status==="ACTIVE").map(item=><option key={item.positionUid} value={item.positionUid}>{item.title||item.positionUid} · {item.positionUid}</option>)}</select></div>
+     <div className="form-field"><label>Effective from</label><input type="date" value={appointmentForm.effectiveFrom} onChange={e=>setAppointmentForm(old=>({...old,effectiveFrom:e.target.value}))} required/></div>
+     <div className="form-field"><label>Effective to (optional)</label><input type="date" value={appointmentForm.effectiveTo} onChange={e=>setAppointmentForm(old=>({...old,effectiveTo:e.target.value}))}/></div>
+     <div className="form-field"><label>Exact action scopes (comma-separated)</label><input value={appointmentForm.scopeText} onChange={e=>setAppointmentForm(old=>({...old,scopeText:e.target.value}))} placeholder="e.g. AUTHORIZATION_APPROVALS:APPROVE" required/><small>Enter only scopes explicitly supported by IRPA's approved authority record.</small></div>
+     <div className="form-field"><label>Appointment limits (optional)</label><input value={appointmentForm.limits} onChange={e=>setAppointmentForm(old=>({...old,limits:e.target.value}))}/><small>Any recorded limits not machine-evaluable cause the Gateway to refuse or mark the action indeterminate.</small></div>
+     <div className="form-field"><label>System UID of registered Appointment Letter</label><input value={appointmentForm.appointmentLetterDocumentUid} onChange={e=>setAppointmentForm(old=>({...old,appointmentLetterDocumentUid:e.target.value}))} placeholder="Enter the stamped Document UID" required/><small>The Gateway verifies this UID against the registered Appointment Letter. It does not create or replace the letter stamp.</small></div>
+    </div>
+    <button type="submit" disabled={appointmentBusy||appointmentLoading||!(pcuAuthorityContext?.authorityContext?.positions||[]).some(item=>item.positionUid===appointmentForm.positionUid&&item.status==="ACTIVE")}>{appointmentBusy?"Saving…":"Register appointment"}</button>
+   </form>
+   <h3>Recorded appointments</h3>
+   {appointmentLoading?<p role="status">Loading appointment register through Gateway…</p>:<div className="table-wrapper"><table><thead><tr><th>Appointment UID</th><th>Position UID</th><th>Effective dates</th><th>Status</th><th>Action scope</th><th>Appointment Letter UID</th><th>Control</th></tr></thead><tbody>{appointmentRows.length?appointmentRows.map(item=><tr key={item.appointmentUid}><td>{item.appointmentUid}</td><td>{item.positionUid}</td><td>{item.effectiveFrom||"—"} – {item.effectiveTo||"Open"}</td><td>{item.status||"Unrecorded"}</td><td>{(item.scope||[]).join(", ")||"Not recorded"}</td><td>{item.appointmentLetterDocumentUid||"Not linked"}</td><td>{item.status!=="REVOKED"&&<button type="button" className="secondary-button" disabled={appointmentBusy} onClick={()=>revokeAppointment(item)}>Revoke</button>}</td></tr>):<tr><td colSpan="7">No appointments have been entered for this profile.</td></tr>}</tbody></table></div>}
+  </section>}
+  {selectedProfile&&<div className="panel"><h2>PCU position and duty context</h2><p className="panel-description">Read-only context returned through the authenticated Gateway. PCU remains authoritative for positions, reporting, mandates and duties. This information does not activate permissions or approval authority.</p>{pcuContextLoading?<p role="status">Retrieving PCU context through Gateway…</p>:pcuContextError?<p role="alert">{pcuContextError}</p>:pcuAuthorityContext?<><p>{pcuAuthorityContext.authorityContext?.positions?.length||0} PCU positions · {pcuAuthorityContext.authorityContext?.hierarchy?.length||0} organisational nodes · {pcuAuthorityContext.authorityContext?.dutyContext?.length||0} duties</p><ul>{(pcuAuthorityContext.authorityContext?.positions||[]).filter(item=>item.positionUid).map(item=><li key={item.positionUid}><strong>{item.title||item.positionUid}</strong> · Position UID: {item.positionUid} · Status: {item.status||"Not recorded"}<p>{item.jobDescription?.purpose||"No position purpose recorded."}</p><p><strong>Key duties:</strong> {(item.jobDescription?.keyDuties||[]).join(" · ")||"Not recorded"}</p></li>)}</ul><h3>Appointment identity links</h3>{(pcuAuthorityContext.appointmentIdentityLinks||[]).length?<ul>{pcuAuthorityContext.appointmentIdentityLinks.map(item=><li key={item.appointmentUid}>{item.appointmentUid} · Position UID {item.positionUid} · {item.resolved?"UID binding validated":"Unresolved: "+item.reason}</li>)}</ul>:<p>No structured appointment UID records were returned. Existing free-text appointment fields and archived letters are not treated as verified appointment bindings.</p>}{pcuAuthorityContext.officerProfileDistribution&&<><h3>Officer duty assignments</h3><ul>{(pcuAuthorityContext.officerProfileDistribution.dutyAssignments||[]).map(item=><li key={item.assignmentSourceRef}>{item.dutyTitle} · {item.assignmentStatus} · {item.cadence||"Cadence not recorded"}</li>)}</ul><h3>Appointment-linked job descriptions</h3><ul>{(pcuAuthorityContext.officerProfileDistribution.jobDescriptions||[]).map(item=><li key={item.positionUid}><strong>{item.title}</strong> · Position UID {item.positionUid}<p>{item.purpose||"No purpose recorded."}</p></li>)}</ul></>}</>:<p>PCU context has not been retrieved.</p>}</div>}
   {selectedProfile&&<><div className="panel"><h2>Administrative particulars</h2><p className="panel-description">These fields belong to the administrative record layer only.</p>
    <form onSubmit={saveProfile}><div className="form-grid">
     {[[ "particulars","Particulars / Full legal name"],["physicalAddress","Physical address"],["postalAddress","Postal address"],["emailAddress","Contact email address"],["phone","Telephone / mobile"],["registrationNumber",selectedProfile.recordType==="EMPLOYEE"?"Employment number":"Board registration number"],["titleOccupation","Title / occupation"],["institutionalDesignation","Institutional designation / Board position"],["department","Department"],["unit","Unit"],["appointmentDate","Appointment date"],["tenureStart","Employment / tenure start"],["tenureEnd","Employment / tenure end"],["nationality","Nationality"]].map(([key,label])=><div className="form-field" key={key}><label>{label}</label><input value={form[key]||""} onChange={e=>setForm(old=>({...old,[key]:e.target.value}))}/></div>)}

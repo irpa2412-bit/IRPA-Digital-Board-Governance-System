@@ -34,6 +34,7 @@ const ctx={
  resolvePaymentSheetRequester:user=>user?.uid&&syntheticEmployeeRegister.status==="active"&&syntheticEmployeeRegister.accountActivated===true?{active:true,role:syntheticEmployeeRegister.role,sourceCollection:"employees"}:{active:false,role:null,sourceCollection:null},
  resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").trim().toLowerCase()==="delegate@example.org"?{authorised:true,status:"ASSIGNED",uid:"synthetic-delegate-uid",email:"delegate@example.org",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"synthetic-ed-uid",delegationId:"synthetic-payment-sheet-delegation"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
  resolvePaymentSheetAuthoriser:async user=>user?.uid==="synthetic-delegate-uid"?{uid:"synthetic-delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"synthetic-ed-uid",delegationId:"synthetic-payment-sheet-delegation"}:null,
+ resolvePaymentSheetAuthoriserUid:async uid=>uid==="synthetic-delegate-uid"?{uid:"synthetic-delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"synthetic-ed-uid",delegationId:"synthetic-payment-sheet-delegation"}:null,
  paymentSheetActualDataGate:async()=>false,
  appUrl:"https://test.irpa.example",
  mailer:{sendPaymentSheetLink:async message=>{emails.push({...message,at:new Date().toISOString()});return{accepted:true};}}

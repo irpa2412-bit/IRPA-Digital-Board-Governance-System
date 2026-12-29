@@ -150,10 +150,12 @@ import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes
 import { createFormTemplateAuthorisationRouter } from "./formTemplateAuthorisationRoutes.mjs";
 import { createStaffFormWorkflowRouter, runStaffFormVerifiedCompletion } from "./staffFormWorkflowRouter.mjs";
 import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
+import { createAuthorityChainGatewayRouter } from "./authorityChainGateway.mjs";
+import { createAdministrativeAppointmentRouter } from "./administrativeAppointmentRouter.mjs";
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
-import { createPaymentSheetAuthoriserResolver, createPaymentSheetAuthoriserEmailResolver } from "./paymentSheetAuthorisation.mjs";
+import { createPaymentSheetAuthoriserResolver, createPaymentSheetAuthoriserEmailResolver, createPaymentSheetAuthoriserUidResolver } from "./paymentSheetAuthorisation.mjs";
 
 async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice) {
       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
@@ -337,6 +339,32 @@ async function createStaffFormSignatureEnvelope({env,request,actorUid}){
 
 const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,createStaffFormSignatureEnvelope,json,corsHeaders});
 const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
+const authorityChainGatewayRouter = createAuthorityChainGatewayRouter({
+  authenticateFirebaseRequest,
+  getFirebaseProjectId,
+  getFirestoreAdminAccessToken,
+  getFirestoreDocument,
+  getFirestoreDocumentsByField,
+  firestoreDocumentToPlain,
+  readAccessAuthoritySession,
+  verifyGatewaySigningAuthority: (...args) => verifyGatewaySigningAuthority(...args),
+  json,
+  corsHeaders,
+  fetchFn: fetch
+});
+const administrativeAppointmentRouter = createAdministrativeAppointmentRouter({
+  authenticateFirebaseRequest,
+  getFirebaseProjectId,
+  getFirestoreAdminAccessToken,
+  getFirestoreDocument,
+  getFirestoreDocumentsByField,
+  firestoreDocumentToPlain,
+  readAccessAuthoritySession,
+  verifyGatewaySigningAuthority: (...args) => verifyGatewaySigningAuthority(...args),
+  json,
+  corsHeaders,
+  fetchFn: fetch
+});
 const externalFormsRouter = createExternalFormsRouter({
   authenticateFirebaseRequest,
   verifyExternalFormInitiator: async (request, env, claims) => {
@@ -951,6 +979,9 @@ async function createFeatureModuleContext(moduleName, env) {
   const resolvePaymentSheetAuthoriserEmail = moduleName === "payment-sheet"
     ? createPaymentSheetAuthoriserEmailResolver(paymentSheetAuthoriserDeps)
     : undefined;
+  const resolvePaymentSheetAuthoriserUid = moduleName === "payment-sheet"
+    ? createPaymentSheetAuthoriserUidResolver(paymentSheetAuthoriserDeps)
+    : undefined;
   const sha256Bytes = async bytes => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
     .map(value => value.toString(16).padStart(2, "0")).join("");
   const storage = Object.freeze({
@@ -1227,7 +1258,7 @@ async function createFeatureModuleContext(moduleName, env) {
     },
     resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
-    ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail} : {}),
+    ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail,resolvePaymentSheetAuthoriserUid} : {}),
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
       if(!uid)throw Object.assign(new Error("A verified Firebase account is required."),{status:401,code:"AUTH_REQUIRED"});
@@ -1407,6 +1438,10 @@ export default {
       if (pathname === "/api/auth/password-reset/prepare" || pathname === "/api/auth/password-reset/clear") return await passwordRecoveryRouter(request, env, pathname);
       if (pathname === "/api/auth/bootstrap-primary-administrator") return await bootstrapPrimaryAdministratorRoute(request, env);
       if (pathname === "/api/auth/login-context") return await loginContextRoute(request, env);
+      const appointmentResponse = await administrativeAppointmentRouter(request, env, pathname);
+      if (appointmentResponse) return appointmentResponse;
+      const authorityChainResponse = await authorityChainGatewayRouter(request, env, pathname);
+      if (authorityChainResponse) return authorityChainResponse;
 
       if (pathname === "/api/system/release-readiness") return await createReleaseReadinessRoute({ authenticateFirebaseRequest, getFirestoreDocument, systemDiagnosticsRoute, actualDataAccessRoute, reconcileSignatureDocumentIds, corsHeaders })(request, env);
       if (pathname === "/api/signature-pathway/emergency-storage") return await emergencyStorageDiscoveryRoute(request, env);
@@ -5512,7 +5547,7 @@ export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUi
   const project=getProjectId(env),token=await getAdminToken(env);
   const specId=String(type||"").replace(/[^A-Z0-9_]/g,"");
   if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(specId)||!Number.isInteger(year)||year<2000||year>9999)throw new Error("Invalid IRPA document type or year.");
-  const code={PROCUREMENT_REQUEST:"PRQ",REQUEST_FOR_QUOTATION:"RFQ",PURCHASE_ORDER:"PO",GOODS_SERVICES_RECEIVED_NOTE:"GRN",DELIVERY_NOTE:"DN",PAYMENT_VOUCHER:"PV",DONOR_INVOICE_FUND_REQUEST:"DFR",DONOR_INVOICE:"INV",CASH_RECEIPT:"CR",INVOICE:"INV",EXPENSE_CLAIM_TRAVEL_AUTHORISATION:"ETA",PETTY_CASH_IMPREST_VOUCHER:"PCV",DONOR_FINANCIAL_REPORT:"DFRPT",STAFF_APPLICATION:"SA",DOCUMENT_REGISTER:"REG"}[specId];
+  const code={PROCUREMENT_REQUEST:"PRQ",REQUEST_FOR_QUOTATION:"RFQ",PURCHASE_ORDER:"PO",GOODS_SERVICES_RECEIVED_NOTE:"GRN",DELIVERY_NOTE:"DN",PAYMENT_VOUCHER:"PV",DONOR_INVOICE_FUND_REQUEST:"DFR",DONOR_INVOICE:"INV",CASH_RECEIPT:"CR",INVOICE:"INV",EXPENSE_CLAIM_TRAVEL_AUTHORISATION:"ETA",PETTY_CASH_IMPREST_VOUCHER:"PCV",PETTY_CASH_VOUCHER:"PCVCH",DONOR_FINANCIAL_REPORT:"DFRPT",STAFF_APPLICATION:"SA",DOCUMENT_REGISTER:"REG"}[specId];
   if(!code)throw new Error("Unsupported IRPA document type.");
   // Applicable invoice records share the public IRPA-INV reference namespace.
   // Keep the legacy supplier counter document ID so existing sequence history is preserved.

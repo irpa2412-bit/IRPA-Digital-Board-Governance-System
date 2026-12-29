@@ -66,6 +66,7 @@ test("controlled-document destination portals remain aligned with the approved V
     DONOR_INVOICE: "Documents Portal",
     EXPENSE_CLAIM_TRAVEL_AUTHORISATION: "Finance Portfolio",
     PETTY_CASH_IMPREST_VOUCHER: "Finance Portfolio",
+    PETTY_CASH_VOUCHER: "Finance Portfolio",
     DONOR_FINANCIAL_REPORT: "Finance Portfolio"
   };
   for (const [type, expectedPortal] of Object.entries(destinations)) {
@@ -74,4 +75,7 @@ test("controlled-document destination portals remain aligned with the approved V
     assert.equal(spec.destinationPortal || spec.portal, expectedPortal, type + " destination");
   }
   assert.equal(IRPA_DOCUMENT_TYPES.DOCUMENT_REGISTER.registration, false, "Document Register remains read-only");
+  assert.equal(IRPA_DOCUMENT_TYPES.PETTY_CASH_IMPREST_VOUCHER.label, "Cash Imprest Voucher");
+  assert.equal(IRPA_DOCUMENT_TYPES.PETTY_CASH_VOUCHER.label, "Petty Cash Voucher");
+  assert.notEqual(IRPA_DOCUMENT_TYPES.PETTY_CASH_IMPREST_VOUCHER.code, IRPA_DOCUMENT_TYPES.PETTY_CASH_VOUCHER.code, "independent voucher references must remain distinct");
 });

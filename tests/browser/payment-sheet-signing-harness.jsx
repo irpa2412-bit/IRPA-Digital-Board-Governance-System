@@ -7,6 +7,7 @@ import {createRoot} from "react-dom/client";
 import {createUserWithEmailAndPassword,sendEmailVerification,signInWithEmailAndPassword} from "firebase/auth";
 import {auth,firebaseConfig} from "../../src/firebase/config.js";
 import PaymentSheetSigningPage from "../../src/pages/PaymentSheetSigningPage.jsx";
+import PaymentSheetAuthoriserPage from "../../src/pages/PaymentSheetAuthoriserPage.jsx";
 import {copyAllowedPaymentRegions,ensurePaymentPdfJsMapCompatibility} from "../../src/utils/paymentSheetRaster.mjs";
 ensurePaymentPdfJsMapCompatibility();
 pdfjsLib.GlobalWorkerOptions.workerPort=new PdfWorker();
@@ -62,6 +63,7 @@ window.__paymentSheetRenderedPdfMaskProbe=async()=>{
  return {width:masked.width,height:masked.height,shared:pixel(10,10),ownRow:pixel(30,70),ownSignature:pixel(30,130),otherSignerRow:pixel(130,70),unmarkedField:pixel(100,140),pageCorner:pixel(190,190)};
 };
 
+const mode=params.get("mode")||"signer";
 const role=owner?"owner":"signer";
 const syntheticEmail=["payment-sheet","browser",role].join("-")+"@example.invalid";
 const syntheticPassword=["IRPA","PaymentSheet",role,"Password","2026"].join("-");
@@ -82,6 +84,9 @@ async function authenticateEmulatorUser(){
  if(credential.user.emailVerified!==true)throw new Error("Synthetic payment-sheet browser account is not email-verified.");
  return credential.user;
 }
-if(params.get("mode")!=="mask-probe"){
- authenticateEmulatorUser().then(()=>createRoot(document.getElementById("root")).render(owner?<PaymentSheetSigningPage ownerSheetId="PAY-test1234"/>:<PaymentSheetSigningPage signerToken="PAY-test1234.signer-one.test-token"/>)).catch(error=>createRoot(document.getElementById("root")).render(<p role="alert">{error?.message||"Synthetic Firebase authentication failed."}</p>));
+if(mode!=="mask-probe"){
+ const root=createRoot(document.getElementById("root"));
+ if(mode==="authoriser")root.render(<PaymentSheetAuthoriserPage token={"PAY-test1234."+"a".repeat(64)}/>);
+ else if(mode==="signer")root.render(<PaymentSheetSigningPage signerToken="PAY-test1234.signer-one.test-token"/>);
+ else authenticateEmulatorUser().then(()=>root.render(<PaymentSheetSigningPage ownerSheetId="PAY-test1234"/>)).catch(error=>root.render(<p role="alert">{error?.message||"Synthetic Firebase authentication failed."}</p>));
 }
