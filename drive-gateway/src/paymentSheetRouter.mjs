@@ -452,11 +452,7 @@ export async function handlePaymentSheetRoute(request,ctx){
    let body;try{body=await request.json();}catch{throw fail("Payment-sheet signature payload is invalid.");}
    const sendOwnerNotice=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
    const sendAuthoriserNotice=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
- fix/payment-bearer-full-document-lifecycle-20261228
-   const result=await withPaymentSheetLock(ctx,signMatch[1],()=>service.signPaymentRow({id:signMatch[1],signerId:signMatch[2],sessionToken:String(body.sessionToken||request.headers.get("X-Payment-Session")||""),signature:body.signature,consent:body.consent,confirmParticulars:body.confirmParticulars===true,particularsVersion:body.particularsVersion,sendOwnerNotice,sendAuthoriserNotice,appUrl:ctx.appUrl}));
-
    const result=await withPaymentSheetLock(ctx,signMatch[1],()=>service.signPaymentRow({id:signMatch[1],signerId:signMatch[2],sessionToken:String(body.sessionToken||request.headers.get("X-Payment-Session")||""),signature:body.signature,consent:body.consent,confirmParticulars:body.confirmParticulars===true,particularsVersion:body.particularsVersion,sendOwnerNotice,sendAuthoriserNotice,resolveAuthoriserUid:ctx.resolvePaymentSheetAuthoriserUid,appUrl:ctx.appUrl}));
- main
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="GET"&&collectionMatch){
