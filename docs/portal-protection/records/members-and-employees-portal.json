@@ -4,9 +4,15 @@
   "status": "complete",
   "declaration": {
     "affectedPortals": [
-      "Members and Employees Portal"
+      "Members and Employees Portal",
+      "Board Members Portal",
+      "Communication and Media Portal",
+      "Grants Intelligence and Funding Opportunities Portal",
+      "Invitation Portal",
+      "Meeting Portal",
+      "Signature Portal"
     ],
-    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries. The pre-existing shared readability stylesheet remains limited to the seven registered portal owners; GIS Mapping is independently included only for its renewed three-path contrast scope. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries. The pre-existing shared readability stylesheet remains limited to the seven registered portal owners; GIS Mapping is independently included only for its renewed three-path contrast scope. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Owner-authorised 72-hour J5 shared portal navigation integration repair. Adds authenticated-module-registry-gated navigation links only. No portal workflows, data, roles, approval/signing authority, connectivity switches, Firestore rules, secrets or feature flags are changed. Every affected portal's independent lock tests remain mandatory.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -26,7 +32,9 @@
       "drive-gateway/tests/staff-form-workflow-router.test.mjs",
       "tests/system-forms-d49-contract.test.mjs",
       "docs/portal-protection/records/members-and-employees-portal.json",
-      "docs/portal-protection/windows/members-and-employees-portal.json"
+      "docs/portal-protection/windows/members-and-employees-portal.json",
+      "src/components/ModuleInterlinkBar.jsx",
+      "tests/portal-workspace-navigation.test.mjs"
     ],
     "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
     "prohibitedChanges": [
@@ -202,7 +210,9 @@
       "drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
       "drive-gateway/tests/staff-form-workflow-router.test.mjs",
       "tests/system-forms-d49-contract.test.mjs",
-      "src/components/PaymentSheetSignaturePad.jsx"
+      "src/components/PaymentSheetSignaturePad.jsx",
+      "src/components/ModuleInterlinkBar.jsx",
+      "tests/portal-workspace-navigation.test.mjs"
     ],
     "expectedEffect": "Employee payment requests can be submitted only when the Members/Employees register UID matches the authenticated Firebase account. Finance cannot post payroll/staff payments without the originating registered employee UID; traces preserve the same UID. Existing member and employee register records and their activation UID-linking workflow remain unchanged. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\n\nAdditional effect: Every registered staff form submission and resubmission is validated by the Gateway regardless of the legacy UI flag. Requests requiring external signature remain explicitly AWAITING_EXTERNAL_DELIVERY and cannot be marked completed without verified signature completion. Requesters can cancel pending external-signature requests; authorised approvers can return/reject them through the existing route. No request is falsely marked sent or signed while external delivery remains disabled.",
     "prohibitedChanges": [
@@ -334,6 +344,17 @@
         "tests/system-forms-d49-contract.test.mjs",
         "tests/org-structure-authority.test.mjs",
         "tests/job-description-intranet-workflow.test.mjs"
+      ]
+    },
+    {
+      "id": "J5-CORE-PORTAL-INTERLINKS-2026-12-29",
+      "createdAt": "2026-12-29T07:40:00Z",
+      "prNumber": 1674,
+      "reason": "Owner-authorised 72-hour J5 shared portal navigation integration repair. Adds authenticated-module-registry-gated navigation links only. No portal workflows, data, roles, approval/signing authority, connectivity switches, Firestore rules, secrets or feature flags are changed. Every affected portal's independent lock tests remain mandatory.",
+      "files": [
+        "src/components/ModuleInterlinkBar.jsx",
+        "tests/portal-workspace-navigation.test.mjs",
+        "docs/portal-protection/records/members-and-employees-portal.json"
       ]
     }
   ],
