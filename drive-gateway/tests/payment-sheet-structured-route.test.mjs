@@ -122,12 +122,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(sent.status,200);
  assert.equal(mail.filter(item=>item.kind==="signer").length,2);
  assert.equal(mail.filter(item=>item.kind==="owner").length,1);
- assert.equal(mail.filter(item=>item.kind==="authoriser").length,0,"the delegated authoriser is not emailed at dispatch");
-
- assert.equal(mail.filter(item=>item.kind==="authoriser").length,1,"an identifier-only authoriser link is delivered; it does not carry a bearer secret");
-  const authoriserEmailLink=new URL(mail.find(item=>item.kind==="authoriser").link);
-  assert.equal(authoriserEmailLink.searchParams.get("emailSignToken"),"irpa-payment-authoriser."+sheetId);
-  assert.equal(authoriserEmailLink.searchParams.get("emailSignToken").split(".").length,2,"authoriser email link contains no bearer credential");
+ assert.equal(mail.filter(item=>item.kind==="authoriser").length,0,"the delegated authoriser is not emailed at dispatch; notice is deferred until a payee signs");
  const dispatchedRecord=await meta.get("paymentSheets",sheetId),issuedSecrets=[];
  assert.equal(dispatchedRecord.authoriserLinkDeliveryStatus,"WAITING_FOR_PAYEE_SIGNATURE");
  for(const message of mail.filter(item=>item.kind==="signer")){
