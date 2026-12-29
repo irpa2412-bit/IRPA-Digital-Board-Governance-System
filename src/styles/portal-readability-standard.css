@@ -420,7 +420,10 @@
   outline-offset: 3px;
 }
 #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed {
-  overflow: hidden;
+  overflow: visible !important;
+  height: auto !important;
+  min-height: 60px !important;
+  max-height: none !important;
 }
 #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed > :not(.irpa-workspace-pane-collapse-bar) {
   height: 0 !important;
@@ -566,12 +569,23 @@
 #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
   justify-content: flex-start;
 }
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
+  position: relative;
+  z-index: 5;
+}
 #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle {
   order: -1;
-  position: sticky;
-  left: 8px;
-  z-index: 2;
+  position: static;
+  left: auto;
+  z-index: 6;
   flex: 0 0 112px;
   margin-inline-end: 10px;
   align-self: flex-start;
+}
+
+ 
+/* Keep the confidential authorisation inbox heading legible on the dark portal panel. */
+#root .app-shell .content-area .page .panel h2.payment-sheet-authorisation-heading {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
 }
