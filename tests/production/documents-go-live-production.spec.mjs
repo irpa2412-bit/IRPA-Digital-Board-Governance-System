@@ -21,9 +21,9 @@ const canaryId=type=>"DOC-GOLIVE-CANARY-"+RUN+"-"+type;
 const apiIssuedTypes=Object.freeze([
  "PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE",
  "INVOICE","PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","DONOR_INVOICE","CASH_RECEIPT","EXPENSE_CLAIM_TRAVEL_AUTHORISATION",
- "PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT"
+ "PETTY_CASH_IMPREST_VOUCHER","PETTY_CASH_VOUCHER","DONOR_FINANCIAL_REPORT"
 ]);
-const documentCheckAccounting=Object.freeze({registered:14,apiIssued:13,liveIssueCanaries:13,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:14});
+const documentCheckAccounting=Object.freeze({registered:16,apiIssued:14,liveIssueCanaries:14,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:15});
 
 
 async function logPageDiagnostics(page,label){
