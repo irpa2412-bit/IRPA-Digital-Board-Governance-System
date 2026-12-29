@@ -16,7 +16,9 @@ test("authorised row delivery reaches the named Implementer and register-resolve
  const compiledDoc=await PDFDocument.create({updateMetadata:false});compiledDoc.addPage([612,792]).drawText("SIGNED PAYEE SIGNATURE",{x:42,y:720});
  const compiledBytes=new Uint8Array(await compiledDoc.save({useObjectStreams:false,updateMetadata:false}));
  const compiledAsset=await storage.put({path:"payment-sheets/"+ID+"/compiled.pdf",bytes:compiledBytes,contentType:"application/pdf"});
- const signedBytes=new TextEncoder().encode("%PDF-1.4\nSynthetic signed payee PDF\n%%EOF");
+ const signedDoc=await PDFDocument.create({updateMetadata:false});
+ signedDoc.addPage([612,792]).drawText("Synthetic signed payee document",{x:42,y:720});
+ const signedBytes=new Uint8Array(await signedDoc.save({useObjectStreams:false,updateMetadata:false}));
  const signed=await storage.put({path:"payment-sheets/"+ID+"/signed.pdf",bytes:signedBytes,contentType:"application/pdf"});
  const detailsDoc=await PDFDocument.create({updateMetadata:false});detailsDoc.addPage([612,792]).drawText("BANK ACCOUNT PARTICULARS",{x:42,y:720});
  const detailsBytes=new Uint8Array(await detailsDoc.save({useObjectStreams:false,updateMetadata:false}));
