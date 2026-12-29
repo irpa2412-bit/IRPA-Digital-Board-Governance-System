@@ -709,3 +709,8 @@ html body #root .app-shell .content-area:not(.dashboard-content-area) .active-po
   -webkit-text-fill-color: #ffffff !important;
   opacity: 1 !important;
 }
+/* Keep collapse ribbons below the fixed portal navigation when brought into view. */
+html body #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapse-bar {
+  scroll-margin-block-start: 190px;
+  scroll-margin-block-end: 24px;
+}
