@@ -1,4 +1,5 @@
 import {test,expect} from "playwright/test";
+import {PDFDocument} from "pdf-lib";
 
 async function assertPaymentSheetContrast(page,label){
  const inspect=()=>page.evaluate(()=>{
@@ -47,11 +48,9 @@ async function assertPaymentSheetContrast(page,label){
 }
 
 async function expectAllPaymentSheetPagesRendered(page){
- const root=page.getByRole("region",{name:"Complete signed payment sheet"});
- await expect(root).toBeVisible();
- const total=await root.locator("canvas[aria-label^='Payment Sheet page ']").count();
- expect(total,"the complete signed PDF must expose every page canvas").toBeGreaterThan(0);
- await expect.poll(()=>root.locator('canvas[data-rendered="true"]').count(),{timeout:20000}).toBe(total);
+ const documentFrame=page.locator('iframe[title="Complete signed confidential Payment Sheet"]');
+ await expect(documentFrame).toBeVisible();
+ await expect(documentFrame).toHaveAttribute("src",/^blob:/);
 }
 import {writeFile} from "node:fs/promises";
 
@@ -219,15 +218,21 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await replayPage.close();
  const afterFirstPayeeResponse=await request.get("http://127.0.0.1:4176/__test/emails");
  const afterFirstPayeeMail=await afterFirstPayeeResponse.json();
- const authoriserMail=afterFirstPayeeMail.emails.find(item=>item.kind==="authoriser-signed-payee"&&item.email==="delegate@example.org");
+ const authoriserMail=afterFirstPayeeMail.emails.find(item=>item.kind==="payment-sheet-signed-row-authoriser-notice"&&item.email==="delegate@example.org");
  expect(authoriserMail?.link,"delegated authoriser is emailed only after this payee finalises").toBeTruthy();
  const authoriserEmailToken=new URL(authoriserMail.link).searchParams.get("emailSignToken");
  expect(authoriserEmailToken).toMatch(/^irpa-payment-authoriser\./);
  authoriserToken=authoriserEmailToken.replace(/^irpa-payment-authoriser\./,"");
- await page.goto("/tests/browser/structured-payment-sheet-harness.html?paymentAuthoriserToken="+encodeURIComponent(authoriserToken));
+ await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=authoriser&paymentAuthoriserToken="+encodeURIComponent("irpa-payment-authoriser."+authoriserToken));
  await expect(page.locator('[data-payment-sheet-authoriser-page="true"]')).toBeVisible({timeout:20000});
- await expect(page.getByRole("heading",{name:"Authoriser review — confidential payment sheet"})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Confidential access declaration"})).toBeVisible();
+ const completePdfResponse=page.waitForResponse(response=>response.url().includes("/authoriser/document.pdf"));
+ await page.getByRole("button",{name:"Accept and open this Payment Sheet"}).click();
+ await expect(page.getByRole("heading",{name:"Authoriser review — confidential Payment Sheet"})).toBeVisible();
  await expect(page.getByText("Payee One")).toBeVisible();
+ const completePdfBytes=await (await completePdfResponse).body();
+ const completePdf=await PDFDocument.load(completePdfBytes,{updateMetadata:false});
+ expect(completePdf.getPageCount(),"the authenticated authoriser receives the complete signed document").toBeGreaterThan(0);
  await expectAllPaymentSheetPagesRendered(page);
  await page.screenshot({path:test.info().outputPath("12-authoriser-complete-signed-document-phone.png"),fullPage:true});
  await page.reload();
