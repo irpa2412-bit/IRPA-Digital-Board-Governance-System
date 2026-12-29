@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import JSZip from "jszip";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { encodeQrMatrix } from "./qrCode.mjs";
 import { amountInWords, IRPA_REGISTRATION_NUMBER } from "./irpaDocumentTypes.mjs";
@@ -76,7 +77,135 @@ async function loadLetterheadPng() {
  * One spreadsheet representation for every IRPA form family.
  * The field list is the caller's already-authorised form projection.
  */
-export function buildIrpaFormWorkbook({
+function xmlEscape(value) {
+  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function setXlsxCellStyle(xml, cellReference, styleIndex) {
+  const escaped = cellReference.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
+  const expression = new RegExp("<c\\b([^>]*\\br=\"" + escaped + "\"[^>]*)>");
+  return xml.replace(expression, (whole, attributes) => {
+    const updated = /\bs="/.test(attributes)
+      ? attributes.replace(/\bs="[^"]*"/, "s=\"" + styleIndex + "\"")
+      : attributes + " s=\"" + styleIndex + "\"";
+    return "<c" + updated + ">";
+  });
+}
+function appendXlsxCollection(xml, tagName, additions) {
+  const expression = new RegExp("(<" + tagName + "\\b)([^>]*)(>)([\\s\\S]*?)(</" + tagName + ">)");
+  const match = xml.match(expression);
+  if (!match) throw new Error("Excel workbook is missing its " + tagName + " style collection.");
+  const count = Number((match[2].match(/\bcount="(\d+)"/) || [])[1] || 0);
+  const attributes = match[2].replace(/\s+count="\d+"/, "") + " count=\"" + (count + additions.length) + "\"";
+  return {
+    xml: xml.replace(expression, match[1] + attributes + match[3] + match[4] + additions.join("") + match[5]),
+    baseIndex: count
+  };
+}
+async function brandXlsxWorkbook(workbookBytes, headerRow, metadataRows, fieldRows, footerRows) {
+  const response = await fetch("/assets/letterhead.svg", { cache: "no-store" });
+  if (!response.ok) throw new Error("The approved 16 December IRPA letterhead could not be loaded for Excel output.");
+  const svg = await response.text();
+  const logoMatch = svg.match(/data:image\/png;base64,([^"]+)/);
+  if (!logoMatch) throw new Error("The approved IRPA emblem could not be extracted for Excel output.");
+  const logoBytes = Uint8Array.from(atob(logoMatch[1]), character => character.charCodeAt(0));
+
+  const zip = await JSZip.loadAsync(workbookBytes);
+  const stylesFile = zip.file("xl/styles.xml");
+  const sheetFile = zip.file("xl/worksheets/sheet1.xml");
+  const contentTypesFile = zip.file("[Content_Types].xml");
+  if (!stylesFile || !sheetFile || !contentTypesFile) throw new Error("The generated Excel workbook is incomplete.");
+
+  let styles = await stylesFile.async("string");
+  const fonts = appendXlsxCollection(styles, "fonts", [
+    '<font><b/><sz val="12"/><color rgb="FF176437"/><name val="Times New Roman"/><family val="1"/></font>',
+    '<font><b/><sz val="16"/><color rgb="FF17212B"/><name val="Times New Roman"/><family val="1"/></font>',
+    '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Times New Roman"/><family val="1"/></font>',
+    '<font><b/><sz val="10"/><color rgb="FF17212B"/><name val="Times New Roman"/><family val="1"/></font>',
+    '<font><sz val="10"/><color rgb="FF17212B"/><name val="Times New Roman"/><family val="1"/></font>',
+    '<font><i/><sz val="9"/><color rgb="FF176437"/><name val="Times New Roman"/><family val="1"/></font>'
+  ]);
+  styles = fonts.xml;
+  const fills = appendXlsxCollection(styles, "fills", [
+    '<fill><patternFill patternType="solid"><fgColor rgb="FF176437"/><bgColor indexed="64"/></patternFill></fill>',
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFEAF2EC"/><bgColor indexed="64"/></patternFill></fill>'
+  ]);
+  styles = fills.xml;
+  const borders = appendXlsxCollection(styles, "borders", [
+    '<border><left/><right/><top/><bottom style="thin"><color rgb="FFD4DED8"/></bottom><diagonal/></border>',
+    '<border><left/><right/><top/><bottom style="thin"><color rgb="FF176437"/></bottom><diagonal/></border>'
+  ]);
+  styles = borders.xml;
+  const font = fonts.baseIndex, fill = fills.baseIndex, border = borders.baseIndex;
+  const cellFormats = appendXlsxCollection(styles, "cellXfs", [
+    '<xf numFmtId="0" fontId="' + font + '" fillId="0" borderId="0" xfId="0" applyFont="1"/>',
+    '<xf numFmtId="0" fontId="' + (font + 1) + '" fillId="0" borderId="' + (border + 1) + '" xfId="0" applyFont="1" applyBorder="1"/>',
+    '<xf numFmtId="0" fontId="' + (font + 2) + '" fillId="' + fill + '" borderId="' + (border + 1) + '" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" horizontal="left"/></xf>',
+    '<xf numFmtId="0" fontId="' + (font + 3) + '" fillId="0" borderId="' + border + '" xfId="0" applyFont="1" applyBorder="1"/>',
+    '<xf numFmtId="0" fontId="' + (font + 4) + '" fillId="0" borderId="' + border + '" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>',
+    '<xf numFmtId="0" fontId="' + (font + 5) + '" fillId="0" borderId="' + (border + 1) + '" xfId="0" applyFont="1" applyBorder="1"/>',
+    '<xf numFmtId="0" fontId="' + (font + 4) + '" fillId="' + (fill + 1) + '" borderId="' + border + '" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+  ]);
+  const baseStyle = cellFormats.baseIndex;
+  styles = cellFormats.xml;
+  zip.file("xl/styles.xml", styles);
+
+  let worksheet = await sheetFile.async("string");
+  for (const row of [1, 2, 3, 4]) worksheet = setXlsxCellStyle(worksheet, "B" + row, baseStyle);
+  worksheet = setXlsxCellStyle(worksheet, "A6", baseStyle + 1);
+  for (const row of metadataRows) {
+    worksheet = setXlsxCellStyle(worksheet, "A" + row, baseStyle + 3);
+    worksheet = setXlsxCellStyle(worksheet, "B" + row, baseStyle + 4);
+  }
+  worksheet = setXlsxCellStyle(worksheet, "A" + headerRow, baseStyle + 2);
+  worksheet = setXlsxCellStyle(worksheet, "B" + headerRow, baseStyle + 2);
+  for (const row of fieldRows) {
+    worksheet = setXlsxCellStyle(worksheet, "A" + row, baseStyle + 3);
+    worksheet = setXlsxCellStyle(worksheet, "B" + row, baseStyle + 4);
+  }
+  for (const row of footerRows) {
+    worksheet = setXlsxCellStyle(worksheet, "A" + row, baseStyle + 5);
+    worksheet = setXlsxCellStyle(worksheet, "B" + row, baseStyle + 5);
+  }
+  if (!/xmlns:r=/.test(worksheet)) worksheet = worksheet.replace("<worksheet ", '<worksheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ');
+  worksheet = worksheet.replace("</worksheet>", '<drawing r:id="rId1"/></worksheet>');
+  zip.file("xl/worksheets/sheet1.xml", worksheet);
+
+  zip.file("xl/worksheets/_rels/sheet1.xml.rels",
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>' +
+    '</Relationships>');
+  zip.file("xl/drawings/drawing1.xml",
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<xdr:oneCellAnchor>' +
+    '<xdr:from><xdr:col>0</xdr:col><xdr:colOff>45720</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>45720</xdr:rowOff></xdr:from>' +
+    '<xdr:ext cx="914400" cy="1051560"/>' +
+    '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="IRPA Emblem"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
+    '<xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
+    '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="1051560"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>' +
+    '<xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>');
+  zip.file("xl/drawings/_rels/drawing1.xml.rels",
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/irpa-emblem.png"/>' +
+    '</Relationships>');
+  zip.file("xl/media/irpa-emblem.png", logoBytes);
+
+  let contentTypes = await contentTypesFile.async("string");
+  if (!/<Default\b[^>]*Extension="png"/i.test(contentTypes)) {
+    contentTypes = contentTypes.replace("</Types>", '<Default Extension="png" ContentType="image/png"/></Types>');
+  }
+  contentTypes = contentTypes.replace("</Types>", '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>');
+  zip.file("[Content_Types].xml", contentTypes);
+  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE", compressionOptions: { level: 6 } });
+}
+
+/**
+ * One spreadsheet representation for every IRPA form family.
+ * The field list is the caller's already-authorised form projection.
+ */
+export async function buildIrpaFormWorkbook({
   title,
   fields = [],
   reference = "",
@@ -87,7 +216,11 @@ export function buildIrpaFormWorkbook({
 }) {
   const entries = normaliseFields(fields);
   const rows = [
-    ["IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)", ""],
+    ["", "IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)"],
+    ["", "Sokoine Road, House No. 1, Longido, Arusha, Tanzania"],
+    ["", "Website: irpa.or.tz  |  Email: info@irpa.or.tz"],
+    ["", "Contact: +255 784 777 760"],
+    ["", ""],
     [String(title || "IRPA FORM").toUpperCase(), ""],
     ["Reference", reference || "Not yet allocated"],
     ["Date issued / prepared", issuedAt ? new Date(issuedAt).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" }) : "Not recorded"],
@@ -108,26 +241,36 @@ export function buildIrpaFormWorkbook({
     }
   }
   const wordsAfterIndex = dateFieldIndex >= 0 ? dateFieldIndex : amountFieldIndex;
+  const fieldRows = [];
   entries.forEach((field, index) => {
     rows.push([field.label, safeExcelValue(field.value)]);
-    if (amountWordsRow && index === wordsAfterIndex) rows.push(amountWordsRow);
+    fieldRows.push(rows.length);
+    if (amountWordsRow && index === wordsAfterIndex) {
+      rows.push(amountWordsRow);
+      fieldRows.push(rows.length);
+    }
   });
   rows.push(
     ["Verification URL", verificationUrl || (qrValue ? (/DRAFT|NOT SUBMITTED/i.test(String(status||"")) ? "Draft reference only — not an issued-document verification URL" : "Request reference only — no public verification URL") : "Not available")],
     ["Institutional motto", "IRPA — Pastoral Prosperity"]
   );
+  const footerRows = [rows.length - 1, rows.length];
 
   const sheet = XLSX.utils.aoa_to_sheet(rows);
-  sheet["!cols"] = [{ wch: 34 }, { wch: 88 }];
+  sheet["!cols"] = [{ wch: 26 }, { wch: 90 }];
+  const headerRow = rows.findIndex(row => row[0] === "PARTICULARS") + 1;
   sheet["!merges"] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 1 } },
-    { s: { r: 1, c: 0 }, e: { r: 1, c: 1 } },
-    { s: { r: rows.findIndex(row => row[0] === "PARTICULARS"), c: 0 }, e: { r: rows.findIndex(row => row[0] === "PARTICULARS"), c: 1 } }
+    { s: { r: 0, c: 0 }, e: { r: 3, c: 0 } },
+    { s: { r: 5, c: 0 }, e: { r: 5, c: 1 } }
   ];
-  const headerRow = rows.findIndex(row => row[0] === "PARTICULARS");
-  const firstDataRow = headerRow + 2;
-  sheet["!freeze"] = { xSplit: 0, ySplit: headerRow + 1, topLeftCell: "A" + firstDataRow, activePane: "bottomLeft", state: "frozen" };
-  sheet["!autofilter"] = { ref: "A" + (headerRow + 1) + ":B" + Math.max(firstDataRow, rows.length - 2) };
+  sheet["!rows"] = [
+    { hpt: 24 }, { hpt: 18 }, { hpt: 18 }, { hpt: 18 }, { hpt: 8 },
+    { hpt: 28 }, { hpt: 20 }, { hpt: 20 }, ...(status ? [{ hpt: 20 }] : []),
+    { hpt: 20 }, { hpt: 22 },
+    ...fieldRows.map(() => ({ hpt: 28 }))
+  ];
+  sheet["!freeze"] = { xSplit: 0, ySplit: headerRow, topLeftCell: "A" + (headerRow + 1), activePane: "bottomLeft", state: "frozen" };
+  sheet["!autofilter"] = { ref: "A" + headerRow + ":B" + Math.max(headerRow + 1, rows.length - 2) };
   sheet["!pageSetup"] = { orientation: "portrait", paperSize: 9, fitToWidth: 1, fitToHeight: 0 };
   sheet["!margins"] = { left: 0.25, right: 0.25, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.2 };
   const workbook = XLSX.utils.book_new();
@@ -138,7 +281,9 @@ export function buildIrpaFormWorkbook({
     Author: "Improvement of Rangeland in Pastoral Areas",
     Company: "Improvement of Rangeland in Pastoral Areas (IRPA)"
   };
-  return XLSX.write(workbook, { bookType: "xlsx", type: "array" });
+  const baseBytes = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
+  const metadataRows = rows.slice(6, headerRow - 1).map((_, index) => index + 7);
+  return brandXlsxWorkbook(baseBytes, headerRow, metadataRows, fieldRows, footerRows);
 }
 
 /**
