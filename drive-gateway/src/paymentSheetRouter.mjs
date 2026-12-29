@@ -323,7 +323,7 @@ export async function handlePaymentSheetRoute(request,ctx){
     const user=await requireFreshUser(ctx,request);
     if(typeof ctx.resolvePaymentSheetAuthoriser!=="function")throw fail("The authenticated Executive Director/delegation resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
     const authority=await ctx.resolvePaymentSheetAuthoriser(user);
-    if(String(authority?.uid||"")!==String(user.uid||"")||!["Executive Director","ED Delegate"].includes(String(authority?.authorityRole||"")))throw fail("The authenticated account no longer has current Payment Sheet authorisation authority.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
+    if(!authority||String(authority.uid||"")!==String(user.uid||""))throw fail("The authenticated account no longer has current Payment Sheet authorisation authority.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
     let body;try{body=await request.json();}catch{throw fail("Payment-sheet authorisation decisions are invalid.");}
     const result=await withPaymentSheetLock(ctx,authorisationMatch[1],async()=>{
      const record=await ctx.firestore.get("paymentSheets",authorisationMatch[1]);
