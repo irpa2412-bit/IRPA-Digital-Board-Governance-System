@@ -582,12 +582,9 @@ test("failed payment-sheet invitations can be retried without resending accepted
  assert.equal(second.status,"INVITATIONS_SENT");
  assert.deepEqual(second.signers.map(item=>item.status),["SENT","ALREADY_SENT"]);
  assert.equal(second.ownerCollectionLinkStatus,"SENT");
- assert.equal(attempts.length,5,"only failed payee and owner deliveries are retried; the authoriser is not emailed during dispatch");
- assert.equal(attempts.filter(item=>item.startsWith("authoriser:")).length,0,"the authoriser is emailed only after a payee finalises signing");
+ assert.equal(attempts.length,5,"initial dispatch sends two payee links and one owner link; retry sends only the failed payee and owner links");
+ assert.equal(attempts.filter(item=>item.startsWith("authoriser:")).length,0,"authoriser notification is deferred until a payee has signed and an authoriser is assigned");
  assert.equal(second.authoriserLinkStatus,"WAITING_FOR_PAYEE_SIGNATURE");
-
- assert.equal(attempts.length,6,"initial dispatch sends two payee links, one owner link and one identifier-only authoriser link; retry sends only the failed payee and owner links");
- assert.equal(attempts.filter(item=>item.startsWith("authoriser:")).length,1,"the identifier-only authoriser sign-in link is delivered once and not resent on retry");
  assert.equal(attempts.filter(item=>item==="signer:two@example.org").length,1);
  assert.equal(attempts.filter(item=>item==="signer:one@example.org").length,2);
  assert.equal(attempts.filter(item=>item==="owner:owner@example.org").length,2);
