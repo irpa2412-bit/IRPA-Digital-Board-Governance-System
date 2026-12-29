@@ -173,7 +173,7 @@ export function createAuthorityChainGatewayRouter(deps = {}) {
     return `AUTHORITY_CHAIN_AUDIT:${id}`;
   }
 
-  return async function authorityChainGatewayRouter(request, env, pathname = new URL(request.url).pathname.replace(/\\/+$/,"")) {
+  return async function authorityChainGatewayRouter(request, env, pathname = new URL(request.url).pathname.replace(/\/+$/,"")) {
     if (pathname !== "/api/integration/authority-chain/inquiry") return null;
     if (request.method !== "POST") return json({ok:false,error:"Method not allowed."},405,corsHeaders(request));
     try {
