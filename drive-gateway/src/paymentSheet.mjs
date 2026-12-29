@@ -809,11 +809,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!["issued","opened"].includes(String(record.authoriserTokenStatus||"")))throw fail("This authoriser invitation has been decided, replaced or revoked.",410,"PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
       const suppliedHash=await sha256Hex(new TextEncoder().encode(parts[1]));
       if(suppliedHash!==String(record.authoriserTokenHash||""))throw fail("This authoriser invitation is invalid, decided or has been replaced.",401,"PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
-      const expiry=Date.parse(String(record.authoriserTokenExpiresAt||""));
-      if(!Number.isFinite(expiry)||expiry<=now().getTime())throw fail("This authoriser invitation has expired. Ask the requester for a replacement link.",410,"PAYMENT_SHEET_AUTHORISER_LINK_EXPIRED");
-      const sessionSecret=randomHex(32),sessionToken=id+".authoriser."+sessionSecret,sessionHash=await sha256Hex(new TextEncoder().encode(sessionSecret)),expiresAt=new Date(now().getTime()+15*60*1000).toISOString();
-      record.authoriserTokenStatus="redeemed";record.authoriserTokenRedeemedAt=now().toISOString();
-      record.authoriserSessionTokenHash=sessionHash;record.authoriserSessionExpiresAt=expiresAt;record.authoriserSessionStatus="active";
+      const sessionSecret=randomHex(32),sessionToken=id+".authoriser."+sessionSecret,sessionHash=await sha256Hex(new TextEncoder().encode(sessionSecret));
+      record.authoriserTokenStatus="opened";record.authoriserTokenRedeemedAt=null;
+      record.authoriserSessionTokenHash=sessionHash;record.authoriserSessionExpiresAt=null;record.authoriserSessionStatus="active";
       await appendAudit(record,{event:"PAYMENT_AUTHORISER_AUTHENTICATED_SESSION_OPENED",actorUid:authenticatedUid,actorIdentityType:"AUTHENTICATED_EMPLOYEE",at:now().toISOString()});
       await saveRecord(record);
       return {ok:true,id,title:record.title,period:record.period,status:record.status,authoriser:{uid:record.authoriserUid,email:record.authoriserEmail,authorityRole:record.authoriserAuthorityRole||null},sessionToken,sessionExpiresAt:null,rows:(record.signers||[]).filter(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true).map(row=>({signerId:row.signerId,signerName:row.signerName,amount:row.amount,currency:row.currency,signedAt:row.signedAt||null}))};
@@ -849,7 +847,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         detailPages.forEach(page=>reviewPdf.addPage(page));
       }
       const bytes=new Uint8Array(await reviewPdf.save({useObjectStreams:false,addDefaultPage:false,updateMetadata:false})),hash=await sha256Hex(bytes);
-      await appendReadAudit(record,{event:"PAYMENT_AUTHORISER_COMPLETE_SIGNED_DOCUMENT_READ",actorOffice:"ASSIGNED_AUTHORISER",actorIdentityType:"PAYMENT_AUTHORISER_BEARER",capacity:"ITEM_SCOPED_SESSION",pageCount:reviewPdf.getPageCount(),signedPayeeCount:signedRows.length});
+      await appendReadAudit(record,{event:"PAYMENT_AUTHORISER_COMPLETE_SIGNED_DOCUMENT_READ",actorOffice:"ASSIGNED_AUTHORISER",actorIdentityType:"AUTHENTICATED_EMPLOYEE",capacity:"AUTHENTICATED_AUTHORISER",pageCount:reviewPdf.getPageCount(),signedPayeeCount:signedRows.length});
       return {bytes,hash};
     },
     async openSigner({id,signerId,token}) {
@@ -1076,7 +1074,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       record.authoriserDelegationId=nomination.delegationId||null;
       const previousTokenHash=String(record.authoriserTokenHash||""),tokenSecret=randomHex(32),tokenHash=await sha256Hex(new TextEncoder().encode(tokenSecret));
       record.authoriserTokenHash=tokenHash;
-      record.authoriserTokenStatus="issued";record.authoriserTokenExpiresAt=new Date(now().getTime()+7*24*60*60*1000).toISOString();
+      record.authoriserTokenStatus="issued";record.authoriserTokenExpiresAt=null;
       record.authoriserTokenHistory=[...(record.authoriserTokenHistory||[]),...(previousTokenHash?[{tokenHash:previousTokenHash,status:"issued",issuedAt:record.authoriserTokenIssuedAt||now().toISOString(),authoriserUid:record.authoriserUid,delegationId:record.authoriserDelegationId||null}]:[]),{tokenHash,status:"issued",issuedAt:now().toISOString(),authoriserUid:nomination.uid,delegationId:nomination.delegationId||null}].slice(-50);
       record.authoriserSessionTokenHash=null;record.authoriserSessionStatus="revoked";record.authoriserSessionExpiresAt=null;
       let linkStatus="FAILED";
