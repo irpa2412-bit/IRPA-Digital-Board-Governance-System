@@ -20,6 +20,7 @@ const CORE=[
   ["Employee Payments Portal","Employee Payments"],["Reports Portal","Reports"],["Actions Portal","Actions"]
 ];
 const MODULE_GATED_CORE_TARGETS=new Set(["Finance Portfolio","Procurement","Members & Personnel","Administrative Profiles & Archives"]);
+const isCoreLinkVisible=(target,modules)=>!MODULE_GATED_CORE_TARGETS.has(target)||modules.includes(target);
 /* Explicit cross-portal provisions for interactive sub-portals.
    These links appear only inside the in-portal workflow bar, never in global Back/Next navigation. */
 const INTERACTIVE_PORTAL_CONNECTIONS={
@@ -59,7 +60,7 @@ export default function ModuleInterlinkBar({active,onNavigate,admin=false,role="
           {group.children.map(([itemLabel,target,branch])=><React.Fragment key={branch||target}>{target==="Actions"&&<span className="workflow-row-break" aria-hidden="true"/>}<button type="button" className={target===active&&(!branch||branch===activeBranch)?"active workflow-action-portal":"workflow-action-portal"} onClick={()=>go(target,branch||null)}>{itemLabel}</button></React.Fragment>)}
         </div>
       </div>)}
-      {CORE.filter(([,target])=>!MODULE_GATED_CORE_TARGETS.has(target)||modules.includes(target)).map(([itemLabel,target])=><button key={target} type="button" className={target===active?"active":""} onClick={()=>go(target)}>{itemLabel}</button>)}
+      {CORE.filter(([,target])=>isCoreLinkVisible(target,modules)).map(([itemLabel,target])=><button key={target} type="button" className={target===active?"active":""} onClick={()=>go(target)}>{itemLabel}</button>)}
     </div>
     {connectedPortals.length>0&&<div className="workflow-linked-records workflow-connected-portals"><span>CONNECTED PORTALS FOR THIS WORKFLOW</span>{connectedPortals.map(target=><button key={"connected-"+target} type="button" className={target===active?"linked-active":""} onClick={()=>go(target)}>{MODULE_LABELS[target]||target}</button>)}</div>}
     {linked.length>0&&<div className="workflow-linked-records"><span>ACTIVE RECORD LINKS</span>{linked.map(link=><button key={link.module+"-"+(link.id||link.reference)} type="button" className={link.module===active?"linked-active":""} onClick={()=>go(link.module)}>{link.module}: {link.reference}</button>)}</div>}
