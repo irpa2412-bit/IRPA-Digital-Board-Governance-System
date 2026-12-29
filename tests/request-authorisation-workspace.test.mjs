@@ -19,6 +19,9 @@ test("request workspace exposes requester list, assigned inbox, history and deci
   assert.match(source, /&category=.+encodeURIComponent\(category\)/, "authoriser lookup must use the selected request category");
   assert.match(source, /documentGovernanceTier\(documentType\)/, "document authorisation tier must come from the registered document type");
   assert.match(source, /readOnly value=\{"Tier " \+ tier/, "users must not override the server-owned tier");
+  assert.match(source, /\{Number\(tier\) !== 3 && <label>Authorising officer/, "ED-originated Tier 1/2 requests must expose the eligible-officer selector");
+  assert.match(source, /authorisingOfficerUid: authoriserUid/, "the ED's explicit officer selection must be sent to the Gateway");
+  assert.match(source, /setAuthoriserUid\(current => rows\.some\(row => row\.uid === current\) \? current : \"\"\)/, "the workspace must not auto-select an officer");
   assert.ok(source.includes("Issue authorised document"), "approved document request must link to the existing issuance workflow");
   assert.match(source, /decide\(task,"approve"\)/);
   assert.match(source, /decide\(task,"reject"\)/);

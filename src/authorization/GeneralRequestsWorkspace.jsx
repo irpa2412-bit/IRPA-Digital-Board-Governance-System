@@ -56,7 +56,6 @@ export default function GeneralRequestsWorkspace({ onSupportingDocumentUploaded 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [activeAuthority, setActiveAuthority] = useState("");
   const selectedDocumentSpec = documentType ? IRPA_DOCUMENT_TYPES[documentType] : null;
   const configuredTier = documentType ? documentGovernanceTier(documentType) : "tier2";
   const tier = Number(String(configuredTier || "tier2").replace("tier", ""));
@@ -71,7 +70,6 @@ export default function GeneralRequestsWorkspace({ onSupportingDocumentUploaded 
   }, []);
 
   useEffect(() => {
-    try { setActiveAuthority(clean(window.sessionStorage.getItem("irpaActiveAccessAuthority"))); } catch {}
     let active = true;
     Promise.all([api("requests/mine"), api("requests/assigned")]).then(([own, assigned]) => {
       if (!active) return;
@@ -91,7 +89,8 @@ export default function GeneralRequestsWorkspace({ onSupportingDocumentUploaded 
       if (!active) return;
       const rows = result.authorisers || [];
       setAuthorisers(rows);
-      setAuthoriserUid(current => rows.some(row => row.uid === current) ? current : (rows[0]?.uid || ""));
+      // Keep the selection explicit. Never preselect an officer for an ED-originated request.
+      setAuthoriserUid(current => rows.some(row => row.uid === current) ? current : "");
     }).catch(reason => { if (active) setError(reason?.message || "Eligible authorisers could not be loaded."); });
     return () => { active = false; };
   }, [tier, category, documentType]);
@@ -102,7 +101,7 @@ export default function GeneralRequestsWorkspace({ onSupportingDocumentUploaded 
     try {
       const result = await api("requests", "POST", {
         category, requestType, title, tier: Number(tier),
-        ...(Number(tier) === 3 || activeAuthority === "Executive Director" ? {} : { authorisingOfficerUid: authoriserUid }),
+        ...(Number(tier) === 3 ? {} : { authorisingOfficerUid: authoriserUid }),
         ...(documentType ? { documentType, documentFields } : {}),
         ...(supportingDocument ? { supportingDocument: { documentId: supportingDocument.id, reference: supportingDocument.reference } } : {}),
         details: details ? { description: details } : {}
@@ -170,7 +169,7 @@ export default function GeneralRequestsWorkspace({ onSupportingDocumentUploaded 
           <label>Request type<input required maxLength={100} value={requestType} onChange={event => setRequestType(event.target.value)} placeholder="e.g. Resource request"/></label>
           <label>Request title<input required maxLength={180} value={title} onChange={event => setTitle(event.target.value)} placeholder="Short request title"/></label>
           <label>Authorisation tier<input readOnly value={"Tier " + tier + (documentType ? " — set by the document register" : " — default organisational request tier")}/></label>
-          {Number(tier) !== 3 && activeAuthority !== "Executive Director" && <label>Authorising officer<select required value={authoriserUid} onChange={event => setAuthoriserUid(event.target.value)}>{authorisers.map(item => <option key={item.uid} value={item.uid}>{item.displayName} — {item.appointmentTitle}</option>)}</select></label>}
+          {Number(tier) !== 3 && <label>Authorising officer<select required value={authoriserUid} onChange={event => setAuthoriserUid(event.target.value)}><option value="">Select an eligible officer</option>{authorisers.map(item => <option key={item.uid} value={item.uid}>{item.displayName} — {item.appointmentTitle}{item.delegated ? " · Delegated authority" : ""}</option>)}</select></label>}
           <label>Document to issue after approval<select value={documentType} onChange={event => { setDocumentType(event.target.value); setDocumentFields({}); }}><option value="">No document output</option>{documentEntries.map(([key, spec]) => <option key={key} value={key}>{spec.label || key}</option>)}</select></label>
         </div>
         {selectedDocumentSpec && <div className="request-panel" style={{marginTop:12}}>
@@ -182,7 +181,7 @@ export default function GeneralRequestsWorkspace({ onSupportingDocumentUploaded 
           </label>)}</div>
         </div>}
         <label style={{marginTop:12}}>Request details<textarea value={details} onChange={event => setDetails(event.target.value)} maxLength={4000} placeholder="Describe the request and its purpose."/></label>
-        <div className="request-actions" style={{marginTop:12}}><button type="submit" disabled={busy || (Number(tier) !== 3 && activeAuthority !== "Executive Director" && !authoriserUid)}>{busy ? "Processing…" : "Submit request"}</button><button type="button" disabled={busy} onClick={() => refresh().catch(reason => setError(reason.message))}>Refresh requests</button></div>
+        <div className="request-actions" style={{marginTop:12}}><button type="submit" disabled={busy || (Number(tier) !== 3 && !authoriserUid)}>{busy ? "Processing…" : "Submit request"}</button><button type="button" disabled={busy} onClick={() => refresh().catch(reason => setError(reason.message))}>Refresh requests</button></div>
       </form>
       <div className="request-supporting-document" data-testid="request-supporting-document">
         <ControlledDocumentUpload
