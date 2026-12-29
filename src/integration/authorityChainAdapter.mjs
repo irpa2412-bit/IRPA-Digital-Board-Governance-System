@@ -125,11 +125,14 @@ export function createAuthorityChainAdapter(deps = {}) {
           clean(binding?.personSourceRef) &&
           clean(binding?.personRef) &&
           clean(binding?.appointmentSourceRef) &&
+          clean(binding?.appointmentLetterDocumentUid) &&
+          clean(binding?.appointmentLetterSourceRef) &&
           clean(binding?.positionAuthorityContextRef) &&
           validatedContext.recordRefs.includes(clean(binding.positionSourceRef)) &&
           validatedContext.recordRefs.includes(clean(binding.personSourceRef)) &&
           validatedContext.recordRefs.includes(clean(binding.personRef)) &&
           validatedContext.recordRefs.includes(clean(binding.appointmentSourceRef)) &&
+          validatedContext.recordRefs.includes(clean(binding.appointmentLetterSourceRef)) &&
           validatedContext.recordRefs.includes(clean(binding.positionAuthorityContextRef));
       }) : null;
       if (!matchingAppointmentLinks?.length)
