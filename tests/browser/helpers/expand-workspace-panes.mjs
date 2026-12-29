@@ -145,12 +145,13 @@ export async function expandAllWorkspacePanes(page) {
       `#${state.targetId} > .irpa-workspace-pane-collapse-bar > [data-irpa-pane-collapse-toggle]`
     );
     await expect(toggle, "the next outermost pane must expose its real EXPAND control").toBeVisible();
-    // The portal may use either document scrolling or the App shell's
-    // dedicated .main-area scrollport. Align the nearest clipping ancestors,
-    // then the shell scrollport, and repeat after layout settles before the
-    // viewport assertion. The assertion remains mandatory; no force-click path.
+    // Scroll each clipping ancestor immediately, then retry Playwright's
+    // own viewport assertion after layout settles. Keep the assertion as the
+    // acceptance criterion; a separate observer sample must not be trusted as
+    // a substitute because layout can shift between the sample and the click.
     let fullyInViewport = false;
-    for (let attempt = 0; attempt < 4; attempt += 1) {
+    let lastViewportAssertionError = "";
+    for (let attempt = 0; attempt < 5; attempt += 1) {
       await toggle.evaluate((element) => {
         const scrollableAncestors = [];
         let ancestor = element.parentElement;
@@ -160,12 +161,15 @@ export async function expandAllWorkspacePanes(page) {
             && ancestor.scrollWidth > ancestor.clientWidth + 1;
           const scrollsY = /(auto|scroll|overlay|hidden)/.test(style.overflowY)
             && ancestor.scrollHeight > ancestor.clientHeight + 1;
-          if (scrollsX || scrollsY) scrollableAncestors.push({ element:ancestor, scrollsX, scrollsY });
+          if (scrollsX || scrollsY) scrollableAncestors.push({ element: ancestor, scrollsX, scrollsY });
           ancestor = ancestor.parentElement;
         }
 
-        // Reveal through inner table/panel scrollports first.
-        scrollableAncestors.forEach(({element:container,scrollsX,scrollsY}) => {
+        // Reveal through inner scrollports first. Temporarily disable CSS
+        // smooth scrolling for these explicit position corrections.
+        scrollableAncestors.forEach(({ element: container, scrollsX, scrollsY }) => {
+          const previousBehavior = container.style.scrollBehavior;
+          container.style.scrollBehavior = "auto";
           const targetRect = element.getBoundingClientRect();
           const containerRect = container.getBoundingClientRect();
           if (scrollsX) {
@@ -180,13 +184,15 @@ export async function expandAllWorkspacePanes(page) {
             if (targetRect.top < top) container.scrollTop -= top - targetRect.top;
             else if (targetRect.bottom > bottom) container.scrollTop += targetRect.bottom - bottom;
           }
+          container.style.scrollBehavior = previousBehavior;
         });
 
-        // On phone layouts, .main-area is the primary scrolling element.
-        // It is not guaranteed to have been detected above while its layout
-        // is still settling, so explicitly reveal against that scrollport too.
+        // On mobile the App shell .main-area is normally the primary
+        // scrollport; correct it explicitly with smooth scrolling disabled.
         const mainArea = document.querySelector("#root .app-shell .main-area");
         if (mainArea) {
+          const previousBehavior = mainArea.style.scrollBehavior;
+          mainArea.style.scrollBehavior = "auto";
           const targetRect = element.getBoundingClientRect();
           const mainRect = mainArea.getBoundingClientRect();
           if (mainArea.scrollHeight > mainArea.clientHeight + 1) {
@@ -201,6 +207,7 @@ export async function expandAllWorkspacePanes(page) {
             if (targetRect.left < left) mainArea.scrollLeft -= left - targetRect.left;
             else if (targetRect.right > right) mainArea.scrollLeft += targetRect.right - right;
           }
+          mainArea.style.scrollBehavior = previousBehavior;
         }
 
         element.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
@@ -215,43 +222,63 @@ export async function expandAllWorkspacePanes(page) {
         }
       });
 
-      // The explicit ancestor-scroll pass above is authoritative. Playwright's
-      // secondary scrollIntoViewIfNeeded can re-align a nested scrollport behind
-      // the fixed application chrome, so do not undo that measured position.
       await toggle.evaluate(element => new Promise(resolve => {
         window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
       }));
-      fullyInViewport = await toggle.evaluate((element) => new Promise(resolve => {
+      const geometry = await toggle.evaluate(element => {
         const rect = element.getBoundingClientRect();
-        const withinViewport = rect.width > 0 && rect.height > 0
-          && rect.top >= -1 && rect.left >= -1
-          && rect.bottom <= window.innerHeight + 1
-          && rect.right <= window.innerWidth + 1;
-        if (!withinViewport) { resolve(false); return; }
-        let observer;
-        observer = new window.IntersectionObserver(entries => {
-          observer.disconnect();
-          resolve((entries[0]?.intersectionRatio || 0) > 0);
-        });
-        observer.observe(element);
-      }));
-      if (fullyInViewport) break;
-      await page.waitForTimeout(80);
+        return {
+          width: rect.width,
+          height: rect.height,
+          fullyInside: rect.width > 0 && rect.height > 0
+            && rect.top >= 0 && rect.left >= 0
+            && rect.bottom <= window.innerHeight
+            && rect.right <= window.innerWidth
+        };
+      });
+      if (!geometry.fullyInside) {
+        await page.waitForTimeout(120);
+        continue;
+      }
+      try {
+        await expect(toggle, "the pane EXPAND control must be inside the viewport")
+          .toBeInViewport({ timeout: 1200 });
+        fullyInViewport = true;
+        break;
+      } catch (error) {
+        lastViewportAssertionError = String(error?.message || error).slice(0, 500);
+        await page.waitForTimeout(120);
+      }
     }
     const viewportDiagnostic = await toggle.evaluate((element) => {
       const rect = element.getBoundingClientRect();
       const mainArea = document.querySelector("#root .app-shell .main-area");
       const mainRect = mainArea?.getBoundingClientRect();
+      const ancestors = [];
+      let node = element.parentElement;
+      while (node && ancestors.length < 8) {
+        const style = window.getComputedStyle(node);
+        const box = node.getBoundingClientRect();
+        ancestors.push({
+          tag: node.tagName,
+          className: typeof node.className === "string" ? node.className : "",
+          top: box.top, right: box.right, bottom: box.bottom, left: box.left,
+          overflowX: style.overflowX, overflowY: style.overflowY,
+          scrollTop: node.scrollTop, clientHeight: node.clientHeight, scrollHeight: node.scrollHeight
+        });
+        node = node.parentElement;
+      }
       return {
         button: { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left, width: rect.width, height: rect.height },
         viewport: { width: window.innerWidth, height: window.innerHeight, scrollY: window.scrollY },
-        mainArea: mainRect ? { top: mainRect.top, bottom: mainRect.bottom, scrollTop: mainArea.scrollTop, clientHeight: mainArea.clientHeight, scrollHeight: mainArea.scrollHeight } : null
+        mainArea: mainRect ? { top: mainRect.top, bottom: mainRect.bottom, scrollTop: mainArea.scrollTop, clientHeight: mainArea.clientHeight, scrollHeight: mainArea.scrollHeight } : null,
+        ancestors
       };
     });
     if (!fullyInViewport) {
-      throw new Error("The pane EXPAND control could not be brought fully into the viewport: " + JSON.stringify(viewportDiagnostic));
+      throw new Error("The pane EXPAND control could not be brought fully into the viewport: "
+        + JSON.stringify({ viewportDiagnostic, lastViewportAssertionError }));
     }
-    await expect(toggle, "the pane EXPAND control must be inside the viewport").toBeInViewport();
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect.poll(
