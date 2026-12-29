@@ -29,7 +29,12 @@ test("staff-form implementation keeps self-approval, profile, stage and finance 
  assert.match(source,/staffFormWorkflowAudit/);
  assert.match(source,/Preserve the Executive Director's configured officer selections/);
  assert.doesNotMatch(source,/INDEPENDENT_ED_APPROVER_UNAVAILABLE|Independent authorisation for ED-originated request|mostSeniorDirector/);
- assert.match(source,/administrativeProfiles/);
+ // ED routing no longer reads Administrative Profiles to rank or auto-select an officer.
+ // Actor eligibility remains anchored to the current active Employee Register profile.
+ assert.match(source,/getFirestoreDocumentsByField\(env,"employees","uid",uid,token,5\)/);
+ assert.match(source,/ACTIVE_EMPLOYEE_PROFILE_REQUIRED/);
+ assert.match(source,/appointmentCurrent\(profile\)/);
+ assert.doesNotMatch(source,/administrativeProfiles|seniorityRank|mostSeniorDirector/);
  assert.match(source,/validateSignaturePrerequisiteDeclaration\(body\.signatureDeclaration\)/);
  assert.match(source,/EXTERNAL_SIGNATURE_PENDING/);
  assert.match(source,/AWAITING_EXTERNAL_DELIVERY/);
