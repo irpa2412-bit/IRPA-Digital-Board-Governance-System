@@ -311,43 +311,6 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.compiledAuthorisedSignerIds,[firstId]);
  assert.equal(await sha256Hex(afterFirstCompiledBytes),current.compiledSheetHash);
-
-
-  const requesterDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"requester-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}});
-  assert.equal(requesterDecision.status,403,"the requester cannot authorise their own payment sheet");
-  const noLoginAuthoriserOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{user:null});
-  assert.equal(noLoginAuthoriserOpen.status,401,"an authoriser link without sign-in cannot open or disclose the document");
-  const wrongUserOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{user:"ed-uid"});
-  assert.equal(wrongUserOpen.status,403,"a signed-in but non-selected user cannot open the document");
-  const declarationRequired=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{user:"delegate-uid"});
-  assert.equal(declarationRequired.status,428,"the selected authoriser must accept the access-category declaration before seeing the document");
-  assert.equal((await declarationRequired.json()).code,"PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED");
-  const declarationText="I confirm that I am entering the Payment Sheet authorisation category as the selected Executive Director or current ED delegate. I understand that the Gateway verifies my signed-in identity and current authority before opening this confidential document or accepting a decision."; 
-  const acceptedDeclaration=await call("/api/payment-sheets/"+sheetId+"/authoriser/access-declaration",{method:"POST",user:"delegate-uid",body:{accepted:true,version:"IRPA-PAYMENT-SHEET-AUTHORISER-ACCESS-1.0",text:declarationText}});
-  assert.equal(acceptedDeclaration.status,200);
-  const directDocument=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{user:"delegate-uid"});
-  assert.equal(directDocument.status,200,"the signed-in, declared authoriser opens the requested document directly");
-  assert.deepEqual((await directDocument.json()).task.rows.map(row=>row.signerId),[firstId]);
-  const tasks=await call("/api/payment-sheets/authorisation-tasks",{user:"delegate-uid"});
-  assert.equal(tasks.status,200);
-  assert.equal((await tasks.json()).tasks.length,1);
-  delegationActive=false;
-  const revokedDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"delegate-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}});
-  assert.equal(revokedDecision.status,403,"a revoked ED delegation cannot decide rows");
-  delegationActive=true;
-  const firstDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"delegate-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}});
-  assert.equal(firstDecision.status,200);
-  current=await meta.get("paymentSheets",sheetId);
-  assert.deepEqual(current.signers.map(row=>row.status),["AUTHORISED","SENT"]);
-  assert.equal(current.status,"IN_PROGRESS","a later SENT row must not erase the earlier AUTHORISED decision");
-  const afterFirstCompiled=await call("/api/payment-sheets/"+sheetId+"/compiled.pdf");
-  assert.equal(afterFirstCompiled.status,200);
-  const afterFirstCompiledBytes=new Uint8Array(await afterFirstCompiled.arrayBuffer());
-  assert.equal(new TextDecoder().decode(afterFirstCompiledBytes.subarray(0,5)),"%PDF-");
-  current=await meta.get("paymentSheets",sheetId);
-  assert.deepEqual(current.compiledAuthorisedSignerIds,[firstId]);
-  assert.equal(await sha256Hex(afterFirstCompiledBytes),current.compiledSheetHash);
-  
  const secondId=await signRow({index:1,user:"two-uid",email:"two@example.org"});
  const currentAuthoriserNotice=mail.filter(item=>item.kind==="payment-sheet-signed-row-authoriser-notice").at(-1);
  assert.ok(currentAuthoriserNotice,"the replacement authoriser is notified immediately when another payee signs");
