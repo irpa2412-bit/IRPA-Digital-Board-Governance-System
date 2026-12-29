@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {PDFDocument} from "pdf-lib";
-import {createPaymentSheetService,sha256Hex} from "../src/paymentSheet.mjs";
+import {createPaymentSheetService,sha256Hex,PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT} from "../src/paymentSheet.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 
 const ID="PAY-DELIVERY-12345678";
@@ -21,7 +21,6 @@ test("authorised row delivery reaches the named Implementer and register-resolve
  const detailsDoc=await PDFDocument.create({updateMetadata:false});detailsDoc.addPage([612,792]).drawText("BANK ACCOUNT PARTICULARS",{x:42,y:720});
  const detailsBytes=new Uint8Array(await detailsDoc.save({useObjectStreams:false,updateMetadata:false}));
  const details=await storage.put({path:"payment-sheets/"+ID+"/payee-particulars.pdf",bytes:detailsBytes,contentType:"application/pdf"});
- const authoriserSecret="a".repeat(64);
  const signaturePayload=new TextEncoder().encode(JSON.stringify({type:"typed",value:"Payee One",signerName:"Payee One",signedDate:"2026-12-28"}));
  const signature=await storage.put({path:"payment-sheets/"+ID+"/signature.json",bytes:signaturePayload,contentType:"application/json"});
  const record={
@@ -30,7 +29,7 @@ test("authorised row delivery reaches the named Implementer and register-resolve
   implementerEmail:"implementer@example.org",deliveryRecipientsRequired:true,
   financeAttendantUid:"finance-1",financeAttendant:{uid:"finance-1"},
   authoriserStatus:"ASSIGNED",authoriserUid:"ed-1",authoriserEmail:"ed@example.org",
-  authoriserTokenHash:await sha256Hex(new TextEncoder().encode(authoriserSecret)),authoriserTokenStatus:"issued",authoriserTokenExpiresAt:"2027-01-04T12:00:00.000Z",
+  authoriserAccessDeclaration:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT,actorUid:"ed-1",acceptedAt:"2026-12-28T11:00:00.000Z"},
   title:"Field payment",period:"December 2026",status:"IN_PROGRESS",originalStorageId:original.id,originalHash:await sha256Hex(originalBytes),
   compiledSheetStorageId:compiledAsset.id,compiledSheetHash:await sha256Hex(compiledBytes),
   signers:[{signerId:"row-one",signerName:"Payee One",email:"payee@example.org",status:"SIGNED",confirmed:true,flagged:false,amount:125000,currency:"TZS",signedStorageId:signed.id,signedHash:await sha256Hex(signedBytes),requesterPaymentDetailsStorageId:details.id,requesterPaymentDetailsHash:await sha256Hex(detailsBytes),signatureStorageId:signature.id,signatureField:{page:1,x:10,y:20,width:30,height:8},nameField:{page:1,x:10,y:30,width:30,height:5},dateField:{page:1,x:45,y:30,width:20,height:5}}],
@@ -45,14 +44,14 @@ test("authorised row delivery reaches the named Implementer and register-resolve
   notifyRequester:async message=>{notifications.push(message);return {accepted:true};},
   now:()=>new Date("2026-12-28T12:00:00.000Z")
  });
- const authoriserOpen=await service.openAuthoriser({id:ID,token:ID+"."+authoriserSecret,actorUid:"ed-1"});
- const authoriserDocument=await service.authoriserDocumentForSession({id:ID,sessionToken:authoriserOpen.sessionToken});
+ const actor={uid:"ed-1",email:"ed@example.org",emailVerified:true};
+ const authority={uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null};
+ const authoriserDocument=await service.authorisationDocumentPdf({id:ID,actor,authority});
  const completePdf=await PDFDocument.load(authoriserDocument.bytes);
- assert.equal(completePdf.getPageCount(),2,"the authoriser document contains the signed payment sheet and the verified payee particulars page");
+ assert.equal(completePdf.getPageCount(),3,"the authenticated authoriser review contains the cover, signed payee document and verified particulars");
  assert.equal(await sha256Hex(authoriserDocument.bytes),authoriserDocument.hash);
  const result=await service.authoriseRows({
-  id:ID,authoriserSessionToken:authoriserOpen.sessionToken,
-  authority:{uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null},
+  id:ID,actor,authority,
   signature:{type:"drawn",value:DRAWN_SIGNATURE},
   decisions:[{signerId:"row-one",decision:"AUTHORISED"}],
   appUrl:"https://irpa.example.org"
