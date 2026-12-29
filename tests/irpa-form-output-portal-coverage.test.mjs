@@ -42,3 +42,21 @@ test("confidential payment sheets and credential-recovery / invitation flows rem
     assert.doesNotMatch(source, /IrpaFormOutputActions/);
   }
 });
+
+test("raw research field submissions and authentication / administrator security pathways are not unrestricted form exports", async () => {
+  const [researchStudio, authShell, credentialInterview, invitations, activation] = await Promise.all([
+    read("src/components/ResearchDataCollectionStudio.jsx"),
+    read("src/App.jsx"),
+    read("src/pages/CredentialInterview.jsx"),
+    read("src/pages/Invitations.jsx"),
+    read("src/pages/InvitationActivation.jsx")
+  ]);
+  assert.doesNotMatch(researchStudio, /IrpaFormOutputActions/);
+  assert.match(researchStudio, /COLLECTIONS\.researchSubmissions/);
+  assert.match(researchStudio, /values:responses/);
+  assert.doesNotMatch(authShell, /IrpaFormOutputActions/);
+  assert.match(authShell, /type="password"/);
+  for (const source of [credentialInterview, invitations, activation]) {
+    assert.doesNotMatch(source, /IrpaFormOutputActions/);
+  }
+});
