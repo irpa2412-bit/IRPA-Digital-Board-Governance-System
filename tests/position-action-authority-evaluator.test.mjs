@@ -31,6 +31,14 @@ test("current exact appointment allows only its recorded action scope",()=>{
   assert.equal(result.capacity,"APPOINTEE");
   assert.ok(result.recordRefs.includes("ADMINISTRATIVE_PROFILES:APPOINTMENT:APPT-001"));
 });
+test("historical revoked appointment does not override one current appointment for the same position",()=>{
+  const result=evaluate({appointments:[
+    appointment({appointmentUid:"APPT-OLD",status:"REVOKED",revokedAt:"2026-11-01",effectiveTo:"2026-11-01",sourceRef:"ADMINISTRATIVE_PROFILES:APPOINTMENT:APPT-OLD"}),
+    appointment()
+  ]});
+  assert.equal(result.decision,"ALLOW");
+  assert.equal(result.capacity,"APPOINTEE");
+});
 test("valid delegated authority requires current delegator appointment and exact scope",()=>{
   const result=evaluate({delegations:[delegation()],delegatorAppointments:[appointment({appointmentUid:"APPT-002",personUid:"person-2",sourceRef:"ADMINISTRATIVE_PROFILES:APPOINTMENT:APPT-002"})]});
   assert.equal(result.decision,"ALLOW");
