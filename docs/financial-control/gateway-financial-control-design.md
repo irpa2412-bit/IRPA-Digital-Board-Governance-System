@@ -30,6 +30,18 @@ The Gateway rejects a new initial expenditure request when:
 
 The same position is re-read and revalidated at FAF authorisation and before a new commitment/payment is recorded. The check and resulting commitment must be transaction-safe to prevent concurrent requests from consuming the same remaining balance.
 
+### ED-authorised overlap exception
+
+Ambiguous or open-ended budget lines may overlap where the Executive Director authorises the overlap to complement or support an important urgent institutional issue ("burning issue"). This is a narrow, recorded exception, not a general suspension of budget controls.
+
+- The Gateway must verify the ED's current authority/delegation through the existing institutional authority mechanism. A client-supplied role label, checkbox or approval claim is never sufficient.
+- The overlap record must identify the affected budget lines, originating FAF/request, urgent issue, rationale, amount/period where determinable, authorisation decision UID and audit UID.
+- The exception may support complementary expenditure where the original budget line is ambiguous or open-ended; it must not silently rewrite approved allocations or conceal a deficit.
+- Donor restrictions, statutory requirements and any separately applicable Board approval or donor-consent requirement remain in force. ED authorisation does not waive them.
+- Finance must retain the overlapping commitments and actual expenditure against their canonical budget-line identities, flag the overlap and show the combined exposure. The Gateway must prevent duplicate counting while still detecting total exposure and projected shortfalls.
+- The exception is unavailable for ordinary exhausted, clearly restricted or unrelated budget lines. Where the request exceeds available funds beyond the authorised overlap scope, it must fail closed.
+
+
 ## FAF lifecycle
 
 - FAF is persistent and system-resident; it remains queryable throughout downstream requisition completion.
