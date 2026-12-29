@@ -52,6 +52,7 @@ const validateFormPayload=(formType,value,{deferredFields=[]}={})=>{
  if(formType==="PER_DIEM_REQUEST"&&(missing("dutyStation")||missing("travelDates")))fail(422,"PER_DIEM_FIELDS_REQUIRED","Duty station and travel dates are required.");
  if(["REIMBURSEMENT_REQUEST","TRAVEL_EXPENSE_CLAIM"].includes(formType)&&(missing("expenseCategory")||missing("expenseDate")||!validDate("expenseDate")||missing("receiptReference")))
   fail(422,"EXPENSE_EVIDENCE_REQUIRED","Expense category, date and receipt/evidence reference are required.");
+ if(formType==="FUNDS_AVAILABILITY_CONFIRMATION"&&(missing("programme")||missing("supportingReference")))fail(422,"FUNDS_AVAILABILITY_APPLICANT_FIELDS_REQUIRED","Funds Availability requires the applicant's programme/activity and supporting reference.");
  if(formType==="OTHER_EMPLOYEE_PAYMENT"&&(missing("paymentCategory")||missing("payee")))fail(422,"OTHER_PAYMENT_FIELDS_REQUIRED","Payment category and beneficiary are required.");
  return payload;
 };
