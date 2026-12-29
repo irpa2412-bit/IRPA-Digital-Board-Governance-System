@@ -93,7 +93,6 @@ async function setup(data=record(),options={}){
  }
  await meta.create("paymentSheets",ID,data);
  const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async()=>true,now:()=>new Date("2026-12-27T09:00:00.000Z")});
- fix/p1-authenticated-payment-authoriser-20261228
  return {meta,storage,service};
 
  const authoriserToken=ID+"."+authoriserSecret;
@@ -108,7 +107,6 @@ async function freshAuthoriserBearer(meta,tokenSecret="8".repeat(64)){
  stored.authoriserTokenExpiresAt="2027-01-02T10:00:00.000Z";
  await meta.update("paymentSheets",ID,stored);
  return ID+"."+tokenSecret;
- main
 }
 
 test("authoriser decisions are refused until the selected signed-in UID accepts the access-category declaration",async()=>{
@@ -187,7 +185,6 @@ test("a delegate may authorise on a current ED-issued delegation without a hard-
 });
 
 test("requester self-authorisation is rejected even when the requester claims the ED authority",async()=>{
- fix/p1-authenticated-payment-authoriser-20261228
  const {service}=await setup(record({authoriserUid:"requester-1",authoriserEmail:"requester@example.org"}));
  await assert.rejects(()=>service.authoriseRows({  id:ID,actor:{uid:"requester-1",email:"requester@example.org",emailVerified:true},
   authority:{...authority,uid:"requester-1",edUid:"requester-1"},signature:DRAWN_SIGNATURE,
@@ -197,7 +194,6 @@ test("requester self-authorisation is rejected even when the requester claims th
  const {service,authoriserToken}=await setup(record({authoriserUid:"requester-1",authoriserEmail:"requester@example.org"}),{skipAuthoriserOpen:true});
  await assert.rejects(()=>service.openAuthoriser({id:ID,token:authoriserToken,actorUid:"requester-1"}),
   error=>error.code==="PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
- main
 });
 
 test("unsigned, flagged, unconfirmed and hashless rows cannot be authorised",async()=>{
@@ -311,7 +307,6 @@ test("the authorisation inbox denies accounts with no resolved ED or delegated a
  assert.equal((await response.json()).code,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
 });
 
- fix/p1-authenticated-payment-authoriser-20261228
 test("the Gateway authorisation route requires a signed-in selected current authoriser and rejects bearer access",async()=>{
  const {meta,storage}=await setup();
  const ctxFor=user=>({
@@ -385,13 +380,11 @@ test("the Gateway requires authenticated current authority to open and decide, a
  }),ctx);
  assert.equal(response.status,200);
  assert.equal((await response.json()).ok,true);
- main
  const stored=await meta.get("paymentSheets",ID);
  assert.equal(stored.signers[0].status,"AUTHORISED");
  assert.equal(stored.signers[1].status,"SIGNED");
 });
 
- fix/p1-authenticated-payment-authoriser-20261228
 test("the Gateway rejects signed-in requester self-authorisation even if the requester resolves as ED",async()=>{
  const {meta,storage}=await setup(record({requesterUid:"ed-1",documentOwnerUid:"ed-1",authoriserUid:"ed-1"}));
  const ctx={
@@ -423,7 +416,6 @@ test("the Gateway rejects requester self-authorisation even with a valid authent
  }),ctx);
  assert.equal(opened.status,403);
  assert.equal((await opened.json()).code,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
- main
 });
 
 
