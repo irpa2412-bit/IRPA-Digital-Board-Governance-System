@@ -758,7 +758,7 @@ test("authoriser invitation requires the assigned authenticated UID before showi
  const opened=await service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"});
  assert.ok(opened.sessionToken,"only the assigned signed-in authoriser can redeem the invitation");
  assert.deepEqual(opened.rows,[]);
- let refreshed=await service.authoriserRowsForSession({id,sessionToken:opened.sessionToken});
+ refreshed=await service.authoriserRowsForSession({id,sessionToken:opened.sessionToken});
  assert.deepEqual(refreshed.rows,[]);
  const record=await meta.get("paymentSheets",id);
  record.signers=[{signerId:"row-owned",signerName:"Payee One",amount:90000,currency:"TZS",status:"SIGNED",confirmed:true,flagged:false,signedAt:"2026-12-28T08:01:00.000Z"}];
