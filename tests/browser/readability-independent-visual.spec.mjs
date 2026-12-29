@@ -31,6 +31,11 @@ async function login(page,fixture){
     daily:{time:days,weather_code:[1,2,1,3],temperature_2m_max:[29,28,30,27],temperature_2m_min:[19,20,19,18],precipitation_probability_max:[10,20,5,35]}
    })});
   }
+  // Font Awesome is a static decorative dependency. Fulfil its stylesheet locally so the
+  // audit remains fully offline and does not depend on a CDN or remote font files.
+  if(url.hostname==="cdnjs.cloudflare.com"&&url.pathname==="/ajax/libs/font-awesome/7.3.1/css/all.min.css"&&route.request().method()==="GET"){
+   return route.fulfill({status:200,contentType:"text/css",body:".fa-solid,.fa-regular,.fa-brands{display:inline-block;width:1em;height:1em;vertical-align:-.125em}.fa-solid::before,.fa-regular::before,.fa-brands::before{content:\"•\";display:inline-block;text-align:center;width:1em;height:1em}"});
+  }
   blockedRequests.push({role:fixture.role,fixture:fixture.email,url:url.origin+url.pathname,method:route.request().method()});
   return route.abort("blockedbyclient");
  });
