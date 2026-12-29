@@ -134,11 +134,12 @@ Source/configuration: `src/documents/irpaDocumentTypes.mjs`; UI: `src/documents/
 | INVOICE | Finance Portfolio; Finance-director authority / existing invoice path | L2 | Issued-document + funder invoice records; exact collections NOT VERIFIED |
 | Donor Invoice (legacy type/key) | Documents Portal; donor invoice signatory path; retain historical key and references | L2 | Issued-document + donor invoice records; exact collections NOT VERIFIED |
 | Expense Claim / Travel Authorisation | Finance Portfolio; existing Finance path | L2 | Issued-document + expense/travel records; exact collections NOT VERIFIED |
-| Petty Cash Imprest Voucher | Finance Portfolio; existing Finance path | L2 | Issued-document + imprest/retirement records; exact collections NOT VERIFIED |
+| Cash Imprest Voucher (`PETTY_CASH_IMPREST_VOUCHER`, legacy key retained) | Finance Portfolio; existing Finance path | L2 | Issued-document + imprest/retirement records; exact collections NOT VERIFIED |
+| Petty Cash Voucher (`PETTY_CASH_VOUCHER`, independent form) | Finance Portfolio; existing Finance path | L2 | Issued-document + petty-cash expense records; exact collection NOT VERIFIED |
 | Donor Financial Report | Finance Portfolio; existing Finance/donor reporting path | L2 | Issued-document + donor reporting records; exact collections NOT VERIFIED |
 | Document Register | Read-only register/inbox, not an issue form | L2 | Existing document register/read model; exact collection NOT VERIFIED |
 
-The registry contains **14 configured keys**. The earlier 13-type summary is inaccurate. Both `DONOR_INVOICE_FUND_REQUEST` and `DONOR_INVOICE` exist alongside `INVOICE`; preserve all keys and historical references. Confirm whether the product's canonical user-facing inventory should display both donor invoice keys separately or present one as a legacy/internal compatibility key. Never delete or rewrite historical UIDs to resolve the display issue.
+The registry contains **16 configured keys** after restoration of the independent Petty Cash Voucher (including the separately controlled Staff Application and read-only Document Register keys). The earlier 13-type summary is inaccurate. Both `DONOR_INVOICE_FUND_REQUEST` and `DONOR_INVOICE` exist alongside `INVOICE`; preserve all keys and historical references. Confirm whether the product's canonical user-facing inventory should display both donor invoice keys separately or present one as a legacy/internal compatibility key. Never delete or rewrite historical UIDs to resolve the display issue.
 
 **Owner decision required:** displayed label and level for the legacy `DONOR_INVOICE` key; confirm whether GRN and Delivery Note should remain L1 given supplier/recipient and operational data. Cash Receipt remains L2 on Document Governance.
 

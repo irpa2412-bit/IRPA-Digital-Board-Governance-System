@@ -37,6 +37,9 @@ export function createAuthorityChainAdapter(deps = {}) {
       tenantId: inquiry.tenantId,
       subjectUid: inquiry.subjectUid,
       positionUid: inquiry.positionUid,
+      actionKey: inquiry.actionKey,
+      actionScope: inquiry.actionScope,
+      actionRef: inquiry.actionRef,
       purpose: inquiry.purpose,
       correlationId: inquiry.correlationId
     });
@@ -73,6 +76,9 @@ export function createAuthorityChainAdapter(deps = {}) {
       tenantId: inquiry.tenantId,
       subjectUid: inquiry.subjectUid,
       ...(inquiry.positionUid ? { positionUid: inquiry.positionUid } : {}),
+      ...(inquiry.actionKey ? { actionKey: inquiry.actionKey } : {}),
+      ...(inquiry.actionScope ? { actionScope: inquiry.actionScope } : {}),
+      ...(inquiry.actionRef ? { actionRef: inquiry.actionRef } : {}),
       purpose: inquiry.purpose,
       correlationId: inquiry.correlationId,
       evaluatedAt: (deps.now?.() || new Date()).toISOString(),
@@ -119,15 +125,26 @@ export function createAuthorityChainAdapter(deps = {}) {
           clean(binding?.personSourceRef) &&
           clean(binding?.personRef) &&
           clean(binding?.appointmentSourceRef) &&
+          clean(binding?.appointmentLetterDocumentUid) &&
+          clean(binding?.appointmentLetterSourceRef) &&
           clean(binding?.positionAuthorityContextRef) &&
           validatedContext.recordRefs.includes(clean(binding.positionSourceRef)) &&
           validatedContext.recordRefs.includes(clean(binding.personSourceRef)) &&
           validatedContext.recordRefs.includes(clean(binding.personRef)) &&
           validatedContext.recordRefs.includes(clean(binding.appointmentSourceRef)) &&
+          validatedContext.recordRefs.includes(clean(binding.appointmentLetterSourceRef)) &&
           validatedContext.recordRefs.includes(clean(binding.positionAuthorityContextRef));
       }) : null;
-      if (!matchingAppointmentLinks?.length)
-        fail("Authorization & Approvals requires a source-linked appointment binding between this exact PCU Position UID and Firebase Person UID.", "SUBJECT_POSITION_APPOINTMENT_UNRESOLVED", 403);
+      const delegationLinks = Array.isArray(validatedContext.data.authorityContext?.delegationContext)
+        ? validatedContext.data.authorityContext.delegationContext.filter(item =>
+            item?.delegateUid === inquiry.subjectUid &&
+            (!clean(item?.positionUid) || clean(item.positionUid) === inquiry.positionUid) &&
+            clean(item?.sourceRef) &&
+            validatedContext.recordRefs.includes(clean(item.sourceRef))
+          )
+        : [];
+      if (!matchingAppointmentLinks?.length && !delegationLinks.length)
+        fail("Authorization & Approvals requires either a source-linked current appointment or a source-linked delegation for this exact Position UID and Firebase Person UID.", "SUBJECT_POSITION_APPOINTMENT_OR_DELEGATION_UNRESOLVED", 403);
     }
 
     let result = validatedContext;
@@ -169,6 +186,9 @@ export function createAuthorityChainAdapter(deps = {}) {
         tenantId: inquiry.tenantId,
         subjectUid: inquiry.subjectUid,
         positionUid: inquiry.positionUid,
+        actionKey: inquiry.actionKey,
+        actionScope: inquiry.actionScope,
+        actionRef: inquiry.actionRef,
         purpose: inquiry.purpose,
         correlationId: inquiry.correlationId,
         contextRecordRefs: validatedContext.recordRefs,
