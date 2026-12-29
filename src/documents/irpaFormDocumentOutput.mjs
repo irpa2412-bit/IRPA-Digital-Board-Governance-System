@@ -77,9 +77,6 @@ async function loadLetterheadPng() {
  * One spreadsheet representation for every IRPA form family.
  * The field list is the caller's already-authorised form projection.
  */
-function xmlEscape(value) {
-  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
 function setXlsxCellStyle(xml, cellReference, styleIndex) {
   const escaped = cellReference.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
   const expression = new RegExp("<c\\b([^>]*\\br=\"" + escaped + "\"[^>]*)>");
@@ -143,14 +140,15 @@ async function brandXlsxWorkbook(workbookBytes, headerRow, metadataRows, fieldRo
     '<xf numFmtId="0" fontId="' + (font + 3) + '" fillId="0" borderId="' + border + '" xfId="0" applyFont="1" applyBorder="1"/>',
     '<xf numFmtId="0" fontId="' + (font + 4) + '" fillId="0" borderId="' + border + '" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>',
     '<xf numFmtId="0" fontId="' + (font + 5) + '" fillId="0" borderId="' + (border + 1) + '" xfId="0" applyFont="1" applyBorder="1"/>',
-    '<xf numFmtId="0" fontId="' + (font + 4) + '" fillId="' + (fill + 1) + '" borderId="' + border + '" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+    '<xf numFmtId="0" fontId="' + (font + 4) + '" fillId="' + (fill + 1) + '" borderId="' + border + '" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>',
+    '<xf numFmtId="0" fontId="' + (font + 4) + '" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>'
   ]);
   const baseStyle = cellFormats.baseIndex;
   styles = cellFormats.xml;
   zip.file("xl/styles.xml", styles);
 
   let worksheet = await sheetFile.async("string");
-  for (const row of [1, 2, 3, 4]) worksheet = setXlsxCellStyle(worksheet, "B" + row, baseStyle);
+  worksheet = setXlsxCellStyle(worksheet, "B1", baseStyle);\n  for (const row of [2, 3, 4]) worksheet = setXlsxCellStyle(worksheet, "B" + row, baseStyle + 7);
   worksheet = setXlsxCellStyle(worksheet, "A6", baseStyle + 1);
   for (const row of metadataRows) {
     worksheet = setXlsxCellStyle(worksheet, "A" + row, baseStyle + 3);
