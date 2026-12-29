@@ -4,9 +4,15 @@
   "status": "complete",
   "declaration": {
     "affectedPortals": [
-      "Signature Portal"
+      "Signature Portal",
+      "Board Members Portal",
+      "Communication and Media Portal",
+      "Grants Intelligence and Funding Opportunities Portal",
+      "Invitation Portal",
+      "Meeting Portal",
+      "Members and Employees Portal"
     ],
-    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries. The pre-existing shared readability stylesheet remains limited to the seven registered portal owners; GIS Mapping is independently included only for its renewed three-path contrast scope. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Owner-authorised Email-link E-signature pathway replacement. New envelopes select the already implemented reusable v2 module; existing envelope module values and historical invitations remain unchanged.\nOwner-authorised co-owner scope for the shared daily-attendance owner-first signing handoff: src/firebase/meetingAttendanceSigning.js routes the authenticated owner to GatewaySigningPortal via gatewayToken. This shared file is independently covered by the Meeting Portal owner-first signing scope and both portals' lock tests.\nOwner approval on 2026-12-25: payment-only Confidential Payment Sheet Signing (PDF) scope as recorded in docs/signature-recovery/confidential-payment-sheet-signing-change-record-2026-12-25.md. This explicit amendment authorizes new payment-sheet PDF construction/masking, hashes, payer-controlled payment terms, encrypted particulars, payment verification, isolated signer copies, Gateway routes/storage, UI and tests only; preserve all non-payment signing behavior. No rules publication, flags, merge, deployment or production data.\nPayment signer and owner collection links are dispatched inside the existing Signature Portal component using its existing portal deep-link mechanism; the shared application shell is unchanged.",
+    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries. The pre-existing shared readability stylesheet remains limited to the seven registered portal owners; GIS Mapping is independently included only for its renewed three-path contrast scope. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Owner-authorised Email-link E-signature pathway replacement. New envelopes select the already implemented reusable v2 module; existing envelope module values and historical invitations remain unchanged.\nOwner-authorised co-owner scope for the shared daily-attendance owner-first signing handoff: src/firebase/meetingAttendanceSigning.js routes the authenticated owner to GatewaySigningPortal via gatewayToken. This shared file is independently covered by the Meeting Portal owner-first signing scope and both portals' lock tests.\nOwner approval on 2026-12-25: payment-only Confidential Payment Sheet Signing (PDF) scope as recorded in docs/signature-recovery/confidential-payment-sheet-signing-change-record-2026-12-25.md. This explicit amendment authorizes new payment-sheet PDF construction/masking, hashes, payer-controlled payment terms, encrypted particulars, payment verification, isolated signer copies, Gateway routes/storage, UI and tests only; preserve all non-payment signing behavior. No rules publication, flags, merge, deployment or production data.\nPayment signer and owner collection links are dispatched inside the existing Signature Portal component using its existing portal deep-link mechanism; the shared application shell is unchanged. Owner-authorised 72-hour J5 shared portal navigation integration repair. Adds authenticated-module-registry-gated navigation links only. No portal workflows, data, roles, approval/signing authority, connectivity switches, Firestore rules, secrets or feature flags are changed. Every affected portal's independent lock tests remain mandatory.",
     "files": [
       "docs/portal-protection/records/signature-portal.json",
       "docs/portal-protection/windows/signature-portal.json",
@@ -58,7 +64,9 @@
       "tests/payment-sheet-raster.test.mjs",
       "src/pages/ConfidentialPaymentSheetPalette.jsx",
       "src/utils/signature/paymentSheetRoute.mjs",
-      "tests/payment-sheet-route.test.mjs"
+      "tests/payment-sheet-route.test.mjs",
+      "src/components/ModuleInterlinkBar.jsx",
+      "tests/portal-workspace-navigation.test.mjs"
     ],
     "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\nThe shared daily-attendance owner-first signing handoff uses GatewaySigningPortal via gatewayToken for the authenticated owner; external invited signers continue through EmailSigningReadOnlyPage via emailSignToken.\nPayment-only workflows use separate signer copies and payment-specific rules. No source-PDF disclosure to signers; non-payment envelopes retain the existing pathway.\nPayment signer and owner collection links mount only within Signature Portal through the existing portal deep-link; no shared application-shell routing or non-payment signing behavior changes.",
     "prohibitedChanges": [
@@ -729,7 +737,9 @@
       "drive-gateway/src/index.js",
       "drive-gateway/src/paymentSheet.mjs",
       "drive-gateway/tests/payment-sheet.test.mjs",
-      "src/pages/SignaturePlatformWithUpload.jsx"
+      "src/pages/SignaturePlatformWithUpload.jsx",
+      "src/components/ModuleInterlinkBar.jsx",
+      "tests/portal-workspace-navigation.test.mjs"
     ],
     "expectedEffect": "The Gateway keeps its existing authenticated session and signing workflow, displays a white interface with a visible leave-session control, constrains signature previews to assigned boxes, requires every assigned Signature/Initials/Text/Number/Comment/Remarks/Name/Title/Checkbox/Date field to be complete before submission, sends a date value that the Gateway replaces with its authoritative server timestamp, persists all completed signer field values for PDF finalization, and rejects incomplete submissions server-side. This PR also adds a distinct confidential-document declaration to the Signature Portal's Prepare Envelope workflow: the authenticated document owner must acknowledge the declaration before a confidential draft is accepted; the version, declaration text, timestamp and actor UID are persisted and restored, and Gateway independently validates the acknowledgement. Existing ordinary signing, payment-sheet masking declarations and external-signature prerequisite declarations remain separate. The Payment Sheet authorisation pane remains visible when no rows are waiting and explains whether the signed-in user lacks current ED/delegation authority or there are simply no signed rows. Payment Sheet palette access and create/send are resolved against an active Member/Employee register identity; the role recorded for the requester is taken from that register, including IT Specialist, with no person/email allowlist. Existing requester roles, signer privacy, authoriser workflow and email-link routes remain unchanged.",
     "prohibitedChanges": [
@@ -926,6 +936,17 @@
         "tests/signature-firestore-diagnostics.test.mjs",
         "drive-gateway/tests/emailSignerIsolation.test.mjs",
         "drive-gateway/tests/controlled-authenticated-signing-flow.test.mjs"
+      ]
+    },
+    {
+      "id": "J5-CORE-PORTAL-INTERLINKS-2026-12-29",
+      "createdAt": "2026-12-29T07:40:00Z",
+      "prNumber": 1674,
+      "reason": "Owner-authorised 72-hour J5 shared portal navigation integration repair. Adds authenticated-module-registry-gated navigation links only. No portal workflows, data, roles, approval/signing authority, connectivity switches, Firestore rules, secrets or feature flags are changed. Every affected portal's independent lock tests remain mandatory.",
+      "files": [
+        "src/components/ModuleInterlinkBar.jsx",
+        "tests/portal-workspace-navigation.test.mjs",
+        "docs/portal-protection/records/signature-portal.json"
       ]
     }
   ],
