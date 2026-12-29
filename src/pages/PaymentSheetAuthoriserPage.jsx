@@ -10,12 +10,12 @@ import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 const panel={width:"calc(100% - 24px)",maxWidth:980,boxSizing:"border-box",margin:"12px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
 const input={width:"100%",boxSizing:"border-box",padding:10,border:"1px solid var(--border)",borderRadius:6,background:"var(--surface)",color:"var(--text)"};
-const DECLARATION_VERSION="IRPA-PAYMENT-SHEET-AUTHORISER-ACCESS-1.0";
-const DECLARATION_TEXT="I confirm that I am entering the Payment Sheet authorisation category as the selected Executive Director or current ED delegate. I understand that the Gateway verifies my signed-in identity and current authority before opening this confidential document or accepting a decision.";
+const ACCESS_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-AUTHORISER-ACCESS-1.0";
+const ACCESS_DECLARATION_TEXT="I confirm that I am entering the Payment Sheet authorisation category as the selected Executive Director or current ED delegate. I understand that the Gateway verifies my signed-in identity and current authority before opening this confidential document or accepting a decision.";
 const terminalStatuses=new Set(["AUTHORISED","REJECTED","PARTIALLY_AUTHORISED"]);
 
-export default function PaymentSheetAuthoriserPage({token=""}){
- const sheetId=String(token||"").split(".")[0];
+export default function PaymentSheetAuthoriserPage({sheetId=""}){
+ sheetId=String(sheetId||"").trim();
  const validSheetId=/^[A-Za-z0-9_-]{8,80}$/.test(sheetId);
  const [authReady,setAuthReady]=useState(false),[user,setUser]=useState(null);
  const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[authBusy,setAuthBusy]=useState(false),[authError,setAuthError]=useState("");
@@ -94,7 +94,7 @@ export default function PaymentSheetAuthoriserPage({token=""}){
    const idToken=await current.getIdToken(true);
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser/access-declaration",{
     method:"POST",headers:{"Authorization":"Bearer "+idToken,"content-type":"application/json","Accept":"application/json"},
-    body:JSON.stringify({accepted:true,version:DECLARATION_VERSION,text:DECLARATION_TEXT}),credentials:"omit",cache:"no-store"
+    body:JSON.stringify({accepted:true,version:ACCESS_DECLARATION_VERSION,text:ACCESS_DECLARATION_TEXT}),credentials:"omit",cache:"no-store"
    });
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"The Gateway did not accept the access declaration.");
@@ -148,7 +148,7 @@ export default function PaymentSheetAuthoriserPage({token=""}){
  if(!validSheetId)return <main style={panel} role="alert">This authoriser invitation is invalid. Ask the requester to resend the confidential Payment Sheet email.</main>;
  if(!authReady)return <main style={panel}><p role="status">Checking your IRPA sign-in…</p></main>;
  if(!user)return <main style={panel}>
-  <h2>Sign in to review the confidential Payment Sheet</h2>
+  <h2>Sign in and continue to review the confidential Payment Sheet</h2>
   <p>The email link identifies this document only. It does not open the document or authorise a payment. Sign in with the IRPA account currently assigned as the Executive Director or active ED delegate.</p>
   {authError&&<p role="alert">{authError}</p>}
   {recoveryStep==="idle"&&<form onSubmit={signIn}>
@@ -175,7 +175,7 @@ export default function PaymentSheetAuthoriserPage({token=""}){
   {notice&&<p role="status">{notice}</p>}
   {declarationRequired&&<section style={{border:"1px solid var(--border)",borderRadius:8,padding:12}}>
    <h3>Confidential access declaration</h3>
-   <p>{DECLARATION_TEXT}</p>
+   <p>{ACCESS_DECLARATION_TEXT}</p>
    <button type="button" style={button} onClick={acceptDeclaration} disabled={busy}>{busy?"Recording declaration…":"Accept and open this Payment Sheet"}</button>
   </section>}
   {loading&&<p role="status">Returning to the same Payment Sheet and retrieving its signed pages…</p>}
