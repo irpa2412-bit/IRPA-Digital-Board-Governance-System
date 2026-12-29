@@ -78,8 +78,7 @@ async function loadLetterheadPng() {
  * The field list is the caller's already-authorised form projection.
  */
 function setXlsxCellStyle(xml, cellReference, styleIndex) {
-  const escaped = cellReference.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
-  const expression = new RegExp("<c\\b([^>]*\\br=\"" + escaped + "\"[^>]*)>");
+  const expression = new RegExp("<c\\b([^>]*\\br=\"" + cellReference + "\"[^>]*)>");
   return xml.replace(expression, (whole, attributes) => {
     const updated = /\bs="/.test(attributes)
       ? attributes.replace(/\bs="[^"]*"/, "s=\"" + styleIndex + "\"")
