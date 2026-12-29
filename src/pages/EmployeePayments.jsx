@@ -137,12 +137,23 @@ export default function EmployeePayments({profile}){
  }
  async function resubmit(r){let declaration=r.signatureDeclaration;if(!declaration?.type){const type=window.prompt("Choose Internal completion or Requires external signature:","Internal completion");if(type===null)return;declaration={type};if(type==="Requires external signature"){declaration.externalSignerName=window.prompt("External signer name:","")||"";declaration.externalSignerRole=window.prompt("External signer role:","")||"";declaration.externalSignerEmail=window.prompt("External signer email:","")||"";}}setBusy(true);setError("");try{await api("/api/staff-form-workflow/requests/"+encodeURIComponent(r.id)+"/resubmit","POST",{signatureDeclaration:declaration});setMessage("Returned application resubmitted under the current route version.");await load();}catch(e){setError(e.message||"Resubmission failed.");}finally{setBusy(false);}}
  async function finance(r,decision){
-  const transactionReference=decision==="COMPLETE"?window.prompt("Enter bank/payment transaction reference:",""):"";
-  if(decision==="COMPLETE"&&!String(transactionReference||"").trim()){setError("A transaction reference is required to complete Finance processing.");return;}
+  const financeVerificationOnly=["FUNDS_AVAILABILITY_CONFIRMATION","EMERGENCY_LOAN_REQUEST"].includes(r.formType);
+  const transactionReference=decision==="COMPLETE"&&!financeVerificationOnly?window.prompt("Enter bank/payment transaction reference:",""):"";
+  if(decision==="COMPLETE"&&!financeVerificationOnly&&!String(transactionReference||"").trim()){setError("A transaction reference is required to complete Finance processing.");return;}
   const reason=decision==="RETURN"?window.prompt("Reason for returning to requester:",""):"";
   if(decision==="RETURN"&&reason===null)return;
   setBusy(true);setError("");
-  const financeFields={};if(decision==="COMPLETE"&&r.formType==="FUNDS_AVAILABILITY_CONFIRMATION"){for(const [key,label,numeric] of [["programme","Programme / activity",false],["budgetLine","Budget line / code",false],["fundingSource","Funding source",false],["availableBalance","Available budget balance",true],["committedAmount","Existing commitments (optional)",true],["confirmationBasis","Budget / ledger reference",false],["availabilityNotes","Finance verification notes",false]]){const value=window.prompt("Finance field — "+label+":","");if(value===null)return;if(key!=="committedAmount"&&!String(value).trim()){setError("Finance must complete "+label+".");return;}if(numeric&&String(value).trim()&&(!Number.isFinite(Number(value))||Number(value)<0)){setError(label+" must be a non-negative number.");return;}if(String(value).trim())financeFields[key]=numeric?Number(value):value;}}try{await api("/api/staff-form-workflow/requests/"+encodeURIComponent(r.id)+"/finance","POST",{decision,transactionReference,reason:reason||"",financeFields});setMessage(decision==="COMPLETE"?"Finance processing completed and recorded.":"Finance returned the request.");await load();}
+  const financeFields={};
+  if(decision==="COMPLETE"){
+   for(const field of (STAFF_FIELD_METADATA.get(r.formType)||[]).filter(item=>String(item.fieldOwner||"APPLICANT").toUpperCase()==="FINANCE")){
+    const value=window.prompt("Finance field — "+field.label+(field.required===false?" (optional)":"")+":","");
+    if(value===null){setBusy(false);return;}
+    if(field.required!==false&&!String(value).trim()){setError("Finance must complete "+field.label+".");setBusy(false);return;}
+    if(field.type==="number"&&String(value).trim()&&(!Number.isFinite(Number(value))||Number(value)<0)){setError(field.label+" must be a non-negative number.");setBusy(false);return;}
+    if(String(value).trim())financeFields[field.name]=field.type==="number"?Number(value):value;
+   }
+  }
+  try{await api("/api/staff-form-workflow/requests/"+encodeURIComponent(r.id)+"/finance","POST",{decision,transactionReference,reason:reason||"",financeFields});setMessage(decision==="COMPLETE"?(financeVerificationOnly?"Finance verification completed and routed for ED-office decision.":"Finance processing completed and recorded."):"Finance returned the request.");await load();}
   catch(e){setError(e.message||"Finance action failed.");}finally{setBusy(false);}
  }
  const updateStage=(index,key,value)=>setStages(old=>old.map((s,i)=>i===index?{...s,[key]:value}:s));
