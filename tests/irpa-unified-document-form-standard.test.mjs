@@ -53,7 +53,7 @@ test("the Donor Invoice keeps donor particulars, amount wording, and receiving-b
   for (const label of ["Donor Name","Donor Address","Grant Reference","Funding Agreement Date","Funding Period","Description","Payment Due Date"]) {
     assert.ok(workspace.includes(label), "missing historical donor-invoice label: " + label);
   }
-  assert.match(output, /const wordsAfterIndex = dateFieldIndex >= 0 \? dateFieldIndex : amountFieldIndex/);
+  assert.match(output, /showAmountWordsWithDate/);
   assert.match(output, /Request reference only — no public verification URL/);
   assert.match(output, /amountInWords\(/);
   assert.match(output, /"Amount in words"/);
@@ -101,7 +101,7 @@ test("Excel download contains the IRPA emblem, letterhead details, styled headin
     const sheetXml = await zip.file("xl/worksheets/sheet1.xml").async("string");
     assert.match(drawing, /IRPA Emblem/);
     assert.match(drawing, /r:embed="rId1"/);
-    assert.match(drawing, /IRPA Verification QR/);
+    assert.match(drawing, /IRPA Document Reference QR/);
     assert.match(drawing, /r:embed="rId2"/);
     assert.ok((await zip.file("xl/drawings/_rels/drawing1.xml.rels").async("string")).includes('Target="../media/irpa-qr.png"'));
     assert.ok(zip.file("xl/media/irpa-qr.png"));
@@ -113,6 +113,7 @@ test("Excel download contains the IRPA emblem, letterhead details, styled headin
     const parsed = XLSX.read(bytes, { type: "array" });
     const rows = XLSX.utils.sheet_to_json(parsed.Sheets["IRPA Form"], { header: 1 });
     assert.equal(rows[0][1], "IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)");
+    assert.equal(rows[4][2], "Scan to verify");
     assert.equal(rows[5][0], "DONOR INVOICE");
     assert.ok(rows.some(row => row[0] === "Donor Name" && row[1] === "Example Funder"));
     assert.ok(rows.some(row => row[0] === "Verification URL" && String(row[1]).includes("irpa.or.tz/verify/")));
