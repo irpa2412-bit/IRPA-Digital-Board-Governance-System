@@ -154,6 +154,9 @@ test("delegated authoriser invitation requires Firebase sign-in and reviews the 
  await expect(page.getByText("Page 2 of 2")).toBeVisible();
  await expect(page.locator('canvas[aria-label="Payment Sheet page 1"]')).toHaveAttribute("data-rendered","true");
  await expect(page.locator('canvas[aria-label="Payment Sheet page 2"]')).toHaveAttribute("data-rendered","true");
+ const pageRenderTimes=await page.locator('canvas[data-rendered="true"]').evaluateAll(nodes=>nodes.map(node=>Number(node.getAttribute("data-render-ms"))));
+ expect(pageRenderTimes.length).toBeGreaterThanOrEqual(2);
+ for(const elapsedMs of pageRenderTimes)expect(elapsedMs,"each signed PDF page must render in under 45 seconds").toBeLessThan(45000);
  await page.screenshot({path:"artifacts/payment-sheet-authoriser-open-authenticated.png",fullPage:true});
  await page.reload();
  await expect(page.getByText("Signer One")).toBeVisible();
