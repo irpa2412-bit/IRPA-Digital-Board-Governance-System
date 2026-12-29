@@ -2,7 +2,6 @@ import {test,expect} from "playwright/test";
 import {createHash} from "node:crypto";
 import {PDFDocument} from "pdf-lib";
 
- fix/payment-bearer-full-document-lifecycle-20261228
 const firstRow={signerId:"row-one",signerName:"Payee One",amount:90000,currency:"TZS",signedAt:"2026-12-28T06:00:00.000Z"};
 const secondRow={signerId:"row-two",signerName:"Payee Two",amount:120000,currency:"TZS",signedAt:"2026-12-28T06:05:00.000Z"};
 
@@ -248,7 +247,6 @@ test("forwarded authoriser invitation cannot open confidential rows without sign
  await expect(page.getByText("Payee One")).toHaveCount(0);
  await expect(page.getByLabel("Decision for Payee One")).toHaveCount(0);
  await page.screenshot({path:test.info().outputPath("authoriser-login-required-phone.png"),fullPage:true});
- main
  await page.setViewportSize({width:1440,height:900});
  await expect(page.getByText("Payee One")).toBeVisible();
  await page.screenshot({path:test.info().outputPath("authoriser-authenticated-laptop.png"),fullPage:true});
@@ -272,7 +270,6 @@ test("forwarded authoriser invitation cannot open confidential rows without sign
  ]);
 });
 
- fix/payment-bearer-full-document-lifecycle-20261228
 test("a forwarded authoriser invitation without sign-in exposes no payment rows or document",async({page})=>{
  let openCalls=0,rowReads=0,decisionWrites=0;
  await page.route("**/api/payment-sheets/PAY-test1234/**",async route=>{
@@ -298,7 +295,6 @@ test("a legacy authoriser payment session alone cannot expose signed rows or sub
  expect(openRequests).toBe(0);
  expect(rowReads).toBe(0);
  expect(decisionWrites).toBe(0);
- main
  await expect(page.getByText("Payee One")).toHaveCount(0);
  expect(openCalls).toBe(0);expect(rowReads).toBe(0);expect(decisionWrites).toBe(0);
 });
@@ -316,7 +312,6 @@ test("Gateway rejects a signed-in authoriser immediately after ED delegation is 
  await expect(page.getByRole("alert")).toContainText("The assigned authoriser is no longer delegated.");
 });
 
- fix/payment-bearer-full-document-lifecycle-20261228
 test("a redeemed authoriser invitation cannot be replayed even by a signed-in account",async({page})=>{
  const pdf=await signedPdfFixture();let openCount=0,decided=false;
  await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{
@@ -337,6 +332,7 @@ test("a redeemed authoriser invitation cannot be replayed even by a signed-in ac
  await page.reload();
  await expect(page.getByRole("alert")).toContainText("already been redeemed");
  expect(openCount).toBe(2);
+});
 
 test("replayed authoriser bearer invitation still requires authenticated sign-in",async({page})=>{
  let openRequests=0;
@@ -345,5 +341,4 @@ test("replayed authoriser bearer invitation still requires authenticated sign-in
  await expect(page.getByLabel("IRPA registered email")).toBeVisible();
  expect(openRequests).toBe(0);
  await expect(page.getByText("Payee One")).toHaveCount(0);
- main
 });
