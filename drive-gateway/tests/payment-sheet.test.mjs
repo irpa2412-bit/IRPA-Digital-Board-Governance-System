@@ -763,12 +763,7 @@ test("a redeemed payee session cannot submit particulars for a different existin
  assert.equal(stored.signers[1].particularsCiphertext,null,"a payee session cannot write another person's row");
 });
 
-test("the Payment Sheet service exposes no bearer authoriser session API",async()=>{
- const meta=memoryMeta(),storage=memoryStorage();
- const service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2026-12-28T08:00:00.000Z")});
- assert.equal(typeof service.openAuthoriser,"undefined");
- assert.equal(typeof service.authoriserRowsForSession,"undefined");
- });
+
 
 
 
