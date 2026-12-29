@@ -397,6 +397,7 @@ test("the Gateway rejects signed-in requester self-authorisation even if the req
  assert.equal(response.status,403);
  assert.equal((await response.json()).code,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
  assert.equal((await meta.get("paymentSheets",ID)).signers[0].status,"SIGNED");
+});
 
 test("the Gateway rejects requester self-authorisation even with a valid authenticated ED session",async()=>{
  const {meta,storage,authoriserToken}=await setup(record({requesterUid:"ed-1",documentOwnerUid:"ed-1",authoriserUid:"ed-1"}),{skipAuthoriserOpen:true});
