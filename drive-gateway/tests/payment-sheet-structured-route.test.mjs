@@ -48,7 +48,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   "finance-uid":{uid:"finance-uid",email:"finance@example.org",emailVerified:true}
  };
  const authority={uid:"ed-uid",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid",delegationId:null};
- let delegationActive=true;
+ let delegationActive=true,authoriserSession="";
  const ctx={
   firestore:meta,
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
