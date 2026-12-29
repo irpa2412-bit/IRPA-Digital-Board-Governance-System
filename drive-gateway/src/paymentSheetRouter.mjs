@@ -403,20 +403,6 @@ export async function handlePaymentSheetRoute(request,ctx){
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
 
-   if(method==="POST"&&authorisationMatch){
-    const user=await requireFreshUser(ctx,request);
-    if(typeof ctx.resolvePaymentSheetAuthoriser!=="function")throw fail("The authenticated Executive Director/delegation resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
-    const authority=await ctx.resolvePaymentSheetAuthoriser(user);
-    if(!authority||String(authority.uid||"")!==String(user.uid||""))throw fail("The authenticated account no longer has current Payment Sheet authorisation authority.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
-    let body;try{body=await request.json();}catch{throw fail("Payment-sheet authorisation decisions are invalid.");}
-    const result=await withPaymentSheetLock(ctx,authorisationMatch[1],async()=>{
-     const record=await ctx.firestore.get("paymentSheets",authorisationMatch[1]);
-     if(record?.documentType!=="PAYMENT_SHEET"||record.authoriserStatus!=="ASSIGNED"||String(record.authoriserUid||"")!==String(user.uid||"")||String(record.authoriserEmail||"").trim().toLowerCase()!==String(user.email||"").trim().toLowerCase())throw fail("The signed-in UID is not the selected authoriser for this Payment Sheet.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
-     if(String(record.requesterUid||"")===String(user.uid||"")||String(record.documentOwnerUid||"")===String(user.uid||""))throw fail("The requester/document owner cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
-     return service.authoriseRows({id:authorisationMatch[1],actor:user,authority,decisions:body.decisions,signature:body.signature,appUrl:ctx.appUrl});
-    });
-    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
-   }
   if(method==="POST"&&sendMatch){
    const user=await requireFreshUser(ctx,request);
    const requester=await requireRegisteredRequester(ctx,user);
