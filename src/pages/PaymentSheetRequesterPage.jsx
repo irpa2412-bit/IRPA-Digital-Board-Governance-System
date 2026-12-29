@@ -1,4 +1,5 @@
 import React,{useCallback,useEffect,useState} from "react";
+import {onAuthStateChanged} from "firebase/auth";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 
@@ -21,7 +22,15 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
   }catch(e){setError(e?.message||"The requester payment-sheet register is unavailable.");}
   finally{setLoading(false);}
  },[gateway,sheetId]);
- useEffect(()=>{refresh();},[refresh]);
+ useEffect(()=>{
+  let active=true;
+  const unsubscribe=onAuthStateChanged(auth,current=>{
+   if(!active)return;
+   if(current){refresh();return;}
+   setRecord(null);setError("Sign in as the payment-sheet requester.");setLoading(false);
+  });
+  return()=>{active=false;unsubscribe();};
+ },[refresh]);
  const assignAuthoriser=async()=>{
   setError("");setAuthoriserMessage("");
   const email=authoriserEmail.trim().toLowerCase();
