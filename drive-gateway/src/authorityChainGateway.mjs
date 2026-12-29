@@ -95,16 +95,15 @@ export function createAuthorityChainGatewayRouter(deps = {}) {
       readPcuContext(env,token)
     ]);
     const personnelRecords = [
-      ...employeeDocs.map(raw => ({...firestoreDocumentToPlain(raw),id:documentId(raw),tenantId:"irpa",recordType:"EMPLOYEE",recordRef:`EMPLOYEES:${documentId(raw)}`})),
-      ...memberDocs.map(raw => ({...firestoreDocumentToPlain(raw),id:documentId(raw),tenantId:"irpa",recordType:"MEMBER",recordRef:`MEMBERS:${documentId(raw)}`}))
+      ...employeeDocs.map(raw => ({...firestoreDocumentToPlain(raw),id:documentId(raw),tenantId:clean(firestoreDocumentToPlain(raw)?.tenantId || firestoreDocumentToPlain(raw)?.institutionalTenantId),recordType:"EMPLOYEE",recordRef:`EMPLOYEES:${documentId(raw)}`})),
+      ...memberDocs.map(raw => ({...firestoreDocumentToPlain(raw),id:documentId(raw),tenantId:clean(firestoreDocumentToPlain(raw)?.tenantId || firestoreDocumentToPlain(raw)?.institutionalTenantId),recordType:"MEMBER",recordRef:`MEMBERS:${documentId(raw)}`}))
     ].filter(record => clean(record.uid || record.firebaseAuthUid || record.authUid) === subjectUid);
     const appointments = appointmentDocs.map(raw => ({
       ...firestoreDocumentToPlain(raw),
       id:documentId(raw),
       recordRef:`ADMINISTRATIVE_PROFILES:APPOINTMENT:${documentId(raw)}`,
       sourceRef:`ADMINISTRATIVE_PROFILES:APPOINTMENT:${documentId(raw)}`,
-      sourcePortal:"ADMINISTRATIVE_PROFILES",
-      tenantId:"irpa"
+      sourcePortal:"ADMINISTRATIVE_PROFILES"
     }));
     const distribution = distributePcuUidContextToAdministrativeProfiles({
       principal,
@@ -135,7 +134,7 @@ export function createAuthorityChainGatewayRouter(deps = {}) {
     };
   }
 
-  async function authorizeInquiry({ principal, requesterPortal, sourcePortal, subjectUid, purpose, request, env }) {
+  async function authorizeInquiry({ principal, requesterPortal, sourcePortal, subjectUid, purpose, request, env, claims }) {
     if (requesterPortal === "ADMINISTRATIVE_PROFILES" && sourcePortal === "PCU") {
       if (principal.uid === subjectUid) return { allowed: true };
       const token = await getFirestoreAdminAccessToken(env);
@@ -149,7 +148,7 @@ export function createAuthorityChainGatewayRouter(deps = {}) {
         return { allowed: false };
       const session = await readAccessAuthoritySession(env,principal.uid,sessionId);
       if (!session?.authorityRole) return { allowed: false };
-      await verifyGatewaySigningAuthority(env,{uid:principal.uid,email:"",token:"",firebaseClaims:{}},session.authorityRole);
+      await verifyGatewaySigningAuthority(env,{uid:principal.uid,email:String(claims?.email||""),token:claims?.token,firebaseClaims:claims?.firebaseClaims||{}},session.authorityRole);
       return { allowed: true };
     }
     return { allowed: false };
