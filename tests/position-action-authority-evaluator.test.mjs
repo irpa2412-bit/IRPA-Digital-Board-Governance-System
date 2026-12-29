@@ -54,12 +54,12 @@ test("revoked delegation is refused",()=>{
 test("expired direct appointment is refused and not replaced by a title match",()=>{
   const result=evaluate({appointments:[appointment({effectiveTo:"2026-12-01"})]});
   assert.equal(result.decision,"DENY");
-  assert.equal(result.reasonCode,"NO_CURRENT_APPOINTMENT_OR_DELEGATION");
+  assert.equal(result.reasonCode,"APPOINTMENT_EXPIRED");
 });
 test("revoked direct appointment is refused",()=>{
   const result=evaluate({appointments:[appointment({status:"REVOKED",revokedAt:"2026-12-20"})]});
   assert.equal(result.decision,"DENY");
-  assert.equal(result.reasonCode,"NO_CURRENT_APPOINTMENT_OR_DELEGATION");
+  assert.equal(result.reasonCode,"APPOINTMENT_REVOKED");
 });
 test("self-approval is refused even with a current appointment",()=>{
   const result=evaluate({appointments:[appointment()],requesterUid:"person-1"});
