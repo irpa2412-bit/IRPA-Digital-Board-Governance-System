@@ -117,8 +117,10 @@ export function buildIrpaFormWorkbook({
     { s: { r: 1, c: 0 }, e: { r: 1, c: 1 } },
     { s: { r: rows.findIndex(row => row[0] === "PARTICULARS"), c: 0 }, e: { r: rows.findIndex(row => row[0] === "PARTICULARS"), c: 1 } }
   ];
-  sheet["!freeze"] = { xSplit: 0, ySplit: 7, topLeftCell: "A8", activePane: "bottomLeft", state: "frozen" };
-  sheet["!autofilter"] = { ref: "A7:B" + Math.max(7, rows.length - 2) };
+  const headerRow = rows.findIndex(row => row[0] === "PARTICULARS");
+  const firstDataRow = headerRow + 2;
+  sheet["!freeze"] = { xSplit: 0, ySplit: headerRow + 1, topLeftCell: "A" + firstDataRow, activePane: "bottomLeft", state: "frozen" };
+  sheet["!autofilter"] = { ref: "A" + (headerRow + 1) + ":B" + Math.max(firstDataRow, rows.length - 2) };
   sheet["!pageSetup"] = { orientation: "portrait", paperSize: 9, fitToWidth: 1, fitToHeight: 0 };
   sheet["!margins"] = { left: 0.25, right: 0.25, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.2 };
   const workbook = XLSX.utils.book_new();
