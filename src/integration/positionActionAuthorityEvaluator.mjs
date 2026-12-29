@@ -48,8 +48,21 @@ export function evaluatePositionActionAuthority({
   if (activeActorRows.length === 1) {
     const appointment = activeActorRows[0];
     const refs = [appointment.sourceRef, appointment.positionSourceRef, appointment.personSourceRef, appointment.appointmentLetterSourceRef];
-    if (!clean(appointment.appointmentUid) || !clean(appointment.appointmentLetterDocumentUid))
-      return result("DENY", "APPOINTMENT_LETTER_UID_REQUIRED", "The appointment has no linked system-UID-stamped appointment letter.", refs);
+    if (!clean(appointment.appointmentUid))
+      return result("DENY", "APPOINTMENT_UID_REQUIRED", "The current appointment has no stable appointment UID.", refs);
+    if (!clean(appointment.appointmentLetterDocumentUid)) {
+      // One-time 30-day compliance window set by the 29 Dec 2026 owner decision.
+      // Position/person/appointment UIDs, current status, scope and limits remain mandatory.
+      const graceOpensAt = Date.parse("2026-12-29T00:00:00+03:00");
+      const graceClosesAt = Date.parse("2027-01-28T00:00:00+03:00");
+      if (Number(now) < graceOpensAt || Number(now) >= graceClosesAt)
+        return result("DENY", "APPOINTMENT_COMPLIANCE_GRACE_EXPIRED", "The 30-day appointment compliance period has closed; appointed-officer functions are suspended until the system-UID-stamped appointment letter is linked.", refs);
+      if (!scopeMatches(appointment.scope, scope))
+        return result("DENY", "APPOINTMENT_SCOPE_NOT_GRANTED", "The current appointment does not record this exact action scope.", refs);
+      if (clean(appointment.limits))
+        return result("INDETERMINATE", "APPOINTMENT_LIMITS_REQUIRE_REVIEW", "Appointment limits are recorded but cannot be safely evaluated by the current action resolver.", refs);
+      return result("ALLOW", "APPOINTMENT_COMPLIANCE_GRACE_PERIOD", "Existing appointment-scoped functions remain available during the one-time 30-day compliance period; the stamped appointment letter must be linked before the deadline.", refs, "APPOINTEE_GRACE");
+    }
     if (!scopeMatches(appointment.scope, scope))
       return result("DENY", "APPOINTMENT_SCOPE_NOT_GRANTED", "The current appointment does not record this exact action scope.", refs);
     if (clean(appointment.limits))
