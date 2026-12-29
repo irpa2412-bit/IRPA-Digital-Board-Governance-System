@@ -219,7 +219,7 @@ export async function expandAllWorkspacePanes(page) {
       // secondary scrollIntoViewIfNeeded can re-align a nested scrollport behind
       // the fixed application chrome, so do not undo that measured position.
       await toggle.evaluate(element => new Promise(resolve => {
-        requestAnimationFrame(() => requestAnimationFrame(resolve));
+        window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
       }));
       fullyInViewport = await toggle.evaluate((element) => new Promise(resolve => {
         const rect = element.getBoundingClientRect();
@@ -229,7 +229,7 @@ export async function expandAllWorkspacePanes(page) {
           && rect.right <= window.innerWidth + 1;
         if (!withinViewport) { resolve(false); return; }
         let observer;
-        observer = new IntersectionObserver(entries => {
+        observer = new window.IntersectionObserver(entries => {
           observer.disconnect();
           resolve((entries[0]?.intersectionRatio || 0) > 0);
         });
