@@ -5,29 +5,24 @@
     "affectedPortals": [
       "GIS Mapping"
     ],
-    "reason": "Owner-authorised platform-wide contrast remediation. GIS Mapping is an eighth independent owner of the shared application shell, authentication controls and shared design tokens; its dedicated lock tests and exact baseline evidence remain mandatory.",
+    "reason": "Owner-authorized 72-hour repair window for Gateway-verified Finance Portfolio access: active Finance/accounting roles from the Employee Register or Member Register receive staff access; the Executive Director and Director of Internal Oversight receive supervisory read-only access. Scope is limited to src/App.jsx and the GIS Mapping repair-window/Change Record evidence files. No GIS-specific runtime, Firestore rules, secrets, feature flags, deployment settings, or email-link signing changes.",
     "files": [
-      "docs/portal-protection/portal-register.json",
-      "docs/portal-protection/windows/gis-mapping.json",
-      "docs/portal-protection/records/gis-mapping.json",
       "src/App.jsx",
-      "src/firebase/auth.js",
-      "src/styles/tokens.css"
+      "docs/portal-protection/windows/gis-mapping.json",
+      "docs/portal-protection/records/gis-mapping.json"
     ],
-    "expectedEffect": "Apply the approved shared contrast-token corrections and explicit sign-in labels without changing GIS-specific source, data, map behaviour, permissions, Worker routes or Firestore rules. The synthetic audit identity remains build-scoped to the contrast workflow only.",
+    "expectedEffect": "Expose Finance Portfolio to active Finance/accounting identities verified by the Gateway against the Employee Register or Member Register. The Executive Director and Director of Internal Oversight retain supervisory read-only access. Finance data access is authenticated and Gateway-controlled; actual approval authority remains governed by the existing appointment/delegation checks. No GIS-specific source, data, map behavior, permissions, Worker routes or Firestore rules change.",
     "prohibitedChanges": [
-      "Do not change GIS Mapping or any other portal source files in this PR.",
-      "Do not change Worker routes, Firestore rules, deployment workflows, the protection policy or guard script.",
-      "Do not alter another portal's register entry, window, Change Record, lock tests or permissions.",
-      "Do not merge or deploy this PR as part of this maintenance authorization.",
-      "Do not change GIS-specific runtime source, map data, GIS permissions, Worker routes or Firestore rules.",
-      "Do not introduce a synthetic identity, test credential or audit fixture into production builds.",
+      "Do not change GIS-specific runtime source, map data, GIS permissions, GIS Worker routes or GIS collections.",
+      "Do not change Firestore rules or publish rules.",
+      "Do not change secrets, feature flags, deployment settings or the existing email-link signing system.",
+      "Do not alter any unrelated portal, authorization, retention, audit or deployment behavior.",
       "Do not weaken any portal lock test, security gate or production deployment control."
     ]
   },
   "repairWindow": {
-    "openedAt": "2026-12-05T04:28:03Z",
-    "lastActivityAt": "2026-12-05T04:28:03Z",
+    "openedAt": "2026-12-29T06:58:06.000Z",
+    "lastActivityAt": "2026-12-29T06:58:06.000Z",
     "emergency": false
   },
   "baseline": {
@@ -108,27 +103,36 @@
       "command": "renew",
       "reason": "72-hour owner-authorized Firestore Rules restructuring and necessary regression tests. Preserve all existing authorization boundaries, access permissions and security protections.",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-29T06:58:06.000Z",
+      "expiresAt": "2027-01-01T06:58:06.000Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "necessary 72-hour repair windows",
+      "command": "renew",
+      "reason": "Owner-authorized 72-hour repair window for Gateway-verified Finance Portfolio access: active Finance/accounting roles from the Employee Register or Member Register receive staff access; the Executive Director and Director of Internal Oversight receive supervisory read-only access. Scope is limited to src/App.jsx and the GIS Mapping repair-window/Change Record evidence files. No GIS-specific runtime, Firestore rules, secrets, feature flags, deployment settings, or email-link signing changes.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
     }
   ],
   "activeAmendment": {
-    "id": "SHARED-EMPLOYEE-PAYMENTS-2026-12-19",
-    "createdAt": "2026-12-19T11:45:00Z",
+    "id": "SHARED-FINANCE-PORTFOLIO-ACCESS-2026-12-29",
+    "createdAt": "2026-12-29T06:58:06.000Z",
     "affectedPortals": [
       "GIS Mapping"
     ],
-    "reason": "Owner-authorized shared employee payment workflow migration. GIS Mapping is an independent co-owner of firestore.rules and src/App.jsx; the rules change is limited to the employee payment collections and the shell change exposes the Employee Payments Portal to current Employee Register identities. No GIS-specific collection, map data, GIS permission, Worker route or runtime behavior changes.",
+    "reason": "Owner-authorized 72-hour repair window for Gateway-verified Finance Portfolio access: active Finance/accounting roles from the Employee Register or Member Register receive staff access; the Executive Director and Director of Internal Oversight receive supervisory read-only access. Scope is limited to src/App.jsx and the GIS Mapping repair-window/Change Record evidence files. No GIS-specific runtime, Firestore rules, secrets, feature flags, deployment settings, or email-link signing changes.",
     "files": [
       "src/App.jsx",
-      "firestore.rules",
-      "firestore.staging.rules",
       "docs/portal-protection/windows/gis-mapping.json",
       "docs/portal-protection/records/gis-mapping.json"
     ],
-    "expectedEffect": "Retire direct browser writes to legacy staffPaymentRequests and deny direct browser read/write to staffFormWorkflowConfigs, staffFormWorkflowRequests and staffFormWorkflowAudit. New applications, approvals and settlement remain server-authorized through the employee payment Gateway. The shared app shell exposes Employee Payments to current Employee Register identities. GIS Mapping data, permissions, maps and routes remain unchanged.",
+    "expectedEffect": "Expose Finance Portfolio to active Finance/accounting identities verified by the Gateway against the Employee Register or Member Register. The Executive Director and Director of Internal Oversight retain supervisory read-only access. Finance data access is authenticated and Gateway-controlled; actual approval authority remains governed by the existing appointment/delegation checks. No GIS-specific source, data, map behavior, permissions, Worker routes or Firestore rules change.",
     "prohibitedChanges": [
-      "Do not change any GIS collection rules or GIS data.",
-      "Do not change GIS permissions, map data, Worker routes or GIS-specific runtime source.",
-      "Do not alter any unrelated Firestore collection, role, authorization, retention, audit or deployment rule.",
+      "Do not change GIS-specific runtime source, map data, GIS permissions, GIS Worker routes or GIS collections.",
+      "Do not change Firestore rules or publish rules.",
+      "Do not change secrets, feature flags, deployment settings or the existing email-link signing system.",
+      "Do not alter any unrelated portal, authorization, retention, audit or deployment behavior.",
       "Do not weaken any portal lock test, security gate or production deployment control."
     ],
     "lockTests": [
@@ -158,6 +162,33 @@
         "Do not change any GIS collection rules or GIS data.",
         "Do not change GIS permissions, map data, Worker routes or GIS-specific runtime source.",
         "Do not alter any unrelated Firestore collection, role, authorization, retention, audit or deployment rule.",
+        "Do not weaken any portal lock test, security gate or production deployment control."
+      ],
+      "lockTests": [
+        "tests/gis-mapping-portal.test.mjs",
+        "tests/gis-plot-extractor.test.mjs",
+        "tests/gis-plot-extractor-files.test.mjs",
+        "tests/gis-workspace-integration.test.mjs"
+      ]
+    },
+    {
+      "id": "SHARED-FINANCE-PORTFOLIO-ACCESS-2026-12-29",
+      "createdAt": "2026-12-29T06:58:06.000Z",
+      "affectedPortals": [
+        "GIS Mapping"
+      ],
+      "reason": "Owner-authorized 72-hour repair window for Gateway-verified Finance Portfolio access: active Finance/accounting roles from the Employee Register or Member Register receive staff access; the Executive Director and Director of Internal Oversight receive supervisory read-only access. Scope is limited to src/App.jsx and the GIS Mapping repair-window/Change Record evidence files. No GIS-specific runtime, Firestore rules, secrets, feature flags, deployment settings, or email-link signing changes.",
+      "files": [
+        "src/App.jsx",
+        "docs/portal-protection/windows/gis-mapping.json",
+        "docs/portal-protection/records/gis-mapping.json"
+      ],
+      "expectedEffect": "Expose Finance Portfolio to active Finance/accounting identities verified by the Gateway against the Employee Register or Member Register. The Executive Director and Director of Internal Oversight retain supervisory read-only access. Finance data access is authenticated and Gateway-controlled; actual approval authority remains governed by the existing appointment/delegation checks. No GIS-specific source, data, map behavior, permissions, Worker routes or Firestore rules change.",
+      "prohibitedChanges": [
+        "Do not change GIS-specific runtime source, map data, GIS permissions, GIS Worker routes or GIS collections.",
+        "Do not change Firestore rules or publish rules.",
+        "Do not change secrets, feature flags, deployment settings or the existing email-link signing system.",
+        "Do not alter any unrelated portal, authorization, retention, audit or deployment behavior.",
         "Do not weaken any portal lock test, security gate or production deployment control."
       ],
       "lockTests": [
