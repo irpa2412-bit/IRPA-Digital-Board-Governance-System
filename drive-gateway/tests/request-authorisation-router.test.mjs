@@ -155,14 +155,26 @@ test("rejection requires a reason and does not mutate the request", async () => 
   assert.equal((await f.store.get("requestAuthorisationRequests", id)).status, "PENDING_AUTHORISATION");
 });
 
-test("Executive Director requests route to the next eligible director, never self or Board Secretary", async () => {
+test("ED-originated request requires the ED's explicit eligible-officer selection", async () => {
   const f = fixture({ authorityRole: "Executive Director" });
+  const missing = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Governance", requestType: "Institutional request", title: "ED request"
+  });
+  assert.equal(missing.status, 422);
+  assert.equal((await missing.json()).code, "AUTHORISER_REQUIRED");
+  assert.equal(f.records.size, 0);
+
+  const optionsResponse = await call(f.route, "/api/requests-authorisation/authorisers?tier=2&category=Finance");
+  const options = (await optionsResponse.json()).authorisers;
+  assert.deepEqual(options.map(item => item.uid), ["dio-1", "dir-2"]);
+
   const response = await call(f.route, "/api/requests-authorisation/requests", "POST", {
-    category: "Governance", requestType: "Institutional request", title: "ED request", tier: 2
+    category: "Governance", requestType: "Institutional request", title: "ED request",
+    authorisingOfficerUid: "dir-2"
   });
   assert.equal(response.status, 201);
   const body = await response.json();
-  assert.equal(body.request.assigneeUid, "dio-1");
+  assert.equal(body.request.assigneeUid, "dir-2");
   assert.equal(body.request.resolverPortal, "FINANCE");
   assert.deepEqual(f.resolverCalls[0], { requesterId: "ed-1", portal: "FINANCE", docType: "REQUEST" });
   assert.notEqual(body.request.assigneeUid, "ed-1");
