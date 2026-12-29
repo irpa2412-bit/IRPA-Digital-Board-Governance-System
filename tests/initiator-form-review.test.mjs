@@ -75,4 +75,8 @@ test("form template review and authorised blank-template preview use the full-wi
  const source=await read("src/authorization/FormTemplateAuthorisationPanel.jsx");
  assert.match(source,/height:190px;object-fit:cover;object-position:top center/);
  assert.match(source,/height:190,objectFit:"cover",objectPosition:"top center"/);
+ assert.match(source,/class="field-list"/);
+ assert.match(source,/class="field"/);
+ assert.match(source,/blank-value/);
+ assert.match(source,/"Times New Roman",serif/);
 });
