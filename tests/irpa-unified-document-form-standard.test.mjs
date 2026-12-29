@@ -17,8 +17,8 @@ test("controlled documents use the 16 December stationery composition for final 
     'page.drawText("Reference: " + reference',
     'page.drawText("Date issued: " + dateText',
     'target.drawText(verificationUrl ? "Scan to verify" : (qrValue && !/DRAFT|NOT SUBMITTED/i.test(String(status||"")) ? "Request reference only" : "Draft review only"), {',
-    'page.drawText("NGO Registration No.: " + IRPA_REGISTRATION_NUMBER',
-    'page.drawText("Verify: " + verificationUrl'
+    'target.drawText("NGO Registration No.: " + IRPA_REGISTRATION_NUMBER',
+    'target.drawText("Verify: " + verificationUrl'
   ]) assert.ok(output.includes(required), "missing 16 December document element: " + required);
   assert.match(workspace, /async function renderLetterheadPdf\(\{spec,fields,issued\}\)/);
   assert.match(workspace, /return buildIrpaFormPdf\(/);
