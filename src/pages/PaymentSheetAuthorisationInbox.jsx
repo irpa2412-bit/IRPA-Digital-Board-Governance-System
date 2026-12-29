@@ -103,7 +103,7 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
    <button type="button" style={button} onClick={()=>void refresh()} disabled={loading||Boolean(busyId)}>Refresh</button>
   </div>
   {loading&&<p role="status">Checking pending authorisations…</p>}
-  {error&&<p role="alert">{error}</p>}
+  {error&&<p id="payment-sheet-authorisation-error" role="alert">{error}</p>}
   {signatureProfileError&&<p role="alert">{signatureProfileError}</p>}
   {message&&<p role="status">{message}</p>}
   {!loading&&!available&&<p role="status" data-testid="payment-sheet-authorisation-empty-reason">{availabilityReason}</p>}
