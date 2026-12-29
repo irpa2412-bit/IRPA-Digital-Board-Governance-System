@@ -79,4 +79,6 @@ test("form template review and authorised blank-template preview use the full-wi
  assert.match(source,/class="field"/);
  assert.match(source,/blank-value/);
  assert.match(source,/"Times New Roman",serif/);
+ assert.match(source,/class="field-meta"/);
+ assert.match(source,/"Times New Roman",serif/);
 });
