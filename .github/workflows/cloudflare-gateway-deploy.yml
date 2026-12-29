@@ -80,13 +80,13 @@ jobs:
             if (h.documentPathwayV2Enabled === false &&
                 h.documentPathwayV2Mode === "disabled" &&
                 h.documentPathwayV2CanaryCount === 0) {
-              fs.appendFileSync(process.env.GITHUB_OUTPUT, "already_rolled_back=true\\n");
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "already_rolled_back=true\n");
               console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},targetCommit:process.env.GIT_SHA,action:"safe-no-op-already-rolled-back"}));
               process.exit(0);
             }
             throw new Error("CURRENT_RELEASE_COMMIT_HAS_UNEXPECTED_DOCUMENT_PATHWAY_STATE");
           }
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, "already_rolled_back=false\\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "already_rolled_back=false\n");
           console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},targetCommit:process.env.GIT_SHA,action:"proceed"}));
           NODE
 
