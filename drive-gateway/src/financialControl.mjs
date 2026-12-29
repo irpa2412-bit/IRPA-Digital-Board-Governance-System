@@ -142,3 +142,42 @@ export function assertFafAuthorisationFreshness({ faf, now = new Date(), validit
   }
   return true;
 }
+
+
+/**
+ * Explicitly records the narrow ED-authorised overlap exception for ambiguous
+ * or open-ended budget lines supporting urgent institutional issues.
+ *
+ * authorityVerification must be produced by the existing Gateway authority
+ * mechanism after authenticating the acting officer and checking current
+ * authority/delegation. A client-supplied boolean or role label is not proof.
+ * This exception does not waive donor restrictions, statutory controls, or
+ * any separate Board approval requirement.
+ */
+export function assertBudgetLineOverlapPermitted({ overlap, authorityVerification }) {
+  if (!overlap || overlap.kind !== "ambiguous_or_open_ended") {
+    reject(409, "BUDGET_OVERLAP_SCOPE_INVALID", "The ED overlap exception applies only to ambiguous or open-ended budget lines.");
+  }
+  if (!clean(overlap.urgentIssue) || !clean(overlap.rationale) || !clean(overlap.auditUid)) {
+    reject(422, "BUDGET_OVERLAP_JUSTIFICATION_REQUIRED", "The urgent issue, rationale and audit reference are required for an authorised budget-line overlap.");
+  }
+  if (authorityVerification?.verified !== true ||
+      authorityVerification?.decision !== "approved" ||
+      authorityVerification?.authoritySource !== "gateway_authority_service" ||
+      !clean(authorityVerification?.decisionUid) ||
+      !clean(authorityVerification?.actorUid)) {
+    reject(403, "BUDGET_OVERLAP_ED_AUTHORIZATION_REQUIRED", "A current approval verified through the Gateway authority service is required before this budget-line overlap can proceed.");
+  }
+  if (overlap.donorRestricted === true || overlap.boardApprovalRequired === true) {
+    reject(403, "BUDGET_OVERLAP_HIGHER_APPROVAL_REQUIRED", "ED overlap authorization does not replace applicable donor consent or Board approval.");
+  }
+  return {
+    permitted: true,
+    kind: overlap.kind,
+    urgentIssue: clean(overlap.urgentIssue),
+    rationale: clean(overlap.rationale),
+    auditUid: clean(overlap.auditUid),
+    authorityDecisionUid: clean(authorityVerification.decisionUid),
+    actorUid: clean(authorityVerification.actorUid)
+  };
+}
