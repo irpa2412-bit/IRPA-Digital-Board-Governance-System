@@ -19,7 +19,32 @@ export default function PcuMandateJobDescriptionManager({user,isAdmin=false}){
  const importMissing=()=>runAction("Import missing IRPA baseline records",async()=>{
   let addedMandates=0,existingMandates=0,addedDescriptions=0,existingDescriptions=0;const batch=writeBatch(db);
   for(const item of model.mandates){const ref=doc(db,base,"mandates",item.id),snap=await getDoc(ref);if(snap.exists()){existingMandates++;continue;}batch.set(ref,{...item,tenantId:tenant,recordType:"MANDATE",permissionsActivated:false,createdByUid:user.uid,createdAt:serverTimestamp(),recordOrigin:"ACTUAL"});addedMandates++;}
-  for(const item of model.jobDescriptions){const ref=doc(db,base,"jobDescriptions",item.id),snap=await getDoc(ref);if(snap.exists()){existingDescriptions++;continue;}batch.set(ref,{...item,tenantId:tenant,recordType:"JOB_DESCRIPTION",permissionsActivated:false,createdByUid:user.uid,createdAt:serverTimestamp(),recordOrigin:"ACTUAL"});addedDescriptions++;}
+  for(const item of model.jobDescriptions){
+   const ref=doc(db,base,"jobDescriptions",item.id),snap=await getDoc(ref);
+   const isExecutiveDirector=item.positionId==="executive-director";
+   if(snap.exists()){
+    existingDescriptions++;
+    const existing=snap.data()||{};
+    const patch={};
+    if(!textValue(existing.positionUid)){
+     patch.positionUid="IRPA-PCU-POS-"+uid().replace(/-/g,"").toUpperCase();
+     patch.positionIdentityKey="PCU_POSITION_UID";
+     patch.positionUidGeneratedAt=serverTimestamp();
+     patch.positionUidGeneratedByUid=user.uid;
+     patch.positionUidGenerationVersion="PCU-UID-2026-12-29";
+    }
+    if(isExecutiveDirector){
+     patch.uidLifecycle="PERMANENT";
+     patch.identityPurpose="ORGANISATION_SYSTEM_OWNER";
+     patch.ownerIdentityDesignation="EXECUTIVE_DIRECTOR";
+    }
+    if(Object.keys(patch).length){batch.set(ref,{...patch,updatedAt:serverTimestamp()},{merge:true});addedDescriptions++;}
+    continue;
+   }
+   const positionUid=textValue(item.positionUid)||"IRPA-PCU-POS-"+uid().replace(/-/g,"").toUpperCase();
+   batch.set(ref,{...item,tenantId:tenant,recordType:"JOB_DESCRIPTION",positionUid,positionIdentityKey:"PCU_POSITION_UID",positionUidGeneratedAt:serverTimestamp(),positionUidGeneratedByUid:user.uid,positionUidGenerationVersion:"PCU-UID-2026-12-29",...(isExecutiveDirector?{uidLifecycle:"PERMANENT",identityPurpose:"ORGANISATION_SYSTEM_OWNER",ownerIdentityDesignation:"EXECUTIVE_DIRECTOR"}:{}),permissionsActivated:false,createdByUid:user.uid,createdAt:serverTimestamp(),recordOrigin:"ACTUAL"});
+   addedDescriptions++;
+  }
   writeAudit(batch,"PCU_OPERATING_MODEL_BASELINE_IMPORTED",{addedMandates,existingMandates,addedDescriptions,existingDescriptions,seedVersion:model.schemaVersion});
   if(addedMandates+addedDescriptions>0||true)await batch.commit();
   setMessage("Baseline import committed. Existing records were preserved; live registers will reflect the saved state.");return "baseline";
@@ -28,7 +53,7 @@ export default function PcuMandateJobDescriptionManager({user,isAdmin=false}){
   const title=textValue(name),id=(entryType==="MANDATE"?"custom-mandate-":"custom-jd-")+uid();if(!title)throw Error("Enter a title or position name.");
   let record;
   if(entryType==="MANDATE"){if(!textValue(mandate))throw Error("Enter the mandate statement.");const operatingRhythm=blankRhythm();operatingRhythm.DAILY=["Review assigned priorities, record work completed and escalate urgent issues."];operatingRhythm.WEEKLY=["Review progress against the work plan and submit a concise supervisor update."];operatingRhythm.MONTHLY=["Report outputs, indicators, resource use and risks."];operatingRhythm.QUARTERLY=["Review targets, risks and corrective actions."];operatingRhythm.ANNUALLY=["Contribute to annual planning, budgeting and performance review."];record={id,tenantId:tenant,recordType:"MANDATE",level,name:title,parentId:textValue(parent)||null,mandate:textValue(mandate),responsibilities:textValue(duties).split("\n").map(textValue).filter(Boolean),operatingRhythm,reportingLine:textValue(reportsTo),version:1,status:"DRAFT",additionalEntriesEnabled:true,permissionsActivated:false,createdByUid:user.uid,createdAt:serverTimestamp(),recordOrigin:"ACTUAL"};}
-  else{if(!textValue(purpose))throw Error("Enter the job purpose.");record={id,tenantId:tenant,recordType:"JOB_DESCRIPTION",positionId:id.replace("custom-jd-",""),title,department:textValue(parent)||"To be assigned",unit:"To be assigned",reportingLine:textValue(reportsTo),purpose:textValue(purpose),keyDuties:textValue(duties).split("\n").map(textValue).filter(Boolean),dailyActions:["Complete assigned tasks and maintain work/evidence logs.","Escalate urgent issues to the reporting supervisor."],weeklyActions:["Review work plan and report progress, blockers and dependencies."],monthlyActions:["Update KPIs and submit monthly activity/output report."],quarterlyActions:["Review targets, risks and corrective actions."],annualActions:["Contribute to annual planning and complete performance/development review."],authorityBoundary:"Draft description only; not an appointment, delegation, permission grant, signature authority or bank mandate.",status:"DRAFT_FOR_EXECUTIVE_DIRECTOR_REVIEW",version:1,additionalEntriesEnabled:true,permissionsActivated:false,createdByUid:user.uid,createdAt:serverTimestamp(),recordOrigin:"ACTUAL"};}
+  else{if(!textValue(purpose))throw Error("Enter the job purpose.");record={id,tenantId:tenant,recordType:"JOB_DESCRIPTION",positionId:id.replace("custom-jd-",""),positionUid:uid(),positionIdentityKey:"PCU_POSITION_UID",title,department:textValue(parent)||"To be assigned",unit:"To be assigned",reportingLine:textValue(reportsTo),purpose:textValue(purpose),keyDuties:textValue(duties).split("\n").map(textValue).filter(Boolean),dailyActions:["Complete assigned tasks and maintain work/evidence logs.","Escalate urgent issues to the reporting supervisor."],weeklyActions:["Review work plan and report progress, blockers and dependencies."],monthlyActions:["Update KPIs and submit monthly activity/output report."],quarterlyActions:["Review targets, risks and corrective actions."],annualActions:["Contribute to annual planning and complete performance/development review."],authorityBoundary:"Draft description only; not an appointment, delegation, permission grant, signature authority or bank mandate.",status:"DRAFT_FOR_EXECUTIVE_DIRECTOR_REVIEW",version:1,additionalEntriesEnabled:true,permissionsActivated:false,createdByUid:user.uid,createdAt:serverTimestamp(),recordOrigin:"ACTUAL"};}
   const batch=writeBatch(db),ref=doc(db,base,entryType==="MANDATE"?"mandates":"jobDescriptions",id);batch.set(ref,record);writeAudit(batch,entryType==="MANDATE"?"PCU_CUSTOM_MANDATE_CREATED":"PCU_CUSTOM_JOB_DESCRIPTION_CREATED",{recordId:id,title});await batch.commit();if(!(await getDoc(ref)).exists())throw Error("Write committed but read-back verification failed.");setName("");setParent("");setMandate("");setPurpose("");setDuties("");setReportsTo("");return id;
  });
  if(!isAdmin)return null;

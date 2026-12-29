@@ -763,9 +763,37 @@ test("a redeemed payee session cannot submit particulars for a different existin
  assert.equal(stored.signers[1].particularsCiphertext,null,"a payee session cannot write another person's row");
 });
 
+ fix/p1-authenticated-payment-authoriser-20261228
 test("the Payment Sheet service exposes no bearer authoriser session API",async()=>{
  const meta=memoryMeta(),storage=memoryStorage();
  const service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2026-12-28T08:00:00.000Z")});
  assert.equal(typeof service.openAuthoriser,"undefined");
  assert.equal(typeof service.authoriserRowsForSession,"undefined");
+
+test("authoriser invitation requires the assigned authenticated UID before showing even an empty sheet",async()=>{
+ const now=new Date("2026-12-28T08:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
+ const id="PAY-AUTH-EMPTY-1234",secret="d".repeat(64);
+ await meta.create("paymentSheets",id,{
+  id,documentType:"PAYMENT_SHEET",requesterUid:"requester-uid",documentOwnerUid:"requester-uid",
+  authoriserStatus:"ASSIGNED",authoriserUid:"delegate-uid",authoriserEmail:"delegate@example.org",
+  authoriserTokenHash:await sha256Hex(new TextEncoder().encode(secret)),authoriserTokenStatus:"issued",
+  authoriserTokenExpiresAt:new Date(now.getTime()+60_000).toISOString(),signers:[],audit:[]
+ });
+ const service=createPaymentSheetService({meta,storage,env:{},now:()=>now});
+ await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret}),
+  error=>error.code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
+ await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret,actorUid:"requester-uid"}),
+  error=>error.code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
+ const opened=await service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"});
+ assert.ok(opened.sessionToken,"only the assigned signed-in authoriser can redeem the invitation");
+ assert.deepEqual(opened.rows,[]);
+ let refreshed=await service.authoriserRowsForSession({id,sessionToken:opened.sessionToken});
+ assert.deepEqual(refreshed.rows,[]);
+ const record=await meta.get("paymentSheets",id);
+ record.signers=[{signerId:"row-owned",signerName:"Payee One",amount:90000,currency:"TZS",status:"SIGNED",confirmed:true,flagged:false,signedAt:"2026-12-28T08:01:00.000Z"}];
+ await meta.update("paymentSheets",id,record);
+ refreshed=await service.authoriserRowsForSession({id,sessionToken:opened.sessionToken});
+ assert.deepEqual(refreshed.rows.map(row=>row.signerId),["row-owned"]);
+ await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
+ main
 });

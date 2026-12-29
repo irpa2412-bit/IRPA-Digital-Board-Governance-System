@@ -42,12 +42,20 @@ test("every job description retains canonical role details and adds a complete o
  }
 });
 
-test("PCU exposes additive import and custom entry creation without overwriting existing records",()=>{
+test("PCU baseline import preserves existing content and backfills only missing Position UIDs",()=>{
  assert.match(pcu,/PcuMandateJobDescriptionManager/);
  assert.match(manager,/if\(snap\.exists\(\)\)\{existingMandates\+\+;continue;\}/);
- assert.match(manager,/if\(snap\.exists\(\)\)\{existingDescriptions\+\+;continue;\}/);
+ assert.match(manager,/if\(snap\.exists\(\)\)/);
+ assert.match(manager,/!textValue\(existing\.positionUid\)/);
+ assert.match(manager,/positionUidGenerationVersion:"PCU-UID-2026-12-29"/);
  assert.match(manager,/Add an additional entry/);
  assert.match(manager,/never replaced|never overwritten/i);
+});
+test("Executive Director PCU Position UID is marked permanent as organisation and system owner",()=>{
+ assert.match(manager,/item\.positionId==="executive-director"/);
+ assert.match(manager,/uidLifecycle:"PERMANENT"/);
+ assert.match(manager,/identityPurpose:"ORGANISATION_SYSTEM_OWNER"/);
+ assert.match(manager,/ownerIdentityDesignation:"EXECUTIVE_DIRECTOR"/);
 });
 
 test("PCU Firestore rules constrain new records to tenant admins and keep privileges disabled",()=>{
