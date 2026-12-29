@@ -122,8 +122,19 @@ export function evaluatePositionActionAuthority({
     return result("DENY", currentPrincipalRows.length ? "AMBIGUOUS_DELEGATOR_APPOINTMENT" : "DELEGATOR_APPOINTMENT_NOT_CURRENT",
       "The delegator does not have exactly one current appointment for this Position UID.", [delegation.sourceRef, ...principalAppointmentRows.map(x => x.sourceRef)]);
   const principal = currentPrincipalRows[0];
-  if (!clean(principal.appointmentUid) || !clean(principal.appointmentLetterDocumentUid))
-    return result("DENY", "DELEGATOR_APPOINTMENT_LETTER_UID_REQUIRED", "The delegator's appointment has no linked system-UID-stamped appointment letter.", [delegation.sourceRef, principal.sourceRef]);
+  if (!clean(principal.appointmentUid))
+    return result("DENY", "DELEGATOR_APPOINTMENT_UID_REQUIRED", "The delegator's current appointment has no stable Appointment UID.", [delegation.sourceRef, principal.sourceRef]);
+  if (!clean(principal.appointmentLetterDocumentUid)) {
+    const graceOpensAt = Date.parse("2026-12-29T00:00:00+03:00");
+    const graceClosesAt = Date.parse("2027-01-28T00:00:00+03:00");
+    if (Number(now) < graceOpensAt || Number(now) >= graceClosesAt)
+      return result("DENY", "APPOINTMENT_COMPLIANCE_GRACE_EXPIRED", "The delegator's appointment compliance grace period has closed; delegated functions are suspended until the system-UID-stamped appointment letter is linked.", [delegation.sourceRef, principal.sourceRef]);
+    if (!scopeMatches(principal.scope, scope))
+      return result("DENY", "DELEGATOR_APPOINTMENT_SCOPE_NOT_GRANTED", "The delegator's current appointment does not record this exact action scope.", [delegation.sourceRef, principal.sourceRef]);
+    if (clean(principal.limits))
+      return result("INDETERMINATE", "DELEGATOR_APPOINTMENT_LIMITS_REQUIRE_REVIEW", "The delegator's appointment limits cannot be safely evaluated.", [delegation.sourceRef, principal.sourceRef]);
+    return result("ALLOW", "APPOINTMENT_COMPLIANCE_GRACE_PERIOD", "The current delegation and delegator appointment remain valid during the one-time compliance window; the stamped appointment letter must be linked before the deadline.", [delegation.sourceRef, principal.sourceRef], "DELEGATE");
+  }
   if (!scopeMatches(principal.scope, scope))
     return result("DENY", "DELEGATOR_APPOINTMENT_SCOPE_NOT_GRANTED", "The delegator's current appointment does not record this exact action scope.", [delegation.sourceRef, principal.sourceRef]);
   if (clean(principal.limits))
