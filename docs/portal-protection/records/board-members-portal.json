@@ -193,7 +193,8 @@
       "quotedApproval": "Owner authorisation in chat: necessary 72-hour repair windows for the J1-J7 work.",
       "command": "renew",
       "reason": "J5 shared portal navigation integration; preserve portal-specific authority, connectivity switches, lock tests and prohibited-change boundaries.",
-      "prNumber": 1674
+      "prNumber": 1674,
+      "action": "owner-approved 72-hour renewal"
     }
   ],
   "activeAmendment": {
@@ -226,7 +227,8 @@
       "tests/portal-workspace-navigation.test.mjs",
       "tests/org-structure-portal-alignment.test.mjs",
       "tests/signature-authority-matrix.test.mjs"
-    ]
+    ],
+    "prNumber": 1674
   },
   "amendmentHistory": [
     {
@@ -338,7 +340,8 @@
         "tests/portal-workspace-navigation.test.mjs",
         "tests/org-structure-portal-alignment.test.mjs",
         "tests/signature-authority-matrix.test.mjs"
-      ]
+      ],
+      "prNumber": 1674
     }
   ],
   "pendingRenewalProposal": {
