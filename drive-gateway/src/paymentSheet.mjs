@@ -626,7 +626,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
   const getRecord=async id=>{const value=await meta.get("paymentSheets",id);if(!value)throw fail("Payment sheet not found.",404,"PAYMENT_SHEET_NOT_FOUND");return value;};
   const saveRecord=async record=>{await meta.update("paymentSheets",record.id,record);return record;};
   const provenanceFields=record=>({recordOrigin:record.recordOrigin,environment:record.environment,trialData:record.trialData===true,fixture:record.fixture===true,fixtureRunId:record.fixtureRunId||null,...(isStructuredPaymentSheet(record)?{}:{confidentialityLevel:record.confidentialityLevel||"L2"})});
-  const appendAudit=async(record,event)=>{record.audit.push(event);if(typeof audit?.write==="function")await audit.write(crypto.randomUUID(),{paymentSheetId:record.id,...provenanceFields(record),...event});};
+  const appendAudit=async(record,event)=>{if(!Array.isArray(record.audit))record.audit=[];record.audit.push(event);if(typeof audit?.write==="function")await audit.write(crypto.randomUUID(),{paymentSheetId:record.id,...provenanceFields(record),...event});};
   const appendReadAudit=async(record,{event,actorOffice,actorUid,capacity})=>meta.create("paymentSheets_audit",crypto.randomUUID(),{paymentSheetId:record.id,...provenanceFields(record),event,actorOffice:String(actorOffice||"UNKNOWN_OFFICE"),actorUid:String(actorUid||""),capacity:String(capacity||"UNKNOWN_CAPACITY"),at:now().toISOString()});
   const privatePut=async(path,bytes,contentType="application/pdf",classification=null)=>{
     if(typeof storage.put!=="function")throw fail("Private payment-sheet storage is unavailable.",503,"PAYMENT_SHEET_STORAGE_UNAVAILABLE");
@@ -1076,7 +1076,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       record.authoriserDelegationId=nomination.delegationId||null;
       const previousTokenHash=String(record.authoriserTokenHash||""),tokenSecret=randomHex(32),tokenHash=await sha256Hex(new TextEncoder().encode(tokenSecret));
       record.authoriserTokenHash=tokenHash;
-      record.authoriserTokenStatus="issued";record.authoriserTokenExpiresAt=null;
+      record.authoriserTokenStatus="issued";record.authoriserTokenExpiresAt=new Date(now().getTime()+7*24*60*60*1000).toISOString();
       record.authoriserTokenHistory=[...(record.authoriserTokenHistory||[]),...(previousTokenHash?[{tokenHash:previousTokenHash,status:"issued",issuedAt:record.authoriserTokenIssuedAt||now().toISOString(),authoriserUid:record.authoriserUid,delegationId:record.authoriserDelegationId||null}]:[]),{tokenHash,status:"issued",issuedAt:now().toISOString(),authoriserUid:nomination.uid,delegationId:nomination.delegationId||null}].slice(-50);
       record.authoriserSessionTokenHash=null;record.authoriserSessionStatus="revoked";record.authoriserSessionExpiresAt=null;
       let linkStatus="FAILED";
