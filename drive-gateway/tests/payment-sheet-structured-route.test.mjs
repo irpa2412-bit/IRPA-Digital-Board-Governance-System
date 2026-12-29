@@ -37,6 +37,8 @@ test("an unassigned authoriser never blocks payee invitations",async()=>{
  assert.equal(terms.status,200);
  const sent=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+created.id+"/send",{method:"POST"}),ctx);
  assert.equal(sent.status,200,"payee and payer links are sent without a delegated authoriser");
+ const sentRecord=await meta.get("paymentSheets",created.id);
+ assert.equal(sentRecord.signers[0].paymentInvitationExpiresAt,null,"issued payee invitation has no expiry before signing/submission");
  assert.equal(mail.filter(item=>item.kind==="signer").length,1);
  assert.equal(mail.filter(item=>item.kind==="owner").length,1);
  assert.equal(mail.some(item=>item.kind==="authoriser"||item.kind==="payment-sheet-signed-row-authoriser-notice"),false);
