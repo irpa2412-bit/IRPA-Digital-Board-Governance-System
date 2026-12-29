@@ -966,6 +966,7 @@ function syncPaneControlState(pane, heading) {
   if (!bar || !title || !button) return;
   const collapsed = pane.classList.contains(COLLAPSED_CLASS);
   title.textContent = heading.text;
+  bar.setAttribute("aria-label", "Toggle " + heading.text + " pane");
   title.setAttribute("aria-level", heading.level);
   title.setAttribute("aria-hidden", String(!collapsed));
   button.textContent = collapsed ? "EXPAND" : "COLLAPSE";
@@ -988,6 +989,9 @@ function ensurePaneControl(pane, nextId) {
   if (!bar) {
     bar = document.createElement("div");
     bar.className = BAR_CLASS;
+    bar.dataset.irpaPaneCollapseRibbon = "true";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("tabindex", "0");
     const title = document.createElement("span");
     title.className = TITLE_CLASS;
     title.setAttribute("role", "heading");
@@ -1056,36 +1060,49 @@ function WorkspacePaneCollapseControls() {
       scheduleScan();
     });
 
-    const handleClick = (event) => {
-      const target = event.target instanceof Element ? event.target : event.target?.parentElement;
-      const toggle = target?.closest("[data-irpa-pane-collapse-toggle]");
-      if (!toggle || !appRoot.contains(toggle)) return;
-      const pane = toggle.closest('[data-irpa-pane-enhanced="true"]');
-      if (!pane) return;
-
-      event.preventDefault();
-      event.stopPropagation();
+    const activatePaneRibbon = (ribbon, event) => {
+      const pane = ribbon.closest('[data-irpa-pane-enhanced="true"]');
+      const toggle = ribbon.querySelector("[data-irpa-pane-collapse-toggle]");
+      if (!pane || !toggle) return;
+      event?.preventDefault();
+      event?.stopPropagation();
 
       const collapsed = !pane.classList.contains(COLLAPSED_CLASS);
       pane.classList.toggle(COLLAPSED_CLASS, collapsed);
-      const title = pane.querySelector(":scope > ." + BAR_CLASS + " ." + TITLE_CLASS)?.textContent?.trim()
-        || "workspace pane";
+      const title = ribbon.querySelector("." + TITLE_CLASS)?.textContent?.trim() || "workspace pane";
       toggle.textContent = collapsed ? "EXPAND" : "COLLAPSE";
       toggle.setAttribute("aria-expanded", String(!collapsed));
       toggle.setAttribute("aria-label", (collapsed ? "Expand " : "Collapse ") + title);
+      ribbon.setAttribute("aria-label", "Toggle " + title + " pane");
       applyPaneToggleContrast(toggle, collapsed);
-      pane.querySelector(":scope > ." + BAR_CLASS + " ." + TITLE_CLASS)
-        ?.setAttribute("aria-hidden", String(!collapsed));
+      ribbon.querySelector("." + TITLE_CLASS)?.setAttribute("aria-hidden", String(!collapsed));
       syncPaneInertState(pane, collapsed);
+    };
+
+    const handleClick = (event) => {
+      const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+      const ribbon = target?.closest("[data-irpa-pane-collapse-ribbon]");
+      if (!ribbon || !appRoot.contains(ribbon)) return;
+      activatePaneRibbon(ribbon, event);
+    };
+
+    const handleKeyDown = (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+      const ribbon = target?.closest("[data-irpa-pane-collapse-ribbon]");
+      if (!ribbon || event.target !== ribbon || !appRoot.contains(ribbon)) return;
+      activatePaneRibbon(ribbon, event);
     };
 
     initialScan();
     appRoot.addEventListener("click", handleClick);
+    appRoot.addEventListener("keydown", handleKeyDown);
     observer.observe(appRoot, { childList: true, subtree: true });
 
     return () => {
       observer.disconnect();
       appRoot.removeEventListener("click", handleClick);
+      appRoot.removeEventListener("keydown", handleKeyDown);
       if (scanFrame) window.cancelAnimationFrame(scanFrame);
       pendingPanes.clear();
     };
