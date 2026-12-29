@@ -119,14 +119,12 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(sent.status,200);
  assert.equal(mail.filter(item=>item.kind==="signer").length,2);
  assert.equal(mail.filter(item=>item.kind==="owner").length,1);
- fix/payment-bearer-full-document-lifecycle-20261228
  assert.equal(mail.filter(item=>item.kind==="authoriser").length,0,"the delegated authoriser is not emailed at dispatch");
 
  assert.equal(mail.filter(item=>item.kind==="authoriser").length,1,"an identifier-only authoriser link is delivered; it does not carry a bearer secret");
   const authoriserEmailLink=new URL(mail.find(item=>item.kind==="authoriser").link);
   assert.equal(authoriserEmailLink.searchParams.get("emailSignToken"),"irpa-payment-authoriser."+sheetId);
   assert.equal(authoriserEmailLink.searchParams.get("emailSignToken").split(".").length,2,"authoriser email link contains no bearer credential");
- main
  const dispatchedRecord=await meta.get("paymentSheets",sheetId),issuedSecrets=[];
  assert.equal(dispatchedRecord.authoriserLinkDeliveryStatus,"WAITING_FOR_PAYEE_SIGNATURE");
  for(const message of mail.filter(item=>item.kind==="signer")){
@@ -140,11 +138,9 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   assert.notEqual(row.tokenHash,parts[2],"only the SHA-256 token hash is persisted");
   issuedSecrets.push(parts[2]);
  }
- fix/payment-bearer-full-document-lifecycle-20261228
  assert.equal(new Set(issuedSecrets).size,2,"payee invitations use independent random secrets");
 
  assert.equal(new Set(issuedSecrets).size,2,"payee invitations use independent random secrets; authoriser identity is authenticated separately");
- main
  for(const secret of issuedSecrets)assert.equal(JSON.stringify(dispatchedRecord).includes(secret),false,"raw bearer secrets are never persisted");
  const firstRowId=createdData.signers[0].signerId,secondRowId=createdData.signers[1].signerId;
  const firstOldLink=new URL(mail.find(item=>item.kind==="signer"&&item.email==="requester@example.org").link);
@@ -216,11 +212,9 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  };
  delegationActive=false;
  const firstId=await signRow({index:0,user:"requester-uid",email:"requester@example.org"});
- fix/payment-bearer-full-document-lifecycle-20261228
  assert.equal(mail.filter(item=>item.kind==="authoriser-signed-payee").length,1,"the assigned authoriser is emailed immediately after the first payee finalises signing");
 
  assert.equal(mail.filter(item=>item.kind==="payment-sheet-signed-row-authoriser-notice").length,0,"a revoked delegate does not receive a stale signed-row notice");
- main
  current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["SIGNED","SENT"]);
  assert.equal(current.status,"IN_PROGRESS","a partially signed structured sheet remains in progress");
@@ -262,7 +256,6 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const assignedRegister=await call("/api/payment-sheets/"+sheetId+"/manage");
  assert.equal((await assignedRegister.json()).canReassignAuthoriser,false,"a valid authoriser removes the reassignment prompt");
 
- fix/payment-bearer-full-document-lifecycle-20261228
  const requesterDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"requester-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}});
  assert.equal(requesterDecision.status,403,"the requester cannot authorise their own payment sheet");
  const edTasks=await call("/api/payment-sheets/authorisation-tasks",{user:"ed-uid"});
@@ -355,7 +348,6 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   assert.deepEqual(current.compiledAuthorisedSignerIds,[firstId]);
   assert.equal(await sha256Hex(afterFirstCompiledBytes),current.compiledSheetHash);
   
- main
  const secondId=await signRow({index:1,user:"two-uid",email:"two@example.org"});
  const currentAuthoriserNotice=mail.filter(item=>item.kind==="payment-sheet-signed-row-authoriser-notice").at(-1);
  assert.ok(currentAuthoriserNotice,"the replacement authoriser is notified immediately when another payee signs");
