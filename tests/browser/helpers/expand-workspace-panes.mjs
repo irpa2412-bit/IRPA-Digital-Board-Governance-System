@@ -60,7 +60,9 @@ export async function expandAllWorkspacePanes(page) {
         const heading = labelledHeading || directHeading || nestedHeading;
         return Boolean((heading?.textContent || pane.getAttribute("aria-label") || "").trim());
       });
-      const unenhancedPaneCount = eligible.filter((pane) => pane.dataset.irpaPaneEnhanced !== "true").length;
+      const unenhancedPanes = eligible.filter((pane) => pane.dataset.irpaPaneEnhanced !== "true");
+      const unenhancedPaneCount = unenhancedPanes.length;
+      const unenhancedPaneLabels = unenhancedPanes.map(pane => (pane.querySelector("h1,h2,h3,h4,h5,h6,[role=heading]")?.textContent || pane.getAttribute("aria-label") || "unlabelled pane").trim()).slice(0, 8);
       const toggles = [...workspace.querySelectorAll(
         '[data-irpa-pane-collapse-toggle][aria-expanded="false"]'
       )];
@@ -94,12 +96,13 @@ export async function expandAllWorkspacePanes(page) {
         reachableCount: reachable.length,
         targetId: reachable[0]?.targetId || null,
         unhiddenUnreachableCount: inspected.filter((item) => !item.reachable && !item.hiddenReason).length,
-        unenhancedPaneCount
+        unenhancedPaneCount,
+        unenhancedPaneLabels
       };
     }, { paneSelector: PANE_SELECTOR, skipSelector: SKIP_SELECTOR, neverCollapsePaneSelector: NEVER_COLLAPSE_PANE_SELECTOR });
 
     if (!state.ready) {
-      if (idlePasses < 3) {
+      if (idlePasses < 10) {
         idlePasses += 1;
         await page.waitForTimeout(100);
         continue;
@@ -115,7 +118,7 @@ export async function expandAllWorkspacePanes(page) {
           continue;
         }
         throw new Error(
-          `Found ${state.unenhancedPaneCount} eligible portal pane(s) without collapse controls.`
+          `Found ${state.unenhancedPaneCount} eligible portal pane(s) without collapse controls: ${(state.unenhancedPaneLabels || []).join(" | ")}`
         );
       }
       const activeWorkspace = page.locator("[data-active-portal-content]:visible").first();
@@ -126,7 +129,7 @@ export async function expandAllWorkspacePanes(page) {
     if (state.reachableCount === 0) {
       if (state.unhiddenUnreachableCount > 0 || state.unenhancedPaneCount > 0) {
         throw new Error(
-          `Found ${state.unhiddenUnreachableCount} collapsed control(s) without an explicit hidden/inert ancestor and ${state.unenhancedPaneCount} eligible pane(s) without controls.`
+          `Found ${state.unhiddenUnreachableCount} collapsed control(s) without an explicit hidden/inert ancestor and ${state.unenhancedPaneCount} eligible pane(s) without controls: ${(state.unenhancedPaneLabels || []).join(" | ")}`
         );
       }
       const activeWorkspace = page.locator("[data-active-portal-content]:visible").first();
