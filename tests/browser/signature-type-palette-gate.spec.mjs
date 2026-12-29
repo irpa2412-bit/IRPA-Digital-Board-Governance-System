@@ -19,7 +19,7 @@ function contrastRatio(foreground,background){
 test("declaration gates NORMAL and PAYMENT SHEET signing choices and their palettes",async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:true,requesterRole:"IT Specialist"})}));
- await page.goto("/tests/browser/signature-type-palette-harness.html");
+ await page.goto("/tests/browser/signature-type-palette-harness.html?signerOnly=false");
  const gate=page.getByTestId("signature-type-gate");
  await expect(gate).toBeVisible();
  await expect(page.getByTestId("signature-type-selection")).toHaveCount(0);
