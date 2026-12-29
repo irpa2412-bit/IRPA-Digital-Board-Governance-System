@@ -329,12 +329,26 @@ export function createStaffFormWorkflowRouter(deps){
      if(decision==="APPROVE"){
       const missing=(stage.fieldNames||[]).filter(name=>!clean(record.payload?.[name]));
       if(missing.length)fail(409,"STAGE_FIELDS_REQUIRED","Complete all fields assigned to this stage before approval: "+missing.join(", "));
+      if(record.formType==="EMERGENCY_LOAN_REQUEST"&&(stage.fieldNames||[]).includes("hrEligibilityStatus")&&clean(record.payload?.hrEligibilityStatus)!=="ELIGIBLE")fail(409,"HR_ELIGIBILITY_NOT_CONFIRMED","HR must record ELIGIBLE before an Emergency Loan can proceed to Finance.");
      }
      const now=new Date().toISOString(),audit=[...(record.audit||[]),{event:decision,actorUid:who.uid,authorityRole:who.session.authorityRole,stage:record.currentStage,stageName:stage.stageName||("Approval stage "+record.currentStage),authorisedFields:decision==="APPROVE"?(stage.fieldNames||[]):[],reason,at:now}];
      let next={...record,audit,updatedAt:now};
      if(decision==="REJECT")next={...next,status:"REJECTED",applicationStatus:"REJECTED",assignedUid:null,financeStatus:"NOT_READY"};
      else if(decision==="RETURN")next={...next,status:"RETURNED_TO_REQUESTER",applicationStatus:"RETURNED",assignedUid:record.requesterUid,returnReason:reason};
-     else {const followingIndex=nextRequiredStage(record.routeSnapshot.stages,Number(record.currentStage));if(followingIndex>=0){const following=record.routeSnapshot.stages[followingIndex];next={...next,status:"PENDING_APPROVAL",applicationStatus:"SUBMITTED",currentStage:followingIndex+1,assignedUid:following.assigneeUid};}else if(FINANCIAL_FORM_TYPES.has(record.formType))next={...next,status:"FINANCE_PENDING",applicationStatus:"APPROVED",currentStage:record.routeSnapshot.stages.length+1,assignedUid:record.routeSnapshot.financeAssigneeUid,financeStatus:"PENDING",allAuthorisationsCompleteAt:now};else next={...next,status:"APPROVED",applicationStatus:"APPROVED",assignedUid:null,financeStatus:"NOT_APPLICABLE",allAuthorisationsCompleteAt:now};}
+     else {
+      const followingIndex=nextRequiredStage(record.routeSnapshot.stages,Number(record.currentStage));
+      const finalStageIndex=record.routeSnapshot.stages.map(stage=>stage.mandatory!==false).lastIndexOf(true);
+      const financeBeforeFinalTypes=new Set(["FUNDS_AVAILABILITY_CONFIRMATION","EMERGENCY_LOAN_REQUEST"]);
+      if(financeBeforeFinalTypes.has(record.formType)&&followingIndex>=0&&followingIndex===finalStageIndex){
+       next={...next,status:"FINANCE_PENDING",applicationStatus:"UNDER_REVIEW",currentStage:finalStageIndex+1,assignedUid:record.routeSnapshot.financeAssigneeUid,financeStatus:"PENDING",financeBeforeFinal:true,financeResumeStage:finalStageIndex+1};
+      }else if(followingIndex>=0){
+       const following=record.routeSnapshot.stages[followingIndex];next={...next,status:"PENDING_APPROVAL",applicationStatus:"SUBMITTED",currentStage:followingIndex+1,assignedUid:following.assigneeUid};
+      }else if(FINANCIAL_FORM_TYPES.has(record.formType)&&!financeBeforeFinalTypes.has(record.formType)){
+       next={...next,status:"FINANCE_PENDING",applicationStatus:"APPROVED",currentStage:record.routeSnapshot.stages.length+1,assignedUid:record.routeSnapshot.financeAssigneeUid,financeStatus:"PENDING",allAuthorisationsCompleteAt:now};
+      }else{
+       next={...next,status:"APPROVED",applicationStatus:"APPROVED",assignedUid:null,financeStatus:record.financeStatus==="COMPLETED"?"COMPLETED":"NOT_APPLICABLE",allAuthorisationsCompleteAt:now};
+      }
+     }
      if(decision==="APPROVE"&&next.status==="APPROVED"){
       const delivered=await startFinalSignature(env,who.token,next,who.uid,who.profile);
       await auditEvent(env,who.token,id,audit[audit.length-1]);
