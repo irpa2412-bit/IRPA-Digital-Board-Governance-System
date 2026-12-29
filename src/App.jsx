@@ -953,7 +953,9 @@ function syncPaneInertState(pane, collapsed) {
 }
 
 function applyPaneToggleContrast(button, collapsed) {
-  button.style.setProperty("background-color", collapsed ? "#ffffff" : "#155b3b", "important");
+  const surface = collapsed ? "#ffffff" : "#155b3b";
+  button.style.setProperty("background", surface, "important");
+  button.style.setProperty("background-color", surface, "important");
   button.style.setProperty("background-image", "none", "important");
   button.style.setProperty("color", collapsed ? "#123d2c" : "#ffffff", "important");
   button.style.setProperty("-webkit-text-fill-color", collapsed ? "#123d2c" : "#ffffff", "important");
