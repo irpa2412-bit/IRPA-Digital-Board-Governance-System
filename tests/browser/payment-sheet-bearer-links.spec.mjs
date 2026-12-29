@@ -173,6 +173,8 @@ test("forwarded authoriser link refuses a different signed-in user without discl
  await page.screenshot({path:test.info().outputPath("authoriser-forwarded-refused-laptop.png"),fullPage:true});
  expect(observedAuthorization).toMatch(/^Bearer\s+/i);
 
+ });
+
 test("forwarded authoriser invitation cannot open confidential rows without sign-in",async({page})=>{
  await page.setViewportSize({width:390,height:844});
  let requestHeaders=null,requestBody=null,rowReads=0,decisionWrites=0;
