@@ -2,7 +2,6 @@ import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs
 import { IRPA_DOCUMENT_TYPES, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, documentGovernanceTier } from "../../src/documents/irpaDocumentTypes.mjs";
 import {
   buildRequestTrackingRecord,
-  resolveSecondMostSeniorDirector,
   validateSelectedAuthoriser
 } from "./requestAuthorisationPolicy.mjs";
 import {
@@ -24,9 +23,9 @@ function requestResolverScope({ authorityRole, requesterAuthorityRole, category,
   let portal = "DOCUMENTS";
   if (departmentKey.includes("finance") || categoryKey === "finance" || categoryKey.startsWith("finance")) portal = "FINANCE";
   else if (departmentKey.includes("procurement") || categoryKey === "procurement" || categoryKey.startsWith("procurement")) portal = "PROCUREMENT";
-  // ED-originated requests use the shared FINANCE resolver because that is the
-  // resolver's DIO-first route. It is intentionally independent of the
-  // request's operational destination portal.
+  // ED-originated requests use the shared FINANCE candidate resolver. The
+  // Executive Director selects the eligible officer; the Gateway never assigns
+  // a director automatically based on seniority.
   if (isEd(effectiveAuthorityRole)) portal = "FINANCE";
   return { portal, docType: type };
 }
@@ -187,9 +186,7 @@ export function createRequestAuthorisationRouter(deps = {}) {
         const resolverScope = requestResolverScope({ authorityRole: actor.authorityRole, category, documentType });
         if (tier === 3) return json(200, { ok: true, required: false, resolverPortal: resolverScope.portal, resolverDocType: resolverScope.docType, authorisers: [] });
         const eligible = await candidatesFor({ ...actor, category, documentType }, env, deps, resolverScope);
-        const authorisers = isEd(actor.authorityRole)
-          ? [resolveSecondMostSeniorDirector(eligible, actor.uid)].filter(Boolean)
-          : eligible;
+        const authorisers = eligible;
         return json(200, { ok: true, required: true, authorisers: authorisers.map(item => ({
           uid: item.uid,
           displayName: item.displayName || item.name || item.uid,
@@ -235,17 +232,11 @@ export function createRequestAuthorisationRouter(deps = {}) {
         const selectedCandidates = tier === 3 ? [] : await candidatesFor({ ...actor, category, documentType }, env, deps, resolverScope);
         let selected = null;
         if (tier !== 3) {
-          if (isEd(actor.authorityRole)) {
-            const resolved = resolveSecondMostSeniorDirector(selectedCandidates, actor.uid);
-            selected = resolved ? { ...resolved, resolverRuleVersion: resolved.ruleVersion || "IRPA-EMPLOYEE-APPROVER-V1" } : null;
-            if (!selected) fail(409, "ED_REQUEST_NO_ELIGIBLE_DIRECTOR", "No active eligible director is available to authorise this Executive Director request.");
-          } else {
-            selected = validateSelectedAuthoriser({
-              selectedUid: body.authorisingOfficerUid,
-              requesterUid: actor.uid,
-              eligibleCandidates: selectedCandidates
-            });
-          }
+          selected = validateSelectedAuthoriser({
+            selectedUid: body.authorisingOfficerUid,
+            requesterUid: actor.uid,
+            eligibleCandidates: selectedCandidates
+          });
         }
         const id = crypto.randomUUID();
         const submittedAt = now();
