@@ -53,7 +53,7 @@ const base = {
 
 test("PCU context is returned through the authenticated Gateway without activating permissions", async () => {
   const { router, audit } = setup();
-  const response = await router(request(base), {}, "/api/integration/authority-chain/inquiry");
+  const response = await router(request(base), {AUTHORITY_CHAIN_MASTER_ENABLED:"true",AUTHORITY_CHAIN_OWNER_RELEASE_AUTHORIZED:"true",AUTHORITY_CHAIN_PCU_TO_AP_ENABLED:"true"}, "/api/integration/authority-chain/inquiry");
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.ok, true);
@@ -75,7 +75,7 @@ test("Authorization & Approvals inquiry requires an exact Position UID", async (
     requestedFields: ["authorityContext", "subjectIdentityLinks", "appointmentIdentityLinks"],
     correlationId: "corr-002"
   };
-  const response = await router(request(body, { "x-irpa-access-session": "session-1" }), {}, "/api/integration/authority-chain/inquiry");
+  const response = await router(request(body, { "x-irpa-access-session": "session-1" }), {AUTHORITY_CHAIN_MASTER_ENABLED:"true",AUTHORITY_CHAIN_OWNER_RELEASE_AUTHORIZED:"true",AUTHORITY_CHAIN_AP_TO_AA_ENABLED:"true"}, "/api/integration/authority-chain/inquiry");
   const result = await response.json();
   assert.equal(response.status, 400);
   assert.equal(result.reasonCode, "POSITION_UID_REQUIRED");
