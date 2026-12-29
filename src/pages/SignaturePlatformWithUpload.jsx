@@ -96,7 +96,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
          </span>
         </label>}
        </div>
-       {paletteAccess.status==="denied"&&<p className="signature-confidential-payment-locked" role="status" data-testid="payment-sheet-palette-access-denied">{paletteAccess.reason||"An active IRPA Member or Employee register identity is required to initiate a Payment Sheet."}</p>}
+       {paletteAccess.status==="denied"&&<p id="payment-sheet-palette-access-warning" className="signature-confidential-payment-locked" role="status" data-testid="payment-sheet-palette-access-denied">{paletteAccess.reason||"An active IRPA Member or Employee register identity is required to initiate a Payment Sheet."}</p>}
        {signingType&&<p className="signature-type-choice-group__selected" role="status" aria-live="polite">{signingType==="NORMAL"?"Selected: NORMAL — standard document-signing workflow.":"Selected: PAYMENT SHEET — individual payee signing documents."}</p>}
       </fieldset>}
   </section>
