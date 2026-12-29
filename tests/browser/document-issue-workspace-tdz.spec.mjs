@@ -58,7 +58,7 @@ async function signInAsFinanceDirector(page) {
     window.dispatchEvent(new CustomEvent("irpa:data-environment-changed", { detail: { environment: "TRIAL", portal: "Finance Portfolio" } }));
   });
   await expect.poll(() => healthRequests, { timeout: 10000, message: "Document issuance health check must run in Trial/Test mode" }).toBeGreaterThan(0);
-  await expect(page.getByRole("heading", { name: "Issue an IRPA Document" })).toBeVisible({ timeout: 30000 });
+  await expect(page.locator("h3.irpa-workspace-pane-keep-visible").filter({ hasText: "Issue an IRPA Document" })).toBeVisible({ timeout: 30000 });
 }
 
 
