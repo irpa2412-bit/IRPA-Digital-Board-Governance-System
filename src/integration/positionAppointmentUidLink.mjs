@@ -17,8 +17,10 @@ export function createPositionAppointmentUidLink({ tenantId, position, person, a
   const personRecordRef = clean(person?.sourceRef);
   const personRef = clean(person?.personRef);
   const appointmentRef = clean(appointment?.sourceRef);
-  if (!tenant || !positionUid || !personUid || !appointmentUid || !positionRef || !personRecordRef || !personRef || !appointmentRef)
-    fail("Tenant, stable position/person/appointment UIDs and all three source references are required.", "INCOMPLETE_POSITION_APPOINTMENT_LINK");
+  const appointmentLetterDocumentUid = clean(appointment?.appointmentLetterDocumentUid);
+  const appointmentLetterSourceRef = clean(appointment?.appointmentLetterSourceRef);
+  if (!tenant || !positionUid || !personUid || !appointmentUid || !positionRef || !personRecordRef || !personRef || !appointmentRef || !appointmentLetterDocumentUid || !appointmentLetterSourceRef)
+    fail("Tenant, stable position/person/appointment UIDs, source references and the stamped appointment-letter Document UID are required.", "INCOMPLETE_POSITION_APPOINTMENT_LINK");
   for (const record of [position, person, appointment]) {
     if (clean(record?.tenantId) !== tenant)
       fail("Position, person and appointment records must belong to the same tenant.", "POSITION_APPOINTMENT_TENANT_MISMATCH");
@@ -48,6 +50,8 @@ export function createPositionAppointmentUidLink({ tenantId, position, person, a
     personIdentityKey: "FIREBASE_AUTH_UID",
     appointmentUid,
     appointmentSourceRef: appointmentRef,
+    appointmentLetterDocumentUid,
+    appointmentLetterSourceRef,
     appointmentStatus: clean(appointment.status).toUpperCase(),
     effectiveFrom: appointment.effectiveFrom ?? null,
     effectiveTo: appointment.effectiveTo ?? null,
