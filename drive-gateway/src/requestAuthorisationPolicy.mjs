@@ -17,29 +17,6 @@ export function requiresExecutiveDirectorAuthorisation(tier) {
   return value === 1 || value === 2;
 }
 
-export function resolveSecondMostSeniorDirector(candidates, requesterUid) {
-  const requester = clean(requesterUid);
-  const eligible = (Array.isArray(candidates) ? candidates : [])
-    .filter(candidate => {
-      const uid = clean(candidate?.uid);
-      const title = norm(candidate?.appointmentTitle || candidate?.authorityRole);
-      const dio = ["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(title);
-      return uid && uid !== requester &&
-        (dio || candidate?.delegated === true) &&
-        !boardSecretary(candidate) &&
-        candidate?.active !== false &&
-        candidate?.current !== false &&
-        candidate?.approvalEligible !== false &&
-        candidate?.documentApprovalAvailable !== false;
-    })
-    .sort((left,right) => rank(left)-rank(right));
-  // The DIO is the ED's Board-reporting peer. An active, scoped ED delegate
-  // is a fallback only when the DIO is not present in the resolver result.
-  return eligible.find(candidate => ["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(norm(candidate?.appointmentTitle || candidate?.authorityRole)))
-    || eligible.find(candidate => candidate?.delegated === true)
-    || null;
-}
-
 export function validateSelectedAuthoriser({selectedUid, requesterUid, eligibleCandidates}) {
   const selected = clean(selectedUid), requester = clean(requesterUid);
   if (!selected) fail(422, "AUTHORISER_REQUIRED", "Select an eligible authorising officer.");
@@ -156,7 +133,6 @@ export function createRequestAuthorisationPolicy({resolveApprovers,assertApprove
     validateSelectedAuthoriser:({selectedUid,requesterUid,candidates}) =>
       validateSelectedAuthoriser({selectedUid,requesterUid,eligibleCandidates:candidates}),
     revalidateAtDecision:({requesterUid,selectedUid,docType="REQUEST",portal="DOCUMENTS",deps,env,context}) =>
-      revalidateSelectedAuthoriser({requesterUid,selectedUid,docType,portal,deps,env,context,now:now()}),
-    secondMostSeniorDirector:(candidates,requesterUid) => resolveSecondMostSeniorDirector(candidates,requesterUid)
+      revalidateSelectedAuthoriser({requesterUid,selectedUid,docType,portal,deps,env,context,now:now()})
   });
 }

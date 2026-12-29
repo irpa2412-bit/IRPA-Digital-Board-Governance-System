@@ -8,7 +8,8 @@ const profiles=[
  {uid:"requester-1",fullName:"Programme Officer",status:"Active",currentAppointment:{title:"Programme Officer",effectiveFrom:"2025-01-01"}},
  {uid:"director-senior",fullName:"Senior Director",status:"Active",currentAppointment:{title:"Director Internal Oversight",effectiveFrom:"2025-01-01"}},
  {uid:"director-junior",fullName:"Junior Director",status:"Active",currentAppointment:{title:"Director Livestock",effectiveFrom:"2025-01-01"}},
- {uid:"finance-1",fullName:"Finance Officer",status:"Active",currentAppointment:{title:"Finance Officer",effectiveFrom:"2025-01-01"}}
+ {uid:"finance-1",fullName:"Finance Officer",status:"Active",currentAppointment:{title:"Finance Officer",office:"Finance",effectiveFrom:"2025-01-01"}},
+ {uid:"hr-1",fullName:"Human Resources Officer",status:"Active",currentAppointment:{title:"HR Officer",office:"Human Resources",effectiveFrom:"2025-01-01"}}
 ];
 const adminProfiles=[{subjectUid:"director-senior",seniorityRank:1},{subjectUid:"director-junior",seniorityRank:2}];
 const encode=v=>v===null||v===undefined?{nullValue:null}:typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(encode)}}:typeof v==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,encode(x)]))}}:{stringValue:String(v)};
@@ -61,8 +62,9 @@ function validStaffPayload(formType){
  if(formType==="LEAVE_APPLICATION"||formType==="LEAVE_EXTENSION_REQUEST")Object.assign(payload,{leaveType:"Annual leave",leaveStartDate:"2026-12-28",leaveEndDate:"2026-12-30",workingDays:3,handoverOfficer:"TRIAL Handover Officer"});
  if(["LEAVE_CANCELLATION_REQUEST","LEAVE_EXTENSION_REQUEST","RETURN_FROM_LEAVE_NOTICE"].includes(formType))payload.leaveReference="TRIAL-LEAVE-001";
  if(formType==="RETURN_FROM_LEAVE_NOTICE")payload.returnDate="2026-12-31";
- if(formType==="FUNDS_AVAILABILITY_CONFIRMATION")Object.assign(payload,{requestedAmount:100});
- if(["EMERGENCY_LOAN_REQUEST","SPECIAL_LOAN_REQUEST","SALARY_ADVANCE_REQUEST"].includes(formType))Object.assign(payload,{urgencyJustification:"TRIAL urgency",recoveryMonths:2,monthlyRecovery:50});
+ if(formType==="FUNDS_AVAILABILITY_CONFIRMATION")Object.assign(payload,{programme:"TRIAL Pastoral Livelihoods Activity",supportingReference:"TRIAL-PROGRAMME-001"});
+ if(formType==="EMERGENCY_LOAN_REQUEST")Object.assign(payload,{urgencyJustification:"TRIAL urgency",recoveryMonths:24});
+ if(["SPECIAL_LOAN_REQUEST","SALARY_ADVANCE_REQUEST"].includes(formType))Object.assign(payload,{urgencyJustification:"TRIAL urgency",recoveryMonths:2,monthlyRecovery:50});
  if(formType==="SPECIAL_LOAN_REQUEST")Object.assign(payload,{loanPurpose:"TRIAL purpose",loanTerms:"TRIAL repayment terms"});
  if(formType==="ALLOWANCE_REQUEST")Object.assign(payload,{allowanceType:"Field",paymentCategory:"TRIAL entitlement"});
  if(formType==="PER_DIEM_REQUEST")Object.assign(payload,{dutyStation:"TRIAL station",travelDates:"2026-12-28 to 2026-12-30"});
@@ -143,14 +145,19 @@ test("non-financial staff application creates its final Gateway envelope only af
  assert.equal(h.envelopes[0].actorUid,"director-senior");
 });
 
-test("ED-originated request routes first to the highest-ranked independent director",async()=>{
+test("ED-originated request retains configured HR and officer stages without automatic substitution",async()=>{
  const h=harness(),formType="EMERGENCY_LOAN_REQUEST";
- let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Management review",assigneeUid:"director-junior",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[
+  {stageName:"HR eligibility",assigneeUid:"hr-1",fieldNames:["hrEligibilityStatus","hrEligibilityNotes"],decisionType:"VERIFY",mandatory:true,effectiveFrom:today,formTypes:[formType]},
+  {stageName:"ED Office Decision",assigneeUid:"director-junior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}
+ ],financeAssigneeUid:"finance-1"});
  assert.equal(result.response.status,200);
- result=await call(h,"ed-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:250000,currency:"TZS",period:"December 2026",justification:"Urgent request",urgencyJustification:"Emergency",recoveryMonths:5,monthlyRecovery:50000}});
+ result=await call(h,"ed-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:250000,currency:"TZS",period:"December 2026",justification:"Urgent request",urgencyJustification:"Emergency",recoveryMonths:5}});
  assert.equal(result.response.status,201);
- assert.equal(result.data.request.assignedUid,"director-senior");
+ assert.equal(result.data.request.assignedUid,"hr-1","the configured HR eligibility stage must remain first");
+ assert.deepEqual(result.data.request.routeSnapshot.stages.map(stage=>stage.assigneeUid),["hr-1","director-junior"]);
  assert.equal(result.data.request.routeSnapshot.edOriginIndependentApproval,true);
+ assert.notEqual(result.data.request.assignedUid,"director-senior","the Gateway must not auto-select the highest-ranked director");
 });
 
 
@@ -161,7 +168,11 @@ test("all 14 distinct registered staff form workflows require the Gateway declar
  assert.equal(STAFF_WORKFLOW_TYPES.length,14,"Special Leave is an alias of LEAVE_APPLICATION, not a fifteenth workflow type");
  assert.ok(staffTemplates.some(form=>form.formKey==="SPECIAL_LEAVE_FORM"&&form.workflowType==="LEAVE_APPLICATION"),"Special Leave must retain the existing Staff Leave workflow alias");
  for(const formType of STAFF_WORKFLOW_TYPES){
-  const config=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"TRIAL independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:FINANCIAL_TYPES.has(formType)?"finance-1":""});
+  const stages=formType==="EMERGENCY_LOAN_REQUEST"?[
+   {stageName:"HR eligibility",assigneeUid:"hr-1",fieldNames:["hrEligibilityStatus","hrEligibilityNotes"],decisionType:"VERIFY",mandatory:true,effectiveFrom:today,formTypes:[formType]},
+   {stageName:"ED Office Decision",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}
+  ]:[{stageName:"TRIAL independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}];
+  const config=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages,financeAssigneeUid:FINANCIAL_TYPES.has(formType)?"finance-1":""});
   assert.equal(config.response.status,200,formType+" route configuration: "+JSON.stringify(config.data));
   const payload=validStaffPayload(formType);
   let result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,payload});
@@ -369,9 +380,10 @@ test("Finance-owned Funds Availability fields cannot be supplied by an applicant
  result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100,currency:"TZS",period:"December 2026",justification:"TRIAL funds confirmation",programme:"Applicant supplied",budgetLine:"BAD",fundingSource:"BAD",availableBalance:100,confirmationBasis:"BAD",availabilityNotes:"BAD"}});
  assert.equal(result.response.status,422);
  assert.equal(result.data.code,"FINANCE_FIELDS_APPLICANT_FORBIDDEN");
- result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100,currency:"TZS",period:"December 2026",justification:"TRIAL funds confirmation"}});
- assert.equal(result.response.status,201);
- assert.equal(result.data.request.payload.programme,undefined);
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100,currency:"TZS",period:"December 2026",justification:"TRIAL funds confirmation",programme:"TRIAL applicant programme",supportingReference:"TRIAL-PROGRAMME-REF"}});
+ assert.equal(result.response.status,201,JSON.stringify(result.data));
+ assert.equal(result.data.request.payload.programme,"TRIAL applicant programme");
+ assert.equal(result.data.request.payload.supportingReference,"TRIAL-PROGRAMME-REF");
 });
 
 test("archive selection is mandatory, server-resolved, audited and independent of departmental field assignments",async()=>{
