@@ -114,7 +114,7 @@ test("payment authorisation pane stays visible and explains why no items are wai
 test("authoriser keeps the pane visible when authority is valid but the queue is empty",async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:true,requesterRole:"IT Specialist"})}));
- await page.route("**/api/payment-sheets/authorisation-tasks",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,authority:{role:"Executive Director",capacity:"OFFICE_HOLDER"},tasks:[]})}));
+ await page.route("**/api/payment-sheets/authorisation-tasks",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,authority:{authorityRole:"Executive Director",capacity:"OFFICE_HOLDER"},tasks:[]})}));
  await page.goto("/tests/browser/signature-type-palette-harness.html?signerOnly=false");
  const pane=page.getByTestId("payment-sheet-authorisation-pane");
  await expect(pane).toBeVisible();

@@ -100,3 +100,30 @@ test("signer page fits a phone viewport and completes a signing interaction in u
  expect(dimensions.document,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
  expect(dimensions.body,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
 });
+
+
+test("payee email link opens without requiring login even when the browser already has a signed-in account",async({page})=>{
+ let openHeaders=null,copyHeaders=null;
+ await page.setViewportSize({width:390,height:844});
+ await page.route("**/api/payment-sheets/PAY-test1234/signers/signer-one/open",async route=>{
+  openHeaders=await route.request().allHeaders();
+  expect(openHeaders.authorization).toBeUndefined();
+  expect(route.request().postDataJSON().token).toBe("PAY-test1234.signer-one.test-token");
+  return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,signer:{signerId:"signer-one",name:"Signer One",status:"PENDING",signatureField:{page:1,x:70,y:45,width:20,height:10},amount:125000,currency:"TZS",paymentMethod:"mobile_money",particularsMode:"assigner",particulars:{provider:"Test Mobile",mobileNumber:"+255700000001",registeredName:"Signer One"},particularsVersion:1,particularsReady:true,sessionToken:"PAY-test1234.signer-one.session-secret"}})});
+ });
+ await page.route("**/api/payment-sheets/PAY-test1234/signers/signer-one/copy.pdf",async route=>{
+  copyHeaders=await route.request().allHeaders();
+  expect(copyHeaders.authorization).toBeUndefined();
+  expect(copyHeaders["x-payment-session"]).toBe("PAY-test1234.signer-one.session-secret");
+  return route.fulfill({status:200,contentType:"application/pdf",body:pdf});
+ });
+ await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=signer-authenticated&sheet=PAY-test1234");
+ await expect(page.getByText("Your assigned copy")).toBeVisible();
+ await expect(page.getByLabel("Email address")).toHaveCount(0);
+ await expect(page.getByLabel("Password")).toHaveCount(0);
+ await page.screenshot({path:test.info().outputPath("payee-already-authenticated-phone.png"),fullPage:true});
+ await page.setViewportSize({width:1440,height:900});
+ await page.screenshot({path:test.info().outputPath("payee-already-authenticated-laptop.png"),fullPage:true});
+ expect(openHeaders).not.toBeNull();
+ expect(copyHeaders).not.toBeNull();
+});

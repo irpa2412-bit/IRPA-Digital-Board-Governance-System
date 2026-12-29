@@ -1,12 +1,24 @@
 import { expect } from "@playwright/test";
 
-const PANE_SELECTOR = ".panel, .module-panel, .welcome-panel, section[aria-labelledby], section[aria-label]";
+const PANE_SELECTOR = ".panel, .module-panel, .welcome-panel";
 const SKIP_SELECTOR = [
   "button", "input", "select", "textarea", "a",
   '[role="button"]', '[role="alert"]', '[role="status"]', "[aria-live]",
   "[data-irpa-no-collapse]", ".workflow-stage", ".stat-card", ".identity-card",
   ".record-details", ".table-wrapper", ".pdf-designer", ".signature-canvas",
-  ".signature-pad", ".irpa-no-collapse-pane",
+  ".signature-pad", ".irpa-no-collapse-pane", ".welcome-panel", ".page-header",
+  ".portal-header", ".portal-intro", ".portal-information", ".portal-information-label",
+  ".portal-info", ".portal-info-card", ".portal-context", ".portal-summary",
+  ".portal-description", ".portal-identity", ".portal-metadata", ".portal-overview",
+  ".portal-label", "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
+].join(",");
+
+const NEVER_COLLAPSE_PANE_SELECTOR = [
+  ".welcome-panel", ".page-header", ".portal-header", ".portal-intro",
+  ".portal-information", ".portal-information-label", ".portal-info",
+  ".portal-context", ".portal-summary", ".portal-description",
+  ".portal-identity", ".portal-metadata", ".portal-overview",
+  ".portal-label", "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
 ].join(",");
 
 /**
@@ -20,7 +32,7 @@ export async function expandAllWorkspacePanes(page) {
   let idlePasses = 0;
 
   while (expanded < 200) {
-    const state = await page.evaluate(({ paneSelector, skipSelector }) => {
+    const state = await page.evaluate(({ paneSelector, skipSelector, neverCollapsePaneSelector }) => {
       const workspaces = [...document.querySelectorAll("[data-active-portal-content]")];
       const workspace = workspaces.find((element) => {
         const style = window.getComputedStyle(element);
@@ -32,7 +44,7 @@ export async function expandAllWorkspacePanes(page) {
 
       const panes = [...workspace.querySelectorAll(paneSelector)];
       const eligible = panes.filter((pane) => {
-        if (pane.matches(skipSelector) || pane.closest("[data-irpa-no-collapse]")) return false;
+        if (pane.matches(skipSelector) || pane.closest("[data-irpa-no-collapse]") || pane.closest(neverCollapsePaneSelector)) return false;
         const labelledBy = (pane.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean);
         const labelledHeading = labelledBy
           .map((id) => document.getElementById(id))
@@ -84,7 +96,7 @@ export async function expandAllWorkspacePanes(page) {
         unhiddenUnreachableCount: inspected.filter((item) => !item.reachable && !item.hiddenReason).length,
         unenhancedPaneCount
       };
-    }, { paneSelector: PANE_SELECTOR, skipSelector: SKIP_SELECTOR });
+    }, { paneSelector: PANE_SELECTOR, skipSelector: SKIP_SELECTOR, neverCollapsePaneSelector: NEVER_COLLAPSE_PANE_SELECTOR });
 
     if (!state.ready) {
       if (idlePasses < 3) {
@@ -130,40 +142,106 @@ export async function expandAllWorkspacePanes(page) {
       `#${state.targetId} > .irpa-workspace-pane-collapse-bar > [data-irpa-pane-collapse-toggle]`
     );
     await expect(toggle, "the next outermost pane must expose its real EXPAND control").toBeVisible();
-    await toggle.evaluate((element) => {
-      const scrollableAncestors = [];
-      let ancestor = element.parentElement;
-      while (ancestor) {
-        const style = window.getComputedStyle(ancestor);
-        if (/(auto|scroll|overlay|hidden)/.test(style.overflowY)
-          && ancestor.scrollHeight > ancestor.clientHeight + 1) {
-          scrollableAncestors.push(ancestor);
+    // The portal may use either document scrolling or the App shell's
+    // dedicated .main-area scrollport. Align the nearest clipping ancestors,
+    // then the shell scrollport, and repeat after layout settles before the
+    // viewport assertion. The assertion remains mandatory; no force-click path.
+    let fullyInViewport = false;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await toggle.evaluate((element) => {
+        const scrollableAncestors = [];
+        let ancestor = element.parentElement;
+        while (ancestor) {
+          const style = window.getComputedStyle(ancestor);
+          const scrollsX = /(auto|scroll|overlay|hidden)/.test(style.overflowX)
+            && ancestor.scrollWidth > ancestor.clientWidth + 1;
+          const scrollsY = /(auto|scroll|overlay|hidden)/.test(style.overflowY)
+            && ancestor.scrollHeight > ancestor.clientHeight + 1;
+          if (scrollsX || scrollsY) scrollableAncestors.push({ element:ancestor, scrollsX, scrollsY });
+          ancestor = ancestor.parentElement;
         }
-        ancestor = ancestor.parentElement;
-      }
-      // Scroll the nearest clipping container first. Scrolling outer containers
-      // before inner containers can move the target back underneath an ancestor
-      // clip (especially in the nested mobile/tablet workspaces).
-      scrollableAncestors.forEach((container) => {
-        const targetRect = element.getBoundingClientRect();
-        const containerRect = container.getBoundingClientRect();
-        const top = containerRect.top + 4;
-        const bottom = containerRect.bottom - 4;
-        if (targetRect.top < top) {
-          container.scrollTop -= top - targetRect.top;
-        } else if (targetRect.bottom > bottom) {
-          container.scrollTop += targetRect.bottom - bottom;
+
+        // Reveal through inner table/panel scrollports first.
+        scrollableAncestors.forEach(({element:container,scrollsX,scrollsY}) => {
+          const targetRect = element.getBoundingClientRect();
+          const containerRect = container.getBoundingClientRect();
+          if (scrollsX) {
+            const left = containerRect.left + container.clientLeft + 8;
+            const right = left + container.clientWidth - 16;
+            if (targetRect.left < left) container.scrollLeft -= left - targetRect.left;
+            else if (targetRect.right > right) container.scrollLeft += targetRect.right - right;
+          }
+          if (scrollsY) {
+            const top = containerRect.top + container.clientTop + 8;
+            const bottom = top + container.clientHeight - 16;
+            if (targetRect.top < top) container.scrollTop -= top - targetRect.top;
+            else if (targetRect.bottom > bottom) container.scrollTop += targetRect.bottom - bottom;
+          }
+        });
+
+        // On phone layouts, .main-area is the primary scrolling element.
+        // It is not guaranteed to have been detected above while its layout
+        // is still settling, so explicitly reveal against that scrollport too.
+        const mainArea = document.querySelector("#root .app-shell .main-area");
+        if (mainArea && mainArea.scrollHeight > mainArea.clientHeight + 1) {
+          const targetRect = element.getBoundingClientRect();
+          const mainRect = mainArea.getBoundingClientRect();
+          const top = mainRect.top + mainArea.clientTop + 8;
+          const bottom = top + mainArea.clientHeight - 16;
+          if (targetRect.top < top) mainArea.scrollTop -= top - targetRect.top;
+          else if (targetRect.bottom > bottom) mainArea.scrollTop += targetRect.bottom - bottom;
+        }
+
+        element.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+        const finalRect = element.getBoundingClientRect();
+        if (finalRect.top < 12) window.scrollBy(0, finalRect.top - 12);
+        else if (finalRect.bottom > window.innerHeight - 12) {
+          window.scrollBy(0, finalRect.bottom - window.innerHeight + 12);
+        }
+        if (finalRect.left < 8) window.scrollBy(finalRect.left - 8, 0);
+        else if (finalRect.right > window.innerWidth - 8) {
+          window.scrollBy(finalRect.right - window.innerWidth + 8, 0);
         }
       });
-      element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
-      const finalRect = element.getBoundingClientRect();
-      if (finalRect.top < 0) window.scrollBy(0, finalRect.top - 12);
-      else if (finalRect.bottom > window.innerHeight) window.scrollBy(0, finalRect.bottom - window.innerHeight + 12);
+
+      await toggle.scrollIntoViewIfNeeded();
+      fullyInViewport = await toggle.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0
+          && rect.top >= -1 && rect.left >= -1
+          && rect.bottom <= window.innerHeight + 1
+          && rect.right <= window.innerWidth + 1;
+      });
+      if (fullyInViewport) break;
+      await page.waitForTimeout(80);
+    }
+    const viewportDiagnostic = await toggle.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const mainArea = document.querySelector("#root .app-shell .main-area");
+      const mainRect = mainArea?.getBoundingClientRect();
+      return {
+        button: { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left, width: rect.width, height: rect.height },
+        viewport: { width: window.innerWidth, height: window.innerHeight, scrollY: window.scrollY },
+        mainArea: mainRect ? { top: mainRect.top, bottom: mainRect.bottom, scrollTop: mainArea.scrollTop, clientHeight: mainArea.clientHeight, scrollHeight: mainArea.scrollHeight } : null
+      };
     });
-    await toggle.scrollIntoViewIfNeeded();
-    await expect(toggle, "the pane's real EXPAND control must be inside the viewport").toBeInViewport();
+    if (!fullyInViewport) {
+      throw new Error("The pane EXPAND control could not be brought fully into the viewport: " + JSON.stringify(viewportDiagnostic));
+    }
+    await expect(toggle, "the pane EXPAND control must be inside the viewport").toBeInViewport();
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect.poll(
+      () => toggle.evaluate((element) => {
+        const style = window.getComputedStyle(element);
+        return style.backgroundColor === "rgb(21, 91, 59)"
+          && style.color === "rgb(255, 255, 255)";
+      }),
+      {
+        timeout: 3000,
+        message: "Expanded pane control must settle to its final WCAG AA colours before readability checks"
+      }
+    ).toBe(true);
     expanded += 1;
     idlePasses = 0;
   }

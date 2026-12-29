@@ -8,7 +8,7 @@ import {loginWithEmail,loginWithGoogle} from "../firebase/auth.js";
 import {auth} from "../firebase/config.js";
 import PaymentSheetSigningPage from "./PaymentSheetSigningPage.jsx";
 import PaymentSheetAuthoriserPage from "./PaymentSheetAuthoriserPage.jsx";
-import {resolvePaymentEmailSigningRoute} from "../utils/signature/paymentSheetRoute.mjs";
+import {resolvePaymentEmailSigningRoute} from "../utils/paymentSheetEmailRoute.mjs";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 pdfjsLib.GlobalWorkerOptions.workerSrc=pdfWorker;
@@ -320,9 +320,9 @@ function EmailSigningDocumentPage({token}){
 
 export default function EmailSigningReadOnlyPage({token}){
  const route=resolvePaymentEmailSigningRoute(token);
+ if(route?.mode==="authoriser")return <PaymentSheetAuthoriserPage sheetId={route.sheetId}/>;
  if(route?.mode==="owner")return <PaymentSheetSigningPage ownerSheetId={route.ownerSheetId}/>;
  if(route?.mode==="signer")return <PaymentSheetSigningPage signerToken={route.signerToken}/>;
- if(route?.mode==="authoriser")return <PaymentSheetAuthoriserPage token={route.authoriserToken}/>;
  if(route?.mode==="invalid")return <main role="alert" style={{maxWidth:680,margin:"24px auto",padding:20}}>This payment-signing invitation is invalid. Request a new secure link from the payer.</main>;
  return <EmailSigningDocumentPage token={token}/>;
 }
