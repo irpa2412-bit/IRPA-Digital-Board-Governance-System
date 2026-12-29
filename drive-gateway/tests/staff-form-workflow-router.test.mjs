@@ -27,10 +27,9 @@ test("staff-form implementation keeps self-approval, profile, stage and finance 
  assert.match(source,/FINANCE_PROFILE_REQUIRED/);
  assert.match(source,/currentDocument\.updateTime/);
  assert.match(source,/staffFormWorkflowAudit/);
- assert.match(source,/INDEPENDENT_ED_APPROVER_UNAVAILABLE/);
- assert.match(source,/Independent authorisation for ED-originated request/);
+ assert.match(source,/Preserve the Executive Director's configured officer selections/);
+ assert.doesNotMatch(source,/INDEPENDENT_ED_APPROVER_UNAVAILABLE|Independent authorisation for ED-originated request|mostSeniorDirector/);
  assert.match(source,/administrativeProfiles/);
- assert.match(source,/mostSeniorDirector/);
  assert.match(source,/validateSignaturePrerequisiteDeclaration\(body\.signatureDeclaration\)/);
  assert.match(source,/EXTERNAL_SIGNATURE_PENDING/);
  assert.match(source,/AWAITING_EXTERNAL_DELIVERY/);
@@ -95,7 +94,7 @@ test("staff leave forms do not require Finance handoff and Funds Availability is
  assert.match(settings,/needsFinance/);
  assert.match(payments,/LEAVE_CANCELLATION_REQUEST/);
  assert.match(payments,/RETURN_FROM_LEAVE_NOTICE/);
- assert.equal(payments.split("label>Repayment period (months)").length-1,1);
+ assert.equal(payments.split("Requested repayment period (months, maximum 60)").length-1,1);
 });
 
 
