@@ -1,0 +1,95 @@
+/* Department and Archive Registry only: readable portal identity and pane ribbons. */
+.page.department-archive-registry .panel-header .eyebrow {
+  color: #40584d !important;
+  -webkit-text-fill-color: #40584d !important;
+  font-size: 12px !important;
+  font-weight: 850 !important;
+  line-height: 1.4 !important;
+  letter-spacing: 0.075em;
+  opacity: 1 !important;
+}
+.page.department-archive-registry .panel-header :is(h2, h3) {
+  color: #183d2b !important;
+  -webkit-text-fill-color: #183d2b !important;
+  font-size: 20px !important;
+  font-weight: 850 !important;
+  line-height: 1.3 !important;
+  opacity: 1 !important;
+}
+.page.department-archive-registry .irpa-workspace-pane-collapse-bar {
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+}
+.page.department-archive-registry .irpa-workspace-pane-collapse-title,
+.page.department-archive-registry .irpa-workspace-pane-collapsed .irpa-workspace-pane-collapse-title {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-size: 16px !important;
+  font-weight: 850 !important;
+  line-height: 1.4 !important;
+  letter-spacing: 0.01em;
+  opacity: 1 !important;
+}
+.page.department-archive-registry button.irpa-workspace-pane-collapse-toggle {
+  min-width: 128px;
+  min-height: 48px;
+  padding: 11px 16px;
+  border: 2px solid #0d462c !important;
+  border-radius: 8px;
+  background: #155b3b !important;
+  background-color: #155b3b !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-size: 15px !important;
+  font-weight: 900 !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0.045em;
+  text-align: center;
+  white-space: nowrap;
+}
+.page.department-archive-registry button.irpa-workspace-pane-collapse-toggle:hover {
+  background: #0f4a30 !important;
+  background-color: #0f4a30 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+.page.department-archive-registry .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
+  align-items: center;
+  min-height: 68px;
+  padding: 12px 14px;
+  border: 2px solid #0d462c;
+  background: #123d2c;
+}
+.page.department-archive-registry .irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle {
+  border-color: #ffffff !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: #123d2c !important;
+  -webkit-text-fill-color: #123d2c !important;
+}
+.page.department-archive-registry .irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle:hover {
+  border-color: #e8f3ed !important;
+  background: #e8f3ed !important;
+  background-color: #e8f3ed !important;
+  color: #123d2c !important;
+  -webkit-text-fill-color: #123d2c !important;
+}
+@media (max-width: 600px) {
+  .page.department-archive-registry .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
+    align-items: stretch;
+    gap: 10px;
+    min-height: 0;
+    padding: 12px;
+  }
+  .page.department-archive-registry .irpa-workspace-pane-collapse-title {
+    flex-basis: 100%;
+    font-size: 15px !important;
+  }
+  .page.department-archive-registry button.irpa-workspace-pane-collapse-toggle {
+    min-width: 132px;
+    min-height: 48px;
+    align-self: flex-start;
+  }
+}
