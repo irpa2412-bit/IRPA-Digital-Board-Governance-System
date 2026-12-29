@@ -64,6 +64,16 @@ test("accepts one FAF shared by components of the same originating request", () 
   assert.equal(result.fafUid, "faf-1");
 });
 
+test("fails closed when an active commitment has no budget-line identity", () => {
+  assert.throws(
+    () => calculateBudgetLinePosition({
+      budgetLine: budget,
+      commitments: [{ amount: 100, status: "Committed" }]
+    }),
+    error => error.code === "COMMITMENT_BUDGET_LINE_RECONCILIATION_REQUIRED"
+  );
+});
+
 test("expires pending FAF confirmation after five working days", () => {
   assert.throws(
     () => assertFafAuthorisationFreshness({
