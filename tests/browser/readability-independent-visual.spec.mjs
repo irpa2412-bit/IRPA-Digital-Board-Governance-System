@@ -20,6 +20,26 @@ const visited=new Set();
 
 async function login(page,fixture){
  await mockAccessAuthoritySession(page);
+ await page.route("**/__irpa_gateway/**",async route=>{
+  const request=route.request(),url=new URL(request.url()),routePath=url.pathname.replace(/^\\/__irpa_gateway/,"");
+  const send=(status,body)=>route.fulfill({status,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify(body)});
+  if(request.method()==="OPTIONS")return send(204,{});
+  if(request.method()!=="GET")return send(405,{ok:false,error:"Read-only independent visual audit fixture."});
+  let payload={ok:true,items:[],records:[],tasks:[],data:[],requests:[],forms:[],notifications:[],attendants:[]};
+  if(routePath.includes("/api/finance/portfolio/access")){
+   const token=String(request.headers().authorization||"").replace(/^Bearer\\s+/i,"");
+   let claims={};try{claims=JSON.parse(Buffer.from(token.split(".")[1]||"","base64url").toString("utf8"))}catch{}
+   const identity=String(claims.email||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+   if(!identity)return send(401,{ok:false,allowed:false,error:"Authentication is required."});
+   if(identity.includes("executivedirector"))payload={ok:true,allowed:true,financeStaff:false,readOnly:true,roles:["Executive Director"],registerSources:["employees"],identityResolution:"ISOLATED_TEST_FIXTURE"};
+   else if(identity.includes("internaloversight"))payload={ok:true,allowed:true,financeStaff:false,readOnly:true,roles:["Director Internal Oversight"],registerSources:["employees"],identityResolution:"ISOLATED_TEST_FIXTURE"};
+   else if(identity.includes("finance")||identity.includes("account"))payload={ok:true,allowed:true,financeStaff:true,readOnly:false,roles:["Finance Officer"],registerSources:["employees"],identityResolution:"ISOLATED_TEST_FIXTURE"};
+   else return send(403,{ok:false,allowed:false,financeStaff:false,error:"The isolated test identity has no Finance register role.",code:"FINANCE_REGISTER_ROLE_REQUIRED"});
+  }else if(routePath.includes("/api/payment-sheets/authorisation-tasks"))payload={ok:true,authority:{role:"Executive Director",capacity:"EXECUTIVE_DIRECTOR"},tasks:[]};
+  else if(routePath.includes("/api/payment-sheets/finance-tasks"))payload={ok:true,tasks:[]};
+  else if(routePath.includes("/api/payment-sheets/finance-attendants"))payload={ok:true,attendants:[]};
+  return send(200,payload);
+ });
  await page.route("**/*",async route=>{
   const url=new URL(route.request().url());
   if(loopback.has(url.hostname))return route.fallback();
