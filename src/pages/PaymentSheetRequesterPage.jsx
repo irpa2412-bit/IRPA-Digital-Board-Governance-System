@@ -11,6 +11,7 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
  const refresh=useCallback(async()=>{
   setLoading(true);setError("");
   try{
+   await auth.authStateReady?.();
    const current=auth.currentUser;if(!current)throw new Error("Sign in as the payment-sheet requester.");
    if(!gateway)throw new Error("The secure Gateway URL is unavailable.");
    const token=await current.getIdToken(true);
