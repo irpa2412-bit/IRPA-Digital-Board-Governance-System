@@ -95,23 +95,26 @@ test("ED and DIO receive Finance navigation and explicit read-only presentation"
   assert.ok(source.includes('financePortalAccess=sessionAdministrator||isFinancePortalMember(authorityProfile,authorityEmployee)||financeInitiatorPortalAccess||["Director Internal Oversight","Internal Oversight Director"].includes(selectedAuthority)'));
 });
 
-const interlinkSource = readFileSync(new URL("../src/components/ModuleInterlinkBar.jsx", import.meta.url), "utf8");
+const financeInterlinks = readFileSync(new URL("../src/pages/FinancePortfolio.jsx", import.meta.url), "utf8");
+const procurementInterlinks = readFileSync(new URL("../src/pages/ProcurementPortal.jsx", import.meta.url), "utf8");
+const memberInterlinks = readFileSync(new URL("../src/pages/Employees.jsx", import.meta.url), "utf8");
+const profileInterlinks = readFileSync(new URL("../src/pages/AdministrativeProfiles.jsx", import.meta.url), "utf8");
 
-test("core interlinks cover Finance, Procurement, Members and Administrative Profiles alongside existing Documents, Signature and Meetings links", () => {
-  for (const pair of [
-    '["Finance Portal","Finance Portfolio"]',
-    '["Procurement Portal","Procurement"]',
-    '["Members & Employees Portal","Members & Personnel"]',
-    '["Administrative Profiles & Archives Portal","Administrative Profiles & Archives"]',
-    '["Documents Portal","Documents"]',
-    '["Signature Portal","Signature Platform"]'
-  ]) assert.ok(interlinkSource.includes(pair), `missing core interlink: ${pair}`);
-  assert.ok(interlinkSource.includes('{label:"Meeting Portal",target:"Meetings"'));
+test("Finance, Procurement, Members and Administrative Profiles expose complementary portal-local interlinks", () => {
+  for (const [source, targets] of [
+    [financeInterlinks, '["Procurement","Members & Personnel","Administrative Profiles & Archives"]'],
+    [procurementInterlinks, '["Finance Portfolio","Members & Personnel","Administrative Profiles & Archives"]'],
+    [memberInterlinks, '["Finance Portfolio","Procurement","Administrative Profiles & Archives"]'],
+    [profileInterlinks, '["Finance Portfolio","Procurement","Members & Personnel"]']
+  ]) {
+    assert.ok(source.includes(targets), "missing portal-local cross-links");
+    assert.ok(source.includes('new CustomEvent("irpa:navigate",{detail:{module:target}})'), "links must use the application navigation event");
+    assert.ok(source.includes("current authenticated module registry"), "navigation must remain subject to the application shell access gate");
+  }
 });
 
-test("new core interlinks and related portal inquiries remain gated by the authenticated module registry, not hard-coded roles", () => {
-  assert.ok(interlinkSource.includes('const MODULE_GATED_CORE_TARGETS=new Set(["Finance Portfolio","Procurement","Members & Personnel","Administrative Profiles & Archives"])'));
-  assert.ok(interlinkSource.includes("CORE.filter(([,target])=>isCoreLinkVisible(target,modules))"));
-  assert.ok(interlinkSource.includes("connectedPortals=(INTERACTIVE_PORTAL_CONNECTIONS[active]||[]).filter(target=>target!==active&&modules.includes(target))"));
-  assert.ok(!interlinkSource.includes("const finance="));
+test("portal interlinks do not modify the Board Members-owned shared navigation component", () => {
+  const shared = readFileSync(new URL("../src/components/ModuleInterlinkBar.jsx", import.meta.url), "utf8");
+  assert.ok(shared.includes('const finance=admin||["Executive Director","Finance Personnel","Finance Manager","Accountant","Finance Officer"].includes(role);'));
+  assert.ok(!shared.includes('["Finance Portal","Finance Portfolio"]'));
 });
