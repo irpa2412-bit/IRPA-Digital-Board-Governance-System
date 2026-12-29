@@ -23,8 +23,8 @@ const FORMS=[
 ];
 const empty={amount:"",currency:"TZS",period:"",justification:"",supportingReference:"",recoveryMonths:"",monthlyRecovery:"",programme:"",budgetLine:"",fundingSource:"",urgencyJustification:"",paymentCategory:"",allowanceType:"",dutyStation:"",travelDates:"",expenseCategory:"",expenseDate:"",receiptReference:"",payee:"",payeeRelationship:"",loanPurpose:"",loanTerms:"",leaveType:"",leaveStartDate:"",leaveEndDate:"",workingDays:"",leaveBalance:"",handoverOfficer:"",handoverNotes:"",leaveReference:"",returnDate:"",availableBalance:"",committedAmount:"",requestedAmount:"",confirmationBasis:"",availabilityNotes:""};
 const blankStage=()=>({stageName:"",assigneeUid:"",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:""});
-const FINANCE_OWNED_FIELDS=["programme","budgetLine","fundingSource","availableBalance","committedAmount","confirmationBasis","availabilityNotes"];
 const STAFF_FIELD_METADATA=new Map(buildExecutableFormCatalog().filter(form=>form.group==="STAFF").map(form=>[form.workflowType,form.fields]));
+const financeOwnedFieldNames=formType=>(STAFF_FIELD_METADATA.get(formType)||[]).filter(field=>String(field.fieldOwner||"APPLICANT").toUpperCase()==="FINANCE").map(field=>field.name);
 const fieldOwner=(formType,fieldName)=>STAFF_FIELD_METADATA.get(formType)?.find(field=>field.name===fieldName)?.fieldOwner||"APPLICANT";
 const editableByStage=(formType,fieldName)=>STAFF_FIELD_METADATA.get(formType)?.find(field=>field.name===fieldName)?.editableByStage||"APPLICANT";
 const applicantFieldEditable=(formType,fieldName)=>fieldOwner(formType,fieldName)==="APPLICANT"&&editableByStage(formType,fieldName)==="APPLICANT";
@@ -94,9 +94,10 @@ export default function EmployeePayments({profile}){
  async function confirmSubmit(){
   setBusy(true);setError("");setMessage("");
   try{
-   const applicantPayload={...form};
-   FINANCE_OWNED_FIELDS.forEach(key=>delete applicantPayload[key]);
-   const payload={...applicantPayload,amount:form.amount?Number(form.amount):0,recoveryMonths:form.recoveryMonths?Number(form.recoveryMonths):null,monthlyRecovery:form.monthlyRecovery?Number(form.monthlyRecovery):null,workingDays:form.workingDays?Number(form.workingDays):null,leaveBalance:form.leaveBalance?Number(form.leaveBalance):null};
+   const financeFields=financeOwnedFieldNames(formType),applicantPayload={...form};
+   financeFields.forEach(key=>delete applicantPayload[key]);
+   const payload={...applicantPayload,amount:form.amount?Number(form.amount):0,recoveryMonths:form.recoveryMonths?Number(form.recoveryMonths):null,workingDays:form.workingDays?Number(form.workingDays):null,leaveBalance:form.leaveBalance?Number(form.leaveBalance):null};
+   if(!financeFields.includes("monthlyRecovery"))payload.monthlyRecovery=form.monthlyRecovery?Number(form.monthlyRecovery):null;
    stageAssignedFields.forEach(key=>delete payload[key]);
    await api("/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration,payload,archiveId});
    setForm(empty);setReviewOpen(false);setMessage("Application submitted. It is now assigned to the configured authorisation route.");await load();
