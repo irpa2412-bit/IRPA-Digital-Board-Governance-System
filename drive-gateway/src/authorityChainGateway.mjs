@@ -1,6 +1,7 @@
 import { createAuthorityChainAdapter } from "../../src/integration/authorityChainAdapter.mjs";
 import { translatePcuContextForAdministrativeProfiles } from "../../src/integration/pcuAdministrativeProfileTranslator.mjs";
 import { distributePcuUidContextToAdministrativeProfiles } from "../../src/integration/administrativeProfileUidDistributor.mjs";
+import { evaluatePositionActionAuthority } from "../../src/integration/positionActionAuthorityEvaluator.mjs";
 
 const clean = value => typeof value === "string" ? value.trim() : "";
 const fail = (message, code, status = 503) => { throw Object.assign(new Error(message), { code, status }); };
@@ -244,23 +245,84 @@ export function createAuthorityChainGatewayRouter(deps = {}) {
           }
           fail("Unsupported authority-chain source portal.", "INVALID_SOURCE_PORTAL", 400);
         },
-        evaluateAuthorization: async ({ inquiry, positionAppointmentLinks }) => {
-          const appointmentRefs = positionAppointmentLinks.map(item => item.appointmentSourceRef);
+        evaluateAuthorization: async ({ inquiry, positionAppointmentLinks, authorityContext }) => {
+          const appointments = positionAppointmentLinks.map(item => ({
+            appointmentUid:item.appointmentUid,
+            personUid:item.personUid,
+            positionUid:item.positionUid,
+            status:item.appointmentStatus,
+            effectiveFrom:item.effectiveFrom,
+            effectiveTo:item.effectiveTo,
+            scope:item.appointmentScope,
+            limits:item.appointmentLimits,
+            appointmentLetterDocumentUid:item.appointmentLetterDocumentUid,
+            sourceRef:item.appointmentSourceRef,
+            positionSourceRef:item.positionSourceRef,
+            personSourceRef:item.personSourceRef,
+            appointmentLetterSourceRef:item.appointmentLetterSourceRef
+          }));
+          const delegations = (authorityContext?.authorityContext?.delegationContext || [])
+            .filter(item => item.delegateUid === inquiry.subjectUid);
+          const token = await getFirestoreAdminAccessToken(env);
+          const delegatorUids = [...new Set(delegations.map(item => clean(item.delegatorUid)).filter(Boolean))];
+          const delegatorAppointments = [];
+          for (const delegatorUid of delegatorUids) {
+            const [appointmentRows,employeeRows,memberRows] = await Promise.all([
+              getFirestoreDocumentsByField(env,"administrativeProfileAppointments","personUid",delegatorUid,token,100),
+              getFirestoreDocumentsByField(env,"employees","uid",delegatorUid,token,20),
+              getFirestoreDocumentsByField(env,"members","uid",delegatorUid,token,20)
+            ]);
+            const personnel = [...employeeRows,...memberRows].map(raw => ({
+              ...(firestoreDocumentToPlain(raw)||{}),
+              sourceRef:(employeeRows.includes(raw)?"EMPLOYEES:":"MEMBERS:")+documentId(raw)
+            })).filter(item => clean(item.uid||item.firebaseAuthUid||item.authUid)===delegatorUid);
+            const personRefs = [...new Set(personnel.map(item=>clean(item.personRef)).filter(Boolean))];
+            if (personRefs.length !== 1 || personnel.length === 0) continue;
+            for (const raw of appointmentRows) {
+              const item = firestoreDocumentToPlain(raw)||{};
+              if (clean(item.personUid)!==delegatorUid || clean(item.positionUid)!==inquiry.positionUid || clean(item.personRef)!==personRefs[0]) continue;
+              delegatorAppointments.push({
+                ...item,
+                sourceRef:"ADMINISTRATIVE_PROFILES:APPOINTMENT:"+documentId(raw),
+                personSourceRef:personnel[0].sourceRef
+              });
+            }
+          }
+          const evaluated = evaluatePositionActionAuthority({
+            actorUid:inquiry.subjectUid,
+            requesterUid:inquiry.requesterUid,
+            positionUid:inquiry.positionUid,
+            actionKey:inquiry.actionKey,
+            actionScope:inquiry.actionScope,
+            authorityVerified:true,
+            appointments,
+            delegations,
+            delegatorAppointments,
+            now:now().getTime()
+          });
+          const appointmentRefs = appointments.map(item=>item.sourceRef);
           const decisionRef = await writeAudit(env,{
-            eventType:"AUTHORITY_EVALUATION_INDETERMINATE",
+            eventType:"AUTHORITY_ACTION_EVALUATED",
             requesterUid:inquiry.requesterUid,
             subjectUid:inquiry.subjectUid,
             positionUid:inquiry.positionUid,
+            actionKey:inquiry.actionKey,
+            actionScope:inquiry.actionScope,
+            actionRef:inquiry.actionRef,
             purpose:inquiry.purpose,
             correlationId:inquiry.correlationId,
-            decision:"INDETERMINATE",
-            reasonCode:"ACTION_AUTHORITY_EVALUATOR_NOT_YET_CONNECTED",
-            sourceRecordRefs:appointmentRefs
+            decision:evaluated.decision,
+            reasonCode:evaluated.reasonCode,
+            reason:evaluated.reason,
+            capacity:evaluated.capacity,
+            sourceRecordRefs:[...appointmentRefs,...delegations.map(item=>item.sourceRef),...delegatorAppointments.map(item=>item.sourceRef)]
           });
           return {
-            decision:"INDETERMINATE",
+            decision:evaluated.decision,
+            reasonCode:evaluated.reasonCode,
+            reason:evaluated.reason,
             decisionRef,
-            recordRefs:[...appointmentRefs,decisionRef]
+            recordRefs:[...evaluated.recordRefs,decisionRef]
           };
         },
         recordInquiryAudit: async event => { await writeAudit(env,event); }
