@@ -589,3 +589,12 @@
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
 }
+
+
+/* Preserve WCAG AA contrast for the dark Payment Sheet authorisation pane.
+   The platform-wide navy heading rule must not override this scoped dark surface. */
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content [data-testid="payment-sheet-authorisation-pane"] :is(h1,h2,h3,h4,h5,h6) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  opacity: 1 !important;
+}
