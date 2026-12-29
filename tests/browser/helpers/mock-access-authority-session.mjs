@@ -48,7 +48,7 @@ export async function mockLoginContext(page) {
 }
 
 function authenticatedIdentity(headers) {
-  const token = String(headers.authorization || "").replace(/^Bearer\\s+/i, "");
+  const token = String(headers.authorization || "").replace(/^Bearer\s+/i, "");
   const encoded = token.split(".")[1] || "";
   try {
     const claims = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
