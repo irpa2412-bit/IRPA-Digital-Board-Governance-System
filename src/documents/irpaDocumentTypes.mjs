@@ -10,14 +10,15 @@ export const IRPA_DOCUMENT_TYPES = Object.freeze({
   CASH_RECEIPT:{label:"Cash Receipt",code:"CR",portal:"Finance Portfolio",department:"Finance",issueScope:"CASH_RECEIPT_DIRECTORATE",fields:["date","payer","amount","currency","paymentMethod","sourceReference"],registration:true},
   DONOR_INVOICE:{label:"INVOICE",code:"INV",portal:"Documents Portal",department:"Finance",issueScope:"DONOR_INVOICE_SIGNATORY",fields:["date","funder","funderAddress","grantReference","fundingAgreementDate","project","fundingPeriod","fundingMilestone","amount","currency","paymentDueDate"],registration:true},
   EXPENSE_CLAIM_TRAVEL_AUTHORISATION:{label:"Expense Claim / Travel Authorisation",code:"ETA",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","claimant","destination","purpose","amount","currency","travelDates","approvedBy"],registration:true},
-  PETTY_CASH_IMPREST_VOUCHER:{label:"Petty Cash Imprest Voucher",code:"PCV",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","custodian","amount","currency","purpose","retirementDate","approvedBy"],registration:true},
+  PETTY_CASH_IMPREST_VOUCHER:{label:"Cash Imprest Voucher",code:"PCV",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","custodian","amount","currency","purpose","retirementDate","approvedBy"],registration:true},
+  PETTY_CASH_VOUCHER:{label:"Petty Cash Voucher",code:"PCVCH",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","payee","amount","currency","purpose","accountCode","preparedBy","approvedBy","supportingReference"],registration:true},
   DONOR_FINANCIAL_REPORT:{label:"Donor Financial Report",code:"DFRPT",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","donor","project","periodStart","periodEnd","currency","preparedBy","approvedBy"],registration:true},
   STAFF_APPLICATION:{label:"Staff Application",code:"SA",portal:"Staff Applications",department:"Human Resources",issueScope:"CENTRAL_AUTHORIZATION_ONLY",fields:["date","requestId","formType","requesterName","requesterEmployeeNumber","requesterAppointment","applicationPayload","authorisingOffice","authorisingOfficerName","authorisingOfficerRole","authorisedAt","financeStatus","paymentTransactionReference","signatureEnvelopeId","signatureFinalHash"],registration:true},
   DOCUMENT_REGISTER:{label:"Document Register",code:"REG",portal:"Documents Portal",department:"Administration",issueScope:"GOVERNANCE",fields:["date","title","documentType","classification","custodian"],registration:false}
 });
 
 export const IRPA_DOCUMENT_GOVERNANCE_TIERS=Object.freeze({
-  tier1:Object.freeze(["PAYMENT_VOUCHER","PURCHASE_ORDER","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER","PROCUREMENT_REQUEST"]),
+  tier1:Object.freeze(["PAYMENT_VOUCHER","PURCHASE_ORDER","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER","PETTY_CASH_VOUCHER","PROCUREMENT_REQUEST"]),
   tier2:Object.freeze(["DONOR_FINANCIAL_REPORT","DONOR_INVOICE_FUND_REQUEST","DONOR_INVOICE","REQUEST_FOR_QUOTATION","INVOICE","CASH_RECEIPT"]),
   tier3:Object.freeze(["GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE"]),
   readOnly:Object.freeze(["DOCUMENT_REGISTER"])
