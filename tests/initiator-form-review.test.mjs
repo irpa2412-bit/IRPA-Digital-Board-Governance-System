@@ -40,20 +40,15 @@ test("controlled document initiation reviews the full document before issue and 
  assert.match(source,/renderLetterheadPdf/);
 });
 
-test("staff and organisational form submission preserve their existing workflow and provide saved copies",async()=>{
+test("protected staff and organisational workflows retain their review and authorisation paths without cross-portal output changes",async()=>{
  const staff=await read("src/pages/EmployeePayments.jsx");
  const organisational=await read("src/pages/AuthorizationWorkflow.jsx");
  assert.match(staff,/InitiatorFormReview/);
  assert.match(staff,/api\("\/api\/staff-form-workflow\/requests","POST"/);
- assert.match(staff,/savedRequest\.id/);
- assert.match(staff,/IRPA-STAFF-REQUEST-/);
- assert.match(staff,/submittedOutput/);
- assert.match(staff,/IrpaFormOutputActions/);
+ assert.doesNotMatch(staff,/IrpaFormOutputActions|submittedOutput|savedRequest\.id/);
  assert.match(organisational,/InitiatorFormReview/);
  assert.match(organisational,/createAuthorizationWorkflow\(/);
- assert.match(organisational,/IRPA-AUTH-REQUEST-/);
- assert.match(organisational,/submittedOutput/);
- assert.match(organisational,/IrpaFormOutputActions/);
+ assert.doesNotMatch(organisational,/IrpaFormOutputActions|submittedOutput/);
 });
 
 test("generic governance and cross-portal research forms provide saved output copies after their existing create actions",async()=>{
