@@ -332,12 +332,14 @@ export async function handlePaymentSheetRoute(request,ctx){
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="GET"&&authoriserDocumentMatch){
+   const user=await requireFreshUser(ctx,request);
    if(typeof ctx.resolvePaymentSheetAuthoriserUid!=="function")throw fail("The current Employee Register and ED-delegation UID resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
    const sessionToken=String(request.headers.get("X-Payment-Session")||"");
    const result=await withPaymentSheetLock(ctx,authoriserDocumentMatch[1],async()=>{
     const assigned=await service.authoriserSessionIdentity({id:authoriserDocumentMatch[1],sessionToken});
-    const authority=await ctx.resolvePaymentSheetAuthoriserUid(assigned.uid);
-    if(String(authority?.uid||"")!==String(assigned.uid||""))throw fail("The assigned authoriser is no longer eligible to read this Payment Sheet.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+    if(String(assigned.uid||"")!==String(user.uid||"")||String(assigned.email||"").trim().toLowerCase()!==String(user.email||"").trim().toLowerCase())throw fail("The authenticated account does not own this authoriser session.",403,"PAYMENT_SHEET_AUTHORISER_SESSION_FORBIDDEN");
+    const authority=await ctx.resolvePaymentSheetAuthoriserUid(user.uid);
+    if(String(authority?.uid||"")!==String(user.uid||""))throw fail("The assigned authoriser is no longer eligible to read this Payment Sheet.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
     return service.authoriserDocumentForSession({id:authoriserDocumentMatch[1],sessionToken});
    });
    return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'inline; filename="IRPA-signed-payment-sheet.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers}});
