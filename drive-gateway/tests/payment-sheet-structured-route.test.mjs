@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
+import {PDFDocument,PDFName} from "pdf-lib";
 
 const sha256Hex=bytes=>createHash("sha256").update(bytes).digest("hex");
 import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
@@ -200,6 +201,16 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   const opened=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/open",{method:"POST",body:{token}});
   assert.equal(opened.status,200);
   const openedData=await opened.json();
+  const signerCopy=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/copy.pdf",{method:"GET",user:null,sessionToken:openedData.signer.sessionToken});
+  assert.equal(signerCopy.status,200,"the payee receives only their own session-scoped PDF copy");
+  const signerPdf=await PDFDocument.load(new Uint8Array(await signerCopy.arrayBuffer()),{updateMetadata:false});
+  const signerResources=signerPdf.getPage(0).node.Resources();
+  const signerXObjects=signerResources?.lookup?.(PDFName.of("XObject"));
+  const signerHasImage=signerXObjects&&[...signerXObjects.entries()].some(([,reference])=>{
+   const object=signerPdf.context.lookup(reference);
+   return object?.dict?.get?.(PDFName.of("Subtype"))?.toString()==="/Image";
+  });
+  assert.equal(Boolean(signerHasImage),true,"the payee PDF contains the official IRPA emblem as an embedded image");
   const particulars=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/particulars",{
    method:"POST",sessionToken:openedData.signer.sessionToken,body:{particulars:{paymentMethod:"bank_account",bankName:"Example Bank",accountName:"Verified Account Holder",accountNumber:"1234567890"}}
   });
