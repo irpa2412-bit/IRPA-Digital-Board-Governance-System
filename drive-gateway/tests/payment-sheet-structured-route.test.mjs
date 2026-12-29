@@ -270,6 +270,11 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const authoriserOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:authoriserToken}});
  assert.equal(authoriserOpen.status,200,"the signed-in assigned ED delegate can redeem the invitation after current delegation verification");
  authoriserSession=(await authoriserOpen.json()).sessionToken;
+ const forwardedDocument=await call("/api/payment-sheets/"+sheetId+"/authoriser/document.pdf",{user:"requester-uid",sessionToken:authoriserSession});
+ assert.equal(forwardedDocument.status,403,"an authoriser session token alone cannot retrieve the confidential PDF");
+ const authorisedDocument=await call("/api/payment-sheets/"+sheetId+"/authoriser/document.pdf",{user:"delegate-uid",sessionToken:authoriserSession});
+ assert.equal(authorisedDocument.status,200,"only the signed-in assigned delegate can retrieve the complete signed PDF");
+ assert.equal(new TextDecoder().decode(new Uint8Array(await authorisedDocument.arrayBuffer()).subarray(0,5)),"%PDF-");
  const replayAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:authoriserToken}});
  assert.equal(replayAuthoriser.status,410,"authoriser invitation token is single-use");
  const replacedAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:initialAuthoriserToken}});
