@@ -1,0 +1,322 @@
+import * as XLSX from "xlsx";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { encodeQrMatrix } from "./qrCode.mjs";
+import { amountInWords, IRPA_REGISTRATION_NUMBER } from "./irpaDocumentTypes.mjs";
+
+const mm = value => value * 72 / 25.4;
+const PDF_MIME = "application/pdf";
+const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+const displayValue = value => {
+  if (Array.isArray(value)) return value.map(displayValue).join(", ");
+  if (value && typeof value === "object") return JSON.stringify(value);
+  const text = String(value ?? "").trim();
+  return text || "Not provided";
+};
+const safeExcelValue = value => {
+  const text = displayValue(value);
+  return /^[=+@-]/.test(text) ? "'" + text : text;
+};
+const safeFilename = value => String(value || "IRPA-Form")
+  .trim().replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 120) || "IRPA-Form";
+const normaliseFields = fields => {
+  if (Array.isArray(fields)) return fields.map((field, index) => ({
+    name: String(field?.name || field?.label || "field-" + (index + 1)),
+    label: String(field?.label || field?.name || "Field " + (index + 1)),
+    value: field?.value
+  }));
+  return Object.entries(fields || {}).map(([name, value]) => ({
+    name,
+    label: name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/^./, c => c.toUpperCase()),
+    value
+  }));
+};
+const wrapText = (value, font, size, maxWidth) => {
+  const words = String(value ?? "").split(/\s+/).filter(Boolean);
+  const lines = [];
+  let current = "";
+  for (const word of words) {
+    const next = current ? current + " " + word : word;
+    if (current && font.widthOfTextAtSize(next, size) > maxWidth) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = next;
+    }
+  }
+  if (current) lines.push(current);
+  return lines.length ? lines : ["—"];
+};
+
+async function loadLetterheadPng() {
+  const response = await fetch("/assets/letterhead.svg", { cache: "no-store" });
+  if (!response.ok) throw new Error("The approved 16 December IRPA letterhead could not be loaded.");
+  const objectUrl = URL.createObjectURL(await response.blob());
+  try {
+    const image = new Image();
+    image.decoding = "async";
+    image.src = objectUrl;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = 1588;
+    canvas.height = 2246;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas is unavailable for IRPA letterhead rendering.");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const png = await new Promise((resolve, reject) => {
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("IRPA letterhead PNG conversion failed.")), "image/png");
+    });
+    return new Uint8Array(await png.arrayBuffer());
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+/**
+ * One spreadsheet representation for every IRPA form family.
+ * The field list is the caller's already-authorised form projection.
+ */
+export function buildIrpaFormWorkbook({
+  title,
+  fields = [],
+  reference = "",
+  issuedAt = "",
+  status = "",
+  verificationUrl = "",
+  qrValue = ""
+}) {
+  const entries = normaliseFields(fields);
+  const rows = [
+    ["IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)", ""],
+    [String(title || "IRPA FORM").toUpperCase(), ""],
+    ["Reference", reference || "Not yet allocated"],
+    ["Date issued / prepared", issuedAt ? new Date(issuedAt).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" }) : "Not recorded"],
+    ...(status ? [["Status", status]] : []),
+    ["NGO Registration No.", IRPA_REGISTRATION_NUMBER],
+    ["PARTICULARS", "DETAILS"],
+    ...entries.map(field => [field.label, safeExcelValue(field.value)])
+  ];
+  const amountField = entries.find(field => /^(amount|estimated amount)$/i.test(field.label));
+  const currencyField = entries.find(field => /^currency$/i.test(field.label));
+  if (amountField && amountField.value !== undefined && String(amountField.value).trim() !== "") {
+    try {
+      rows.push(["Amount in words", amountInWords(Number(amountField.value), String(currencyField?.value || "TZS").toUpperCase())]);
+    } catch {
+      // The entered amount remains present; invalid values are not silently rewritten.
+    }
+  }
+  rows.push(
+    ["Verification URL", verificationUrl || (qrValue ? "Draft reference only — not an issued-document verification URL" : "Not available")],
+    ["Institutional motto", "IRPA — Pastoral Prosperity"]
+  );
+
+  const sheet = XLSX.utils.aoa_to_sheet(rows);
+  sheet["!cols"] = [{ wch: 34 }, { wch: 88 }];
+  sheet["!merges"] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 1 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: 1 } },
+    { s: { r: rows.findIndex(row => row[0] === "PARTICULARS"), c: 0 }, e: { r: rows.findIndex(row => row[0] === "PARTICULARS"), c: 1 } }
+  ];
+  sheet["!freeze"] = { xSplit: 0, ySplit: 7, topLeftCell: "A8", activePane: "bottomLeft", state: "frozen" };
+  sheet["!autofilter"] = { ref: "A7:B" + Math.max(7, rows.length - 2) };
+  sheet["!pageSetup"] = { orientation: "portrait", paperSize: 9, fitToWidth: 1, fitToHeight: 0 };
+  sheet["!margins"] = { left: 0.25, right: 0.25, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.2 };
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, sheet, "IRPA Form");
+  workbook.Props = {
+    Title: String(title || "IRPA Form"),
+    Subject: "IRPA institutional form output",
+    Author: "Improvement of Rangeland in Pastoral Areas",
+    Company: "Improvement of Rangeland in Pastoral Areas (IRPA)"
+  };
+  return XLSX.write(workbook, { bookType: "xlsx", type: "array" });
+}
+
+/**
+ * Recreates the 16 December 2026 document composition: full A4 stationery,
+ * serif title and fields, reference/date at left, QR at upper-right,
+ * registration footer, and the verification URL.
+ */
+export async function buildIrpaFormPdf({
+  title,
+  fields = [],
+  reference = "",
+  issuedAt = "",
+  status = "",
+  verificationUrl = "",
+  qrValue = ""
+}) {
+  const entries = normaliseFields(fields);
+  const pdf = await PDFDocument.create();
+  const regular = await pdf.embedFont(StandardFonts.TimesRoman);
+  const bold = await pdf.embedFont(StandardFonts.TimesRomanBold);
+  const ink = rgb(0.12, 0.16, 0.19);
+  const muted = rgb(0.35, 0.39, 0.42);
+  const letterhead = await pdf.embedPng(await loadLetterheadPng());
+  const qrPayload = verificationUrl || qrValue;
+  let qr = [];
+  if (qrPayload) qr = encodeQrMatrix(qrPayload);
+
+  const pageWidth = mm(210);
+  const pageHeight = mm(297);
+  const left = mm(25);
+  const contentWidth = mm(160);
+  const bottomLimit = mm(40);
+  const dateText = issuedAt
+    ? new Date(issuedAt).toLocaleDateString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })
+    : "";
+  let page;
+  let contentY;
+
+  const drawQr = target => {
+    if (!qr.length) return;
+    const qrSize = mm(28);
+    const quiet = 4;
+    const module = qrSize / (qr.length + quiet * 2);
+    const x = mm(157);
+    const y = mm(215);
+    target.drawRectangle({ x, y, width: qrSize, height: qrSize, color: rgb(1, 1, 1) });
+    for (let row = 0; row < qr.length; row++) {
+      for (let column = 0; column < qr[row].length; column++) {
+        if (qr[row][column]) {
+          target.drawRectangle({
+            x: x + module * (column + quiet),
+            y: y + module * (qr.length + quiet - 1 - row),
+            width: module,
+            height: module,
+            color: ink
+          });
+        }
+      }
+    }
+    target.drawText(verificationUrl ? "Scan to verify" : "Draft review only", {
+      x, y: mm(210), size: 6, font: bold, color: muted
+    });
+  };
+
+  const newPage = () => {
+    page = pdf.addPage([pageWidth, pageHeight]);
+    page.drawImage(letterhead, { x: 0, y: 0, width: pageWidth, height: pageHeight });
+    page.drawText(String(title || "IRPA FORM").toUpperCase(), {
+      x: left, y: mm(242), size: 14, font: bold, color: ink, maxWidth: mm(125)
+    });
+    if (reference) page.drawText("Reference: " + reference, {
+      x: left, y: mm(232), size: 9, font: bold, color: ink, maxWidth: mm(125)
+    });
+    if (dateText) page.drawText("Date issued: " + dateText, {
+      x: left, y: mm(225), size: 9, font: regular, color: muted
+    });
+    if (status && /DRAFT|NOT SUBMITTED/i.test(status)) {
+      page.drawText(String(status).toUpperCase(), {
+        x: left, y: mm(218), size: 7, font: bold, color: rgb(0.55, 0.12, 0.12), maxWidth: mm(125)
+      });
+    }
+    drawQr(page);
+    contentY = mm(status && /DRAFT|NOT SUBMITTED/i.test(status) ? 208 : 210);
+  };
+
+  const ensureSpace = height => {
+    if (!page || contentY - height < bottomLimit) newPage();
+  };
+
+  newPage();
+  const amountField = entries.find(field => /^(amount|estimated amount)$/i.test(field.label));
+  const currencyField = entries.find(field => /^currency$/i.test(field.label));
+  if (amountField && amountField.value !== undefined && String(amountField.value).trim() !== "") {
+    try {
+      const words = amountInWords(Number(amountField.value), String(currencyField?.value || "TZS").toUpperCase());
+      const line = "Amount in words: " + words;
+      const lines = wrapText(line, bold, 8.5, contentWidth);
+      const height = lines.length * mm(4.4) + mm(2);
+      ensureSpace(height);
+      lines.forEach((lineText, index) => page.drawText(lineText, {
+        x: left, y: contentY - index * mm(4.4), size: 8.5, font: bold, color: ink
+      }));
+      contentY -= height;
+    } catch {
+      // Preserve the amount field below even if the words formatter rejects it.
+    }
+  }
+
+  for (const entry of entries) {
+    const label = String(entry.label || "Field").trim();
+    const value = displayValue(entry.value);
+    const labelLines = wrapText(label + ":", bold, 9, contentWidth);
+    const valueLines = wrapText(value, regular, 9, contentWidth - mm(5));
+    const height = labelLines.length * mm(4.4) + valueLines.length * mm(4.4) + mm(3);
+    ensureSpace(height);
+    labelLines.forEach((lineText, index) => page.drawText(lineText, {
+      x: left, y: contentY - index * mm(4.4), size: 9, font: bold, color: ink
+    }));
+    let valueY = contentY - labelLines.length * mm(4.4);
+    valueLines.forEach((lineText, index) => page.drawText(lineText, {
+      x: left + mm(5), y: valueY - index * mm(4.4), size: 9, font: regular, color: ink
+    }));
+    contentY -= height;
+  }
+
+  const pages = pdf.getPages();
+  pages.forEach((target, index) => {
+    target.drawText("NGO Registration No.: " + IRPA_REGISTRATION_NUMBER, {
+      x: left, y: mm(31), size: 8, font: regular, color: muted
+    });
+    if (verificationUrl) {
+      target.drawText("Verify: " + verificationUrl, {
+        x: left, y: mm(6), size: 5.5, font: regular, color: muted, maxWidth: mm(160)
+      });
+    } else if (qrValue) {
+      target.drawText("Draft reference: " + qrValue, {
+        x: left, y: mm(6), size: 5.5, font: regular, color: muted, maxWidth: mm(160)
+      });
+    }
+    if (pages.length > 1) {
+      const pageLabel = "Page " + (index + 1) + " of " + pages.length;
+      const width = regular.widthOfTextAtSize(pageLabel, 6);
+      target.drawText(pageLabel, { x: mm(186) - width, y: mm(14), size: 6, font: regular, color: muted });
+    }
+  });
+  return await pdf.save();
+}
+
+function triggerDownload(bytes, filename, contentType) {
+  const blob = new Blob([bytes], { type: contentType });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+export function downloadIrpaFormWorkbook(bytes, reference = "IRPA-Form") {
+  triggerDownload(bytes, safeFilename(reference) + ".xlsx", XLSX_MIME);
+}
+export function downloadIrpaFormPdf(bytes, reference = "IRPA-Form") {
+  triggerDownload(bytes, safeFilename(reference) + ".pdf", PDF_MIME);
+}
+export function printIrpaFormPdf(bytes) {
+  const blob = new Blob([bytes], { type: PDF_MIME });
+  const url = URL.createObjectURL(blob);
+  const frame = document.createElement("iframe");
+  frame.title = "IRPA printable form";
+  frame.style.position = "fixed";
+  frame.style.width = "1px";
+  frame.style.height = "1px";
+  frame.style.opacity = "0";
+  frame.style.pointerEvents = "none";
+  frame.onload = () => {
+    try {
+      frame.contentWindow?.focus();
+      frame.contentWindow?.print();
+    } catch {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+    window.setTimeout(() => {
+      frame.remove();
+      URL.revokeObjectURL(url);
+    }, 20000);
+  };
+  frame.src = url;
+  document.body.appendChild(frame);
+}
