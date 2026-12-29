@@ -39,9 +39,22 @@ const classificationOptions=["Public","Internal","Confidential","Restricted"];
 const initialFields=spec=>Object.fromEntries(spec.fields.map(key=>[key,key==="currency"?"TZS":key==="incomeCategory"?"MEMBERSHIP":key==="classification"?"Internal":dateField.has(key)&&key==="date"?new Date().toISOString().slice(0,10):""]));
 
 function issueOutputFields({spec,fields,issued}){
+ const donorInvoiceLabels={
+  date:"Date",
+  funder:"Donor Name",
+  funderAddress:"Donor Address",
+  grantReference:"Grant Reference",
+  fundingAgreementDate:"Funding Agreement Date",
+  project:"Project",
+  fundingPeriod:"Funding Period",
+  fundingMilestone:"Description",
+  amount:"Amount",
+  currency:"Currency",
+  paymentDueDate:"Payment Due Date"
+ };
  const output=(spec.fields||[]).map(key=>({
   name:key,
-  label:spec.code==="INV"&&key==="amount"?"Agreed funding claim amount":fieldLabel(key),
+  label:spec.code==="INV"?(donorInvoiceLabels[key]||fieldLabel(key)):fieldLabel(key),
   value:fields[key]??""
  }));
  if(String(fields.authorisationStatus||"").toUpperCase()==="APPROVED"){
