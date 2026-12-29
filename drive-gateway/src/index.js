@@ -347,7 +347,7 @@ const authorityChainGatewayRouter = createAuthorityChainGatewayRouter({
   getFirestoreDocumentsByField,
   firestoreDocumentToPlain,
   readAccessAuthoritySession,
-  verifyGatewaySigningAuthority,
+  verifyGatewaySigningAuthority: (...args) => verifyGatewaySigningAuthority(...args),
   json,
   corsHeaders,
   fetchFn: fetch
@@ -360,7 +360,7 @@ const administrativeAppointmentRouter = createAdministrativeAppointmentRouter({
   getFirestoreDocumentsByField,
   firestoreDocumentToPlain,
   readAccessAuthoritySession,
-  verifyGatewaySigningAuthority,
+  verifyGatewaySigningAuthority: (...args) => verifyGatewaySigningAuthority(...args),
   json,
   corsHeaders,
   fetchFn: fetch
