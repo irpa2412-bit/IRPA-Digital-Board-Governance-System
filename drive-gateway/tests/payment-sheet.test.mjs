@@ -106,6 +106,36 @@ test("paid rows are idempotent and only signed confirmed unflagged rows can be p
  assert.throws(()=>assertPaymentCanBeMarkedPaid({...base,status:"PENDING"}),e=>e.code==="PAYMENT_ROW_NOT_PAYABLE");
 });
 
+test("a previously issued payee email link remains login-free and opens its own row",async()=>{
+ const id="PAY-LEGACY-12345678",signerId="legacy-payee-row";
+ const email="legacy-payee@example.org",tokenSecret="c".repeat(64);
+ const now=new Date("2026-12-28T10:00:00.000Z");
+ const meta=memoryMeta(),storage=memoryStorage();
+ const row={
+  signerId,email,invitationStatus:"SENT",status:"SENT",emailLinkStatus:"issued",
+  emailHash:await sha256Hex(new TextEncoder().encode(email)),
+  tokenHash:await sha256Hex(new TextEncoder().encode(tokenSecret)),
+  paymentInvitationExpiresAt:"2026-12-29T10:00:00.000Z",
+  emailLinkTokenHistory:[],emailLinkSessions:[]
+ };
+ await meta.create("paymentSheets",id,{
+  id,documentType:"PAYMENT_SHEET",status:"IN_PROGRESS",audit:[],signers:[row],signerCopies:[]
+ });
+ const service=createPaymentSheetService({meta,storage,env:{},now:()=>now});
+ // This is the pre-existing emailed link redemption path: no Firebase user,
+ // login session, password, OTP, or new invitation is supplied.
+ const opened=await service.openSigner({id,signerId,token:id+"."+signerId+"."+tokenSecret});
+ assert.equal(opened.ok,true);
+ assert.equal(opened.id,id);
+ assert.equal(opened.signer.signerId,signerId);
+ assert.match(opened.signer.sessionToken,new RegExp("^"+id+"\\."+signerId+"\\.[a-f0-9]{64}$"));
+ const stored=await meta.get("paymentSheets",id);
+ assert.equal(stored.signers[0].emailLinkStatus,"redeemed");
+ assert.equal(stored.signers[0].sessionTokenStatus,"active");
+ assert.ok(stored.signers[0].sessionTokenHash);
+ assert.equal(stored.signers[0].uid,undefined,"the login-free payee path does not bind a Firebase account");
+});
+
 test("a completed payment signer cannot reopen the signer route or obtain another copy",async()=>{
  const meta=memoryMeta(),storage=memoryStorage();
  await meta.create("paymentSheets","signed-sheet",{id:"signed-sheet",signers:[{
@@ -507,20 +537,34 @@ test("Gateway artifact handoff rejects non-raster signer PDFs before storage",as
  assert.equal((await meta.list("paymentSheets")).length,0,"rejected artifacts must not create a payment record");
 });
 
-test("payment-sheet dispatch fails closed until a current ED or delegated authoriser is assigned",async()=>{
+test("payment-sheet dispatch continues for payees when no current authoriser is assigned",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
  const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
  const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1"},preparedPages:pages});
  const actor={uid:"owner-1",email:"owner@example.org"};
  await service.acceptPayerTerms({id:prepared.id,actor,termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"});
- let deliveries=0;
- await assert.rejects(()=>service.dispatchInvitations({id:prepared.id,actor,appUrl:"https://irpa.example.org",sendLink:async()=>{deliveries++;return{accepted:true};}}),error=>error.code==="PAYMENT_SHEET_DELEGATED_AUTHORISER_REQUIRED");
- assert.equal(deliveries,0,"no payee, owner or authoriser bearer link may be sent before the authoriser is assigned");
+ const deliveries=[];
+ const result=await service.dispatchInvitations({
+  id:prepared.id,actor,appUrl:"https://irpa.example.org",
+  sendLink:async message=>{deliveries.push(message);return{accepted:true};}
+ });
  const record=await meta.get("paymentSheets",prepared.id);
- assert.equal(record.status,"PREPARED","a blocked dispatch must leave the sheet available for valid authoriser assignment");
+ assert.equal(result.status,"INVITATIONS_SENT");
+ assert.equal(record.status,"INVITATIONS_SENT");
+ assert.equal(result.ownerCollectionLinkStatus,"SENT");
+ assert.equal(record.ownerCollectionLinkStatus,"SENT");
+ assert.equal(result.authoriserLinkStatus,"NOT_ASSIGNED");
+ assert.equal(record.authoriserLinkDeliveryStatus,"NOT_ASSIGNED");
+ assert.equal(result.signers.length,record.signers.length);
+ assert.ok(result.signers.every(row=>row.status==="SENT"));
+ assert.ok(record.signers.every(row=>row.invitationStatus==="SENT"&&row.status==="SENT"));
+ assert.equal(deliveries.filter(item=>item.kind==="signer").length,record.signers.length);
+ assert.equal(deliveries.filter(item=>item.kind==="owner").length,1);
+ assert.equal(deliveries.some(item=>item.kind==="authoriser"),false);
 });
 
-test("failed payment-sheet invitations can be retried without resending already accepted signer links",async()=>{
+
+test("failed payment-sheet invitations can be retried without resending accepted signer or authoriser links",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret},now:()=>new Date("2026-12-26T09:00:00Z")});
  const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
  const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1"},preparedPages:pages});
@@ -538,9 +582,14 @@ test("failed payment-sheet invitations can be retried without resending already 
  assert.equal(second.status,"INVITATIONS_SENT");
  assert.deepEqual(second.signers.map(item=>item.status),["SENT","ALREADY_SENT"]);
  assert.equal(second.ownerCollectionLinkStatus,"SENT");
+ fix/payment-bearer-full-document-lifecycle-20261228
  assert.equal(attempts.length,5,"only failed payee and owner deliveries are retried; the authoriser is not emailed during dispatch");
  assert.equal(attempts.filter(item=>item.startsWith("authoriser:")).length,0,"the authoriser is emailed only after a payee finalises signing");
  assert.equal(second.authoriserLinkStatus,"WAITING_FOR_PAYEE_SIGNATURE");
+
+ assert.equal(attempts.length,6,"initial dispatch sends two payee links, one owner link and one identifier-only authoriser link; retry sends only the failed payee and owner links");
+ assert.equal(attempts.filter(item=>item.startsWith("authoriser:")).length,1,"the identifier-only authoriser sign-in link is delivered once and not resent on retry");
+ main
  assert.equal(attempts.filter(item=>item==="signer:two@example.org").length,1);
  assert.equal(attempts.filter(item=>item==="signer:one@example.org").length,2);
  assert.equal(attempts.filter(item=>item==="owner:owner@example.org").length,2);
@@ -723,6 +772,7 @@ test("a redeemed payee session cannot submit particulars for a different existin
  assert.equal(stored.signers[1].particularsCiphertext,null,"a payee session cannot write another person's row");
 });
 
+ fix/payment-bearer-full-document-lifecycle-20261228
 test("authoriser invitation requires the assigned authenticated UID and is single-use after redemption",async()=>{
  const now=new Date("2026-12-28T08:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
  const id="PAY-AUTH-EMPTY-1234",secret="d".repeat(64);
@@ -747,3 +797,9 @@ test("authoriser invitation requires the assigned authenticated UID and is singl
  stored.authoriserTokenStatus="decided";await meta.update("paymentSheets",id,stored);
  await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
 });
+
+
+
+
+
+ main

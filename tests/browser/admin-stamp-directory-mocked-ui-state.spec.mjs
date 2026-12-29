@@ -97,7 +97,7 @@ async function selectStampFile(page) {
     mimeType: "image/png",
     buffer: stampPng
   });
-  await expect(page.getByRole("status")).toContainText("Ready to upload: fixture-ed-stamp.png");
+  await expect(page.locator(".success-message.action-feedback")).toContainText("Ready to upload: fixture-ed-stamp.png");
 }
 
 test("MOCKED UI STATE ONLY: ED stamp upload progress and preview state", async ({ page }) => {

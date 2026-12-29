@@ -1,4 +1,5 @@
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, orderBy, query, runTransaction, serverTimestamp, updateDoc, setDoc, where, } from "firebase/firestore";
+import { runSignatureFirestore } from "./signatureFirestoreDiagnostics.js";
 import { auth, db, applicantAuth, applicantDb, applicantApp } from "./config";
 import { getGoogleDriveGatewayUrl } from "./gatewayUrl";
 import { sendEmployeeRegistrationEmail } from "./employeeRegistrationEmail";

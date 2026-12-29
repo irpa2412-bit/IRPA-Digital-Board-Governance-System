@@ -29,6 +29,8 @@ on:
       - "scripts/seed-authenticated-browser-fixture.cjs"
       - "scripts/seed-startup-crash-fixtures.cjs"
       - "playwright.authenticated-governance.config.mjs"
+      - "playwright.payment-sheet.config.mjs"
+      - "tests/payment-sheet-fixtures/**"
       - ".github/workflows/authenticated-governance-browser-fixture.yml"
       - "firebase.json"
       - "firebase.emulator.test.json"
@@ -89,14 +91,41 @@ jobs:
       - name: Verify document workspace initialization regression
         run: node --test tests/irpa-document-workspace-initialization.test.mjs
       - name: Audit upload-path shadowing and undefined identifiers
-        continue-on-error: true
-        run: >-
-          npx --yes eslint@9 --no-config-lookup --no-ignore
-          --parser-options '{"ecmaVersion":"latest","sourceType":"module","ecmaFeatures":{"jsx":true}}'
-          --global window:readonly --global fetch:readonly --global console:readonly
-          --global crypto:readonly --global URL:readonly
-          --rule 'no-shadow: error' --rule 'no-undef: error'
-          "src/**/*.{js,jsx,mjs,cjs}"
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+        run: |
+          set -euo pipefail
+          eslint_common=(
+            --no-config-lookup --no-ignore
+            --parser-options '{"ecmaVersion":"latest","sourceType":"module","ecmaFeatures":{"jsx":true}}'
+            --global window --global fetch --global console
+            --global crypto --global URL --global TextEncoder
+            --global TextDecoder --global AbortController --global setTimeout
+            --global clearTimeout --global queueMicrotask --global URLSearchParams
+            --global btoa --global atob --global File --global navigator
+            --global Notification --global CustomEvent --global Image
+            --global document --global FileReader --global Headers
+            --global Request --global Response --global Blob
+            --global FormData --global sessionStorage --global DOMParser
+            --global DOMException --global __IRPA_STAGING_BUILD__
+            --global __IRPA_DEFAULT_GATEWAY_URL__
+          )
+
+          # Enforce no-shadow on source files changed by this PR/push. This
+          # keeps the upload-path audit strict without failing on unrelated
+          # legacy findings in untouched shared modules.
+          mapfile -t changed_source_files < <(
+            git diff --name-only "${BASE_SHA}...HEAD" -- src |
+              grep -E '\\.(js|jsx|mjs|cjs)$' || true
+          )
+          if (("${#changed_source_files[@]}" > 0)); then
+            npx --yes eslint@9 "${eslint_common[@]}" --rule 'no-shadow: error' "${changed_source_files[@]}"
+          fi
+
+          # Keep undefined-identifier detection comprehensive across all app
+          # source, including unchanged shared modules.
+          npx --yes eslint@9 "${eslint_common[@]}" --rule 'no-undef: error' "src/**/*.{js,jsx,mjs,cjs}"
       - name: Run Primary Administrator authority-selection regression
         run: node --test tests/authority-selection-gate.test.mjs
       - name: Install isolated Playwright test runner and Chromium
@@ -120,7 +149,7 @@ jobs:
         run: |
           set -euo pipefail
           changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
-          if printf '%s\n' "$changed" | grep -Eq '^(src/App\.jsx|src/main\.jsx|src/styles/(portal-readability-standard|app|tokens|mobile-app-enhancement|mobile-viewport-containment|page-back-next-navigation)\.css|src/firebase/config\.js|playwright\.authenticated-governance\.config\.mjs|firebase\.json|firebase\.emulator\.test\.json|firestore\.rules)'; then
+          if printf '%s\n' "$changed" | grep -Eq '^(tests/browser/|src/App\.jsx|src/main\.jsx|src/styles/(portal-readability-standard|app|tokens|mobile-app-enhancement|mobile-viewport-containment|page-back-next-navigation)\.css|src/firebase/config\.js|playwright\.authenticated-governance\.config\.mjs|firebase\.json|firebase\.emulator\.test\.json|firestore\.rules)'; then
             echo "cross_portal_matrix=true" >> "$GITHUB_OUTPUT"
           else
             echo "cross_portal_matrix=false" >> "$GITHUB_OUTPUT"
@@ -132,8 +161,13 @@ jobs:
           set -euo pipefail
           npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "
             node scripts/seed-authenticated-browser-fixture.cjs &&
-            npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/document-issue-workspace-tdz.spec.mjs tests/browser/payment-sheet-signing-mobile.spec.mjs --workers=1
+            npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/document-issue-workspace-tdz.spec.mjs --workers=1
           "
+      - name: Run Payment Sheet browser acceptance in its isolated Auth and Gateway fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx playwright test --config=playwright.payment-sheet.config.mjs --workers=1
       - name: Run cross-portal viewport matrix when applicable
         if: ${{ github.event_name != 'pull_request' || steps.browser-scope.outputs.cross_portal_matrix == 'true' }}
         shell: bash
@@ -141,7 +175,7 @@ jobs:
           set -euo pipefail
           npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "
             node scripts/seed-authenticated-browser-fixture.cjs &&
-            npx playwright test --config=playwright.authenticated-governance.config.mjs --grep-invert='Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs' --workers=1
+            npx playwright test --config=playwright.authenticated-governance.config.mjs --grep-invert='payment-sheet-signing-mobile|payment-sheet-bearer-links|structured-payment-sheet-real-routes|signature-type-palette-gate|Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs' --workers=1
           "
       - name: Write concise authenticated-browser failure summary
         if: failure()

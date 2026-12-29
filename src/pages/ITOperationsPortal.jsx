@@ -15,7 +15,19 @@ export default function ITOperationsPortal({user,profile,employee,selectedAuthor
     ["System Resources","Downloads","Access the current IRPA application and release resources.","download"]
   ];
 
-  return <div className="page">
+  return <div className="page it-operations-portal">
+    <style>{`
+      #root .app-shell .content-area .page.it-operations-portal .dashboard-grid > button.stat-card {
+        background: #0b4f84 !important;
+        background-image: none !important;
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+      }
+      #root .app-shell .content-area .page.it-operations-portal .dashboard-grid > button.stat-card :is(span, strong, small, b) {
+        color: #ffffff !important;
+        -webkit-text-fill-color: #ffffff !important;
+      }
+    `}</style>
     <section className="welcome-panel">
       <div>
         <span className="eyebrow">{supervisoryView?"IT OPERATIONS · SUPERVISORY VIEW":"IT OPERATIONS WORKSPACE"}</span>

@@ -125,7 +125,7 @@ test("production minified bundle completes authenticated Create Drive file with 
   // Dispatch the initial click as an event rather than a pointer action: the shared
   // capture-phase gate intentionally prevents it, opens its modal, and replays it
   // after the user confirms the portal's data environment.
-  await page.locator(".controlled-document-upload-panel").getByRole("button", { name: "Upload Document", exact: true }).dispatchEvent("click");
+  await page.locator(".controlled-document-upload-panel").getByRole("button", { name: "Upload Supporting Document", exact: true }).dispatchEvent("click");
 
   // Complete the real TRIAL confirmation; this does not grant ACTUAL-data access.
   const fieldGate = page.locator("[data-irpa-field-gate]");

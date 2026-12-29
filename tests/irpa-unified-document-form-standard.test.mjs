@@ -1,54 +1,143 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import JSZip from "jszip";
+import * as XLSX from "xlsx";
 
-const workspace = await readFile(new URL("../src/documents/IrpaDocumentIssueWorkspace.jsx", import.meta.url), "utf8");
-const types = await readFile(new URL("../src/documents/irpaDocumentTypes.mjs", import.meta.url), "utf8");
+const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
+const workspace = await read("src/documents/IrpaDocumentIssueWorkspace.jsx");
+const output = await read("src/documents/irpaFormDocumentOutput.mjs");
+const letterheadSvg = await read("public/assets/letterhead.svg");
+const types = await read("src/documents/irpaDocumentTypes.mjs");
 
-test("every controlled issuance type renders through the V2 IRPA letterhead and QR PDF layout", () => {
+test("controlled documents use the 16 December stationery composition for final PDF output", () => {
   for (const required of [
-    "async function renderLetterheadPdf({spec,fields,issued})",
-    "async function loadLetterheadPng()",
     'fetch("/assets/letterhead.svg"',
-    "encodeQrMatrix(issued.verificationUrl)",
-    'section("Document title and control")',
-    'section("Document particulars")',
-    'section("Review and authorisation")',
-    'section("Final release and archive")',
-    "approvedByUid",
-    "Date-time (EAT)",
-    "Comments",
-    "const reviewTable=(entries)=>",
-    "ensure(mm(100));",
-    "approvedAt",
-    "SCAN TO VERIFY IRPA DOCUMENT",
-    '"Page "+(index+1)+" of "+pages.length',
-    "No review-stage record returned by the issuing service.",
-    "Awaiting completed server-side approval"
-  ]) assert.ok(workspace.includes(required), "missing V2 document output element: "+required);
-  assert.ok(workspace.includes("const amountValue=fields.amount??fields.estimatedAmount"));
+    "StandardFonts.TimesRoman",
+    "StandardFonts.TimesRomanBold",
+    'page.drawImage(letterhead, { x: 0, y: 0, width: pageWidth, height: pageHeight })',
+    'page.drawText(String(title || "IRPA FORM").toUpperCase()',
+    'page.drawText("Reference: " + reference',
+    'page.drawText("Date issued: " + dateText',
+    'target.drawText(verificationUrl ? "Scan to verify" : (qrValue && !/DRAFT|NOT SUBMITTED/i.test(String(status||"")) ? "Request reference only" : "Draft review only"), {',
+    'target.drawText("NGO Registration No.: " + IRPA_REGISTRATION_NUMBER',
+    'target.drawText("Verify: " + verificationUrl'
+  ]) assert.ok(output.includes(required), "missing 16 December document element: " + required);
+  assert.match(workspace, /async function renderLetterheadPdf\(\{spec,fields,issued\}\)/);
+  assert.match(workspace, /return buildIrpaFormPdf\(/);
 });
 
-test("all selected document types generate the standard PDF while finance retains its Excel archive", () => {
-  assert.match(workspace, /const financeWorkbook=pending\.spec\.department==="Finance"\?buildFinanceWorkbook\(\{spec:pending\.spec,fields:pending\.fields,issued:\{\.\.\.pending\.result\}\}\):null/);
+test("every controlled issuance type generates Excel and PDF while preserving the Finance-only workbook archive contract", () => {
+  assert.match(workspace, /const excelWorkbook=await buildIrpaFormWorkbookForIssue\(/);
+  assert.match(workspace, /const financeWorkbook=pending\.spec\.department==="Finance"\?excelWorkbook:null/);
   assert.match(workspace, /attachIssuedIrpaDocumentPdf\(pending\.result\.documentId,pdfBytes,financeWorkbook\)/);
-  assert.match(workspace, /if\(financeWorkbook\)downloadIssuedWorkbook\(financeWorkbook,pending\.result\.reference\)/);
+  assert.match(workspace, /downloadIssuedWorkbook\(excelWorkbook,pending\.result\.reference\)/);
+  assert.match(workspace, /localWorkbookBytes:excelWorkbook/);
+  assert.match(workspace, /workbookFileId:attachment\.workbookFileId\|\|null/);
+  assert.match(workspace, /Download Excel copy/);
+  assert.match(workspace, /Download archived Excel workbook/);
+  assert.match(output, /export async function buildIrpaFormWorkbook\(/);
+  assert.match(output, /xl\/media\/irpa-emblem\.png/);
+  assert.match(output, /xl\/drawings\/drawing1\.xml/);
+  assert.match(output, /Times New Roman/);
 });
 
-test("the selector drives only the selected type's declared fields", () => {
+test("the Donor Invoice keeps donor particulars, amount wording, and receiving-bank/payment particulars", () => {
+  assert.match(workspace, /function documentOutputTitle\(spec\)/);
+  assert.match(workspace, /\["DONOR","INVOICE"\]\.join\(" "\)/);
+  assert.match(workspace, /const donorInvoiceLabels=/);
+  assert.match(workspace, /amount:"Amount"/);
+  assert.match(workspace, /if\(spec\.code==="INV"\)/);
+  assert.match(workspace, /BENEFICIARY A\/C NAME/);
+  assert.match(workspace, /BENEFICIARY A\/C NUMBER/);
+  for (const label of ["Donor Name","Donor Address","Grant Reference","Funding Agreement Date","Funding Period","Description","Payment Due Date"]) {
+    assert.ok(workspace.includes(label), "missing historical donor-invoice label: " + label);
+  }
+  assert.match(output, /showAmountWordsWithDate/);
+  assert.match(output, /Request reference only — no public verification URL/);
+  assert.match(output, /amountInWords\(/);
+  assert.match(output, /"Amount in words"/);
+});
+
+test("Excel download contains the IRPA emblem, letterhead details, styled heading and printable particulars", async () => {
+  const { buildIrpaFormWorkbook } = await import("../src/documents/irpaFormDocumentOutput.mjs");
+  const priorFetch = globalThis.fetch;
+  const priorDocument = globalThis.document;
+  const emblemMatch = letterheadSvg.match(/data:image\/png;base64,([^"]+)/);
+  const logoBytesForCanvas = Uint8Array.from(Buffer.from(emblemMatch[1], "base64"));
+  globalThis.document = { createElement: tag => {
+    assert.equal(tag, "canvas");
+    return { width: 0, height: 0, getContext: () => ({ fillStyle: "", fillRect() {} }), toBlob: callback => callback(new Blob([logoBytesForCanvas], { type: "image/png" })) };
+  }};
+  globalThis.fetch = async url => {
+    assert.equal(String(url), "/assets/letterhead.svg");
+    return { ok: true, text: async () => letterheadSvg };
+  };
+  try {
+    const bytes = await buildIrpaFormWorkbook({
+      title: "DONOR INVOICE",
+      reference: "IRPA-INV-2026-000026",
+      issuedAt: "2026-12-16T09:00:00.000Z",
+      status: "ISSUED",
+      fields: [
+        { label: "Donor Name", value: "Example Funder" },
+        { label: "Date", value: "2026-12-16" },
+        { label: "Amount", value: "1250000" },
+        { label: "Currency", value: "TZS" }
+      ],
+      verificationUrl: "https://irpa.or.tz/verify/IRPA-INV-2026-000026"
+    });
+    const zip = await JSZip.loadAsync(bytes);
+    for (const path of [
+      "xl/styles.xml",
+      "xl/media/irpa-emblem.png",
+      "xl/media/irpa-qr.png",
+      "xl/drawings/drawing1.xml",
+      "xl/drawings/_rels/drawing1.xml.rels",
+      "xl/worksheets/_rels/sheet1.xml.rels"
+    ]) assert.ok(zip.file(path), "missing branded Excel part " + path);
+    const drawing = await zip.file("xl/drawings/drawing1.xml").async("string");
+    const styles = await zip.file("xl/styles.xml").async("string");
+    const sheetXml = await zip.file("xl/worksheets/sheet1.xml").async("string");
+    assert.match(drawing, /IRPA Emblem/);
+    assert.match(drawing, /r:embed="rId1"/);
+    assert.match(drawing, /IRPA Document Reference QR/);
+    assert.match(drawing, /r:embed="rId2"/);
+    assert.ok((await zip.file("xl/drawings/_rels/drawing1.xml.rels").async("string")).includes('Target="../media/irpa-qr.png"'));
+    assert.ok(zip.file("xl/media/irpa-qr.png"));
+    assert.match(styles, /Times New Roman/);
+    assert.match(styles, /FF176437/);
+    assert.match(sheetXml, /<drawing r:id="rId1"\/>/);
+    const logo = await zip.file("xl/media/irpa-emblem.png").async("uint8array");
+    assert.deepEqual(Array.from(logo.slice(0, 8)), [137, 80, 78, 71, 13, 10, 26, 10]);
+    const parsed = XLSX.read(bytes, { type: "array" });
+    const rows = XLSX.utils.sheet_to_json(parsed.Sheets["IRPA Form"], { header: 1 });
+    assert.equal(rows[0][1], "IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)");
+    assert.equal(rows[4][2], "Scan to verify");
+    assert.equal(rows[5][0], "DONOR INVOICE");
+    assert.ok(rows.some(row => row[0] === "Donor Name" && row[1] === "Example Funder"));
+    assert.ok(rows.some(row => row[0] === "Verification URL" && String(row[1]).includes("irpa.or.tz/verify/")));
+  } finally {
+    globalThis.fetch = priorFetch;
+    globalThis.document = priorDocument;
+  }
+});
+
+test("the selector continues to render only the selected controlled type's declared fields", () => {
   assert.match(workspace, /onChange=\{event=>updateType\(event\.target\.value\)\}/);
   assert.match(workspace, /spec\?\.fields\.map\(key=>/);
   assert.match(workspace, /setValues\(initialFields\(IRPA_DOCUMENT_TYPES\[next\]\)\)/);
   assert.match(types, /DOCUMENT_REGISTER:/);
 });
 
-
-test("issued records expose repeat downloads for the archived PDF and Finance Excel workbook", () => {
-  assert.match(workspace, /fileId:attachment\.fileId\|\|null/);
-  assert.match(workspace, /Download issued PDF/);
-  assert.match(workspace, /downloadLifecycleDocument\(issued\.documentId,issued\.fileId\)/);
-  assert.match(workspace, /Download archived Excel workbook/);
-  assert.match(workspace, /downloadLifecycleDocument\(issued\.documentId,issued\.workbookFileId\)/);
+test("all IRPA document outputs are A4, printable, and use the same workbook/PDF content projection", () => {
+  assert.match(output, /const pageWidth = mm\(210\)/);
+  assert.match(output, /const pageHeight = mm\(297\)/);
+  assert.match(output, /export function printIrpaFormPdf\(/);
+  assert.match(output, /frame\.contentWindow\?\.print\(\)/);
+  assert.match(output, /export function downloadIrpaFormWorkbook\(/);
+  assert.match(output, /export function downloadIrpaFormPdf\(/);
+  assert.match(output, /normaliseFields\(fields\)/);
 });
 
 test("controlled-document destination portals remain aligned with the approved V4.1 inventory", async () => {

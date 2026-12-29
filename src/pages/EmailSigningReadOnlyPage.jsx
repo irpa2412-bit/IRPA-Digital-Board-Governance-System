@@ -8,8 +8,12 @@ import {loginWithEmail,loginWithGoogle} from "../firebase/auth.js";
 import {auth} from "../firebase/config.js";
 import PaymentSheetSigningPage from "./PaymentSheetSigningPage.jsx";
 import PaymentSheetAuthoriserPage from "./PaymentSheetAuthoriserPage.jsx";
+fix/payment-bearer-full-document-lifecycle-20261228
 import PaymentSheetDeliveryPage from "./PaymentSheetDeliveryPage.jsx";
 import {resolvePaymentEmailSigningRoute} from "./paymentSheetEmailRoute.mjs";
+
+import {resolvePaymentEmailSigningRoute} from "../utils/paymentSheetEmailRoute.mjs";
+main
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 pdfjsLib.GlobalWorkerOptions.workerSrc=pdfWorker;
@@ -321,10 +325,14 @@ function EmailSigningDocumentPage({token}){
 
 export default function EmailSigningReadOnlyPage({token}){
  const route=resolvePaymentEmailSigningRoute(token);
+ if(route?.mode==="authoriser")return <PaymentSheetAuthoriserPage sheetId={route.sheetId}/>;
  if(route?.mode==="owner")return <PaymentSheetSigningPage ownerSheetId={route.ownerSheetId}/>;
  if(route?.mode==="signer")return <PaymentSheetSigningPage signerToken={route.signerToken}/>;
+ fix/payment-bearer-full-document-lifecycle-20261228
  if(route?.mode==="authoriser")return <PaymentSheetAuthoriserPage token={route.authoriserToken}/>;
  if(route?.mode==="delivery")return <PaymentSheetDeliveryPage sheetId={route.sheetId} documentId={route.documentId}/>;
+
+ main
  if(route?.mode==="invalid")return <main role="alert" style={{maxWidth:680,margin:"24px auto",padding:20}}>This payment-signing invitation is invalid. Request a new secure link from the payer.</main>;
  return <EmailSigningDocumentPage token={token}/>;
 }

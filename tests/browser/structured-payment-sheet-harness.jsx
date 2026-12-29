@@ -28,6 +28,7 @@ async function authenticateEmulatorUser(){
 }
 const root=createRoot(document.getElementById("root"));
 window.__testAuth=auth;
+ fix/payment-bearer-full-document-lifecycle-20261228
 const signerToken=params.get("paymentSignerToken"),authoriserToken=params.get("paymentAuthoriserToken");
 if(signerToken)root.render(<PaymentSheetSigningPage signerToken={signerToken}/>);
 else if(authoriserToken)root.render(<PaymentSheetAuthoriserPage token={authoriserToken}/>);
@@ -43,3 +44,17 @@ else {
   throw error;
  });
 }
+
+const content=params.get("paymentSignerToken")
+ ? <PaymentSheetSigningPage signerToken={params.get("paymentSignerToken")}/>
+ : params.get("paymentRequesterSheet")
+ ? <PaymentSheetRequesterPage sheetId={params.get("paymentRequesterSheet")}/>
+ : params.get("paymentOwnerSheet")
+ ? <PaymentSheetSigningPage ownerSheetId={params.get("paymentOwnerSheet")}/>
+ : <StructuredPaymentSheetPalette declarationAccepted={true} declarationAcceptedAt="2026-12-27T00:00:00.000Z"/>;
+root.render(content);
+window.__testAuthReady=authenticateEmulatorUser().catch(error=>{
+ root.render(<p role="alert">{error?.message||"Firebase Auth emulator setup failed."}</p>);
+ throw error;
+});
+ main

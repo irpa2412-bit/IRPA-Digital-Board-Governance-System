@@ -58,7 +58,7 @@ async function signInAsFinanceDirector(page) {
     window.dispatchEvent(new CustomEvent("irpa:data-environment-changed", { detail: { environment: "TRIAL", portal: "Finance Portfolio" } }));
   });
   await expect.poll(() => healthRequests, { timeout: 10000, message: "Document issuance health check must run in Trial/Test mode" }).toBeGreaterThan(0);
-  await expect(page.getByRole("heading", { name: "Issue an IRPA Document" })).toBeVisible({ timeout: 30000 });
+  await expect(page.locator("h3.irpa-workspace-pane-keep-visible").filter({ hasText: "Issue an IRPA Document" })).toBeVisible({ timeout: 30000 });
 }
 
 
@@ -205,7 +205,7 @@ test("Finance Director can render INVOICE and Cash Receipt forms and generate fi
   const invoiceDownload = page.waitForEvent("download");
   await review.getByRole("button", { name: "Confirm and issue approved document" }).click();
   await invoiceDownload;
-  await expect(page.getByText(/matching Excel workbook and spreadsheet-layout PDF archived/i)).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText("matching workbook/PDF were archived in Finance Documents", { exact: false })).toBeVisible({ timeout: 30000 });
 
   await form.locator("select").first().selectOption("CASH_RECEIPT");
   await expect(field("Payer")).toBeVisible();
@@ -224,7 +224,7 @@ test("Finance Director can render INVOICE and Cash Receipt forms and generate fi
   const receiptDownload = page.waitForEvent("download");
   await review.getByRole("button", { name: "Confirm and issue document" }).click();
   await receiptDownload;
-  await expect(page.getByText(/matching Excel workbook and spreadsheet-layout PDF archived/i)).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText("matching workbook/PDF were archived in Finance Documents", { exact: false })).toBeVisible({ timeout: 30000 });
   expect(cashReceiptApprovalAttempts).toBe(0);
   expect(requests.size).toBe(1);
 
