@@ -5,6 +5,7 @@ import {createPaymentSheetService,sha256Hex} from "../src/paymentSheet.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 
 const ID="PAY-DELIVERY-12345678";
+const DRAWN_SIGNATURE="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
 const finance={uid:"finance-1",sourceCollection:"employees",sourceRecordId:"finance-1",displayName:"Finance Attendant",role:"Finance Officer",email:"finance@example.org",engagementType:"Staff"};
 
 test("authorised row delivery reaches the named Implementer and register-resolved Finance attendant; compiled archive reaches Finance",async()=>{
@@ -52,7 +53,7 @@ test("authorised row delivery reaches the named Implementer and register-resolve
  const result=await service.authoriseRows({
   id:ID,authoriserSessionToken:authoriserOpen.sessionToken,
   authority:{uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null},
-  signature:{type:"typed",value:"Executive Director"},
+  signature:{type:"drawn",value:DRAWN_SIGNATURE},
   decisions:[{signerId:"row-one",decision:"AUTHORISED"}],
   appUrl:"https://irpa.example.org"
  });
