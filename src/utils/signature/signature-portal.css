@@ -66,9 +66,11 @@
 }
 .signature-portal-scope .signature-confidential-payment-locked {
   padding: 10px 12px;
-  border-left: 4px solid #c2410c;
-  background: #ffedd5;
-  color: #7c2d12;
+  border-left: 4px solid #c2410c !important;
+  background: #ffedd5 !important;
+  color: #7c2d12 !important;
+  -webkit-text-fill-color: #7c2d12 !important;
+  opacity: 1 !important;
   font-weight: 700;
 }
 
