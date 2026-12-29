@@ -145,7 +145,7 @@ async function walkDesktopSidebar(page,fixture,viewport,theme){
   try{
    await parent.click({timeout:2500});await page.waitForTimeout(100);
    const title=(await page.locator(".topbar h2").first().textContent().catch(()=>""))?.trim()||label;
-   await inspectCurrent(page,fixture,viewport,theme,title+" · "+label);visited.add(label);
+   await inspectCurrent(page,fixture,viewport,theme,title+" · "+label);visited.add(title);
    const children=sidebar.locator(".nav-item.nav-child");
    const childLabels=(await children.allTextContents()).map(value=>value.replace(/\s+/g," ").trim()).filter(Boolean);
    for(const childLabel of childLabels){
