@@ -21,13 +21,13 @@ const visited=new Set();
 async function login(page,fixture){
  await mockAccessAuthoritySession(page);
  await page.route("**/__irpa_gateway/**",async route=>{
-  const request=route.request(),url=new URL(request.url()),routePath=url.pathname.replace(/^\\/__irpa_gateway/,"");
+  const request=route.request(),url=new URL(request.url()),routePath=url.pathname.replace(/^\/__irpa_gateway/,"");
   const send=(status,body)=>route.fulfill({status,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify(body)});
   if(request.method()==="OPTIONS")return send(204,{});
   if(request.method()!=="GET")return send(405,{ok:false,error:"Read-only independent visual audit fixture."});
   let payload={ok:true,items:[],records:[],tasks:[],data:[],requests:[],forms:[],notifications:[],attendants:[]};
   if(routePath.includes("/api/finance/portfolio/access")){
-   const token=String(request.headers().authorization||"").replace(/^Bearer\\s+/i,"");
+   const token=String(request.headers().authorization||"").replace(/^Bearer\s+/i,"");
    let claims={};try{claims=JSON.parse(Buffer.from(token.split(".")[1]||"","base64url").toString("utf8"))}catch{}
    const identity=String(claims.email||"").toLowerCase().replace(/[^a-z0-9]/g,"");
    if(!identity)return send(401,{ok:false,allowed:false,error:"Authentication is required."});
