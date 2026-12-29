@@ -16,7 +16,7 @@ test("controlled documents use the 16 December stationery composition for final 
     'page.drawText(String(title || "IRPA FORM").toUpperCase()',
     'page.drawText("Reference: " + reference',
     'page.drawText("Date issued: " + dateText',
-    'target.drawText(verificationUrl ? "Scan to verify" : "Draft review only"',
+    'target.drawText(verificationUrl ? "Scan to verify" : (qrValue && !/DRAFT|NOT SUBMITTED/i.test(String(status||"")) ? "Request reference only" : "Draft review only"), {',
     'page.drawText("NGO Registration No.: " + IRPA_REGISTRATION_NUMBER',
     'page.drawText("Verify: " + verificationUrl'
   ]) assert.ok(output.includes(required), "missing 16 December document element: " + required);
@@ -36,12 +36,17 @@ test("every controlled issuance type generates Excel and PDF while preserving th
   assert.match(output, /export function buildIrpaFormWorkbook\(/);
 });
 
-test("the Donor Invoice keeps its donor particulars, amount wording, and receiving-bank/payment particulars", () => {
-  assert.match(workspace, /const donorInvoiceLabels=/);\n  assert.match(workspace, /amount:"Amount"/);
+test("the Donor Invoice keeps donor particulars, amount wording, and receiving-bank/payment particulars", () => {
+  assert.match(workspace, /const donorInvoiceLabels=/);
+  assert.match(workspace, /amount:"Amount"/);
   assert.match(workspace, /if\(spec\.code==="INV"\)/);
   assert.match(workspace, /BENEFICIARY A\/C NAME/);
   assert.match(workspace, /BENEFICIARY A\/C NUMBER/);
-  assert.match(workspace, /function amountInWords|amountInWords\(/);
+  for (const label of ["Donor Name","Donor Address","Grant Reference","Funding Agreement Date","Funding Period","Description","Payment Due Date"]) {
+    assert.ok(workspace.includes(label), "missing historical donor-invoice label: " + label);
+  }
+  assert.match(output, /const wordsAfterIndex = dateFieldIndex >= 0 \? dateFieldIndex : amountFieldIndex/);
+  assert.match(output, /Request reference only — no public verification URL/);
   assert.match(output, /amountInWords\(/);
   assert.match(output, /"Amount in words"/);
 });
