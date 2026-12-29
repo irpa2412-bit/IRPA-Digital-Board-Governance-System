@@ -18,7 +18,7 @@ const endDate=v=>{const raw=clean(v);return /^\d{4}-\d{2}-\d{2}$/.test(raw)?new 
 const nextRequiredStage=(stages,start=0)=>{for(let i=start;i<stages.length;i++)if(stages[i]?.mandatory!==false)return i;return -1;};
 const validateFormPayload=(formType,value,{deferredFields=[]}={})=>{
  const payload=value&&typeof value==="object"&&!Array.isArray(value)?value:{};
- const deferred=new Set(deferredFields);
+ const deferred=new Set([...deferredFields,...financeOwnedFields(formType).map(field=>field.name)]);
  const missing=name=>!deferred.has(name)&&!clean(payload[name]);
  const validNumber=name=>deferred.has(name)||(Number.isFinite(Number(payload[name]))&&Number(payload[name])>0);
  const validDate=name=>deferred.has(name)||date(payload[name])!==null;
@@ -33,10 +33,15 @@ const validateFormPayload=(formType,value,{deferredFields=[]}={})=>{
  if(formType==="RETURN_FROM_LEAVE_NOTICE"&&(missing("returnDate")||!validDate("returnDate")))
   fail(422,"RETURN_DATE_REQUIRED","A valid actual return-to-duty date is required.");
  for(const field of financeOwnedFields(formType)){const supplied=payload[field.name];if(supplied!==undefined&&supplied!==null&&String(supplied).trim()!=="")fail(422,"FINANCE_FIELDS_APPLICANT_FORBIDDEN","Finance-owned field "+field.name+" must be completed by the Finance stage, not by the applicant.");}
- if(["EMERGENCY_LOAN_REQUEST","SPECIAL_LOAN_REQUEST"].includes(formType)){
+ if(formType==="EMERGENCY_LOAN_REQUEST"){
+  const months=Number(payload.recoveryMonths);
+  if(missing("urgencyJustification")||!validNumber("recoveryMonths")||!Number.isInteger(months)||months<1||months>60)
+   fail(422,"EMERGENCY_LOAN_TERMS_REQUIRED","Emergency Loan requires urgency justification and a whole-number requested repayment period from 1 to 60 months.");
+ }
+ if(formType==="SPECIAL_LOAN_REQUEST"){
   const scheduleComplete=!deferred.has("amount")&&!deferred.has("recoveryMonths")&&!deferred.has("monthlyRecovery");
-  if(missing("urgencyJustification")||!validNumber("recoveryMonths")||!validNumber("monthlyRecovery")||(scheduleComplete&&Number(payload.monthlyRecovery)*Number(payload.recoveryMonths)>Number(payload.amount))||(formType==="SPECIAL_LOAN_REQUEST"&&(missing("loanPurpose")||missing("loanTerms"))))
-   fail(422,"EMERGENCY_LOAN_TERMS_REQUIRED","Emergency loan requires urgency justification and a valid repayment schedule not exceeding the requested amount.");
+  if(missing("urgencyJustification")||!validNumber("recoveryMonths")||!validNumber("monthlyRecovery")||(scheduleComplete&&Number(payload.monthlyRecovery)*Number(payload.recoveryMonths)>Number(payload.amount))||missing("loanPurpose")||missing("loanTerms"))
+   fail(422,"EMERGENCY_LOAN_TERMS_REQUIRED","Special Loan requires urgency justification and a valid repayment schedule not exceeding the requested amount.");
  }
  if(formType==="SALARY_ADVANCE_REQUEST"){
   const scheduleComplete=!deferred.has("amount")&&!deferred.has("recoveryMonths")&&!deferred.has("monthlyRecovery");
