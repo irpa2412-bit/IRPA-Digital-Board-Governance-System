@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [rules, procurement] = await Promise.all([
+const [rules, stagingRules, procurement] = await Promise.all([
   readFile(new URL("../firestore.rules", import.meta.url), "utf8"),
+  readFile(new URL("../firestore.staging.rules", import.meta.url), "utf8"),
   readFile(new URL("../src/firebase/procurement.js", import.meta.url), "utf8")
 ]);
 
