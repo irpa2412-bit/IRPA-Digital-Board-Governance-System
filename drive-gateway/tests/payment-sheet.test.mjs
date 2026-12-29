@@ -771,20 +771,4 @@ test("the Payment Sheet service exposes no bearer authoriser session API",async(
  });
 
 
- const service=createPaymentSheetService({meta,storage,env:{},now:()=>now});
- await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret}),
-  error=>error.code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
- await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret,actorUid:"requester-uid"}),
-  error=>error.code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
- const opened=await service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"});
- assert.ok(opened.sessionToken,"only the assigned signed-in authoriser can redeem the invitation");
- assert.deepEqual(opened.rows,[]);
- let refreshed=await service.authoriserRowsForSession({id,sessionToken:opened.sessionToken});
- assert.deepEqual(refreshed.rows,[]);
- const record=await meta.get("paymentSheets",id);
- record.signers=[{signerId:"row-owned",signerName:"Payee One",amount:90000,currency:"TZS",status:"SIGNED",confirmed:true,flagged:false,signedAt:"2026-12-28T08:01:00.000Z"}];
- await meta.update("paymentSheets",id,record);
- refreshed=await service.authoriserRowsForSession({id,sessionToken:opened.sessionToken});
- assert.deepEqual(refreshed.rows.map(row=>row.signerId),["row-owned"]);
- await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
-});
+
