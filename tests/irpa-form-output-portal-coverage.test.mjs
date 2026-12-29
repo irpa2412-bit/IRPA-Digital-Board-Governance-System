@@ -32,13 +32,15 @@ test("applicant and external auditor / special invitee forms expose standard dra
 });
 
 test("confidential payment sheets and credential-recovery / invitation flows remain excluded from unrestricted exports", async () => {
-  const [paymentSheet, credentialInterview, invitations, activation] = await Promise.all([
+  const [paymentSheet, paymentAuthorisationInbox, confidentialPalette, credentialInterview, invitations, activation] = await Promise.all([
     read("src/pages/PaymentSheetRequesterPage.jsx"),
+    read("src/pages/PaymentSheetAuthorisationInbox.jsx"),
+    read("src/pages/ConfidentialPaymentSheetPalette.jsx"),
     read("src/pages/CredentialInterview.jsx"),
     read("src/pages/Invitations.jsx"),
     read("src/pages/InvitationActivation.jsx")
   ]);
-  for (const source of [paymentSheet, credentialInterview, invitations, activation]) {
+  for (const source of [paymentSheet, paymentAuthorisationInbox, confidentialPalette, credentialInterview, invitations, activation]) {
     assert.doesNotMatch(source, /IrpaFormOutputActions/);
   }
 });
