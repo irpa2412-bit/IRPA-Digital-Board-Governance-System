@@ -28,6 +28,7 @@ on:
       - "tests/payment-sheet-fixtures/**"
       - "package.json"
       - "scripts/eslint-payment-no-undef.config.mjs"
+      - "scripts/test-failure-register.mjs"
       - ".github/workflows/payment-bearer-lifecycle-v2.yml"
   push:
     branches:
