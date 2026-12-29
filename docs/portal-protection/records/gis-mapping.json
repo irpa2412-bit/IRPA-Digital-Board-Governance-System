@@ -111,7 +111,7 @@
       "quotedApproval": "necessary 72-hour repair windows",
       "command": "renew",
       "reason": "Owner-authorized 72-hour repair window for Gateway-verified Finance Portfolio access: active Finance/accounting roles from the Employee Register or Member Register receive staff access; the Executive Director and Director of Internal Oversight receive supervisory read-only access. Scope is limited to src/App.jsx and the GIS Mapping repair-window/Change Record evidence files. No GIS-specific runtime, Firestore rules, secrets, feature flags, deployment settings, or email-link signing changes.",
-      "prNumber": null,
+      "prNumber": 1671,
       "action": "owner-approved 72-hour renewal"
     }
   ],
@@ -140,7 +140,8 @@
       "tests/gis-plot-extractor.test.mjs",
       "tests/gis-plot-extractor-files.test.mjs",
       "tests/gis-workspace-integration.test.mjs"
-    ]
+    ],
+    "prNumber": 1671
   },
   "amendmentHistory": [
     {
@@ -196,7 +197,8 @@
         "tests/gis-plot-extractor.test.mjs",
         "tests/gis-plot-extractor-files.test.mjs",
         "tests/gis-workspace-integration.test.mjs"
-      ]
+      ],
+      "prNumber": 1671
     }
   ]
 }
