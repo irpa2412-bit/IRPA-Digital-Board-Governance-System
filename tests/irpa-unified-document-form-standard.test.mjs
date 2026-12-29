@@ -28,7 +28,7 @@ test("controlled documents use the 16 December stationery composition for final 
 });
 
 test("every controlled issuance type generates Excel and PDF while preserving the Finance-only workbook archive contract", () => {
-  assert.match(workspace, /const excelWorkbook=buildIrpaFormWorkbookForIssue\(/);
+  assert.match(workspace, /const excelWorkbook=await buildIrpaFormWorkbookForIssue\(/);
   assert.match(workspace, /const financeWorkbook=pending\.spec\.department==="Finance"\?excelWorkbook:null/);
   assert.match(workspace, /attachIssuedIrpaDocumentPdf\(pending\.result\.documentId,pdfBytes,financeWorkbook\)/);
   assert.match(workspace, /downloadIssuedWorkbook\(excelWorkbook,pending\.result\.reference\)/);
