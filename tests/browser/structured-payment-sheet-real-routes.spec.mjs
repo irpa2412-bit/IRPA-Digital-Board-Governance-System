@@ -55,6 +55,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  page.on("request",requestEvent=>{const url=new URL(requestEvent.url());if(url.protocol!=="blob:"&&!["127.0.0.1","localhost"].includes(url.hostname))externalRequests.push(requestEvent.url());});
  await page.setViewportSize({width:390,height:844});
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender");
+ await expect.poll(()=>page.evaluate(()=>window.__testAuth?.currentUser?.emailVerified===true),{timeout:30000,message:"isolated sender account must be authenticated and email-verified before submitting"}).toBe(true);
  await expect(page.getByRole("heading",{name:"Payment Sheet"})).toBeVisible();
  await page.getByLabel("Payment Sheet authoriser email").fill("delegate@example.org");
  await assertPaymentSheetContrast(page,"palette");
