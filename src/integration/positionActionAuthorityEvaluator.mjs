@@ -43,6 +43,21 @@ export function evaluatePositionActionAuthority({
     clean(item?.personUid) === actor && clean(item?.positionUid) === position
   );
   const activeActorRows = actorRows.filter(item => current(item, Number(now)));
+  const revokedActor = actorRows.find(item => clean(item.status).toUpperCase() === "REVOKED" || item.revoked === true || item.revokedAt || item.revokedByUid || item.endedAt);
+  if (revokedActor)
+    return result("DENY", "APPOINTMENT_REVOKED", "The matching appointment has been revoked or ended.", [revokedActor.sourceRef]);
+  const expiredActor = actorRows.find(item => {
+    const end = time(item.effectiveTo);
+    return end !== null && end < Number(now);
+  });
+  if (expiredActor)
+    return result("DENY", "APPOINTMENT_EXPIRED", "The matching appointment has expired.", [expiredActor.sourceRef]);
+  const futureActor = actorRows.find(item => {
+    const start = time(item.effectiveFrom);
+    return start !== null && start > Number(now);
+  });
+  if (futureActor)
+    return result("DENY", "APPOINTMENT_NOT_YET_EFFECTIVE", "The matching appointment has not reached its effective date.", [futureActor.sourceRef]);
   if (activeActorRows.length > 1)
     return result("INDETERMINATE", "AMBIGUOUS_CURRENT_APPOINTMENT", "More than one current appointment matches this exact person and Position UID.", actorRows.map(x => x.sourceRef));
   if (activeActorRows.length === 1) {
