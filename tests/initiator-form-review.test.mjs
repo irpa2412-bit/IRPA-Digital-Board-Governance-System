@@ -24,7 +24,7 @@ test("shared form output actions generate draft or final Excel, PDF and print co
   assert.ok(actions.includes(label),"missing output action "+label);
  assert.match(actions,/buildIrpaFormWorkbook/);
  assert.match(actions,/buildIrpaFormPdf/);
- assert.match(helper,/export function buildIrpaFormWorkbook/);
+ assert.match(helper,/export async function buildIrpaFormWorkbook/);
  assert.match(helper,/export async function buildIrpaFormPdf/);
  assert.match(helper,/export function printIrpaFormPdf/);
 });
