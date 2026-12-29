@@ -28,6 +28,20 @@ test("login context combines active Member and Employee records for a dual-role 
   assert.ok(result.authorities.some(item => item.role === "Executive Director"));
 });
 
+test("active Finance appointment titles are exposed as explicit Employee Register authority roles", () => {
+  const result = buildAuthenticatedLoginContext({
+    uid: "finance-director-uid", email: "finance-director@example.test",
+    employeeDocuments: [document("employees/finance-director", {
+      uid: "finance-director-uid", status: "Active", title: "Director Finance & Administration",
+      department: "Finance & Administration", unit: "Finance Unit"
+    })],
+    toPlain: plain
+  });
+  assert.ok(result.roles.includes("Director Finance & Administration"));
+  assert.ok(result.employee.roles.includes("Director Finance & Administration"));
+  assert.ok(result.authorities.some(item => item.role === "Director Finance & Administration" && item.source === "Employee Register"));
+});
+
 test("inactive institutional records do not create authorities", () => {
   const result = buildAuthenticatedLoginContext({
     uid: "uid-2", email: "inactive@example.test",
