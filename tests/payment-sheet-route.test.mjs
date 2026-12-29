@@ -107,7 +107,7 @@ test("payee invitation remains email-link based while authoriser requires Fireba
  assert.ok(payee.includes("Authorization:\"Bearer \"+idToken"),"the requester/owner collection still requires Firebase authentication");
 });
 
-test("payment bearer links remain reusable until signature or decision and authoriser gets full signed PDF",()=>{
+test("authoriser invitation is single-use after authenticated redemption and authoriser gets full signed PDF",()=>{
  const service=readFileSync(new URL("../drive-gateway/src/paymentSheet.mjs",import.meta.url),"utf8");
  const router=readFileSync(new URL("../drive-gateway/src/paymentSheetRouter.mjs",import.meta.url),"utf8");
  const authoriser=readFileSync(new URL("../src/pages/PaymentSheetAuthoriserPage.jsx",import.meta.url),"utf8");
@@ -119,7 +119,10 @@ test("payment bearer links remain reusable until signature or decision and autho
  assert.match(dispatch,/WAITING_FOR_PAYEE_SIGNATURE/);
  assert.doesNotMatch(dispatch,/kind:"authoriser"/,"authoriser is not emailed at dispatch");
  assert.match(signRow,/kind:"authoriser-signed-payee"/,"each completed payee signature triggers authoriser delivery");
- assert.match(openAuthoriser,/\["issued","opened"\]/);
+ assert.match(openAuthoriser,/authoriserTokenStatus\s*!==\s*"issued"/);
+ assert.doesNotMatch(openAuthoriser,/\["issued","opened"\]/);
+ assert.match(openAuthoriser,/authoriserTokenStatus\s*=\s*"opened"/);
+ assert.match(openAuthoriser,/PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED/);
  assert.doesNotMatch(openAuthoriser,/15\*60\*1000|authoriserTokenExpiresAt/);
  assert.match(openSigner,/emailLinkStatus==="redeemed"\?"opened"/);
  assert.match(openSigner,/9999-12-31/,"existing unsigned invitation expiry is extended on successful bearer open");
