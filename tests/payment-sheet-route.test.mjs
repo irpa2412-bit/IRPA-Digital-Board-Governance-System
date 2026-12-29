@@ -93,6 +93,14 @@ test("email-signature route parser recognises payer and payee links, rejects mal
  assert.equal(resolvePaymentEmailSigningRoute("ordinary-email-signature-token"),null);
 });
 
+test("payee signing page carries the shared IRPA institutional letterhead without changing payer or authoriser access",()=>{
+ const payee=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
+ assert.match(payee,/data-payment-sheet-irpa-brand="true"/);
+ assert.match(payee,/src="\/assets\/letterhead\.svg"/);
+ assert.match(payee,/Improvement of Rangeland in Pastoral Areas \(IRPA\) official letterhead and emblem/);
+ assert.match(payee,/!ownerSheetId&&<div/,"IRPA branding is shown on payee copies, not the payer confirmation or authoriser workflow");
+});
+
 test("payee links remain login-free and authoriser links open through authenticated direct access",()=>{
  const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
  const emailPage=readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
