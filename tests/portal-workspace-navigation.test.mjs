@@ -94,3 +94,24 @@ test("ED and DIO receive Finance navigation and explicit read-only presentation"
   assert.ok(source.includes('readOnlyAccess={["Executive Director","Director Internal Oversight","Internal Oversight Director"].includes(selectedAuthority)}'));
   assert.ok(source.includes('financePortalAccess=sessionAdministrator||isFinancePortalMember(authorityProfile,authorityEmployee)||financeInitiatorPortalAccess||["Director Internal Oversight","Internal Oversight Director"].includes(selectedAuthority)'));
 });
+
+const interlinkSource = readFileSync(new URL("../src/components/ModuleInterlinkBar.jsx", import.meta.url), "utf8");
+
+test("core interlinks cover Finance, Procurement, Members and Administrative Profiles alongside existing Documents, Signature and Meetings links", () => {
+  for (const pair of [
+    '["Finance Portal","Finance Portfolio"]',
+    '["Procurement Portal","Procurement"]',
+    '["Members & Employees Portal","Members & Personnel"]',
+    '["Administrative Profiles & Archives Portal","Administrative Profiles & Archives"]',
+    '["Documents Portal","Documents"]',
+    '["Signature Portal","Signature Platform"]'
+  ]) assert.ok(interlinkSource.includes(pair), `missing core interlink: ${pair}`);
+  assert.ok(interlinkSource.includes('{label:"Meeting Portal",target:"Meetings"'));
+});
+
+test("new core interlinks and related portal inquiries remain gated by the authenticated module registry, not hard-coded roles", () => {
+  assert.ok(interlinkSource.includes('const MODULE_GATED_CORE_TARGETS=new Set(["Finance Portfolio","Procurement","Members & Personnel","Administrative Profiles & Archives"])'));
+  assert.ok(interlinkSource.includes("CORE.filter(([,target])=>!MODULE_GATED_CORE_TARGETS.has(target)||modules.includes(target))"));
+  assert.ok(interlinkSource.includes("connectedPortals=(INTERACTIVE_PORTAL_CONNECTIONS[active]||[]).filter(target=>target!==active&&modules.includes(target))"));
+  assert.ok(!interlinkSource.includes("const finance="));
+});
