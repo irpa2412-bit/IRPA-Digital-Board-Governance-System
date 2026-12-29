@@ -91,21 +91,20 @@ jobs:
       - name: Verify document workspace initialization regression
         run: node --test tests/irpa-document-workspace-initialization.test.mjs
       - name: Audit upload-path shadowing and undefined identifiers
-        continue-on-error: true
         run: >-
           npx --yes eslint@9 --no-config-lookup --no-ignore
           --parser-options '{"ecmaVersion":"latest","sourceType":"module","ecmaFeatures":{"jsx":true}}'
-          --global window:readonly --global fetch:readonly --global console:readonly
-          --global crypto:readonly --global URL:readonly --global TextEncoder:readonly
-          --global TextDecoder:readonly --global AbortController:readonly --global setTimeout:readonly
-          --global clearTimeout:readonly --global queueMicrotask:readonly --global URLSearchParams:readonly
-          --global btoa:readonly --global atob:readonly --global File:readonly --global navigator:readonly
-          --global Notification:readonly --global CustomEvent:readonly --global Image:readonly
-          --global document:readonly --global FileReader:readonly --global Headers:readonly
-          --global Request:readonly --global Response:readonly --global Blob:readonly
-          --global FormData:readonly --global sessionStorage:readonly --global DOMParser:readonly
-          --global DOMException:readonly --global __IRPA_STAGING_BUILD__:readonly
-          --global __IRPA_DEFAULT_GATEWAY_URL__:readonly
+          --global window --global fetch --global console
+          --global crypto --global URL --global TextEncoder
+          --global TextDecoder --global AbortController --global setTimeout
+          --global clearTimeout --global queueMicrotask --global URLSearchParams
+          --global btoa --global atob --global File --global navigator
+          --global Notification --global CustomEvent --global Image
+          --global document --global FileReader --global Headers
+          --global Request --global Response --global Blob
+          --global FormData --global sessionStorage --global DOMParser
+          --global DOMException --global __IRPA_STAGING_BUILD__
+          --global __IRPA_DEFAULT_GATEWAY_URL__
           --rule 'no-shadow: error' --rule 'no-undef: error'
           "src/**/*.{js,jsx,mjs,cjs}"
       - name: Run Primary Administrator authority-selection regression

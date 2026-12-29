@@ -277,9 +277,9 @@ export async function bootstrapPrimaryAdministrator() {
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
       body: JSON.stringify({}),
       signal: controller.signal
-    }).then(async response => ({
-      response,
-      result: await response.json().catch(() => ({}))
+    }).then(async httpResponse => ({
+      response: httpResponse,
+      result: await httpResponse.json().catch(() => ({}))
     }));
     const timeout = new Promise((_, reject) => {
       bootstrapTimeoutId = setTimeout(() => {

@@ -598,3 +598,13 @@
   -webkit-text-fill-color: #ffffff !important;
   opacity: 1 !important;
 }
+
+/* Mobile page navigation must remain in document flow; sticky placement obscures workspace content and intercepts controls. */
+@media (max-width: 760px) {
+  #root .app-shell .page-back-next-navigation {
+    position: relative !important;
+    inset-block-start: auto !important;
+    top: auto !important;
+    z-index: 1 !important;
+  }
+}
