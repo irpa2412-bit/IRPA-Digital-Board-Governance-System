@@ -116,6 +116,6 @@ test("a redeemed authoriser invitation cannot be replayed even by a signed-in ac
  await page.getByRole("button",{name:"Submit authorisation decisions"}).click();
  await expect(page.getByText("All payee rows have a recorded decision. This invitation session is closed.")).toBeVisible();
  await page.reload();
- await expect(page.getByRole("alert")).toContainText("already been decided");
+ await expect(page.getByRole("alert")).toContainText("already been redeemed");
  expect(openCount).toBe(2);
 });
