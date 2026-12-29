@@ -220,7 +220,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  };
  delegationActive=false;
  const firstId=await signRow({index:0,user:"requester-uid",email:"requester@example.org"});
- assert.equal(mail.filter(item=>item.kind==="authoriser-signed-payee").length,1,"the assigned authoriser is emailed immediately after the first payee finalises signing");
+ assert.equal(mail.filter(item=>item.kind==="authoriser-signed-payee"||item.kind==="payment-sheet-signed-row-authoriser-notice").length,0,"an expired ED delegation is revalidated at signing; the revoked delegate receives no authoriser notice");
 
  assert.equal(mail.filter(item=>item.kind==="payment-sheet-signed-row-authoriser-notice").length,0,"a revoked delegate does not receive a stale signed-row notice");
  current=await meta.get("paymentSheets",sheetId);
