@@ -358,16 +358,32 @@ export function createStaffFormWorkflowRouter(deps){
      await auditEvent(env,who.token,id,audit[audit.length-1]);
      return json({ok:true,request:next},200,headers);
     }
-    if(record.status!=="FINANCE_PENDING"||record.assignedUid!==who.uid||record.requesterUid===who.uid)fail(403,"FINANCE_HANDOFF_FORBIDDEN","Only the separately assigned Finance officer may process a fully authorised request.");
+    if(record.status!=="FINANCE_PENDING"||record.assignedUid!==who.uid||record.requesterUid===who.uid)fail(403,"FINANCE_HANDOFF_FORBIDDEN","Only the separately assigned Finance officer may process this Finance stage.");
     if(who.uid===record.requesterUid||norm(currentTitle(who.profile))===BOARD||!/(finance|accountant)/i.test(currentTitle(who.profile)))fail(403,"FINANCE_PROFILE_REQUIRED","A current Finance/Accountancy appointment is required for payment processing.");
     const transactionReference=clean(body.transactionReference),decision=clean(body.decision).toUpperCase(),reason=clean(body.reason);
-    if(decision==="COMPLETE"&&isExternalSignatureDeclaration(record.signatureDeclaration?.type)&&record.externalSignatureDeliveryStatus!=="SIGNED")fail(409,"EXTERNAL_SIGNATURE_PENDING","This request requires a verified external signature before completion. The staff-form route cannot mark it signed while external delivery/signature remains pending.");
-    if(decision==="COMPLETE"&&!transactionReference)fail(422,"PAYMENT_REFERENCE_REQUIRED","A bank/payment transaction reference is required to complete Finance processing.");
+    const financeBeforeFinal=record.financeBeforeFinal===true;
+    if(decision==="COMPLETE"&&!financeBeforeFinal&&isExternalSignatureDeclaration(record.signatureDeclaration?.type)&&record.externalSignatureDeliveryStatus!=="SIGNED")fail(409,"EXTERNAL_SIGNATURE_PENDING","This request requires a verified external signature before payment completion. The staff-form route cannot mark it signed while external delivery/signature remains pending.");
+    if(decision==="COMPLETE"&&!financeBeforeFinal&&!transactionReference)fail(422,"PAYMENT_REFERENCE_REQUIRED","A bank/payment transaction reference is required to complete Finance processing.");
     if(!["COMPLETE","RETURN"].includes(decision)||decision==="RETURN"&&!reason)fail(422,"INVALID_FINANCE_DECISION","Finance must complete with a transaction reference or return with a reason.");
     const suppliedFinanceFields=body.financeFields&&typeof body.financeFields==="object"&&!Array.isArray(body.financeFields)?body.financeFields:{};
      const financePatch={};
      for(const field of financeOwnedFields(record.formType)){const value=suppliedFinanceFields[field.name];if(decision==="COMPLETE"&&field.required!==false&&(value===undefined||value===null||String(value).trim()===""))fail(422,"FINANCE_FIELDS_REQUIRED","Finance must complete the "+field.label+" field before processing.");if(value!==undefined&&value!==null&&String(value).trim()!==""){if(field.type==="number"&&(!Number.isFinite(Number(value))||Number(value)<0))fail(422,"INVALID_FINANCE_FIELD","Finance field "+field.name+" must be a valid non-negative number.");financePatch[field.name]=field.type==="number"?Number(value):String(value).trim();}}
-     const now=new Date().toISOString(),financeEvent={event:"FINANCE_"+decision,actorUid:who.uid,authorityRole:who.session.authorityRole,financeFields:Object.keys(financePatch),reason,transactionReference:decision==="COMPLETE"?transactionReference:null,at:now},next={...record,payload:{...record.payload,...financePatch},financeFieldsCompletedByUid:who.uid,financeFieldsCompletedAt:now,status:decision==="COMPLETE"?"COMPLETED":"RETURNED_TO_REQUESTER",applicationStatus:decision==="COMPLETE"?"COMPLETED":"RETURNED",financeStatus:decision==="COMPLETE"?"COMPLETED":"RETURNED",paymentTransactionReference:decision==="COMPLETE"?transactionReference:null,financeReason:reason,updatedAt:now,assignedUid:null,audit:[...(record.audit||[]),financeEvent]};
+     if(decision==="COMPLETE"&&record.formType==="EMERGENCY_LOAN_REQUEST"){
+      const months=Number(record.payload?.recoveryMonths),monthly=Number(financePatch.monthlyRecovery);
+      if(!String(financePatch.verifiedRepaymentSchedule||"").trim()||!Number.isInteger(months)||months<1||months>60||!Number.isFinite(monthly)||monthly<=0||monthly*months>Number(record.payload?.amount))
+       fail(422,"INVALID_EMERGENCY_LOAN_FINANCE_SCHEDULE","Finance must record a verified repayment schedule and a positive monthly recovery amount that does not exceed the applicant's requested amount over the requested period.");
+    }
+    const now=new Date().toISOString(),financeEvent={event:financeBeforeFinal&&decision==="COMPLETE"?"FINANCE_VERIFIED":"FINANCE_"+decision,actorUid:who.uid,authorityRole:who.session.authorityRole,financeFields:Object.keys(financePatch),reason,transactionReference:decision==="COMPLETE"&&!financeBeforeFinal?transactionReference:null,at:now},next={...record,payload:{...record.payload,...financePatch},financeFieldsCompletedByUid:who.uid,financeFieldsCompletedAt:now,status:decision==="COMPLETE"?"COMPLETED":"RETURNED_TO_REQUESTER",applicationStatus:decision==="COMPLETE"?"COMPLETED":"RETURNED",financeStatus:decision==="COMPLETE"?"COMPLETED":"RETURNED",paymentTransactionReference:decision==="COMPLETE"&&!financeBeforeFinal?transactionReference:null,financeReason:reason,updatedAt:now,assignedUid:null,audit:[...(record.audit||[]),financeEvent]};
+    if(decision==="COMPLETE"&&financeBeforeFinal){
+      const resumeStageNumber=Number(record.financeResumeStage||record.currentStage);
+      const resumeIndex=nextRequiredStage(record.routeSnapshot?.stages||[],Math.max(0,resumeStageNumber-1));
+      const resumeStage=resumeIndex>=0?record.routeSnapshot.stages[resumeIndex]:null;
+      if(!resumeStage)fail(409,"FINAL_ED_STAGE_MISSING","The configured final authorisation stage is unavailable after Finance verification.");
+      const resumed={...next,status:"PENDING_APPROVAL",applicationStatus:"SUBMITTED",currentStage:resumeIndex+1,assignedUid:resumeStage.assigneeUid,financeBeforeFinal:false,financeResumeStage:null,financeVerificationCompletedAt:now,allAuthorisationsCompleteAt:null};
+      await put(env,who.token,"staffFormWorkflowRequests",id,resumed);
+      await auditEvent(env,who.token,id,financeEvent);
+      return json({ok:true,request:resumed},200,headers);
+    }
     if(decision==="COMPLETE"){
       const delivered=await startFinalSignature(env,who.token,next,who.uid,who.profile);
       await auditEvent(env,who.token,id,financeEvent);
