@@ -191,8 +191,8 @@ test("requester self-authorisation is rejected even when the requester claims th
   decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
  }),error=>error.code==="PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
 
- const {service,authoriserToken}=await setup(record({authoriserUid:"requester-1",authoriserEmail:"requester@example.org"}),{skipAuthoriserOpen:true});
- await assert.rejects(()=>service.openAuthoriser({id:ID,token:authoriserToken,actorUid:"requester-1"}),
+ const {service:requesterService,authoriserToken}=await setup(record({authoriserUid:"requester-1",authoriserEmail:"requester@example.org"}),{skipAuthoriserOpen:true});
+ await assert.rejects(()=>requesterService.openAuthoriser({id:ID,token:authoriserToken,actorUid:"requester-1"}),
   error=>error.code==="PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
 });
 
