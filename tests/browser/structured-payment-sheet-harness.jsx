@@ -7,12 +7,14 @@ import StructuredPaymentSheetPalette from "../../src/pages/StructuredPaymentShee
 import PaymentSheetSigningPage from "../../src/pages/PaymentSheetSigningPage.jsx";
 import PaymentSheetRequesterPage from "../../src/pages/PaymentSheetRequesterPage.jsx";
 import PaymentSheetAuthoriserPage from "../../src/pages/PaymentSheetAuthoriserPage.jsx";
+import EmailSigningReadOnlyPage from "../../src/pages/EmailSigningReadOnlyPage.jsx";
 
 const params=new URLSearchParams(window.location.search),role=params.get("role")||"owner";
 const authoriserToken=params.get("paymentAuthoriserToken");
 const syntheticEmail=role=>["irpa","test",role].join("-")+"@example.invalid";
 const syntheticPassword=role=>["IRPA","Emulator",role,"Password","2026"].join("-");
-const accounts=Object.fromEntries(["owner","sender","signer","signer2","signer3"].map(role=>[role,{email:syntheticEmail(role),password:syntheticPassword(role)}]));
+const accounts=Object.fromEntries(["owner","sender","signer","signer2","signer3","authoriser"].map(role=>[role,{email:syntheticEmail(role),password:syntheticPassword(role)}]));
+accounts.authoriser.email="delegate@example.org";
 async function authenticateEmulatorUser(){
  const account=accounts[role]||accounts.owner;
  let credential;
@@ -30,7 +32,7 @@ async function authenticateEmulatorUser(){
 const root=createRoot(document.getElementById("root"));
 window.__testAuth=auth;
 const content=authoriserToken
- ? <PaymentSheetAuthoriserPage token={authoriserToken}/>
+ ? <EmailSigningReadOnlyPage token={authoriserToken}/>
  : params.get("paymentSignerToken")
  ? <PaymentSheetSigningPage signerToken={params.get("paymentSignerToken")}/>
  : params.get("paymentRequesterSheet")
