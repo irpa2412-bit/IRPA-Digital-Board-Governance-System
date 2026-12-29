@@ -1,0 +1,233 @@
+import { createAuthorityChainAdapter } from "../../src/integration/authorityChainAdapter.mjs";
+import { translatePcuContextForAdministrativeProfiles } from "../../src/integration/pcuAdministrativeProfileTranslator.mjs";
+import { distributePcuUidContextToAdministrativeProfiles } from "../../src/integration/administrativeProfileUidDistributor.mjs";
+
+const clean = value => typeof value === "string" ? value.trim() : "";
+const fail = (message, code, status = 503) => { throw Object.assign(new Error(message), { code, status }); };
+const PCU_COLLECTIONS = Object.freeze(["nodes","reportingEdges","duties","dutyAssignments","mandates","jobDescriptions","delegations","workflowDefinitions"]);
+const PCU_FIELD_ALLOWLIST = new Set(["authorityContext"]);
+const ADMIN_FIELD_ALLOWLIST = new Set(["authorityContext","subjectIdentityLinks","appointmentIdentityLinks","officerProfileDistribution"]);
+
+function encodeFirestoreValue(value) {
+  if (value === null || value === undefined) return { nullValue: null };
+  if (typeof value === "boolean") return { booleanValue: value };
+  if (typeof value === "number" && Number.isFinite(value)) return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
+  if (Array.isArray(value)) return { arrayValue: { values: value.map(encodeFirestoreValue) } };
+  if (typeof value === "object") return { mapValue: { fields: Object.fromEntries(Object.entries(value).map(([key,item]) => [key,encodeFirestoreValue(item)])) } };
+  return { stringValue: String(value) };
+}
+
+function documentId(document) {
+  return String(document?.name || "").split("/").pop() || "";
+}
+
+export function createAuthorityChainGatewayRouter(deps = {}) {
+  const {
+    authenticateFirebaseRequest,
+    getFirebaseProjectId,
+    getFirestoreAdminAccessToken,
+    getFirestoreDocument,
+    getFirestoreDocumentsByField,
+    firestoreDocumentToPlain,
+    readAccessAuthoritySession,
+    verifyGatewaySigningAuthority,
+    json,
+    corsHeaders,
+    fetchFn = fetch,
+    now = () => new Date()
+  } = deps;
+
+  if ([authenticateFirebaseRequest,getFirebaseProjectId,getFirestoreAdminAccessToken,getFirestoreDocument,
+       getFirestoreDocumentsByField,firestoreDocumentToPlain,json,corsHeaders].some(item => typeof item !== "function")) {
+    throw new Error("Gateway authority-chain dependencies are incomplete.");
+  }
+
+  async function listPcuCollection(env, token, collectionName) {
+    if (!PCU_COLLECTIONS.includes(collectionName)) fail("Unapproved PCU source collection.", "PCU_COLLECTION_NOT_ALLOWED", 400);
+    const project = getFirebaseProjectId(env);
+    const parent = `projects/${project}/databases/(default)/documents/pcuTenants/irpa`;
+    const response = await fetchFn(`https://firestore.googleapis.com/v1/${parent}:runQuery`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: collectionName }], limit: 1000 } })
+    });
+    if (!response.ok) fail("PCU source read failed.", "PCU_SOURCE_READ_FAILED", 503);
+    const rows = await response.json();
+    return (Array.isArray(rows) ? rows : []).filter(row => row.document).map(row => ({
+      ...firestoreDocumentToPlain(row.document),
+      id: documentId(row.document)
+    }));
+  }
+
+  async function readPcuContext(env, token) {
+    const [tenantRaw, ...collections] = await Promise.all([
+      getFirestoreDocument(env, "pcuTenants/irpa", token),
+      ...PCU_COLLECTIONS.map(name => listPcuCollection(env, token, name))
+    ]);
+    const grouped = Object.fromEntries(PCU_COLLECTIONS.map((name,index) => [name,collections[index]]));
+    const positions = grouped.jobDescriptions;
+    const translated = translatePcuContextForAdministrativeProfiles({
+      tenantId: "irpa",
+      tenantConfig: firestoreDocumentToPlain(tenantRaw) || {},
+      nodes: grouped.nodes,
+      reportingEdges: grouped.reportingEdges,
+      duties: grouped.duties,
+      dutyAssignments: grouped.dutyAssignments,
+      mandates: grouped.mandates,
+      positions,
+      delegations: grouped.delegations,
+      approvalWorkflows: grouped.workflowDefinitions
+    });
+    return { translated, sourceRecordRefs: translated.sourceRecordRefs };
+  }
+
+  async function readAdministrativeProfilesContext({ env, token, principal, tenantId, subjectUid }) {
+    if (tenantId !== "irpa") fail("Unsupported institutional tenant.", "TENANT_NOT_SUPPORTED", 400);
+    const profileDocs = await getFirestoreDocumentsByField(env,"administrativeProfiles","subjectUid",subjectUid,token,10);
+    if (profileDocs.length > 1) fail("Multiple Administrative Profiles match the same verified subject UID.", "AMBIGUOUS_ADMINISTRATIVE_PROFILE", 409);
+    const profileRaw = profileDocs[0] || null;
+    const profile = profileRaw ? firestoreDocumentToPlain(profileRaw) : null;
+    const profileId = profileRaw ? documentId(profileRaw) : "";
+    const [employeeDocs,memberDocs,appointmentDocs,pcu] = await Promise.all([
+      getFirestoreDocumentsByField(env,"employees","uid",subjectUid,token,20),
+      getFirestoreDocumentsByField(env,"members","uid",subjectUid,token,20),
+      getFirestoreDocumentsByField(env,"administrativeProfileAppointments","personUid",subjectUid,token,100),
+      readPcuContext(env,token)
+    ]);
+    const personnelRecords = [
+      ...employeeDocs.map(raw => ({...firestoreDocumentToPlain(raw),id:documentId(raw),tenantId:"irpa",recordType:"EMPLOYEE",recordRef:`EMPLOYEES:${documentId(raw)}`})),
+      ...memberDocs.map(raw => ({...firestoreDocumentToPlain(raw),id:documentId(raw),tenantId:"irpa",recordType:"MEMBER",recordRef:`MEMBERS:${documentId(raw)}`}))
+    ].filter(record => clean(record.uid || record.firebaseAuthUid || record.authUid) === subjectUid);
+    const appointments = appointmentDocs.map(raw => ({
+      ...firestoreDocumentToPlain(raw),
+      id:documentId(raw),
+      recordRef:`ADMINISTRATIVE_PROFILES:APPOINTMENT:${documentId(raw)}`,
+      sourceRef:`ADMINISTRATIVE_PROFILES:APPOINTMENT:${documentId(raw)}`,
+      sourcePortal:"ADMINISTRATIVE_PROFILES",
+      tenantId:"irpa"
+    }));
+    const distribution = distributePcuUidContextToAdministrativeProfiles({
+      principal,
+      translatedPcuContext:pcu.translated,
+      personnelRecords,
+      appointments,
+      tenantId:"irpa",
+      subjectUid
+    });
+    const refs = [
+      ...(profileId ? [`ADMINISTRATIVE_PROFILES:${profileId}`] : []),
+      ...personnelRecords.map(record => record.recordRef),
+      ...appointments.map(record => record.recordRef),
+      ...pcu.sourceRecordRefs
+    ];
+    return {
+      profile: profile ? {
+        profileId,
+        subjectUid,
+        recordType: profile.recordType || null,
+        institutionalDesignation: profile.institutionalDesignation || null
+      } : null,
+      authorityContext: pcu.translated.authorityContext,
+      subjectIdentityLinks: distribution.subjectIdentityLinks,
+      appointmentIdentityLinks: distribution.appointmentIdentityLinks,
+      officerProfileDistribution: distribution.officerProfileDistribution,
+      recordRefs: [...new Set(refs)]
+    };
+  }
+
+  async function authorizeInquiry({ principal, requesterPortal, sourcePortal, subjectUid, purpose, request, env }) {
+    if (requesterPortal === "ADMINISTRATIVE_PROFILES" && sourcePortal === "PCU") {
+      if (principal.uid === subjectUid) return { allowed: true };
+      const token = await getFirestoreAdminAccessToken(env);
+      const adminRaw = await getFirestoreDocument(env,`adminProfiles/${principal.uid}`,token);
+      const admin = firestoreDocumentToPlain(adminRaw) || {};
+      return { allowed: admin.active === true };
+    }
+    if (requesterPortal === "AUTHORIZATION_APPROVALS" && sourcePortal === "ADMINISTRATIVE_PROFILES") {
+      const sessionId = clean(request.headers.get("x-irpa-access-session"));
+      if (!sessionId || typeof readAccessAuthoritySession !== "function" || typeof verifyGatewaySigningAuthority !== "function")
+        return { allowed: false };
+      const session = await readAccessAuthoritySession(env,principal.uid,sessionId);
+      if (!session?.authorityRole) return { allowed: false };
+      await verifyGatewaySigningAuthority(env,{uid:principal.uid,email:"",token:"",firebaseClaims:{}},session.authorityRole);
+      return { allowed: true };
+    }
+    return { allowed: false };
+  }
+
+  async function writeAudit(env, event) {
+    const token = await getFirestoreAdminAccessToken(env);
+    const project = getFirebaseProjectId(env);
+    const id = crypto.randomUUID();
+    const fields = Object.fromEntries(Object.entries({
+      ...event,
+      tenantId:"irpa",
+      createdAt:now().toISOString(),
+      recordOrigin:"GATEWAY"
+    }).map(([key,value]) => [key,encodeFirestoreValue(value)]));
+    const response = await fetchFn(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents/authorityChainInquiryAudit?documentId=${encodeURIComponent(id)}`,{
+      method:"POST",
+      headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},
+      body:JSON.stringify({fields})
+    });
+    if (!response.ok) fail("Authority-chain audit record could not be persisted.", "AUTHORITY_AUDIT_WRITE_FAILED", 503);
+    return `AUTHORITY_CHAIN_AUDIT:${id}`;
+  }
+
+  const handleInquiry = createAuthorityChainAdapter({
+    authenticateRequester: async input => ({verified:true,provider:"FIREBASE_AUTH",uid:input.__authenticatedUid}),
+    authorizeInquiry: args => authorizeInquiry(args),
+    readContext: async input => {
+      const token = await getFirestoreAdminAccessToken(input.env);
+      if (input.sourcePortal === "PCU") {
+        const pcu = await readPcuContext(input.env,token);
+        return {recordRefs:pcu.sourceRecordRefs,data:{authorityContext:pcu.translated.authorityContext}};
+      }
+      if (input.sourcePortal === "ADMINISTRATIVE_PROFILES") {
+        const result = await readAdministrativeProfilesContext({
+          env:input.env,token,principal:input.principal,tenantId:input.tenantId,subjectUid:input.subjectUid
+        });
+        const allowed = new Set(input.requestedFields);
+        const data = Object.fromEntries(Object.entries(result).filter(([key]) => allowed.has(key)));
+        return {recordRefs:result.recordRefs,data};
+      }
+      fail("Unsupported authority-chain source portal.", "INVALID_SOURCE_PORTAL", 400);
+    },
+    evaluateAuthorization: async ({ inquiry, positionAppointmentLinks }) => ({
+      decision:"INDETERMINATE",
+      decisionRef:`GATEWAY_AUTHORITY_EVALUATION:${inquiry.correlationId}`,
+      recordRefs:positionAppointmentLinks.map(item => item.appointmentSourceRef),
+      reasonCode:"ACTION_AUTHORITY_EVALUATOR_NOT_YET_CONNECTED"
+    }),
+    recordInquiryAudit: async event => { await writeAudit(event.env || {},event); }
+  });
+
+  return async function authorityChainGatewayRouter(request, env, pathname = new URL(request.url).pathname.replace(/\/+$/,"")) {
+    if (pathname !== "/api/integration/authority-chain/inquiry") return null;
+    if (request.method !== "POST") return json({ok:false,error:"Method not allowed."},405,corsHeaders(request));
+    try {
+      const claims = await authenticateFirebaseRequest(request,env);
+      const body = await request.json();
+      if (!body || typeof body !== "object" || Array.isArray(body)) fail("A structured authority inquiry is required.", "INVALID_INQUIRY", 400);
+      const requesterPortal = clean(body.requesterPortal);
+      const sourcePortal = clean(body.sourcePortal);
+      const requestedFields = Array.isArray(body.requestedFields) ? body.requestedFields : [];
+      const allowlist = sourcePortal === "PCU" ? PCU_FIELD_ALLOWLIST : ADMIN_FIELD_ALLOWLIST;
+      if (requestedFields.some(field => !allowlist.has(clean(field)))) fail("The requested field list contains an unapproved field.", "FIELD_NOT_ALLOWED", 400);
+      const result = await handleInquiry({
+        ...body,
+        requesterUid:claims.user_id,
+        requesterPortal,
+        sourcePortal,
+        requestedFields,
+        __authenticatedUid:claims.user_id,
+        env,
+        request
+      });
+      return json({ok:true,result},200,corsHeaders(request));
+    } catch (error) {
+      const status = Number(error?.status) || 503;
+      return json({ok:false,error:String(error?.message||"Authority-chain inquiry failed."),reasonCode:String(error?.code||"AUTHORITY_CHAIN_FAILED")},status,corsHeaders(request));
+    }
+  };
+}
