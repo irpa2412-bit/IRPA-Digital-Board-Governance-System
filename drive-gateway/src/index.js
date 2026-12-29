@@ -150,6 +150,8 @@ import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes
 import { createFormTemplateAuthorisationRouter } from "./formTemplateAuthorisationRoutes.mjs";
 import { createStaffFormWorkflowRouter, runStaffFormVerifiedCompletion } from "./staffFormWorkflowRouter.mjs";
 import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
+import { createAuthorityChainGatewayRouter } from "./authorityChainGateway.mjs";
+import { createAdministrativeAppointmentRouter } from "./administrativeAppointmentRouter.mjs";
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
@@ -337,6 +339,32 @@ async function createStaffFormSignatureEnvelope({env,request,actorUid}){
 
 const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,createStaffFormSignatureEnvelope,json,corsHeaders});
 const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
+const authorityChainGatewayRouter = createAuthorityChainGatewayRouter({
+  authenticateFirebaseRequest,
+  getFirebaseProjectId,
+  getFirestoreAdminAccessToken,
+  getFirestoreDocument,
+  getFirestoreDocumentsByField,
+  firestoreDocumentToPlain,
+  readAccessAuthoritySession,
+  verifyGatewaySigningAuthority: (...args) => verifyGatewaySigningAuthority(...args),
+  json,
+  corsHeaders,
+  fetchFn: fetch
+});
+const administrativeAppointmentRouter = createAdministrativeAppointmentRouter({
+  authenticateFirebaseRequest,
+  getFirebaseProjectId,
+  getFirestoreAdminAccessToken,
+  getFirestoreDocument,
+  getFirestoreDocumentsByField,
+  firestoreDocumentToPlain,
+  readAccessAuthoritySession,
+  verifyGatewaySigningAuthority: (...args) => verifyGatewaySigningAuthority(...args),
+  json,
+  corsHeaders,
+  fetchFn: fetch
+});
 const externalFormsRouter = createExternalFormsRouter({
   authenticateFirebaseRequest,
   verifyExternalFormInitiator: async (request, env, claims) => {
@@ -1410,6 +1438,10 @@ export default {
       if (pathname === "/api/auth/password-reset/prepare" || pathname === "/api/auth/password-reset/clear") return await passwordRecoveryRouter(request, env, pathname);
       if (pathname === "/api/auth/bootstrap-primary-administrator") return await bootstrapPrimaryAdministratorRoute(request, env);
       if (pathname === "/api/auth/login-context") return await loginContextRoute(request, env);
+      const appointmentResponse = await administrativeAppointmentRouter(request, env, pathname);
+      if (appointmentResponse) return appointmentResponse;
+      const authorityChainResponse = await authorityChainGatewayRouter(request, env, pathname);
+      if (authorityChainResponse) return authorityChainResponse;
 
       if (pathname === "/api/system/release-readiness") return await createReleaseReadinessRoute({ authenticateFirebaseRequest, getFirestoreDocument, systemDiagnosticsRoute, actualDataAccessRoute, reconcileSignatureDocumentIds, corsHeaders })(request, env);
       if (pathname === "/api/signature-pathway/emergency-storage") return await emergencyStorageDiscoveryRoute(request, env);

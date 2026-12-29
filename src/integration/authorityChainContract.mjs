@@ -55,6 +55,9 @@ export function createAuthorityInquiry(input = {}) {
   const tenantId = text(input.tenantId);
   const subjectUid = text(input.subjectUid);
   const positionUid = text(input.positionUid);
+  const actionKey = text(input.actionKey).toUpperCase();
+  const actionScope = text(input.actionScope);
+  const actionRef = text(input.actionRef);
   const purpose = text(input.purpose);
   const correlationId = text(input.correlationId);
   const requestedAt = validTimestamp(input.requestedAt || new Date().toISOString());
@@ -67,6 +70,8 @@ export function createAuthorityInquiry(input = {}) {
     fail("Inquiry identity, subject, purpose, correlation ID and timestamp are required.", "INCOMPLETE_INQUIRY");
   if (requesterPortal === AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS && !positionUid)
     fail("Authorization & Approvals inquiries must identify the PCU Position UID whose capacity is being evaluated.", "POSITION_UID_REQUIRED");
+  if (requesterPortal === AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS && (!actionKey || !actionScope || !actionRef))
+    fail("Authorization & Approvals inquiries must identify the exact action, action scope and workflow record.", "ACTION_CONTEXT_REQUIRED");
   if (!Array.isArray(input.requestedFields) || input.requestedFields.length === 0 ||
       input.requestedFields.some(field => !text(field)))
     fail("Inquiry must request an explicit, non-empty field allowlist.", "INVALID_FIELD_ALLOWLIST");
@@ -80,6 +85,9 @@ export function createAuthorityInquiry(input = {}) {
     tenantId,
     subjectUid,
     positionUid: positionUid || null,
+    ...(actionKey ? { actionKey } : {}),
+    ...(actionScope ? { actionScope } : {}),
+    ...(actionRef ? { actionRef } : {}),
     purpose,
     requestedFields: Object.freeze([...new Set(input.requestedFields.map(text))]),
     correlationId,
@@ -107,6 +115,10 @@ export function validateAuthorityResponse(response = {}, expected = {}, options 
     fail("Authority response subject does not match the requested subject.", "SUBJECT_MISMATCH");
   if (expected.positionUid && response.positionUid !== expected.positionUid)
     fail("Authority response Position UID does not match the requested institutional capacity.", "POSITION_UID_MISMATCH");
+  for (const key of ["actionKey","actionScope","actionRef"]) {
+    if (expected[key] && response[key] !== expected[key])
+      fail("Authority response " + key + " does not match the requested action context.", "ACTION_CONTEXT_MISMATCH");
+  }
   if (response.purpose !== expected.purpose || !text(response.purpose))
     fail("Authority response purpose does not match the inquiry.", "PURPOSE_MISMATCH");
   if (!text(response.correlationId) || response.correlationId !== expected.correlationId)
@@ -143,6 +155,9 @@ export function validateAuthorityResponse(response = {}, expected = {}, options 
     tenantId: response.tenantId,
     subjectUid: response.subjectUid,
     ...(response.positionUid ? { positionUid: response.positionUid } : {}),
+    ...(response.actionKey ? { actionKey: response.actionKey } : {}),
+    ...(response.actionScope ? { actionScope: response.actionScope } : {}),
+    ...(response.actionRef ? { actionRef: response.actionRef } : {}),
     purpose: response.purpose,
     correlationId: response.correlationId,
     evaluatedAt: evaluatedAt.toISOString(),
