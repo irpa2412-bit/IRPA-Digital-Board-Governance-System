@@ -502,3 +502,28 @@
     margin-right: 0 !important;
   }
 }
+
+
+/* Keep collapsed pane controls inside narrow and nested workspace columns.
+   The toggle is real portal UI, so its containing grid/flex item must be allowed
+   to shrink rather than placing the control beyond the viewport. */
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed {
+  box-sizing: border-box;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed .irpa-workspace-pane-collapse-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle {
+  flex: 0 1 112px;
+  min-width: min(112px, 100%);
+  max-width: 100%;
+}
