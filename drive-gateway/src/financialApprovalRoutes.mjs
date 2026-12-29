@@ -15,6 +15,34 @@ export function createFinancialApprovalRouter(deps) {
   const { authenticateFirebaseRequest, getFirestoreAdminAccessToken, getFirestoreDocumentsByField,
     firestoreDocumentToPlain, getFirestoreDocument, updateFirestoreDocument, json, corsHeaders, fetchFn = fetch } = deps;
   const resolverDeps = {getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain};
+  const financeRoleKey=value=>String(value||"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
+  const financeStaffRole=value=>{
+    const key=financeRoleKey(value);
+    return key.startsWith("finance")||key.startsWith("account")||["accountant","directorfinanceadministration","directorfinanceandadministration","directoroffinanceadministration","directoroffinanceandadministration","dfa"].includes(key);
+  };
+  const supervisoryFinanceRole=value=>["executivedirector","directorinternaloversight","internaloversightdirector","internaloversightofficer"].includes(financeRoleKey(value));
+  const activeRegisterRecord=record=>{
+    const statuses=[record?.status,record?.employmentStatus,record?.registrationStatus].filter(value=>value!==null&&value!==undefined&&String(value).trim()!=="").map(value=>String(value).trim().toLowerCase());
+    if(statuses.some(value=>["inactive","suspended","former","terminated","archived","rejected"].includes(value)))return false;
+    return statuses.some(value=>["active","activated","registered"].includes(value));
+  };
+  const registerRoles=record=>{
+    const at=Date.now(),hasCurrentAppointment=Boolean(record?.currentAppointment&&typeof record.currentAppointment==="object");
+    const appointmentIsCurrent=appointment=>{
+      if(!appointment||typeof appointment!=="object")return false;
+      const from=appointment.effectiveFrom||appointment.startDate||appointment.validFrom;
+      const to=appointment.effectiveTo||appointment.endDate||appointment.validTo;
+      const start=from?Date.parse(from):NaN,end=to?Date.parse(to):NaN;
+      return Number.isFinite(start)&&start<=at&&(!Number.isFinite(end)||end>=at);
+    };
+    const directCurrent=!hasCurrentAppointment||appointmentIsCurrent(record.currentAppointment);
+    const roles=directCurrent?[record?.role,record?.title,record?.position,record?.departmentalRole]:[];
+    if(hasCurrentAppointment&&directCurrent)roles.push(record.currentAppointment.title,record.currentAppointment.position,record.currentAppointment.designation);
+    for(const appointment of Array.isArray(record?.appointments)?record.appointments:[])if(appointment?.current!==false&&appointmentIsCurrent(appointment))roles.push(appointment?.title,appointment?.position,appointment?.designation);
+    if(directCurrent)for(const value of [record?.roles,record?.assignedRoles,record?.selectedRoles])if(Array.isArray(value))roles.push(...value);
+    return [...new Set(roles.map(value=>clean(value)).filter(Boolean))];
+  };
+
   async function audit(env,token,{actorUid,action,collection,recordId,initiatorUid,approverUid,authorityRole,delegated,edUid,delegationId,docType,grantId,ruleVersion,details={}}) {
     const id = "financial-authority-" + crypto.randomUUID();
     const fields = {actorUid,action,collection,recordId,initiatorUid:initiatorUid||null,approverUid:approverUid||null,authorityRole:authorityRole||null,delegated:delegated??null,edUid:edUid||null,delegationId:delegationId||grantId||null,docType,grantId:grantId||null,ruleVersion,details,createdAt:new Date().toISOString()};
@@ -29,19 +57,40 @@ export function createFinancialApprovalRouter(deps) {
   }
   return async function route(request,env,pathname) {
     const isFinance=pathname==="/api/finance/approval";
+    const isFinancePortfolioAccess=pathname==="/api/finance/portfolio/access";
     const isProcurementApproval=pathname==="/api/procurement/po/approval";
     const isProcurementInitiation=pathname==="/api/procurement/po/initiate";
     const isProcurementApproverList=pathname==="/api/procurement/po/approvers";
     const isProcurementTasks=pathname==="/api/procurement/po/tasks";
     const isFinanceTasks=pathname==="/api/finance/approval/tasks";
-    if(!isFinance&&!isProcurementApproval&&!isProcurementInitiation&&!isProcurementApproverList&&!isProcurementTasks&&!isFinanceTasks)return null;
+    if(!isFinance&&!isFinancePortfolioAccess&&!isProcurementApproval&&!isProcurementInitiation&&!isProcurementApproverList&&!isProcurementTasks&&!isFinanceTasks)return null;
     const headers=corsHeaders(request);
-    if(((isProcurementApproverList||isProcurementTasks||isFinanceTasks)&&request.method!=="GET")||(!(isProcurementApproverList||isProcurementTasks||isFinanceTasks)&&request.method!=="POST"))return json({ok:false,error:"Method not allowed."},405,headers);
+    if(((isFinancePortfolioAccess||isProcurementApproverList||isProcurementTasks||isFinanceTasks)&&request.method!=="GET")||(!(isFinancePortfolioAccess||isProcurementApproverList||isProcurementTasks||isFinanceTasks)&&request.method!=="POST"))return json({ok:false,error:"Method not allowed."},405,headers);
     let claims;try{claims=await authenticateFirebaseRequest(request,env);}catch{return json({ok:false,error:"Authentication is required."},401,headers);}
     const uid=clean(claims?.user_id||claims?.uid);
     if(!uid)return json({ok:false,error:"Authentication is required."},401,headers);
     const body=request.method==="POST"?await request.json().catch(()=>({})):{};
     const token=await getFirestoreAdminAccessToken(env);
+    if(isFinancePortfolioAccess){
+      const registerRecords=[];
+      for(const collection of ["employees","members"]){
+        const byId=await getFirestoreDocument(env,collection+"/"+uid,token).catch(()=>null);
+        const byUid=await getFirestoreDocumentsByField(env,collection,"uid",uid,token,5).catch(()=>[]);
+        for(const raw of [byId,...(Array.isArray(byUid)?byUid:[])]){
+          if(!raw)continue;
+          const record=firestoreDocumentToPlain(raw)||{};
+          const recordUid=clean(record.uid||String(raw.name||"").split("/").pop());
+          if(recordUid!==uid||!activeRegisterRecord(record))continue;
+          registerRecords.push({collection,roles:registerRoles(record)});
+        }
+      }
+      const activeRoles=[...new Set(registerRecords.flatMap(item=>item.roles))];
+      const financeRoles=activeRoles.filter(financeStaffRole);
+      if(financeRoles.length)return json({ok:true,allowed:true,financeStaff:true,readOnly:false,roles:financeRoles,registerSources:[...new Set(registerRecords.filter(item=>item.roles.some(financeStaffRole)).map(item=>item.collection))]},200,headers);
+      const supervisoryRoles=activeRoles.filter(supervisoryFinanceRole);
+      if(supervisoryRoles.length)return json({ok:true,allowed:true,financeStaff:false,readOnly:true,roles:supervisoryRoles,registerSources:[...new Set(registerRecords.filter(item=>item.roles.some(supervisoryFinanceRole)).map(item=>item.collection))]},200,headers);
+      return json({ok:false,allowed:false,financeStaff:false,error:"An active Finance role in the Employee Register or Member Register is required for Finance Portfolio access.",code:"FINANCE_REGISTER_ROLE_REQUIRED"},403,headers);
+    }
     if(isProcurementApproverList){const candidates=await resolveApprovers({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",requesterId:"",deps:resolverDeps,env});return json({ok:true,ruleVersion:APPROVER_RULE_VERSION,approvers:candidates},200,headers);}
     if(isProcurementTasks){
       const docs=await getFirestoreDocumentsByField(env,"procurementRequests","status","Pending Authorization",token,500);
