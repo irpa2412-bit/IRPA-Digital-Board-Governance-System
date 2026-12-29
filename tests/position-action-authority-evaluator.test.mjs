@@ -44,6 +44,24 @@ test("valid delegated authority requires current delegator appointment and exact
   assert.equal(result.decision,"ALLOW");
   assert.equal(result.capacity,"DELEGATE");
 });
+test("delegated officer remains scoped during the delegator appointment compliance grace period",()=>{
+  const result=evaluate({
+    delegations:[delegation()],
+    delegatorAppointments:[appointment({appointmentUid:"APPT-002",personUid:"person-2",appointmentLetterDocumentUid:""})]
+  });
+  assert.equal(result.decision,"ALLOW");
+  assert.equal(result.reasonCode,"APPOINTMENT_COMPLIANCE_GRACE_PERIOD");
+  assert.equal(result.capacity,"DELEGATE");
+});
+test("delegated officer functions are suspended when the delegator compliance grace period closes",()=>{
+  const result=evaluate({
+    delegations:[delegation({endsAt:"2027-12-31"})],
+    delegatorAppointments:[appointment({appointmentUid:"APPT-002",personUid:"person-2",effectiveTo:"2027-12-31",appointmentLetterDocumentUid:""})],
+    now:Date.parse("2027-01-28T00:00:00+03:00")
+  });
+  assert.equal(result.decision,"DENY");
+  assert.equal(result.reasonCode,"APPOINTMENT_COMPLIANCE_GRACE_EXPIRED");
+});
 test("undelegated officer is refused",()=>{
   const result=evaluate({appointments:[],delegations:[]});
   assert.equal(result.decision,"DENY");
