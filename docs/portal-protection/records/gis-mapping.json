@@ -113,7 +113,7 @@
       "actor": "irpa2412-bit",
       "quotedApproval": "necessary 72-hour repair windows",
       "command": "renew",
-      "reason": "Owner-authorized 72-hour repair window for Gateway-verified Finance Portfolio access: active Finance/accounting roles from the Employee Register or Member Register receive staff access; the Executive Director and Director of Internal Oversight receive supervisory read-only access. Scope is limited to src/App.jsx and the GIS Mapping repair-window/Change Record evidence files. No GIS-specific runtime, Firestore rules, secrets, feature flags, deployment settings, or email-link signing changes.",
+      "reason": "Owner-authorized 72-hour repair window for Gateway-verified Finance Portfolio access: active Finance/accounting roles from the Employee Register or Member Register receive staff access; the Executive Director and Director of Internal Oversight receive supervisory read-only access. Scope includes the registered shared shell dependencies and their GIS Mapping Change Record/window evidence. No GIS-specific runtime, Firestore rules, secrets, feature flags, deployment settings, or email-link signing changes.",
       "prNumber": 1671,
       "action": "owner-approved 72-hour renewal"
     }
