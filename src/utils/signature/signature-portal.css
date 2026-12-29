@@ -64,7 +64,9 @@
   margin-top: 2px;
   accent-color: #9a3412;
 }
-.signature-portal-scope .signature-confidential-payment-locked {
+/* Match and exceed the platform-wide #root/.active-portal-content muted
+   text selector so the warning foreground remains AA-readable in every theme. */
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content .signature-portal-scope .signature-confidential-payment-locked {
   padding: 10px 12px;
   border-left: 4px solid #c2410c !important;
   background: #ffedd5 !important;
