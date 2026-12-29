@@ -127,7 +127,7 @@ test("authoriser invitation is single-use after authenticated redemption and aut
  assert.match(openSigner,/emailLinkStatus==="redeemed"\?"opened"/);
  assert.match(openSigner,/9999-12-31/,"existing unsigned invitation expiry is extended on successful bearer open");
  assert.match(router,/authoriser.*document/);
- assert.match(router,/resolvePaymentSheetAuthoriserUid\(assigned\.uid\)/);
+ assert.match(router,/resolvePaymentSheetAuthoriserUid\(assignedUid\)/);
  assert.match(authoriser,/Complete signed payment sheet/);
  assert.match(authoriser,/authoriser\/document\.pdf/);
  assert.doesNotMatch(authoriser,/history\.replaceState/);
