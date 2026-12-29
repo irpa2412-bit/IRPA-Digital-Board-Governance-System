@@ -29,6 +29,35 @@ test("research study, dataset, knowledge and output registration forms offer the
   assert.match(research, /DRAFT — NOT REGISTERED/);
 });
 
+test("applicant, governance, auditor, and communications records expose the same draft output actions", async () => {
+  const [induction, resolutions, auditors, social] = await Promise.all([
+    read("src/pages/InductionOrientation.jsx"),
+    read("src/pages/Resolutions.jsx"),
+    read("src/pages/AuditorsSpecialInvitees.jsx"),
+    read("src/pages/SocialMediaAccounts.jsx")
+  ]);
+  for (const [name, source] of [
+    ["induction application", induction],
+    ["meeting resolution", resolutions],
+    ["auditor / special invitee registration", auditors],
+    ["social-media account registration", social]
+  ]) assert.match(source, /IrpaFormOutputActions/, name + " standard output");
+  assert.match(induction, /Applicant full name/);
+  assert.match(induction, /SUBMITTED — AWAITING ADMINISTRATOR LINK/);
+  assert.match(resolutions, /IRPA Meeting Resolution/);
+  assert.match(auditors, /Auditor \/ Special Invitee Registration/);
+  assert.match(social, /IRPA Social-Media Account Registration/);
+  assert.doesNotMatch(social, /metaStatus\.accessToken|accessToken/);
+});
+
+test("research instrument builder exports its definition schema, not submitted field responses", async () => {
+  const instrument = await read("src/components/ResearchDataCollectionStudio.jsx");
+  assert.match(instrument, /IRPA Research Data Collection Instrument/);
+  assert.match(instrument, /Structured collection fields/);
+  assert.match(instrument, /instrument\.fields\.map/);
+  assert.doesNotMatch(instrument, /values:\s*responses/);
+});
+
 test("restricted payment-sheet and raw field-observation pathways are not converted into unrestricted workbook exports", async () => {
   const paymentSheet = await read("src/pages/PaymentSheetRequesterPage.jsx");
   const fieldStudio = await read("src/components/ResearchDataCollectionStudio.jsx");
