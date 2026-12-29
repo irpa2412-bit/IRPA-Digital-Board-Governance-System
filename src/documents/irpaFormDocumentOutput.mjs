@@ -106,7 +106,7 @@ export function buildIrpaFormWorkbook({
     }
   }
   rows.push(
-    ["Verification URL", verificationUrl || (qrValue ? "Draft reference only — not an issued-document verification URL" : "Not available")],
+    ["Verification URL", verificationUrl || (qrValue ? (/DRAFT|NOT SUBMITTED/i.test(String(status||"")) ? "Draft reference only — not an issued-document verification URL" : "Request reference only — no public verification URL") : "Not available")],
     ["Institutional motto", "IRPA — Pastoral Prosperity"]
   );
 
@@ -191,7 +191,7 @@ export async function buildIrpaFormPdf({
         }
       }
     }
-    target.drawText(verificationUrl ? "Scan to verify" : "Draft review only", {
+    target.drawText(verificationUrl ? "Scan to verify" : (qrValue && !/DRAFT|NOT SUBMITTED/i.test(String(status||"")) ? "Request reference only" : "Draft review only"), {
       x, y: mm(210), size: 6, font: bold, color: muted
     });
   };
@@ -267,7 +267,7 @@ export async function buildIrpaFormPdf({
         x: left, y: mm(6), size: 5.5, font: regular, color: muted, maxWidth: mm(160)
       });
     } else if (qrValue) {
-      target.drawText("Draft reference: " + qrValue, {
+      target.drawText((/DRAFT|NOT SUBMITTED/i.test(String(status||"")) ? "Draft reference: " : "Request reference: ") + qrValue, {
         x: left, y: mm(6), size: 5.5, font: regular, color: muted, maxWidth: mm(160)
       });
     }
