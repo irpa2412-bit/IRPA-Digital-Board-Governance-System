@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from "react";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
-import PaymentSheetCompletePdfViewer from "../components/PaymentSheetCompletePdfViewer.jsx";
+import PaymentSheetCompletePdfViewer from "./PaymentSheetCompletePdfViewer.jsx";
 
 export default function PaymentSheetDeliveryPage({sheetId,documentId}){
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[pdfUrl,setPdfUrl]=useState("");
