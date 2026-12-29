@@ -7,6 +7,7 @@ import{auth,db,firebaseConfig}from"../firebase/config";
 import{getIdToken}from"firebase/auth";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import{getAccessAuthoritySession}from"../firebase/data";
+import{requestAuthorityChainInquiry}from"../firebase/authorityChainGatewayApi";
 import{uploadBytes,ref,storage}from"../firebase/signatureStorage";
 import StaffFormWorkflowSettings from "./StaffFormWorkflowSettings";
 import PcuExecutiveAuthorizationExtension from "./PcuExecutiveAuthorizationExtension";
@@ -56,6 +57,7 @@ async function createAdministrativeProfileIfMissing(refDoc,profile){
 export default function AdministrativeProfiles({profile,employee,admin=false,selectedAuthority="",user}){
  const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState(""),[stampDiagnostics,setStampDiagnostics]=useState([]),[stampTroubleshooting,setStampTroubleshooting]=useState(false),[stampOriginalBlob,setStampOriginalBlob]=useState(null),[stampInkMode,setStampInkMode]=useState("light-blue"),[stampInkColor,setStampInkColor]=useState(DEFAULT_STAMP_INK),[stampInkDirty,setStampInkDirty]=useState(false),[stampSessionVerified,setStampSessionVerified]=useState(false);const[directoryPage,setDirectoryPage]=useState(1),[archivePage,setArchivePage]=useState(1),[archiveCategoryFilter,setArchiveCategoryFilter]=useState("ALL"),[archiveSearch,setArchiveSearch]=useState("");const[profileChecklistView,setProfileChecklistView]=useState("OUTSTANDING");const[archiveDiagnostics,setArchiveDiagnostics]=useState([]),[archiveUncertain,setArchiveUncertain]=useState(false);const runArchiveStage=(stage,operation)=>runPersonnelArchiveStage(stage,operation,{onStage:item=>{setArchiveDiagnostics(old=>[...old,item].slice(-20));if(item.status==="TIMED_OUT")setArchiveUncertain(true);}});
  const [approverEmployees,setApproverEmployees]=useState([]),[paymentSheetEmployees,setPaymentSheetEmployees]=useState([]),[initiatorEmployees,setInitiatorEmployees]=useState([]),[approverDocumentTypes,setApproverDocumentTypes]=useState([]),[approverDelegations,setApproverDelegations]=useState([]),[approverHistory,setApproverHistory]=useState([]),[approverForm,setApproverForm]=useState({employeeUid:"",grantType:"APPROVER",portal:"BOTH",docTypes:["PAYMENT_VOUCHER"],effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:""}),[approverEditId,setApproverEditId]=useState(""),[approverBusy,setApproverBusy]=useState(false),[approverError,setApproverError]=useState(""),[approverMessage,setApproverMessage]=useState(""),[approverAuthorisationVerified,setApproverAuthorisationVerified]=useState(false);
+ const [pcuAuthorityContext,setPcuAuthorityContext]=useState(null),[pcuContextLoading,setPcuContextLoading]=useState(false),[pcuContextError,setPcuContextError]=useState("");
  const uid=auth.currentUser?.uid||user?.uid||"";
  useEffect(()=>{
   let active=true;
@@ -260,6 +262,17 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      setForm({...blank,...Object.fromEntries(Object.keys(blank).map(k=>[k,value[k]??base[k]??blank[k]]))});
      const ds=await runArchiveStage("ARCHIVE_INBOX_READ",()=>getDocs(query(collection(db,"administrativeProfileDocuments"),where("profileId","==",id))));
      setDocuments(ds.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>clean(b.uploadedAt).localeCompare(clean(a.uploadedAt))));
+     setPcuAuthorityContext(null);setPcuContextError("");setPcuContextLoading(true);
+     try{
+       const context=await requestAuthorityChainInquiry({
+         requesterPortal:"ADMINISTRATIVE_PROFILES",sourcePortal:"PCU",tenantId:"irpa",
+         subjectUid, purpose:"Distribute PCU position, mandate, reporting and duty context to the selected Administrative Profile",
+         requestedFields:["authorityContext"]
+       });
+       setPcuAuthorityContext(context?.data?.authorityContext||null);
+     }catch(contextError){setPcuContextError(contextError?.code?contextError.code+": "+(contextError.message||"Gateway inquiry failed"):contextError?.message||"PCU context is unavailable.");}
+     finally{setPcuContextLoading(false);}
+
  
    }catch(e){setError(e?.message||"Unable to open the administrative profile.");}
    finally{setBusy(false);}
@@ -377,6 +390,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    </div>
    {selectedProfile&&<div className="auth-message" style={{marginTop:12}}><strong>{selectedProfile.recordType==="BOARD_MEMBER"?"BOARD MEMBER ARCHIVE":"EMPLOYEE HR ARCHIVE"}</strong><span style={{display:"block"}}>Registered Firebase UID: <strong>{selectedProfile.subjectUid||"UID NOT VERIFIED"}</strong></span><span style={{display:"block"}}>Records custodian: {selectedProfile.custodian}. Archive status: {selectedProfile.archiveStatus||"Not yet provisioned"}.</span></div>}
   </div>
+  {selectedProfile&&<div className="panel"><h2>PCU position and duty context</h2><p className="panel-description">Read-only context returned through the authenticated Gateway. PCU remains authoritative for positions, reporting, mandates and duties. This information does not activate permissions or approval authority.</p>{pcuContextLoading?<p role="status">Retrieving PCU context through Gateway…</p>:pcuContextError?<p role="alert">{pcuContextError}</p>:pcuAuthorityContext?<><p>{pcuAuthorityContext.positions?.length||0} PCU positions · {pcuAuthorityContext.hierarchy?.length||0} organisational nodes · {pcuAuthorityContext.dutyContext?.duties?.length||0} duties</p><ul>{(pcuAuthorityContext.positions||[]).filter(item=>item.positionUid).map(item=><li key={item.positionUid}><strong>{item.title||item.positionUid}</strong> · Position UID: {item.positionUid} · Status: {item.status||"Not recorded"}<p>{item.jobDescription?.purpose||"No position purpose recorded."}</p></li>)}</ul></>:<p>PCU context has not been retrieved.</p>}</div>}
   {selectedProfile&&<><div className="panel"><h2>Administrative particulars</h2><p className="panel-description">These fields belong to the administrative record layer only.</p>
    <form onSubmit={saveProfile}><div className="form-grid">
     {[[ "particulars","Particulars / Full legal name"],["physicalAddress","Physical address"],["postalAddress","Postal address"],["emailAddress","Contact email address"],["phone","Telephone / mobile"],["registrationNumber",selectedProfile.recordType==="EMPLOYEE"?"Employment number":"Board registration number"],["titleOccupation","Title / occupation"],["institutionalDesignation","Institutional designation / Board position"],["department","Department"],["unit","Unit"],["appointmentDate","Appointment date"],["tenureStart","Employment / tenure start"],["tenureEnd","Employment / tenure end"],["nationality","Nationality"]].map(([key,label])=><div className="form-field" key={key}><label>{label}</label><input value={form[key]||""} onChange={e=>setForm(old=>({...old,[key]:e.target.value}))}/></div>)}
