@@ -353,7 +353,7 @@ test("the Gateway requires authenticated current authority to open and decide, a
  }),ctx);
  assert.equal(noLogin.status,401,"a forwarded invitation cannot open authorisation details without sign-in");
  const opened=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/open",{
-  method:"POST",headers:{"content-type":"application/json","x-test-uid":"ed-1"},body:JSON.stringify({token:authoriserToken})
+  method:"GET",headers:{"content-type":"application/json","x-test-uid":"ed-1"},body:JSON.stringify({token:authoriserToken})
  }),ctx);
  assert.equal(opened.status,200,"the authenticated assigned ED can redeem the invitation");
  const sessionToken=(await opened.json()).sessionToken;
@@ -410,7 +410,7 @@ test("the Gateway rejects requester self-authorisation even with a valid authent
   corsHeaders:()=>({})
  };
  const opened=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/open",{
-  method:"POST",headers:{"content-type":"application/json","x-test-uid":"ed-1"},body:JSON.stringify({token:authoriserToken})
+  method:"GET",headers:{"content-type":"application/json","x-test-uid":"ed-1"},body:JSON.stringify({token:authoriserToken})
  }),ctx);
  assert.equal(opened.status,403);
  assert.equal((await opened.json()).code,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
