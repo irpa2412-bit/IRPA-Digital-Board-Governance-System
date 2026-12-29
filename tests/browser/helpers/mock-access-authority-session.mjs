@@ -7,6 +7,11 @@ const FIXTURE_AUTHORITIES = {
   "irpa-browser-fixture-admin@example.test": ["Administrator"]
 };
 
+const VISUAL_AUDIT_AUTHORITIES = Object.fromEntries(["Accountant","Board Secretary","Communication & Media","Communication and Media","Communications & Media","Communications & Media Officer","Communications Manager","Communications Officer","Communications and Media","Community Development Director","Director Community Development","Director Environment","Director Field Operations","Director Finance & Administration","Director Finance and Administration","Director Human Resources","Director Internal Oversight","Director Livestock","Director Operations","Director Outreach","Director Research","Director of Finance and Administration","Director, Research, Statistics and Knowledge","Environment Director","Environment Officer","Executive Director","Field Assistant","Finance Manager","Finance Officer","Finance Personnel","GIS Officer","GIS Specialist","GIS Technician","HR Manager","IT Specialist","Information Technology Officer","Internal Oversight Director","Livestock Director","Media Manager","Media Officer","Monitoring & Evaluation Officer","Outreach Director","Procurement Manager","Procurement Officer","Procurement Team Member","Project Officer","Public Relations Officer","Rangeland Officer","Research Directorate Director","Research Manager","Research Officer","Research, Statistics & Knowledge Officer","Secretary to the Board"].map(role => {
+  const slug = role.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return ["irpa-visual-role-" + slug + "@example.test", [role]];
+}));
+
 function authenticatedClaims(headers) {
   const token = String(headers.authorization || "").replace(/^Bearer\s+/i, "");
   const encoded = token.split(".")[1] || "";
@@ -23,7 +28,7 @@ export async function mockLoginContext(page) {
       status: 401, contentType: "application/json",
       body: JSON.stringify({ ok: false, error: "Authentication is required to resolve the IRPA login context." })
     });
-    const roles = FIXTURE_AUTHORITIES[email] || [];
+    const roles = FIXTURE_AUTHORITIES[email] || VISUAL_AUDIT_AUTHORITIES[email] || [];
     const authorities = roles.map(role => {
       const id = "IRPA-AUTH-" + role.toUpperCase().replace(/[^A-Z0-9]+/g, "-");
       return { id, authorityId: id, role, pathway: "Institutional Governance Workspace", source: "Isolated browser fixture", active: true };
@@ -41,14 +46,14 @@ export async function mockLoginContext(page) {
   });
 }
 
-function authenticatedUid(headers) {
-  const token = String(headers.authorization || "").replace(/^Bearer\s+/i, "");
+function authenticatedIdentity(headers) {
+  const token = String(headers.authorization || "").replace(/^Bearer\\s+/i, "");
   const encoded = token.split(".")[1] || "";
   try {
     const claims = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
-    return String(claims.user_id || claims.sub || "").trim();
+    return { uid: String(claims.user_id || claims.sub || "").trim(), email: String(claims.email || "").trim().toLowerCase() };
   } catch {
-    return "";
+    return { uid: "", email: "" };
   }
 }
 
@@ -58,7 +63,8 @@ export async function mockAccessAuthoritySession(page) {
   await page.route("**/api/auth/access-authority-session", async route => {
     const request = route.request();
     const headers = request.headers();
-    const uid = authenticatedUid(headers);
+    const identity = authenticatedIdentity(headers);
+    const uid = identity.uid;
     if (!uid) {
       return route.fulfill({
         status: 401,
@@ -69,7 +75,8 @@ export async function mockAccessAuthoritySession(page) {
     if (request.method() === "POST") {
       const body = request.postDataJSON() || {};
       const authorityRole = String(body.authorityRole || "").trim();
-      if (!authorityRole) {
+      const allowedRoles = FIXTURE_AUTHORITIES[identity.email] || VISUAL_AUDIT_AUTHORITIES[identity.email] || [];
+      if (!authorityRole || !allowedRoles.includes(authorityRole)) {
         return route.fulfill({
           status: 403,
           contentType: "application/json",
