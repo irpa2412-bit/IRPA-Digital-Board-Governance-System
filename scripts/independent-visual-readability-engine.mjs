@@ -8,13 +8,13 @@ export const coverage=[];
 export const blockedRequests=[];
 
 function decodePng(buffer){
- let offset=8,width=0,height=0,channels=0,depth=0,interlace=0;const parts=[];
+ let offset=8,width=0,height=0,channels=0,colorType=0,depth=0,interlace=0;const parts=[];
  while(offset<buffer.length){
   const length=buffer.readUInt32BE(offset),type=buffer.toString("ascii",offset+4,offset+8),data=buffer.subarray(offset+8,offset+8+length);offset+=length+12;
-  if(type==="IHDR"){width=data.readUInt32BE(0);height=data.readUInt32BE(4);depth=data[8];channels=data[9];interlace=data[12]}
+  if(type==="IHDR"){width=data.readUInt32BE(0);height=data.readUInt32BE(4);depth=data[8];colorType=data[9];channels=colorType===2?3:colorType===6?4:0;interlace=data[12]}
   if(type==="IDAT")parts.push(data);if(type==="IEND")break;
  }
- if(depth!==8||![2,6].includes(channels)||interlace)throw new Error("Rendered screenshot PNG format is unsupported.");
+ if(depth!==8||![3,4].includes(channels)||interlace)throw new Error("Rendered screenshot PNG format is unsupported.");
  const stride=width*channels,raw=inflateSync(Buffer.concat(parts)),pixels=Buffer.alloc(height*stride);let cursor=0;
  for(let y=0;y<height;y++){const filter=raw[cursor++];for(let x=0;x<stride;x++){
   const value=raw[cursor++],left=x>=channels?pixels[y*stride+x-channels]:0,up=y?pixels[(y-1)*stride+x]:0,upperLeft=y&&x>=channels?pixels[(y-1)*stride+x-channels]:0;let decoded=value;
