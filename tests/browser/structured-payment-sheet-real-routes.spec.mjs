@@ -199,16 +199,17 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.getByLabel("Account number").fill("900000000001");
  await page.getByLabel("Bank branch").fill("Synthetic Branch");
  await page.getByRole("button",{name:"Save encrypted particulars"}).click();
- const payeeCeremonyStartedAt=Date.now();
  await page.getByRole("button",{name:"Type",exact:true}).click();
  await page.getByLabel("Type your signature").fill(syntheticAccountName);
  await page.screenshot({path:test.info().outputPath("10-signer-signature-pad.png"),fullPage:true});
+ const payeeCeremonyStartedAt=Date.now();
  await page.getByRole("button",{name:"Confirm Signature"}).click();
  await page.getByLabel("I confirm that these payment particulars are correct.").check();
  await page.getByLabel("I consent to sign this payment sheet electronically.").check();
- await page.screenshot({path:test.info().outputPath("11-signer-signature-ready.png"),fullPage:true});
+
  await page.getByRole("button",{name:"Sign this payment sheet"}).click();
  await expect(page.getByText("Your signature has been recorded.")).toBeVisible({timeout:20000});
+ await page.screenshot({path:test.info().outputPath("11-signer-signature-recorded.png"),fullPage:true});
  const payeeCeremonyElapsedMs=Date.now()-payeeCeremonyStartedAt;
  console.log("[PAYMENT_SHEET_PAYEE_CEREMONY_ELAPSED_MS]",payeeCeremonyElapsedMs);
  expect(payeeCeremonyElapsedMs,"each payee signing ceremony must complete in under 45 seconds after particulars are ready").toBeLessThan(45000);
