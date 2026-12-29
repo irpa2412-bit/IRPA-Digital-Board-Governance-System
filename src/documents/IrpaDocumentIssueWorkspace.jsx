@@ -93,7 +93,7 @@ function buildIrpaFormWorkbookForIssue({spec,fields,issued}){
 }
 async function renderLetterheadPdf({spec,fields,issued}){
  return buildIrpaFormPdf({
-  title:spec.label,
+  title:documentOutputTitle(spec),
   fields:issueOutputFields({spec,fields,issued}),
   reference:issued.reference,
   issuedAt:issued.issuedAt,
