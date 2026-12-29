@@ -135,8 +135,16 @@ export function createAuthorityChainAdapter(deps = {}) {
           validatedContext.recordRefs.includes(clean(binding.appointmentLetterSourceRef)) &&
           validatedContext.recordRefs.includes(clean(binding.positionAuthorityContextRef));
       }) : null;
-      if (!matchingAppointmentLinks?.length)
-        fail("Authorization & Approvals requires a source-linked appointment binding between this exact PCU Position UID and Firebase Person UID.", "SUBJECT_POSITION_APPOINTMENT_UNRESOLVED", 403);
+      const delegationLinks = Array.isArray(validatedContext.data.authorityContext?.delegationContext)
+        ? validatedContext.data.authorityContext.delegationContext.filter(item =>
+            item?.delegateUid === inquiry.subjectUid &&
+            (!clean(item?.positionUid) || clean(item.positionUid) === inquiry.positionUid) &&
+            clean(item?.sourceRef) &&
+            validatedContext.recordRefs.includes(clean(item.sourceRef))
+          )
+        : [];
+      if (!matchingAppointmentLinks?.length && !delegationLinks.length)
+        fail("Authorization & Approvals requires either a source-linked current appointment or a source-linked delegation for this exact Position UID and Firebase Person UID.", "SUBJECT_POSITION_APPOINTMENT_OR_DELEGATION_UNRESOLVED", 403);
     }
 
     let result = validatedContext;
