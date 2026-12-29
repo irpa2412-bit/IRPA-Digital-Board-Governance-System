@@ -100,7 +100,9 @@ export default function EmployeePayments({profile}){
    const payload={...applicantPayload,amount:form.amount?Number(form.amount):0,recoveryMonths:form.recoveryMonths?Number(form.recoveryMonths):null,workingDays:form.workingDays?Number(form.workingDays):null,leaveBalance:form.leaveBalance?Number(form.leaveBalance):null};
    if(!financeFields.includes("monthlyRecovery"))payload.monthlyRecovery=form.monthlyRecovery?Number(form.monthlyRecovery):null;
    stageAssignedFields.forEach(key=>delete payload[key]);
-   await api("/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration,payload,archiveId});
+   const submission=await api("/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration,payload,archiveId});
+   const savedRequest=submission.request||{};
+   setSubmittedOutput({title:selected.label,fields:[...reviewFields,{label:"Request UID",value:savedRequest.id||"Not returned"},{label:"Workflow status",value:[savedRequest.applicationStatus,savedRequest.status].filter(Boolean).join(" · ")||"SUBMITTED"}],reference:savedRequest.reference||"",qrValue:"IRPA-STAFF-REQUEST-"+String(savedRequest.id||""),issuedAt:savedRequest.createdAt||new Date().toISOString(),status:[savedRequest.applicationStatus,savedRequest.status].filter(Boolean).join(" — ")||"SUBMITTED"});
    setForm(empty);setReviewOpen(false);setMessage("Application submitted. It is now assigned to the configured authorisation route.");await load();
   }catch(x){setError(x.message||"Submission failed.");}
   finally{setBusy(false);}
