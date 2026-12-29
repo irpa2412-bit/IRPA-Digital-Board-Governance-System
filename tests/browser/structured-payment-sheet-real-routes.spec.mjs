@@ -150,7 +150,6 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
   if(response.url().includes("/api/payment-sheets/")&&response.url().endsWith("/open"))response.text().then(body=>{signerNetworkResponses.push(body);try{signer1SessionToken=JSON.parse(body).signer?.sessionToken||"";}catch{}}).catch(()=>{});
   if(response.url().includes("/api/payment-sheets/")&&response.url().endsWith("/copy.pdf"))response.text().then(body=>{signerCopyText=body;signerNetworkResponses.push(body);}).catch(()=>{});
  });
- const payeeSigningStartedAt=Date.now();
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=signer&paymentSignerToken="+encodeURIComponent(signerToken));
  await expect(page.getByText("Your assigned copy")).toBeVisible({timeout:20000});
  await page.reload();
@@ -200,6 +199,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.getByLabel("Account number").fill("900000000001");
  await page.getByLabel("Bank branch").fill("Synthetic Branch");
  await page.getByRole("button",{name:"Save encrypted particulars"}).click();
+ const payeeCeremonyStartedAt=Date.now();
  await page.getByRole("button",{name:"Type",exact:true}).click();
  await page.getByLabel("Type your signature").fill(syntheticAccountName);
  await page.screenshot({path:test.info().outputPath("10-signer-signature-pad.png"),fullPage:true});
@@ -209,13 +209,13 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.screenshot({path:test.info().outputPath("11-signer-signature-ready.png"),fullPage:true});
  await page.getByRole("button",{name:"Sign this payment sheet"}).click();
  await expect(page.getByText("Your signature has been recorded.")).toBeVisible({timeout:20000});
+ const payeeCeremonyElapsedMs=Date.now()-payeeCeremonyStartedAt;
+ console.log("[PAYMENT_SHEET_PAYEE_CEREMONY_ELAPSED_MS]",payeeCeremonyElapsedMs);
+ expect(payeeCeremonyElapsedMs,"each payee signing ceremony must complete in under 45 seconds after particulars are ready").toBeLessThan(45000);
  const replayPage=await page.context().newPage();
  await replayPage.goto("/tests/browser/structured-payment-sheet-harness.html?paymentSignerToken="+encodeURIComponent(signerToken));
  await expect(replayPage.getByRole("alert")).toContainText("already been signed",{timeout:20000});
  await replayPage.close();
- const payeeSigningElapsedMs=Date.now()-payeeSigningStartedAt;
- console.log("[PAYMENT_SHEET_PAYEE_SIGNING_ELAPSED_MS]",payeeSigningElapsedMs);
- expect(payeeSigningElapsedMs,"a payee must complete the signing experience in under 60 seconds").toBeLessThan(60000);
  const afterFirstPayeeResponse=await request.get("http://127.0.0.1:4176/__test/emails");
  const afterFirstPayeeMail=await afterFirstPayeeResponse.json();
  const authoriserMail=afterFirstPayeeMail.emails.find(item=>item.kind==="authoriser-signed-payee"&&item.email==="delegate@example.org");
