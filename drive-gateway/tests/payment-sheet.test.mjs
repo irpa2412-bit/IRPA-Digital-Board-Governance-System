@@ -723,15 +723,9 @@ test("a redeemed payee session cannot submit particulars for a different existin
  assert.equal(stored.signers[1].particularsCiphertext,null,"a payee session cannot write another person's row");
 });
 
- fix/payment-bearer-full-document-lifecycle-20261228
-test("authoriser bearer invitation survives repeated opens and elapsed time until the decision",async()=>{
- let now=new Date("2026-12-28T08:00:00.000Z");
- const meta=memoryMeta(),storage=memoryStorage(),id="PAY-AUTH-EMPTY-1234",secret="d".repeat(64);
-
 test("authoriser invitation requires the assigned authenticated UID before showing even an empty sheet",async()=>{
  const now=new Date("2026-12-28T08:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
  const id="PAY-AUTH-EMPTY-1234",secret="d".repeat(64);
- main
  await meta.create("paymentSheets",id,{
   id,documentType:"PAYMENT_SHEET",requesterUid:"requester-uid",documentOwnerUid:"requester-uid",
   authoriserStatus:"ASSIGNED",authoriserUid:"delegate-uid",authoriserEmail:"delegate@example.org",
@@ -740,7 +734,6 @@ test("authoriser invitation requires the assigned authenticated UID before showi
   signers:[{signerId:"row-owned",signerName:"Payee One",amount:90000,currency:"TZS",status:"SIGNED",confirmed:true,flagged:false,signedAt:"2026-12-28T08:01:00.000Z"}],audit:[]
  });
  const service=createPaymentSheetService({meta,storage,env:{},now:()=>now});
- fix/payment-bearer-full-document-lifecycle-20261228
  const first=await service.openAuthoriser({id,token:id+"."+secret});
  assert.ok(first.sessionToken,"authoriser bearer opens without login");
  assert.equal(first.sessionExpiresAt,null,"authoriser session is not time-limited");
@@ -773,5 +766,4 @@ test("authoriser invitation requires the assigned authenticated UID before showi
  refreshed=await service.authoriserRowsForSession({id,sessionToken:opened.sessionToken});
  assert.deepEqual(refreshed.rows.map(row=>row.signerId),["row-owned"]);
  await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
- main
 });
