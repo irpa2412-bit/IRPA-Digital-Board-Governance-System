@@ -723,47 +723,27 @@ test("a redeemed payee session cannot submit particulars for a different existin
  assert.equal(stored.signers[1].particularsCiphertext,null,"a payee session cannot write another person's row");
 });
 
-test("authoriser invitation requires the assigned authenticated UID before showing even an empty sheet",async()=>{
+test("authoriser invitation requires the assigned authenticated UID and is single-use",async()=>{
  const now=new Date("2026-12-28T08:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
  const id="PAY-AUTH-EMPTY-1234",secret="d".repeat(64);
  await meta.create("paymentSheets",id,{
   id,documentType:"PAYMENT_SHEET",requesterUid:"requester-uid",documentOwnerUid:"requester-uid",
   authoriserStatus:"ASSIGNED",authoriserUid:"delegate-uid",authoriserEmail:"delegate@example.org",
   authoriserTokenHash:await sha256Hex(new TextEncoder().encode(secret)),authoriserTokenStatus:"issued",
-  authoriserTokenExpiresAt:new Date(now.getTime()+60_000).toISOString(),
+  authoriserTokenExpiresAt:new Date(now.getTime()+7*24*60*60*1000).toISOString(),
   signers:[{signerId:"row-owned",signerName:"Payee One",amount:90000,currency:"TZS",status:"SIGNED",confirmed:true,flagged:false,signedAt:"2026-12-28T08:01:00.000Z"}],audit:[]
  });
  const service=createPaymentSheetService({meta,storage,env:{},now:()=>now});
- const first=await service.openAuthoriser({id,token:id+"."+secret});
- assert.ok(first.sessionToken,"authoriser bearer opens without login");
- assert.equal(first.sessionExpiresAt,null,"authoriser session is not time-limited");
- assert.deepEqual(first.rows.map(row=>row.signerId),["row-owned"]);
- const second=await service.openAuthoriser({id,token:id+"."+secret});
- assert.ok(second.sessionToken,"the same invitation can be reopened after refresh");
- assert.notEqual(first.sessionToken,second.sessionToken,"each open renews the item-scoped session");
- now=new Date("2027-01-30T08:00:00.000Z");
- const third=await service.openAuthoriser({id,token:id+"."+secret});
- assert.ok(third.sessionToken,"the bearer invitation remains usable beyond its old stored expiry");
- const refreshed=await service.authoriserRowsForSession({id,sessionToken:third.sessionToken});
+ await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret}),error=>error.code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
+ await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret,actorUid:"requester-uid"}),error=>error.code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
+ const opened=await service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"});
+ assert.ok(opened.sessionToken,"the assigned signed-in authoriser receives an item-scoped session");
+ assert.equal(opened.sessionExpiresAt,null,"the active authoriser session remains available for the current decision workflow");
+ assert.deepEqual(opened.rows.map(row=>row.signerId),["row-owned"]);
+ await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
+ const refreshed=await service.authoriserRowsForSession({id,sessionToken:opened.sessionToken});
  assert.deepEqual(refreshed.rows.map(row=>row.signerId),["row-owned"]);
  const stored=await meta.get("paymentSheets",id);
- stored.authoriserTokenStatus="decided";
- await meta.update("paymentSheets",id,stored);
- await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
-  
- await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret}),
-  error=>error.code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
- await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret,actorUid:"requester-uid"}),
-  error=>error.code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
- const opened=await service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"});
- assert.ok(opened.sessionToken,"only the assigned signed-in authoriser can redeem the invitation");
- assert.deepEqual(opened.rows,[]);
- refreshed=await service.authoriserRowsForSession({id,sessionToken:opened.sessionToken});
- assert.deepEqual(refreshed.rows,[]);
- const record=await meta.get("paymentSheets",id);
- record.signers=[{signerId:"row-owned",signerName:"Payee One",amount:90000,currency:"TZS",status:"SIGNED",confirmed:true,flagged:false,signedAt:"2026-12-28T08:01:00.000Z"}];
- await meta.update("paymentSheets",id,record);
- refreshed=await service.authoriserRowsForSession({id,sessionToken:opened.sessionToken});
- assert.deepEqual(refreshed.rows.map(row=>row.signerId),["row-owned"]);
+ stored.authoriserTokenStatus="decided";await meta.update("paymentSheets",id,stored);
  await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
 });
