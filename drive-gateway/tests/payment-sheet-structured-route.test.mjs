@@ -57,7 +57,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   "finance-uid":{uid:"finance-uid",email:"finance@example.org",emailVerified:true}
  };
  const authority={uid:"ed-uid",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid",delegationId:null};
- let delegationActive=true,authoriserSession="";
+ let delegationActive=true;
  const ctx={
   firestore:meta,
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
@@ -270,29 +270,25 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const edTasks=await call("/api/payment-sheets/authorisation-tasks",{user:"ed-uid"});
  assert.equal(edTasks.status,200);
  assert.equal((await edTasks.json()).tasks.length,0,"the ED is not automatically substituted for a different nominated authoriser");
- const accessDeclaration=await call("/api/payment-sheets/"+sheetId+"/authoriser/access-declaration",{method:"POST",user:"delegate-uid",body:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT}});
- assert.equal(accessDeclaration.status,200,"the signed-in current delegate must accept the confidential access-category declaration before the task is listed");
- const tasks=await call("/api/payment-sheets/authorisation-tasks",{user:"delegate-uid"});
- assert.equal(tasks.status,200,"a non-ED authoriser with a current ED delegation can view the assigned task");
- const tasksData=await tasks.json();
- assert.equal(tasksData.tasks.length,1);
- assert.deepEqual(tasksData.tasks[0].rows.map(row=>row.signerId),[firstId]);
+ const tasksBeforeDeclaration=await call("/api/payment-sheets/authorisation-tasks",{user:"delegate-uid"});
+ assert.equal(tasksBeforeDeclaration.status,200);
+ assert.equal((await tasksBeforeDeclaration.json()).tasks.length,0,"authorisation tasks remain hidden until the selected delegate accepts the confidential access declaration");
 
  const initialAuthoriserLink=new URL(mail.find(item=>item.kind==="authoriser-signed-payee").link);
  const initialAuthoriserToken=String(initialAuthoriserLink.searchParams.get("emailSignToken")||"").slice("irpa-payment-authoriser.".length);
  const authoriserLink=new URL(mail.filter(item=>item.kind==="authoriser-signed-payee").at(-1).link);
  const authoriserToken=String(authoriserLink.searchParams.get("emailSignToken")||"").slice("irpa-payment-authoriser.".length);
+ assert.equal(authoriserToken,sheetId,"the email link carries only the Payment Sheet identifier, not a bearer credential");
+ assert.equal(initialAuthoriserToken,sheetId,"the initial identifier link does not grant document access");
  const guessedAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:sheetId}});
- assert.notEqual(guessedAuthoriser.status,200,"a sheet ID alone cannot open an authoriser item");
+ assert.equal(guessedAuthoriser.status,405,"a POST bearer-token authoriser open route is not supported");
+ assert.equal((await guessedAuthoriser.json()).code,"PAYMENT_SHEET_AUTHENTICATION_REQUIRED");
  const alteredAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:authoriserToken.slice(0,-1)+(authoriserToken.endsWith("a")?"b":"a")}});
- assert.equal(alteredAuthoriser.status,401,"an altered authoriser bearer token is rejected");
+ assert.equal(alteredAuthoriser.status,405,"an altered or guessed link cannot act as an authoriser bearer credential");
  delegationActive=false;
- const revokedBeforeOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:authoriserToken}});
- assert.equal(revokedBeforeOpen.status,403,"a revoked ED delegation cannot redeem an invitation or view signed payee data");
+ const revokedBeforeOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{user:"delegate-uid"});
+ assert.equal(revokedBeforeOpen.status,403,"a revoked ED delegation cannot view signed payee data");
  delegationActive=true;
- const authoriserOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:authoriserToken}});
- assert.equal(authoriserOpen.status,200,"the signed-in assigned ED delegate can redeem the invitation after current delegation verification");
- authoriserSession=(await authoriserOpen.json()).sessionToken;
  const noLoginDocument=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{user:null});
  assert.equal(noLoginDocument.status,401,"an authoriser document request without sign-in cannot disclose payment details");
  const wrongUserDocument=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{user:"ed-uid"});
@@ -300,24 +296,26 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const declarationRequired=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{user:"delegate-uid"});
  assert.equal(declarationRequired.status,428,"the selected authoriser must accept the access-category declaration before seeing signed rows");
  assert.equal((await declarationRequired.json()).code,"PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED");
- const declarationText="I confirm that I am entering the Payment Sheet authorisation category as the selected Executive Director or current ED delegate. I understand that the Gateway verifies my signed-in identity and current authority before opening this confidential document or accepting a decision.";
- const acceptedDeclaration=await call("/api/payment-sheets/"+sheetId+"/authoriser/access-declaration",{method:"POST",user:"delegate-uid",body:{accepted:true,version:"IRPA-PAYMENT-SHEET-AUTHORISER-ACCESS-1.0",text:declarationText}});
+ const acceptedDeclaration=await call("/api/payment-sheets/"+sheetId+"/authoriser/access-declaration",{method:"POST",user:"delegate-uid",body:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT}});
  assert.equal(acceptedDeclaration.status,200);
  const declaredDocument=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{user:"delegate-uid"});
  assert.equal(declaredDocument.status,200,"only the signed-in selected authoriser with an accepted declaration can open the document");
  assert.deepEqual((await declaredDocument.json()).task.rows.map(row=>row.signerId),[firstId]);
- const forwardedDocument=await call("/api/payment-sheets/"+sheetId+"/authoriser/document.pdf",{user:"requester-uid",sessionToken:authoriserSession});
- assert.equal(forwardedDocument.status,403,"an authoriser session token alone cannot retrieve the confidential PDF");
- const authorisedDocument=await call("/api/payment-sheets/"+sheetId+"/authoriser/document.pdf",{user:"delegate-uid",sessionToken:authoriserSession});
+ const tasks=await call("/api/payment-sheets/authorisation-tasks",{user:"delegate-uid"});
+ assert.equal(tasks.status,200);
+ assert.deepEqual((await tasks.json()).tasks[0].rows.map(row=>row.signerId),[firstId]);
+ const forwardedDocument=await call("/api/payment-sheets/"+sheetId+"/authoriser/document.pdf",{user:"requester-uid"});
+ assert.equal(forwardedDocument.status,403,"a forwarded identifier link or non-authoriser login cannot retrieve the confidential PDF");
+ const authorisedDocument=await call("/api/payment-sheets/"+sheetId+"/authoriser/document.pdf",{user:"delegate-uid"});
  assert.equal(authorisedDocument.status,200,"only the signed-in assigned delegate can retrieve the complete signed PDF");
  assert.equal(new TextDecoder().decode(new Uint8Array(await authorisedDocument.arrayBuffer()).subarray(0,5)),"%PDF-");
  const replayAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:authoriserToken}});
- assert.equal(replayAuthoriser.status,410,"authoriser invitation token is single-use");
+ assert.equal(replayAuthoriser.status,405,"the identifier link cannot be redeemed as a bearer token on replay");
  const replacedAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:initialAuthoriserToken}});
- assert.notEqual(replacedAuthoriser.status,200,"replaced authoriser invitation cannot be redeemed");
+ assert.equal(replacedAuthoriser.status,405,"the identifier link never grants bearer access");
  delegationActive=false;
  const revokedDelegationDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
-  method:"POST",user:"delegate-uid",sessionToken:authoriserSession,body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
+  method:"POST",user:"delegate-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
  });
  assert.equal(revokedDelegationDecision.status,403,"Gateway rechecks the assigned UID's current ED delegation at decision time");
  delegationActive=true;
