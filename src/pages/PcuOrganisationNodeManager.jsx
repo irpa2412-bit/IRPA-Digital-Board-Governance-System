@@ -8,11 +8,12 @@ const isCurrent=node=>node?.active!==false&&node?.status!=="REMOVED";
 const displayType=(node,nodeTypes)=>nodeTypes.find(x=>x.id===node.typeId)?.label||node.typeId||"Unknown";
 const clean=value=>String(value??"").trim();
 
-export default function PcuOrganisationNodeManager({user,nodes=[],nodeTypes=[],reportingEdges=[],assignments=[]}){
+export default function PcuOrganisationNodeManager({user,nodes=[],nodeTypes=[],reportingEdges=[],assignments=[],positions=[]}){
  const [selectedId,setSelectedId]=useState("");
  const [name,setName]=useState("");
  const [typeId,setTypeId]=useState("");
  const [parentIds,setParentIds]=useState([]);
+ const [positionUid,setPositionUid]=useState("");
  const [removalReason,setRemovalReason]=useState("");
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
@@ -26,11 +27,12 @@ export default function PcuOrganisationNodeManager({user,nodes=[],nodeTypes=[],r
   setName(String(node.name||""));
   setTypeId(String(node.typeId||""));
   setParentIds(Array.isArray(node.parentIds)?node.parentIds.filter(id=>id!==node.id):[]);
+  setPositionUid(String(node.positionUid||""));
   setRemovalReason("");
   setError("");
   setMessage("");
  };
- const cancel=()=>{setSelectedId("");setName("");setTypeId("");setParentIds([]);setRemovalReason("");setError("");};
+ const cancel=()=>{setSelectedId("");setName("");setTypeId("");setParentIds([]);setPositionUid("");setRemovalReason("");setError("");};
  const toggleParent=id=>setParentIds(current=>current.includes(id)?current.filter(value=>value!==id):[...current,id]);
 
  const save=async()=>{
@@ -39,13 +41,15 @@ export default function PcuOrganisationNodeManager({user,nodes=[],nodeTypes=[],r
   if(!nextName){setError("A Directorate / organisation-node name is required. Clear the field to replace it, but save a non-empty corrected name.");return;}
   if(!nodeTypes.some(x=>x.id===typeId)){setError("Select a valid organisation-node type.");return;}
   if(parentIds.includes(selected.id)){setError("An organisation node cannot be its own parent.");return;}
+  if(positionUid&&!positions.some(item=>item.positionUid===positionUid&&item.status==="ACTIVE")){setError("Select an existing active PCU Position UID.");return;}
+  if(positionUid&&nodes.some(item=>item.id!==selected.id&&isCurrent(item)&&item.positionUid===positionUid)){setError("This PCU Position UID is already linked to another active organisation node.");return;}
   setBusy(true);setError("");setMessage("Saving corrected organisation entry…");
   try{
-   const nextNodes=nodes.map(node=>node.id===selected.id?{...node,name:nextName,typeId,parentIds}:node);
+   const nextNodes=nodes.map(node=>node.id===selected.id?{...node,name:nextName,typeId,parentIds,positionUid:positionUid||null}:node);
    validateOrganisation({tenantId:tenant,nodeTypes,nodes:nextNodes,reportingEdges});
    const ref=doc(db,base,"nodes",selected.id),batch=writeBatch(db),auditRef=doc(db,base,"auditEvents");
-   batch.set(ref,{name:nextName,typeId,parentIds,active:true,status:"ACTIVE",version:Number(selected.version||1)+1,updatedByUid:user.uid,updatedAt:serverTimestamp(),recordOrigin:selected.recordOrigin||"ACTUAL"},{merge:true});
-   batch.set(auditRef,{tenantId:tenant,actorUid:user.uid,action:"PCU_ORG_NODE_UPDATED",entityType:"ORG_NODE",entityId:selected.id,details:{previousName:selected.name||"",newName:nextName,previousTypeId:selected.typeId||"",newTypeId:typeId,parentIds},occurredAt:serverTimestamp(),recordOrigin:"ACTUAL"});
+   batch.set(ref,{name:nextName,typeId,parentIds,positionUid:positionUid||null,positionIdentityKey:positionUid?"PCU_POSITION_UID":null,active:true,status:"ACTIVE",version:Number(selected.version||1)+1,updatedByUid:user.uid,updatedAt:serverTimestamp(),recordOrigin:selected.recordOrigin||"ACTUAL"},{merge:true});
+   batch.set(auditRef,{tenantId:tenant,actorUid:user.uid,action:"PCU_ORG_NODE_UPDATED",entityType:"ORG_NODE",entityId:selected.id,details:{previousName:selected.name||"",newName:nextName,previousTypeId:selected.typeId||"",newTypeId:typeId,previousPositionUid:selected.positionUid||null,positionUid:positionUid||null,parentIds},occurredAt:serverTimestamp(),recordOrigin:"ACTUAL"});
    await batch.commit();
    const saved=await getDoc(ref);
    if(!saved.exists()||saved.data().name!==nextName)throw Error("Update committed but read-back verification did not confirm the corrected name.");
@@ -114,6 +118,7 @@ export default function PcuOrganisationNodeManager({user,nodes=[],nodeTypes=[],r
    <div className="jdwf-fields">
     <label>Directorate / organisation-node name<input value={name} onChange={e=>setName(e.target.value)} maxLength={180}/></label>
     <label>Organisation level<select value={typeId} onChange={e=>setTypeId(e.target.value)}>{nodeTypes.map(type=><option key={type.id} value={type.id}>{type.label}</option>)}</select></label>
+    <label>Exact PCU position link (optional)<select value={positionUid} onChange={e=>setPositionUid(e.target.value)}><option value="">No position link</option>{positions.filter(item=>item.positionUid&&item.status==="ACTIVE").map(item=><option key={item.positionUid} value={item.positionUid}>{item.title||item.positionUid} · {item.positionUid}</option>)}</select></label>
    </div>
    <fieldset><legend>Parent entries</legend><p>Uncheck every parent to clear the parent relationship. Multiple parents are supported where the hierarchy remains valid.</p>
     {eligibleParents.map(parent=><label key={parent.id} style={{display:"block"}}><input type="checkbox" checked={parentIds.includes(parent.id)} onChange={()=>toggleParent(parent.id)}/> {parent.name} · {displayType(parent,nodeTypes)}</label>)}
