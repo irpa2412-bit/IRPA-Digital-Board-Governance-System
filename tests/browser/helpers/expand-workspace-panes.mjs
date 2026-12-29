@@ -205,13 +205,13 @@ export async function expandAllWorkspacePanes(page) {
 
         element.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
         const finalRect = element.getBoundingClientRect();
-        if (finalRect.top < 12) window.scrollBy(0, finalRect.top - 12);
+        if (finalRect.top < 12) window.scrollBy({ top: finalRect.top - 12, left: 0, behavior: "instant" });
         else if (finalRect.bottom > window.innerHeight - 12) {
-          window.scrollBy(0, finalRect.bottom - window.innerHeight + 12);
+          window.scrollBy({ top: finalRect.bottom - window.innerHeight + 12, left: 0, behavior: "instant" });
         }
-        if (finalRect.left < 8) window.scrollBy(finalRect.left - 8, 0);
+        if (finalRect.left < 8) window.scrollBy({ top: 0, left: finalRect.left - 8, behavior: "instant" });
         else if (finalRect.right > window.innerWidth - 8) {
-          window.scrollBy(finalRect.right - window.innerWidth + 8, 0);
+          window.scrollBy({ top: 0, left: finalRect.right - window.innerWidth + 8, behavior: "instant" });
         }
       });
 
@@ -221,13 +221,20 @@ export async function expandAllWorkspacePanes(page) {
       await toggle.evaluate(element => new Promise(resolve => {
         requestAnimationFrame(() => requestAnimationFrame(resolve));
       }));
-      fullyInViewport = await toggle.evaluate((element) => {
+      fullyInViewport = await toggle.evaluate((element) => new Promise(resolve => {
         const rect = element.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0
+        const withinViewport = rect.width > 0 && rect.height > 0
           && rect.top >= -1 && rect.left >= -1
           && rect.bottom <= window.innerHeight + 1
           && rect.right <= window.innerWidth + 1;
-      });
+        if (!withinViewport) { resolve(false); return; }
+        let observer;
+        observer = new IntersectionObserver(entries => {
+          observer.disconnect();
+          resolve((entries[0]?.intersectionRatio || 0) > 0);
+        });
+        observer.observe(element);
+      }));
       if (fullyInViewport) break;
       await page.waitForTimeout(80);
     }
