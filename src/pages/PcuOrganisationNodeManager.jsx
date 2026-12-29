@@ -87,6 +87,7 @@ export default function PcuOrganisationNodeManager({user,nodes=[],nodeTypes=[],r
 
  const restore=async node=>{
   if(!user?.uid||busy)return;
+  if(node.positionUid&&nodes.some(item=>item.id!==node.id&&isCurrent(item)&&item.positionUid===node.positionUid)){setError("This Position UID is already linked to another active organisation node; the node cannot be restored until the duplicate link is resolved.");return;}
   setBusy(true);setError("");setMessage("Restoring organisation entry…");
   try{
    const proposed=nodes.map(x=>x.id===node.id?{...x,active:true,status:"ACTIVE"}:x);
@@ -107,7 +108,7 @@ export default function PcuOrganisationNodeManager({user,nodes=[],nodeTypes=[],r
   {error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
   <div className="jdwf-fields">
    {activeNodes.map(node=><article className="jdwf-item" key={node.id}>
-    <strong>{node.name}</strong><p>{displayType(node,nodeTypes)} · {node.id}</p>
+    <strong>{node.name}</strong><p>{displayType(node,nodeTypes)} · {node.id}{node.positionUid?" · Position UID "+node.positionUid:""}</p>
     <button type="button" disabled={busy} onClick={()=>beginEdit(node)}>Edit entry</button>
    </article>)}
    {!activeNodes.length&&<p>No active organisation entries are registered.</p>}
