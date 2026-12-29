@@ -259,3 +259,14 @@
     font-size: 21px !important;
   }
 }
+
+
+/* Payment Sheet authorisation inbox sits inside the Signature Portal scope,
+   rather than a generic .page/.panel wrapper. Keep its dark-card heading
+   readable against the portal's dark raised surface in both colour schemes. */
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .signature-portal-scope [data-payment-sheet-authorisation-inbox="true"] .payment-sheet-authorisation-heading,
+#root .app-shell .content-area .signature-portal-scope [data-payment-sheet-authorisation-inbox="true"] .payment-sheet-authorisation-heading {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  opacity: 1 !important;
+}
