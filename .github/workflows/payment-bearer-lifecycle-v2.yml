@@ -40,7 +40,7 @@ permissions:
 jobs:
   payment-bearer-regression:
     name: no-undef, Gateway, route and browser regression
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -63,13 +63,13 @@ jobs:
           drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs
           drive-gateway/tests/payment-sheet-structured-route.test.mjs
           drive-gateway/tests/payment-sheet.test.mjs
-          src/components/PaymentSheetCompletePdfViewer.jsx
+          src/pages/PaymentSheetCompletePdfViewer.jsx
           src/pages/PaymentSheetAuthoriserPage.jsx
           src/pages/PaymentSheetSigningPage.jsx
           src/pages/PaymentSheetDeliveryPage.jsx
           src/pages/EmailSigningReadOnlyPage.jsx
           src/pages/StructuredPaymentSheetPalette.jsx
-          src/utils/signature/paymentSheetRoute.mjs
+          src/pages/paymentSheetEmailRoute.mjs
           tests/payment-sheet-route.test.mjs
           tests/browser/payment-sheet-signing-mobile.spec.mjs
           tests/browser/payment-sheet-bearer-links.spec.mjs
