@@ -11,6 +11,7 @@ export function getGoogleDriveGatewayUrl() {
 // Preserve the established Trial/Test route in production builds. A staging build
 // uses its single configured gateway for both data modes and cannot target production.
 export function getTrialGoogleDriveGatewayUrl() {
+  if (import.meta.env.VITE_USE_FIREBASE_EMULATORS === "true") return getGoogleDriveGatewayUrl();
   return (__IRPA_STAGING_BUILD__)
     ? getGoogleDriveGatewayUrl()
     : "https://irpa-google-drive-gateway-staging.irpa-governance.workers.dev";

@@ -629,3 +629,28 @@ guardTest("email-link pathway rebuild is a complete paired Signature Portal inte
   assert.match(guard,/changed\.some\(path => path\.startsWith\("drive-gateway\/src\/emailSigning\/"\)\)/);
   assert.match(guard,/const emailSigningRebuildIntegration =/);
 });
+
+guardTest("Finance Portfolio Gateway access is an exact paired integration and does not exempt unrelated portal changes", () => {
+  assert.ok(guard.includes("const financePortfolioGatewayAccessPaths = new Set(["));
+  assert.ok(guard.includes("const financePortfolioGatewayAccessRequired = ["));
+  assert.ok(guard.includes("const financePortfolioGatewayAccess ="));
+  assert.ok(guard.includes("changed.every(path => financePortfolioGatewayAccessPaths.has(path))"));
+  assert.ok(guard.includes("!financePortfolioGatewayAccess"));
+  for (const path of [
+    "docs/portal-protection/records/gis-mapping.json",
+    "docs/portal-protection/windows/gis-mapping.json",
+    "drive-gateway/src/financialApprovalRoutes.mjs",
+    "drive-gateway/src/index.js",
+    "drive-gateway/tests/feature-module-route-table.test.mjs",
+    "drive-gateway/tests/finance-portfolio-register-access.test.mjs",
+    "package.json",
+    "scripts/meeting-portal-fixture-isolation-guard.sh",
+    "src/App.jsx",
+    "src/firebase/gatewayUrl.js",
+    "src/pages/FinancePortfolio.jsx",
+    "tests/gateway-test-proxy-isolation.test.mjs",
+    "tests/meeting-isolation-guard.test.mjs",
+    "vite.config.js"
+  ]) assert.ok(guard.includes(`"${path}"`), `missing exact Finance integration path: ${path}`);
+  assert.doesNotMatch(guard.slice(guard.indexOf("const financePortfolioGatewayAccessPaths"), guard.indexOf("const financePortfolioGatewayAccessRequired")), /firestore\.rules|wrangler\.toml|secrets/);
+});
