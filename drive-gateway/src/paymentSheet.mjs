@@ -716,7 +716,6 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const retrying=record.status==="INVITATION_FAILURE";
       if(record.status!=="PREPARED"&&!retrying)throw fail("This payment sheet is not ready for dispatch or a failed-delivery recovery.",409,"PAYMENT_SHEET_DISPATCH_STATE");
       if(record.termsAcceptedByUid!==String(actor.uid)||record.termsVersion!=="IRPA-PAYMENT-TERMS-2026-12-v1"||!record.termsAcceptedAt)throw fail("The payer must accept the current payment terms before dispatch.",409,"PAYMENT_TERMS_REQUIRED");
-      if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid||!record.authoriserEmail||String(record.authoriserUid)===String(record.requesterUid))throw fail("Choose the current Executive Director or an active ED delegate before sending any signer invitations.",409,"PAYMENT_SHEET_DELEGATED_AUTHORISER_REQUIRED");
       if(record.deliveryRecipientsRequired===true){
         if(!clean(record.implementerEmail)||!record.financeAttendantUid)throw fail("The named Implementer and an active registered Finance attendant must be assigned before dispatch.",409,"PAYMENT_SHEET_DELIVERY_RECIPIENTS_REQUIRED");
         await currentFinanceAttendantForRecord(record);
@@ -787,22 +786,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         }
         await persistDispatchProgress();
       })();
-      const authoriserTask=(async()=>{
-         if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid){record.authoriserLinkDeliveryStatus="NOT_ASSIGNED";await persistDispatchProgress();return;}
-         if(record.authoriserLinkDeliveryStatus==="SENT")return;
-         try{
-           const sent=await sendLink({email:record.authoriserEmail,link:authoriserLink,kind:"authoriser"});
-           if(sent?.accepted!==true)throw new Error("Payment-sheet authoriser email was not accepted by SMTP.");
-           record.authoriserLinkDeliveryStatus="SENT";record.authoriserLinkSentAt=now().toISOString();
-           await appendAudit(record,{event:"PAYMENT_SHEET_AUTHORISER_LOGIN_LINK_SENT",actorUid:String(actor.uid),at:record.authoriserLinkSentAt,authoriserUid:String(record.authoriserUid)});
-         }catch(error){
-           record.authoriserLinkDeliveryStatus="FAILED";
-           await appendAudit(record,{event:"PAYMENT_SHEET_AUTHORISER_LOGIN_LINK_FAILED",actorUid:String(actor.uid),at:now().toISOString(),authoriserUid:String(record.authoriserUid),code:String(error?.code||"MAIL_DELIVERY_FAILED")});
-         }
-         await persistDispatchProgress();
-       })();
-       const [deliveries]=await Promise.all([Promise.all(signerTasks),ownerTask,authoriserTask]);
-      record.status=record.signers.every(row=>row.invitationStatus==="SENT")&&record.ownerCollectionLinkStatus==="SENT"&&(record.authoriserStatus!=="ASSIGNED"||record.authoriserLinkDeliveryStatus==="SENT")?"INVITATIONS_SENT":"INVITATION_FAILURE";
+      // Authoriser notification is intentionally deferred until a payee has signed.
+      const [deliveries]=await Promise.all([Promise.all(signerTasks),ownerTask]);
+      record.status=record.signers.every(row=>row.invitationStatus==="SENT")&&record.ownerCollectionLinkStatus==="SENT"?"INVITATIONS_SENT":"INVITATION_FAILURE";
       await appendAudit(record,{event:"PAYMENT_SHEET_INVITATIONS_DISPATCHED",actorUid:String(actor.uid),at:now().toISOString(),deliveries:deliveries.map(({signerId,status})=>({signerId,status})),ownerLinkStatus:record.ownerCollectionLinkStatus||"NOT_SENT",authoriserLinkStatus:record.authoriserLinkDeliveryStatus||"NOT_SENT",retry:retrying,signingMode:"PARALLEL"});
       await saveRecord(record);
       return {id,status:record.status,signers:deliveries,ownerCollectionLinkStatus:record.ownerCollectionLinkStatus,authoriserLinkStatus:record.authoriserLinkDeliveryStatus,authoriserNotice:"The authoriser is emailed separately as each payee signs.",signingMode:"PARALLEL"};
