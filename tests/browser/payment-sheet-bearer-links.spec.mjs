@@ -95,8 +95,21 @@ test("a selected signed-in authoriser confirms a signature and decides one payee
 });
 
 
-test("fresh authoriser email link signs in, accepts the access-category declaration, then opens only its linked document",async({page})=>{
+async function installSignedAuthoriserPdf(page){
+ const document=await PDFDocument.create({updateMetadata:false});
+ document.addPage([612,792]).drawText("Complete signed confidential Payment Sheet",{x:40,y:740,size:14});
+ const bytes=Buffer.from(await document.save({useObjectStreams:false,updateMetadata:false}));
+ const hash=createHash("sha256").update(bytes).digest("hex");
+ await page.route("**/api/payment-sheets/PAY-test1234/authoriser/document.pdf",route=>route.fulfill({
+  status:200,
+  headers:{"content-type":"application/pdf","cache-control":"no-store","x-document-sha256":hash,"access-control-expose-headers":"x-document-sha256"},
+  body:bytes
+ }));
+}
+
+test("fresh authoriser email link requires sign-in, records the access declaration, then opens only its linked signed document",async({page})=>{
  let declarationAccepted=false,openCalls=0,declarationRequest=null;
+ await installSignedAuthoriserPdf(page);
  await page.setViewportSize({width:390,height:844});
  await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{
   const headers=await route.request().allHeaders();
@@ -104,7 +117,7 @@ test("fresh authoriser email link signs in, accepts the access-category declarat
   expect(headers["x-payment-session"]).toBeUndefined();
   openCalls+=1;
   if(!declarationAccepted)return route.fulfill({status:428,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:false,code:"PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED",error:"Access-category declaration required."})});
-  return route.fulfill({status:200,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:true,authority:{authorityRole:"ED Delegate",capacity:"DELEGATE"},task:{id:"PAY-test1234",title:"Field allowance",period:"December 2026",status:"IN_PROGRESS",rows:[{signerId:"row-one",signerName:"Payee One",amount:90000,currency:"TZS",signedAt:"2026-12-28T06:00:00.000Z"}]}})});
+  return route.fulfill({status:200,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:true,authority:{capacity:"DELEGATE"},task:{id:"PAY-test1234",title:"Field allowance",period:"December 2026",status:"IN_PROGRESS",rows:[{signerId:"row-one",signerName:"Payee One",amount:90000,currency:"TZS",signedAt:"2026-12-28T06:00:00.000Z"}]}})});
  });
  await page.route("**/api/payment-sheets/PAY-test1234/authoriser/access-declaration",async route=>{
   const headers=await route.request().allHeaders();
@@ -115,20 +128,19 @@ test("fresh authoriser email link signs in, accepts the access-category declarat
  });
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser-fresh&sheet=PAY-test1234&emailSignToken=irpa-payment-authoriser.PAY-test1234");
  const fixture=await page.evaluate(()=>window.__paymentSheetFixtureIdentity);
- await expect(page.getByLabel("Authoriser email address")).toBeVisible();
- await page.getByLabel("Authoriser email address").fill(fixture.email);
- await page.getByLabel("Authoriser password").fill(fixture.password);
- await page.getByRole("button",{name:"Sign in and continue"}).click();
- const accessGate=page.getByTestId("payment-sheet-authoriser-access-category");
- await expect(accessGate).toBeVisible();
+ await expect(page.getByLabel("IRPA registered email")).toBeVisible();
+ await page.getByLabel("IRPA registered email").fill(fixture.email);
+ await page.getByLabel("Password",{exact:true}).fill(fixture.password);
+ await page.getByRole("button",{name:"Sign in",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Confidential access declaration"})).toBeVisible();
  await expect(page.getByText("Payee One",{exact:true}),"no document details are visible before the access declaration").toHaveCount(0);
  await page.screenshot({path:test.info().outputPath("authoriser-access-gate-phone.png"),fullPage:true});
  await page.setViewportSize({width:1440,height:900});
  await page.screenshot({path:test.info().outputPath("authoriser-access-gate-laptop.png"),fullPage:true});
- await page.getByLabel("Accept Payment Sheet authorisation access declaration").check();
- await page.getByRole("button",{name:"Confirm declaration and open document"}).click();
- await expect(page.getByRole("heading",{name:"Pending signer-row authorisations"})).toBeVisible();
+ await page.getByRole("button",{name:"Accept and open this Payment Sheet"}).click();
+ await expect(page.getByRole("heading",{name:"Authoriser review — confidential Payment Sheet"})).toBeVisible();
  await expect(page.getByText("Payee One",{exact:true})).toBeVisible();
+ await expect(page.locator('iframe[title="Complete signed confidential Payment Sheet"]')).toBeVisible();
  await expect(page.getByText("IRPA Digital Governance Workspace",{exact:true})).toHaveCount(0,"the invitation route must not detour through the dashboard");
  expect(declarationRequest).not.toBeNull();
  expect(declarationRequest.body).toEqual(expect.objectContaining({accepted:true,version:"IRPA-PAYMENT-SHEET-AUTHORISER-ACCESS-1.0"}));
@@ -136,18 +148,20 @@ test("fresh authoriser email link signs in, accepts the access-category declarat
  expect(page.url()).toContain("mode=authoriser-fresh");
 });
 
-test("already signed-in authoriser with a completed declaration opens the emailed document directly",async({page})=>{
+test("already signed-in authoriser returns to the emailed document without another login prompt",async({page})=>{
  let openAuthorization="";
+ await installSignedAuthoriserPdf(page);
  await page.setViewportSize({width:390,height:844});
  await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{
   openAuthorization=(await route.request().allHeaders()).authorization||"";
-  return route.fulfill({status:200,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:true,authority:{authorityRole:"Executive Director",capacity:"OFFICE_HOLDER"},task:{id:"PAY-test1234",title:"Field allowance",period:"December 2026",status:"IN_PROGRESS",rows:[{signerId:"row-one",signerName:"Payee One",amount:90000,currency:"TZS",signedAt:"2026-12-28T06:00:00.000Z"}]}})});
+  return route.fulfill({status:200,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:true,authority:{capacity:"OFFICE_HOLDER"},task:{id:"PAY-test1234",title:"Field allowance",period:"December 2026",status:"IN_PROGRESS",rows:[{signerId:"row-one",signerName:"Payee One",amount:90000,currency:"TZS",signedAt:"2026-12-28T06:00:00.000Z"}]}})});
  });
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser-signed-in&sheet=PAY-test1234&emailSignToken=irpa-payment-authoriser.PAY-test1234");
- await expect(page.getByRole("heading",{name:"Pending signer-row authorisations"})).toBeVisible();
- await expect(page.getByLabel("Authoriser password")).toHaveCount(0);
- await expect(page.getByTestId("payment-sheet-authoriser-access-category")).toHaveCount(0);
+ await expect(page.getByRole("heading",{name:"Authoriser review — confidential Payment Sheet"})).toBeVisible();
+ await expect(page.getByLabel("IRPA registered email")).toHaveCount(0);
+ await expect(page.getByLabel("Password",{exact:true})).toHaveCount(0);
  await expect(page.getByText("Payee One",{exact:true})).toBeVisible();
+ await expect(page.locator('iframe[title="Complete signed confidential Payment Sheet"]')).toBeVisible();
  await page.screenshot({path:test.info().outputPath("authoriser-direct-open-phone.png"),fullPage:true});
  await page.setViewportSize({width:1440,height:900});
  await page.screenshot({path:test.info().outputPath("authoriser-direct-open-laptop.png"),fullPage:true});
@@ -163,31 +177,27 @@ test("forwarded authoriser link refuses a different signed-in user without discl
  });
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser-forwarded&sheet=PAY-test1234&emailSignToken=irpa-payment-authoriser.PAY-test1234");
  const fixture=await page.evaluate(()=>window.__paymentSheetFixtureIdentity);
- await page.getByLabel("Authoriser email address").fill(fixture.email);
- await page.getByLabel("Authoriser password").fill(fixture.password);
- await page.getByRole("button",{name:"Sign in and continue"}).click();
- await expect(page.getByRole("heading",{name:"Payment Sheet authorisation — access refused"})).toBeVisible();
+ await page.getByLabel("IRPA registered email").fill(fixture.email);
+ await page.getByLabel("Password",{exact:true}).fill(fixture.password);
+ await page.getByRole("button",{name:"Sign in",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Authoriser review — confidential Payment Sheet"})).toBeVisible();
+ await expect(page.getByRole("alert")).toContainText("not assigned to the signed-in account");
  await expect(page.getByText("Payee One",{exact:true})).toHaveCount(0);
  await page.screenshot({path:test.info().outputPath("authoriser-forwarded-refused-phone.png"),fullPage:true});
  await page.setViewportSize({width:1440,height:900});
  await page.screenshot({path:test.info().outputPath("authoriser-forwarded-refused-laptop.png"),fullPage:true});
  expect(observedAuthorization).toMatch(/^Bearer\s+/i);
-
- });
+});
 
 test("forwarded authoriser invitation cannot open confidential rows without sign-in",async({page})=>{
- await page.setViewportSize({width:390,height:844});
- let requestHeaders=null,requestBody=null,rowReads=0,decisionWrites=0;
- await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{
-  requestHeaders=route.request().headers();requestBody=route.request().postDataJSON();
-  await route.fulfill({status:401,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:false,code:"AUTH_REQUIRED",error:"Authentication is required."})});
- });
+ let openRequests=0,rowReads=0,decisionWrites=0;
+ await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{openRequests++;await route.fulfill({status:401,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:false,code:"AUTH_REQUIRED",error:"Authentication is required."})});});
  await page.route("**/api/payment-sheets/PAY-test1234/authoriser/rows",async route=>{rowReads++;await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED"})});});
  await page.route("**/api/payment-sheets/PAY-test1234/authorisation",async route=>{decisionWrites++;await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED"})});});
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser");
- await expect(page.getByRole("alert")).toContainText("Authentication is required.");
- expect(requestHeaders?.authorization).toBeUndefined();
- expect(requestBody?.token).toBe("PAY-test1234."+"a".repeat(64));
+ await expect(page.getByLabel("IRPA registered email")).toBeVisible();
+ await expect(page.getByLabel("Password",{exact:true})).toBeVisible();
+ expect(openRequests).toBe(0);
  expect(rowReads).toBe(0);
  expect(decisionWrites).toBe(0);
  await expect(page.getByText("Payee One")).toHaveCount(0);
@@ -197,27 +207,25 @@ test("forwarded authoriser invitation cannot open confidential rows without sign
  await page.screenshot({path:test.info().outputPath("authoriser-login-required-laptop.png"),fullPage:true});
 });
 
-test("an authoriser payment session alone cannot expose signed rows or submit decisions",async({page})=>{
- let rowReads=0,decisionWrites=0;
- await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",route=>route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED",error:"Authentication is required."})}));
+test("a legacy authoriser payment session alone cannot expose signed rows or submit decisions",async({page})=>{
+ let openRequests=0,rowReads=0,decisionWrites=0;
+ await page.addInitScript(()=>sessionStorage.setItem("irpaPaymentSession","legacy-bearer-session"));
+ await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{openRequests++;await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED",error:"Authentication is required."})});});
  await page.route("**/api/payment-sheets/PAY-test1234/authoriser/rows",async route=>{rowReads++;await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED"})});});
  await page.route("**/api/payment-sheets/PAY-test1234/authorisation",async route=>{decisionWrites++;await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED"})});});
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser");
- await expect(page.getByRole("alert")).toContainText("Authentication is required.");
+ await expect(page.getByLabel("IRPA registered email")).toBeVisible();
+ expect(openRequests).toBe(0);
  expect(rowReads).toBe(0);
  expect(decisionWrites).toBe(0);
  await expect(page.getByText("Payee One")).toHaveCount(0);
 });
 
-test("replayed authoriser bearer invitation is still blocked before sign-in",async({page})=>{
- let openAuthorization=null;
- await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{
-  openAuthorization=route.request().headers().authorization;
-  await route.fulfill({status:401,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:false,code:"AUTH_REQUIRED",error:"Authentication is required."})});
- });
- await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser");
- await expect(page.getByRole("alert")).toContainText("Authentication is required.");
- expect(openAuthorization).toBeUndefined();
+test("replayed authoriser bearer invitation still requires authenticated sign-in",async({page})=>{
+ let openRequests=0;
+ await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{openRequests++;await route.fulfill({status:401,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:false,code:"AUTH_REQUIRED",error:"Authentication is required."})});});
+ await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser&emailSignToken=irpa-payment-authoriser.PAY-test1234."+"a".repeat(64));
+ await expect(page.getByLabel("IRPA registered email")).toBeVisible();
+ expect(openRequests).toBe(0);
  await expect(page.getByText("Payee One")).toHaveCount(0);
-
 });
