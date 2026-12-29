@@ -57,7 +57,7 @@ test("declaration gates NORMAL and PAYMENT SHEET signing choices and their palet
  await expect(page.getByText("Selected: NORMAL — standard document-signing workflow.")).toBeVisible();
  const normal=page.getByTestId("normal-signature-palette");
  await expect(normal).toBeVisible();
- await expect(normal.getByRole("heading",{name:"Signing Invitation"})).toBeVisible();
+ await expect(normal.getByRole("heading",{name:"Email-link E-signature Portal"})).toBeVisible();
  await page.screenshot({path:test.info().outputPath("03-normal-existing-signature-palette.png"),fullPage:true});
 
  await confidentialChoice.getByRole("radio").check();
