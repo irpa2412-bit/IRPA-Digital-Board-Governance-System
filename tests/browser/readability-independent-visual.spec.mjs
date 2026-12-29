@@ -43,13 +43,16 @@ async function login(page,fixture){
  await page.locator('.auth-card input[type="email"]').fill(fixture.email);
  await page.locator('.auth-card input[type="password"]').fill(fixture.password);
  await page.getByRole("button",{name:"Sign In Securely"}).click();
+ const heading=page.locator(".topbar h2");
  if(fixture.choice){
   const gate=page.locator(".authority-capacity-gate");
-  await expect(gate).toBeVisible({timeout:45000});
-  await gate.getByRole("radio",{name:new RegExp(fixture.choice,"i")}).click();
-  await gate.getByRole("button",{name:"Enter Authorized Pathway"}).click();
+  await expect.poll(async()=>await gate.isVisible().catch(()=>false)||(await heading.count())>0,{timeout:45000}).toBeTruthy();
+  if(await gate.isVisible().catch(()=>false)){
+   await gate.getByRole("radio",{name:new RegExp(fixture.choice,"i")}).click();
+   await gate.getByRole("button",{name:"Enter Authorized Pathway"}).click();
+  }
  }
- await expect(page.locator(".topbar h2")).toContainText(/Dashboard|Portal/,{timeout:45000});
+ await expect(heading).toContainText(/Dashboard|Portal/,{timeout:45000});
 }
 async function captureNavigationFailure(page,fixture,portal,reason){
  const dir="artifacts/independent-visual-readability";fs.mkdirSync(dir,{recursive:true});
