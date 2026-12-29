@@ -8,7 +8,8 @@ const profiles=[
  {uid:"requester-1",fullName:"Programme Officer",status:"Active",currentAppointment:{title:"Programme Officer",effectiveFrom:"2025-01-01"}},
  {uid:"director-senior",fullName:"Senior Director",status:"Active",currentAppointment:{title:"Director Internal Oversight",effectiveFrom:"2025-01-01"}},
  {uid:"director-junior",fullName:"Junior Director",status:"Active",currentAppointment:{title:"Director Livestock",effectiveFrom:"2025-01-01"}},
- {uid:"finance-1",fullName:"Finance Officer",status:"Active",currentAppointment:{title:"Finance Officer",effectiveFrom:"2025-01-01"}}
+ {uid:"finance-1",fullName:"Finance Officer",status:"Active",currentAppointment:{title:"Finance Officer",office:"Finance",effectiveFrom:"2025-01-01"}},
+ {uid:"hr-1",fullName:"Human Resources Officer",status:"Active",currentAppointment:{title:"HR Officer",office:"Human Resources",effectiveFrom:"2025-01-01"}}
 ];
 const adminProfiles=[{subjectUid:"director-senior",seniorityRank:1},{subjectUid:"director-junior",seniorityRank:2}];
 const encode=v=>v===null||v===undefined?{nullValue:null}:typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(encode)}}:typeof v==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,encode(x)]))}}:{stringValue:String(v)};
@@ -61,8 +62,9 @@ function validStaffPayload(formType){
  if(formType==="LEAVE_APPLICATION"||formType==="LEAVE_EXTENSION_REQUEST")Object.assign(payload,{leaveType:"Annual leave",leaveStartDate:"2026-12-28",leaveEndDate:"2026-12-30",workingDays:3,handoverOfficer:"TRIAL Handover Officer"});
  if(["LEAVE_CANCELLATION_REQUEST","LEAVE_EXTENSION_REQUEST","RETURN_FROM_LEAVE_NOTICE"].includes(formType))payload.leaveReference="TRIAL-LEAVE-001";
  if(formType==="RETURN_FROM_LEAVE_NOTICE")payload.returnDate="2026-12-31";
- if(formType==="FUNDS_AVAILABILITY_CONFIRMATION")Object.assign(payload,{requestedAmount:100});
- if(["EMERGENCY_LOAN_REQUEST","SPECIAL_LOAN_REQUEST","SALARY_ADVANCE_REQUEST"].includes(formType))Object.assign(payload,{urgencyJustification:"TRIAL urgency",recoveryMonths:2,monthlyRecovery:50});
+ if(formType==="FUNDS_AVAILABILITY_CONFIRMATION")Object.assign(payload,{programme:"TRIAL Pastoral Livelihoods Activity",supportingReference:"TRIAL-PROGRAMME-001"});
+ if(formType==="EMERGENCY_LOAN_REQUEST")Object.assign(payload,{urgencyJustification:"TRIAL urgency",recoveryMonths:24});
+ if(["SPECIAL_LOAN_REQUEST","SALARY_ADVANCE_REQUEST"].includes(formType))Object.assign(payload,{urgencyJustification:"TRIAL urgency",recoveryMonths:2,monthlyRecovery:50});
  if(formType==="SPECIAL_LOAN_REQUEST")Object.assign(payload,{loanPurpose:"TRIAL purpose",loanTerms:"TRIAL repayment terms"});
  if(formType==="ALLOWANCE_REQUEST")Object.assign(payload,{allowanceType:"Field",paymentCategory:"TRIAL entitlement"});
  if(formType==="PER_DIEM_REQUEST")Object.assign(payload,{dutyStation:"TRIAL station",travelDates:"2026-12-28 to 2026-12-30"});
