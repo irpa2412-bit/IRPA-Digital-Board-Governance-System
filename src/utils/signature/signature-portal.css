@@ -290,3 +290,17 @@
   opacity: 1 !important;
   font-weight: 700;
 }
+
+
+/* Accessible empty-state status for the Payment Sheet authorisation pane.
+   This explicit ID selector outranks the global muted-text treatment while
+   remaining scoped to the single status message. */
+#root #payment-sheet-authorisation-empty-reason {
+  padding: 10px 12px;
+  border-left: 4px solid #c2410c !important;
+  background: #ffedd5 !important;
+  color: #7c2d12 !important;
+  -webkit-text-fill-color: #7c2d12 !important;
+  opacity: 1 !important;
+  font-weight: 700;
+}
