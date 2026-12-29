@@ -380,9 +380,10 @@ test("Finance-owned Funds Availability fields cannot be supplied by an applicant
  result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100,currency:"TZS",period:"December 2026",justification:"TRIAL funds confirmation",programme:"Applicant supplied",budgetLine:"BAD",fundingSource:"BAD",availableBalance:100,confirmationBasis:"BAD",availabilityNotes:"BAD"}});
  assert.equal(result.response.status,422);
  assert.equal(result.data.code,"FINANCE_FIELDS_APPLICANT_FORBIDDEN");
- result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100,currency:"TZS",period:"December 2026",justification:"TRIAL funds confirmation"}});
- assert.equal(result.response.status,201);
- assert.equal(result.data.request.payload.programme,undefined);
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100,currency:"TZS",period:"December 2026",justification:"TRIAL funds confirmation",programme:"TRIAL applicant programme",supportingReference:"TRIAL-PROGRAMME-REF"}});
+ assert.equal(result.response.status,201,JSON.stringify(result.data));
+ assert.equal(result.data.request.payload.programme,"TRIAL applicant programme");
+ assert.equal(result.data.request.payload.supportingReference,"TRIAL-PROGRAMME-REF");
 });
 
 test("archive selection is mandatory, server-resolved, audited and independent of departmental field assignments",async()=>{
