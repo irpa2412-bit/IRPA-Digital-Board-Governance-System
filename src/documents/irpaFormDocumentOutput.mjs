@@ -97,13 +97,41 @@ function appendXlsxCollection(xml, tagName, additions) {
     baseIndex: count
   };
 }
-async function brandXlsxWorkbook(workbookBytes, headerRow, metadataRows, fieldRows, footerRows) {
+async function createQrPng(payload) {
+  if (!payload) return null;
+  const matrix = encodeQrMatrix(payload);
+  const canvas = document.createElement("canvas");
+  const size = 360;
+  const quiet = 4;
+  const moduleSize = size / (matrix.length + quiet * 2);
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Canvas is unavailable for IRPA Excel QR generation.");
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, size, size);
+  context.fillStyle = "#17212b";
+  matrix.forEach((row, y) => row.forEach((dark, x) => {
+    if (dark) context.fillRect(
+      Math.floor((x + quiet) * moduleSize),
+      Math.floor((y + quiet) * moduleSize),
+      Math.ceil(moduleSize),
+      Math.ceil(moduleSize)
+    );
+  }));
+  const blob = await new Promise((resolve, reject) => {
+    canvas.toBlob(value => value ? resolve(value) : reject(new Error("IRPA Excel QR conversion failed.")), "image/png");
+  });
+  return new Uint8Array(await blob.arrayBuffer());
+}
+async function brandXlsxWorkbook(workbookBytes, headerRow, metadataRows, fieldRows, footerRows, qrPayload = "") {
   const response = await fetch("/assets/letterhead.svg", { cache: "no-store" });
   if (!response.ok) throw new Error("The approved 16 December IRPA letterhead could not be loaded for Excel output.");
   const svg = await response.text();
   const logoMatch = svg.match(/data:image\/png;base64,([^"]+)/);
   if (!logoMatch) throw new Error("The approved IRPA emblem could not be extracted for Excel output.");
   const logoBytes = Uint8Array.from(atob(logoMatch[1]), character => character.charCodeAt(0));
+  const qrBytes = await createQrPng(qrPayload);
 
   const zip = await JSZip.loadAsync(workbookBytes);
   const stylesFile = zip.file("xl/styles.xml");
@@ -148,6 +176,7 @@ async function brandXlsxWorkbook(workbookBytes, headerRow, metadataRows, fieldRo
 
   let worksheet = await sheetFile.async("string");
   worksheet = setXlsxCellStyle(worksheet, "B1", baseStyle);
+  if (qrPayload) worksheet = setXlsxCellStyle(worksheet, "C5", baseStyle + 7);
   for (const row of [2, 3, 4]) worksheet = setXlsxCellStyle(worksheet, "B" + row, baseStyle + 7);
   worksheet = setXlsxCellStyle(worksheet, "A6", baseStyle + 1);
   for (const row of metadataRows) {
@@ -182,13 +211,23 @@ async function brandXlsxWorkbook(workbookBytes, headerRow, metadataRows, fieldRo
     '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="IRPA Emblem"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
     '<xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
     '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="1051560"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>' +
-    '<xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>');
+    '<xdr:clientData/></xdr:oneCellAnchor>' +
+    (qrBytes
+      ? '<xdr:oneCellAnchor><xdr:from><xdr:col>2</xdr:col><xdr:colOff>45720</xdr:colOff><xdr:row>5</xdr:row><xdr:rowOff>45720</xdr:rowOff></xdr:from>' +
+        '<xdr:ext cx="762000" cy="762000"/>' +
+        '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="3" name="IRPA Verification QR"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
+        '<xdr:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
+        '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="762000" cy="762000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>' +
+        '<xdr:clientData/></xdr:oneCellAnchor>'
+      : "") + '</xdr:wsDr>');
   zip.file("xl/drawings/_rels/drawing1.xml.rels",
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/irpa-emblem.png"/>' +
+    (qrBytes ? '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/irpa-qr.png"/>' : "") +
     '</Relationships>');
   zip.file("xl/media/irpa-emblem.png", logoBytes);
+  if (qrBytes) zip.file("xl/media/irpa-qr.png", qrBytes);
 
   let contentTypes = await contentTypesFile.async("string");
   if (!/<Default\b[^>]*Extension="png"/i.test(contentTypes)) {
@@ -218,7 +257,7 @@ export async function buildIrpaFormWorkbook({
     ["", "Sokoine Road, House No. 1, Longido, Arusha, Tanzania"],
     ["", "Website: irpa.or.tz  |  Email: info@irpa.or.tz"],
     ["", "Contact: +255 784 777 760"],
-    ["", ""],
+    ["", "", verificationUrl ? "Scan to verify" : (qrValue ? (/DRAFT|NOT SUBMITTED/i.test(String(status||"")) ? "Draft review only" : "Request reference only") : "")],
     [String(title || "IRPA FORM").toUpperCase(), ""],
     ["Reference", reference || "Not yet allocated"],
     ["Date issued / prepared", issuedAt ? new Date(issuedAt).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" }) : "Not recorded"],
@@ -255,14 +294,14 @@ export async function buildIrpaFormWorkbook({
   const footerRows = [rows.length - 1, rows.length];
 
   const sheet = XLSX.utils.aoa_to_sheet(rows);
-  sheet["!cols"] = [{ wch: 26 }, { wch: 90 }];
+  sheet["!cols"] = [{ wch: 26 }, { wch: 72 }, { wch: 18 }];
   const headerRow = rows.findIndex(row => row[0] === "PARTICULARS") + 1;
   sheet["!merges"] = [
     { s: { r: 0, c: 0 }, e: { r: 3, c: 0 } },
     { s: { r: 5, c: 0 }, e: { r: 5, c: 1 } }
   ];
   sheet["!rows"] = [
-    { hpt: 24 }, { hpt: 18 }, { hpt: 18 }, { hpt: 18 }, { hpt: 8 },
+    { hpt: 24 }, { hpt: 18 }, { hpt: 18 }, { hpt: 18 }, { hpt: 16 },
     { hpt: 28 }, { hpt: 20 }, { hpt: 20 }, ...(status ? [{ hpt: 20 }] : []),
     { hpt: 20 }, { hpt: 22 },
     ...fieldRows.map(() => ({ hpt: 28 }))
@@ -281,7 +320,7 @@ export async function buildIrpaFormWorkbook({
   };
   const baseBytes = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
   const metadataRows = rows.slice(6, headerRow - 1).map((_, index) => index + 7);
-  return brandXlsxWorkbook(baseBytes, headerRow, metadataRows, fieldRows, footerRows);
+  return brandXlsxWorkbook(baseBytes, headerRow, metadataRows, fieldRows, footerRows, verificationUrl || qrValue);
 }
 
 /**
