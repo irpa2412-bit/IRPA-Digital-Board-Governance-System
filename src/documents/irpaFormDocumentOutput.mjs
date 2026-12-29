@@ -147,7 +147,8 @@ async function brandXlsxWorkbook(workbookBytes, headerRow, metadataRows, fieldRo
   zip.file("xl/styles.xml", styles);
 
   let worksheet = await sheetFile.async("string");
-  worksheet = setXlsxCellStyle(worksheet, "B1", baseStyle);\n  for (const row of [2, 3, 4]) worksheet = setXlsxCellStyle(worksheet, "B" + row, baseStyle + 7);
+  worksheet = setXlsxCellStyle(worksheet, "B1", baseStyle);
+  for (const row of [2, 3, 4]) worksheet = setXlsxCellStyle(worksheet, "B" + row, baseStyle + 7);
   worksheet = setXlsxCellStyle(worksheet, "A6", baseStyle + 1);
   for (const row of metadataRows) {
     worksheet = setXlsxCellStyle(worksheet, "A" + row, baseStyle + 3);
