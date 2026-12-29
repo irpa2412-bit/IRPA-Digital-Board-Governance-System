@@ -9,7 +9,7 @@ import {auth} from "../firebase/config.js";
 import PaymentSheetSigningPage from "./PaymentSheetSigningPage.jsx";
 import PaymentSheetAuthoriserPage from "./PaymentSheetAuthoriserPage.jsx";
 import PaymentSheetDeliveryPage from "./PaymentSheetDeliveryPage.jsx";
-import {resolvePaymentEmailSigningRoute} from "../utils/signature/paymentSheetRoute.mjs";
+import {resolvePaymentEmailSigningRoute} from "./paymentSheetEmailRoute.mjs";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 pdfjsLib.GlobalWorkerOptions.workerSrc=pdfWorker;
