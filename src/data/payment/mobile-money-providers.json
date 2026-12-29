@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "label": "East African mobile-money provider suggestions; manual entry is always available",
+  "retrievedAt": "2026-12-27",
+  "countries": [
+    {
+      "code": "TZ",
+      "name": "Tanzania",
+      "providers": [
+        "M-Pesa",
+        "Mixx by Yas",
+        "Airtel Money",
+        "HaloPesa",
+        "Azam Pesa",
+        "T-Pesa"
+      ],
+      "asOf": "2026-09",
+      "source": "https://tcra.go.tz/tovuti/2026/mamlaka-website/documents/quarterly-statistics/Communications_Sector_performance_report_September_17112026_c2a82b1dd3.pdf"
+    },
+    {
+      "code": "KE",
+      "name": "Kenya",
+      "providers": [
+        "M-Pesa",
+        "Airtel Money"
+      ],
+      "asOf": "current directory checked 2026-12-27",
+      "source": "https://centralbank.go.ke/payment-service-providers-psps-directory/"
+    },
+    {
+      "code": "UG",
+      "name": "Uganda",
+      "providers": [
+        "Airtel Money"
+      ],
+      "asOf": "current directory checked 2026-12-27",
+      "source": "https://bou.or.ug/financial_infrastructure_innovation"
+    },
+    {
+      "code": "RW",
+      "name": "Rwanda",
+      "providers": [
+        "MTN MoMo",
+        "Airtel Money"
+      ],
+      "asOf": "2026-09",
+      "source": "https://www.bnr.rw/documents/Licensed_Institutions_-_September_2026.pdf"
+    },
+    {
+      "code": "BI",
+      "name": "Burundi",
+      "providers": [
+        "Lumicash",
+        "EcoCash",
+        "Cashtel"
+      ],
+      "asOf": "2026-02-09",
+      "source": "https://www.brb.bi/node/2928"
+    },
+    {
+      "code": "SS",
+      "name": "South Sudan",
+      "providers": [
+        "mGURUSH"
+      ],
+      "asOf": "current provider page checked 2026-12-27",
+      "source": "https://mgurush.com/"
+    },
+    {
+      "code": "ET",
+      "name": "Ethiopia",
+      "providers": [
+        "Telebirr",
+        "Kacha",
+        "M-PESA",
+        "Yaya Wallet"
+      ],
+      "asOf": "current licensed issuer list checked 2026-12-27",
+      "source": "https://nbe.gov.et/payment-instrument-issuers-system-operators/"
+    },
+    {
+      "code": "SO",
+      "name": "Somalia",
+      "providers": [
+        "EVC Plus"
+      ],
+      "asOf": "current provider page checked 2026-12-27",
+      "source": "https://www.hormuud.com/EvcPlus"
+    },
+    {
+      "code": "DJ",
+      "name": "Djibouti",
+      "providers": [
+        "D-Money"
+      ],
+      "asOf": "2026-10",
+      "source": "https://www.d-money.dj/en"
+    },
+    {
+      "code": "ER",
+      "name": "Eritrea",
+      "providers": [],
+      "asOf": null,
+      "source": null
+    },
+    {
+      "code": "CD",
+      "name": "Democratic Republic of the Congo",
+      "providers": [],
+      "asOf": null,
+      "source": null
+    }
+  ],
+  "note": "Provider suggestions are convenience labels only. Countries without a verified bundled provider entry remain manual-entry-only. A signer may type any provider name; the entered value is not sent to a directory service."
+}

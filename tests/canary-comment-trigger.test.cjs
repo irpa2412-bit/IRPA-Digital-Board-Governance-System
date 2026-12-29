@@ -1,3 +1,4 @@
+// CI rerun after manual-only meeting verification regression correction.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -40,10 +41,11 @@ test("comment body is checked in a file-based guard, never interpolated into a s
   assert.doesNotMatch(workflow, /github\.event\.comment\.body/);
   assert.doesNotMatch(workflow, /run:.*github\.event\.comment/);
 });
-test("automatic read-only triggers remain separate from issue_comment", () => {
+test("read-only production verification is manual-only during Firestore quota recovery", () => {
   const readOnly = workflow.split("  live-read-only:")[1].split("  canary:")[0];
-  assert.match(readOnly, /github\.event_name == 'schedule'/);
-  assert.match(readOnly, /github\.event_name == 'workflow_run'/);
+  assert.match(readOnly, /github\.event_name == 'workflow_dispatch'/);
+  assert.doesNotMatch(readOnly, /github\.event_name == 'schedule'/);
+  assert.doesNotMatch(readOnly, /github\.event_name == 'workflow_run'/);
   assert.doesNotMatch(readOnly, /issue_comment/);
 });
 

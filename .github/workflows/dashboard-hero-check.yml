@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 jobs:
   dashboard-hero-layout:
     runs-on: ubuntu-latest
@@ -27,7 +27,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          persist-credentials: true
+          persist-credentials: false
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -43,20 +43,12 @@ jobs:
         run: npm run build
       - name: Diagnose, measure, and capture Dashboard hero
         run: node scripts/dashboard-hero-layout-check.mjs
-      - name: Save screenshot in repository
-        run: |
-          cp dashboard-hero-check.png "$RUNNER_TEMP/dashboard-hero-check.png"
-          cp dashboard-hero-phone-check.png "$RUNNER_TEMP/dashboard-hero-phone-check.png"
-          git fetch origin main
-          git checkout -B dashboard-hero-screenshot origin/main
-          cp "$RUNNER_TEMP/dashboard-hero-check.png" dashboard-hero-check.png
-          cp "$RUNNER_TEMP/dashboard-hero-phone-check.png" dashboard-hero-phone-check.png
-          git add dashboard-hero-check.png dashboard-hero-phone-check.png
-          if ! git diff --cached --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Add Dashboard hero headless layout screenshot [skip ci]"
-            git push origin HEAD:main
-          else
-            echo "Screenshot is unchanged; no commit required."
-          fi
+      - name: Upload Dashboard hero screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-hero-layout-${{ github.run_id }}
+          path: |
+            dashboard-hero-check.png
+            dashboard-hero-phone-check.png
+          if-no-files-found: error
+          retention-days: 30

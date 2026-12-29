@@ -7,6 +7,7 @@ const {privateKey, publicKey}=generateKeyPairSync("rsa",{modulusLength:2048});
 const privateKeyPem=privateKey.export({type:"pkcs8",format:"pem"});
 const publicKeyPem=publicKey.export({type:"spki",format:"pem"});
 const serviceAccount={
+  project_id:"irpa-digital-board-governance",
   client_email:"irpa-test@irpa-digital-board-governance.iam.gserviceaccount.com",
   private_key:privateKeyPem
 };
@@ -206,7 +207,10 @@ test("session-state returns 401 when Firebase authentication is missing", async(
     FIREBASE_SERVICE_ACCOUNT_JSON:JSON.stringify(serviceAccount)
   });
   assert.equal(response.status,401);
-  assert.deepEqual(await response.json(),{ok:false,error:"Firebase authentication is required."});
+  const body=await response.json();
+  assert.equal(body.ok,false);
+  assert.equal(body.code,"TOKEN_INVALID");
+  assert.match(body.requestId,/^[0-9a-f-]{36}$/i);
 });
 
 
@@ -333,7 +337,14 @@ test("password-set verifies the password provider and activates the invitation o
     assert.equal(response.status,200);
     assert.deepEqual(await response.json(),{ok:true,invitationId:"password-verification-confirmed",uid:"password-confirmed-uid",state:"ACTIVATED",activatedRecords:1});
     assert.ok(calls.some(c=>c.options.method==="PATCH"&&JSON.parse(c.options.body).fields.invitationRedemptionState?.stringValue==="ACTIVATED"));
-    assert.ok(calls.some(c=>c.options.method==="PATCH"&&JSON.parse(c.options.body).fields.accountActivated?.booleanValue===true));
+    const memberPatch = calls.find(c => String(c.url).includes("/documents/members/board-123") && c.options.method === "PATCH");
+    assert.ok(memberPatch, "the Worker must activate the matched registered member record");
+    const activatedMember = JSON.parse(memberPatch.options.body).fields;
+    assert.equal(activatedMember.uid?.stringValue, "password-confirmed-uid");
+    assert.equal(activatedMember.invitationId?.stringValue, "password-verification-confirmed");
+    assert.equal(activatedMember.accountActivated?.booleanValue, true);
+    assert.equal(activatedMember.registrationStatus?.stringValue, "Activated");
+    assert.ok(activatedMember.activatedAt?.timestampValue, "activation timestamp must be written");
   } finally { global.fetch=originalFetch; }
 });
 
@@ -476,18 +487,27 @@ test("portal activation gate rejects a valid Firebase ID token whose member reco
   const originalFetch=global.fetch;
   const jwk=publicKey.export({format:"jwk"});
   const idToken=makeFirebaseIdToken("pending-portal-uid");
-  global.fetch=async(url)=>{
+  global.fetch=async(url,options={})=>{
     const target=String(url);
+    if(target==="https://oauth2.googleapis.com/token") return new Response(JSON.stringify({access_token:"test-google-access-token",expires_in:3600}),{status:200});
     if(target.includes("securetoken@system.gserviceaccount.com")) return new Response(JSON.stringify({keys:[{...jwk,kid:"invitation-test-key",alg:"RS256",use:"sig"}]}),{status:200});
     if(target.includes("/documents/adminProfiles/pending-portal-uid")) return new Response("",{status:404});
     if(target.includes("/documents/members/pending-portal-uid")) return new Response(JSON.stringify({fields:{status:{stringValue:"Pending"},accountActivated:{booleanValue:false}}}),{status:200});
     if(target.includes("/documents/employees/pending-portal-uid")) return new Response("",{status:404});
+    if(target.includes("/documents/signatureProfiles/pending-portal-uid")) return new Response("",{status:404});
+    if(target.includes("/documents:runQuery")) {
+      const query=JSON.parse(options.body||"{}");
+      if(query?.structuredQuery?.from?.[0]?.collectionId==="signatureProfiles") return new Response(JSON.stringify([]),{status:200});
+    }
     throw new Error("Unexpected external request: "+target);
   };
   try{
-    const response=await handler.fetch(new Request("https://gw.test/api/esign/cleanup",{method:"POST",headers:{Authorization:"Bearer "+idToken,"Content-Type":"application/json"},body:"{}"}),{FIREBASE_PROJECT_ID:"irpa-digital-board-governance",ESIGN_MODULE_ENABLED:"true"});
+    const response=await handler.fetch(new Request("https://gw.test/api/esign/cleanup",{method:"POST",headers:{Authorization:"Bearer "+idToken,"Content-Type":"application/json"},body:"{}"}),{FIREBASE_PROJECT_ID:"irpa-digital-board-governance",FIREBASE_SERVICE_ACCOUNT_JSON:JSON.stringify(serviceAccount),ESIGN_MODULE_ENABLED:"true"});
     assert.equal(response.status,403);
-    assert.deepEqual(await response.json(),{ok:false,error:"IRPA_INVITATION_FAILURE:PORTAL_ACTIVATION_REQUIRED"});
+    const body=await response.json();
+    assert.equal(body.ok,false);
+    assert.equal(body.code,"NOT_ACTIVATED");
+    assert.match(body.requestId,/^[0-9a-f-]{36}$/i);
   } finally { global.fetch=originalFetch; }
 });
 
@@ -740,6 +760,7 @@ test("activated canonical Board Member record authorizes portal access when its 
   global.fetch=async(url,options={})=>{
     const target=String(url);
 
+    if(target==="https://oauth2.googleapis.com/token") return new Response(JSON.stringify({access_token:"test-google-access-token",expires_in:3600}),{status:200});
     if(target.includes("securetoken@system.gserviceaccount.com")){
       return new Response(JSON.stringify({keys:[{...jwk,kid:"invitation-test-key",alg:"RS256",use:"sig"}]}),{status:200});
     }
@@ -747,7 +768,8 @@ test("activated canonical Board Member record authorizes portal access when its 
     if(
       target.endsWith("/documents/adminProfiles/activated-board-uid") ||
       target.endsWith("/documents/members/activated-board-uid") ||
-      target.endsWith("/documents/employees/activated-board-uid")
+      target.endsWith("/documents/employees/activated-board-uid") ||
+      target.endsWith("/documents/signatureProfiles/activated-board-uid")
     ){
       return new Response(JSON.stringify({error:{status:"NOT_FOUND"}}),{status:404});
     }
@@ -769,7 +791,7 @@ test("activated canonical Board Member record authorizes portal access when its 
           }
         }]),{status:200});
       }
-      if(collection==="employees") return new Response(JSON.stringify([]),{status:200});
+      if(collection==="employees" || collection==="signatureProfiles") return new Response(JSON.stringify([]),{status:200});
     }
 
     throw new Error("Unexpected external request: "+target);
@@ -813,7 +835,8 @@ test("inactive canonical institutional records remain blocked by portal activati
 
     if(target.endsWith("/documents/adminProfiles/inactive-board-uid") ||
        target.endsWith("/documents/members/inactive-board-uid") ||
-       target.endsWith("/documents/employees/inactive-board-uid")){
+       target.endsWith("/documents/employees/inactive-board-uid") ||
+       target.endsWith("/documents/signatureProfiles/inactive-board-uid")){
       return new Response(JSON.stringify({error:{status:"NOT_FOUND"}}),{status:404});
     }
 
@@ -834,7 +857,7 @@ test("inactive canonical institutional records remain blocked by portal activati
           }
         }]),{status:200});
       }
-      if(collection==="employees") return new Response(JSON.stringify([]),{status:200});
+      if(collection==="employees" || collection==="signatureProfiles") return new Response(JSON.stringify([]),{status:200});
     }
 
     throw new Error("Unexpected external request: "+target);
@@ -851,7 +874,10 @@ test("inactive canonical institutional records remain blocked by portal activati
     });
 
     assert.equal(response.status,403);
-    assert.deepEqual(await response.json(),{ok:false,error:"IRPA_INVITATION_FAILURE:PORTAL_ACTIVATION_REQUIRED"});
+    const body=await response.json();
+    assert.equal(body.ok,false);
+    assert.equal(body.code,"NOT_ACTIVATED");
+    assert.match(body.requestId,/^[0-9a-f-]{36}$/i);
   } finally {
     global.fetch=originalFetch;
   }

@@ -86,7 +86,10 @@ export function buildSigningInvitationAuditMessage({recipientPrefix,recipientDom
 export function buildInvitationMessage({name,link,meetingAccess=null,username=""}) {
   const safeName=validateName(name);
   if(!safeName) throw new Error("Invalid name");
-  const safeLink=new URL(link).toString();
+  const parsedLink=new URL(link);
+  if(!["https:","http:"].includes(parsedLink.protocol)||parsedLink.username||parsedLink.password)throw new Error("Invalid signing link.");
+  const safeLink=parsedLink.toString();
+  const gatewayInstallUrl=new URL("/",parsedLink).toString();
   let meetingText="";
   let meetingHtml="";
   let subject=SUBJECT;
@@ -135,15 +138,18 @@ export async function sendInvitationEmail({email,name,link,meetingAccess=null,sm
 export function buildEmailSigningInvitationMessage({name,link,title,ownerName,expiresAt}) {
   const safeName=validateName(name);
   if(!safeName)throw new Error("Invalid name");
-  const safeLink=new URL(link).toString();
+  const parsedLink=new URL(link);
+  if(!["https:","http:"].includes(parsedLink.protocol)||parsedLink.username||parsedLink.password)throw new Error("Invalid signing link.");
+  const safeLink=parsedLink.toString();
+  const gatewayInstallUrl=new URL("/",parsedLink).toString();
   const clean=(value,max=180)=>String(value||"").replace(/[\r\n\u2028\u2029]+/g," ").trim().slice(0,max);
   const safeTitle=clean(title)||"A controlled IRPA document";
   const safeOwner=clean(ownerName)||"IRPA Document Owner";
   const expiryText="This signing link has no time-based expiry. It remains available until the envelope is completed or the owner revokes, replaces, or cancels it.";
   const expiryHtml=escapeHtml(expiryText);
   const subject="IRPA secure document-signing invitation";
-  const text="Dear "+safeName+",\n\n"+safeOwner+" has invited you to review and sign a controlled document in the IRPA Digital Board Governance System.\n\nDocument: "+safeTitle+"\n"+expiryText+"\n\nOpen your secure link:\n"+safeLink+"\n\nOpening the link does not consume it. You may return later or continue on another device using the same link. A signing session may expire after inactivity, but the original invitation remains reusable until the envelope is completed or the owner revokes, replaces, or cancels it. After completion, the same link provides read-only access to the completed PDF.\n\nThis link does not independently verify your legal identity or institutional authority. Do not forward it. If you did not expect this invitation, contact IRPA Administration.";
-  const html="<p>Dear "+escapeHtml(safeName)+",</p><p>"+escapeHtml(safeOwner)+" has invited you to review and sign a controlled document in the IRPA Digital Board Governance System.</p><p><strong>Document:</strong> "+escapeHtml(safeTitle)+"<br>"+expiryHtml+"</p><p><a href=\""+escapeHtml(safeLink)+"\">Open secure document link</a></p><p>Opening the link does not consume it. You may return later or continue on another device using the same link. A signing session may expire after inactivity, but the original invitation remains reusable until the envelope is completed or the owner revokes, replaces, or cancels it. After completion, the same link provides read-only access to the completed PDF.</p><p>This link does not independently verify your legal identity or institutional authority. Do not forward it.</p><p>If you did not expect this invitation, contact IRPA Administration.</p>";
+  const text="Dear "+safeName+",\n\n"+safeOwner+" has invited you to review and sign a controlled document in the IRPA Digital Board Governance System.\n\nDocument: "+safeTitle+"\n"+expiryText+"\n\nOpen your secure link:\n"+safeLink+"\n\nOptional Gateway installation: open "+gatewayInstallUrl+" and use the Install app or Installation help option. Installation only adds the IRPA app to this device; it does not sign, approve or change this document.\n\nOpening the signing link does not consume it. You may return later or continue on another device using the same link. A signing session may expire after inactivity, but the original invitation remains reusable until the envelope is completed or the owner revokes, replaces, or cancels it. After completion, the same link provides read-only access to the completed PDF.\n\nThis link does not independently verify your legal identity or institutional authority. Do not forward it. If you did not expect this invitation, contact IRPA Administration.";
+  const html="<p>Dear "+escapeHtml(safeName)+",</p><p>"+escapeHtml(safeOwner)+" has invited you to review and sign a controlled document in the IRPA Digital Board Governance System.</p><p><strong>Document:</strong> "+escapeHtml(safeTitle)+"<br>"+expiryHtml+"</p><p><a href=\""+escapeHtml(safeLink)+"\">Open secure document link</a></p><p><strong>Optional Gateway installation:</strong> <a href=\""+escapeHtml(gatewayInstallUrl)+"\">Open IRPA app installation page</a>. Use the Install app or Installation help option shown there. Installation only adds the IRPA app to this device; it does not sign, approve or change this document.</p><p>Opening the signing link does not consume it. You may return later or continue on another device using the same link. A signing session may expire after inactivity, but the original invitation remains reusable until the envelope is completed or the owner revokes, replaces, or cancels it. After completion, the same link provides read-only access to the completed PDF.</p><p>This link does not independently verify your legal identity or institutional authority. Do not forward it.</p><p>If you did not expect this invitation, contact IRPA Administration.</p>";
   return {subject,text,html};
 }
 

@@ -1,0 +1,42 @@
+name: Form template folder authorisation CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/authorization/FormTemplateAuthorisationPanel.jsx"
+      - "src/authorization/formExecutionRegistry.mjs"
+      - "drive-gateway/src/formTemplateAuthorisationRoutes.mjs"
+      - "drive-gateway/tests/form-template-authorisation-router.test.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/form-template-authorisation-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: form-template-authorisation-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  form-template-authorisation:
+    name: Folder and individual form authorisation regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact pull request revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked application dependencies
+        run: npm ci
+      - name: Build application
+        run: npm run build
+      - name: Run form authorisation route and inheritance tests
+        run: npm run test:form-template-authorisation

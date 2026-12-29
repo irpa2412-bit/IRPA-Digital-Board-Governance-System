@@ -128,9 +128,9 @@ test("registered IRPA signers receive email-link invitations and retain their sa
   assert.match(gatewayPortal, /onClick=\{\(\)=>isSignature\?setSignaturePad\(field\):null\}/);
 });
 
-test("Date fields are presented as server-stamped date and time, not client calendar dates", () => {
-  assert.match(platform, /SERVER_TIMESTAMP_PENDING/);
-  assert.match(platform, /Gateway server date and time when you submit your signature/);
-  assert.match(gatewayPortal, /SERVER_TIMESTAMP_PENDING/);
-  assert.match(gatewayPortal, /Gateway server date and time will be recorded on submission/);
+test("Gateway assigned Date fields provide an explicit calendar picker", () => {
+  assert.match(gatewayPortal, /type="date" value=\{values\[field\.fieldId\]\|\|""\}/);
+  assert.match(worker, /Choose a valid date for the assigned date field/);
+  assert.match(pdf, /signer\.fieldValues\?\.\[field\.fieldId\] \|\| serverDateTime/);
+  assert.doesNotMatch(gatewayPortal, /SERVER_TIMESTAMP_PENDING/);
 });

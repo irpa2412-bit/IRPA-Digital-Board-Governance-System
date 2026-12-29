@@ -1,3 +1,11 @@
+# Institutional charter and authority inventory
+
+**IRPA is an institution that serves the public.** Authority belongs to institutional offices and is exercised only by a current appointment holder, a valid scoped delegate, or an approved alternate office. No person, email address, Firebase UID or client-supplied role value is itself an authority basis.
+
+**D12 guard policy:** existing identity/Primary Administrator shortcuts are report-only during the inventory and shadow phases; newly introduced violations must fail CI. Do not remove existing shortcuts until office-appointment parity and documented administrative recovery are verified. Do not print identity values in reports.
+
+---
+
 # Hard-coded administrator shortcut inventory
 
 Date: 2026-11-03
@@ -59,3 +67,21 @@ Replace email-based shortcuts with one shared server-side helper:
 7. Preserve explicit least-privilege rules for non-administrator roles.
 
 This is a proposal only. The existing shortcut remains unchanged pending Daniel's approval and a separately tested migration plan.
+
+
+## V4 authority charter reconciliation — 20 December 2026
+
+This historical inventory remains evidence of existing person/identity reliance, not an authorisation to preserve it indefinitely. It must be reconciled against the institutional-office model in D1, D4, D7, D9, D12 and D20.
+
+### Guard behaviour required by D12
+
+- Scan rules, Gateway, frontend, Functions, workflows, tests and configuration for person/identity-based authority shortcuts.
+- Report existing occurrences without exposing UID, email or person-name values; include file, line and violation category only.
+- Compare each change with the protected base revision. Existing occurrences remain report-only until migrated; newly added occurrences fail CI.
+- Keep this guard report-only for baseline violations until the staged Primary Administrator shadow/switch/recovery process is complete.
+- Do not remove or disable an existing administrator route until the replacement office-appointment path and documented recovery have passed parity tests.
+- The guard implementation itself is **not yet verified or delivered** by this documentation update.
+
+### Staged conversion
+
+Follow D12 exactly: inventory → shadow office-appointment path → switch with documented recovery → remove email literals only after verified continuity. This inventory does not approve a live switch or removal.

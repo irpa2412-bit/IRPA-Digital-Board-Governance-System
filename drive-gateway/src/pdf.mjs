@@ -70,7 +70,7 @@ export function getSignatureDrawGeometry(imageWidth, imageHeight, fieldBox) {
     y: 0,
     width: rotated ? fieldBox.height : fieldBox.width,
     height: rotated ? fieldBox.width : fieldBox.height
-  }, { allowUpscale: true, maxScale: 3 });
+  }, { allowUpscale: true, maxScale: Infinity });
   const width = fit.width;
   const height = fit.height;
   return {
@@ -191,7 +191,7 @@ export async function buildSignedPdf(originalBytes, info) {
     if (!signer) continue;
     const serverDateTime = formatSigningTimestampEAT(signer.signedAt);
     const value = field.type === "Date"
-      ? serverDateTime
+      ? (signer.fieldValues?.[field.fieldId] || serverDateTime)
       : signer.fieldValues?.[field.fieldId];
     if (value == null || value === "") continue;
     const page = pages[Number(field.page || 1) - 1];

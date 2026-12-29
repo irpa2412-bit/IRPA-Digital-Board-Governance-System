@@ -37,3 +37,16 @@ test("leaving an email signing session never redirects to the IRPA public websit
   assert.match(page, /Close this tab/);
   assert.match(page, /window\.close\(\)/);
 });
+
+
+test("email-link signer receives visible mandatory-field guidance and direct navigation", () => {
+  assert.match(page, /const requiredFields=fields\.filter\(field=>field\.required\)/);
+  assert.match(page, /const completedRequiredCount=requiredFields\.length-incomplete\.length/);
+  assert.match(page, /MANDATORY FIELDS:/);
+  assert.match(page, /REQUIRED/);
+  assert.match(page, /aria-live="polite"/);
+  assert.match(page, /function focusRequiredField\(field\)/);
+  assert.match(page, /Go to field/);
+  assert.match(page, /field\.required\?"#b91c1c":color/);
+  assert.match(page, /Complete all required assigned fields before submitting/);
+});

@@ -128,7 +128,12 @@
         "drive-gateway/src/meetingServices.mjs",
         "drive-gateway/src/meetingDeletion.mjs",
         "drive-gateway/src/meetingEnvironment.mjs",
-        "drive-gateway/tests/meeting-environment.test.mjs"
+        "drive-gateway/tests/meeting-environment.test.mjs",
+        "src/FieldEntryDataGate.jsx",
+        "src/pages/Resolutions.jsx",
+        "src/pages/Voting.jsx",
+        "tests/meeting-isolation-guard.test.mjs",
+        "scripts/meeting-portal-fixture-isolation-guard.sh"
       ],
       "sharedDependencies": [
         "src/App.jsx",
@@ -176,17 +181,41 @@
         ]
       },
       "tests": [
-        "tests/meeting-portal-protection.test.mjs"
+        "tests/meeting-portal-protection.test.mjs",
+        "tests/meeting-isolation-guard.test.mjs"
       ],
       "registeredAt": "2026-11-21T00:00:00Z",
       "guardMode": "protected",
       "lockTests": [
-        "tests/meeting-portal-protection.test.mjs"
+        "tests/meeting-portal-protection.test.mjs",
+        "tests/meeting-isolation-guard.test.mjs"
       ],
       "pendingPaths": [
         "drive-gateway/src/meetingDeletion.mjs",
         "drive-gateway/src/meetingEnvironment.mjs",
         "drive-gateway/tests/meeting-environment.test.mjs"
+      ]
+    },
+    "GIS Mapping": {
+      "type": "independent portal within the shared IRPA-DBGS application",
+      "paths": [
+        "src/pages/GISMappingPortal.jsx",
+        "src/pages/GISPlotExtractor.jsx",
+        "src/utils/gisPlotExtractor.mjs"
+      ],
+      "tests": [
+        "tests/gis-mapping-portal.test.mjs",
+        "tests/gis-plot-extractor.test.mjs",
+        "tests/gis-plot-extractor-files.test.mjs",
+        "tests/gis-workspace-integration.test.mjs"
+      ],
+      "registeredAt": "2026-12-05T04:28:03Z",
+      "guardMode": "protected",
+      "lockTests": [
+        "tests/gis-mapping-portal.test.mjs",
+        "tests/gis-plot-extractor.test.mjs",
+        "tests/gis-plot-extractor-files.test.mjs",
+        "tests/gis-workspace-integration.test.mjs"
       ]
     }
   },
@@ -194,13 +223,14 @@
     {
       "path": "src/App.jsx",
       "portals": [
-        "Invitation Portal",
-        "Grants Intelligence and Funding Opportunities Portal",
-        "Signature Portal",
         "Board Members Portal",
-        "Members and Employees Portal",
         "Communication and Media Portal",
-        "Meeting Portal"
+        "GIS Mapping",
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Invitation Portal",
+        "Meeting Portal",
+        "Members and Employees Portal",
+        "Signature Portal"
       ],
       "class": "shared"
     },
@@ -220,13 +250,14 @@
     {
       "path": "src/firebase/auth.js",
       "portals": [
-        "Invitation Portal",
-        "Grants Intelligence and Funding Opportunities Portal",
-        "Signature Portal",
         "Board Members Portal",
-        "Members and Employees Portal",
         "Communication and Media Portal",
-        "Meeting Portal"
+        "GIS Mapping",
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Invitation Portal",
+        "Meeting Portal",
+        "Members and Employees Portal",
+        "Signature Portal"
       ],
       "class": "shared"
     },
@@ -246,13 +277,13 @@
     {
       "path": "src/styles/",
       "portals": [
-        "Invitation Portal",
-        "Grants Intelligence and Funding Opportunities Portal",
-        "Signature Portal",
         "Board Members Portal",
-        "Members and Employees Portal",
         "Communication and Media Portal",
-        "Meeting Portal"
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Invitation Portal",
+        "Meeting Portal",
+        "Members and Employees Portal",
+        "Signature Portal"
       ],
       "class": "shared"
     },
@@ -301,6 +332,124 @@
       "portals": [
         "Signature Portal",
         "Meeting Portal"
+      ],
+      "class": "shared"
+    },
+    {
+      "path": "src/components/OrganisationalRelationshipSupport.jsx",
+      "portals": [
+        "Board Members Portal",
+        "Communication and Media Portal",
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Invitation Portal",
+        "Meeting Portal",
+        "Members and Employees Portal",
+        "Signature Portal"
+      ],
+      "class": "shared"
+    },
+    {
+      "path": "firestore.rules",
+      "portals": [
+        "Invitation Portal",
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Signature Portal",
+        "Board Members Portal",
+        "Members and Employees Portal",
+        "Communication and Media Portal",
+        "Meeting Portal"
+      ],
+      "class": "shared"
+    },
+    {
+      "path": "scripts/meeting-portal-fixture-isolation-guard.sh",
+      "portals": [
+        "Board Members Portal",
+        "Communication and Media Portal",
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Invitation Portal",
+        "Meeting Portal",
+        "Members and Employees Portal",
+        "Signature Portal"
+      ],
+      "class": "shared"
+    },
+    {
+      "path": "src/pages/OrganisationalWorkingRelationships.jsx",
+      "portals": [
+        "Invitation Portal",
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Signature Portal",
+        "Board Members Portal",
+        "Members and Employees Portal",
+        "Communication and Media Portal",
+        "Meeting Portal"
+      ],
+      "class": "shared"
+    },
+    {
+      "path": "src/governance/organisationalRelationships.js",
+      "portals": [
+        "Invitation Portal",
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Signature Portal",
+        "Board Members Portal",
+        "Members and Employees Portal",
+        "Communication and Media Portal",
+        "Meeting Portal"
+      ],
+      "class": "shared"
+    },
+    {
+      "path": "src/pages/AuthorizationWorkflow.jsx",
+      "portals": [
+        "Invitation Portal",
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Signature Portal",
+        "Board Members Portal",
+        "Members and Employees Portal",
+        "Communication and Media Portal",
+        "Meeting Portal"
+      ],
+      "class": "shared"
+    },
+    {
+      "path": "src/firebase/authorizationWorkflow.js",
+      "portals": [
+        "Invitation Portal",
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Signature Portal",
+        "Board Members Portal",
+        "Members and Employees Portal",
+        "Communication and Media Portal",
+        "Meeting Portal"
+      ],
+      "class": "shared"
+    },
+    {
+      "path": "src/firebase/workflowLinks.js",
+      "portals": [
+        "Invitation Portal",
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Signature Portal",
+        "Board Members Portal",
+        "Members and Employees Portal",
+        "Communication and Media Portal",
+        "Meeting Portal"
+      ],
+      "class": "shared"
+    },
+    {
+      "path": "src/styles/tokens.css",
+      "portals": [
+        "Board Members Portal",
+        "Communication and Media Portal",
+        "GIS Mapping",
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Invitation Portal",
+        "Meeting Portal",
+        "Members and Employees Portal",
+        "Signature Portal"
       ],
       "class": "shared"
     }

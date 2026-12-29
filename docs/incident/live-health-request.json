@@ -1,0 +1,21 @@
+{
+  "requestedAt": "2026-12-08T04:20:00Z",
+  "purpose": "Read-only live production health snapshot",
+  "endpoints": [
+    "gateway-health",
+    "frontend-health"
+  ],
+  "recordOnly": [
+    "HTTP status",
+    "Gateway version or build",
+    "V2 flag",
+    "numeric canary count"
+  ],
+  "exclude": [
+    "UIDs",
+    "tokens",
+    "secrets",
+    "response bodies"
+  ],
+  "noProductionMutation": true
+}

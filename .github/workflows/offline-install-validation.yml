@@ -29,10 +29,10 @@ jobs:
           cache: npm
       - name: Install exact root application dependencies
         run: npm ci --no-audit --no-fund
-      - name: Test PWA and workflow isolation contracts
-        run: node --test tests/pwa-install-offline.test.mjs tests/offline-build-workflow-policy.test.mjs
       - name: Build web application
         run: npm run build
+      - name: Test PWA and workflow isolation contracts
+        run: node --test tests/pwa-install-offline.test.mjs tests/offline-build-workflow-policy.test.mjs
       - name: Verify packaged offline assets
         run: |
           test -f dist/index.html

@@ -16,7 +16,14 @@ function recoveryError(code,message){
  * current Worker deployment or a request-time environment switch.
  */
 export async function buildUnarchivedCompletedCopy(ctx,user,envelopeId) {
-  const envelope=await ctx.meta.get("envelopes",envelopeId);
+  const isNotFound=error=>Number(error?.status||error?.statusCode||error?.response?.status)===404||error?.code==="NOT_FOUND"||/not found|does not exist/i.test(String(error?.message||""));
+  let envelope=null;
+  try{envelope=await ctx.meta.get("envelopes",envelopeId);}catch(error){if(!isNotFound(error))throw error;}
+  if(!envelope&&ctx.firestore?.get)envelope=await ctx.firestore.get("envelopes",envelopeId);
+  if(!envelope&&ctx.firestore?.get)envelope=await ctx.firestore.get("signatureEnvelopes",envelopeId);
+  if(!envelope){
+    try{envelope=await ctx.meta.get("signatureEnvelopes",envelopeId);}catch(error){if(!isNotFound(error))throw error;}
+  }
   if(!envelope) throw new HttpError(404,"Envelope not found.");
   if(!owns(envelope,user)) throw new HttpError(403,"Not authorized.");
   if(!["CompletionFailed","Completing"].includes(envelope.status))
@@ -43,7 +50,7 @@ export async function buildUnarchivedCompletedCopy(ctx,user,envelopeId) {
     throw recoveryError("HASH_MISMATCH","The preserved PDF does not match both recorded SHA-256 values.");
   return {
     bytes,hash,recordedHash:preservedHash,comparison:"MATCH",
-    generatedAt:pending.createdAt||ctx.now().toISOString(),
+    generatedAt:pending.createdAt||"NOT RECORDED",
     fileName:pending.fileName||"unarchived-completed-copy.pdf",
     environment:pending.environment
   };

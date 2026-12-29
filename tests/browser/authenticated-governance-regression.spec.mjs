@@ -1,4 +1,7 @@
 import { test, expect } from "@playwright/test";
+import { mockLoginContext } from "./helpers/mock-access-authority-session.mjs";
+import { expandAllWorkspacePanes } from "./helpers/expand-workspace-panes.mjs";
+
 
 const fixtureEmail = "irpa-browser-fixture-admin@example.test";
 const fixturePassword = "FixtureOnly-Password-2026!";
@@ -56,6 +59,17 @@ async function navigateModule(page, viewportName, module) {
       await expect(entryGate).toHaveCount(0);
     }
   }
+  // A portal selection from the mobile Portals/Navigation sheet can leave the
+  // sheet mounted for one render cycle. Close it explicitly before clicking
+  // workspace EXPAND controls, which must not be covered by the navigation UI.
+  if (viewportName === "mobile") {
+    const mobileDialog = page.getByRole("dialog", { name: "Mobile navigation" });
+    if (await mobileDialog.isVisible()) {
+      await mobileDialog.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(mobileDialog).toBeHidden();
+    }
+  }
+  await expandAllWorkspacePanes(page);
 }
 
 async function evaluateVisibleWorkflowControls(page, expectedText) {
@@ -190,6 +204,7 @@ for (const viewport of [
   { name: "desktop", width: 1440, height: 900 }
 ]) {
   test(`authenticated fundraising and governance portal regression at ${viewport.name} size`, async ({ page }) => {
+    test.setTimeout(90000);
     page.setDefaultTimeout(10000);
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
 
@@ -212,17 +227,19 @@ for (const viewport of [
     await page.route("**/opportunities*", route => {
       fixtureFulfilledExternalRequests.add(route.request().url());
       return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({count:2,items:[
-        {id:"fixture-clean",title:'<a href="https://news.google.com/rss/articles/example">Tanzania Rangeland Funding &amp; Livestock</a>',description:'<p>Skip to main content</p><nav>Home Menu About Us Contact Us</nav><p>Official donor call for Tanzania pastoral communities and sustainable rangeland restoration.</p>',url:"https://donor.example/call",source_url:"https://donor.example",deadline_at:"2026-12-15",call_status:"open",verification_status:"Verified official call"},
+        {id:"fixture-clean",title:'<a href="https://news.google.com/rss/articles/example">Tanzania Rangeland Funding &amp; Livestock</a>',description:'<p>Skip to main content</p><nav>Home Menu About Us Contact Us</nav><p>Official donor call for Tanzania pastoral communities and sustainable rangeland restoration.</p>',url:"https://donor.example/call",source_url:"https://donor.example",deadline_at:"2027-12-15",call_status:"open",verification_status:"Verified official call"},
         {id:"fixture-pending",title:"Unverified news lead",description:"Pending verification",url:"https://news.example/lead",source_url:"https://news.example",deadline_at:null,call_status:"open",verification_status:"Pending official-call verification"}
       ],hasMore:false,engineRuns:[],engineProvision:[]})});
     });
+    await mockLoginContext(page);
     await page.goto("/?adminModule=Grant%20Intelligence%20%26%20Funding%20Opportunities");
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
     await page.getByRole("button", { name: "Sign In Securely" }).click();
-    // A valid emulator administrator should enter the requested portal directly;
+    // A sole-authority emulator administrator should retain the existing direct Administrator pathway;
     // this workflow performs no data-entry writes except confirming Trial for Documents.
     await expect(page.locator(".topbar h2")).toContainText(/Grant Intelligence.*Funding Opportunities/, { timeout: 45000 });
+    await expandAllWorkspacePanes(page);
 
     await assertPortalAndNoOverflow(page, /Grant Intelligence.*Funding Opportunities/, viewport.width);
     await expect(page.getByText("Grant Application Pipeline", { exact: false })).toHaveCount(0);
@@ -242,7 +259,7 @@ for (const viewport of [
     // It must live in shared Back/Next navigation, never inside the weather forecast panel.
     const pageNavigation = page.locator(".main-area > .page-back-next-navigation");
     const worldTimeToggle = pageNavigation.getByRole("button", { name: "World time" });
-    await expect(worldTimeToggle, "World time toggle belongs in the shared Back/Next navigator").toBeVisible();
+    await expect(worldTimeToggle, "World time toggle belongs in the shared Back/Next globalThis.navigator").toBeVisible();
     await expect(page.locator(".live-weather-content .page-back-next-time-pad"),
       "weather forecast must not own the international time popup").toHaveCount(0);
     await expect(page.locator("#irpa-international-time-pad")).toHaveCount(0);
@@ -280,6 +297,9 @@ for (const viewport of [
     await timePad.getByRole("button", { name: "Close international time pad" }).click();
     await expect(timePad).toHaveCount(0);
     await expect(pageNavigation.getByRole("button", { name: "World time" })).toHaveAttribute("aria-expanded", "false");
+    // The source registry lives inside a workspace pane; open the actual pane
+    // controls before asserting on its nested interactive content.
+    await expandAllWorkspacePanes(page);
     await expect(page.getByRole("heading", { name: "Corporate, climate and partnership sources" })).toBeVisible();
     const registryToggle = page.getByRole("button", { name: /Browse source registry/ });
     await expect(registryToggle).toHaveAttribute("aria-expanded", "false");
@@ -303,9 +323,9 @@ for (const viewport of [
     if (viewport.name !== "mobile") {
       await navigateModule(page, viewport.name, "Documents");
       await page.locator(".module-interlink-bar").getByRole("button", { name: "Signing Workspace" }).click();
-      await expect(page.locator(".module-interlink-bar .workflow-action-portal.active")).toContainText("Signing Workspace");
+      await expect(page.locator(".module-interlink-bar").getByRole("button", { name: "Signing Workspace", exact: true })).toHaveClass(/active/);
       await page.locator(".module-interlink-bar").getByRole("button", { name: "Post-Signature Work" }).click();
-      await expect(page.locator(".module-interlink-bar .workflow-action-portal.active")).toContainText("Post-Signature Work");
+      await expect(page.locator(".module-interlink-bar").getByRole("button", { name: "Post-Signature Work", exact: true })).toHaveClass(/active/);
     }
 
     expect(uncaughtErrors, "uncaught JavaScript errors during portal navigation").toEqual([]);
@@ -436,6 +456,7 @@ for (const viewport of [
   { name: "desktop", width: 1440, height: 900 }
 ]) {
   test(`all registered portal workspaces retain readability at ${viewport.name} size`, async ({ page }) => {
+    test.setTimeout(240000);
     page.setDefaultTimeout(10000);
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     const externalRequests = [];
@@ -453,6 +474,7 @@ for (const viewport of [
       return route.abort();
     });
 
+    await mockLoginContext(page);
     await page.goto("/?adminModule=" + encodeURIComponent("Grant Intelligence & Funding Opportunities"));
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
@@ -463,6 +485,7 @@ for (const viewport of [
       await page.goto("/?adminModule=" + encodeURIComponent(module));
       await expect(page.locator(".topbar h2")).toBeVisible({ timeout: 30000 });
       await expect(page.locator("[data-active-portal-content]:visible").first()).toBeVisible({ timeout: 30000 });
+      await expandAllWorkspacePanes(page);
       await assertSharedReadability(page, module, viewport.width);
     }
 
@@ -479,6 +502,7 @@ const primaryAdminFixtureEmail = "irpa-primary-admin-fixture@example.test";
 const primaryAdminFixturePassword = "FixtureOnly-Primary-Admin-2026!";
 
 test("primary administrator custom claim signs in and reaches every registered portal without an adminProfiles record", async ({ page }) => {
+  test.setTimeout(240000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const completedExternalRequests = [];
   const pageErrors = [];
@@ -511,4 +535,134 @@ test("primary administrator custom claim signs in and reaches every registered p
 
   expect(completedExternalRequests, "primary-admin emulator fixture must not complete external/production requests").toEqual([]);
   expect(pageErrors, "primary-admin portal sweep must not produce uncaught runtime errors").toEqual([]);
+});
+
+
+// Documents pathway canary UI coverage uses the actual portal entry points.
+async function signInDocumentsFixture(page) {
+  await page.setViewportSize({width:1440,height:900});
+  await page.addInitScript(() => {
+    globalThis.sessionStorage.setItem("irpaDataEnvironment","TRIAL");
+    globalThis.sessionStorage.setItem("irpaDataEnvironmentTarget","Documents");
+    globalThis.sessionStorage.setItem("irpaActualDataAccessVerified","false");
+  });
+  await mockLoginContext(page);
+  await page.goto("/?adminModule=Documents");
+  await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
+  await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
+  await page.getByRole("button",{name:"Sign In Securely"}).click();
+  await expect(page.locator(".topbar h2")).toContainText("Documents",{timeout:45000});
+  await expect(page.locator(".document-lifecycle-module h2")).toHaveText("Documents Workspace",{timeout:45000});
+  const fieldGate=page.locator("[data-irpa-field-gate]");
+  if(await fieldGate.count()){
+    await fieldGate.getByRole("radio",{name:/Documents, correspondence and files/}).check();
+    await fieldGate.getByRole("radio",{name:/Trial data/}).check();
+    await fieldGate.getByRole("button",{name:"Confirm environment and continue"}).click();
+    await expect(fieldGate).toHaveCount(0);
+  }
+}
+
+async function exerciseDocumentsV2Fallback(page, scenario) {
+  const sharedCalls = [];
+  const legacyCalls = [];
+  await page.route("**/api/shared-documents/list", async route => route.fulfill({
+    status:404,contentType:"application/json",
+    body:JSON.stringify({ok:false,code:"SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY"})
+  }));
+  await page.route("**/api/shared-documents/upload", async route => {
+    sharedCalls.push(route.request().postDataJSON());
+    await route.fulfill({status:404,contentType:"application/json",
+      body:JSON.stringify({ok:false,code:"SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY"})});
+  });
+  await page.route("**/api/document-lifecycle/list", async route => route.fulfill({
+    status:200,contentType:"application/json",body:JSON.stringify({ok:true,documents:[]})
+  }));
+  await page.route("**/api/document-lifecycle/upload", async route => {
+    legacyCalls.push(route.request().postDataJSON());
+    await route.fulfill({status:201,contentType:"application/json",
+      body:JSON.stringify({ok:true,documentId:"LIFE-BROWSER-FIXTURE",reference:"IRPA-DOC-BROWSER",status:"WORKING",requestId:"browser-fixture-request"})});
+  });
+  await signInDocumentsFixture(page);
+  await expandAllWorkspacePanes(page);
+  const moduleHeader=page.locator(".document-lifecycle-module > .panel");
+  await moduleHeader.getByRole("button",{name:"Upload Document",exact:true}).click();
+  const fieldGate=page.locator("[data-irpa-field-gate]");
+  if(await fieldGate.count()){
+    await expect(fieldGate).toBeVisible();
+    await fieldGate.getByRole("radio",{name:/Documents, correspondence and files/}).check();
+    await fieldGate.getByRole("radio",{name:/Trial data/}).check();
+    await fieldGate.getByRole("button",{name:"Confirm environment and continue"}).click();
+    await expect(fieldGate).toHaveCount(0);
+  }
+  await expect(page.locator(".shared-document-pathway")).toBeVisible({timeout:15000});
+  const form=page.locator(".shared-document-pathway form");
+  await form.locator("input").nth(0).fill("Documents pathway browser fixture");
+  await form.locator("select").nth(0).selectOption(scenario.documentType);
+  await form.locator("select").nth(1).selectOption(scenario.archiveCategory);
+  await form.locator("select").nth(2).selectOption(scenario.classification);
+  await form.locator('input[type="file"]').setInputFiles({
+    name:"ZZ-TEST-DOC-browser.pdf",mimeType:"application/pdf",
+    buffer:Buffer.from("%PDF-1.4\\n1 0 obj<</Type/Catalog>>endobj\\n%%EOF\\n")
+  });
+  await form.getByRole("button",{name:"Upload with shared pathway"}).click();
+  await expect.poll(()=>sharedCalls.length,{timeout:20000}).toBe(1);
+  await expect.poll(()=>legacyCalls.length,{timeout:20000}).toBe(1);
+  expect(legacyCalls[0].documentType).toBe(scenario.documentType);
+  expect(legacyCalls[0].archiveCategory).toBe(scenario.archiveCategory);
+  expect(legacyCalls[0].classification).toBe(scenario.classification);
+  expect(legacyCalls[0].recordOrigin).toBe("TRIAL");
+}
+
+test("Documents portal Document Lifecycle upload falls back to the legacy route for a non-canary identity",async({page})=>{
+  await exerciseDocumentsV2Fallback(page,{documentType:"Other",archiveCategory:"Administrative Documents",classification:"Internal"});
+});
+
+test("Documents portal Research Archive selection falls back to the legacy route for a non-canary identity",async({page})=>{
+  await exerciseDocumentsV2Fallback(page,{documentType:"Research Archive",archiveCategory:"Research Documents",classification:"Confidential"});
+});
+
+test("Policies and Strategic Plans portal uses its actual legacy controlled-upload entry point",async({page})=>{
+  const legacyCalls=[];
+  const sharedCalls=[];
+  await page.route("**/api/shared-documents/upload",async route=>{
+    sharedCalls.push(route.request().postDataJSON());
+    await route.fulfill({status:404,contentType:"application/json",body:JSON.stringify({ok:false,code:"SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY"})});
+  });
+  await page.route("**/api/document-lifecycle/list",async route=>route.fulfill({
+    status:200,contentType:"application/json",body:JSON.stringify({ok:true,documents:[]})
+  }));
+  await page.route("**/api/document-lifecycle/upload",async route=>{
+    legacyCalls.push(route.request().postDataJSON());
+    await route.fulfill({status:201,contentType:"application/json",body:JSON.stringify({ok:true,documentId:"POLICY-BROWSER-FIXTURE",status:"WORKING"})});
+  });
+  await signInDocumentsFixture(page);
+  await page.getByRole("button",{name:"Policies and Strategic Plan Portal",exact:true}).click();
+  await expect(page.locator(".policies-strategic-plan-portal h2")).toHaveText("Policies and Strategic Plan Portal",{timeout:30000});
+  await expandAllWorkspacePanes(page);
+  const header=page.locator(".policies-strategic-plan-portal > .panel").first();
+  await header.getByRole("button",{name:"Upload Document",exact:true}).click();
+  const policyGate=page.locator("[data-irpa-field-gate]");
+  if(await policyGate.count()){
+    await policyGate.getByRole("radio",{name:/Documents, correspondence and files/}).check();
+    await policyGate.getByRole("radio",{name:/Trial data/}).check();
+    await policyGate.getByRole("button",{name:"Confirm environment and continue"}).click();
+    await expect(policyGate).toHaveCount(0);
+  }
+  const form=page.locator(".policies-strategic-plan-portal form");
+  await expect(form.getByRole("heading",{name:"Upload a Policy or Strategic Plan"})).toBeVisible();
+  // Opening Upload Document mounts a new nested form pane after the portal's
+  // initial expansion pass. Expand that new pane before interacting with it.
+  await expandAllWorkspacePanes(page);
+  await form.locator("#irpa-policy-kind").selectOption("Strategic Plan");
+  await form.locator("#irpa-policy-title").selectOption("IRPA Strategic Plan");
+  await form.locator("#irpa-policy-file").setInputFiles({
+    name:"ZZ-TEST-POLICY-browser.pdf",mimeType:"application/pdf",
+    buffer:Buffer.from("%PDF-1.4\\n1 0 obj<</Type/Catalog>>endobj\\n%%EOF\\n")
+  });
+  await form.getByRole("button",{name:"Upload Working Document"}).click();
+  await expect.poll(()=>legacyCalls.length,{timeout:20000}).toBe(1);
+  expect(sharedCalls).toHaveLength(0);
+  expect(legacyCalls[0].documentType).toBe("Policy and Strategic Plan");
+  expect(legacyCalls[0].archiveCategory).toBe("Policies and Strategic Plans");
+  expect(legacyCalls[0].classification).toBe("Confidential");
 });

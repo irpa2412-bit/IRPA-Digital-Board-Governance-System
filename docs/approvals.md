@@ -27,3 +27,111 @@ Verbatim owner approval:
 Scope is limited to this one workflow's owner-comment canary trigger and its text-level trigger tests. This is not approval for portal source, Worker routes, Firestore rules, other deploy workflows, or canary execution before the workflow change is merged and independently verified. Merge only when every required check is green.
 
 Dedicated request issue: [#876 — Canary run request](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/issues/876), locked. Workflow must enforce comment action `created`, issue number `876`, owner login `irpa2412-bit`, owner numeric ID `319164319`, and exact body `RUN CANARY`; edited comments must not trigger.
+
+draft/renew-signature-portal-20261208
+- 2026-12-08T04:34:01.916Z — Signature Portal — RENEW Signature Portal documents pathway rebuild, canary verification and rollout — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1128#issuecomment-7506032213 — expires 2026-12-11T04:34:01.916Z
+
+draft/renew-members-and-employees-portal-20261208
+- 2026-12-08T04:34:54.507Z — Members and Employees Portal — RENEW Members and Employees Portal documents pathway rebuild, canary verification and rollout — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1127#issuecomment-7506048008 — expires 2026-12-11T04:34:54.507Z
+
+draft/renew-meeting-portal-20261208
+- 2026-12-08T04:34:57.774Z — Meeting Portal — RENEW Meeting Portal documents pathway rebuild, canary verification and rollout — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1126#issuecomment-7506047523 — expires 2026-12-11T04:34:57.774Z
+
+draft/renew-invitation-portal-20261208
+- 2026-12-08T04:34:51.766Z — Invitation Portal — RENEW Invitation Portal documents pathway rebuild, canary verification and rollout — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1125#issuecomment-7506047115 — expires 2026-12-11T04:34:51.766Z
+
+draft/renew-grants-intelligence-and-funding-opportunities-portal-20261208
+- 2026-12-08T04:34:49.883Z — Grants Intelligence and Funding Opportunities Portal — RENEW Grants Intelligence and Funding Opportunities Portal documents pathway rebuild, canary verification and rollout — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1124#issuecomment-7506046632 — expires 2026-12-11T04:34:49.883Z
+
+draft/renew-communication-and-media-portal-20261208
+- 2026-12-08T04:34:54.128Z — Communication and Media Portal — RENEW Communication and Media Portal documents pathway rebuild, canary verification and rollout — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1123#issuecomment-7506046114 — expires 2026-12-11T04:34:54.128Z
+
+- 2026-12-08T04:34:46.738Z — Board Members Portal — RENEW Board Members Portal documents pathway rebuild, canary verification and rollout — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1122#issuecomment-7506045706 — expires 2026-12-11T04:34:46.738Z
+
+- 2026-12-08T12:32:21.129Z — GIS Mapping — RENEW GIS Mapping platform-wide contrast remediation: include GIS Mapping as an eighth independent owner of the shared application shell, authentication controls, and shared design tokens; require its dedicated lock tests and exact baseline evidence. No GIS-specific runtime source, Worker route, Firestore rule, data, or unrelated workflow changes are authorized. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1097#issuecomment-7517020553 — expires 2026-12-11T12:32:21.129Z
+
+- 2026-12-14T08:25:29.788Z — Board Members Portal — RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692261660 — expires 2026-12-17T08:25:29.788Z
+
+- 2026-12-14T08:41:32.877Z — Board Members Portal — RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692617756 — expires 2026-12-17T08:41:32.877Z
+
+- 2026-12-14T08:41:43.461Z — Signature Portal — RENEW Signature Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692632740 — expires 2026-12-17T08:41:43.461Z
+
+- 2026-12-14T08:42:02.290Z — Communication and Media Portal — RENEW Communication and Media Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692639696 — expires 2026-12-17T08:42:02.290Z
+
+- 2026-12-14T08:42:25.170Z — GIS Mapping — RENEW GIS Mapping 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692650858 — expires 2026-12-17T08:42:25.170Z
+
+- 2026-12-14T08:42:44.817Z — Grants Intelligence and Funding Opportunities Portal — RENEW Grants Intelligence and Funding Opportunities Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692658783 — expires 2026-12-17T08:42:44.817Z
+
+- 2026-12-14T08:43:07.888Z — Invitation Portal — RENEW Invitation Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692667159 — expires 2026-12-17T08:43:07.888Z
+
+- 2026-12-14T08:43:30.112Z — Meeting Portal — RENEW Meeting Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692675875 — expires 2026-12-17T08:43:30.112Z
+
+- 2026-12-14T08:43:52.267Z — Members and Employees Portal — RENEW Members and Employees Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692684060 — expires 2026-12-17T08:43:52.267Z
+
+- 2026-12-14T08:44:12.972Z — Signature Portal — RENEW Signature Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692692048 — expires 2026-12-17T08:44:12.972Z
+
+- 2026-12-18T05:40:02.623Z — Board Members Portal — RENEW Board Members Portal I am authorizing the extension of 72 more hours for PR #1360 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1360#issuecomment-7831469375 — expires 2026-12-21T05:40:02.623Z
+
+- 2026-12-17T20:26:41.745Z — Board Members Portal — RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries for PR #1356. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7819838612 — expires 2026-12-20T20:26:41.745Z
+
+- 2026-12-17T20:34:04.993Z — Board Members Portal — RENEW Board Members Portal I am authorizing the extension of 72 more hours — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820073816 — expires 2026-12-20T20:34:04.993Z
+
+- 2026-12-17T20:36:52.246Z — Communication and Media Portal — RENEW Communication and Media Portal I am authorizing the extension of 72 more hours for PR #1356 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820174889 — expires 2026-12-20T20:36:52.246Z
+
+- 2026-12-17T20:37:05.369Z — Signature Portal — RENEW Signature Portal I am authorizing the extension of 72 more hours for PR #1356 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820178400 — expires 2026-12-20T20:37:05.369Z
+
+- 2026-12-17T20:38:49.682Z — GIS Mapping — RENEW GIS Mapping I am authorizing the extension of 72 more hours for PR #1356 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820216512 — expires 2026-12-20T20:38:49.682Z
+
+- 2026-12-17T20:39:57.398Z — Grants Intelligence and Funding Opportunities Portal — RENEW Grants Intelligence and Funding Opportunities Portal I am authorizing the extension of 72 more hours for PR #1356 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820263120 — expires 2026-12-20T20:39:57.398Z
+
+- 2026-12-17T20:40:19.079Z — Invitation Portal — RENEW Invitation Portal I am authorizing the extension of 72 more hours for PR #1356 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820275149 — expires 2026-12-20T20:40:19.079Z
+
+- 2026-12-17T20:40:39.517Z — Meeting Portal — RENEW Meeting Portal I am authorizing the extension of 72 more hours for PR #1356 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820283997 — expires 2026-12-20T20:40:39.517Z
+
+- 2026-12-17T20:41:06.105Z — Members and Employees Portal — RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1356 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820293874 — expires 2026-12-20T20:41:06.105Z
+- 2026-12-18T05:40:53.284Z — Board Members Portal — RENEW Board Members Portal I am authorizing the extension of 72 more hours for PR #1368 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1368#issuecomment-7831484019 — expires 2026-12-21T05:40:53.284Z
+
+
+- 2026-12-18T05:40:53.284Z — Board Members Portal — RENEW Board Members Portal I am authorizing the extension of 72 more hours for PR #1368 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1368#issuecomment-7831484019 — expires 2026-12-21T05:40:53.284Z
+
+- 2026-12-18T06:15:28.749Z — Board Members Portal — RENEW Board Members Portal I am authorizing the extension of 72 more hours for PR #1369 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832097883 — expires 2026-12-21T06:15:28.749Z
+
+- 2026-12-18T06:16:57.158Z — Communication and Media Portal — RENEW Communication and Media Portal I am authorizing the extension of 72 more hours for PR #1369 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832124520 — expires 2026-12-21T06:16:57.158Z
+
+- 2026-12-18T06:17:20.640Z — GIS Mapping — RENEW GIS Mapping I am authorizing the extension of 72 more hours for PR #1369 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832130347 — expires 2026-12-21T06:17:20.640Z
+
+- 2026-12-18T06:18:02.571Z — Grants Intelligence and Funding Opportunities Portal — RENEW Grants Intelligence and Funding Opportunities Portal I am authorizing the extension of 72 more hours for PR #1369 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832138360 — expires 2026-12-21T06:18:02.571Z
+
+- 2026-12-18T06:18:30.498Z — Invitation Portal — RENEW Invitation Portal I am authorizing the extension of 72 more hours for PR #1369 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832151662 — expires 2026-12-21T06:18:30.498Z
+
+- 2026-12-18T06:18:55.242Z — Meeting Portal — RENEW Meeting Portal I am authorizing the extension of 72 more hours for PR #1369 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832158903 — expires 2026-12-21T06:18:55.242Z
+
+- 2026-12-18T06:19:25.854Z — Members and Employees Portal — RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1369 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832166721 — expires 2026-12-21T06:19:25.854Z
+
+- 2026-12-18T06:19:54.123Z — Signature Portal — RENEW Signature Portal I am authorizing the extension of 72 more hours for PR #1369 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832176351 — expires 2026-12-21T06:19:54.123Z
+
+- 2026-12-21T10:57:56.431Z — Signature Portal — RENEW Signature Portal narrow shared client helper scope for owner-controlled personal signing-portal deletion; preserve all existing signing and archive invariants and Signature Portal lock tests. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1477#issuecomment-7909755916 — expires 2026-12-24T10:57:56.431Z
+
+
+- 2026-12-21T10:57:45.416Z — Meeting Portal — RENEW Meeting Portal narrow shared client helper scope for owner-controlled personal signing-portal deletion; no Meeting Portal runtime behavior change; preserve existing Meeting Portal lock tests. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1476#issuecomment-7909755285 — expires 2026-12-24T10:57:45.416Z
+
+- 2026-12-21: Renewal branch refreshed against main after PR #1478 retired-staging assertion repairs merged. No portal isolation guard, workflow protection, or deployment control was changed.
+- 2026-12-21T18:51:40.734Z — Members and Employees Portal — RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1494 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922984559 — expires 2026-12-24T18:51:40.734Z
+
+- 2026-12-24T04:53:25.839Z — GIS Mapping — RENEW GIS Mapping 72-hour owner-authorized Firestore Rules restructuring and necessary regression tests. Preserve all existing authorization boundaries, access permissions and security protections. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1579#issuecomment-8021083560 — expires 2026-12-27T04:53:25.839Z
+
+- 2026-12-24T13:40:40.666Z — Signature Portal — RENEW Signature Portal Continue the approved cross-portal readability and information architecture repair in PR #1588; preserve existing scope, prohibitions, baseline evidence and lock tests. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1588#issuecomment-8034675213 — expires 2026-12-27T13:40:40.666Z
+
+- 2026-12-27T07:01:36.252Z — Invitation Portal — RENEW Invitation Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114396981 — expires 2026-12-30T07:01:36.252Z
+
+- 2026-12-27T07:01:51.476Z — Meeting Portal — RENEW Meeting Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114399732 — expires 2026-12-30T07:01:51.476Z
+
+- 2026-12-27T07:02:15.680Z — Grants Intelligence and Funding Opportunities Portal — RENEW Grants Intelligence and Funding Opportunities Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114408556 — expires 2026-12-30T07:02:15.680Z
+
+- 2026-12-27T07:02:39.616Z — Signature Portal — RENEW Signature Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114415035 — expires 2026-12-30T07:02:39.616Z
+
+- 2026-12-27T07:03:01.459Z — Board Members Portal — RENEW Board Members Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114421426 — expires 2026-12-30T07:03:01.459Z
+
+- 2026-12-27T07:03:26.493Z — Members and Employees Portal — RENEW Members and Employees Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114428305 — expires 2026-12-30T07:03:26.493Z
+
+- 2026-12-27T07:03:50.334Z — Communication and Media Portal — RENEW Communication and Media Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114435415 — expires 2026-12-30T07:03:50.334Z

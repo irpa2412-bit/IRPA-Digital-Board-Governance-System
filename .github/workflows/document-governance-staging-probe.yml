@@ -1,0 +1,16 @@
+name: IRPA Stage 2 Staging Gateway Read-Only Probe
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  staging-read-only:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Retired staging workflow; no staging action is executed."

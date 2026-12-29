@@ -84,7 +84,7 @@ test("production Gateway envelope rejects non-email-link signer identities",asyn
   await assert.rejects(()=>createEnvelope(ctx,{uid:"owner-uid",email:"owner@irpa.or.tz",name:"Owner"},{documentId:document.id,archives:["board-governance"],signingMode:"Sequential",signers:[{identityType:"account",uid:"account-signer-1",email:"signer@irpa.or.tz",name:"Account Signer",order:1}],fields:[{fieldId:"signature-1",type:"Signature",signerUid:"account-signer-1",page:1,x:10,y:80,width:24,height:9,required:true}]}),error=>error?.status===400&&error.message==="Every staging and production signer must use a verified email-link identity.");
 });
 
-test("assigned Date field is persisted from the Gateway signedAt timestamp, not the device value",async()=>{
+test("assigned Date field preserves the selected calendar date while signedAt remains Gateway-authoritative",async()=>{
   const secret="b".repeat(64),tokenHash=createHash("sha256").update(secret).digest("hex");
   const bytes=new TextEncoder().encode("%PDF-1.7\\nauthoritative date test");
   const documentHash=createHash("sha256").update(bytes).digest("hex");
@@ -108,16 +108,18 @@ test("assigned Date field is persisted from the Gateway signedAt timestamp, not 
       update:async(collection,id,patch)=>{assert.equal(collection,"envelopes");assert.equal(id,envelope.id);Object.assign(envelope,patch);envelope._v++;}
     }
   };
-  const result=await sign(ctx,{token:envelope.id+".S1."+secret,signature:{type:"typed",value:"Account Signer"},fieldValues:{"date-1":"wrong device clock"},consent:true,declarations:{name:"Account Signer",occupation:"Test Signer"},user:{uid:"signer-uid",email:"signer@irpa.or.tz",token:"verified-id-token"}});
+  const result=await sign(ctx,{token:envelope.id+".S1."+secret,signature:{type:"typed",value:"Account Signer"},fieldValues:{"date-1":"2026-11-17"},consent:true,declarations:{name:"Account Signer",occupation:"Test Signer"},user:{uid:"signer-uid",email:"signer@irpa.or.tz",token:"verified-id-token"}});
   assert.equal(result.status,"InProgress");
   assert.equal(envelope.signers[0].signedAt,at);
-  assert.equal(envelope.signers[0].fieldValues["date-1"],at);
+  assert.equal(envelope.signers[0].fieldValues["date-1"],"2026-11-17");
 });
 
-test("signed PDF Date fields are rendered from the server UTC signing timestamp",()=>{
-  assert.match(signingSource,/if\(assignedToSigner&&field\.type==="Date"\)signedFieldValues\[field\.fieldId\]=at/);
+test("signed PDF Date fields use the selected date and retain the server timestamp in signer evidence",()=>{
+  assert.doesNotMatch(signingSource,/assignedToSigner&&field\.type==="Date"\)signedFieldValues\[field\.fieldId\]=at/);
+  assert.match(signingSource,/s\.signedAt=at/);
   assert.match(signingSource,/s\.fieldValues=signedFieldValues/);
   assert.ok(pdfSource.includes("formatSigningTimestampEAT(signer.signedAt)"));
+  assert.ok(pdfSource.includes("signer.fieldValues?.[field.fieldId] || serverDateTime"));
   assert.ok(pdfSource.includes('const value = field.type === "Date"'));
   assert.ok(pdfSource.includes('const value = field.type === "Date"'));
   assert.ok(pdfSource.includes(" EAT"));

@@ -1,0 +1,34 @@
+name: IRPA Issued Drive Storage Read-only Diagnostics
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: irpa-issued-drive-read-only-diagnostics
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    name: Inspect issued-document Drive metadata (read-only)
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - name: Checkout main revision
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install existing Firebase and Google Auth clients
+        run: npm --prefix functions install --omit=dev --no-audit --no-fund
+      - name: Inspect issued-document records and Drive metadata without mutation
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+          NODE_PATH: ${{ github.workspace }}/functions/node_modules
+        run: node scripts/diagnose-issued-drive-storage-readonly.cjs

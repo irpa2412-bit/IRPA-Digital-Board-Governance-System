@@ -28,8 +28,10 @@ export default function FinanceDonorControlCockpit(){
     ["bank",COLLECTIONS.financeReconciliations],["reports",COLLECTIONS.financeReports],
     ["procurement",COLLECTIONS.procurementRequests],["traces",COLLECTIONS.financePaymentTrace]
    ];
-   const values=await Promise.all(pairs.map(([,collection])=>getRecords(collection).catch(()=>[])));
-   setData(Object.fromEntries(pairs.map(([key],i)=>[key,values[i]||[]])));
+   const results=await Promise.all(pairs.map(async([key,collection])=>{try{return{key,values:await getRecords(collection)}}catch(error){return{key,error}}}));
+   const failures=results.filter(x=>x.error).map(x=>x.key+": "+(x.error?.message||"read permission denied"));
+   setData(Object.fromEntries(results.map(x=>[x.key,x.values||[]])));
+   if(failures.length)setError("Finance control data could not be fully loaded. "+failures.join(" | "));
   }catch(e){setError(e.message||"Unable to load the financial control snapshot.");}
   finally{setBusy(false);}
  }

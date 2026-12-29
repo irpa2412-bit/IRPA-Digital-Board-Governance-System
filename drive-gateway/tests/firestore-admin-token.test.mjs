@@ -10,6 +10,22 @@ function routeSource(name, nextName) {
   return source.slice(source.indexOf("async function " + name + "("), source.indexOf("async function " + nextName + "("));
 }
 
+const cloudflareDeploy = await readFile(new URL("../../.github/workflows/cloudflare-gateway-deploy.yml", import.meta.url), "utf8");
+
+test("Firebase ID tokens are verified with jose and Firestore admin credentials come from Cloudflare Secrets Store", () => {
+  assert.ok(source.includes("createLocalJWKSet"));
+  assert.ok(source.includes("jwtVerify(match[1], keySet"));
+  assert.ok(source.includes('issuer: `https://securetoken.google.com/${getFirebaseProjectId(env)}`'));
+  assert.ok(source.includes("audience: getFirebaseProjectId(env)"));
+  assert.ok(source.includes('requiredClaims: ["exp", "sub", "aud", "iss"]'));
+  assert.ok(source.includes("env.FIREBASE_SERVICE_ACCOUNT.get()"));
+  assert.ok(cloudflareDeploy.includes("secrets_store_secrets"));
+  assert.ok(cloudflareDeploy.includes('binding: "FIREBASE_SERVICE_ACCOUNT"'));
+  assert.ok(cloudflareDeploy.includes('store_id: "27d6d55c4704412bba09a56d1a999435"'));
+  assert.ok(cloudflareDeploy.includes('secret_name: "FIREBASE_SERVICE_ACCOUNT"'));
+  assert.ok(!cloudflareDeploy.includes("CLOUDFLARE_FIREBASE_SERVICE_ACCOUNT_JSON"));
+});
+
 test("signature asset and completed archive use the Worker admin token", () => {
   const download = routeSource("downloadSignatureFile", "finalizeSignatureProfileArchives");
   const completed = routeSource("finalizeSignatureProfileArchives", "ensureSignatureProfileFolder");
@@ -20,8 +36,8 @@ test("signature asset and completed archive use the Worker admin token", () => {
   assert.ok(!completed.includes("claims.token"));
 });
 
-test("signing and Drive route helpers do not receive the caller token", () => {
-  const names = ["upload", "reconcileSignatureDocumentIds", "controlledDocumentUploadPolicyCheck", "uploadControlledDocument", "download", "downloadSignatureFile", "finalizeSignatureProfileArchives", "ensureSignatureProfileFolder", "provisionDocumentArchive", "ensureSignedDocumentArchive", "deleteDriveFile", "sendSignatureInvitation"];
+test("non-upload signing and Drive route helpers do not receive the caller token", () => {
+  const names = ["reconcileSignatureDocumentIds", "download", "downloadSignatureFile", "finalizeSignatureProfileArchives", "ensureSignatureProfileFolder", "provisionDocumentArchive", "ensureSignedDocumentArchive", "deleteDriveFile", "sendSignatureInvitation"];
   for (const name of names) {
     const start = source.indexOf("async function " + name + "(");
     if (start < 0) continue;
@@ -36,6 +52,20 @@ test("signing and Drive route helpers do not receive the caller token", () => {
   assert.ok(!lifecycle.includes("deps.getFirestoreDocument(env, \"documents/\"+cleanId(documentId), claims.token)"));
   assert.ok(!lifecycle.includes("deps.updateFirestoreDocument(env, \"documents/\"+cleanId(documentId), claims.token"));
   assert.ok(lifecycle.includes("deps.getFirestoreAdminAccessToken(env)"));
+});
+
+test("upload and registration-number routes use the authenticated caller token for self-profile reads", () => {
+  for (const name of ["upload", "controlledDocumentUploadPolicyCheck", "uploadControlledDocument", "sendRegistrationNumber"]) {
+    const start = source.indexOf("async function " + name + "(");
+    assert.ok(start >= 0, name + " route must exist");
+    let end = source.indexOf("\nasync function ", start + 10);
+    const nextFunction = source.indexOf("\nfunction ", start + 10);
+    if (end < 0 || (nextFunction >= 0 && nextFunction < end)) end = nextFunction;
+    if (end < 0) end = source.length;
+    const route = source.slice(start, end);
+    assert.ok(route.includes("claims.token"), name + " must use the verified user's ID token");
+    assert.ok(!route.includes("adminToken"), name + " must not rely on an undeclared or elevated token variable");
+  }
 });
 
 test("administrator, owner, current and earlier signers retain authorised views; stranger is refused", () => {

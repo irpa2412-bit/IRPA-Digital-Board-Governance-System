@@ -15,7 +15,10 @@ test("Gateway envelope creation permits shared delivery emails but rejects dupli
   assert.match(source, /if\(!\["Sequential","Parallel"\]\.includes\(signingMode\)\)/);
   assert.match(source, /email=validateEmail\(s\?\.email\)\.trim\(\)\.toLowerCase\(\)/);
   assert.doesNotMatch(source, /Duplicate signer email/);
-  assert.match(source, /if\(uid&&seenUids\.has\(uid\)\)throw new HttpError\(400,"Duplicate signer UID\."/);
+  assert.match(source, /if\(uid&&seenUids\.has\(uid\)\)\{/);
+  assert.match(source, /emailSigningModule!=="v2"\|\|!emailLink\|\|previous\?\.identityType!=="email-link"/);
+  assert.match(source, /Duplicate signer UID\./);
+  assert.match(source, /Repeated account identities are forbidden/);
   assert.match(source, /meta\.create\("externalReferences",reservationKey/);
 });
 
@@ -62,7 +65,9 @@ test("lifecycle completion requires canonical Gateway quorum, PDF hash and crypt
   const lifecycle = await read("../src/documentLifecycle.mjs");
   assert.match(index, /verifyCanonicalSignatureEnvelopeRecord\(ctx,envelopeId\)/);
   assert.match(canonical, /envelope\.status!=="Completed"/);
-  assert.match(canonical, /signers\.some\(s=>s\.status!=="Signed"\|\|!s\.uid\|\|!s\.signedAt\)/);
+  assert.match(canonical, /const hasUid=Boolean\(s\?\.uid\)/);
+  assert.match(canonical, /identityType==="email-link"/);
+  assert.match(canonical, /!hasUid&&!hasEmailIdentity/);
   assert.match(canonical, /finalHash!==envelope\.completion\.finalHash/);
   assert.match(canonical, /verifyCryptographicEvidence\(evidence/);
   assert.match(lifecycle, /deps\.verifyCanonicalSignatureEnvelope\(env,gatewayEnvelopeId\)/);

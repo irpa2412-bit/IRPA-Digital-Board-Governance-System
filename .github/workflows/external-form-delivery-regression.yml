@@ -1,0 +1,45 @@
+name: External Form Delivery and Invoice Regression
+
+on:
+  push:
+    branches: [feat/external-form-delivery-20261221]
+    paths:
+      - "src/documents/**"
+      - "src/**"
+      - "tests/irpa-document-types.test.mjs"
+      - "drive-gateway/**"
+      - ".github/workflows/external-form-delivery-regression.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/documents/**"
+      - "src/**"
+      - "tests/irpa-document-types.test.mjs"
+      - "drive-gateway/**"
+      - ".github/workflows/external-form-delivery-regression.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  external-form-delivery-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install root dependencies
+        run: npm ci
+      - name: Run document registry and invoice compatibility tests
+        run: npm run test:irpa-documents
+      - name: Build frontend
+        run: npm run build
+      - name: Install Gateway dependencies
+        run: npm ci --prefix drive-gateway
+      - name: Syntax-check external form delivery modules
+        run: node --check drive-gateway/src/externalForms/index.mjs && node --check drive-gateway/src/externalForms/signerPage.mjs && node --check drive-gateway/src/externalForms/durableObject.mjs && node --check drive-gateway/src/index.js
+      - name: Run complete Gateway unit and fixture regression suite
+        run: npm --prefix drive-gateway test

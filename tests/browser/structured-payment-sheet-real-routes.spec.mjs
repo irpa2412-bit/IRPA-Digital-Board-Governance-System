@@ -1,0 +1,285 @@
+import {test,expect} from "playwright/test";
+
+async function assertPaymentSheetContrast(page,label){
+ const inspect=()=>page.evaluate(()=>{
+  const parse=value=>{const m=String(value).match(/[\d.]+/g)||[];return m.length>=3?m.slice(0,3).map(Number):null;};
+  const luminance=rgb=>{const c=rgb.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2];};
+  const ratio=(fg,bg)=>{const a=luminance(fg),b=luminance(bg);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);};
+  const panel=document.querySelector('[data-payment-sheet-signing-page],[data-payment-sheet-requester-page],[data-payment-sheet-oversight],[data-payment-sheet-palette]');
+  if(!panel)throw new Error("Payment Sheet page root was not found");
+  const background=parse(getComputedStyle(panel).backgroundColor),foreground=parse(getComputedStyle(panel).color);
+  const report={panel:ratio(foreground,background),buttons:[],inputs:[],placeholders:[],errors:[]};
+  for(const el of panel.querySelectorAll('button')){
+   if(!el.getClientRects().length)continue;
+   const bg=parse(getComputedStyle(el).backgroundColor),fg=parse(getComputedStyle(el).color);
+   if(bg&&fg)report.buttons.push({text:(el.innerText||el.getAttribute('aria-label')||'button').slice(0,60),ratio:ratio(fg,bg)});
+  }
+  for(const el of panel.querySelectorAll('input:not([type=checkbox]):not([type=radio]),select,textarea')){
+   if(!el.getClientRects().length)continue;
+   const css=getComputedStyle(el),bg=parse(css.backgroundColor),fg=parse(css.color);
+   if(bg&&fg)report.inputs.push({name:el.getAttribute('aria-label')||el.name||el.tagName,ratio:ratio(fg,bg)});
+   const placeholder=parse(getComputedStyle(el,'::placeholder').color);
+   if(bg&&placeholder)report.placeholders.push({name:el.getAttribute('aria-label')||el.name||el.tagName,ratio:ratio(placeholder,bg)});
+  }
+  for(const el of panel.querySelectorAll('[role=alert]')){
+   if(!el.getClientRects().length)continue;
+   const fg=parse(getComputedStyle(el).color);
+   if(fg)report.errors.push({text:(el.innerText||'').slice(0,60),ratio:ratio(fg,background)});
+  }
+  return report;
+ });
+ const check=async theme=>{
+  const root=page.locator('[data-payment-sheet-signing-page],[data-payment-sheet-requester-page],[data-payment-sheet-oversight],[data-payment-sheet-palette]').first();
+  await root.evaluate((el,mode)=>el.classList.toggle('surface-light',mode==='light'),theme);
+  const report=await inspect();
+  expect(report.panel,label+' panel '+theme).toBeGreaterThanOrEqual(4.5);
+  for(const kind of ['buttons','inputs','placeholders','errors']){
+   for(const item of report[kind])expect(item.ratio,label+' '+kind+' '+(item.text||item.name||'')+' '+theme).toBeGreaterThanOrEqual(4.5);
+  }
+ };
+ await check('dark');
+ await page.screenshot({path:test.info().outputPath(label+'-phone-dark.png'),fullPage:true});
+ await page.setViewportSize({width:1440,height:900});
+ await check('light');
+ await page.screenshot({path:test.info().outputPath(label+'-laptop-light.png'),fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('[data-payment-sheet-signing-page],[data-payment-sheet-requester-page],[data-payment-sheet-oversight],[data-payment-sheet-palette]').first().evaluate(el=>el.classList.remove('surface-light'));
+}
+
+import {writeFile} from "node:fs/promises";
+
+test("sender creates structured sheet, one signer signs, sender receives signed row through real Gateway routes",async({page,request})=>{
+ const syntheticEmail=role=>["irpa","test",role].join("-")+"@example.invalid";
+ const senderEmail=syntheticEmail("sender"),signer1Email=syntheticEmail("signer"),signer2Email=syntheticEmail("signer2"),signer3Email=syntheticEmail("signer3");
+ const externalRequests=[];
+ page.on("request",requestEvent=>{const url=new URL(requestEvent.url());if(url.protocol!=="blob:"&&!["127.0.0.1","localhost"].includes(url.hostname))externalRequests.push(requestEvent.url());});
+ await page.setViewportSize({width:390,height:844});
+ await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender");
+ await expect(page.getByRole("heading",{name:"Payment Sheet"})).toBeVisible();
+ await page.getByLabel("Payment Sheet authoriser email").fill("delegate@example.org");
+ await assertPaymentSheetContrast(page,"palette");
+ await expect(page.getByLabel("Payment sheet title")).toHaveCount(0);
+ await expect(page.getByLabel("Payment period")).toHaveCount(0);
+ await expect(page.getByLabel("Payee payment method 1")).toBeVisible(); // The payer chooses the method; it is not a payee control.
+ await expect(page.getByLabel("Owner collection email")).toHaveCount(0);
+ await expect(page.getByLabel("Payment sheet currency")).toHaveValue("TZS");
+ await expect(page.getByRole("button",{name:"Send signature requests"})).toHaveCount(0);
+ await page.getByLabel("Payee / signer email 1").fill("bad-email");
+ await page.getByLabel("Daily amount 1").fill("25000");
+ await page.getByLabel("Days 1").fill("4");
+ await expect(page.getByRole("button",{name:"Send signature requests"})).toHaveCount(0);
+ await page.screenshot({path:test.info().outputPath("01-invalid-email.png"),fullPage:true});
+ await page.getByLabel("Payee / signer email 1").fill(signer1Email);
+ await page.getByLabel("Daily amount 1").fill("0");
+ await expect(page.getByRole("button",{name:"Send signature requests"})).toHaveCount(0);
+ await page.screenshot({path:test.info().outputPath("02-zero-daily-amount.png"),fullPage:true});
+ await page.getByLabel("Daily amount 1").fill("25000");
+ await page.getByLabel("Days 1").fill("-2");
+ await expect(page.getByRole("button",{name:"Send signature requests"})).toHaveCount(0);
+ await page.screenshot({path:test.info().outputPath("03-negative-days.png"),fullPage:true});
+ await page.getByLabel("Days 1").fill("4");
+ await page.getByLabel("Payee payment method 1").selectOption("bank_account");
+ await page.getByLabel("Payment Sheet authoriser email").fill("delegate@example.org");
+ await expect(page.getByTestId("payment-sheet-row-total-1")).toContainText("100,000.00 TZS");
+ await expect(page.getByTestId("payment-sheet-grand-total")).toContainText("100,000.00 TZS");
+ await expect(page.getByRole("button",{name:"Send signature requests"})).toBeVisible();
+ await expect(page.getByRole("button",{name:"Send signature requests"})).toBeEnabled();
+ await page.getByRole("button",{name:"Add payee"}).click();
+ await expect(page.getByLabel("Payee / signer email 2")).toBeVisible();
+ await page.getByRole("button",{name:"Remove"}).nth(1).click();
+ await expect(page.getByLabel("Payee / signer email 2")).toHaveCount(0);
+ await page.getByRole("button",{name:"Add payee"}).click();
+ await page.getByLabel("Payee / signer email 2").fill(signer1Email);
+ await assertPaymentSheetContrast(page,"palette-duplicate-error");
+ await page.getByLabel("Daily amount 2").fill("18000");
+ await page.getByLabel("Days 2").fill("3");
+ await page.getByLabel("Payee payment method 2").selectOption("mobile_money");
+ await expect(page.getByTestId("payment-sheet-row-total-2")).toContainText("54,000.00 TZS");
+ await expect(page.getByRole("button",{name:"Send signature requests"})).toHaveCount(0);
+ await page.getByLabel("Payee / signer email 2").fill(signer2Email);
+ await page.getByRole("button",{name:"Add payee"}).click();
+ await page.getByLabel("Payee / signer email 3").fill(signer3Email);
+ await page.getByLabel("Daily amount 3").fill("12000");
+ await page.getByLabel("Days 3").fill("2");
+ await page.getByLabel("Payee payment method 3").selectOption("bank_account");
+ await expect(page.getByTestId("payment-sheet-row-total-3")).toContainText("24,000.00 TZS");
+ await expect(page.getByTestId("payment-sheet-grand-total")).toContainText("178,000.00 TZS");
+ await expect(page.getByRole("button",{name:"Send signature requests"})).toBeEnabled();
+ await page.screenshot({path:test.info().outputPath("04-sender-three-rows-and-automated-totals-phone.png"),fullPage:true});
+ await page.setViewportSize({width:1440,height:900});
+ await page.screenshot({path:test.info().outputPath("05-sender-three-rows-and-automated-totals-laptop.png"),fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole("button",{name:"Send signature requests"}).click();
+ await expect(page.getByText("Signature requests submitted.")).toBeVisible({timeout:20000});
+ await expect(page.getByText("Overall total: 178,000.00 TZS")).toBeVisible();
+ const submissionStatus=page.getByRole("status").filter({hasText:"Signature requests submitted."});
+ const createdId=(await submissionStatus.innerText()).split("Payment sheet: ")[1]?.split("\n")[0].trim();
+ expect(createdId).toMatch(/^PAY-/);
+ const emailsResponse=await request.get("http://127.0.0.1:4176/__test/emails");
+ const mail=await emailsResponse.json();
+ const signerMail=mail.emails.find(item=>item.kind==="signer"&&item.email===signer1Email);
+ expect(signerMail?.link).toBeTruthy();
+ const ownerMail=mail.emails.find(item=>item.kind==="owner"&&item.email===senderEmail);
+ expect(ownerMail?.link).toBeTruthy();
+ await page.screenshot({path:test.info().outputPath("02-sender-dispatch-confirmation.png"),fullPage:true});
+ const signerUrl=new URL(signerMail.link);
+ const signerEmailToken=signerUrl.searchParams.get("emailSignToken");
+ expect(signerEmailToken).toMatch(/^irpa-payment-signer\./);
+ const signerToken=signerEmailToken.slice("irpa-payment-signer.".length);
+ const secondMailForIsolation=mail.emails.find(item=>item.kind==="signer"&&item.email===signer2Email);
+ expect(secondMailForIsolation?.link).toBeTruthy();
+ const secondTokenForIsolation=String(new URL(secondMailForIsolation.link).searchParams.get("emailSignToken")||"").replace(/^irpa-payment-signer\./,"");
+ const secondTokenParts=secondTokenForIsolation.split(".");
+ let signer1SessionToken="";
+ let signerCopyText="";
+ const signerNetworkResponses=[];
+ page.on("response",response=>{
+  if(response.url().includes("/api/payment-sheets/")&&response.url().endsWith("/open"))response.text().then(body=>{signerNetworkResponses.push(body);try{signer1SessionToken=JSON.parse(body).signer?.sessionToken||"";}catch{}}).catch(()=>{});
+  if(response.url().includes("/api/payment-sheets/")&&response.url().endsWith("/copy.pdf"))response.text().then(body=>{signerCopyText=body;signerNetworkResponses.push(body);}).catch(()=>{});
+ });
+ await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=signer&paymentSignerToken="+encodeURIComponent(signerToken));
+ await expect(page.getByText("Your assigned copy")).toBeVisible({timeout:20000});
+ await assertPaymentSheetContrast(page,"signer");
+ await expect(page.getByText(/Daily amount:/)).toContainText("25000");
+ await expect(page.getByText(/Days:/)).toContainText("4");
+ await expect(page.getByText(/Total:/)).toContainText("100000");
+ await page.screenshot({path:test.info().outputPath("06-signer-private-copy-phone.png"),fullPage:true});
+ await page.setViewportSize({width:1440,height:900});
+ await page.screenshot({path:test.info().outputPath("06b-signer-private-copy-laptop.png"),fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ await expect.poll(()=>signer1SessionToken).toBeTruthy();
+ await expect.poll(()=>signerCopyText.length).toBeGreaterThan(100);
+ expect(signerCopyText).not.toContain(signer2Email);
+ expect(signerCopyText).not.toContain(signer3Email);
+ expect(signerCopyText).not.toContain("54000");
+ expect(signerCopyText).not.toContain("24000");
+ const signer1Identity=await page.evaluate(async()=>({token:await window.__testAuth.currentUser.getIdToken(true)}));
+ const changedSignerId=await request.get("http://127.0.0.1:4176/api/payment-sheets/"+encodeURIComponent(secondTokenParts[0])+"/signers/"+encodeURIComponent(secondTokenParts[1])+"/copy.pdf",{headers:{Authorization:"Bearer "+signer1Identity.token,"X-Payment-Session":signer1SessionToken}});
+ expect(changedSignerId.status()).toBe(403);
+ for(const payload of signerNetworkResponses){expect(payload).not.toContain(signer2Email);expect(payload).not.toContain(signer3Email);expect(payload).not.toContain("54000");expect(payload).not.toContain("24000");}
+ await expect(page.getByText(/Payment method selected by payer: Bank transfer/)).toBeVisible();
+ await expect(page.getByLabel("Payment method")).toHaveCount(0);
+ await expect(page.locator('select[aria-label="Bank country"] option[value="TZ"]')).toHaveCount(1);
+ await page.getByLabel("Bank country").selectOption("TZ");
+ await expect(page.getByText("East Africa; other banks: type manually")).toBeVisible();
+ await expect(page.getByText("Check this SWIFT code with your bank before saving.")).toBeVisible();
+ await expect(page.getByLabel("Bank name")).toHaveAttribute("autocomplete","off");
+ await page.getByLabel("Bank name").fill("Unlisted Synthetic Bank");
+ await expect(page.getByText("No local match. Enter the SWIFT/BIC manually.")).toBeVisible();
+ await expect(page.getByLabel("Bank name")).toHaveValue("Unlisted Synthetic Bank");
+ await page.getByLabel("Bank name").fill("Accessbank");
+ await page.getByRole("option",{name:/Accept BIC ACTZTZTZ.*ACCESSBANK TANZANIA LTD.*Tanzania/}).click();
+ await expect(page.getByLabel("Bank name")).toHaveValue("Accessbank");
+ await expect(page.getByLabel("SWIFT / BIC code — accept suggestion or enter manually")).toHaveValue("ACTZTZTZ");
+
+ await page.screenshot({path:test.info().outputPath("07-tanzania-bic-suggestion-accepted-bank-name-unchanged.png"),fullPage:true});
+ await page.getByLabel("SWIFT / BIC code — accept suggestion or enter manually").fill("BAD");
+ await expect(page.getByTestId("swift-bic-warning")).toContainText("format is not valid");
+ await page.screenshot({path:test.info().outputPath("08-invalid-bic-warning.png"),fullPage:true});
+ await page.getByLabel("SWIFT / BIC code — accept suggestion or enter manually").fill("MANATZTX");
+ await expect(page.getByTestId("swift-bic-warning")).toContainText("not in the selected country's directory");
+ await page.screenshot({path:test.info().outputPath("09-valid-manual-bic-not-in-directory.png"),fullPage:true});
+ const syntheticAccountName=["Test","Beneficiary"].join(" ");
+ await page.getByLabel("Full name / account holder").fill(syntheticAccountName);
+ await page.getByLabel("Account number").fill("900000000001");
+ await page.getByLabel("Bank branch").fill("Synthetic Branch");
+ await page.getByRole("button",{name:"Save encrypted particulars"}).click();
+ await page.getByRole("button",{name:"Type",exact:true}).click();
+ await page.getByLabel("Type your signature").fill(syntheticAccountName);
+ await page.screenshot({path:test.info().outputPath("10-signer-signature-pad.png"),fullPage:true});
+ await page.getByRole("button",{name:"Confirm Signature"}).click();
+ await page.getByLabel("I confirm that these payment particulars are correct.").check();
+ await page.getByLabel("I consent to sign this payment sheet electronically.").check();
+ await page.screenshot({path:test.info().outputPath("11-signer-signature-ready.png"),fullPage:true});
+ await page.getByRole("button",{name:"Sign this payment sheet"}).click();
+ await expect(page.getByText("Your signature has been recorded.")).toBeVisible({timeout:20000});
+ await expect.poll(async()=>{const response=await request.get("http://127.0.0.1:4176/__test/emails");const data=await response.json();return data.emails.some(item=>item.kind==="requester-notice"&&item.email===senderEmail);}).toBe(true);
+ await page.screenshot({path:test.info().outputPath("12-signer-completion.png"),fullPage:true});
+ const secondMail=mail.emails.find(item=>item.kind==="signer"&&item.email===signer2Email);
+ expect(secondMail?.link).toBeTruthy();
+ const secondToken=String(new URL(secondMail.link).searchParams.get("emailSignToken")||"").replace(/^irpa-payment-signer\./,"");
+ await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=signer2&paymentSignerToken="+encodeURIComponent(secondToken));
+ await expect(page.getByText("Your assigned copy")).toBeVisible({timeout:20000});
+ await expect(page.getByText(/Payment method selected by payer: Mobile money/)).toBeVisible();
+ await expect(page.getByLabel("Payment method")).toHaveCount(0);
+ await page.getByLabel("Mobile money country").selectOption("TZ");
+ await page.getByLabel("Mobile provider").fill("Synthetic Mobile Provider");
+ await page.getByLabel("Mobile number").fill("+255700000002");
+ await page.getByLabel("Registered name").fill("Synthetic Mobile Signer Two");
+ // Exercise the signer's 10-second status poll before saving: unsaved local
+ // payment-method and receiving-particulars entries must survive the refresh.
+ await page.waitForTimeout(10500);
+ await expect(page.getByText(/Payment method selected by payer: Mobile money/)).toBeVisible();
+ await expect(page.getByLabel("Mobile money country")).toBeVisible();
+ await expect(page.getByLabel("Mobile provider")).toHaveValue("Synthetic Mobile Provider");
+ await expect(page.getByLabel("Mobile number")).toHaveValue("+255700000002");
+ await expect(page.getByLabel("Registered name")).toHaveValue("Synthetic Mobile Signer Two");
+ await page.screenshot({path:test.info().outputPath("13-second-signer-mobile-money-particulars.png"),fullPage:true});
+ await page.getByRole("button",{name:"Save encrypted particulars"}).click();
+ await page.getByRole("button",{name:"Cancel"}).click();
+ await expect(page.getByText("Your payment particulars")).toBeVisible();
+ await expect(page.getByText("Synthetic Mobile Provider")).toBeVisible();
+ await expect(page.getByText(/Daily amount:/)).toContainText("18000");
+ await expect(page.getByText(/Days:/)).toContainText("3");
+ await expect(page.getByText(/Total:/)).toContainText("54000");
+ await expect(page.getByText(/Daily amount:/)).not.toContainText("25000");
+ await expect(page.locator("body")).not.toContainText(signer1Email);
+ await expect(page.locator("body")).not.toContainText(signer3Email);
+ await expect(page.locator("body")).not.toContainText("900000000001");
+ await page.screenshot({path:test.info().outputPath("13-second-signer-isolated-copy.png"),fullPage:true});
+ const thirdMail=mail.emails.find(item=>item.kind==="signer"&&item.email===signer3Email);
+ expect(thirdMail?.link).toBeTruthy();
+ const thirdToken=String(new URL(thirdMail.link).searchParams.get("emailSignToken")||"").replace(/^irpa-payment-signer\./,"");
+ await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=signer3&paymentSignerToken="+encodeURIComponent(thirdToken));
+ await expect(page.getByText("Your assigned copy")).toBeVisible({timeout:20000});
+ await expect(page.getByText(/Daily amount:/)).toContainText("12000");
+ await expect(page.getByText(/Days:/)).toContainText("2");
+ await expect(page.getByText(/Total:/)).toContainText("24000");
+ await expect(page.getByText(/Daily amount:/)).not.toContainText("25000");
+ await expect(page.getByText(/Daily amount:/)).not.toContainText("18000");
+ await expect(page.locator("body")).not.toContainText(signer1Email);
+ await expect(page.locator("body")).not.toContainText(signer2Email);
+ await page.screenshot({path:test.info().outputPath("14-third-signer-isolated-copy.png"),fullPage:true});
+ await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender&paymentRequesterSheet="+encodeURIComponent(createdId));
+ await expect(page.getByRole("heading",{name:"Payment Sheet — requester register"})).toBeVisible();
+ await assertPaymentSheetContrast(page,"requester");
+ await expect(page.locator("tbody tr")).toHaveCount(3);
+ await expect(page.locator("tbody tr").nth(0).locator("td").nth(1)).toHaveText("Signed",{timeout:20000});
+ await expect(page.locator("tbody tr").nth(1).locator("td").nth(1)).toHaveText("Sent");
+ await expect(page.locator("tbody tr").nth(2).locator("td").nth(1)).toHaveText("Sent");
+ await page.screenshot({path:test.info().outputPath("14-sender-requester-register-signed-and-pending.png"),fullPage:true});
+ const sourceDownload=page.waitForEvent("download");
+ await page.getByRole("button",{name:"Download full source sheet"}).click();
+ expect((await sourceDownload).suggestedFilename()).toBe("IRPA-payment-sheet-source.pdf");
+ const compiledDownload=page.waitForEvent("download");
+ await page.getByRole("button",{name:"Download compiled sheet"}).click();
+ expect((await compiledDownload).suggestedFilename()).toBe("IRPA-payment-sheet-compiled.pdf");
+ const signedDownload=page.waitForEvent("download");
+ await page.getByRole("button",{name:"Download signed document"}).click();
+ const signedFile=await signedDownload;
+ expect(signedFile.suggestedFilename()).toBe("IRPA-signed-payment-document.pdf");
+ const detailsDownload=page.waitForEvent("download");
+ await page.getByRole("button",{name:"Download Gateway payment details"}).click();
+ const detailsFile=await detailsDownload;
+ expect(detailsFile.suggestedFilename()).toBe("IRPA-payment-particulars.pdf");
+ const ownerUrl=new URL(ownerMail.link);
+ const ownerEmailToken=ownerUrl.searchParams.get("emailSignToken");
+ const ownerSheet=String(ownerEmailToken||"").replace(/^irpa-payment-owner\./,"");
+ await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender&paymentOwnerSheet="+encodeURIComponent(ownerSheet));
+ await page.setViewportSize({width:390,height:844});
+ await expect(page.locator("tbody tr")).toHaveCount(3);
+ await expect(page.locator("tbody tr").nth(0).locator("td").nth(1)).toHaveText("Signed",{timeout:20000});
+ await expect(page.locator("tbody tr").nth(1).locator("td").nth(1)).toHaveText("Pending");
+ await expect(page.locator("tbody tr").nth(2).locator("td").nth(1)).toHaveText("Pending");
+ await assertPaymentSheetContrast(page,"owner");
+ await page.screenshot({path:test.info().outputPath("16-owner-collection-signed-and-pending.png"),fullPage:true});
+ const ownerTestRows=[
+  ["sheetId","signerEmail","dailyAmountTZS","days","rowTotalTZS","ownerStatus","typedBankName","acceptedSuggestedBIC","savedManualBIC"],
+  [createdId,signer1Email,25000,4,100000,"SIGNED","Accessbank","ACTZTZTZ","MANATZTX"],
+  [createdId,signer2Email,18000,3,54000,"PENDING","","",""],
+  [createdId,signer3Email,12000,2,24000,"PENDING","","",""]
+ ];
+ const ownerTestCsv=ownerTestRows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(",")).join("\n")+"\n";
+ await writeFile(test.info().outputPath("owner-test-sheet.csv"),ownerTestCsv,"utf8");
+ expect(externalRequests).toEqual([],"the requester, all signer pages and owner page must make zero external network requests");
+});

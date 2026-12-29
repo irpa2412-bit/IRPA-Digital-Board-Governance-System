@@ -52,6 +52,6 @@ test("all six previously protected portals remain registered alongside Meeting P
     "Members and Employees Portal",
     "Communication and Media Portal"
   ]) assert.ok(registry.portals[name], `existing protected portal removed: ${name}`);
-  assert.equal(Object.keys(registry.portals).length, 7);
+  assert.equal(Object.keys(registry.portals).length, 8);
   assert.ok(meeting.tests.includes("tests/meeting-portal-protection.test.mjs"));
 });

@@ -1,0 +1,28 @@
+name: Signature DOCX end-to-end
+on:
+  pull_request:
+    paths:
+      - "drive-gateway/**"
+      - "src/pages/SignaturePlatform.jsx"
+      - ".github/workflows/signature-docx-e2e.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signature-docx-e2e:
+    name: signature-docx-e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install application dependencies without mutating lockfiles
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install Cloudflare Worker dependencies without mutating lockfiles
+        working-directory: drive-gateway
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run DOCX signing package and regression tests
+        run: node --test drive-gateway/tests/docx-signing.test.mjs

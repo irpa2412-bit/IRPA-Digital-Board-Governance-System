@@ -64,6 +64,236 @@ beforeEach(async () => {
 });
 
 
+test("confidential payment sheets and their audit events are Gateway-only for every Firebase client", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db=context.firestore();
+    await db.doc("paymentSheets/private-sheet").set({
+      id:"private-sheet",requesterUid:"owner-user",confidentialityLevel:"L2",
+      originalStorageId:"payment-sheets/private-sheet/requester-original.pdf",
+      signers:[{signerId:"signer-one",uid:"signer-user",status:"SIGNED"}]
+    });
+    await db.doc("paymentSheets_audit/private-event").set({
+      paymentSheetId:"private-sheet",actorUid:"owner-user",event:"PAYMENT_SIGNER_SIGNED"
+    });
+  });
+  const principals=[
+    ["owner-user",{email:"owner@example.test"}],
+    ["signer-user",{email:"signer@example.test"}],
+    ["finance-user",{email:"finance@example.test",irpaRoles:["Finance Manager"]}],
+    ["dio-user",{email:"dio@example.test",irpaRoles:["Director Internal Oversight"]}],
+    ["ed-user",{email:"ed@example.test",irpaRoles:["Executive Director"]}],
+    ["admin-user",{email:"admin@example.test",admin:true}]
+  ];
+  for(const [uid,claims] of principals){
+    const db=testEnv.authenticatedContext(uid,claims).firestore();
+    for(const collection of ["paymentSheets","paymentSheets_audit"]){
+      const document=db.doc(collection+(collection==="paymentSheets"?"/private-sheet":"/private-event"));
+      await assertFails(document.get());
+      await assertFails(db.collection(collection).get());
+      await assertFails(document.set({attemptedBy:uid}));
+      await assertFails(document.update({attemptedBy:uid}));
+      await assertFails(document.delete());
+    }
+  }
+  const anonymous=testEnv.unauthenticatedContext().firestore();
+  await assertFails(anonymous.doc("paymentSheets/private-sheet").get());
+  await assertFails(anonymous.doc("paymentSheets_audit/private-event").get());
+});
+
+test("member and employee records grant non-ongoing Meeting Portal access regardless of status; ongoing meetings remain participant-only", async () => {
+  await testEnv.withSecurityRulesDisabled(async context=>{
+    const db=context.firestore();
+    await db.doc("members/inactive-member").set({uid:"inactive-member",status:"Suspended"});
+    await db.doc("employees/former-employee").set({uid:"former-employee",status:"Former"});
+    await db.doc("meetings/scheduled-meeting").set({meetingCategory:"GENERAL",status:"Scheduled",initiatorUid:"other-user"});
+    await db.doc("meetings/ongoing-meeting").set({meetingCategory:"GENERAL",status:"In Progress",initiatorUid:"other-user",participantUids:["invited-user"]});
+  });
+  const member=testEnv.authenticatedContext("inactive-member",{email:"inactive@example.test"}).firestore();
+  const employee=testEnv.authenticatedContext("former-employee",{email:"former@example.test"}).firestore();
+  await assertSucceeds(member.doc("meetings/scheduled-meeting").get());
+  await assertSucceeds(employee.doc("meetings/scheduled-meeting").get());
+  await assertFails(member.doc("meetings/ongoing-meeting").get());
+  const invited=testEnv.authenticatedContext("invited-user",{email:"invited@example.test"}).firestore();
+  await assertSucceeds(invited.doc("meetings/ongoing-meeting").get());
+});
+
+test("members can maintain ordinary profile fields but cannot self-assign institutional authority", async () => {
+  const uid = "profile-editor-with-invitation";
+  const email = "profile-editor-with-invitation@example.test";
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc("members/" + uid).set({
+      uid, email, status: "Active", role: "Member", roles: ["Member"],
+      assignedRoles: ["Member"], selectedRoles: ["Member"],
+      roleAssignments: [], permissions: [], grantedClaims: [],
+      memberType: "Governance Member", invitationId: "TEST-INVITATION-ID"
+    });
+  });
+
+  const memberDb = testEnv.authenticatedContext(uid, { email }).firestore();
+  const profile = memberDb.doc("members/" + uid);
+  await assertSucceeds(profile.update({ name: "Updated member name" }));
+  await assertSucceeds(profile.update({ phone: "+255700000000" }));
+  await assertSucceeds(profile.update({ address: "Longido, Arusha" }));
+  await assertSucceeds(profile.update({ biography: "Updated member biography" }));
+  await assertFails(profile.update({ gender: "Other" }));
+  await assertFails(profile.update({ nationality: "Other" }));
+
+  for (const [field,value] of [
+    ["role","Executive Director"],
+    ["roles",["Executive Director"]],
+    ["assignedRoles",["Executive Director"]],
+    ["selectedRoles",["Executive Director"]],
+    ["roleAssignments",[{ role:"Executive Director" }]],
+    ["permissions",["admin"]],
+    ["grantedClaims",["admin"]],
+    ["status","Inactive"],
+    ["memberType","Administrator"],
+    ["invitationId","REPLACED-INVITATION-ID"],
+    ["accountActivated",true],
+    ["registrationStatus","Activated"],
+    ["activatedAt",new Date("2026-11-27T07:00:00.000Z")]
+  ]) {
+    try { await assertFails(profile.update({ [field]: value })); }
+    catch (error) { throw new Error(`Member self-update unexpectedly allowed protected field ${field}: ${error.message}`); }
+  }
+
+  const adminDb = testEnv.authenticatedContext("admin-user", {
+    email: "admin@example.test"
+  }).firestore();
+  await assertSucceeds(adminDb.doc("members/" + uid).update({
+    role: "Finance Manager",
+    roles: ["Finance Manager"],
+    assignedRoles: ["Finance Manager"],
+    selectedRoles: ["Finance Manager"]
+  }));
+  const saved = await adminDb.doc("members/" + uid).get();
+  assert.equal(saved.data().role, "Finance Manager");
+  assert.deepEqual(saved.data().roles, ["Finance Manager"]);
+  assert.deepEqual(saved.data().assignedRoles, ["Finance Manager"]);
+  assert.deepEqual(saved.data().selectedRoles, ["Finance Manager"]);
+});
+
+test("employees can maintain name and phone but cannot self-change employment authority", async () => {
+  const uid="employee-profile-editor",email="employee-profile-editor@example.test";
+  await testEnv.withSecurityRulesDisabled(async context=>{
+    await context.firestore().doc("employees/"+uid).set({
+      uid,email,status:"Active",role:"Programme Officer",department:"Programmes",unit:"Rangeland",
+      employmentType:"Full-time",startDate:"2025-01-01",invitationId:"EMP-INV-1"
+    });
+  });
+  const db=testEnv.authenticatedContext(uid,{email}).firestore();
+  const profile=db.doc("employees/"+uid);
+  await assertSucceeds(profile.update({name:"Updated employee name"}));
+  await assertSucceeds(profile.update({phone:"+255700000001"}));
+  for(const [field,value] of [
+    ["role","Executive Director"],["department","Finance"],["unit","Board Office"],
+    ["employmentType","Contract"],["status","Inactive"],["startDate","2026-01-01"],
+    ["invitationId","REPLACED"],["email","attacker@example.test"],["uid","attacker"]
+  ]) await assertFails(profile.update({[field]:value}));
+});
+
+test("member invitation activation remains limited to activation fields", async () => {
+  const uid = "member-activation";
+  const email = "activation@example.test";
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await db.doc("invitations/INV-ACTIVATION").set({
+      email, status: "Invitation Requested", role: "Member", memberType: "Governance Member"
+    });
+    await db.doc("members/" + uid).set({
+      uid, email, status: "Pending", role: "Member", memberType: "Governance Member",
+      invitationId: "INV-ACTIVATION", accountActivated: false, registrationStatus: "Pending"
+    });
+  });
+  const memberDb = testEnv.authenticatedContext(uid, { email }).firestore();
+  await assertSucceeds(memberDb.doc("members/" + uid).update({
+    accountActivated: true, registrationStatus: "Activated",
+    registrationEmailStatus: "Completed", activatedAt: new Date("2026-11-27T07:00:00.000Z")
+  }));
+  await assertFails(memberDb.doc("members/" + uid).update({
+    role: "Executive Director", registrationStatus: "Activated"
+  }));
+});
+
+test("member can create and update only the explicit Signature Profile fields", async () => {
+  const uid = "member-user";
+  const email = "member@example.test";
+  const memberDb = testEnv.authenticatedContext(uid, { email }).firestore();
+  const profileRef = memberDb.doc("signatureProfiles/" + uid);
+  const profile = {
+    uid,
+    email,
+    displayName: "IRPA Test Signer",
+    initials: "ITS",
+    method: "Upload",
+    pathwayVersion: "IRPA-SIGNATURE-PATHWAY-V3",
+    driveSignatureFolderId: "test-drive-folder",
+    driveSignatureFolderName: "IRPA Signature Profile",
+    driveSignatureFolderPath: "IRPA/Signature Profiles/member-user",
+    driveSignatureFolderUid: uid,
+    completedDocumentsFolderId: "test-completed-folder",
+    completedDocumentsFolderLink: "https://drive.example.test/completed",
+    completedDocumentsFolderPath: "IRPA/Completed Documents/member-user",
+    signaturePath: "signatureProfiles/member-user/signature-test.png",
+    signatureUrl: "data:image/png;base64,aGVsbG8=",
+    signatureDriveUrl: "https://drive.example.test/signature-test",
+    signatureSha256: "a".repeat(64),
+    initialsPath: null,
+    initialsUrl: null,
+    initialsDriveUrl: null,
+    initialsSha256: null,
+    status: "Active",
+    adoptionDate: new Date("2026-11-27T07:00:00.000Z"),
+    updatedAt: new Date("2026-11-27T07:00:00.000Z")
+  };
+
+  // This mirrors saveMySignatureProfile(): setDoc(profileRef, payload, {merge:true}).
+  await assertSucceeds(profileRef.set(profile, { merge: true }));
+
+  // Existing legacy metadata must survive a merge-style specimen replacement.
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc("signatureProfiles/" + uid).update({
+      legacyMigrationMarker: "preserve-existing-record"
+    });
+  });
+  await assertSucceeds(profileRef.set({
+    ...profile,
+    signatureUrl: "data:image/png;base64,dXBkYXRlZA==",
+    signatureSha256: "b".repeat(64),
+    updatedAt: new Date("2026-11-27T07:01:00.000Z")
+  }, { merge: true }));
+  const saved = await profileRef.get();
+  assert.equal(saved.data().signatureSha256, "b".repeat(64));
+  assert.equal(saved.data().legacyMigrationMarker, "preserve-existing-record");
+
+  // The Signature Profile owner can still revoke their own signing profile.
+  await assertSucceeds(profileRef.update({
+    status: "Revoked",
+    revokedAt: new Date("2026-11-27T07:02:00.000Z"),
+    revokedByUid: uid,
+    revokedByEmail: email,
+    revocationReason: "User-initiated signature application revocation"
+  }));
+
+  for (const field of ["role","roles","assignedRoles","selectedRoles","permissions","grantedClaims"]) {
+    await assertFails(profileRef.update({
+      [field]: field === "role" ? "Executive Director" : ["Executive Director"]
+    }));
+  }
+  await assertFails(profileRef.set({
+    ...profile,
+    roles: ["Executive Director"]
+  }, { merge: true }));
+
+  const adminDb = testEnv.authenticatedContext("admin-user", {
+    email: "admin@example.test"
+  }).firestore();
+  await assertFails(adminDb.doc("signatureProfiles/" + uid).update({
+    roles: ["Administrator"]
+  }));
+});
+
+
 function lifecycleDocument(overrides = {}) {
   return {
     documentId: "LIFE-test-1",
@@ -206,6 +436,10 @@ test("trial-marked operational writes remain available while actual access is cl
     name: "Trial Funder",
     recordType: "DONOR_FUNDER_REGISTRY",
     status: "Prospect",
+    workflowStage: "Draft",
+    approvalStatus: "Draft",
+    createdByUid: "finance-user",
+    initiatorUid: "finance-user",
     recordOrigin: "TRIAL",
     trialData: true,
     isTrial: true
@@ -390,7 +624,11 @@ test("finance role can read and create donor registry records", async () => {
   await assertSucceeds(db.doc("donorFunders/donor-1").set({
     name: "Example Funder",
     recordType: "DONOR_FUNDER_REGISTRY",
-    status: "Prospect"
+    status: "Prospect",
+    workflowStage: "Draft",
+    approvalStatus: "Draft",
+    createdByUid: "finance-user",
+    initiatorUid: "finance-user"
   }));
   await assertSucceeds(db.doc("donorFunders/donor-1").get());
 });
@@ -791,3 +1029,128 @@ test("Grant AI document deletion is denied even to the record owner", async () =
   await assertFails(ownerDb.doc("grantAssistantDocuments/nondeletable-draft").delete());
 });
 
+
+
+test("DFA may create draft journals but all approval transitions require the audited ED Worker route", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db=context.firestore();
+    await db.doc("employees/dfa-user").set({
+      uid:"dfa-user",status:"Active",employmentStatus:"Active",role:"Employee",
+      currentAppointment:{title:"Director of Finance and Administration",current:true,effectiveFrom:"2025-01-01"}
+    });
+    await db.doc("employees/ed-user").set({
+      uid:"ed-user",status:"Active",employmentStatus:"Active",role:"Employee",
+      currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2025-01-01"}
+    });
+    await db.doc("employees/board-secretary-user").set({
+      uid:"board-secretary-user",status:"Active",employmentStatus:"Active",role:"Employee",
+      currentAppointment:{title:"Board Secretary",current:true,effectiveFrom:"2025-01-01"}
+    });
+    await db.doc("financeGrants/grant-1").set({title:"Controlled grant",status:"Active",amount:1000});
+  });
+
+  const dfa=testEnv.authenticatedContext("dfa-user",{email:"dfa@example.test"}).firestore();
+  const ed=testEnv.authenticatedContext("ed-user",{email:"ed@example.test"}).firestore();
+  const board=testEnv.authenticatedContext("board-secretary-user",{email:"board@example.test"}).firestore();
+  const unauthorised=testEnv.authenticatedContext("ordinary-user",{email:"ordinary@example.test"}).firestore();
+
+  await assertSucceeds(dfa.doc("financeGrants/grant-1").get());
+  await assertSucceeds(dfa.doc("donorFunders/dfa-donor").set({name:"DFA Test Funder",recordType:"DONOR_FUNDER_REGISTRY",status:"Prospect",workflowStage:"Draft",approvalStatus:"Draft",createdByUid:"dfa-user",initiatorUid:"dfa-user"}));
+  await assertSucceeds(dfa.doc("grantReportingObligations/dfa-obligation").set({donorId:"dfa-donor",dueDate:"2027-01-31",recordType:"GRANT_REPORTING_OBLIGATION",status:"Draft",workflowStage:"Draft",approvalStatus:"Draft",createdByUid:"dfa-user",initiatorUid:"dfa-user"}));
+  await assertSucceeds(dfa.doc("financeChartOfAccounts/dfa-account").set({code:"5199",name:"DFA Test Expense",type:"Expense",normal:"Debit",status:"Draft",workflowStage:"Draft",approvalStatus:"Draft",createdByUid:"dfa-user",initiatorUid:"dfa-user"}));
+  await assertSucceeds(dfa.doc("financeJournalBatches/dfa-journal").set({
+    reference:"IRPA-JRN-TEST-001",createdByUid:"dfa-user",initiatorUid:"dfa-user",date:"2026-12-19",
+    lines:[{accountCode:"5199",debit:100,credit:0},{accountCode:"4100",debit:0,credit:100}],
+    totalDebit:100,totalCredit:100,status:"Draft",workflowStage:"Draft",postingStatus:"Unposted"
+  }));
+  await assertFails(dfa.doc("financeJournalBatches/dfa-journal").update({
+    status:"Submitted for Approval",workflowStage:"Submitted for Approval",submittedByUid:"dfa-user"
+  }));
+  await assertFails(dfa.doc("financeJournalBatches/dfa-journal").update({
+    status:"Approved",workflowStage:"Approved",approvedByUid:"dfa-user"
+  }));
+  await assertSucceeds(ed.doc("financeJournalBatches/dfa-journal").get());
+  await assertFails(ed.doc("financeJournalBatches/dfa-journal").update({
+    status:"Approved",workflowStage:"Approved",approvedByUid:"ed-user",approvedBy:"ed-user"
+  }));
+  await assertFails(board.doc("financeGrants/grant-1").get());
+  await assertFails(board.doc("donorFunders/dfa-donor").get());
+  await assertFails(unauthorised.doc("financeGrants/grant-1").get());
+  await assertFails(unauthorised.doc("financeChartOfAccounts/dfa-account").get());
+});
+
+test("Finance funding, commitments and grants deny unauthorised and direct DFA approval updates while permitting ED Worker Admin SDK decisions", async () => {
+  const cases = [
+    { collection: "financeFunding", id: "funding-worker-gate" },
+    { collection: "financeCommitments", id: "commitment-worker-gate" },
+    { collection: "financeGrants", id: "grant-worker-gate" }
+  ];
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await db.doc("members/dfa-finance-gate").set({
+      uid: "dfa-finance-gate", status: "Active",
+      department: "Finance & Administration", unit: "Finance Unit",
+      role: "Director Finance and Administration"
+    });
+    for (const item of cases) {
+      await db.doc(item.collection + "/" + item.id).set({
+        recordOrigin: "PRODUCTION", status: "Draft", approvalStatus: "Draft",
+        workflowStage: "Draft", createdByUid: "dfa-finance-gate", initiatorUid: "dfa-finance-gate"
+      });
+    }
+  });
+  const unauthorised = testEnv.authenticatedContext("unassigned-finance-user").firestore();
+  const dfa = testEnv.authenticatedContext("dfa-finance-gate").firestore();
+  for (const item of cases) {
+    const path = item.collection + "/" + item.id;
+    await assertFails(unauthorised.doc(path).update({ description: "Unauthorised change" }));
+    await assertFails(dfa.doc(path).update({
+      status: "Approved", approvalStatus: "Approved", workflowStage: "Approved",
+      approvedByUid: "dfa-finance-gate"
+    }));
+    // The Finance Worker uses Admin SDK after ED/delegation and SoD checks.
+    // Disabled rules model that privileged server write, not a client grant.
+    await testEnv.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await db.doc(path).update({
+        status: "Approved", approvalStatus: "Approved", workflowStage: "Approved",
+        approvedByUid: "ed-worker", approvalRoute: "/api/finance/approval"
+      });
+      const saved = await db.doc(path).get();
+      assert.equal(saved.data().status, "Approved", item.collection + " ED Worker status");
+      assert.equal(saved.data().approvedByUid, "ed-worker", item.collection + " ED Worker identity");
+      assert.equal(saved.data().approvalRoute, "/api/finance/approval", item.collection + " route marker");
+    });
+  }
+});
+test("Finance approvals across all registers are blocked for direct Firestore clients", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db=context.firestore();
+    const draft={recordOrigin:"PRODUCTION",status:"Draft",workflowStage:"Draft",approvalStatus:"Draft",createdByUid:"dfa-user",initiatorUid:"dfa-user"};
+    for (const collection of ["financeTransactions","financeBudgets","financeFunding","financeGrants","financeCommitments","financePeriods","financeApprovals","financeReports","financeReconciliations","financeChartOfAccounts","donorFunders","grantReportingObligations"]) {
+      await db.doc(collection+"/worker-only").set({...draft,reference:"TEST-"+collection});
+    }
+    await db.doc("documents/cash-receipt-worker-only").set({documentType:"CASH_RECEIPT",docType:"CASH_RECEIPT",status:"Draft",workflowStage:"Draft",createdByUid:"dfa-user",initiatorUid:"dfa-user"});
+  });
+  const dfa=testEnv.authenticatedContext("dfa-user",{email:"dfa@example.test"}).firestore();
+  for (const collection of ["financeTransactions","financeBudgets","financeFunding","financeGrants","financeCommitments","financePeriods","financeApprovals","financeReports","financeReconciliations","financeChartOfAccounts","donorFunders","grantReportingObligations"]) {
+    await assertFails(dfa.doc(collection+"/worker-only").update({status:"Approved",workflowStage:"Approved",approvalStatus:"Approved"}));
+  }
+  await assertFails(dfa.doc("documents/cash-receipt-worker-only").update({status:"Authorized",workflowStage:"Authorized"}));
+});
+
+test("legacy journal with only submittedByUid can be safely attributed to that same initiator",async()=>{
+ await testEnv.withSecurityRulesDisabled(async context=>{
+   const db=context.firestore();
+  await db.doc("employees/dfa-user").set({uid:"dfa-user",status:"Active",employmentStatus:"Active",role:"Employee",currentAppointment:{title:"Director of Finance and Administration",current:true,effectiveFrom:"2025-01-01"}});
+  await db.doc("financeJournalBatches/legacy-attribution").set({
+   reference:"IRPA-JRN-LEGACY-001",submittedByUid:"dfa-user",date:"2025-10-01",description:"Legacy journal",
+   lines:[{accountCode:"5199",debit:100,credit:0},{accountCode:"4100",debit:0,credit:100}],
+   totalDebit:100,totalCredit:100,status:"Draft",workflowStage:"Draft",postingStatus:"Unposted"
+  });
+ });
+ const dfa=testEnv.authenticatedContext("dfa-user",{email:"dfa@example.test"}).firestore();
+ await assertSucceeds(dfa.doc("financeJournalBatches/legacy-attribution").update({createdByUid:"dfa-user",initiatorUid:"dfa-user"}));
+ const unassigned=testEnv.authenticatedContext("unassigned-user",{email:"unassigned@example.test"}).firestore();
+ await assertFails(unassigned.doc("financeJournalBatches/legacy-attribution").update({createdByUid:"unassigned-user",initiatorUid:"unassigned-user"}));
+});

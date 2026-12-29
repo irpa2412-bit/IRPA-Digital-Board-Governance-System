@@ -4,12 +4,15 @@ on:
   push:
     branches: [main]
     paths:
-      - "drive-gateway/**"
-      - ".github/workflows/cloudflare-gateway-deploy.yml"
+      - "drive-gateway/src/**"
+      - "drive-gateway/wrangler.toml"
+      - "drive-gateway/package.json"
+      - "drive-gateway/package-lock.json"
+      - "config/documents-pathway-release.json"
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: cloudflare-legacy-gateway-deploy
   cancel-in-progress: false
 
 permissions:
@@ -17,6 +20,11 @@ permissions:
 
 jobs:
   deploy:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip-legacy-gateway-deploy]') }}
+    # Deployment-record permission does not bypass the protected production environment.
+    permissions:
+      contents: read
+      deployments: write
     # Production Worker credentials and deployment require protected Environment approval.
     environment: production
     runs-on: ubuntu-latest
@@ -36,6 +44,52 @@ jobs:
           cache: npm
           cache-dependency-path: drive-gateway/package-lock.json
 
+      - name: Read and validate shared document pathway release config
+        id: pathway
+        working-directory: drive-gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require("node:fs");
+          const c = JSON.parse(fs.readFileSync("../config/documents-pathway-release.json", "utf8"));
+          if (c.gateway?.documentsV2 !== false || c.gateway?.mode !== "disabled" ||
+              !Array.isArray(c.gateway?.canaryUids) || c.gateway.canaryUids.length !== 0 ||
+              c.frontend?.documentsV2 !== false) {
+            throw new Error("DOCUMENT_PATHWAY_RELEASE_CONFIG_INVALID");
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,
+            "documents_v2=false\nmode=disabled\nall_users=false\ncanary_uids=\nfrontend_v2=false\n");
+          console.log("Validated release config: Gateway V2=false, mode=disabled, canaryCount=0; frontend V2=false.");
+          NODE
+
+      - name: Refuse to re-enable a release already rolled back
+        id: preflight
+        env:
+          GIT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          status="$(curl --silent --show-error --max-time 10 --output /tmp/release-preflight-health.json --write-out '%{http_code}' https://irpa-google-drive-gateway.irpa-governance.workers.dev/health)"
+          test "$status" = "200"
+          node <<'NODE'
+          const fs = require("node:fs");
+          const h = JSON.parse(fs.readFileSync("/tmp/release-preflight-health.json", "utf8"));
+          if (h.ok !== true || h.environment === "staging" || !h.commit) throw new Error("RELEASE_PREFLIGHT_HEALTH_INVALID");
+          if (h.commit === process.env.GIT_SHA) {
+            if (h.documentPathwayV2Enabled === false &&
+                h.documentPathwayV2Mode === "disabled" &&
+                h.documentPathwayV2CanaryCount === 0) {
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "already_rolled_back=true\n");
+              console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},targetCommit:process.env.GIT_SHA,action:"safe-no-op-already-rolled-back"}));
+              process.exit(0);
+            }
+            throw new Error("CURRENT_RELEASE_COMMIT_HAS_UNEXPECTED_DOCUMENT_PATHWAY_STATE");
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "already_rolled_back=false\n");
+          console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},targetCommit:process.env.GIT_SHA,action:"proceed"}));
+          NODE
+
       - name: Install locked Gateway dependencies
         run: npm ci
 
@@ -43,6 +97,7 @@ jobs:
         run: npm test
 
       - name: Record current production Worker version for rollback
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         env:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -59,11 +114,17 @@ jobs:
           )"
           echo "PRODUCTION_WORKER_ROLLBACK_VERSION=$rollback"
           echo "PRODUCTION_WORKER_ROLLBACK_VERSION=$rollback" >> "$GITHUB_ENV"
+          echo "### Production Gateway Worker before deployment" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Version ID: $rollback" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Recover existing production bindings and prepare ESIGN_DO safely
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         env:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DOCUMENTS_V2: ${{ steps.pathway.outputs.documents_v2 }}
+          DOCUMENTS_V2_MODE: ${{ steps.pathway.outputs.mode }}
+          DOCUMENTS_V2_CANARY_UIDS: ${{ steps.pathway.outputs.canary_uids }}
         run: |
           set -euo pipefail
           test -n "$CF_API_TOKEN"
@@ -71,47 +132,14 @@ jobs:
 
           response="$(curl --fail --silent --show-error             -H "Authorization: Bearer $CF_API_TOKEN"             -H "Accept: application/json"             "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway/settings")"
 
-          node - "$response" <<'NODE'
-          const fs = require("fs");
+          node --input-type=module - "$response" <<'NODE'
+          import fs from "node:fs";
+          import { validateProductionBindings } from "../scripts/productionBindingValidation.mjs";
           const response = JSON.parse(process.argv[2]);
           if (response.success !== true) throw new Error("Cloudflare rejected the production Worker settings request.");
 
           const bindings = Array.isArray(response.result?.bindings) ? response.result.bindings : [];
-          const managed = new Map([
-            ["DRIVE_KV", "kv_namespace"],
-            ["ESIGN_DO", "durable_object_namespace"]
-          ]);
-          const resourceTypes = new Set([
-            "kv_namespace", "durable_object_namespace", "r2_bucket", "d1", "service",
-            "ai", "ai_search", "analytics_engine", "browser", "hyperdrive", "queue",
-            "dispatch_namespace", "workflow", "secrets_store", "vectorize", "vpc_service"
-          ]);
-          const variableTypes = new Set(["plain_text", "secret_text"]);
-
-          const smtpPasswordBindings = bindings.filter(b => b.name === "SMTP_PASSWORD");
-          if (smtpPasswordBindings.length !== 1 || smtpPasswordBindings[0]?.type !== "secret_text") {
-            throw new Error("Safety stop: production Gateway requires exactly one SMTP_PASSWORD secret binding; the secret value is never read or printed.");
-          }
-          const smtpUsernameBindings = bindings.filter(b => b.name === "SMTP_USERNAME");
-          if (smtpUsernameBindings.length > 1 || smtpUsernameBindings.some(b => !variableTypes.has(String(b?.type || "")))) {
-            throw new Error("Safety stop: production SMTP_USERNAME binding is duplicated or has an unsupported type.");
-          }
-
-          for (const binding of bindings) {
-            const name = String(binding?.name || "");
-            const type = String(binding?.type || "");
-            const expectedType = managed.get(name);
-            if (expectedType) {
-              if (type !== expectedType) throw new Error(`Safety stop: binding "${name}" has type "${type}", expected "${expectedType}".`);
-              continue;
-            }
-            if (resourceTypes.has(type)) {
-              throw new Error(`Safety stop: unmanaged production resource binding "${name}" of type "${type}" would not be reproduced by this release.`);
-            }
-            if (!variableTypes.has(type)) {
-              throw new Error(`Safety stop: unmanaged production binding "${name}" has unsupported type "${type}".`);
-            }
-          }
+          validateProductionBindings(bindings);
 
           const toml = fs.readFileSync("wrangler.toml", "utf8");
           if (!/CLOUDFLARE_AUTH_FUNCTIONS_ENABLED = "true"/.test(toml)) {
@@ -132,6 +160,16 @@ jobs:
             if (remoteId !== configuredDriveKvId) throw new Error("Safety stop: production DRIVE_KV differs from the controlled repository DRIVE_KV ID.");
           }
 
+          const firebaseAccountBindings = bindings.filter(b => b.name === "FIREBASE_SERVICE_ACCOUNT");
+          if (firebaseAccountBindings.length > 1) throw new Error("Safety stop: production Worker contains duplicate FIREBASE_SERVICE_ACCOUNT bindings.");
+          if (firebaseAccountBindings.length === 1) {
+            const binding = firebaseAccountBindings[0];
+            if (String(binding.store_id || "") !== "27d6d55c4704412bba09a56d1a999435" ||
+                String(binding.secret_name || "") !== "FIREBASE_SERVICE_ACCOUNT") {
+              throw new Error("Safety stop: existing production Firestore Secrets Store binding points to a different store or secret.");
+            }
+          }
+
           const esignBindings = bindings.filter(b => b.name === "ESIGN_DO");
           if (esignBindings.length > 1) throw new Error("Safety stop: production Worker contains more than one ESIGN_DO binding.");
           if (esignBindings.length === 1 && String(esignBindings[0].class_name || "") !== "EsignRecordDurableObject") {
@@ -149,9 +187,16 @@ jobs:
             main: "src/index.js",
             compatibility_date: "2026-09-24",
             vars: {
+              FIREBASE_PROJECT_ID: "irpa-digital-board-governance",
+              AUTHORIZED_DRIVE_EMAIL: "irpa2412@gmail.com",
+              IRPA_APP_URL: "https://irpa-digital-board-governance.web.app",
+              IRPA_ENVIRONMENT: "production",
               ESIGN_MODULE_ENABLED: "true",
               CLOUDFLARE_AUTH_FUNCTIONS_ENABLED: "true",
               IRPA_PRODUCTION_CUTOVER: "true",
+              IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS: process.env.DOCUMENTS_V2,
+              IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS: process.env.DOCUMENTS_V2_MODE === "all-users" ? "true" : "false",
+              IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS: process.env.DOCUMENTS_V2_CANARY_UIDS,
               SMTP_HOST: "mail.irpa.or.tz",
               SMTP_PORT: "465",
               SMTP_FROM: "info@irpa.or.tz"
@@ -160,9 +205,14 @@ jobs:
             durable_objects: {
               bindings: [{ name: "ESIGN_DO", class_name: "EsignRecordDurableObject" }]
             },
+            secrets_store_secrets: [{
+              binding: "FIREBASE_SERVICE_ACCOUNT",
+              store_id: "27d6d55c4704412bba09a56d1a999435",
+              secret_name: "FIREBASE_SERVICE_ACCOUNT"
+            }],
             migrations: [{
               tag: "esign-do-v1",
-              new_sqlite_classes: ["EsignRecordDurableObject"]
+              new_classes: ["EsignRecordDurableObject"]
             }]
           };
           fs.writeFileSync("wrangler.json", JSON.stringify(config, null, 2) + "\n");
@@ -171,15 +221,25 @@ jobs:
           echo "Prepared production cutover configuration. IDs and credentials are intentionally not printed."
 
       - name: Verify explicit production cutover configuration
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         run: |
           set -euo pipefail
           node <<'NODE'
           const fs = require("fs");
           const c = JSON.parse(fs.readFileSync("wrangler.json", "utf8"));
+          const release = JSON.parse(fs.readFileSync("../config/documents-pathway-release.json", "utf8"));
+          if (release.gateway?.documentsV2 !== false || release.gateway?.mode !== "disabled" ||
+              !Array.isArray(release.gateway?.canaryUids) || release.gateway.canaryUids.length !== 0 ||
+              release.frontend?.documentsV2 !== false) throw new Error("Shared document pathway release config is invalid.");
           if (c.name !== "irpa-google-drive-gateway") throw new Error("Worker identity mismatch.");
+          if (c.vars?.FIREBASE_PROJECT_ID !== "irpa-digital-board-governance") throw new Error("Production Firebase project binding is incorrect. Deployment blocked.");
+          if (c.vars?.IRPA_ENVIRONMENT !== "production") throw new Error("Worker environment must be production. Deployment blocked.");
           if (c.vars?.ESIGN_MODULE_ENABLED !== "true") throw new Error("Production e-signature flag is not exactly true. Deployment blocked.");
           if (c.vars?.CLOUDFLARE_AUTH_FUNCTIONS_ENABLED !== "true") throw new Error("Production Cloudflare authentication cutover flag is not exactly true. Deployment blocked.");
           if (c.vars?.IRPA_PRODUCTION_CUTOVER !== "true") throw new Error("Explicit production cutover marker is missing. Deployment blocked.");
+          if (c.vars?.IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS !== String(release.gateway.documentsV2)) throw new Error("Gateway V2 flag does not match shared release config.");
+          if (c.vars?.IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS !== String(release.gateway.mode === "all-users")) throw new Error("Gateway all-users flag does not match shared release config.");
+          if (c.vars?.IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS !== release.gateway.canaryUids.join(",")) throw new Error("Gateway canary UID allowlist does not match shared release config.");
           if (c.vars?.IRPA_STAGING_CRYPTO_TEST_MODE === "true") throw new Error("Staging-only signing-token return mode is forbidden in production. Deployment blocked.");
           const kv = Array.isArray(c.kv_namespaces) ? c.kv_namespaces : [];
           if (kv.length !== 1 || kv[0]?.binding !== "DRIVE_KV" || !/^[a-f0-9]{32}$/.test(String(kv[0]?.id || ""))) {
@@ -189,13 +249,20 @@ jobs:
           if (doBindings.length !== 1 || doBindings[0]?.name !== "ESIGN_DO" || doBindings[0]?.class_name !== "EsignRecordDurableObject") {
             throw new Error("Production ESIGN_DO binding is invalid. Deployment blocked.");
           }
+          const secretBindings = c.secrets_store_secrets || [];
+          if (secretBindings.length !== 1 ||
+              secretBindings[0]?.binding !== "FIREBASE_SERVICE_ACCOUNT" ||
+              secretBindings[0]?.store_id !== "27d6d55c4704412bba09a56d1a999435" ||
+              secretBindings[0]?.secret_name !== "FIREBASE_SERVICE_ACCOUNT") {
+            throw new Error("Production Firestore Secrets Store binding is missing or does not match the approved store and secret. Deployment blocked.");
+          }
           const migrations = Array.isArray(c.migrations) ? c.migrations : [];
           const migration = migrations.find(m => m?.tag === "esign-do-v1");
-          if (!migration || !Array.isArray(migration.new_sqlite_classes) || migration.new_sqlite_classes.length !== 1 ||
-              migration.new_sqlite_classes[0] !== "EsignRecordDurableObject") {
+          if (!migration || !Array.isArray(migration.new_classes) || migration.new_classes.length !== 1 ||
+              migration.new_classes[0] !== "EsignRecordDurableObject") {
             throw new Error("ESIGN_DO migration is missing or invalid. Deployment blocked.");
           }
-          const topLevelKeys = new Set(["name", "main", "compatibility_date", "vars", "kv_namespaces", "durable_objects", "migrations"]);
+          const topLevelKeys = new Set(["name", "main", "compatibility_date", "vars", "kv_namespaces", "durable_objects", "secrets_store_secrets", "migrations"]);
           for (const key of Object.keys(c)) {
             if (!topLevelKeys.has(key)) throw new Error(`Safety stop: unexpected generated Wrangler configuration key "${key}".`);
           }
@@ -208,15 +275,72 @@ jobs:
           npm install
           npm run build
 
+      - name: Recheck rollback state immediately before Gateway deployment
+        if: steps.preflight.outputs.already_rolled_back != 'true'
+        env:
+          GIT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          status="$(curl --silent --show-error --max-time 10 --output /tmp/gateway-predeploy-health.json --write-out '%{http_code}' https://irpa-google-drive-gateway.irpa-governance.workers.dev/health)"
+          test "$status" = "200"
+          node <<'NODE'
+          const fs = require("node:fs");
+          const h = JSON.parse(fs.readFileSync("/tmp/gateway-predeploy-health.json", "utf8"));
+          if (h.ok !== true || h.environment === "staging" || !h.commit) throw new Error("GATEWAY_PREDEPLOY_HEALTH_INVALID");
+          if (h.commit === process.env.GIT_SHA && h.documentPathwayV2Enabled === false) {
+            throw new Error("RELEASE_ALREADY_ROLLED_BACK; refusing queued Gateway re-enable.");
+          }
+          if (h.commit === process.env.GIT_SHA &&
+              (h.documentPathwayV2Enabled !== false || h.documentPathwayV2Mode !== "disabled" || h.documentPathwayV2CanaryCount !== 0)) {
+            throw new Error("GATEWAY_PREDEPLOY_STATE_MISMATCH");
+          }
+          console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},expected:{commit:process.env.GIT_SHA,V2:false,mode:"disabled",canaryCount:0},action:"proceed"}));
+          NODE
+
       - name: Deploy production Worker — authorized cutover
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: drive-gateway
-          command: deploy --keep-vars --var GIT_SHA:${{ github.sha }} --var ESIGN_MODULE_ENABLED:true --var CLOUDFLARE_AUTH_FUNCTIONS_ENABLED:true --var IRPA_PRODUCTION_CUTOVER:true
+          command: >-
+            deploy --keep-vars --var GIT_SHA:${{ github.sha }} --var ESIGN_MODULE_ENABLED:true
+            --var ELECTRONIC_STAMP_MODULE_ENABLED:false --var DOCUMENT_ISSUANCE_MODULE_ENABLED:true --var DOCUMENT_GOVERNANCE_ENFORCED:false --var CLOUDFLARE_AUTH_FUNCTIONS_ENABLED:true --var IRPA_PRODUCTION_CUTOVER:true
+            --var IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:${{ steps.pathway.outputs.documents_v2 }} --var IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:${{ steps.pathway.outputs.all_users }} --var IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:${{ steps.pathway.outputs.canary_uids }}
+
+      - name: Record production Worker deployment ID and version
+        if: steps.preflight.outputs.already_rolled_back != 'true'
+        id: production-worker-version
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          deployments="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CF_API_TOKEN" \
+            -H "Accept: application/json" \
+            "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway/deployments")"
+          node - "$deployments" <<'NODE'
+          const a=JSON.parse(process.argv[2]);
+          const d=a?.result?.deployments?.[0];
+          const v=d?.versions?.find(x=>Number(x?.percentage)===100)?.version_id;
+          if(!a?.success || !d?.id || !v) throw new Error("Could not verify the active production Worker deployment and version.");
+          console.log("WORKER_DEPLOYMENT_ID="+d.id);
+          console.log("WORKER_VERSION_ID="+v);
+          console.log("WORKER_URL=https://irpa-google-drive-gateway.irpa-governance.workers.dev");
+          const fs=require("fs");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
+            "### Production Worker deployment",
+            "- Deployment ID: "+d.id,
+            "- Version ID: "+v,
+            "- URL: https://irpa-google-drive-gateway.irpa-governance.workers.dev"
+          ].join("\n")+"\n");
+          NODE
 
       - name: Verify production gateway
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         id: verify-production-gateway
         env:
           EXPECTED_WORKER_COMMIT: ${{ github.sha }}
@@ -225,6 +349,7 @@ jobs:
           node scripts/verify-production-health.mjs
 
       - name: Verify production meeting transcript translation route
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         run: |
           set -euo pipefail
           base="https://irpa-google-drive-gateway.irpa-governance.workers.dev"
@@ -236,7 +361,35 @@ jobs:
           fi
           echo "Cloudflare Gateway routed /api/meeting-transcripts/translate and enforced authentication (HTTP 401 without credentials)."
 
+      - name: Verify Worker token rejection for actual-data and attendance routes
+        if: steps.preflight.outputs.already_rolled_back != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://irpa-google-drive-gateway.irpa-governance.workers.dev"
+          for route in "/api/system/actual-data-access" "/api/meeting-attendance/register"; do
+            method="GET"
+            data=""
+            if [[ "$route" == "/api/meeting-attendance/register" ]]; then
+              method="POST"
+              data='{"meetingId":"pcu-auth-negative-probe"}'
+            fi
+            for token_case in missing invalid; do
+              args=(-sS -o /tmp/pcu-auth-response.json -w "%{http_code}" -X "$method" -H "Content-Type: application/json")
+              if [[ "$token_case" == "invalid" ]]; then args+=(-H "Authorization: Bearer invalid.pcu.token"); fi
+              if [[ "$method" == "POST" ]]; then args+=(-d "$data"); fi
+              code="$(curl "${args[@]}" "$base$route")"
+              if [[ "$code" != "401" ]]; then
+                echo "::error::Expected HTTP 401 for $route with $token_case token; received HTTP $code."
+                cat /tmp/pcu-auth-response.json
+                exit 1
+              fi
+              echo "PASS: $route rejected $token_case token with HTTP 401."
+            done
+          done
+
       - name: Verify production CORS
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         run: |
           set -euo pipefail
           headers="$(curl --silent --show-error -D - -o /dev/null -X OPTIONS             -H "Origin: https://irpa-digital-board-governance.web.app"             -H "Access-Control-Request-Method: POST"             -H "Access-Control-Request-Headers: content-type,authorization"             https://irpa-google-drive-gateway.irpa-governance.workers.dev/api/invitations/redeem)"
@@ -246,20 +399,36 @@ jobs:
           echo "$headers" | grep -i '^access-control-allow-headers:' | grep -qi 'content-type'
           echo "$headers" | grep -i '^access-control-allow-headers:' | grep -qi 'authorization'
 
-      - name: Roll back Worker immediately if production gate fails
-        if: failure() && steps.verify-production-gateway.outcome == 'failure' && env.PRODUCTION_WORKER_ROLLBACK_VERSION != ''
+      - name: Rollback Gateway and frontend V2 if any production gate fails
+        if: failure() && steps.preflight.outputs.already_rolled_back != 'true'
         working-directory: drive-gateway
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GIT_SHA: ${{ github.sha }}
+        shell: bash
         run: |
           set -euo pipefail
-          echo "Rolling production Worker back to $PRODUCTION_WORKER_ROLLBACK_VERSION"
-          npx wrangler versions deploy "$PRODUCTION_WORKER_ROLLBACK_VERSION" --name irpa-google-drive-gateway
-          curl --fail --silent --show-error --retry 5 --retry-delay 2             https://irpa-google-drive-gateway.irpa-governance.workers.dev/health
-          echo
+          echo "Rolling Gateway V2 and frontend V2 back to disabled state for commit $GIT_SHA."
+          npx wrangler deploy --keep-vars --config wrangler.toml --name irpa-google-drive-gateway \
+            --var "GIT_SHA:$GIT_SHA" --var "ELECTRONIC_STAMP_MODULE_ENABLED:false" --var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false" \
+            --var "IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:false" --var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 \
+            https://irpa-google-drive-gateway.irpa-governance.workers.dev/health -o /tmp/rollback-health.json
+          node -e 'const h=require("/tmp/rollback-health.json");if(h.ok!==true||h.commit!==process.env.GIT_SHA||h.documentPathwayV2Enabled!==false||h.documentPathwayV2CanaryCount!==0)process.exit(1);console.log(JSON.stringify({gatewayRollback:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount}}));'
+          cd ..
+          npm ci
+          VITE_BUILD_COMMIT="$GIT_SHA" VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS=false npm run build
+          npx --yes wrangler deploy --keep-vars --config wrangler.jsonc
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 \
+            "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev/__irpa_health" -o /tmp/frontend-rollback-health.json
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 \
+            "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev/?__irpa_rollback=$GIT_SHA" -o /tmp/frontend-rollback.html
+          node -e 'const h=require("/tmp/frontend-rollback-health.json");const fs=require("node:fs");const html=fs.readFileSync("/tmp/frontend-rollback.html","utf8");if(h.ok!==true||h.service!=="IRPA-DBGS frontend static assets"||!html.includes("irpa-build-version")||!html.includes(process.env.GIT_SHA))process.exit(1);console.log(JSON.stringify({frontendRollback:{health:"PASS",buildCommit:process.env.GIT_SHA,VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS:false}}));'
+          echo "PASS: Gateway and frontend rollback checks completed with V2=false."
 
       - name: Verify migrated authentication runtime is live
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         run: |
           set -euo pipefail
           base="https://irpa-google-drive-gateway.irpa-governance.workers.dev"
@@ -283,6 +452,7 @@ jobs:
           echo "$reset" | grep -q '"status":"FIRST"'
 
       - name: Verify production document-reference auth gate
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         run: |
           set -euo pipefail
           base="https://irpa-google-drive-gateway.irpa-governance.workers.dev"

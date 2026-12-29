@@ -1,0 +1,14 @@
+{
+  "purpose": "single authorized production Gateway deployment for PR #1176 stamp status CORS header fix",
+  "authorizationMarker": "IRPA-STAMP-403-DEPLOY-ONCE",
+  "deploymentWorkflow": ".github/workflows/cloudflare-production-gateway.yml",
+  "scope": "Gateway Worker deployment only",
+  "permittedDeploymentVariable": "GIT_SHA",
+  "featureFlagsChanged": false,
+  "firebaseSecretsReadOrChanged": false,
+  "firestoreWritesOrRulesDeployment": false,
+  "trialFixturesTouched": false,
+  "pdfSigningCodeChanged": false,
+  "readOnlyProbeRetry": false,
+  "note": "Deploy only the merged stamp-status CORS header fix. Preserve all existing Worker variables and feature flags; only GIT_SHA may change."
+}

@@ -26,6 +26,14 @@ function FixtureApp() {
     else setScreen("meetings");
   };
   return <main data-testid="meeting-fixture-root" data-fixture="TEST-ONLY">
+    <div className="meeting-fixture-controls">
+      <button type="button" onClick={() => {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("emailSignToken");
+        url.searchParams.set("gatewayToken", "TEST_OWNER_SIGNING_TOKEN");
+        window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      }}>TEST: simulate authenticated owner Gateway handoff</button>
+    </div>
     <div className="meeting-fixture-banner" role="note">
       TEST ENVIRONMENT — isolated browser fixture. Local test records only. No production Firestore, Drive, SMTP or email delivery.
     </div>

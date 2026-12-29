@@ -19,13 +19,11 @@ const ACTUAL_ONLY_PORTAL_HINT=/auditor|security|system settings/i;
 const portalRequiresActual=portal=>ACTUAL_ONLY_PORTAL_HINT.test(String(portal||""));
 const verificationMapKey="irpaPortalDataEntryVerifications";
 
-/* Portals that must read environment-specific storage as soon as they open (their gateway needs the
-   environment even before any data is typed). The gate still opens only once per portal. Empty this list
-   to make every portal wait for a real data-entry attempt. */
-const OPEN_ON_SELECTION=new Set(["Documents"]);
+/* Portals remain navigable before declaration. Non-meeting portals gate only real data-entry attempts. */
+const MEETING_PORTALS=new Set(["meetings","meeting centre","meeting portal","meeting room","participants","resolutions","voting","actions","decisions"]);
 
 /* Controls that never count as data entry. Add data-irpa-no-gate to any element or container to opt it out. */
-const NEVER_GATE='[data-irpa-field-gate],[data-irpa-no-gate],.sidebar,.topbar,nav,[role="navigation"],[role="search"],[role="searchbox"],.desktop-webapp-navigation-roller,.page-back-next-navigation,[aria-label="Navigate to a sub-portal within the current portal"]';
+const NEVER_GATE='[data-irpa-field-gate],[data-irpa-no-gate],.sidebar,.topbar,nav,[role="navigation"],[role="search"],[role="searchbox"],.desktop-webapp-navigation-roller,.page-back-next-navigation,.module-interlink-bar,[aria-label="Navigate to a sub-portal within the current portal"]';
 const NON_ENTRY_INPUT=/^(hidden|button|submit|reset|image|search|range)$/i;
 const SEARCH_HINT=/^\s*(search|filter|find)\b/i;
 /* Buttons count as data entry when their label starts with one of these actions. */
@@ -179,17 +177,18 @@ export default function FieldEntryDataGate({portal}){
     }
     const record=map[currentPortal];
     if(record)applyRecord(record);
-    else if(OPEN_ON_SELECTION.has(currentPortal)){openGate(currentPortal,null);return}
     setField(null);openRef.current=false;pending.current=null;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[currentPortal]);
 
-  /* The gate opens only when the user attempts to enter data in a portal that has not been verified yet. */
+  /* Selecting Documents only opens the issuance workspace; it does not start a record read or write. Defer the environment prompt until the first field, upload, submit or issue attempt so the available forms remain discoverable before environment confirmation. */
+/* The gate opens only when the user attempts to enter data in a portal that has not been verified yet. */
   useEffect(()=>{
     const attempt=(event,el,kind)=>{
       if(replaying.current||openRef.current)return false;
       const scope=el.closest("[data-irpa-portal]");
       const name=String((scope&&scope.getAttribute("data-irpa-portal"))||portalRef.current).trim().replace(/\s+/g," ").slice(0,100)||"Dashboard";
+      if(MEETING_PORTALS.has(name.toLowerCase()))return false;
       if(isVerified(name))return false;
       event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
       if(kind==="field"&&typeof el.blur==="function")el.blur();
@@ -239,6 +238,19 @@ export default function FieldEntryDataGate({portal}){
     }
     const resume=pending.current;
     close();
+    /* When a portal is opened with its environment gate, the shell's navigation-focus effect may
+       run behind this modal. Restore focus to the portal body after the gate unmounts; if this
+       gate interrupted a specific field/action, preserve the existing replay behavior instead. */
+    if(!resume){
+      const focusPortalContent=()=>{
+        const target=document.querySelector("#root .app-shell .main-area > .content-area [data-active-portal-content]");
+        if(target&&target.dataset.activePortalContent===field.portal)target.focus({preventScroll:true});
+      };
+      window.requestAnimationFrame(()=>{
+        focusPortalContent();
+        window.setTimeout(focusPortalContent,120);
+      });
+    }
     /* Give the person back what they were doing: refocus the field, or repeat the click/submit once the gate has closed. */
     if(resume&&resume.el&&document.contains(resume.el)){
       replaying.current=true;

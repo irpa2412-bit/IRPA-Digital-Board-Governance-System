@@ -1,6 +1,7 @@
 import { HttpError, randomHex, safeEqual, sha256Hex } from "../util.mjs";
 
-export const EMAIL_SIGNING_REBUILD_ENABLED = false;
+// Owner-authorised release: new email-link envelopes use the reusable v2 invitation/session lifecycle.
+export const EMAIL_SIGNING_REBUILD_ENABLED = true;
 export const EMAIL_SIGNING_ALREADY_SIGNED = "This document is already signed.";
 export const EMAIL_SIGNING_RESEND_STATUSES = Object.freeze([
   "invited", "opened", "expired", "replaced", "revoked", "send failed", "signing interrupted"
@@ -8,11 +9,13 @@ export const EMAIL_SIGNING_RESEND_STATUSES = Object.freeze([
 const CLOSED_ENVELOPES = new Set(["Completed", "Voided", "Declined", "Cancelled", "Canceled"]);
 const normalizeEmail = value => String(value || "").trim().toLowerCase();
 
-export async function issueEmailSigningLink({ envelopeId, signerId, email, now = new Date(), secret = randomHex(32) }) {
+export async function issueEmailSigningLink({ envelopeId, signerId, email, now = new Date(), secret = randomHex(32), expiresAt = null }) {
   const normalized = normalizeEmail(email);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) throw new HttpError(400, "A valid signer email is required.");
   if (!/^[0-9a-f]{64}$/i.test(String(secret))) throw new HttpError(400, "Email signing links require a 256-bit secret.");
   const createdAt = new Date(now).toISOString();
+  const expiry = expiresAt == null ? null : new Date(expiresAt);
+  if (expiresAt != null && (!Number.isFinite(expiry.getTime()) || expiry.getTime() <= new Date(now).getTime())) throw new HttpError(400, "Email signing-link expiry must be a valid future time.");
   return {
     token: String(secret).toLowerCase(),
     record: {
@@ -21,7 +24,8 @@ export async function issueEmailSigningLink({ envelopeId, signerId, email, now =
       envelopeId: String(envelopeId),
       signerId: String(signerId),
       createdAt,
-      // Invitation tokens remain valid until signer/envelope state revokes them.
+      // Expiry is optional for existing general email-signing flows; payment sheets set a finite expiry.
+      ...(expiry ? { expiresAt: expiry.toISOString() } : {}),
       status: "issued",
       attemptCount: 0,
       openCount: 0,
@@ -41,7 +45,13 @@ export async function inspectEmailSigningLink({ token, envelope, signer, now = n
   const suppliedHash = await sha256Hex(parts[2].toLowerCase());
   const currentHash = String(signer?.tokenHash || "");
   const matchesCurrent = Boolean(currentHash) && safeEqual(suppliedHash, currentHash);
-  const sessionMatch = Boolean(signer?.emailLinkSessionHash) && safeEqual(suppliedHash, String(signer.emailLinkSessionHash));
+  // A forwarded invitation can be opened by more than one browser. Keep each
+  // short-lived session independently valid instead of replacing the previous
+  // recipient's session whenever another person opens the same invitation.
+  const sessions = Array.isArray(signer?.emailLinkSessions) ? signer.emailLinkSessions : [];
+  const sessionRecord = sessions.find(item => item?.tokenHash && safeEqual(suppliedHash, String(item.tokenHash)));
+  const legacySessionMatch = !sessionRecord && Boolean(signer?.emailLinkSessionHash) && safeEqual(suppliedHash, String(signer.emailLinkSessionHash));
+  const sessionMatch = Boolean(sessionRecord || legacySessionMatch);
 
   const completed = envelope?.status === "Completed";
   if (!matchesCurrent && !sessionMatch) {
@@ -50,9 +60,14 @@ export async function inspectEmailSigningLink({ token, envelope, signer, now = n
     throw new HttpError(401, "This signing link is unavailable. Contact the document owner for a new invitation.");
   }
   const tokenKind = sessionMatch ? "session" : "invitation";
+  const expiryValue = tokenKind === "session" ? sessionRecord?.expiresAt : signer?.paymentInvitationExpiresAt;
+  if (expiryValue) {
+    const expiryTime = Date.parse(String(expiryValue));
+    if (!Number.isFinite(expiryTime) || expiryTime <= new Date(now).getTime()) throw new HttpError(410, "This signing link has expired. Contact the document owner for a new invitation.");
+  }
   const completedReadOnly = completed && tokenKind === "invitation" && signer?.status === "Signed" && matchesCurrent;
-  const status = String(tokenKind === "session" ? signer.emailLinkSessionStatus : signer.emailLinkStatus || "");
-  const completedSession = tokenKind === "session" && envelope.status === "Completed" && signer.status === "Signed" && status === "used";
+  const status = String(tokenKind === "session" ? (sessionRecord?.status || signer.emailLinkSessionStatus || "") : signer.emailLinkStatus || "");
+  const completedSession = tokenKind === "session" && completed && signer.status === "Signed" && status === "used";
   if (CLOSED_ENVELOPES.has(String(envelope?.status || "")) && !completedSession && !completedReadOnly) {
     throw new HttpError(410, "This signing envelope is no longer active.");
   }
@@ -63,34 +78,38 @@ export async function inspectEmailSigningLink({ token, envelope, signer, now = n
     if (signer?.status === "Signed" && tokenKind === "invitation" && !completedReadOnly) throw new HttpError(410, EMAIL_SIGNING_ALREADY_SIGNED);
     throw new HttpError(410, "This signing link has expired or is no longer active.");
   }
-  const expiry = tokenKind === "session" ? signer.emailLinkSessionExpiresAt : null;
-  const expiryMs = Date.parse(String(expiry || ""));
-  if (tokenKind === "session" && (!Number.isFinite(expiryMs) || new Date(now).getTime() > expiryMs)) {
-    throw new HttpError(410, "This signing session has expired. Reopen the original email invitation.");
-  }
-  return { ok: true, tokenKind, suppliedHash, expiry: Number.isFinite(expiryMs) ? new Date(expiryMs).toISOString() : null };
+  // Email-link access is invitation-scoped, not device-session-scoped.
+  // A device session remains valid until the signer submits, or the owner
+  // revokes/replaces the invitation. Legacy expiry timestamps are ignored.
+  return { ok: true, tokenKind, suppliedHash, sessionRecord: sessionRecord || null, expiry: null };
 }
-export function createFreshSigningSession({ envelopeId, signerId, now = new Date(), durationMinutes = 30 }) {
+export function createFreshSigningSession({ envelopeId, signerId }) {
   const secret = randomHex(32);
-  const nowMs = new Date(now).getTime();
-  const sessionExpiry = nowMs + durationMinutes * 60000;
   return {
     token: `${envelopeId}.${signerId}.${secret}`,
     secret,
-    expiresAt: new Date(sessionExpiry).toISOString()
+    expiresAt: null
   };
 }
 
+function hasPendingSequentialPredecessor(envelope, signer) {
+  return (envelope?.signingMode || "Sequential") === "Sequential" &&
+    (Array.isArray(envelope?.signers) ? envelope.signers : []).some(item =>
+      Number(item?.order) < Number(signer?.order) && item?.status !== "Signed"
+    );
+}
+
 export function canResendEmailSigningLink(envelope, signer) {
-  return Boolean(envelope && signer && signer.status !== "Signed" && !CLOSED_ENVELOPES.has(String(envelope.status || "")));
+  return Boolean(envelope && signer && signer.status !== "Signed" &&
+    !CLOSED_ENVELOPES.has(String(envelope.status || "")) &&
+    !hasPendingSequentialPredecessor(envelope, signer));
 }
 
 export function assertCanResendEmailSigningLink(envelope, signer) {
   if (!envelope || !signer) throw new HttpError(404, "Signer assignment not found.");
-  if (!canResendEmailSigningLink(envelope, signer)) {
-    if (signer.status === "Signed") throw new HttpError(409, "A signer who has completed signing cannot receive another link.");
-    throw new HttpError(409, "A completed or cancelled signing envelope cannot send another link.");
-  }
+  if (signer.status === "Signed") throw new HttpError(409, "A signer who has completed signing cannot receive another link.");
+  if (hasPendingSequentialPredecessor(envelope, signer)) throw new HttpError(409, "This signer is not yet at the current signing position. Later signers cannot be emailed early.");
+  if (CLOSED_ENVELOPES.has(String(envelope.status || ""))) throw new HttpError(409, "A completed or cancelled signing envelope cannot send another link.");
 }
 
 export function reserveEmailSigningResend(signer, attemptId, now = new Date()) {
@@ -120,6 +139,7 @@ export async function commitEmailSigningResend(signer, { attemptId, tokenHash, n
     emailLinkSessionStatus: "revoked",
     emailLinkSessionHash: null,
     emailLinkSessionExpiresAt: null,
+    emailLinkSessions: [],
     emailLinkExpiresAt: null,
     tokenExpiresAt: null,
     emailLinkAttemptCount: 0,
@@ -167,7 +187,8 @@ export function markEmailSignerSigned(signer, at = new Date()) {
     status: "Signed",
     emailLinkStatus: "used",
     emailLinkSessionStatus: "used",
-    emailLinkSessionConsumedAt: new Date(at).toISOString()
+    emailLinkSessionConsumedAt: new Date(at).toISOString(),
+    emailLinkSessions: (Array.isArray(signer.emailLinkSessions) ? signer.emailLinkSessions : []).map(session => ({ ...session, status: "used", consumedAt: new Date(at).toISOString() }))
   };
 }
 

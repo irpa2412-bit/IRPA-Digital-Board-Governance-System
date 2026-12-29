@@ -1,20 +1,148 @@
 {
   "schemaVersion": 1,
   "portal": "Invitation Portal",
-  "status": "closed",
+  "status": "open",
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": null,
-  "expiresAt": null,
-  "lastActivityAt": null,
+  "openedAt": "2026-12-27T07:01:36.252Z",
+  "expiresAt": "2026-12-30T07:01:36.252Z",
+  "lastActivityAt": "2026-12-27T07:01:36.252Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "No active repair authorization. An owner-approved APPROVE or RENEW comment opens one 72-hour window for this portal only.",
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
   "scope": [
     "src/pages/Invitations.jsx",
     "src/pages/InvitationActivation.jsx",
-    "src/firebase/invitationWorkflow.js"
+    "src/firebase/invitationWorkflow.js",
+    "src/App.jsx",
+    "scripts/meeting-portal-fixture-isolation-guard.sh",
+    "scripts/portal-protection-smoke.mjs",
+    "src/components/OrganisationalRelationshipSupport.jsx",
+    "firestore.rules",
+    "src/pages/OrganisationalWorkingRelationships.jsx",
+    "src/governance/organisationalRelationships.js",
+    "src/pages/AuthorizationWorkflow.jsx",
+    "src/firebase/authorizationWorkflow.js",
+    "src/firebase/workflowLinks.js",
+    "src/components/SharedDocumentUpload.jsx",
+    "src/styles/portal-readability-standard.css",
+    "src/firebase/auth.js",
+    "src/styles/tokens.css",
+    "src/components/DocumentRetrievalAccessPoint.jsx",
+    "src/components/FinanceAccountingEngine.jsx",
+    "src/components/FinanceDonorControlCockpit.jsx",
+    "src/components/DonorFunderRelations.jsx",
+    "src/components/PaymentSheetSignaturePad.jsx"
   ],
-  "activityLog": []
+  "activityLog": [
+    {
+      "at": "2026-11-27T17:41:34.000Z",
+      "action": "owner-authorised coordinated shared-file protection cycle",
+      "description": "Independent Invitation Portal Change Record, smoke and lock-test cycle for the shared src/App.jsx dependency. Scope is limited to the common shell; portal-specific internals and protections remain unchanged."
+    },
+    {
+      "at": "2026-11-27T19:17:59.933Z",
+      "action": "owner-authorised shared protection-cycle diagnostic visibility extension",
+      "description": "Added the shared portal smoke reporter to the exact scope so failures expose complete assertion output; all seven owner lock tests remain mandatory."
+    },
+    {
+      "at": "2026-12-01T07:41:00.902Z",
+      "action": "owner-authorized-renewal",
+      "description": "Owner-authorized 72-hour repair-window renewal for PR #1037: restore explicit role selection in the shared application shell. Existing scope and portal-specific controls remain unchanged; no security rules, roles, revocations, signatures or audit records are modified."
+    },
+    {
+      "at": "2026-12-06T18:19:15.000Z",
+      "action": "Executive Director-approved 72-hour renewal for PR #1098",
+      "description": "Renewed for exactly 72 hours to verify the shared document upload component and its legacy fallback. No policy gates, portal permissions, Firestore rules, records, signatures or data are weakened or changed."
+    },
+    {
+      "at": "2026-12-08T04:34:51.766Z",
+      "expiresAt": "2026-12-11T04:34:51.766Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Invitation Portal documents pathway rebuild, canary verification and rollout",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1125#issuecomment-7506047115",
+      "command": "renew",
+      "reason": "documents pathway rebuild, canary verification and rollout",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-14T08:43:07.888Z",
+      "expiresAt": "2026-12-17T08:43:07.888Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Invitation Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692667159",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-16T17:28:49Z",
+      "action": "owner-authorised-shared-archive-inbox-extension",
+      "description": "Owner instruction: “Please proceed with the plan for all the archives and profiles.” Shared component scope extension is limited to controlled archive inbox presentation, pagination and secure PDF preview; no role, Firestore rule, document or archive record changes."
+    },
+    {
+      "at": "2026-12-16T17:28:49Z",
+      "action": "owner-authorised-shared-archive-inbox-extension",
+      "description": "Owner instruction: “Please proceed with the plan for all the archives and profiles.” Shared component scope extension is limited to controlled archive inbox presentation, pagination and secure PDF preview; no role, Firestore rule, document or archive record changes."
+    },
+    {
+      "at": "2026-12-17T20:40:19.079Z",
+      "expiresAt": "2026-12-20T20:40:19.079Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Invitation Portal I am authorizing the extension of 72 more hours for PR #1356",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820275149",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1356",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-18T06:18:30.498Z",
+      "expiresAt": "2026-12-21T06:18:30.498Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Invitation Portal I am authorizing the extension of 72 more hours for PR #1369",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832151662",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1369",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-19T06:40:03.105Z",
+      "action": "owner-authorised-finance-shared-approval-extension",
+      "description": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Exact shared files: firestore.rules, src/components/FinanceAccountingEngine.jsx, src/components/FinanceDonorControlCockpit.jsx, src/components/DonorFunderRelations.jsx"
+    },
+    {
+      "at": "2026-12-21T18:51:00Z",
+      "expiresAt": "2026-12-24T18:51:00Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Invitation Portal I am authorizing the extension of 72 more hours for PR #1494",
+      "command": "renew",
+      "reason": "Owner-authorised renewal for the shared portal readability and collapsed-pane responsive correction. Preserve portal-specific workflows, authority, data, roles and all existing behavior.",
+      "prNumber": 1494,
+      "action": "owner-approved 72-hour renewal",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922983943"
+    },
+    {
+      "at": "2026-12-27T07:01:36.252Z",
+      "expiresAt": "2026-12-30T07:01:36.252Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Invitation Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114396981",
+      "command": "renew",
+      "reason": "Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    }
+  ],
+  "emergencyExpiresAt": null,
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:17:00Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true
+  }
 }

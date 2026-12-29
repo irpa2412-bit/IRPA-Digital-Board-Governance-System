@@ -1,11 +1,12 @@
-import {sealAndPersist,rollbackCryptographicEvidence,importPublicKeyJwk,verifyCryptographicEvidence} from "./cryptographicGate.mjs";import {Conflict,VersionConflict} from "./adapters.mjs";import {archivePath,parseArchiveSelection,signerCopyPath} from "./archives.mjs";import {buildSignedPdf,validateSignatureInput} from "./pdf.mjs";import {HttpError,ID_RE,canonicalJson,cleanSegment,cleanText,randomHex,safeEqual,sha256Hex,validateEmail,validateName} from "./util.mjs";
+// @role-capability generic-signing-and-email-link
+import {sealAndPersist,rollbackCryptographicEvidence,importPublicKeyJwk,verifyCryptographicEvidence} from "./cryptographicGate.mjs";import {Conflict,VersionConflict} from "./adapters.mjs";import {archivePath,parseArchiveSelection} from "./archives.mjs";import {buildSignedPdf,validateSignatureInput} from "./pdf.mjs";import {HttpError,ID_RE,canonicalJson,cleanSegment,cleanText,randomHex,safeEqual,sha256Hex,validateEmail,validateName} from "./util.mjs";
 import {createEmailSigningToken,genericEmailSigningFailure} from "./emailSigningLinks.mjs";
 import {
   EMAIL_SIGNING_REBUILD_ENABLED, EMAIL_SIGNING_ALREADY_SIGNED, issueEmailSigningLink, inspectEmailSigningLink,
   createFreshSigningSession, assertCanResendEmailSigningLink, reserveEmailSigningResend,
   rollbackEmailSigningResend, commitEmailSigningResend, updateEmailSignerContact, markEmailSignerSigned
 } from "./emailSigning/index.mjs";
-import {distributeCompletedSignatureDocument,getSignatureDistributionSummary,retryFailedSignatureDistributions} from "./signatureDistribution.mjs";
+import {distributeCompletedSignatureDocument,distributeCompletedPersonalCopies,getSignatureDistributionSummary,retryFailedSignatureDistributions,retryFailedPersonalCopies} from "./signatureDistribution.mjs";
 import {recordFinalisationStage} from "./finalisationStages.mjs";
 import {SIGNATURE_FIELD_COORDINATE_SPACE,normalizeSignatureField} from "../../src/utils/signatureFieldCoordinates.mjs";
 export async function chainEvents(events,e){const body={...e,prevHash:events.length?events.at(-1).hash:"GENESIS"};return[...events,{...body,hash:await sha256Hex(canonicalJson(body))}]}
@@ -82,32 +83,84 @@ async function load(ctx,t){
   const[eid,sid,secret]=tokenParts(t),e=await ctx.meta.get("envelopes",eid),signer=e?.signers.find(item=>item.id===sid);
   if(!e||!signer)throw new HttpError(401,"Invalid signing link.");
   if(e.emailSigningModule==="v2"&&signer.identityType==="email-link"){
+    // A portal-first owner token remains the owner's authenticated route after
+    // that owner signs and the next invited signer is in progress. Validate the
+    // same envelope/signer-bound bearer hash, but do not invent an email-link
+    // session for the Firebase-authenticated owner.
+    const ownerPortalToken=signer.invitation==="Portal"&&signer.status==="Signed"&&signer.emailLinkStatus==="used";
+    if(ownerPortalToken){
+      const suppliedHash=await sha256Hex(tokenParts(t)[2]);
+      if(!safeEqual(suppliedHash,String(signer.tokenHash||"")))throw new HttpError(401,genericEmailSigningFailure());
+      return{env:e,signer,tokenKind:"invitation",session:null};
+    }
     const inspected=await inspectEmailSigningLink({token:t,envelope:e,signer,now:ctx.now()});
-    return{env:e,signer,tokenKind:inspected.tokenKind};
+    return{env:e,signer,tokenKind:inspected.tokenKind,session:inspected.sessionRecord||null};
   }
-  const suppliedHash=await sha256Hex(secret),invitationMatch=safeEqual(suppliedHash,String(signer.tokenHash||"")),sessionMatch=Boolean(signer.emailLinkSessionHash)&&safeEqual(suppliedHash,String(signer.emailLinkSessionHash));
+  const suppliedHash=await sha256Hex(secret),invitationMatch=safeEqual(suppliedHash,String(signer.tokenHash||""));
+  const sessions=Array.isArray(signer.emailLinkSessions)?signer.emailLinkSessions:[];
+  const sessionRecord=sessions.find(item=>item?.tokenHash&&safeEqual(suppliedHash,String(item.tokenHash)));
+  const legacySessionMatch=!sessionRecord&&Boolean(signer.emailLinkSessionHash)&&safeEqual(suppliedHash,String(signer.emailLinkSessionHash));
+  const sessionMatch=Boolean(sessionRecord||legacySessionMatch);
   if(!invitationMatch&&!sessionMatch){
     const replaced=[...(signer.tokenHistory||[]),...(signer.emailLinkTokenHistory||[])].some(item=>item?.status==="replaced"&&safeEqual(suppliedHash,String(item.tokenHash||"")));
     if(replaced)throw new HttpError(410,"This link was replaced. Please use the newest email.");
     throw new HttpError(403,"This signing link is not valid.");
   }
   const tokenKind=sessionMatch?"session":"invitation";
-  if(signer.identityType==="email-link"&&(tokenKind==="session"?!(signer.emailLinkSessionStatus==="active"||(signer.emailLinkSessionStatus==="used"&&e.status==="Completed"&&signer.status==="Signed")):!["issued","opened","expired"].includes(signer.emailLinkStatus)&&!(e.status==="Completed"&&signer.status==="Signed")))throw new HttpError(401,genericEmailSigningFailure());
-  const expiry=tokenKind==="session"?signer.emailLinkSessionExpiresAt:(signer.identityType==="email-link"?null:(signer.tokenExpiresAt||e.expiresAt));
+  const sessionStatus=sessionRecord?.status||signer.emailLinkSessionStatus;
+  if(signer.identityType==="email-link"&&(tokenKind==="session"?!(sessionStatus==="active"||(sessionStatus==="used"&&e.status==="Completed"&&signer.status==="Signed")):!["issued","opened","expired"].includes(signer.emailLinkStatus)&&!(e.status==="Completed"&&signer.status==="Signed")))throw new HttpError(401,genericEmailSigningFailure());
+  const expiry=tokenKind==="session"?null:(signer.identityType==="email-link"?null:(signer.tokenExpiresAt||e.expiresAt));
   const expiryMs=Date.parse(String(expiry||""));
   if(Number.isFinite(expiryMs)&&ctx.now().getTime()>expiryMs)throw new HttpError(410,"This signing session has expired. Reopen the original invitation link.");
-  return{env:e,signer,tokenKind};
+  return{env:e,signer,tokenKind,session:sessionRecord||null};
 }
 function active(ctx,e,s=null){if(["Voided","Declined","Cancelled","Canceled"].includes(e.status))throw new HttpError(403,"This envelope is no longer active.");if(s?.identityType==="email-link")return;const expiry=s?.tokenExpiresAt||e.expiresAt;if(expiry&&ctx.now().getTime()>new Date(expiry).getTime())throw new HttpError(403,"This signing link has expired.")}
 const can=(e,s)=>s.status==="Pending"&&e.signers.every(x=>x.order>=s.order||x.status==="Signed");
-// Email-link bearer access is valid only after the one-time invitation redemption; every lookup remains scoped by load() to this envelope and signer ID.
-export function canAuthenticatedSignerAccess(signer,user){
-  if(signer?.identityType==="email-link") return signer.emailLinkSessionStatus==="active"||signer.emailLinkSessionStatus==="used"||signer.emailLinkStatus==="opened";
-  if(!signer?.uid) return false;
+// The only email-link exception for Firebase-authenticated signing is the
+// document owner's explicitly designated, first-position portal hand-off.
+// All checks bind the token to the envelope creator, the owner's registered
+// email, the signer email, the "Portal" invitation marker and first position.
+export function isAuthenticatedOwnerPortalSigner(envelope,signer,user){
+  const uid=String(user?.uid||"").trim();
+  const userEmail=String(user?.email||"").trim().toLowerCase();
+  const ownerUid=String(envelope?.createdBy||"").trim();
+  const ownerEmails=[envelope?.ownerEmail,envelope?.createdByEmail]
+    .map(value=>String(value||"").trim().toLowerCase()).filter(Boolean);
+  const signerEmail=String(signer?.email||"").trim().toLowerCase();
+  const signers=Array.isArray(envelope?.signers)?envelope.signers:[];
+  const firstOrder=signers.length?Math.min(...signers.map(item=>Number(item?.order)).filter(Number.isFinite)):NaN;
+  const accountOwner=signer?.identityType==="account"&&String(signer?.uid||"").trim()===uid;
+  const emailLinkOwner=signer?.identityType==="email-link"&&Boolean(userEmail)&&userEmail===signerEmail;
+  return Boolean(
+    uid&&ownerUid&&uid===ownerUid&&
+    ownerEmails.length>0&&ownerEmails.every(email=>email===signerEmail)&&
+    signerEmail&&(accountOwner||emailLinkOwner)&&
+    (!userEmail||userEmail===signerEmail)&&
+    signer?.invitation==="Portal"&&
+    envelope?.signingMode==="Sequential"&&
+    Number.isFinite(firstOrder)&&Number(signer?.order)===firstOrder&&
+    signers.some(item=>item?.id===signer?.id)
+  );
+}
+
+// Ordinary email-link participants still require their own active email-link
+// session; account signers still require an exact UID match.
+export function canAuthenticatedSignerAccess(signer,user,envelope=null){
+  if(signer?.identityType==="email-link"){
+    // The Portal marker denotes the Firebase-authenticated document-owner
+    // hand-off, never a mailbox bearer/session. Do not let a Portal token
+    // inherit the ordinary invited-signer session exception.
+    if(signer.invitation==="Portal")return isAuthenticatedOwnerPortalSigner(envelope,signer,user);
+    return signer.emailLinkSessionStatus==="active"||
+      signer.emailLinkSessionStatus==="used"||
+      signer.emailLinkStatus==="opened"||
+      (Array.isArray(signer.emailLinkSessions)&&signer.emailLinkSessions.some(session=>["active","used"].includes(session?.status)));
+  }
+  if(!signer?.uid)return false;
   return Boolean(user?.uid)&&user.uid===signer.uid;
 }
-function assertSignerAuthentication(signer,user){
-  if(!canAuthenticatedSignerAccess(signer,user)) throw new HttpError(403,"Sign in as the invited signer to continue.");
+function assertSignerAuthentication(signer,user,envelope=null){
+  if(!canAuthenticatedSignerAccess(signer,user,envelope))throw new HttpError(403,"Sign in as the invited signer to continue.");
 }
 export async function verifySourceDocumentIntegrity(bytes,envelope={},sourceDocument={}){const rawHash=envelope.sha256||envelope.documentHash||envelope.originalHash||sourceDocument.sha256||sourceDocument.hash||null;const rawSize=envelope.byteLength??envelope.documentSize??envelope.fileSize??sourceDocument.fileSize??sourceDocument.byteLength??sourceDocument.size??null;const expectedHash=rawHash==null||String(rawHash).trim()===""?null:String(rawHash).trim().toLowerCase();const expectedSize=rawSize==null||rawSize===""||!Number.isFinite(Number(rawSize))?null:Number(rawSize);if((expectedHash&&expectedHash!==await sha256Hex(bytes))||(expectedSize!=null&&expectedSize!==bytes.byteLength))throw new HttpError(409,"The document failed its integrity check.");return{expectedHash,expectedSize}}
 async function original(ctx,e){const d=await ctx.meta.get("documents",e.documentId),b=d&&await ctx.storage.get(d.primaryStorageId);if(!b)throw new HttpError(409,"The source document is unavailable.");await verifySourceDocumentIntegrity(b,e,d);return{doc:d,bytes:b}}
@@ -115,14 +168,16 @@ export function validateEnvelopeFields(fields,signers){
   if(fields==null)return[];
   if(!Array.isArray(fields)||fields.length>100)throw new HttpError(400,"Invalid signing fields.");
   const ids=new Set(),byId=new Map((signers||[]).map(x=>[x.id,x])),uids=new Set((signers||[]).map(x=>x.uid).filter(Boolean));
-  const allowed=new Set(["Signature","Initials","Date","Number","Text","Comment","Remarks","Checkbox","Name","Title"]);
+  const allowed=new Set(["Signature","Initials","Date","Number","Text","Comment","Remarks","Checkbox","Name","Title","Select"]);
   return fields.map(f=>{
     const fieldId=cleanSegment(f?.fieldId,100),type=String(f?.type||"");
     const normalized=normalizeSignatureField({page:f?.page||1,x:f?.x??10,y:f?.y??80,width:f?.width??24,height:f?.height??9,coordinateSpace:f?.coordinateSpace,fieldId}),page=Number(normalized.page),x=Number(normalized.x),y=Number(normalized.y),width=Number(normalized.width),height=Number(normalized.height),requestedSignerId=String(f?.signerId||""),signerUid=String(f?.signerUid||""),roleAssignmentIndex=f?.roleAssignmentIndex==null?0:Number(f.roleAssignmentIndex);
     const assigned=requestedSignerId?byId.get(requestedSignerId):(signerUid?(signers||[]).find(item=>item.uid===signerUid):null);
     if(!fieldId||ids.has(fieldId)||!allowed.has(type)||!assigned||!Number.isInteger(roleAssignmentIndex)||roleAssignmentIndex<0||roleAssignmentIndex>=Math.max(1,Array.isArray(assigned.roleAssignments)?assigned.roleAssignments.length:1)||(signerUid&&assigned.uid!==signerUid)||!Number.isInteger(page)||page<1||page>500||![x,y,width,height].every(Number.isFinite)||x<0||y<0||width<=0||height<=0||x+width>1||y+height>1)throw new HttpError(400,"A signing field is invalid or assigned to an unauthorized signer.");
     ids.add(fieldId);
-    return{fieldId,type,page,x,y,width,height,coordinateSpace:SIGNATURE_FIELD_COORDINATE_SPACE,signerId:assigned.id,signerUid:assigned.uid||null,roleAssignmentIndex,required:f?.required===true,placeholder:cleanText(f?.placeholder||"",160)};
+    const options=type==="Select"?[...new Set((Array.isArray(f?.options)?f.options:[]).map(value=>cleanText(value,160)).filter(Boolean))]:undefined;
+    if(type==="Select"&&(!options?.length||options.length>100))throw new HttpError(400,"A Select signing field requires between 1 and 100 valid options.");
+    return{fieldId,type,page,x,y,width,height,coordinateSpace:SIGNATURE_FIELD_COORDINATE_SPACE,signerId:assigned.id,signerUid:assigned.uid||null,roleAssignmentIndex,required:f?.required===true,placeholder:cleanText(f?.placeholder||"",160),...(type==="Select"?{options}:{})};
   });
 }
 export function validateFieldValues(fields,signer,values,signature,fieldApplications=[]){
@@ -150,10 +205,23 @@ export function validateFieldValues(fields,signer,values,signature,fieldApplicat
       // Each assigned Signature/Initials field carries its own confirmed specimen; signer-level evidence remains a separate transaction event.
     }else if(f.type==="Checkbox"){
       value=value===true||value==="true"?"true":value===false||value==="false"?"false":"";
-      if(value==="")throw new HttpError(400,"Complete the assigned checkbox field.");if(f.required&&value!=="true")throw new HttpError(400,"Complete the required checkbox field.");
+      if(value==="")throw new HttpError(400,"Complete the assigned checkbox field.");
+      if(f.required&&value!=="true")throw new HttpError(400,"Complete the required checkbox field.");
     }else{
       value=String(value??"").trim();
       if(!value)throw new HttpError(400,"Complete the assigned "+f.type.toLowerCase()+" field.");
+      if(f.type==="Select"&&(!Array.isArray(f.options)||!f.options.includes(value)))throw new HttpError(400,"Choose one of the listed options for the assigned select field.");
+      if(f.type==="Date"){
+        const dateOnly=/^\d{4}-\d{2}-\d{2}$/.test(value);
+        const dateTime=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value);
+        const parsed=Date.parse(value);
+        if((!dateOnly&&!dateTime)||!Number.isFinite(parsed)||(dateOnly&&new Date(parsed).toISOString().slice(0,10)!==value))throw new HttpError(400,"Choose a valid date for the assigned date field.");
+      }
+      if(f.type==="Number"){
+        const numeric=Number(value);
+        if(!Number.isFinite(numeric)||numeric<0)throw new HttpError(400,"Enter a valid non-negative number for the assigned number field.");
+        value=String(numeric);
+      }
       if(value.length>2000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value))throw new HttpError(400,"A signing field value is invalid.");
     }
     out[f.fieldId]=value;
@@ -198,13 +266,15 @@ export async function createEnvelope(ctx,user,body){
   if(ctx.env?.IRPA_ENVIRONMENT==="staging"&&dataEnvironment!=="TRIAL"&&dataEnvironment!=="TEST")throw new HttpError(409,"The staging Gateway cannot create an ACTUAL-data envelope.");
   const id=`ENV-${randomHex(8)}`,emailSigningModule=EMAIL_SIGNING_REBUILD_ENABLED?"v2":"legacy",seenUids=new Set(),signers=[],secrets=[];
   for(let i=0;i<input.length;i++){
-    const s=input[i],email=validateEmail(s?.email).trim().toLowerCase(),uid=s?.uid?cleanSegment(s.uid,128):null;
-    // Delivery email may be shared. Signers remain isolated by signerId and token hash.
-    if(emailSigningModule!=="v2"){
-      if(uid&&seenUids.has(uid))throw new HttpError(400,"Duplicate signer UID.");
+    const s=input[i],email=validateEmail(s?.email).trim().toLowerCase(),uid=s?.uid?cleanSegment(s.uid,128):null,emailLink=s?.identityType==="email-link";
+    // Repeated account identities are forbidden. V2 permits repeated email-link signer identities only,
+    // because each signer position has its own signerId, token hash and independent audit state.
+    if(uid&&seenUids.has(uid)){
+      const previous=signers.find(item=>item.uid===uid);
+      if(emailSigningModule!=="v2"||!emailLink||previous?.identityType!=="email-link")throw new HttpError(400,"Duplicate signer UID.");
     }
     if(uid)seenUids.add(uid);
-    const signerId=`S${i+1}`,secret=randomHex(32),emailLink=s?.identityType==="email-link",authority=null;
+    const signerId=`S${i+1}`,secret=randomHex(32),authority=null;
     const profileUid=emailLink?await resolveOptionalEmailLinkProfileUid(ctx.resolveEmailLinkProfileUid,email,s?.name,3000):null;
     if(!uid&&!emailLink&&!ctx.allowLegacyTestSigners)throw new HttpError(403,"Unregistered email-only signers must use the verified email-link path.");
     const issued=emailLink?(emailSigningModule==="v2"
@@ -284,7 +354,7 @@ export async function createEnvelope(ctx,user,body){
     }
     return{patch:{signers:updatedSigners,events}};
   });
-  const returnTokens=ctx.env?.IRPA_ENVIRONMENT==="staging"&&ctx.env?.IRPA_STAGING_CRYPTO_TEST_MODE==="true"?(body?.returnTokens===true&&signers.every(s=>s.uid===user.uid)):ctx.allowReturnTokens;
+  const stagingOwnerEmail=String(user?.email||"").trim().toLowerCase();const stagingSelfEmailLink=Boolean(stagingOwnerEmail&&signers.length===1&&signers.every(s=>s.identityType==="email-link"&&!s.uid&&s.email===stagingOwnerEmail));const returnTokens=ctx.env?.IRPA_ENVIRONMENT==="staging"&&ctx.env?.IRPA_STAGING_CRYPTO_TEST_MODE==="true"?(body?.returnTokens===true&&(signers.every(s=>s.uid===user.uid)||stagingSelfEmailLink)):ctx.allowReturnTokens;
   return{ok:true,envelopeId:id,status:ownerPreSignEmail?"Awaiting Owner Signature":"Sent",invitations:signers.map(s=>({signerId:s.id,email:s.email,status:s.invitation,...(s.deliveryStageCode?{stageCode:s.deliveryStageCode}:{})})),...(ownerPreSignSigner?{ownerSigningToken:`${id}.${ownerPreSignSigner.id}.${secrets[ownerPreSignIndex]}`}:{}),...(returnTokens?{tokens:secrets.map((s,i)=>signers[i].order===firstPosition?`${id}.S${i+1}.${s}`:null).filter(Boolean)}:{})};
 }
 async function consumeEmailLinkRateLimit(ctx,key,maxAttempts,now){
@@ -306,7 +376,7 @@ async function consumeEmailLinkRateLimit(ctx,key,maxAttempts,now){
 
 export async function previewEmailSigning(ctx,token){
   const loaded=await load(ctx,token),{env,signer}=loaded;
-  if(signer.identityType!=="email-link")throw new HttpError(401,genericEmailSigningFailure());
+  if(signer.identityType!=="email-link"||signer.invitation==="Portal")throw new HttpError(401,genericEmailSigningFailure());
   if(loaded.tokenKind==="session")return openSigning(ctx,token,null);
   active(ctx,env,signer);
   if(!await verifyChain(env.events))throw new HttpError(409,"Signing audit chain failed verification.");
@@ -320,33 +390,46 @@ export async function openEmailSigning(ctx,token,ip=""){
   try{
     parts=tokenParts(token);
     const tokenHash=await sha256Hex(parts[2]);
-    await consumeEmailLinkRateLimit(ctx,"token:"+tokenHash,8,now);
+    // Forwarded invitations are intentionally reusable across recipient devices.
+    // Keep abuse protection, but do not exhaust the shared bearer link after a few retries.
+    await consumeEmailLinkRateLimit(ctx,"token:"+tokenHash,40,now);
     await consumeEmailLinkRateLimit(ctx,"ip:"+ipHash,20,now);
     const loaded=await load(ctx,token);
-    if(loaded.signer.identityType!=="email-link")throw new HttpError(401,genericEmailSigningFailure());
+    if(loaded.signer.identityType!=="email-link"||loaded.signer.invitation==="Portal")throw new HttpError(401,genericEmailSigningFailure());
     active(ctx,loaded.env,loaded.signer);
-    if(loaded.tokenKind==="session"){const preview=await openSigning(ctx,token,null);return {...preview,sessionToken:token,sessionExpiresAt:loaded.signer.emailLinkSessionExpiresAt};}
+    if(loaded.tokenKind==="session"){const preview=await openSigning(ctx,token,null);return {...preview,sessionToken:token,sessionExpiresAt:null};}
     stage="SESSION_CREATE";
-    const freshSession=loaded.env.emailSigningModule==="v2"
-      ?createFreshSigningSession({envelopeId:loaded.env.id,signerId:loaded.signer.id,now,linkExpiresAt:null})
-      :null;
-    const sessionSecret=freshSession?.secret||randomHex(32),sessionToken=freshSession?.token||loaded.env.id+"."+loaded.signer.id+"."+sessionSecret;
-    const sessionHash=await sha256Hex(sessionSecret);
-    const sessionExpiresAt=freshSession?.expiresAt||new Date(now.getTime()+30*60*1000).toISOString();
+    // All email-link envelopes use reusable invitation-scoped access. A new
+    // browser gets its own token, but no device token expires by elapsed time.
+    const freshSession=createFreshSigningSession({envelopeId:loaded.env.id,signerId:loaded.signer.id});
+    const sessionToken=freshSession.token;
+    const sessionHash=await sha256Hex(freshSession.secret);
+    const sessionExpiresAt=null;
     await mutate(ctx,loaded.env.id,async current=>{
       const signer=current.signers.find(item=>item.id===loaded.signer.id);
       if(!signer||signer.identityType!=="email-link"||!["issued","opened","expired"].includes(signer.emailLinkStatus)||!safeEqual(String(signer.tokenHash||""),await sha256Hex(parts[2])))throw new HttpError(409,"The invitation changed before the signing session could be opened.");
+      const existingSessions=Array.isArray(signer.emailLinkSessions)?signer.emailLinkSessions:[];
+      const legacyHash=String(signer.emailLinkSessionHash||"");
+      const legacyExpiry=String(signer.emailLinkSessionExpiresAt||"");
+      const legacySession=legacyHash&&signer.emailLinkSessionStatus==="active"&&!existingSessions.some(session=>safeEqual(String(session?.tokenHash||""),legacyHash))
+        ?[{tokenHash:legacyHash,status:"active",createdAt:signer.emailLinkSessionCreatedAt||now.toISOString(),expiresAt:null,ipHash:null}]
+        :[];
+      const retainedSessions=[...existingSessions,...legacySession]
+        .filter(session=>session?.status==="active");
+      // Never replace another browser's active session. All sessions remain
+      // usable until the signer submits or the invitation is revoked/replaced.
+      signer.emailLinkSessions=[...retainedSessions,{tokenHash:sessionHash,status:"active",createdAt:now.toISOString(),expiresAt:sessionExpiresAt,ipHash}];
       signer.emailLinkSessionHash=sessionHash;
       signer.emailLinkSessionStatus="active";
       signer.emailLinkSessionCreatedAt=now.toISOString();
       signer.emailLinkSessionExpiresAt=sessionExpiresAt;
-      return {patch:{signers:current.signers,events:await chainEvents(current.events,{type:"email_link.session_created",signerId:signer.id,at:now.toISOString(),ipHash,sessionTokenHash:sessionHash,invitationTokenConsumed:false})}};
+      return {patch:{signers:current.signers,events:await chainEvents(current.events,{type:"email_link.session_created",signerId:signer.id,at:now.toISOString(),ipHash,sessionTokenHash:sessionHash,activeSessionCount:signer.emailLinkSessions.length,invitationTokenConsumed:false})}};
     });
     await recordEmailLinkStage(ctx,loaded.env.id,loaded.signer.id,"SESSION_CREATE","success");
     const preview=await openSigning(ctx,sessionToken,null);
     return {...preview,sessionToken,sessionExpiresAt};
   }catch(error){
-    if(error?.status===410&&error?.message!=="This link was replaced. Please use the newest email."&&parts?.length===3){try{const snapshot=await ctx.meta.get("envelopes",parts[0]),suppliedHash=await sha256Hex(parts[2]);if(snapshot){const sessionExpired=Boolean(snapshot.signers.find(item=>item.id===parts[1])?.emailLinkSessionHash)&&safeEqual(suppliedHash,String(snapshot.signers.find(item=>item.id===parts[1])?.emailLinkSessionHash||""));await mutate(ctx,parts[0],async current=>{const signer=current.signers.find(item=>item.id===parts[1]);if(!signer)return{patch:null};const at=now.toISOString();if(sessionExpired){signer.emailLinkSessionStatus="expired";signer.emailLinkSessionHash=null;return{patch:{signers:current.signers,events:await chainEvents(current.events,{type:"email_link.session_expired",signerId:signer.id,at})}};}if(signer.emailLinkStatus!=="issued")return{patch:null};signer.emailLinkStatus="expired";signer.emailLinkSessionStatus="expired";signer.emailLinkSessionHash=null;signer.emailLinkTokenHistory=[...(signer.emailLinkTokenHistory||[]),{tokenHash:signer.tokenHash,status:"expired",expiredAt:at}].slice(-20);return{patch:{signers:current.signers,events:await chainEvents(current.events,{type:"email_link.expired",signerId:signer.id,at})}};});}}catch(auditError){ctx.logger?.error?.("EMAIL_LINK_EXPIRY_AUDIT_FAILED",{stage,errorType:String(auditError?.name||"Error")});}}
+    if(error?.status===410&&parts?.length===3){try{const suppliedHash=await sha256Hex(parts[2]);await mutate(ctx,parts[0],async current=>{const signer=current.signers.find(item=>item.id===parts[1]);if(!signer)return{patch:null};const sessions=Array.isArray(signer.emailLinkSessions)?signer.emailLinkSessions:[];const matching=sessions.find(session=>session?.tokenHash&&safeEqual(suppliedHash,String(session.tokenHash)));const legacyMatch=Boolean(signer.emailLinkSessionHash)&&safeEqual(suppliedHash,String(signer.emailLinkSessionHash));if(!matching&&!legacyMatch)return{patch:null};const at=now.toISOString();if(matching)signer.emailLinkSessions=sessions.map(session=>session===matching?{...session,status:"expired",expiredAt:at}:session);if(legacyMatch){signer.emailLinkSessionStatus="expired";signer.emailLinkSessionHash=null;}return{patch:{signers:current.signers,events:await chainEvents(current.events,{type:"email_link.session_expired",signerId:signer.id,at,sessionTokenHash:suppliedHash})}};});}catch(auditError){ctx.logger?.error?.("EMAIL_LINK_EXPIRY_AUDIT_FAILED",{stage,errorType:String(auditError?.name||"Error")});}}
     if(parts?.length===3)await recordEmailLinkStage(ctx,parts[0],parts[1],stage,"failure");
     const replaced=error?.status===410&&error?.message==="This link was replaced. Please use the newest email.";const alreadySigned=error?.status===410&&error?.message===EMAIL_SIGNING_ALREADY_SIGNED;const failure=new HttpError(error?.status===410?410:401,replaced||alreadySigned?error.message:error?.status===410?"This invitation has expired. Ask the document owner to send a new link.":stage==="SESSION_CREATE"?"The signing session could not be opened. Please retry or ask the owner to send a new link.":genericEmailSigningFailure());
     failure.code=stage;
@@ -355,8 +438,32 @@ export async function openEmailSigning(ctx,token,ip=""){
 }
 
 function readEnvelopeFields(ctx,fields){return (fields||[]).map(field=>normalizeSignatureField(field,{warn:(event,details)=>ctx.logger?.warn?.(event,details)}));}
-export async function openSigning(ctx,token,user=null){const{env,signer}=await load(ctx,token);active(ctx,env,signer);assertSignerAuthentication(signer,user);if(!await verifyChain(env.events))throw new HttpError(409,"Signing audit chain failed verification.");return{ok:true,envelopeId:env.id,externalReference:env.externalReference||null,documentId:env.documentId,title:env.title,ownerName:env.ownerName||"IRPA Document Owner",linkExpiresAt:signer.identityType==="email-link"?null:(signer.tokenExpiresAt||env.expiresAt),documentHash:env.documentHash,sha256:env.sha256||env.documentHash,byteLength:env.byteLength??env.documentSize??null,status:env.status,signer:{id:signer.id,identityType:signer.identityType,email:signer.email,name:signer.name,title:signer.title||"",status:signer.status,roleAssignments:signer.roleAssignments||[],emailVerified:signer.identityType==="email-link"&&(signer.emailLinkSessionStatus==="active"||signer.emailLinkStatus==="opened"),authenticated:signer.identityType==="email-link"?(signer.emailLinkSessionStatus==="active"||signer.emailLinkStatus==="opened"):!!signer.uid},signers:env.signers.map(s=>({id:s.id,name:s.name,order:s.order,status:s.status,signedAt:s.signedAt||null})),fields:readEnvelopeFields(ctx,env.fields).filter(f=>f.signerId===signer.id||(!f.signerId&&signer.uid&&f.signerUid===signer.uid)),appliedFields:[],canSign:can(env,signer),ownerDeclaredParticulars:signer.declaredParticulars||{}}}
-export async function getSigningPdf(ctx,token,user=null){const loaded=await load(ctx,token),{env,signer}=loaded;if(signer.identityType==="email-link"&&!(loaded.tokenKind==="invitation"&&["issued","opened","expired"].includes(signer.emailLinkStatus))&&!(loaded.tokenKind==="session"&&(signer.emailLinkSessionStatus==="active"||(signer.emailLinkSessionStatus==="used"&&env.status==="Completed")))&&!(env.status==="Completed"&&signer.status==="Signed"))throw new HttpError(401,genericEmailSigningFailure());const isOwner=Boolean(user?.uid)&&user.uid===env.createdBy;if(!isOwner&&!(signer.identityType==="email-link"&&loaded.tokenKind==="invitation"))assertSignerAuthentication(signer,user);if(env.status==="Completed"){if(!await verifyChain(env.events))throw new HttpError(409,"Signing audit chain failed verification.");const b=await ctx.storage.get(env.completion.primaryStorageId);if(!b||await sha256Hex(b)!==env.completion.finalHash)throw new HttpError(500,"Integrity check failed.");return{bytes:b,fileName:env.completion.fileName,hash:env.completion.finalHash}}if(isOwner)throw new HttpError(409,"The completed signed PDF is not available yet.");active(ctx,env,signer);const x=await original(ctx,env);return{bytes:x.bytes,fileName:env.fileName,hash:env.documentHash}}
+export async function openSigning(ctx,token,user=null){const{env,signer}=await load(ctx,token);active(ctx,env,signer);assertSignerAuthentication(signer,user,env);if(!await verifyChain(env.events))throw new HttpError(409,"Signing audit chain failed verification.");const hasActiveSession=signer.emailLinkSessionStatus==="active"||(Array.isArray(signer.emailLinkSessions)&&signer.emailLinkSessions.some(session=>session?.status==="active"));const ownerPortalSession=isAuthenticatedOwnerPortalSigner(env,signer,user);return{ok:true,envelopeId:env.id,externalReference:env.externalReference||null,documentId:env.documentId,title:env.title,ownerName:env.ownerName||"IRPA Document Owner",linkExpiresAt:signer.identityType==="email-link"?null:(signer.tokenExpiresAt||env.expiresAt),documentHash:env.documentHash,sha256:env.sha256||env.documentHash,byteLength:env.byteLength??env.documentSize??null,status:env.status,signer:{id:signer.id,identityType:signer.identityType,email:signer.email,name:signer.name,title:signer.title||"",status:signer.status,roleAssignments:signer.roleAssignments||[],emailVerified:signer.identityType==="email-link"&&(hasActiveSession||signer.emailLinkStatus==="opened"),authenticated:ownerPortalSession||(signer.identityType==="email-link"?(hasActiveSession||signer.emailLinkStatus==="opened"):!!signer.uid)},signers:env.signers.map(s=>({id:s.id,name:s.name,order:s.order,status:s.status,signedAt:s.signedAt||null})),fields:readEnvelopeFields(ctx,env.fields).filter(f=>f.signerId===signer.id||(!f.signerId&&signer.uid&&f.signerUid===signer.uid)),appliedFields:[],canSign:can(env,signer),ownerDeclaredParticulars:signer.declaredParticulars||{}}}
+export async function getSigningPdf(ctx,token,user=null){
+  const loaded=await load(ctx,token),{env,signer}=loaded;
+  const ownerPortal=isAuthenticatedOwnerPortalSigner(env,signer,user);
+  const sessionStatus=loaded.session?.status||signer.emailLinkSessionStatus;
+  if(signer.identityType==="email-link"&&!ownerPortal&&
+    !(loaded.tokenKind==="invitation"&&["issued","opened","expired"].includes(signer.emailLinkStatus))&&
+    !(loaded.tokenKind==="session"&&(sessionStatus==="active"||(sessionStatus==="used"&&env.status==="Completed")))&&
+    !(env.status==="Completed"&&signer.status==="Signed"))throw new HttpError(401,genericEmailSigningFailure());
+  const isOwner=Boolean(user?.uid)&&user.uid===env.createdBy;
+  if(signer.invitation==="Portal"&&!ownerPortal)assertSignerAuthentication(signer,user,env);
+  else if(!ownerPortal&&!isOwner&&!(signer.identityType==="email-link"&&loaded.tokenKind==="invitation"))assertSignerAuthentication(signer,user,env);
+  if(env.status==="Completed"){
+    if(!await verifyChain(env.events))throw new HttpError(409,"Signing audit chain failed verification.");
+    const b=await ctx.storage.get(env.completion.primaryStorageId);
+    if(!b||await sha256Hex(b)!==env.completion.finalHash)throw new HttpError(500,"Integrity check failed.");
+    return{bytes:b,fileName:env.completion.fileName,hash:env.completion.finalHash};
+  }
+  // The owner-first signer must be able to inspect the integrity-checked source
+  // PDF before applying the profile signature. Other envelope creators retain
+  // the existing completed-document-only restriction.
+  if(isOwner&&!ownerPortal)throw new HttpError(409,"The completed signed PDF is not available yet.");
+  active(ctx,env,signer);
+  const x=await original(ctx,env);
+  return{bytes:x.bytes,fileName:env.fileName,hash:env.documentHash};
+}
 // Sequential hand-off is a signer-ID-scoped internal delivery operation: target only this signer's stored address and never route through owner resend or email-keyed deduplication.
 async function sendNextPositionInvitation(ctx,id,signerId){
   const envelope=await ctx.meta.get("envelopes",id);
@@ -411,14 +518,23 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
   if(consent!==true)throw new HttpError(400,"Consent to sign electronically is required.");
   if(signatureConfirmed!==true&&Array.isArray(fieldApplications)&&fieldApplications.length>0)throw new HttpError(400,"A signature field cannot be applied without an explicit Confirm action.");
   const sig=signature?.type==="field-applications"&&Array.isArray(fieldApplications)&&fieldApplications.length?await validateSignatureInput({type:"drawn",value:fieldApplications[0]?.value}):await validateSignatureInput(signature),loaded=await load(ctx,token),e0=loaded.env,s0=loaded.signer;
-  if(s0.identityType==="email-link"){const legacyOpenedSession=s0.emailLinkStatus==="opened"&&!s0.emailLinkSessionHash;if(loaded.tokenKind!=="session"||!(s0.emailLinkSessionStatus==="active"||legacyOpenedSession))throw new HttpError(401,"Open the document to sign before submitting. (SESSION_REQUIRED)");}
-  else assertSignerAuthentication(s0,user);
+  if(s0.invitation==="Portal"&&!isAuthenticatedOwnerPortalSigner(e0,s0,user))throw new HttpError(403,"Sign in as the invited signer to continue.");
+  if(isAuthenticatedOwnerPortalSigner(e0,s0,user)){
+    // The first-position owner has already authenticated through Firebase and
+    // is using the separate ownerSigningToken issued by the Gateway. This does
+    // not redeem or relax any ordinary invited signer's email-link token.
+  }else if(s0.identityType==="email-link"){
+    const legacyOpenedSession=s0.emailLinkStatus==="opened"&&!s0.emailLinkSessionHash;
+    const activeSession=loaded.session?.status==="active"||(!loaded.session&&s0.emailLinkSessionStatus==="active")||legacyOpenedSession;
+    if(loaded.tokenKind!=="session"||!activeSession)throw new HttpError(401,"Open the document to sign before submitting. (SESSION_REQUIRED)");
+  }else assertSignerAuthentication(s0,user);
   if(!await verifyChain(e0.events))throw new HttpError(409,"Signing audit chain failed verification.");
   if(s0.status==="Signed")return{ok:true,idempotent:true,status:e0.status,completed:e0.status==="Completed"};
   active(ctx,e0,s0);
   if(!can(e0,s0))throw new HttpError(409,"It is not yet your turn to sign.");
   const checkedFieldValues=validateFieldValues(e0.fields,s0,fieldValues,sig,fieldApplications);
-  const declared={name:cleanText(declarations?.name||"",160),occupation:cleanText(declarations?.title||declarations?.occupation||"",160),capacity:cleanText(declarations?.capacity||"",160),title:cleanText(declarations?.title||declarations?.occupation||"",160)};
+  const profileDeclaration=["yes","no"].includes(String(declarations?.profileDeclaration||"").trim().toLowerCase())?String(declarations.profileDeclaration).trim().toLowerCase():"not-declared";
+  const declared={name:cleanText(declarations?.name||"",160),occupation:cleanText(declarations?.title||declarations?.occupation||"",160),capacity:cleanText(declarations?.capacity||"",160),title:cleanText(declarations?.title||declarations?.occupation||"",160),...(s0.identityType==="email-link"?{profileDeclaration}:{})};
   const roleAssignmentEvidence= (Array.isArray(s0.roleAssignments)&&s0.roleAssignments.length?s0.roleAssignments:[{role:"Signer",capacity:"",occupation:""}]).map((assignment,roleAssignmentIndex)=>{
     const assignedFields=(e0.fields||[]).filter(field=>field.signerId===s0.id&&Number(field.roleAssignmentIndex||0)===roleAssignmentIndex);
     return {roleAssignmentIndex,role:cleanText(assignment.role||"Signer",120),capacity:cleanText(assignment.capacity||"",160),occupation:cleanText(assignment.occupation||"",160),fieldIds:assignedFields.map(field=>field.fieldId),signatureFieldHashes:[]};
@@ -438,11 +554,27 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
     if(!can(cur,s))throw new HttpError(409,"It is not yet your turn to sign.");
     const at=ctx.now().toISOString();
     const signedFieldValues={...checkedFieldValues};
-    for(const field of cur.fields||[]){
-      const assignedToSigner=field.signerId===s.id||(!field.signerId&&s.uid&&field.signerUid===s.uid);
-      if(assignedToSigner&&field.type==="Date")signedFieldValues[field.fieldId]=at;
+    const ownerPortalSigner=isAuthenticatedOwnerPortalSigner(cur,s,user);
+    if(s.identityType==="email-link"&&profileDeclaration==="yes"){
+      const authenticatedUid=String(user?.uid||"").trim(),authenticatedEmail=String(user?.email||"").trim().toLowerCase(),invitedEmail=String(s.email||"").trim().toLowerCase();
+      if(!authenticatedUid||!authenticatedEmail||authenticatedEmail!==invitedEmail)throw new HttpError(403,"Sign in to the exact invited profile account before receiving a Signature Profile copy.");
+      if(s.profileUid&&s.profileUid!==authenticatedUid)throw new HttpError(403,"The invited signer is linked to a different Signature Profile owner.");
+      s.profileUid=authenticatedUid;
     }
-    if(s.identityType==="email-link"&&cur.emailSigningModule==="v2")Object.assign(s,markEmailSignerSigned(s,at));else s.status="Signed";s.signedAt=at;s.signatureType=sig.type;s.signatureValue=sig.value;s.fieldValues=signedFieldValues;if(s.identityType==="email-link"){s.emailLinkTokenHistory=[...(s.emailLinkTokenHistory||[]),{tokenHash:s.tokenHash,status:"used",usedAt:at}].slice(-20);s.emailLinkStatus="used";s.emailLinkSessionStatus="used";s.emailLinkSessionConsumedAt=at;}
+    if(s.identityType==="email-link"&&cur.emailSigningModule==="v2"&&!ownerPortalSigner)Object.assign(s,markEmailSignerSigned(s,at));else s.status="Signed";
+    s.signedAt=at;s.signatureType=sig.type;s.signatureValue=sig.value;s.fieldValues=signedFieldValues;
+    if(s.identityType==="email-link"){
+      s.emailLinkTokenHistory=[...(s.emailLinkTokenHistory||[]),{tokenHash:s.tokenHash,status:"used",usedAt:at}].slice(-20);
+      s.emailLinkStatus="used";
+      // The owner portal bearer is authenticated by Firebase, not by the
+      // invitation/session exchange. Do not fabricate a consumed mail-link
+      // session for the owner. Genuine invited signers retain their session
+      // consumption and reusable-session semantics.
+      if(!ownerPortalSigner){
+        s.emailLinkSessionStatus="used";s.emailLinkSessionConsumedAt=at;
+        s.emailLinkSessions=(Array.isArray(s.emailLinkSessions)?s.emailLinkSessions:[]).map(session=>({...session,status:"used",consumedAt:at}));
+      }
+    }
     s.signerDeclarations=declared;s.roleAssignmentEvidence=roleAssignmentEvidence;
     if(s.identityType==="email-link")s.signerNameMatch={...signerNameMatch,assignedName:String(s.name||s.declaredParticulars?.name||""),presentedName:declared.name,assessedAt:at};
     s.declarationDiscrepancy={detected:discrepancyFields.length>0,fields:discrepancyFields,ownerDeclared:{...ownerDeclared},signerDeclared:{...declared},detectedAt:at};
@@ -472,7 +604,7 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
   const done=await finalizeEnvelope(ctx,e0.id);
   return done.completed?{ok:true,status:"Completed",completed:true,distribution:done.distribution||null}:{ok:true,status:"CompletionFailed",completed:false};
 }
-export async function declineSigning(ctx,{token,reason,ip,user}){const{env,signer}=await load(ctx,token);active(ctx,env,signer);assertSignerAuthentication(signer,user);await mutate(ctx,env.id,async cur=>{const s=cur.signers.find(x=>x.id===signer.id);if(s.status!=="Pending")throw new HttpError(409,"This envelope can no longer be declined.");const at=ctx.now().toISOString();const emailLink=s.identityType==="email-link";s.status="Declined";if(emailLink){s.emailLinkTokenHistory=[...(s.emailLinkTokenHistory||[]),{tokenHash:s.tokenHash,status:"revoked_by_signer",revokedAt:at}].slice(-10);s.emailLinkStatus="revoked";s.emailLinkSessionStatus="revoked";s.emailLinkSessionHash=null;}return{patch:{signers:cur.signers,status:"Declined",events:await chainEvents(cur.events,{type:emailLink?"email_link.revoked_by_signer":"signer.declined",signerId:s.id,at,ip:ip||null,reason:cleanText(reason||"",300),identityType:s.identityType||"firebase-uid"})}}});return{ok:true,status:"Declined",revoked:signer.identityType==="email-link"}}
+export async function declineSigning(ctx,{token,reason,ip,user}){const{env,signer}=await load(ctx,token);active(ctx,env,signer);assertSignerAuthentication(signer,user,env);const emailLink=signer.identityType==="email-link";await mutate(ctx,env.id,async cur=>{const s=cur.signers.find(x=>x.id===signer.id);if(s.status!=="Pending")throw new HttpError(409,"This envelope can no longer be declined.");const at=ctx.now().toISOString();if(emailLink){s.emailLinkTokenHistory=[...(s.emailLinkTokenHistory||[]),{tokenHash:s.tokenHash,status:"revoked_by_signer",revokedAt:at}].slice(-20);s.emailLinkStatus="revoked";s.emailLinkSessionStatus="revoked";s.emailLinkSessionHash=null;s.emailLinkSessions=(Array.isArray(s.emailLinkSessions)?s.emailLinkSessions:[]).map(session=>({...session,status:"revoked",revokedAt:at}));s.invitation="Revoked";}else{s.status="Declined";}return{patch:{signers:cur.signers,...(emailLink?{}:{status:"Declined"}),events:await chainEvents(cur.events,{type:emailLink?"email_link.revoked_by_signer":"signer.declined",signerId:s.id,at,ip:ip||null,reason:cleanText(reason||"",300),identityType:s.identityType||"firebase-uid"})}}});return emailLink?{ok:true,status:"Revoked",revoked:true,assignmentStatus:"Pending"}:{ok:true,status:"Declined",revoked:false}}
 export async function resolveEnvelopeFinalisationEnvironment(ctx,envelope){
  const workerEnvironment=String(ctx.env?.IRPA_ENVIRONMENT||"").trim().toLowerCase();
  const workerDefault=workerEnvironment==="staging"?"TRIAL":workerEnvironment==="production"?"ACTUAL":workerEnvironment==="trial"?"TRIAL":workerEnvironment==="actual"?"ACTUAL":workerEnvironment==="test"?"TEST":null;
@@ -487,11 +619,22 @@ export async function resolveEnvelopeFinalisationEnvironment(ctx,envelope){
  if(!workerDefault||envelopeEnvironment!==workerDefault)throw new HttpError(409,"Finalisation is blocked because the envelope environment does not match the active data environment.");
  return workerDefault;
 }
-export async function finalizeEnvelope(ctx,id){const e=await ctx.meta.get("envelopes",id);if(!e)throw new HttpError(404,"Envelope not found.");await resolveEnvelopeFinalisationEnvironment(ctx,e);if(e.status==="Completed"){let distribution=null;try{distribution=await distributeCompletedSignatureDocument(ctx,e,e.completion)}catch(error){ctx.logger?.error?.("SIGNATURE_DISTRIBUTION_RECONCILIATION_FAILED",{envelopeId:id,errorType:String(error?.name||"Error")})}return{ok:true,completed:true,completion:e.completion,distribution}}if(!["Completing","CompletionFailed"].includes(e.status))return{ok:false,completed:false};await ctx.meta.update("envelopes",id,{status:"Finalizing",completionFailure:null},{ifVersion:e._v});const cur=await ctx.meta.get("envelopes",id),stored=[];let completionStage="READ_ORIGINAL",finalBytes=null,finalHash=null,fileName=null,completedAt=null;try{const{bytes:orig}=await original(ctx,cur);completionStage="BUILD_SIGNED_PDF";completedAt=ctx.now().toISOString();finalBytes=await recordFinalisationStage(ctx,cur.id,"PDF_BUILD",()=>buildSignedPdf(orig,{envelopeId:cur.id,documentId:cur.documentId,title:cur.title,originalHash:cur.documentHash,chainHead:cur.events.at(-1).hash,events:cur.events,completedAt,signers:cur.signers.map(s=>({id:s.id,uid:s.uid,name:s.name,email:s.email,signedAt:s.signedAt,ip:s.ip,signatureType:s.signatureType,signatureValue:s.signatureValue,fieldValues:s.fieldValues||{},signerDeclarations:s.signerDeclarations||{},signerNameMatch:s.signerNameMatch||null,declarationDiscrepancy:s.declarationDiscrepancy||null})),fields:cur.fields||[]}));finalHash=await recordFinalisationStage(ctx,cur.id,"HASH",()=>sha256Hex(finalBytes));fileName=`${cleanSegment(cur.fileName.replace(/\.pdf$/i,""),80)}-signed-${finalHash.slice(0,12)}.pdf`;completionStage="WRITE_ARCHIVE_COPIES";await recordFinalisationStage(ctx,cur.id,"ARCHIVE",async()=>{for(const k of cur.archiveTargets){const path=archivePath({archiveKey:k,classification:cur.classification,documentId:cur.documentId,fileName});const r=await ctx.storage.put({path,bytes:finalBytes,contentType:"application/pdf",metadata:{envelopeId:cur.id,documentId:cur.documentId,finalHash,state:"Final Completed Document",archive:k}});stored.push({kind:"archive",archiveKey:k,id:r.id,path})}completionStage="WRITE_RECIPIENT_COPIES";for(const c of[{kind:"owner-copy",ownerKey:cur.createdBy,recipientUid:cur.createdBy,recipientEmailHash:cur.ownerEmail?await sha256Hex(cur.ownerEmail):null},...cur.signers.map(s=>({kind:"signer-copy",ownerKey:s.profileUid||s.uid||`${cur.id}-${s.id}`,signerId:s.id,recipientUid:s.profileUid||s.uid||null,recipientEmailHash:s.emailHash||null}))]){const path=signerCopyPath({ownerKey:c.ownerKey,fileName});const r=await ctx.storage.put({path,bytes:finalBytes,contentType:"application/pdf",metadata:{envelopeId:cur.id,documentId:cur.documentId,recipientUid:c.recipientUid||"",recipientSignerId:c.signerId||"",recipientEmailHash:c.recipientEmailHash||"",copyKind:c.kind,finalHash,state:"Final Completed Document",archive:"my-documents"}});stored.push({kind:c.kind,signerId:c.signerId,recipientUid:c.recipientUid||null,id:r.id,path})}});completionStage="SEAL_CRYPTOGRAPHIC_EVIDENCE";const cryptoRequired=["staging","production"].includes(ctx.env?.IRPA_ENVIRONMENT)||(ctx.env?.DRIVE_MOCK==="false"&&ctx.allowReturnTokens!==true);if(cryptoRequired&&!ctx.crypto?.keyProvider)throw new Error("Cryptographic signer key custody is not configured.");const cryptoResult=await recordFinalisationStage(ctx,cur.id,"CERTIFICATE",()=>ctx.crypto?.keyProvider?sealAndPersist({meta:ctx.meta,storage:ctx.storage,keyProvider:ctx.crypto.keyProvider,envelope:{...cur,chainHead:cur.events.at(-1).hash},document:{id:cur.documentId,bytes:finalBytes}}):Promise.resolve(null));if(cryptoRequired&&(!cryptoResult?.sealed||cryptoResult.documentHash!==finalHash||cryptoResult.evidenceIds?.length!==cur.signers.length))throw new Error("Cryptographic evidence does not bind every authenticated signer to the exact completed PDF.");const cryptoEvents=cryptoResult ? cryptoResult.auditEvents : [];const cryptographicEvidenceIds=cryptoResult ? cryptoResult.evidenceIds : [];let events=cur.events;for(const event of cryptoEvents)events=await chainEvents(events,event);const lastSigner=[...cur.signers].sort((a,b)=>Date.parse(b.signedAt||0)-Date.parse(a.signedAt||0))[0];const completion={finalHash,fileName,completedAt,lastSignedByUid:lastSigner?.uid||null,primaryStorageId:stored[0].id,files:stored,cryptographicEvidenceIds,signerEvidence:(cryptoResult?.evidence||[]).map(e=>({signerId:e.signerId,evidenceId:e.evidenceId,identityType:e.signerIdentityType||"firebase-uid"}))};completionStage="PERSIST_COMPLETION_RECORD";const beforeCompleted=await ctx.meta.get("envelopes",id);await ctx.meta.update("envelopes",id,{status:"Completed",completion,completionFailure:null,events:await chainEvents(events,{type:"envelope.completed",at:completedAt,finalHash,fileCount:stored.length,cryptographicEvidenceCount:cryptographicEvidenceIds.length})},{ifVersion:beforeCompleted._v});if(cur.completion?.archivePending?.storageId){try{await ctx.storage.delete(cur.completion.archivePending.storageId)}catch(pendingCleanupError){ctx.logger?.error?.("SIGNATURE_ARCHIVE_PENDING_CLEANUP_FAILED",{envelopeId:id,errorType:String(pendingCleanupError?.name||"Error").slice(0,60)})}}if(cur.externalReference&&typeof ctx.persistCompletedSignatureEnvelope==="function"){completionStage="SYNC_FIREBASE_MIRROR";await persistMirrorWithStatus(ctx,{...cur,status:"Completed",completion,events},completion)}let distribution=null;try{distribution=await recordFinalisationStage(ctx,id,"DISTRIBUTION",()=>distributeCompletedSignatureDocument(ctx,{...cur,status:"Completed"},completion,{bytes:finalBytes}))}catch(error){ctx.logger?.error?.("SIGNATURE_DISTRIBUTION_RECONCILIATION_FAILED",{envelopeId:id,errorType:String(error?.name||"Error")})}return{ok:true,completed:true,completion,distribution}}catch(err){const failure={code:"COMPLETION_FAILED",stage:completionStage,errorType:String(err?.name||"Error").slice(0,60),failedAt:ctx.now().toISOString(),retryable:true};ctx.logger?.error?.("SIGNATURE_COMPLETION_FAILED",{envelopeId:id,stage:completionStage,errorType:failure.errorType,message:String(err?.message||err).replace(/Bearer\s+\S+/gi,"Bearer [REDACTED]").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[REDACTED EMAIL]").slice(0,180)});try{await rollbackCryptographicEvidence(ctx.meta,id)}catch{}let archivePending=null;if(finalBytes instanceof Uint8Array&&finalBytes.length&&finalHash&&fileName){try{const path=`IRPA Governance System/Document Archives/ARCHIVE_PENDING/${cleanSegment(cur.dataEnvironment,24)}/${cleanSegment(cur.classification||"Unclassified",40)}/${cleanSegment(cur.documentId,64)}/${cleanSegment(fileName,120)}`;const preserved=await ctx.storage.put({path,bytes:finalBytes,contentType:"application/pdf",metadata:{envelopeId:cur.id,documentId:cur.documentId,finalHash,state:"ARCHIVE_PENDING",environment:cur.dataEnvironment}});archivePending={storageId:preserved.id,path,finalHash,fileName,createdAt:ctx.now().toISOString(),environment:cur.dataEnvironment};}catch(preserveError){ctx.logger?.error?.("SIGNATURE_ARCHIVE_PENDING_PRESERVATION_FAILED",{envelopeId:id,errorType:String(preserveError?.name||"Error").slice(0,60)});}}for(const f of stored){try{await ctx.storage.delete(f.id)}catch{}}const latest=await ctx.meta.get("envelopes",id);const events=archivePending?await chainEvents(latest.events||[],{type:"envelope.archive_pending_preserved",at:archivePending.createdAt,environment:archivePending.environment,finalHash:archivePending.finalHash}):latest.events;await ctx.meta.update("envelopes",id,{status:"CompletionFailed",completion:archivePending?{archivePending}:latest.completion||null,completionFailure:failure,events},{ifVersion:latest._v});return{ok:false,completed:false,error:"COMPLETION_FAILED",failure,archivePending:Boolean(archivePending)}}}
+export async function finalizeEnvelope(ctx,id){const e=await ctx.meta.get("envelopes",id);if(!e)throw new HttpError(404,"Envelope not found.");await resolveEnvelopeFinalisationEnvironment(ctx,e);if(e.status==="Completed"){let distribution=null,personalCopies=null;try{distribution=await distributeCompletedSignatureDocument(ctx,e,e.completion,{retryFailed:true})}catch(error){ctx.logger?.error?.("SIGNATURE_DISTRIBUTION_RECONCILIATION_FAILED",{envelopeId:id,errorType:String(error?.name||"Error")})}if(!String(e.externalReference||"").startsWith("STAFFFORM-")){try{personalCopies=await distributeCompletedPersonalCopies(ctx,e,e.completion,{retryFailed:true})}catch(error){ctx.logger?.error?.("SIGNATURE_PERSONAL_COPY_RECONCILIATION_FAILED",{envelopeId:id,errorType:String(error?.name||"Error").slice(0,60)})}}let latest=e;try{latest=await ctx.meta.get("envelopes",id)||e}catch(error){try{ctx.logger?.error?.("SIGNATURE_COMPLETED_STATUS_READ_FAILED",{envelopeId:id,errorType:String(error?.name||"Error").slice(0,60)})}catch{}}if(latest?.externalReference&&typeof ctx.persistCompletedSignatureEnvelope==="function"){try{await persistMirrorWithStatus(ctx,latest,latest.completion||e.completion,{force:true})}catch(error){ctx.logger?.error?.("SIGNATURE_COMPLETION_MIRROR_SYNC_FAILED",{envelopeId:id,errorType:String(error?.name||"Error").slice(0,60)})}}let reconciled=latest;try{reconciled=await ctx.meta.get("envelopes",id)||latest}catch(error){ctx.logger?.error?.("SIGNATURE_COMPLETED_STATUS_READ_FAILED",{envelopeId:id,errorType:String(error?.name||"Error").slice(0,60)})}return{ok:true,completed:true,status:"Completed",completion:reconciled?.completion||latest?.completion||e.completion,distribution,personalCopies,distributionRecoveryRequired:Boolean(!distribution||!personalCopies||distribution?.failed||personalCopies?.failed)}}if(!["Completing","CompletionFailed"].includes(e.status))return{ok:false,completed:false};await ctx.meta.update("envelopes",id,{status:"Finalizing",completionFailure:null},{ifVersion:e._v});const cur=await ctx.meta.get("envelopes",id),stored=[];let completionStage="READ_ORIGINAL",finalBytes=null,finalHash=null,fileName=null,completedAt=null,completionCommitted=false,committedCompletion=null;try{const{bytes:orig}=await original(ctx,cur);completionStage="BUILD_SIGNED_PDF";completedAt=ctx.now().toISOString();finalBytes=await recordFinalisationStage(ctx,cur.id,"PDF_BUILD",()=>buildSignedPdf(orig,{envelopeId:cur.id,documentId:cur.documentId,title:cur.title,originalHash:cur.documentHash,chainHead:cur.events.at(-1).hash,events:cur.events,completedAt,signers:cur.signers.map(s=>({id:s.id,uid:s.uid,name:s.name,email:s.email,signedAt:s.signedAt,ip:s.ip,signatureType:s.signatureType,signatureValue:s.signatureValue,fieldValues:s.fieldValues||{},signerDeclarations:s.signerDeclarations||{},signerNameMatch:s.signerNameMatch||null,declarationDiscrepancy:s.declarationDiscrepancy||null})),fields:cur.fields||[]}));finalHash=await recordFinalisationStage(ctx,cur.id,"HASH",()=>sha256Hex(finalBytes));fileName=`${cleanSegment(cur.fileName.replace(/\.pdf$/i,""),80)}-signed-${finalHash.slice(0,12)}.pdf`;completionStage="WRITE_ARCHIVE_COPIES";await recordFinalisationStage(ctx,cur.id,"ARCHIVE",async()=>{const authoritativePath=`IRPA Governance System/Completed Signed Documents/${cleanSegment(cur.dataEnvironment,24)}/${cleanSegment(cur.documentId,64)}/${cleanSegment(fileName,140)}`;const authoritative=await ctx.storage.put({path:authoritativePath,bytes:finalBytes,contentType:"application/pdf",metadata:{envelopeId:cur.id,documentId:cur.documentId,finalHash,state:"Authoritative Completed Document",archive:"completed-signed-authoritative"}});stored.push({kind:"authoritative",id:authoritative.id,path:authoritativePath});for(const k of cur.archiveTargets){const path=archivePath({archiveKey:k,classification:cur.classification,documentId:cur.documentId,fileName});const r=await ctx.storage.put({path,bytes:finalBytes,contentType:"application/pdf",metadata:{envelopeId:cur.id,documentId:cur.documentId,finalHash,state:"Final Completed Document",archive:k}});stored.push({kind:"archive",archiveKey:k,id:r.id,path})}});completionStage="SEAL_CRYPTOGRAPHIC_EVIDENCE";const cryptoRequired=["staging","production"].includes(ctx.env?.IRPA_ENVIRONMENT)||(ctx.env?.DRIVE_MOCK==="false"&&ctx.allowReturnTokens!==true);if(cryptoRequired&&!ctx.crypto?.keyProvider)throw new Error("Cryptographic signer key custody is not configured.");const cryptoResult=await recordFinalisationStage(ctx,cur.id,"CERTIFICATE",()=>ctx.crypto?.keyProvider?sealAndPersist({meta:ctx.meta,storage:ctx.storage,keyProvider:ctx.crypto.keyProvider,envelope:{...cur,chainHead:cur.events.at(-1).hash},document:{id:cur.documentId,bytes:finalBytes}}):Promise.resolve(null));if(cryptoRequired&&(!cryptoResult?.sealed||cryptoResult.documentHash!==finalHash||cryptoResult.evidenceIds?.length!==cur.signers.length))throw new Error("Cryptographic evidence does not bind every authenticated signer to the exact completed PDF.");const cryptoEvents=cryptoResult ? cryptoResult.auditEvents : [];const cryptographicEvidenceIds=cryptoResult ? cryptoResult.evidenceIds : [];let events=cur.events;for(const event of cryptoEvents)events=await chainEvents(events,event);const lastSigner=[...cur.signers].sort((a,b)=>Date.parse(b.signedAt||0)-Date.parse(a.signedAt||0))[0];const completion={finalHash,fileName,completedAt,lastSignedByUid:lastSigner?.uid||null,lastSignedBySignerId:lastSigner?.id||null,primaryStorageId:stored[0].id,files:stored,cryptographicEvidenceIds,signerEvidence:(cryptoResult?.evidence||[]).map(e=>({signerId:e.signerId,evidenceId:e.evidenceId,identityType:e.signerIdentityType||"firebase-uid"}))};completionStage="PERSIST_COMPLETION_RECORD";const beforeCompleted=await ctx.meta.get("envelopes",id);await ctx.meta.update("envelopes",id,{status:"Completed",completion,completionFailure:null,events:await chainEvents(events,{type:"envelope.completed",at:completedAt,finalHash,fileCount:stored.length,cryptographicEvidenceCount:cryptographicEvidenceIds.length})},{ifVersion:beforeCompleted._v});completionCommitted=true;committedCompletion=completion; /* Completion is now authoritative; downstream delivery must never enter the completion rollback path. */ if(cur.completion?.archivePending?.storageId){try{await ctx.storage.delete(cur.completion.archivePending.storageId)}catch(pendingCleanupError){ctx.logger?.error?.("SIGNATURE_ARCHIVE_PENDING_CLEANUP_FAILED",{envelopeId:id,errorType:String(pendingCleanupError?.name||"Error").slice(0,60)})}}let distribution=null;try{distribution=await recordFinalisationStage(ctx,id,"DISTRIBUTION",()=>distributeCompletedSignatureDocument(ctx,{...cur,status:"Completed"},completion,{bytes:finalBytes}))}catch(error){ctx.logger?.error?.("SIGNATURE_DISTRIBUTION_RECONCILIATION_FAILED",{envelopeId:id,errorType:String(error?.name||"Error")})}let personalCopies=null;if(!String(cur.externalReference||"").startsWith("STAFFFORM-")){try{personalCopies=await distributeCompletedPersonalCopies(ctx,{...cur,status:"Completed"},completion,{bytes:finalBytes})}catch(error){ctx.logger?.error?.("SIGNATURE_PERSONAL_COPY_RECONCILIATION_FAILED",{envelopeId:id,errorType:String(error?.name||"Error").slice(0,60)})}}let latestCompleted=await ctx.meta.get("envelopes",id);if(latestCompleted?.externalReference&&typeof ctx.persistCompletedSignatureEnvelope==="function"){try{await persistMirrorWithStatus(ctx,latestCompleted,latestCompleted.completion||completion)}catch(error){ctx.logger?.error?.("SIGNATURE_COMPLETION_MIRROR_SYNC_FAILED",{envelopeId:id,errorType:String(error?.name||"Error").slice(0,60)})}}latestCompleted=await ctx.meta.get("envelopes",id)||latestCompleted;return{ok:true,completed:true,completion:latestCompleted?.completion||completion,distribution,personalCopies}}catch(err){if(completionCommitted){try{ctx.logger?.error?.("SIGNATURE_POST_COMPLETION_PROCESSING_FAILED",{envelopeId:id,errorType:String(err?.name||"Error").slice(0,60)})}catch{}return{ok:true,completed:true,status:"Completed",completion:committedCompletion,distribution:null,personalCopies:null,distributionRecoveryRequired:true}}const failure={code:"COMPLETION_FAILED",stage:completionStage,errorType:String(err?.name||"Error").slice(0,60),failedAt:ctx.now().toISOString(),retryable:true};ctx.logger?.error?.("SIGNATURE_COMPLETION_FAILED",{envelopeId:id,stage:completionStage,errorType:failure.errorType,message:String(err?.message||err).replace(/Bearer\s+\S+/gi,"Bearer [REDACTED]").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[REDACTED EMAIL]").slice(0,180)});try{await rollbackCryptographicEvidence(ctx.meta,id)}catch{}let archivePending=null;if(finalBytes instanceof Uint8Array&&finalBytes.length&&finalHash&&fileName){try{const path=`IRPA Governance System/Document Archives/ARCHIVE_PENDING/${cleanSegment(cur.dataEnvironment,24)}/${cleanSegment(cur.classification||"Unclassified",40)}/${cleanSegment(cur.documentId,64)}/${cleanSegment(fileName,120)}`;const preserved=await ctx.storage.put({path,bytes:finalBytes,contentType:"application/pdf",metadata:{envelopeId:cur.id,documentId:cur.documentId,finalHash,state:"ARCHIVE_PENDING",environment:cur.dataEnvironment}});archivePending={storageId:preserved.id,path,finalHash,fileName,createdAt:ctx.now().toISOString(),environment:cur.dataEnvironment};}catch(preserveError){ctx.logger?.error?.("SIGNATURE_ARCHIVE_PENDING_PRESERVATION_FAILED",{envelopeId:id,errorType:String(preserveError?.name||"Error").slice(0,60)});}}for(const f of stored){try{await ctx.storage.delete(f.id)}catch{}}const latest=await ctx.meta.get("envelopes",id);const events=archivePending?await chainEvents(latest.events||[],{type:"envelope.archive_pending_preserved",at:archivePending.createdAt,environment:archivePending.environment,finalHash:archivePending.finalHash}):latest.events;await ctx.meta.update("envelopes",id,{status:"CompletionFailed",completion:archivePending?{archivePending}:latest.completion||null,completionFailure:failure,events},{ifVersion:latest._v});return{ok:false,completed:false,error:"COMPLETION_FAILED",failure,archivePending:Boolean(archivePending)}}}
 const owner=(e,u)=>e.createdBy===u.uid||u.isAdmin===true;
-export async function retryCompletion(ctx,user,id){const e=await ctx.meta.get("envelopes",id);if(!e||!owner(e,user))throw new HttpError(403,"Not authorized.");return finalizeEnvelope(ctx,id)}
-export async function retryCompletedDocumentDistribution(ctx,user,id){const envelope=await ctx.meta.get("envelopes",id);if(!envelope||!owner(envelope,user))throw new HttpError(403,"Not authorized.");await resolveEnvelopeFinalisationEnvironment(ctx,envelope);return retryFailedSignatureDistributions(ctx,user,id)}
-export async function voidEnvelope(ctx,user,id,reason){const e=await ctx.meta.get("envelopes",id);if(!e||!owner(e,user))throw new HttpError(403,"Not authorized.");if(e.status==="Completed")throw new HttpError(409,"A completed envelope cannot be voided.");await mutate(ctx,id,async c=>{if(c.status==="Completed")throw new HttpError(409,"A completed envelope cannot be voided.");for(const signer of c.signers||[])if(signer.identityType==="email-link"&&signer.emailLinkStatus!=="used"){signer.emailLinkTokenHistory=[...(signer.emailLinkTokenHistory||[]),{tokenHash:signer.tokenHash,status:"revoked",revokedAt:ctx.now().toISOString()}].slice(-10);signer.emailLinkStatus="revoked";signer.emailLinkSessionStatus="revoked";signer.emailLinkSessionHash=null;}return{patch:{status:"Voided",signers:c.signers,events:await chainEvents(c.events,{type:"envelope.voided",at:ctx.now().toISOString(),actor:user.uid,reason:cleanText(reason||"",300)})}}});return{ok:true,status:"Voided"}}
+export async function retryCompletion(ctx,user,id){const e=await ctx.meta.get("envelopes",id);const authorisedOwner=Boolean(user?.uid)&&(e?.createdBy===user.uid||e?.createdByUid===user.uid||e?.ownerUid===user.uid||user?.isAdmin===true);if(!e||!authorisedOwner)throw new HttpError(403,"Not authorized.");if(e.status==="CompletionFailed"){if(!Array.isArray(e.signers)||!e.signers.length||e.signers.some(signer=>signer?.status!=="Signed"))throw new HttpError(409,"Owner finalisation is available only after every required signer has signed.");if(!await verifyChain(e.events))throw new HttpError(409,"Signing audit chain failed verification; owner finalisation was stopped.");}else if(e.status!=="Completed")throw new HttpError(409,"Owner finalisation retry is available only for a failed completion after all required signers have signed.");return finalizeEnvelope(ctx,id)}
+export async function retryCompletedDocumentDistribution(ctx,user,id){const envelope=await ctx.meta.get("envelopes",id);if(!envelope||!owner(envelope,user))throw new HttpError(403,"Not authorized.");await resolveEnvelopeFinalisationEnvironment(ctx,envelope);const result=await retryFailedSignatureDistributions(ctx,user,id);const latest=await ctx.meta.get("envelopes",id)||envelope;if(latest.externalReference&&typeof ctx.persistCompletedSignatureEnvelope==="function"){await persistMirrorWithStatus(ctx,latest,latest.completion||envelope.completion,{force:true})}return result}
+export async function retryCompletedPersonalCopies(ctx,user,id){
+ const envelope=await ctx.meta.get("envelopes",id);
+ if(!envelope||!owner(envelope,user))throw new HttpError(403,"Not authorized.");
+ await resolveEnvelopeFinalisationEnvironment(ctx,envelope);
+ const result=await retryFailedPersonalCopies(ctx,user,id);
+ const latest=await ctx.meta.get("envelopes",id)||envelope;
+ if(latest.externalReference&&typeof ctx.persistCompletedSignatureEnvelope==="function"){
+  await persistMirrorWithStatus(ctx,latest,latest.completion||envelope.completion,{force:true});
+ }
+ return result;
+}
+export async function voidEnvelope(ctx,user,id,reason){const e=await ctx.meta.get("envelopes",id);if(!e||!owner(e,user))throw new HttpError(403,"Not authorized.");if(e.status==="Completed")throw new HttpError(409,"A completed envelope cannot be voided.");await mutate(ctx,id,async c=>{if(c.status==="Completed")throw new HttpError(409,"A completed envelope cannot be voided.");for(const signer of c.signers||[])if(signer.identityType==="email-link"&&signer.emailLinkStatus!=="used"){signer.emailLinkTokenHistory=[...(signer.emailLinkTokenHistory||[]),{tokenHash:signer.tokenHash,status:"revoked",revokedAt:ctx.now().toISOString()}].slice(-10);signer.emailLinkStatus="revoked";signer.emailLinkSessionStatus="revoked";signer.emailLinkSessionHash=null;signer.emailLinkSessions=(Array.isArray(signer.emailLinkSessions)?signer.emailLinkSessions:[]).map(session=>({...session,status:"revoked",revokedAt:ctx.now().toISOString()}));}return{patch:{status:"Voided",signers:c.signers,events:await chainEvents(c.events,{type:"envelope.voided",at:ctx.now().toISOString(),actor:user.uid,reason:cleanText(reason||"",300)})}}});return{ok:true,status:"Voided"}}
 
 export async function resendInvitation(ctx,user,id,signerId,options={}){
   const envelope=await ctx.meta.get("envelopes",id);
@@ -514,7 +657,7 @@ export async function resendInvitation(ctx,user,id,signerId,options={}){
     if(["Completed","Voided","Declined","Cancelled","Canceled"].includes(current.status))throw new HttpError(409,"A completed or cancelled signing envelope cannot send another link.");
     const signer=current.signers.find(s=>s.id===signerId);
     if(!signer||signer.status==="Signed")throw new HttpError(409,"This signer assignment can no longer receive another link.");
-    if(current.emailSigningModule!=="v2"&&(current.signingMode||"Sequential")==="Sequential"&&current.signers.some(s=>s.order<signer.order&&s.status!=="Signed"))throw new HttpError(409,"This signer is not yet at the current signing position.");
+    if((current.signingMode||"Sequential")==="Sequential"&&current.signers.some(s=>s.order<signer.order&&s.status!=="Signed"))throw new HttpError(409,"This signer is not yet at the current signing position. Later signers cannot be emailed early.");
     const lock=signer.resendAttempt;
     if(current.emailSigningModule!=="v2"&&lock&&Number.isFinite(Date.parse(String(lock.startedAt||"")))&&now.getTime()-Date.parse(lock.startedAt)<10*60*1000)throw new HttpError(409,"A signing invitation resend is already in progress for this signer. Refresh delivery status before retrying.");
     Object.assign(signer,current.emailSigningModule==="v2"?reserveEmailSigningResend(signer,attemptId,now):{...signer,resendAttempt:{id:attemptId,startedAt:now.toISOString()}});
@@ -540,7 +683,7 @@ export async function resendInvitation(ctx,user,id,signerId,options={}){
     signer.tokenHistory=[...(signer.tokenHistory||[]),{tokenHash:signer.tokenHash,status:"replaced",replacedAt:now.toISOString()}].slice(-20);
     if(signer.identityType==="email-link"){
       signer.emailLinkTokenHistory=[...(signer.emailLinkTokenHistory||[]).map(item=>({...item,status:"replaced",replacedAt:now.toISOString()})),{tokenHash:signer.tokenHash,status:"replaced",replacedAt:now.toISOString()}].slice(-20);
-      signer.emailLinkStatus="issued";signer.emailLinkSessionStatus="revoked";signer.emailLinkSessionHash=null;signer.emailLinkSessionExpiresAt=null;delete signer.tokenExpiresAt;delete signer.emailLinkExpiresAt;signer.emailLinkAttemptCount=0;signer.emailLinkOpenCount=0;signer.emailLinkIpAttempts={};signer.emailLinkLastIpHash=null;signer.emailLinkOpenedAt=null;
+      signer.emailLinkStatus="issued";signer.emailLinkSessionStatus="revoked";signer.emailLinkSessionHash=null;signer.emailLinkSessionExpiresAt=null;signer.emailLinkSessions=[];delete signer.tokenExpiresAt;delete signer.emailLinkExpiresAt;signer.emailLinkAttemptCount=0;signer.emailLinkOpenCount=0;signer.emailLinkIpAttempts={};signer.emailLinkLastIpHash=null;signer.emailLinkOpenedAt=null;
     }
     if(current.emailSigningModule==="v2"&&emailLink){
       const committed=await commitEmailSigningResend(signer,{attemptId,tokenHash:await sha256Hex(secret),now,emailHash:await sha256Hex(String(signer.email||"").trim().toLowerCase())});
@@ -592,7 +735,7 @@ export async function revokeInvitation(ctx,user,id,signerId){
     if(!signer||signer.identityType!=="email-link")throw new HttpError(404,"Signer assignment not found.");
     if(signer.emailLinkStatus==="used")throw new HttpError(409,"A used signing link cannot be revoked.");
     signer.emailLinkTokenHistory=[...(signer.emailLinkTokenHistory||[]),{tokenHash:signer.tokenHash,status:"revoked",revokedAt:ctx.now().toISOString()}].slice(-10);
-    signer.emailLinkStatus="revoked";signer.emailLinkSessionStatus="revoked";signer.emailLinkSessionHash=null;signer.invitation="Revoked";
+    signer.emailLinkStatus="revoked";signer.emailLinkSessionStatus="revoked";signer.emailLinkSessionHash=null;signer.emailLinkSessions=(Array.isArray(signer.emailLinkSessions)?signer.emailLinkSessions:[]).map(session=>({...session,status:"revoked",revokedAt:ctx.now().toISOString()}));signer.invitation="Revoked";
     return{patch:{signers:current.signers,events:await chainEvents(current.events,{type:"email_link.revoked",signerId,actor:user.uid,at:ctx.now().toISOString()})}};
   });
   return{ok:true,envelopeId:id,signerId,status:"revoked"};
@@ -605,15 +748,14 @@ export async function getEnvelopeStatus(ctx,user,id){
  const completionFailure=e.status==="CompletionFailed"?(e.completionFailure||{}):null;const completionFailureMessage=completionFailure?(()=>{const stage=String(completionFailure.stage||"NOT_RECORDED").replace(/[^A-Z0-9_]/g,"").slice(0,48);const errorType=String(completionFailure.errorType||"UnknownError").replace(/[^A-Za-z0-9_]/g,"").slice(0,48);const failedAt=typeof completionFailure.failedAt==="string"?completionFailure.failedAt:"time not recorded";const retryable=completionFailure.retryable===true?"A controlled owner retry is available.":"A controlled retry is not confirmed as safe.";return `Document completion failed at stage ${stage} (${errorType}) at ${failedAt}. ${retryable} Signer records have been retained.`;})():null;
  let mirrorSync={status:"not-linked",documentStatus:e.status};
  if(e.externalReference){
-  if(!await verifyChain(e.events))throw new HttpError(409,"Signing audit chain failed verification.");
+  if(!Array.isArray(e.events)||!e.events.length||!await verifyChain(e.events))throw new HttpError(409,"Signing audit chain failed verification.");
   if(e.status==="Completed"){
    if(!Array.isArray(e.signers)||!e.signers.length||e.signers.some(signer=>signer.status!=="Signed"))throw new HttpError(409,"The Gateway completion record does not show every required signer as signed.");
    const completion=e.completion||{};
    if(!completion.finalHash||!completion.primaryStorageId||!completion.completedAt)throw new HttpError(409,"Verified completion evidence or the signed PDF reference is missing.");
    const signedPdf=await ctx.storage.get(completion.primaryStorageId);
    if(!signedPdf||await sha256Hex(signedPdf)!==completion.finalHash)throw new HttpError(409,"The completed signed PDF failed its integrity check.");
-   const signerCopies=e.signers.every(signer=>(completion.files||[]).some(file=>file?.kind==="signer-copy"&&file.signerId===signer.id&&file.id));
-   if(!signerCopies)throw new HttpError(409,"A required completed signer archive copy is missing.");
+   // Personal My Documents copies are tracked independently and are not a prerequisite for authoritative completion or status retrieval.
    if(typeof ctx.persistCompletedSignatureEnvelope!=="function")mirrorSync={status:"unavailable",documentStatus:e.status};
    else{
     const mirrored=await persistMirrorWithStatus(ctx,e,completion,{force:true});
@@ -631,7 +773,7 @@ export async function getEnvelopeStatus(ctx,user,id){
   }else mirrorSync={status:"unavailable",documentStatus:e.status};
  }
  if(mirrorSync.status==="failed")throw new HttpError(502,"Gateway status was retrieved, but Firebase status synchronization failed. Retry the document refresh.");
- const last=e.events?.at(-1)||null;const lastEvent=last?{type:last.type||"event",at:last.at||null,signerId:last.signerId||null,deliveryStatus:last.deliveryStatus||null}:null;return{ok:true,envelopeId:id,documentId:e.documentId,status:e.status,completionFailure:e.completionFailure||null,completionFailureMessage,mirrorSync,mirrorStatus:e.mirrorStatus||null,mirrorError:e.mirrorError||null,mirrorAttempts:Number(e.mirrorAttempts||0),signers:e.signers.map(s=>{
+ const personalCopyRows=(await ctx.meta.list("signaturePersonalCopies")).filter(row=>row.envelopeId===id);const last=e.events?.at(-1)||null;const lastEvent=last?{type:last.type||"event",at:last.at||null,signerId:last.signerId||null,deliveryStatus:last.deliveryStatus||null}:null;return{ok:true,envelopeId:id,documentId:e.documentId,status:e.status,completionFailure:e.completionFailure||null,completionFailureMessage,mirrorSync,mirrorStatus:e.mirrorStatus||null,mirrorError:e.mirrorError||null,mirrorAttempts:Number(e.mirrorAttempts||0),signers:e.signers.map(s=>{
   const signerEvents=(e.events||[]).filter(event=>event.signerId===s.id);
   const stages=signerEvents.filter(event=>event.type==="email_link.stage");
   const latestFailure=[...stages].reverse().find(event=>event.outcome==="failure");
@@ -641,9 +783,22 @@ export async function getEnvelopeStatus(ctx,user,id){
   const deliveryState=failedAfterAcceptance?"Failed":latestAccepted?"Accepted by the mail server":sentEvent?"Sent":s.invitation==="Failed"?"Failed":s.invitation==="Sent"?"Sent":"Not sent";
   const deliveryLabel=deliveryState==="Accepted by the mail server"?"Accepted by the mail server ("+(latestAccepted?.smtpReplyCategory||"UNKNOWN")+" · "+(latestAccepted?.at||"time not recorded")+")":deliveryState==="Failed"?"Failed ("+(latestFailure?.stage||s.deliveryStageCode||"SUBMIT")+")":deliveryState;
   return {id:s.id,name:s.name,email:s.email,title:s.title||"",roleAssignments:s.roleAssignments||[],order:s.order,status:s.status,signedAt:s.signedAt||null,invitation:deliveryLabel,invitationStatus:s.invitation,identityType:s.identityType||"account",emailLinkStatus:s.emailLinkStatus||null,emailLinkSessionStatus:s.emailLinkSessionStatus||null,deliveryStageCode:failedAfterAcceptance?(latestFailure?.stage||s.deliveryStageCode||"SUBMIT"):s.deliveryStageCode||null,delivery:{state:deliveryState,acceptedAt:latestAccepted?.at||null,smtpReplyCategory:latestAccepted?.smtpReplyCategory||null,failureStageCode:failedAfterAcceptance?(latestFailure?.stage||"SUBMIT"):null,stages:stages.map(event=>({stageCode:event.stage,outcome:event.outcome,smtpReplyCategory:event.smtpReplyCategory||"UNKNOWN",at:event.at||null}))},emailLinkExpiresAt:s.emailLinkExpiresAt||null,linkExpiresAt:s.tokenExpiresAt||s.emailLinkExpiresAt||e.expiresAt,linkExpired:Boolean((Date.parse(String(s.tokenExpiresAt||s.emailLinkExpiresAt||e.expiresAt||""))||0)<=ctx.now().getTime())};
-}),lastEvent,completion:e.completion?{finalHash:e.completion.finalHash,completedAt:e.completion.completedAt,files:e.completion.files}:null,eventCount:e.events.length,auditChainValid:await verifyChain(e.events),distribution:await getSignatureDistributionSummary(ctx,id)}}
+}),lastEvent,completion:e.completion?{finalHash:e.completion.finalHash,completedAt:e.completion.completedAt,files:e.completion.files}:null,eventCount:e.events.length,auditChainValid:await verifyChain(e.events),distribution:await getSignatureDistributionSummary(ctx,id,e),personalCopies:personalCopyRows.map(row=>({copyKind:row.copyKind||"recipient-copy",status:row.status||"Not Attempted",attempts:Number(row.attempts||0),lastAttemptAt:row.lastAttemptAt||null,storedAt:row.storedAt||null,lastError:row.lastError||null}))}}
+export async function getCompletedDocumentForOwner(ctx,user,id){
+ const e=await ctx.meta.get("envelopes",id);
+ const authorised=Boolean(user?.uid)&&(e?.createdBy===user.uid||e?.createdByUid===user.uid||e?.ownerUid===user.uid);
+ if(!e||!authorised)throw new HttpError(403,"Not authorized.");
+ if(e.status!=="Completed")throw new HttpError(409,"The authoritative completed document is not available.");
+ if(!Array.isArray(e.signers)||!e.signers.length||e.signers.some(signer=>signer?.status!=="Signed"))throw new HttpError(409,"Every required signer must be signed before the completed document can be read.");
+ if(!Array.isArray(e.events)||!e.events.length||!await verifyChain(e.events))throw new HttpError(409,"Signing audit chain failed verification.");
+ const completion=e.completion||{};
+ if(!completion.finalHash||!completion.primaryStorageId||!completion.completedAt)throw new HttpError(409,"Verified completion evidence or the signed PDF reference is missing.");
+ const bytes=await ctx.storage.get(completion.primaryStorageId);
+ if(!(bytes instanceof Uint8Array)||!bytes.length||await sha256Hex(bytes)!==completion.finalHash)throw new HttpError(409,"The completed signed PDF failed its SHA-256 integrity check.");
+ return{bytes,hash:completion.finalHash,fileName:completion.fileName||"completed-signed-document.pdf",completedAt:completion.completedAt};
+}
 export async function resyncMirror(ctx,user,id){const e=await ctx.meta.get("envelopes",id);if(!e||!owner(e,user))throw new HttpError(403,"Not authorized.");if(e.status!=="Completed"||!e.externalReference||!e.completion)throw new HttpError(409,"Only completed linked envelopes can be resynchronized.");if(typeof ctx.persistCompletedSignatureEnvelope!=="function")throw new HttpError(503,"Signature mirror persistence is not configured.");await persistMirrorWithStatus(ctx,e,e.completion);const updated=await ctx.meta.get("envelopes",id);return{ok:true,envelopeId:id,status:updated?.status||"Completed",mirrorStatus:updated?.mirrorStatus||"Pending",mirrorError:updated?.mirrorError||null,mirrorAttempts:Number(updated?.mirrorAttempts||0)}}
 export async function persistMirrorWithStatus(ctx,envelope,completion,{force=false}={}){const id=envelope.id;const now=ctx.now();const nextAt=Number(new Date(envelope.mirrorNextRetryAt||0));if(!force&&envelope.mirrorStatus==="Pending"&&Number.isFinite(nextAt)&&nextAt>now.getTime())return false;const attempts=Number(envelope.mirrorAttempts||0)+1;try{await ctx.persistCompletedSignatureEnvelope({envelope,completion});await ctx.meta.update("envelopes",id,{mirrorStatus:"Completed",mirrorError:null,mirrorAttempts:attempts,mirrorNextRetryAt:null,mirrorUpdatedAt:now.toISOString()});return true}catch(error){const message=String(error?.message||error).slice(0,300);const delayMs=Math.min(60*60*1000,30*1000*Math.pow(2,Math.min(attempts-1,7)));try{const latest=await ctx.meta.get("envelopes",id);if(latest)await ctx.meta.update("envelopes",id,{mirrorStatus:"Pending",mirrorError:message,mirrorAttempts:attempts,mirrorNextRetryAt:new Date(now.getTime()+delayMs).toISOString(),mirrorUpdatedAt:now.toISOString()},{ifVersion:latest._v})}catch(statusError){ctx.logger?.error?.("SIGNATURE_MIRROR_STATUS_PERSIST_FAILED",{envelopeId:id,message:String(statusError?.message||statusError).slice(0,200)})}ctx.logger?.error?.("SIGNATURE_PORTAL_COMPLETION_PERSIST_FAILED",{envelopeId:envelope.externalReference,gatewayEnvelopeId:id,message,attempts});return false}}
-export async function getSigningStatus(ctx,token,user=null){const{env,signer}=await load(ctx,token);const privileged=Boolean(user?.uid)&&(user.uid===env.createdBy||user.isAdmin===true);if(!privileged)assertSignerAuthentication(signer,user);if(!await verifyChain(env.events))throw new HttpError(409,"Signing audit chain failed verification.");const completion=env.completion?{finalHash:env.completion.finalHash,completedAt:env.completion.completedAt,primaryStorageId:env.completion.primaryStorageId,fileName:env.completion.fileName,signedFileReference:env.completion.primaryStorageId,files:(env.completion.files||[]).filter(file=>file?.kind==="archive"||(file?.kind==="signer-copy"&&file.signerId===signer.id)),cryptographicEvidenceIds:env.completion.cryptographicEvidenceIds||[]}:null;const distribution=await getSignatureDistributionSummary(ctx,env.id);return{ok:true,envelopeId:env.id,externalReference:env.externalReference||null,documentId:env.documentId,status:env.status,distribution:{complete:distribution.complete,sent:distribution.sent,total:distribution.total},signingMode:env.signingMode||"Sequential",signer:{id:signer.id,uid:signer.uid||null,status:signer.status},signers:env.signers.map(s=>({id:s.id,uid:privileged||s.id===signer.id?(s.uid||null):null,name:s.name,order:s.order,status:s.status,signedAt:s.signedAt||null})),completion,eventCount:env.events.length,auditChainValid:await verifyChain(env.events)}}
-export async function verifySigningPdf(ctx,token,user,bytes){const{env,signer}=await load(ctx,token);assertSignerAuthentication(signer,user);if(!await verifyChain(env.events))throw new HttpError(409,"Signing audit chain failed verification.");if(env.status!=="Completed"||!env.completion?.finalHash)throw new HttpError(409,"The signing envelope is not completed.");if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>12*1024*1024)throw new HttpError(413,"A completed PDF of at most 12 MB is required.");const actualHash=await sha256Hex(bytes);if(actualHash!==env.completion.finalHash)throw new HttpError(409,"The provided PDF does not match the completed envelope hash.");return{ok:true,verified:true,envelopeId:env.id,externalReference:env.externalReference||null,documentHash:actualHash,cryptographicEvidenceIds:env.completion.cryptographicEvidenceIds||[]}}
-export async function getSigningEvidence(ctx,token,user=null){const{env,signer}=await load(ctx,token);assertSignerAuthentication(signer,user);if(!await verifyChain(env.events))throw new HttpError(409,"Signing audit chain failed verification.");if(env.status!=="Completed"||!env.completion?.finalHash)throw new HttpError(409,"Cryptographic evidence is available only after successful completion.");const rows=await ctx.meta.list("cryptographicEvidence"),matches=(rows||[]).filter(e=>e?.envelopeId===env.id&&(signer.uid?e?.signerUid===signer.uid:(e?.signerId===signer.id&&e?.signerIdentityType==="email-link"&&e?.signerIdentityHash===signer.emailHash)));if(!matches.length)throw new HttpError(404,"Cryptographic signing evidence is not available for this signer.");const verified=[];for(const evidence of matches){let valid=false;try{const publicKey=await importPublicKeyJwk(evidence.publicKeyJwk);valid=await verifyCryptographicEvidence(evidence,{documentHash:env.completion.finalHash,signerUid:signer.uid||null,signerIdentityType:signer.identityType,signerIdentityHash:signer.emailHash||null,publicKey})}catch{}if(!valid)throw new HttpError(409,"Persisted cryptographic evidence failed verification.");verified.push(evidence)}return{ok:true,envelopeId:env.id,externalReference:env.externalReference||null,documentHash:env.completion.finalHash,evidence:verified,auditChainValid:await verifyChain(env.events)}}
+export async function getSigningStatus(ctx,token,user=null){const{env,signer}=await load(ctx,token);const privileged=Boolean(user?.uid)&&(user.uid===env.createdBy||user.isAdmin===true);if(!privileged)assertSignerAuthentication(signer,user,env);if(!await verifyChain(env.events))throw new HttpError(409,"Signing audit chain failed verification.");const completion=env.completion?{finalHash:env.completion.finalHash,completedAt:env.completion.completedAt,primaryStorageId:env.completion.primaryStorageId,fileName:env.completion.fileName,signedFileReference:env.completion.primaryStorageId,files:(env.completion.files||[]).filter(file=>file?.kind==="archive"||(file?.kind==="signer-copy"&&file.signerId===signer.id)||(file?.kind==="owner-copy"&&env.createdBy===(signer.profileUid||signer.uid))),cryptographicEvidenceIds:env.completion.cryptographicEvidenceIds||[]}:null;const distribution=await getSignatureDistributionSummary(ctx,env.id,env);return{ok:true,envelopeId:env.id,externalReference:env.externalReference||null,documentId:env.documentId,status:env.status,distribution:{complete:distribution.complete,sent:distribution.sent,total:distribution.total},signingMode:env.signingMode||"Sequential",signer:{id:signer.id,uid:signer.uid||null,status:signer.status},signers:env.signers.map(s=>({id:s.id,uid:privileged||s.id===signer.id?(s.uid||null):null,name:s.name,order:s.order,status:s.status,signedAt:s.signedAt||null})),completion,eventCount:env.events.length,auditChainValid:await verifyChain(env.events)}}
+export async function verifySigningPdf(ctx,token,user,bytes){const{env,signer}=await load(ctx,token);assertSignerAuthentication(signer,user,env);if(!await verifyChain(env.events))throw new HttpError(409,"Signing audit chain failed verification.");if(env.status!=="Completed"||!env.completion?.finalHash)throw new HttpError(409,"The signing envelope is not completed.");if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>12*1024*1024)throw new HttpError(413,"A completed PDF of at most 12 MB is required.");const actualHash=await sha256Hex(bytes);if(actualHash!==env.completion.finalHash)throw new HttpError(409,"The provided PDF does not match the completed envelope hash.");return{ok:true,verified:true,envelopeId:env.id,externalReference:env.externalReference||null,documentHash:actualHash,cryptographicEvidenceIds:env.completion.cryptographicEvidenceIds||[]}}
+export async function getSigningEvidence(ctx,token,user=null){const{env,signer}=await load(ctx,token);assertSignerAuthentication(signer,user,env);if(!await verifyChain(env.events))throw new HttpError(409,"Signing audit chain failed verification.");if(env.status!=="Completed"||!env.completion?.finalHash)throw new HttpError(409,"Cryptographic evidence is available only after successful completion.");const rows=await ctx.meta.list("cryptographicEvidence"),matches=(rows||[]).filter(e=>e?.envelopeId===env.id&&(signer.uid?e?.signerUid===signer.uid:(e?.signerId===signer.id&&e?.signerIdentityType==="email-link"&&e?.signerIdentityHash===signer.emailHash)));if(!matches.length)throw new HttpError(404,"Cryptographic signing evidence is not available for this signer.");const verified=[];for(const evidence of matches){let valid=false;try{const publicKey=await importPublicKeyJwk(evidence.publicKeyJwk);valid=await verifyCryptographicEvidence(evidence,{documentHash:env.completion.finalHash,signerUid:signer.uid||null,signerIdentityType:signer.identityType,signerIdentityHash:signer.emailHash||null,publicKey})}catch{}if(!valid)throw new HttpError(409,"Persisted cryptographic evidence failed verification.");verified.push(evidence)}return{ok:true,envelopeId:env.id,externalReference:env.externalReference||null,documentHash:env.completion.finalHash,evidence:verified,auditChainValid:await verifyChain(env.events)}}

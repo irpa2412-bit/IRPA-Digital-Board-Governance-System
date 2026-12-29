@@ -5,12 +5,12 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-11-22T18:06:00.000Z",
-  "expiresAt": "2026-11-25T18:06:00.000Z",
-  "lastActivityAt": "2026-11-22T18:13:01Z",
+  "openedAt": "2026-12-27T22:03:16.595Z",
+  "expiresAt": "2026-12-30T22:03:16.595Z",
+  "lastActivityAt": "2026-12-27T22:03:16.595Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorised 72-hour Signature Portal repair for finalisation-stage recording and a write-isolated dry-run diagnosis, followed by a separately shipped owner/admin retry control. Preserve the affected envelope's 12 verified signatures, source hash and signing audit chain.",
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-approved narrow shared-file scope addition for owner-controlled personal signing-portal deletion: src/firebase/signaturePlatform.js. The owner renewal command is recorded at https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1477#issuecomment-7909755916. The 72-hour repair window opened 2026-12-21T10:57:56.431Z and expires 2026-12-24T10:57:56.431Z. The helper does not change signing tokens, sessions, invitations, signer authority, signatures, hashes, certificates or authoritative archives. Existing Signature Portal lock tests remain mandatory. Owner-authorised Email-link E-signature pathway replacement: select the existing reusable v2 invitation/session lifecycle for new email-link envelopes; preserve existing envelope versions, signer feature set, token/session/resend/field/signature/PDF/hash/certificate/archive/audit semantics.\nOwner-authorised co-owner scope for the shared Meeting Portal daily-attendance owner-first signing handoff. Exact shared file: src/firebase/meetingAttendanceSigning.js. Authenticated owner-first signing uses GatewaySigningPortal via gatewayToken; external guest emailSignToken flow and all signing semantics remain unchanged.\nOwner approval on 2026-12-25: explicit 72-hour Signature Portal repair window for Confidential Payment Sheet Signing (PDF), including payment-only palette and masking, irreversible signer copies, no original disclosure, payer-controlled amount/currency/method, encrypted particulars, mobile verification, simultaneous invitations, row-isolated signing, immediate requester notification, requester and Finance PDFs, row-level payment controls, hashes, dedicated Gateway modules/UI/routes/storage/tests/change records. Preserve all non-payment signing behavior. No Firestore rules publication, flags, merge, deployment or production data. DIO full-sheet access is read-only with append-only comments.\nPayment signer and owner collection links are routed through the existing Signature Portal component and portal deep-link parameter; no shared application-shell or Meeting Portal route is modified. Owner-approved 28 December 2026 testing scope: keep the Payment Sheet authorisation pane continuously visible with an explicit no-items reason; resolve Payment Sheet requester eligibility from active Member/Employee register identity, including the registered IT Specialist role; preserve existing requester access, signer privacy, authoriser steps and email-link signing. Verify the IT Specialist create/send → signer sign → authoriser decision route in isolated tests.",
   "scope": [
     "src/pages/SignaturePlatform.jsx",
     "src/pages/SignaturePlatformWithUpload.jsx",
@@ -32,7 +32,60 @@
     "drive-gateway/src/signing.mjs",
     "drive-gateway/tests/signature-finalisation-recovery.test.mjs",
     "tests/signature-recovery-owner-panel-finalisation.test.mjs",
-    "docs/signature-recovery/finalisation-recovery-change-record-2026-11-22.md"
+    "docs/signature-recovery/finalisation-recovery-change-record-2026-11-22.md",
+    "src/firebase/signatureStorage.js",
+    "drive-gateway/src/router.mjs",
+    "drive-gateway/src/signatureDistribution.mjs",
+    "drive-gateway/tests/completed-document-route.test.mjs",
+    "drive-gateway/src/index.js",
+    "drive-gateway/tests/signature-distribution.test.mjs",
+    "docs/signature-recovery/signature-email-link-distribution-change-record-2026-11-24.md",
+    "src/App.jsx",
+    "scripts/meeting-portal-fixture-isolation-guard.sh",
+    "scripts/portal-protection-smoke.mjs",
+    "src/components/OrganisationalRelationshipSupport.jsx",
+    "firestore.rules",
+    "src/pages/OrganisationalWorkingRelationships.jsx",
+    "src/governance/organisationalRelationships.js",
+    "src/pages/AuthorizationWorkflow.jsx",
+    "src/firebase/authorizationWorkflow.js",
+    "src/firebase/workflowLinks.js",
+    "src/components/SharedDocumentUpload.jsx",
+    "src/styles/portal-readability-standard.css",
+    "src/firebase/auth.js",
+    "src/styles/tokens.css",
+    "src/components/DocumentRetrievalAccessPoint.jsx",
+    "src/components/FinanceAccountingEngine.jsx",
+    "src/components/FinanceDonorControlCockpit.jsx",
+    "src/components/DonorFunderRelations.jsx",
+    "src/firebase/signaturePlatform.js",
+    "drive-gateway/src/emailSigning/",
+    "drive-gateway/src/emailSigningLinks.mjs",
+    "drive-gateway/tests/email-signing-contract.test.mjs",
+    "drive-gateway/tests/email-signing-links.test.mjs",
+    "drive-gateway/tests/email-signing-links.integration.test.mjs",
+    "drive-gateway/tests/e2e.test.mjs",
+    "src/pages/EmailSigningReadOnlyPage.jsx",
+    ".github/workflows/email-signing-contract.yml",
+    "src/firebase/meetingAttendanceSigning.js",
+    "drive-gateway/src/paymentSheet.mjs",
+    "drive-gateway/tests/payment-sheet.test.mjs",
+    "src/components/PaymentSheetPalette.jsx",
+    "docs/signature-recovery/confidential-payment-sheet-signing-change-record-2026-12-25.md",
+    "src/utils/signature/paymentSheetRoute.mjs",
+    "tests/payment-sheet-route.test.mjs",
+    "src/components/PaymentSheetSignaturePad.jsx",
+    "src/pages/PaymentSheetAuthorisationInbox.jsx",
+    "drive-gateway/src/paymentSheetRouter.mjs",
+    "drive-gateway/src/featureModuleDispatcher.mjs",
+    "drive-gateway/tests/payment-sheet-structured-route.test.mjs",
+    "drive-gateway/tests/feature-module-dispatcher.test.mjs",
+    "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs",
+    "drive-gateway/tests/payment-sheet-durable-object.workerd.test.mjs",
+    "tests/signature-palette-signer-management.test.mjs",
+    "tests/browser/signature-type-palette-gate.spec.mjs",
+    "tests/browser/signature-type-palette-harness.jsx",
+    "tests/payment-sheet-fixtures/gateway-server.mjs"
   ],
   "activityLog": [
     {
@@ -75,6 +128,189 @@
       "at": "2026-11-22T18:13:01Z",
       "action": "owner-approved-scope-amendment",
       "description": "Owner rejects moving Completed after distribution; approves envelope-level distribution status and failed-recipient-only resend as a separate PR. Completed remains independent of email delivery. Work sequence: stage recording + no-write dry run, distribution status, retry."
+    },
+    {
+      "at": "2026-11-24T06:25:00Z",
+      "action": "owner-authorised-scope-amendment",
+      "description": "Owner-authorised 24 November 2026 scope extension for the completed-document tracking register: add a document-owner-only reader for the authoritative completed PDF after Gateway status, required signer states, audit chain and SHA-256 are verified; expose existing recipient email and personal-copy delivery states; allow the owner to initiate first delivery for not-attempted recipients and retry failed recipients only. Existing distribution service continues to skip Sent and Unknown outcomes. No meeting workflow, signing identity, token, signer, field, stamp, PDF construction, hash algorithm, certificate, archive or Firestore rules behavior is changed.",
+      "prNumber": 948,
+      "files": [
+        "src/pages/SignaturePlatform.jsx",
+        "src/firebase/signatureStorage.js",
+        "drive-gateway/src/router.mjs",
+        "drive-gateway/src/signatureDistribution.mjs",
+        "drive-gateway/tests/completed-document-route.test.mjs"
+      ]
+    },
+    {
+      "at": "2026-11-24T08:11:25Z",
+      "action": "owner-authorised-automatic-signature-distribution-repair",
+      "description": "Owner authorised repair of automatic completion distribution without affecting available systems. Scope: stable recipient identity per signer position (not email), all invited signer positions, at most three automatic retries for known transient SMTP failures, per-attempt SMTP stage recording and personal copies for eligible profile holders. Preserve existing manual tracking, backup-first recovery, retry and fallback designs. Completed remains independent of email delivery. No SMTP settings/secrets/bindings, Firestore rules, signing identity/tokens/sessions, PDF/hash/certificate/archive logic or production records may be changed.",
+      "files": [
+        "drive-gateway/src/signatureDistribution.mjs",
+        "drive-gateway/src/index.js",
+        "drive-gateway/tests/signature-distribution.test.mjs",
+        "docs/signature-recovery/signature-email-link-distribution-change-record-2026-11-24.md",
+        "docs/signature-recovery/finalisation-recovery-change-record-2026-11-22.md",
+        "docs/portal-protection/records/signature-portal.json",
+        "docs/portal-protection/windows/signature-portal.json"
+      ]
+    },
+    {
+      "at": "2026-11-24T08:57:03Z",
+      "action": "clarify-independent-email-and-my-documents-delivery-trails",
+      "description": "Owner requires the participant email-PDF delivery trail to remain distinct from the My Documents personal-copy trail. Separate records, statuses, retry decisions and failure reporting; either channel must continue if the other fails. Implemented independent error handling in the owner-triggered retry path and added a two-direction failure-isolation test.",
+      "files": [
+        "drive-gateway/src/signatureDistribution.mjs",
+        "drive-gateway/tests/signature-distribution.test.mjs",
+        "docs/signature-recovery/signature-email-link-distribution-change-record-2026-11-24.md"
+      ]
+    },
+    {
+      "at": "2026-11-27T17:41:34.000Z",
+      "action": "owner-authorised coordinated shared-file protection cycle",
+      "description": "Independent Signature Portal Change Record, smoke and lock-test cycle for the shared src/App.jsx dependency. Scope is limited to the common shell; portal-specific internals and protections remain unchanged."
+    },
+    {
+      "at": "2026-11-27T19:18:44.436Z",
+      "action": "owner-authorised shared protection-cycle diagnostic visibility extension",
+      "description": "Added the shared portal smoke reporter to the exact scope so failures expose complete assertion output; all seven owner lock tests remain mandatory."
+    },
+    {
+      "at": "2026-12-01T07:41:00.902Z",
+      "action": "owner-authorized-renewal",
+      "description": "Owner-authorized 72-hour repair-window renewal for PR #1037: restore explicit role selection in the shared application shell. Existing scope and portal-specific controls remain unchanged; no security rules, roles, revocations, signatures or audit records are modified."
+    },
+    {
+      "at": "2026-12-06T18:19:15.000Z",
+      "action": "Executive Director-approved 72-hour renewal for PR #1098",
+      "description": "Renewed for exactly 72 hours to verify the shared document upload component and its legacy fallback. No policy gates, portal permissions, Firestore rules, records, signatures or data are weakened or changed."
+    },
+    {
+      "at": "2026-12-08T04:34:01.916Z",
+      "expiresAt": "2026-12-11T04:34:01.916Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal documents pathway rebuild, canary verification and rollout",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1128#issuecomment-7506032213",
+      "command": "renew",
+      "reason": "documents pathway rebuild, canary verification and rollout",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-14T08:41:43.461Z",
+      "expiresAt": "2026-12-17T08:41:43.461Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692632740",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-14T08:44:12.972Z",
+      "expiresAt": "2026-12-17T08:44:12.972Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692692048",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-16T17:28:49Z",
+      "action": "owner-authorised-shared-archive-inbox-extension",
+      "description": "Owner instruction: “Please proceed with the plan for all the archives and profiles.” Shared component scope extension is limited to controlled archive inbox presentation, pagination and secure PDF preview; no role, Firestore rule, document or archive record changes."
+    },
+    {
+      "at": "2026-12-17T20:37:05.369Z",
+      "expiresAt": "2026-12-20T20:37:05.369Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal I am authorizing the extension of 72 more hours for PR #1356",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820178400",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1356",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-18T06:19:54.123Z",
+      "expiresAt": "2026-12-21T06:19:54.123Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal I am authorizing the extension of 72 more hours for PR #1369",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832176351",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1369",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-19T06:40:03.105Z",
+      "action": "owner-authorised-finance-shared-approval-extension",
+      "description": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Exact shared files: firestore.rules, src/components/FinanceAccountingEngine.jsx, src/components/FinanceDonorControlCockpit.jsx, src/components/DonorFunderRelations.jsx"
+    },
+    {
+      "at": "2026-12-21T10:57:56.431Z",
+      "expiresAt": "2026-12-24T10:57:56.431Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal narrow shared client helper scope for owner-controlled personal signing-portal deletion; preserve all existing signing and archive invariants and Signature Portal lock tests.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1477#issuecomment-7909755916",
+      "command": "renew",
+      "reason": "narrow shared client helper scope for owner-controlled personal signing-portal deletion; preserve all existing signing and archive invariants and Signature Portal lock tests.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-21T18:10:56.353Z",
+      "action": "owner-authorised-email-link-pathway-rebuild-scope",
+      "description": "Added the existing reusable email-link v2 module, link-token compatibility helper, Gateway route, email signer page and its contract/integration/end-to-end tests to the Signature Portal scope. No signing features or existing records are changed."
+    },
+    {
+      "at": "2026-12-21T18:34:00Z",
+      "action": "owner-authorised-meeting-owner-first-gateway-handoff-coscope",
+      "description": "Added src/firebase/meetingAttendanceSigning.js to the exact Signature Portal co-owner scope for the authenticated daily-attendance owner-first Gateway handoff. Meeting Portal independently records the same shared file and retains its own lock tests. External guest signing, signer authority, tokens, sessions, signatures, audit and document semantics remain unchanged."
+    },
+    {
+      "at": "2026-12-24T13:40:40.666Z",
+      "expiresAt": "2026-12-27T13:40:40.666Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal Continue the approved cross-portal readability and information architecture repair in PR #1588; preserve existing scope, prohibitions, baseline evidence and lock tests.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1588#issuecomment-8034675213",
+      "command": "renew",
+      "reason": "Continue the approved cross-portal readability and information architecture repair in PR #1588; preserve existing scope, prohibitions, baseline evidence and lock tests.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-25T08:40:14.982Z",
+      "expiresAt": "2026-12-28T08:40:14.982Z",
+      "actor": "irpa2412-bit",
+      "action": "owner-approved-72-hour-payment-sheet-signing-window",
+      "description": "Owner explicitly approved the complete Confidential Payment Sheet Signing (PDF) repair scope. This amendment overrides earlier Signature Portal prohibitions only for the named payment-only workflow and files; all existing non-payment signing behavior, lock tests, authentication, audit and deployment gates remain mandatory. No rules publication, flags, merge, deployment or production data."
+    },
+    {
+      "at": "2026-12-27T07:02:39.616Z",
+      "expiresAt": "2026-12-30T07:02:39.616Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114415035",
+      "command": "renew",
+      "reason": "Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-27T22:03:16.595Z",
+      "expiresAt": "2026-12-30T22:03:16.595Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal Keep the Signature Portal repair window open for 72 hours for the owner-directed payment-sheet testing work: keep the payment authorisation pane persistently visible with an explanatory empty state; add the registered IT Specialist role as a requester without hard-coded person/email; and test IT Specialist creation and dispatch, signer signing, and authoriser decision. Preserve existing requester roles, signer privacy, authoriser workflow and email-link signing. No Firestore rules, secrets or flags.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1652#issuecomment-8131554669",
+      "command": "renew",
+      "reason": "Keep the Signature Portal repair window open for 72 hours for the owner-directed payment-sheet testing work: keep the payment authorisation pane persistently visible with an explanatory empty state; add the registered IT Specialist role as a requester without hard-coded person/email; and test IT Specialist creation and dispatch, signer signing, and authoriser decision. Preserve existing requester roles, signer privacy, authoriser workflow and email-link signing. No Firestore rules, secrets or flags.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
     }
   ],
   "emergencyExpiresAt": null,
@@ -85,6 +321,14 @@
     "Dry run must use isolated in-memory/sandbox dependencies and perform zero writes to the envelope, signing audit chain, archive, cryptographic evidence store or Google Drive.",
     "Do not change Firestore rules, secrets, environment variables, SMTP settings, Worker bindings, credentials or branch protection.",
     "Do not set Completed directly; only the existing normal finalisation flow may set Completed after every required step succeeds.",
-    "Do not bypass branch protection, required checks, portal-protection checks or production deployment approvals."
-  ]
+    "Do not bypass branch protection, required checks, portal-protection checks or production deployment approvals.",
+    "Do not remove existing Payment Sheet requester roles or restrict active registered IRPA Members or Employees by office title.",
+    "Do not alter signer privacy, assigned-row isolation, authoriser decision steps, or the existing email-link signing system."
+  ],
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:19:00Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true
+  }
 }

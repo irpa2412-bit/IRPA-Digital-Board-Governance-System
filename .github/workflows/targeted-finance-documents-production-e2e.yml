@@ -1,0 +1,147 @@
+name: Targeted Finance and Documents Production E2E
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "config/targeted-finance-documents-e2e.json"
+      - "tests/production/targeted-finance-documents.spec.mjs"
+      - "scripts/targeted-finance-document-e2e-fixtures.cjs"
+      - "playwright.targeted-finance-documents.config.mjs"
+      - ".github/workflows/targeted-finance-documents-production-e2e.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "config/targeted-finance-documents-e2e.json"
+      - "tests/production/targeted-finance-documents.spec.mjs"
+      - "scripts/targeted-finance-document-e2e-fixtures.cjs"
+      - "playwright.targeted-finance-documents.config.mjs"
+      - ".github/workflows/targeted-finance-documents-production-e2e.yml"
+      - "tests/production/targeted-finance-documents-contract.test.mjs"
+  workflow_dispatch:
+    inputs:
+      RUN_TARGETED_SUITE:
+        description: "Explicitly acknowledge the targeted production finance/documents suite"
+        required: true
+        type: choice
+        options:
+          - "NO"
+          - "RUN TARGETED FINANCE/DOCUMENTS SUITE"
+        default: "NO"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: irpa-targeted-finance-documents-e2e-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  source-validation:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate targeted suite source and default-off acknowledgement
+        run: |
+          set -euo pipefail
+          node --check tests/production/targeted-finance-documents.spec.mjs
+          node --check scripts/targeted-finance-document-e2e-fixtures.cjs
+          node --check playwright.targeted-finance-documents.config.mjs
+          node --test tests/production/targeted-finance-documents-contract.test.mjs
+          node -e 'const c=require("./config/targeted-finance-documents-e2e.json"); if(c.acknowledgement!=="NO") process.exit(1);'
+          echo "Targeted suite syntax and contract tests passed; production acknowledgement remains NO. No production credentials or records were accessed."
+
+  acknowledgement:
+    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    outputs:
+      acknowledged: ${{ steps.gate.outputs.acknowledged }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require explicit acknowledgement (default NO)
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_ACK: ${{ inputs.RUN_TARGETED_SUITE }}
+        run: |
+          set -euo pipefail
+          ack="NO"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            ack="$DISPATCH_ACK"
+          else
+            ack="$(node -e 'const c=require("./config/targeted-finance-documents-e2e.json"); process.stdout.write(String(c.acknowledgement||"NO"));')"
+          fi
+          if [ "$ack" = "RUN TARGETED FINANCE/DOCUMENTS SUITE" ]; then
+            echo "acknowledged=true" >> "$GITHUB_OUTPUT"
+            echo "Explicit production test acknowledgement received."
+          else
+            echo "acknowledged=false" >> "$GITHUB_OUTPUT"
+            echo "Production suite remains disabled: acknowledgement is NO."
+          fi
+
+  production-e2e:
+    if: ${{ needs.acknowledgement.outputs.acknowledged == 'true' }}
+    needs: [acknowledgement]
+    name: Run targeted TZS/USD invoice, Cash Receipt and ED stamp canaries
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install application and Firebase Admin dependencies
+        run: |
+          npm ci
+          npm ci --prefix functions --omit=dev --no-audit --no-fund
+      - name: Provision one run-scoped synthetic ED fixture
+        id: fixture
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          NODE_PATH="$GITHUB_WORKSPACE/functions/node_modules" node scripts/targeted-finance-document-e2e-fixtures.cjs setup
+      - name: Install isolated Playwright runner and Chromium
+        run: |
+          set -euo pipefail
+          PREFIX="$RUNNER_TEMP/irpa-targeted-playwright"
+          mkdir -p "$PREFIX"
+          npm install --prefix "$PREFIX" --no-save --package-lock=false @playwright/test@1.56.1
+          mkdir -p node_modules/@playwright node_modules/.bin
+          ln -sfn "$PREFIX/node_modules/@playwright/test" node_modules/@playwright/test
+          ln -sfn "$PREFIX/node_modules/playwright" node_modules/playwright
+          ln -sfn "$PREFIX/node_modules/.bin/playwright" node_modules/.bin/playwright
+          "$PREFIX/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run targeted production canaries
+        env:
+          PRODUCTION_APP_URL: https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev
+          GATEWAY_URL: https://irpa-google-drive-gateway.irpa-governance.workers.dev
+          FIREBASE_WEB_API_KEY: "AIzaSyC2aMdxHD14nMnGiRyf4mSL1ixXdzBoOtE"
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: npx playwright test --config=playwright.targeted-finance-documents.config.mjs
+      - name: Clean up only the run-scoped synthetic ED fixture
+        if: always() && steps.fixture.outcome == 'success'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: NODE_PATH="$GITHUB_WORKSPACE/functions/node_modules" node scripts/targeted-finance-document-e2e-fixtures.cjs cleanup
+      - name: Upload targeted evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: targeted-finance-documents-e2e-${{ github.run_id }}
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+          retention-days: 30

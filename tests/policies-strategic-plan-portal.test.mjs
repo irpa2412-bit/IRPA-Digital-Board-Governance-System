@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
+import {readFileSync} from "node:fs";
 
 const app=await readFile(new URL("../src/App.jsx",import.meta.url),"utf8");
 const portal=await readFile(new URL("../src/pages/PoliciesStrategicPlanPortal.jsx",import.meta.url),"utf8");
@@ -76,10 +77,18 @@ test("shared Research Portal upload control exposes Research Archive only to Res
 });
 
 
-test("Policies and Strategic Plans is a static top-level Portals entry for Administrator, Research and ordinary member authorities",()=>{
+test("Policies and Strategic Plans remains authority-scoped while every IRPA member and employee identity sees Meeting Portal",()=>{
  assert.ok(app.includes('"Documents","Policies and Strategic Plans","Signature Platform"'));
- assert.ok(app.includes('const BASE_MEMBER_MODULES=["Dashboard","Role Descriptions","Meetings","Meeting Room","Participants","Resolutions","Voting","Actions","Documents","Policies and Strategic Plans"'));
- assert.ok(app.includes('modules=sessionAdministrator?[...ALL_MODULES,...registeredPortalModules]'));
+ assert.ok(app.includes('const MEETING_PORTAL_MODULES=["Meetings","Meeting Room","Participants","Resolutions","Voting","Actions","Decisions"]'));
+ assert.ok(app.includes('if(!selected)return ["Dashboard","Role Descriptions"]'));
+ assert.ok(app.includes('meetingProfileAccess?["Dashboard","Role Descriptions",...MEETING_PORTAL_MODULES]:["Dashboard"]'));
+ assert.ok(app.includes("const meetingProfileAccess=Boolean(profile?.uid||employee?.uid);"));
+ assert.ok(app.includes("const portalAccessFrozen=!sessionAdministrator&&!selectedAuthority&&!meetingInviteSession&&!meetingProfileAccess;"));
+ assert.ok(app.includes("const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>0&&!selectedAuthority;"));
+ assert.ok(app.includes("meetingProfileAccess?ALL_MODULES:ALL_MODULES.filter(module=>!MEETING_PORTAL_MODULES.includes(module))"));
+ assert.ok(!app.includes("meetingProfileAccess=!sessionAdministrator&&(profile?.meetingIdentityAvailable===true||profile?.status===\"Active\""));
+ assert.ok(app.includes('registeredPortalModules=meetingProfileAccess&&!sessionAdministrator&&Boolean(selectedAuthority)'));
+ assert.ok(!app.includes("modules=sessionAdministrator?[...ALL_MODULES"));
  assert.ok(app.includes('RESEARCH_AUTHORITY_ROLES.includes(selected)?["Dashboard","Documents","Policies and Strategic Plans"'));
  assert.ok(app.includes('Object.entries(NAV).map'));
 });
@@ -95,4 +104,27 @@ test("Gateway lifecycle and upload routes accept the dedicated policy archive ca
  const gateway=await readFile(new URL("../drive-gateway/src/index.js",import.meta.url),"utf8");
  assert.ok(lifecycle.includes('"Policies and Strategic Plans"'));
  assert.ok((gateway.match(/"Policies and Strategic Plans"/g)||[]).length>=3);
+});
+
+
+test("Mandatory Policies register keeps its summary visible and collapses only the policy detail cards",()=>{
+ assert.match(portal,/mandatoryExpanded/);
+ assert.match(portal,/aria-expanded=\{mandatoryExpanded\}/);
+ assert.match(portal,/aria-controls="mandatory-policy-items"/);
+ assert.match(portal,/mandatoryExpanded\?"COLLAPSE POLICIES":"EXPAND POLICIES"/);
+ assert.match(portal,/Mandatory Policies Register/);
+ assert.match(portal,/policyStatus\.filter\(item=>item\.record\)\.length/);
+ assert.match(portal,/\{mandatoryExpanded&&<div id="mandatory-policy-items"/);
+ assert.match(portal,/Retrieve Policy/);
+});
+
+test("Policies portal has a scoped high-contrast visual system without changing archive behavior",async()=>{
+ const css=await readFile(new URL("../src/pages/PoliciesStrategicPlanPortal.css",import.meta.url),"utf8");
+ for(const selector of [".policy-register-shell",".policy-register-heading",".policy-register-summary",".policy-register-controls",".policy-register-grid",".policy-register-card",".policy-register-toggle"]){assert.ok(css.includes(selector),"Missing scoped style "+selector);}
+ assert.match(css,/background:#e9efec/);
+ assert.match(css,/color:#17372f/);
+ assert.match(css,/focus-visible/);
+ assert.match(portal,/listLifecycleDocuments\(\)/);
+ assert.match(portal,/uploadLifecycleDocument\(/);
+ assert.match(portal,/downloadLifecycleDocument\(/);
 });

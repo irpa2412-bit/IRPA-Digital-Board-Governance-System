@@ -1,0 +1,13 @@
+{
+  "acknowledgement": "NO",
+  "scope": [
+    "INVOICE TZS",
+    "INVOICE USD",
+    "Cash Receipt issue",
+    "stamped PDF",
+    "archive and download",
+    "QR verification",
+    "void"
+  ],
+  "donorEmail": "NO_AUTOMATIC_DISPATCH_POLICY_GR-05"
+}

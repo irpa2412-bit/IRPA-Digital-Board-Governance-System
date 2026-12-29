@@ -7,6 +7,11 @@ compatibility_date = "2026-09-29"
 workers_dev = true
 keep_vars = true
 
+# Explicitly clear the previously deployed Gateway Cron Trigger; external reminders remain disabled.
+
+[triggers]
+crons = []
+
 [vars]
 FIREBASE_PROJECT_ID = "irpa-digital-board-governance"
 AUTHORIZED_DRIVE_EMAIL = "irpa2412@gmail.com"
@@ -15,36 +20,75 @@ SMTP_HOST = "mail.irpa.or.tz"
 SMTP_PORT = "465"
 SMTP_FROM = "info@irpa.or.tz"
 DRIVE_ROOT_FOLDER_NAME = "IRPA Governance System"
+SIGNATURE_OFFICE_DOCUMENT_UPLOAD_ENABLED = "true"
 FIRESTORE_COLLECTION_PREFIX = ""
 DRIVE_MOCK = "false"
 LOCAL_TEST_MODE = "false"
 ESIGN_MODULE_ENABLED = "true"
+PAYMENT_SHEET_MODULE_ENABLED = "true"
 CLOUDFLARE_AUTH_FUNCTIONS_ENABLED = "true"
 IRPA_PRODUCTION_CUTOVER = "true"
 IRPA_WORKER_NAME = "irpa-google-drive-gateway"
 IRPA_WORKER_ENVIRONMENT = "production"
 IRPA_ENVIRONMENT = "production"
+IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS = "true"
+IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS = "true"
+IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS = ""
+DOCUMENT_ISSUANCE_MODULE_ENABLED = "true"
+DOCUMENT_GOVERNANCE_ENFORCED = "false"
+EXTERNAL_FORM_DELIVERY_ENABLED = "true" # SAFE_NO_SECRET_SYNC_RELEASE_TRIGGER
+EXTERNAL_FORM_REMINDERS_ENABLED = "false"
+EXTERNAL_FORM_PUBLIC_URL = "https://irpa-google-drive-gateway.irpa-governance.workers.dev"
+ELECTRONIC_STAMP_MODULE_ENABLED = "false"
 
 [[kv_namespaces]]
 binding = "DRIVE_KV"
 id = "ccdbffa662ac48bfbdf7f4b1f62ca941"
 
+[[secrets_store_secrets]]
+binding = "FIREBASE_SERVICE_ACCOUNT"
+store_id = "27d6d55c4704412bba09a56d1a999435"
+secret_name = "FIREBASE_SERVICE_ACCOUNT"
+
 [[durable_objects.bindings]]
 name = "ESIGN_DO"
 class_name = "EsignRecordDurableObject"
 
+[[durable_objects.bindings]]
+name = "EXTERNAL_FORM_DO"
+class_name = "ExternalFormDeliveryDurableObject"
+
+[[durable_objects.bindings]]
+name = "PAYMENT_SHEET_PROCESSOR"
+class_name = "PaymentSheetProcessingDurableObject"
+
 [[migrations]]
 tag = "esign-do-v1"
-new_sqlite_classes = ["EsignRecordDurableObject"]
+new_classes = ["EsignRecordDurableObject"]
+
+[[migrations]]
+tag = "external-forms-do-v1"
+new_sqlite_classes = ["ExternalFormDeliveryDurableObject"]
+
+[[migrations]]
+tag = "payment-sheet-processor-v1"
+new_sqlite_classes = ["PaymentSheetProcessingDurableObject"]
 
 [env.staging]
 name = "irpa-google-drive-gateway-staging"
 workers_dev = true
 
 [env.staging.vars]
+PAYMENT_SHEET_MODULE_ENABLED = "false"
 IRPA_WORKER_NAME = "irpa-google-drive-gateway-staging"
 IRPA_WORKER_ENVIRONMENT = "staging"
 IRPA_ENVIRONMENT = "staging"
+DOCUMENT_ISSUANCE_MODULE_ENABLED = "false"
+DOCUMENT_GOVERNANCE_ENFORCED = "false"
+EXTERNAL_FORM_DELIVERY_ENABLED = "false"
+EXTERNAL_FORM_REMINDERS_ENABLED = "false"
+EXTERNAL_FORM_PUBLIC_URL = "https://irpa-google-drive-gateway-staging.irpa-governance.workers.dev"
+ELECTRONIC_STAMP_MODULE_ENABLED = "false"
 FIREBASE_PROJECT_ID = "irpa-dbg-staging-a73ec"
 AUTHORIZED_DRIVE_EMAIL = "irpa2412@gmail.com"
 IRPA_APP_URL = "https://irpa-dbg-staging-a73ec.web.app"
@@ -69,6 +113,22 @@ id = "5ea76010553049a2b98c8493c37fbbc4"
 name = "ESIGN_DO"
 class_name = "EsignRecordDurableObject"
 
+[[env.staging.durable_objects.bindings]]
+name = "EXTERNAL_FORM_DO"
+class_name = "ExternalFormDeliveryDurableObject"
+
+[[env.staging.durable_objects.bindings]]
+name = "PAYMENT_SHEET_PROCESSOR"
+class_name = "PaymentSheetProcessingDurableObject"
+
 [[env.staging.migrations]]
 tag = "esign-do-staging-v1"
-new_sqlite_classes = ["EsignRecordDurableObject"]
+new_classes = ["EsignRecordDurableObject"]
+
+[[env.staging.migrations]]
+tag = "external-forms-do-staging-v1"
+new_sqlite_classes = ["ExternalFormDeliveryDurableObject"]
+
+[[env.staging.migrations]]
+tag = "payment-sheet-processor-staging-v1"
+new_sqlite_classes = ["PaymentSheetProcessingDurableObject"]

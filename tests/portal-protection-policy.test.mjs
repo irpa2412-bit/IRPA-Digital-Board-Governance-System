@@ -1,9 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluatePolicy, parseActivityTimestamps, parseGitHubJobEvidence, newPortalWarningUntil, portalPolicyPaths, resolvePortalPolicyPaths, classifyProtectionOnlyChange, MAINTENANCE_APPROVAL_QUOTE } from "../scripts/portal-protection-check.mjs";
+import { evaluatePolicy, parseActivityTimestamps, parseGitHubJobEvidence, newPortalWarningUntil, portalPolicyPaths, resolvePortalPolicyPaths, classifyProtectionOnlyChange, MAINTENANCE_APPROVAL_QUOTE, findOwnerMaintenanceApprovalForEvent, installLockTestDependencies, isProtectionFile } from "../scripts/portal-protection-check.mjs";
 import fs from "node:fs";
 
 const protectionCheckerSource = fs.readFileSync(new URL("../scripts/portal-protection-check.mjs", import.meta.url), "utf8");
+
+test("meeting fixture isolation guard remains non-protection source but is registered as a shared integration dependency", () => {
+  const guard = "scripts/meeting-portal-fixture-isolation-guard.sh";
+  assert.equal(isProtectionFile(guard), false);
+  assert.ok(registry.portals["Meeting Portal"].paths.includes(guard));
+  const shared = registry.shared.find(entry => entry.path === guard);
+  assert.ok(shared, "cross-portal guard integration must be registered as shared");
+  const sevenGuardOwners = Object.keys(registry.portals).filter(name => name !== "GIS Mapping").sort();
+  assert.deepEqual([...shared.portals].sort(), sevenGuardOwners);
+  const gisWindow = JSON.parse(fs.readFileSync(new URL("../docs/portal-protection/windows/gis-mapping.json", import.meta.url), "utf8"));
+  assert.deepEqual(
+    registry.shared.filter(entry => entry.portals.includes("GIS Mapping")).map(entry => entry.path).sort(),
+    ["src/App.jsx", "src/firebase/auth.js", "src/styles/tokens.css"]
+  );
+  assert.equal(gisWindow.scope.includes(guard), false, "GIS Mapping must not own or authorize edits to the Meeting Portal guard");
+});
 test("PR base fetch preserves ancestry for the three-dot changed-file comparison", () => {
   assert.ok(protectionCheckerSource.includes('execFileSync("git", ["fetch", "origin", base], { stdio: "inherit" });'));
   assert.equal(protectionCheckerSource.includes('execFileSync("git", ["fetch", "origin", base, "--depth=1"]'), false);
@@ -90,6 +106,18 @@ test("shared file is classified once and requires each owning portal's independe
   assert.ok(result.ownerResults.every(owner => owner.lockTests.length > 0));
 });
 
+test("registered shared paths default to all portal owners when owner metadata is absent", () => {
+  const fallbackRegistry = {
+    ...registry,
+    shared: registry.shared.map(entry => entry.path === sharedPath ? { ...entry, portals: [] } : entry)
+  };
+  const result = evaluatePolicy({ changedFiles: [sharedPath], registry: fallbackRegistry, now });
+  assert.equal(result.ok, true, result.reason);
+  assert.equal(result.needsOwnerPolicies, true);
+  assert.deepEqual(result.affected, Object.keys(registry.portals).sort());
+  assert.deepEqual(result.sharedFiles, [sharedPath]);
+});
+
 test("shared-file change fails when one owner's window or baseline evidence is missing", () => {
   const missingWindow = sharedOwnerPolicies();
   delete missingWindow["Meeting Portal"].windowState;
@@ -103,6 +131,35 @@ test("shared-file change fails when one owner's window or baseline evidence is m
   const evidenceResult = evaluatePolicy({ changedFiles: [sharedPath], registry, ownerPolicies: missingEvidence, now });
   assert.equal(evidenceResult.ok, false);
   assert.match(evidenceResult.reason, /Meeting Portal/);
+});
+
+test("shared-file cycle may include independent windows and Change Records for each exact owner", () => {
+  const result = evaluatePolicy({
+    changedFiles: [
+      sharedPath,
+      "docs/portal-protection/windows/meeting-portal.json",
+      "docs/portal-protection/records/meeting-portal.json",
+      "docs/portal-protection/windows/signature-portal.json",
+      "docs/portal-protection/records/signature-portal.json"
+    ],
+    registry,
+    ownerPolicies: sharedOwnerPolicies(),
+    now
+  });
+  assert.equal(result.ok, true, result.reason);
+  assert.deepEqual(result.affected, sharedOwners);
+  assert.deepEqual(result.sharedFiles, [sharedPath]);
+});
+
+test("shared-file cycle rejects Change Records for a portal outside the shared dependency owner set", () => {
+  const result = evaluatePolicy({
+    changedFiles: [sharedPath, "docs/portal-protection/records/invitation-portal.json"],
+    registry,
+    ownerPolicies: sharedOwnerPolicies(),
+    now
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /unrelated portal owners/);
 });
 
 test("shared-file change cannot include portal-specific source from another owner", () => {
@@ -260,6 +317,30 @@ test("the same seven-portal protection-only maintenance fails without owner appr
   assert.match(result.reason, /repository owner account/);
 });
 
+test("shared Meeting guard maintenance requires the exact paired test and owner approval", () => {
+  const changed = [
+    "scripts/meeting-portal-fixture-isolation-guard.sh",
+    "tests/meeting-isolation-guard.test.mjs"
+  ];
+  assert.equal(classifyProtectionOnlyChange(changed, ownerApproval).ok, true);
+
+  const withoutApproval = classifyProtectionOnlyChange(changed, null);
+  assert.equal(withoutApproval.eligible, true);
+  assert.equal(withoutApproval.ok, false);
+  assert.match(withoutApproval.reason, /repository owner account/);
+});
+
+test("shared Meeting guard maintenance rejects extra portal source changes", () => {
+  const changed = [
+    "scripts/meeting-portal-fixture-isolation-guard.sh",
+    "tests/meeting-isolation-guard.test.mjs",
+    "src/pages/Meetings.jsx"
+  ];
+  const result = classifyProtectionOnlyChange(changed, ownerApproval);
+  assert.equal(result.eligible, false);
+  assert.equal(result.ok, false);
+});
+
 test("two portals' source files fail even when the owner approval is present", () => {
   const changed = ["src/pages/Invitations.jsx", "src/pages/GrantIntelligencePortal.jsx"];
   const classification = classifyProtectionOnlyChange(changed, ownerApproval);
@@ -279,4 +360,112 @@ test("a protection file for one portal mixed with another portal's source fails 
   const result = evaluatePolicy({ changedFiles: changed, registry, record: valid, windowState });
   assert.equal(result.ok, false);
   assert.match(result.reason, /multi-portal changes are blocked/);
+});
+
+test("shared owner lock tests install Gateway-only dependencies before importing Gateway modules", () => {
+  const calls = [];
+  const installed = installLockTestDependencies([
+    "tests/signature-field-assignment-setup.test.mjs",
+    "drive-gateway/tests/signature-field-assignment-regression.test.mjs"
+  ], (...args) => calls.push(args));
+  assert.equal(installed, true);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0][0], "npm");
+  assert.deepEqual(calls[0][1], ["ci"]);
+  assert.equal(calls[0][2].cwd, undefined);
+  assert.equal(calls[0][2].stdio, "inherit");
+  assert.equal(calls[1][0], "npm");
+  assert.deepEqual(calls[1][1], ["ci"]);
+  assert.equal(calls[1][2].cwd, "drive-gateway");
+  assert.equal(calls[1][2].stdio, "inherit");
+});
+
+test("root-only owner lock tests do not install unnecessary Gateway dependencies", () => {
+  const calls = [];
+  const installed = installLockTestDependencies(["tests/meeting-portal-protection.test.mjs"], (...args) => calls.push(args));
+  assert.equal(installed, false);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], "npm");
+  assert.deepEqual(calls[0][1], ["ci"]);
+  assert.equal(calls[0][2].cwd, undefined);
+  assert.equal(calls[0][2].stdio, "inherit");
+});
+
+// Regression coverage keeps Meeting Portal fixture guard classification portal-scoped.
+
+test("merged PR baseline evidence is revalidated when GitHub omits historical pull_requests metadata", () => {
+  assert.ok(protectionCheckerSource.includes("record.baseline.evidencePullRequest"));
+  assert.ok(protectionCheckerSource.includes("pull.merged === true"));
+  assert.ok(protectionCheckerSource.includes("pull.base?.sha === record.baseline.commit"));
+  assert.ok(protectionCheckerSource.includes("commits.some(commit => commit.sha === run.head_sha)"));
+});
+
+
+const pushHead = "a".repeat(40);
+const pushEvent = { ref: "refs/heads/main", after: pushHead };
+function githubJson(value, status = 200) {
+  return new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
+}
+function approvalFetch({ comments = [{ user: { login: "irpa2412-bit" }, body: MAINTENANCE_APPROVAL_QUOTE }],
+                         associatedPulls = [{ number: 853 }],
+                         pull = { number: 853, merged_at: "2026-12-08T00:00:00Z", base: { ref: "main" } } } = {}) {
+  return async url => {
+    if (url.endsWith("/repos/irpa2412-bit/IRPA-Digital-Board-Governance-System")) {
+      return githubJson({ owner: { login: "irpa2412-bit" } });
+    }
+    if (url.includes("/commits/") && url.endsWith("/pulls?per_page=100")) return githubJson(associatedPulls);
+    if (url.endsWith("/pulls/853")) return githubJson(pull);
+    if (url.endsWith("/issues/853/comments?per_page=100")) return githubJson(comments);
+    throw new Error("Unexpected GitHub API request: " + url);
+  };
+}
+
+test("main push resolves its merged PR and passes with exact repository-owner approval", async () => {
+  const approval = await findOwnerMaintenanceApprovalForEvent({
+    event: pushEvent, repository: "irpa2412-bit/IRPA-Digital-Board-Governance-System",
+    token: "test-token", fetchImpl: approvalFetch()
+  });
+  assert.equal(approval?.authorLogin, "irpa2412-bit");
+  assert.equal(approval?.ownerLogin, "irpa2412-bit");
+  const result = classifyProtectionOnlyChange(sevenPortalProtectionFiles, approval);
+  assert.equal(result.ok, true);
+});
+
+test("main push fails when its merged PR has no exact owner approval comment", async () => {
+  const approval = await findOwnerMaintenanceApprovalForEvent({
+    event: pushEvent, repository: "irpa2412-bit/IRPA-Digital-Board-Governance-System",
+    token: "test-token", fetchImpl: approvalFetch({ comments: [] })
+  });
+  assert.equal(approval, null);
+  assert.equal(classifyProtectionOnlyChange(sevenPortalProtectionFiles, approval).ok, false);
+});
+
+test("main push fails when the exact approval quotation is posted by a non-owner", async () => {
+  const approval = await findOwnerMaintenanceApprovalForEvent({
+    event: pushEvent, repository: "irpa2412-bit/IRPA-Digital-Board-Governance-System",
+    token: "test-token",
+    fetchImpl: approvalFetch({ comments: [{ user: { login: "another-account" }, body: MAINTENANCE_APPROVAL_QUOTE }] })
+  });
+  assert.equal(approval, null);
+  assert.equal(classifyProtectionOnlyChange(sevenPortalProtectionFiles, approval).ok, false);
+});
+
+test("main push with a portal SOURCE file fails even when the merged PR has owner approval", async () => {
+  const approval = await findOwnerMaintenanceApprovalForEvent({
+    event: pushEvent, repository: "irpa2412-bit/IRPA-Digital-Board-Governance-System",
+    token: "test-token", fetchImpl: approvalFetch()
+  });
+  const changed = ["docs/portal-protection/windows/signature-portal.json", "src/pages/GatewaySigningPortal.jsx"];
+  const result = classifyProtectionOnlyChange(changed, approval);
+  assert.equal(result.eligible, false);
+  assert.equal(result.ok, false);
+});
+
+test("direct push with no merged PR associated with its commit fails closed", async () => {
+  const approval = await findOwnerMaintenanceApprovalForEvent({
+    event: pushEvent, repository: "irpa2412-bit/IRPA-Digital-Board-Governance-System",
+    token: "test-token", fetchImpl: approvalFetch({ associatedPulls: [] })
+  });
+  assert.equal(approval, null);
+  assert.equal(classifyProtectionOnlyChange(sevenPortalProtectionFiles, approval).ok, false);
 });

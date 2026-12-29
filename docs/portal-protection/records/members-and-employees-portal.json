@@ -1,17 +1,55 @@
 {
   "schemaVersion": 1,
   "portal": "Members and Employees Portal",
-  "status": "incomplete",
+  "status": "complete",
   "declaration": {
     "affectedPortals": [
       "Members and Employees Portal"
     ],
-    "reason": "Complete this portal-specific declaration before protected changes.",
-    "files": [],
-    "expectedEffect": "To be declared for the specific repair.",
+    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries. The pre-existing shared readability stylesheet remains limited to the seven registered portal owners; GIS Mapping is independently included only for its renewed three-path contrast scope. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+    "files": [
+      "src/App.jsx",
+      "scripts/meeting-portal-fixture-isolation-guard.sh",
+      "scripts/portal-protection-smoke.mjs",
+      "src/components/SharedDocumentUpload.jsx",
+      "src/styles/portal-readability-standard.css",
+      "src/firebase/auth.js",
+      "src/styles/tokens.css",
+      "src/components/DocumentRetrievalAccessPoint.jsx",
+      "firestore.rules",
+      "src/components/FinanceAccountingEngine.jsx",
+      "src/components/FinanceDonorControlCockpit.jsx",
+      "src/components/DonorFunderRelations.jsx",
+      "src/pages/EmployeePayments.jsx",
+      "drive-gateway/src/staffFormWorkflowRouter.mjs",
+      "drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
+      "drive-gateway/tests/staff-form-workflow-router.test.mjs",
+      "tests/system-forms-d49-contract.test.mjs",
+      "docs/portal-protection/records/members-and-employees-portal.json",
+      "docs/portal-protection/windows/members-and-employees-portal.json"
+    ],
+    "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
     "prohibitedChanges": [
       "Do not change another portal's internals.",
-      "Do not weaken authentication, signing, invitation, deletion or deployment controls."
+      "Do not weaken authentication, signing, invitation, deletion or deployment controls.",
+      "Do not alter this portal's internal source, data model, business rules or role permissions.",
+      "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
+      "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
+      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests.",
+      "Do not change scripts/portal-protection-check.mjs or any required gate.",
+      "Do not change Firestore rules, authentication, role grants, signatures, audit history, retention, existing documents, envelopes or Drive objects.",
+      "Do not bypass required checks, portal lock tests, production canaries or rollback controls.",
+      "Do not alter authentication, authorization, portal routing, data models or business workflows.",
+      "Do not apply this stylesheet to GIS Mapping until its independent ownership contract is reconciled.",
+      "Do not weaken portal lock tests, security gates or production deployment controls.",
+      "Do not alter portal-specific authorization, permissions, data models or business workflows.",
+      "Do not introduce a synthetic identity or audit fixture into production builds.",
+      "Do not change Firestore rules, role grants, archive classifications, lifecycle transitions, stored records or Drive objects.",
+      "Do not modify any non-Finance collection rules, schema, or permissions.",
+      "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
+      "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
+      "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
+      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls."
     ],
     "lockTests": [
       "tests/org-structure-authority.test.mjs",
@@ -19,15 +57,290 @@
     ]
   },
   "baseline": {
-    "commit": "433727282012c75cdaebca21dcdadcb28dba59fb",
-    "rollbackCommit": "433727282012c75cdaebca21dcdadcb28dba59fb"
+    "commit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
+    "rollbackCommit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
+    "evidencePullRequest": 1098
   },
   "validation": {
-    "baselineSmoke": "PENDING",
-    "portalSmoke": {},
-    "fullRegression": "PENDING",
-    "evidence": [],
-    "behaviourDifferences": []
+    "baselineSmoke": "PASS",
+    "portalSmoke": {
+      "Members and Employees Portal": "PASS"
+    },
+    "fullRegression": "PASS",
+    "evidence": [
+      "baseline smoke for Members and Employees Portal on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320801",
+      "full regression for Members and Employees Portal on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320468",
+      "Members and Employees Portal portal smoke on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320801"
+    ],
+    "behaviourDifferences": [
+      "The shared application shell exposes Meeting Portal navigation to all Members/Employees register identities independent of status or selected authority; no internal portal workflow or authorization boundary is changed.",
+      "The cross-portal browser fixture isolation guard is a shared validation dependency and changes no runtime portal behavior.",
+      "A shared authenticated-shell panel exposes the independent working-relationship and reporting workflow across all portal contexts; it does not modify portal-specific authority, permissions or business logic.",
+      "Presentation-only readability stylesheet will be loaded for registered non-GIS portal pages; no workflow or data behaviour is changed.",
+      "Shared light-theme and blue-theme semantic token values improve text and placeholder contrast.",
+      "Sign-in email and password controls receive explicit programmatic labels without changing authentication decisions.",
+      "Synthetic Administrator identity is enabled only in the contrast audit workflow build, never in production.",
+      "Finance-only shared rules/components changed; this portal's registered behavior and lock-test expectations remain unchanged."
+    ]
   },
-  "renewals": []
+  "renewals": [
+    {
+      "at": "2026-11-27T19:18:44.436Z",
+      "action": "owner-authorised shared protection-cycle diagnostic visibility extension",
+      "files": [
+        "scripts/portal-protection-smoke.mjs"
+      ],
+      "reason": "Expose complete failing portal smoke diagnostics without bypassing or weakening any portal lock tests."
+    },
+    {
+      "at": "2026-12-06T18:19:15.000Z",
+      "action": "Executive Director-approved 72-hour repair-window renewal for PR #1098",
+      "files": [
+        "src/components/SharedDocumentUpload.jsx"
+      ],
+      "reason": "Verify shared Documents Pathway behavior and retain the existing legacy fallback without weakening portal-specific controls."
+    },
+    {
+      "at": "2026-12-08T04:34:54.507Z",
+      "expiresAt": "2026-12-11T04:34:54.507Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Members and Employees Portal documents pathway rebuild, canary verification and rollout",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1127#issuecomment-7506048008",
+      "command": "renew",
+      "reason": "documents pathway rebuild, canary verification and rollout",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-14T08:43:52.267Z",
+      "expiresAt": "2026-12-17T08:43:52.267Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Members and Employees Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692684060",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-17T20:41:06.105Z",
+      "expiresAt": "2026-12-20T20:41:06.105Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1356",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820293874",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1356",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-18T06:19:25.854Z",
+      "expiresAt": "2026-12-21T06:19:25.854Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1369",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832166721",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1369",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-21T18:51:40.734Z",
+      "expiresAt": "2026-12-24T18:51:40.734Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1494",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922984559",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1494",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-24T05:47:03.422Z",
+      "expiresAt": "2026-12-27T05:47:03.422Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Members and Employees Portal 72-hour repair window for the mandatory staff-form completion / external-signature declaration repair. Include the Gateway staff-form router and its TRIAL lifecycle/contract tests in the authorised scope. Preserve approval routes, authority checks, self-approval prevention and audit. Keep all external-delivery flags OFF. No Firestore rules changes or rules deployment.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1580#issuecomment-8022451498",
+      "command": "renew",
+      "reason": "72-hour repair window for the mandatory staff-form completion / external-signature declaration repair. Include the Gateway staff-form router and its TRIAL lifecycle/contract tests in the authorised scope. Preserve approval routes, authority checks, self-approval prevention and audit. Keep all external-delivery flags OFF. No Firestore rules changes or rules deployment.",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-27T07:03:26.493Z",
+      "expiresAt": "2026-12-30T07:03:26.493Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Members and Employees Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114428305",
+      "command": "renew",
+      "reason": "Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "prNumber": null
+    }
+  ],
+  "activeAmendment": {
+    "id": "SHARED-APP-SHELL-2026-11-27",
+    "createdAt": "2026-11-27T17:41:34.000Z",
+    "affectedPortals": [
+      "Members and Employees Portal"
+    ],
+    "reason": "Owner-directed continuation of the Members and Employees Portal repair window: bind employee payment requests and Finance payroll traces to the exact registered Firebase Authentication UID. Preserve the existing GIS register classification and all portal-specific controls. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\n\nAdditional owner-authorised 72-hour Members and Employees Portal staff-form declaration repair (2026-12-24): Owner-authorised 72-hour repair: enforce the mandatory Internal completion / Requires external signature declaration on all registered staff forms through the shared Gateway. Verify awaiting external delivery, return and cancellation lifecycle behavior with TRIAL data. Keep external-delivery flags OFF; no Firestore rules or rules deployment.",
+    "files": [
+      "src/App.jsx",
+      "scripts/meeting-portal-fixture-isolation-guard.sh",
+      "scripts/portal-protection-smoke.mjs",
+      "src/components/OrganisationalRelationshipSupport.jsx",
+      "firestore.rules",
+      "src/pages/OrganisationalWorkingRelationships.jsx",
+      "src/governance/organisationalRelationships.js",
+      "src/pages/AuthorizationWorkflow.jsx",
+      "src/firebase/authorizationWorkflow.js",
+      "src/firebase/workflowLinks.js",
+      "src/pages/Employees.jsx",
+      "docs/portal-protection/windows/members-and-employees-portal.json",
+      "docs/portal-protection/records/members-and-employees-portal.json",
+      "src/pages/EmployeePayments.jsx",
+      "src/components/SharedDocumentUpload.jsx",
+      "src/components/DocumentRetrievalAccessPoint.jsx",
+      "src/components/FinanceAccountingEngine.jsx",
+      "src/components/FinanceDonorControlCockpit.jsx",
+      "src/components/DonorFunderRelations.jsx",
+      "drive-gateway/src/staffFormWorkflowRouter.mjs",
+      "drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
+      "drive-gateway/tests/staff-form-workflow-router.test.mjs",
+      "tests/system-forms-d49-contract.test.mjs",
+      "src/components/PaymentSheetSignaturePad.jsx"
+    ],
+    "expectedEffect": "Employee payment requests can be submitted only when the Members/Employees register UID matches the authenticated Firebase account. Finance cannot post payroll/staff payments without the originating registered employee UID; traces preserve the same UID. Existing member and employee register records and their activation UID-linking workflow remain unchanged. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\n\nAdditional effect: Every registered staff form submission and resubmission is validated by the Gateway regardless of the legacy UI flag. Requests requiring external signature remain explicitly AWAITING_EXTERNAL_DELIVERY and cannot be marked completed without verified signature completion. Requesters can cancel pending external-signature requests; authorised approvers can return/reject them through the existing route. No request is falsely marked sent or signed while external delivery remains disabled.",
+    "prohibitedChanges": [
+      "Do not alter this portal's internal source, data model, business rules or role permissions.",
+      "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
+      "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
+      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests.",
+      "Do not modify any non-Finance collection rules, schema, or permissions.",
+      "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
+      "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
+      "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
+      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls.",
+      "Do not change Firestore rules or indexes or deploy them.",
+      "Do not enable EXTERNAL_FORM_DELIVERY_ENABLED, reminders, or any external-delivery flag.",
+      "Do not weaken approval routes, actor attribution, authority checks, self-approval prevention, or audit history.",
+      "Do not add browser-side direct writes for staff workflow transitions.",
+      "Do not change the 37 organisational workflows or their migration implementation.",
+      "Do not perform production E2E, real signer delivery, or production data mutation."
+    ],
+    "lockTests": [
+      "tests/org-structure-authority.test.mjs",
+      "tests/job-description-intranet-workflow.test.mjs",
+      "drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
+      "drive-gateway/tests/staff-form-workflow-router.test.mjs",
+      "tests/system-forms-d49-contract.test.mjs"
+    ]
+  },
+  "amendmentHistory": [
+    {
+      "id": "SHARED-APP-SHELL-2026-11-27",
+      "createdAt": "2026-11-27T17:41:34.000Z",
+      "affectedPortals": [
+        "Members and Employees Portal"
+      ],
+      "reason": "Owner-directed continuation of the Members and Employees Portal repair window: bind employee payment requests and Finance payroll traces to the exact registered Firebase Authentication UID. Preserve the existing GIS register classification and all portal-specific controls.",
+      "files": [
+        "src/App.jsx",
+        "scripts/meeting-portal-fixture-isolation-guard.sh",
+        "scripts/portal-protection-smoke.mjs",
+        "src/components/OrganisationalRelationshipSupport.jsx",
+        "firestore.rules",
+        "src/pages/OrganisationalWorkingRelationships.jsx",
+        "src/governance/organisationalRelationships.js",
+        "src/pages/AuthorizationWorkflow.jsx",
+        "src/firebase/authorizationWorkflow.js",
+        "src/firebase/workflowLinks.js",
+        "src/pages/Employees.jsx",
+        "docs/portal-protection/windows/members-and-employees-portal.json",
+        "docs/portal-protection/records/members-and-employees-portal.json",
+        "src/pages/EmployeePayments.jsx"
+      ],
+      "expectedEffect": "Employee payment requests can be submitted only when the Members/Employees register UID matches the authenticated Firebase account. Finance cannot post payroll/staff payments without the originating registered employee UID; traces preserve the same UID. Existing member and employee register records and their activation UID-linking workflow remain unchanged.",
+      "prohibitedChanges": [
+        "Do not alter this portal's internal source, data model, business rules or role permissions.",
+        "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
+        "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
+        "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests."
+      ],
+      "lockTests": [
+        "tests/org-structure-authority.test.mjs",
+        "tests/job-description-intranet-workflow.test.mjs"
+      ]
+    },
+    {
+      "id": "SHARED-ARCHIVE-INBOX-2026-12-16",
+      "createdAt": "2026-12-16T17:28:49Z",
+      "affectedPortals": [
+        "Members and Employees Portal"
+      ],
+      "reason": "Owner-authorised shared controlled archive inbox and secure PDF preview presentation update. Existing authority, classification, audit and retention policies remain unchanged.",
+      "files": [
+        "src/components/DocumentRetrievalAccessPoint.jsx"
+      ]
+    },
+    {
+      "id": "FINANCE-SHARED-APPROVAL-2026-12-19",
+      "createdAt": "2026-12-19T06:40:37.617Z",
+      "affectedPortals": [
+        "Members and Employees Portal"
+      ],
+      "reason": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+      "files": [
+        "firestore.rules",
+        "src/components/FinanceAccountingEngine.jsx",
+        "src/components/FinanceDonorControlCockpit.jsx",
+        "src/components/DonorFunderRelations.jsx"
+      ],
+      "expectedEffect": "Finance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
+      "prohibitedChanges": [
+        "Do not modify any non-Finance collection rules, schema, or permissions.",
+        "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
+        "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
+        "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
+        "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls."
+      ],
+      "lockTests": [
+        "tests/org-structure-authority.test.mjs",
+        "tests/job-description-intranet-workflow.test.mjs"
+      ]
+    },
+    {
+      "id": "STAFF-SIGNATURE-DECLARATION-2026-12-24",
+      "createdAt": "2026-12-24T05:43:55Z",
+      "affectedPortals": [
+        "Members and Employees Portal"
+      ],
+      "reason": "Owner-authorised 72-hour repair: enforce the mandatory Internal completion / Requires external signature declaration on all registered staff forms through the shared Gateway. Verify awaiting external delivery, return and cancellation lifecycle behavior with TRIAL data. Keep external-delivery flags OFF; no Firestore rules or rules deployment.",
+      "files": [
+        "drive-gateway/src/staffFormWorkflowRouter.mjs",
+        "drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
+        "drive-gateway/tests/staff-form-workflow-router.test.mjs",
+        "tests/system-forms-d49-contract.test.mjs",
+        "docs/portal-protection/records/members-and-employees-portal.json",
+        "docs/portal-protection/windows/members-and-employees-portal.json",
+        "src/pages/EmployeePayments.jsx"
+      ],
+      "expectedEffect": "Every registered staff form submission and resubmission is validated by the Gateway regardless of the legacy UI flag. Requests requiring external signature remain explicitly AWAITING_EXTERNAL_DELIVERY and cannot be marked completed without verified signature completion. Requesters can cancel pending external-signature requests; authorised approvers can return/reject them through the existing route. No request is falsely marked sent or signed while external delivery remains disabled.",
+      "prohibitedChanges": [
+        "Do not change Firestore rules or indexes or deploy them.",
+        "Do not enable EXTERNAL_FORM_DELIVERY_ENABLED, reminders, or any external-delivery flag.",
+        "Do not weaken approval routes, actor attribution, authority checks, self-approval prevention, or audit history.",
+        "Do not add browser-side direct writes for staff workflow transitions.",
+        "Do not change the 37 organisational workflows or their migration implementation.",
+        "Do not perform production E2E, real signer delivery, or production data mutation."
+      ],
+      "lockTests": [
+        "drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
+        "drive-gateway/tests/staff-form-workflow-router.test.mjs",
+        "tests/system-forms-d49-contract.test.mjs",
+        "tests/org-structure-authority.test.mjs",
+        "tests/job-description-intranet-workflow.test.mjs"
+      ]
+    }
+  ],
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:18:50Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true
+  }
 }

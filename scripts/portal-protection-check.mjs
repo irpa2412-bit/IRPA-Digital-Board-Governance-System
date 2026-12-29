@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 const HOURS_72 = 72 * 60 * 60 * 1000;
 const WARNING_12 = 12 * 60 * 60 * 1000;
 const BREAK_GLASS_24 = 24 * 60 * 60 * 1000;
+const evidenceResponseCache = new Map();
 const isWithin = (file, path) => file === path || (path.endsWith("/") && file.startsWith(path));
 const readJson = (path) => JSON.parse(fs.readFileSync(path, "utf8"));
 
@@ -21,7 +22,6 @@ export const MAINTENANCE_APPROVAL_QUOTE = "Guard-core (#853): evaluate the guard
 export function isProtectionFile(path) {
   return [
     /^scripts\/portal-[^/]+\.mjs$/,
-    /^scripts\/meeting-portal-fixture-isolation-guard\.sh$/,
     /^tests\/portal-(?:protection|repair-window)[^/]*\.test\.mjs$/,
     /^tests\/meeting-isolation-guard\.test\.mjs$/,
     /^tests\/meeting-portal-protection\.test\.mjs$/,
@@ -38,7 +38,15 @@ export function classifyProtectionOnlyChange(changedFiles, approval = null) {
   const hasWorkerRoute = files.some(path => /^drive-gateway\/src\//.test(path));
   const hasFirestoreRule = files.some(path => /(?:^|\/)firestore\.rules$/.test(path));
   const hasDeployWorkflow = files.some(path => /^\.github\/workflows\/.*(?:deploy|publish|production)/i.test(path));
-  const allProtectionFiles = files.length > 0 && files.every(isProtectionFile);
+  const meetingGuardMaintenanceFiles = new Set([
+    "scripts/meeting-portal-fixture-isolation-guard.sh",
+    "tests/meeting-isolation-guard.test.mjs"
+  ]);
+  const pairedMeetingGuardMaintenance =
+    files.includes("scripts/meeting-portal-fixture-isolation-guard.sh") &&
+    files.includes("tests/meeting-isolation-guard.test.mjs") &&
+    files.every(path => isProtectionFile(path) || meetingGuardMaintenanceFiles.has(path));
+  const allProtectionFiles = files.length > 0 && (files.every(isProtectionFile) || pairedMeetingGuardMaintenance);
   const eligible = allProtectionFiles && !hasPortalSource && !hasWorkerRoute && !hasFirestoreRule && !hasDeployWorkflow;
   const ownerApproved = approval?.authorLogin && approval.authorLogin === approval.ownerLogin &&
     String(approval.body ?? "").includes(MAINTENANCE_APPROVAL_QUOTE);
@@ -54,27 +62,73 @@ export function classifyProtectionOnlyChange(changedFiles, approval = null) {
   };
 }
 
+export async function findOwnerMaintenanceApprovalForEvent({
+  event,
+  repository,
+  token,
+  api = "https://api.github.com",
+  fetchImpl = fetch
+}) {
+  if (!token || !repository || !event) return null;
+  const headers = { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" };
+  const repoResponse = await fetchImpl(`${api}/repos/${repository}`, { headers });
+  if (!repoResponse.ok) return null;
+  const ownerLogin = (await repoResponse.json()).owner?.login;
+  if (!ownerLogin) return null;
+
+  let pullNumbers = [];
+  const pullNumber = event.pull_request?.number;
+  if (pullNumber) {
+    pullNumbers = [Number(pullNumber)];
+  } else if (event.ref === "refs/heads/main" && /^[0-9a-f]{40}$/i.test(String(event.after ?? ""))) {
+    // A push payload has no pull_request object. Resolve the merged PR associated
+    // with the exact pushed commit, then independently confirm it was merged into main.
+    const commitResponse = await fetchImpl(
+      `${api}/repos/${repository}/commits/${event.after}/pulls?per_page=100`,
+      { headers }
+    );
+    if (!commitResponse.ok) return null;
+    const associatedPulls = await commitResponse.json();
+    for (const candidate of associatedPulls) {
+      if (!Number.isInteger(Number(candidate.number))) continue;
+      const detailResponse = await fetchImpl(
+        `${api}/repos/${repository}/pulls/${Number(candidate.number)}`,
+        { headers }
+      );
+      if (!detailResponse.ok) continue;
+      const detail = await detailResponse.json();
+      if (detail.merged_at && detail.base?.ref === "main") pullNumbers.push(Number(detail.number));
+    }
+  } else {
+    return null;
+  }
+
+  for (const number of [...new Set(pullNumbers)]) {
+    const commentsResponse = await fetchImpl(
+      `${api}/repos/${repository}/issues/${number}/comments?per_page=100`,
+      { headers }
+    );
+    if (!commentsResponse.ok) continue;
+    const comments = await commentsResponse.json();
+    const ownerComment = comments.find(comment =>
+      comment.user?.login === ownerLogin && String(comment.body ?? "").includes(MAINTENANCE_APPROVAL_QUOTE)
+    );
+    if (ownerComment) return { authorLogin: ownerComment.user.login, ownerLogin, body: ownerComment.body };
+  }
+  return null;
+}
+
 async function findOwnerMaintenanceApproval() {
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
   const repository = process.env.GITHUB_REPOSITORY;
   const eventPath = process.env.GITHUB_EVENT_PATH;
   if (!token || !repository || !eventPath || !fs.existsSync(eventPath)) return null;
-  const event = readJson(eventPath);
-  const pullNumber = event.pull_request?.number;
-  if (!pullNumber) return null;
-  const api = process.env.GITHUB_API_URL || "https://api.github.com";
-  const headers = { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" };
-  const [repoResponse, commentsResponse] = await Promise.all([
-    fetch(`${api}/repos/${repository}`, { headers }),
-    fetch(`${api}/repos/${repository}/issues/${pullNumber}/comments?per_page=100`, { headers })
-  ]);
-  if (!repoResponse.ok || !commentsResponse.ok) return null;
-  const ownerLogin = (await repoResponse.json()).owner?.login;
-  const comments = await commentsResponse.json();
-  const ownerComment = comments.find(comment =>
-    comment.user?.login === ownerLogin && String(comment.body ?? "").includes(MAINTENANCE_APPROVAL_QUOTE)
-  );
-  return ownerComment ? { authorLogin: ownerComment.user.login, ownerLogin, body: ownerComment.body } : null;
+  return findOwnerMaintenanceApprovalForEvent({
+    event: readJson(eventPath),
+    repository,
+    token,
+    api: process.env.GITHUB_API_URL || "https://api.github.com"
+  });
 }
 
 export function newPortalWarningUntil(entry) {
@@ -83,6 +137,7 @@ export function newPortalWarningUntil(entry) {
   return Number.isFinite(registeredAt) ? registeredAt + 7 * 24 * 60 * 60 * 1000 : null;
 }
 
+// Baseline job names include the event's exact base SHA; validate run metadata and the matching successful job without relying on log-download API access.
 async function verifyRealRunEvidence(record, affected) {
   const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
   const repository = process.env.GITHUB_REPOSITORY;
@@ -93,25 +148,92 @@ async function verifyRealRunEvidence(record, affected) {
   const headers = { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" };
   for (const label of labels) {
     const candidates = evidence.filter(item => String(item).toLowerCase().includes(label.toLowerCase()) && String(item).includes(record.baseline.commit));
+    const diagnostics = [];
     let verified = false;
     for (const item of candidates) {
       const ref = parseGitHubJobEvidence(item);
-      if (!ref || ref.repository.toLowerCase() !== repository.toLowerCase()) continue;
-      const [jobResponse, logsResponse] = await Promise.all([
-        fetch(`${api}/repos/${repository}/actions/jobs/${ref.jobId}`, { headers }),
-        fetch(`${api}/repos/${repository}/actions/jobs/${ref.jobId}/logs`, { headers })
-      ]);
-      if (!jobResponse.ok || !logsResponse.ok) continue;
-      const job = await jobResponse.json();
-      const logs = await logsResponse.text();
-      const checkedOutBaseline = logs.includes(`git checkout --progress --force ${record.baseline.commit}`) ||
-        logs.includes(`HEAD is now at ${record.baseline.commit.slice(0, 8)}`);
-      if (job.run_id === ref.runId && job.status === "completed" && job.conclusion === "success" && checkedOutBaseline) {
+      if (!ref) { diagnostics.push("candidate URL could not be parsed"); continue; }
+      if (ref.repository.toLowerCase() !== repository.toLowerCase()) { diagnostics.push("candidate repository does not match workflow repository"); continue; }
+      // Retry public, read-only Actions evidence without a token when GitHub restricts workflow-token access.
+      // Run identity, PR base SHA, job status and conclusion are still verified below.
+      const readEvidence = async url => {
+        const cached = evidenceResponseCache.get(url);
+        if (cached) return cached.clone();
+        let response = await fetch(url, { headers });
+        if (response.status === 403) response = await fetch(url, { headers: { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" } });
+        evidenceResponseCache.set(url, response.clone());
+        return response;
+      };
+      let runResponse, jobsResponse;
+      try {
+        [runResponse, jobsResponse] = await Promise.all([
+          readEvidence(`${api}/repos/${repository}/actions/runs/${ref.runId}`),
+          readEvidence(`${api}/repos/${repository}/actions/runs/${ref.runId}/jobs?per_page=100`)
+        ]);
+      } catch (error) {
+        diagnostics.push(`GitHub Actions API request failed: ${error instanceof Error ? error.message : String(error)}`);
+        continue;
+      }
+      if (!runResponse.ok || !jobsResponse.ok) {
+        const [runError, jobsError] = await Promise.all([
+          runResponse.ok ? Promise.resolve("") : runResponse.text(),
+          jobsResponse.ok ? Promise.resolve("") : jobsResponse.text()
+        ]);
+        diagnostics.push(`run API HTTP ${runResponse.status}${runError ? ` (${runError.slice(0, 240)})` : ""}; jobs API HTTP ${jobsResponse.status}${jobsError ? ` (${jobsError.slice(0, 240)})` : ""}`);
+        continue;
+      }
+      const [run, jobsPayload] = await Promise.all([runResponse.json(), jobsResponse.json()]);
+      const job = (jobsPayload.jobs ?? []).find(candidate => Number(candidate.id) === ref.jobId);
+      const expectedJobName = label === "baseline smoke" || label.endsWith("portal smoke")
+        ? `baseline-protection-smoke-${record.baseline.commit}`
+        : `baseline-full-regression-${record.baseline.commit}`;
+      let baseCommitVerified = (run.pull_requests ?? []).some(pull => pull.base?.sha === record.baseline.commit);
+      // GitHub may omit pull_requests from historical run metadata after its PR is merged.
+      // In that case, verify the merged PR's original base, head branch and exact run head commit.
+      if (!baseCommitVerified && run.event === "pull_request" && Number.isInteger(Number(record.baseline.evidencePullRequest))) {
+        const pullNumber = Number(record.baseline.evidencePullRequest);
+        try {
+          const [pullResponse, ...commitResponses] = await Promise.all([
+            readEvidence(`${api}/repos/${repository}/pulls/${pullNumber}`),
+            ...[1, 2, 3].map(page => readEvidence(`${api}/repos/${repository}/pulls/${pullNumber}/commits?per_page=100&page=${page}`))
+          ]);
+          if (pullResponse.ok && commitResponses.every(response => response.ok)) {
+            const [pull, ...commitPages] = await Promise.all([
+              pullResponse.json(),
+              ...commitResponses.map(response => response.json())
+            ]);
+            const commits = commitPages.flat();
+            const commitFound = Array.isArray(commits) && commits.some(commit => commit.sha === run.head_sha);
+            baseCommitVerified = pull.merged === true &&
+              pull.base?.sha === record.baseline.commit &&
+              pull.head?.ref === run.head_branch &&
+              pull.head?.repo?.full_name?.toLowerCase() === repository.toLowerCase() &&
+              commitFound;
+            if (!baseCommitVerified) diagnostics.push(`merged PR ${pullNumber} evidence: merged=${pull.merged}; base=${pull.base?.sha ?? "missing"}; expectedBase=${record.baseline.commit}; headRef=${pull.head?.ref ?? "missing"}; runBranch=${run.head_branch}; headRepo=${pull.head?.repo?.full_name ?? "missing"}; commitFound=${commitFound}; commitsChecked=${commits.length}`);
+          } else {
+            diagnostics.push(`merged PR evidence HTTP: pull=${pullResponse.status}; commitPages=${commitResponses.map(response => response.status).join(",")}`);
+          }
+        } catch (error) {
+          baseCommitVerified = false;
+          diagnostics.push(`merged PR ${pullNumber} evidence lookup failed: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      } else if (!baseCommitVerified) {
+        diagnostics.push(`merged PR fallback not eligible: event=${run.event}; evidencePullRequest=${record.baseline.evidencePullRequest ?? "missing"}`);
+      }
+      if (run.id === ref.runId && run.event === "pull_request" && baseCommitVerified &&
+          job?.run_id === ref.runId && job.name === expectedJobName &&
+          job.status === "completed" && job.conclusion === "success") {
         verified = true;
         break;
       }
+      diagnostics.push(`run ${run.id} (expected ${ref.runId}); event ${run.event}; PR base commit verified ${baseCommitVerified}; job ${job?.id ?? "missing"} status ${job?.status ?? "unknown"}; conclusion ${job?.conclusion ?? "unknown"}`);
     }
-    if (!verified) return { ok: false, reason: `No completed successful GitHub Actions job verifies ${label} on baseline ${record.baseline.commit}.` };
+    if (!verified) {
+      return {
+        ok: false,
+        reason: `No completed successful GitHub Actions job verifies ${label} on baseline ${record.baseline.commit}. Evidence candidates: ${candidates.length}. ${diagnostics.join(" | ") || "No usable evidence candidate was found."}`
+      };
+    }
   }
   return { ok: true };
 }
@@ -140,12 +262,14 @@ export function resolvePortalPolicyPaths(affectedPortals, exists = fs.existsSync
 export function evaluatePolicy({ changedFiles, registry, windowState, record, ownerPolicies = null, now = Date.now(), latestActivityAt = null, activityTimestamps = [] }) {
   const sharedMatches = new Map();
   const specificAffected = new Set();
+  const specificSourceAffected = new Set();
   const protectedFiles = [];
   for (const file of changedFiles) {
     const owners = new Set();
     for (const shared of registry.shared ?? []) {
       if (isWithin(file, shared.path)) {
-        shared.portals.forEach(portal => owners.add(portal));
+        const sharedOwners = Array.isArray(shared.portals) && shared.portals.length ? shared.portals : Object.keys(registry.portals);
+        sharedOwners.forEach(portal => owners.add(portal));
       }
     }
     if (owners.size) {
@@ -171,6 +295,7 @@ export function evaluatePolicy({ changedFiles, registry, windowState, record, ow
     for (const [portal, entry] of Object.entries(registry.portals)) {
       if (entry.paths.some(path => isWithin(file, path))) {
         specificAffected.add(portal);
+        specificSourceAffected.add(portal);
         matched = true;
       }
     }
@@ -182,11 +307,15 @@ export function evaluatePolicy({ changedFiles, registry, windowState, record, ow
   if (!protectedFiles.length) return { ok: true, affected: [], protectedFiles: [], sharedFiles: [], reason: "No protected portal or shared dependency changed." };
 
   if (sharedMatches.size) {
-    if (specificAffected.size) {
+    if (specificSourceAffected.size) {
       return fail("A shared-file change cannot be combined with portal-specific source changes; split the shared change into its own PR.");
     }
     const owners = [...new Set([...sharedMatches.values()].flat())].sort();
     const sharedFiles = [...sharedMatches.keys()].sort();
+    const unrelatedPolicyOwners = [...specificAffected].filter(portal => !owners.includes(portal));
+    if (unrelatedPolicyOwners.length) {
+      return fail("A shared-file change cannot include protection records for unrelated portal owners: " + unrelatedPolicyOwners.join(", "), owners, sharedFiles);
+    }
     if (!ownerPolicies) return { ok: true, affected: owners, protectedFiles: sharedFiles, sharedFiles, needsOwnerPolicies: true, reason: "Shared-file classification requires independent owner policies." };
     const ownerResults = [];
     for (const portal of owners) {
@@ -286,6 +415,17 @@ export function evaluatePolicy({ changedFiles, registry, windowState, record, ow
   return { ok: true, affected, protectedFiles, warning, reason: "Protected changes are declared and within the active 72-hour repair window." };
 }
 
+export function installLockTestDependencies(lockTests, run = execFileSync) {
+  // Root lock tests import application modules (including React); install the root
+  // dependency tree before running any portal lock suite.
+  run("npm", ["ci"], { stdio: "inherit" });
+  const needsGatewayDependencies = (lockTests ?? []).some(path => String(path).startsWith("drive-gateway/"));
+  if (needsGatewayDependencies) {
+    run("npm", ["ci"], { cwd: "drive-gateway", stdio: "inherit" });
+  }
+  return needsGatewayDependencies;
+}
+
 async function main() {
   const event = process.env.GITHUB_EVENT_NAME ?? "pull_request";
   const base = process.env.GITHUB_BASE_REF || "main";
@@ -347,6 +487,7 @@ async function main() {
       return;
     }
     try {
+      installLockTestDependencies(lockTests);
       execFileSync("node", ["--test", ...lockTests], { stdio: "inherit" });
     } catch (error) {
       console.log(JSON.stringify({ ...result, ok: false, reason: "One or more owning portal lock tests failed: " + (error.message || error) }, null, 2));

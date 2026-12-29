@@ -2,17 +2,68 @@
   "schemaVersion": 1,
   "portal": "Meeting Portal",
   "status": "open",
-  "openedAt": "2026-11-22T18:10:00Z",
-  "lastActivityAt": "2026-11-23T20:04:00Z",
+  "openedAt": "2026-12-27T07:01:51.476Z",
+  "lastActivityAt": "2026-12-27T07:01:51.476Z",
   "inactivityCloseHours": 72,
   "emergency": false,
-  "reason": "Owner-authorised 23 November 2026 scope extension: every active registered IRPA member and employee can initiate meetings through the existing Meeting Centre; Staff and General meeting visibility remains category-scoped; Board voting, quorum, resolutions, formal approvals and restricted meeting access remain unchanged. The authenticated Worker remains the meeting-creation path. No shared policy or Firestore rules changes.",
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-approved narrow shared-file scope addition for owner-controlled personal signing-portal deletion: src/firebase/signaturePlatform.js. The owner renewal command is recorded at https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1476#issuecomment-7909755285. The 72-hour repair window opened 2026-12-21T10:57:45.416Z and expires 2026-12-24T10:57:45.416Z. This helper is used by the Signature Portal; no Meeting Portal workflow, authority, data, signing or runtime behavior is changed. Meeting Portal lock tests remain mandatory.\nOwner authorization (23 December 2026): repair the Meeting Portal through opening its protection window. Exact scope is the authenticated daily-attendance owner-first handoff: both existing owner redirect paths pass ownerSigningToken to GatewaySigningPortal using gatewayToken. Preserve external guest emailSignToken and all signer, token, session, signature, document, archive, audit and delivery semantics. Add the paired static regression in tests/meeting-daily-attendance-email-signing.test.mjs. No Firestore rules, indexes, Gateway/Worker, credentials, auth roles, or other application behavior changes.\nOwner instruction to continue PR #1607: add the shared confidential-document signing declaration to the authenticated owner-first signing-draft workflow and common Gateway validator. This shared-file scope is limited to the three exact files src/pages/SignaturePlatform.jsx, src/firebase/signaturePlatform.js and drive-gateway/src/index.js; Meeting Portal attendance, authority, quorum, voting, room and records behavior remain unchanged. Existing Meeting Portal lock tests remain mandatory.",
   "scope": [
-    "tests/meeting-category-policy.test.mjs",
+    ".github/workflows/meeting-portal-fixture-browser.yml",
     "docs/portal-protection/records/meeting-portal.json",
     "docs/portal-protection/windows/meeting-portal.json",
+    "drive-gateway/src/index.js",
     "drive-gateway/src/meetingServices.mjs",
-    "src/pages/Meetings.jsx"
+    "drive-gateway/tests/meeting-services-router.test.mjs",
+    "drive-gateway/tests/meeting-translation-cloudflare.test.mjs",
+    "firestore.rules",
+    "firestore.staging.rules",
+    "functions/meetingAttendanceRegister.js",
+    "functions/meetingRecords.js",
+    "scripts/check-meeting-media-governance.mjs",
+    "scripts/meeting-portal-fixture-isolation-guard.sh",
+    "scripts/portal-protection-smoke.mjs",
+    "src/App.jsx",
+    "src/FieldEntryDataGate.jsx",
+    "src/components/OrganisationalRelationshipSupport.jsx",
+    "src/components/SharedDocumentUpload.jsx",
+    "src/firebase/auth.js",
+    "src/firebase/authorizationWorkflow.js",
+    "src/firebase/data.js",
+    "src/firebase/meetingGatewayApi.js",
+    "src/firebase/meetingPolicy.js",
+    "src/firebase/workflowLinks.js",
+    "src/governance/organisationalRelationships.js",
+    "src/meeting/IRPADGBSMeetingRoomMedia.jsx",
+    "src/meeting/MeetingAccessControl.jsx",
+    "src/pages/AuthorizationWorkflow.jsx",
+    "src/pages/MeetingRoom.jsx",
+    "src/pages/Meetings.jsx",
+    "src/pages/OperationalGatewaysParticipants.jsx",
+    "src/pages/OrganisationalWorkingRelationships.jsx",
+    "src/pages/Resolutions.jsx",
+    "src/pages/SignaturePlatform.jsx",
+    "src/pages/Voting.jsx",
+    "src/styles/portal-readability-standard.css",
+    "src/styles/tokens.css",
+    "tests/fixtures/mocks.js",
+    "tests/meeting-category-firestore-rules.test.cjs",
+    "tests/meeting-category-policy.test.mjs",
+    "tests/meeting-isolation-guard.test.mjs",
+    "tests/meeting-portal-browser.test.mjs",
+    "tests/meeting-room-authorization-boundary.test.mjs",
+    "tests/meeting-working-documents-security.test.mjs",
+    "tests/org-structure-access-preservation.test.cjs",
+    "tests/policies-strategic-plan-portal.test.mjs",
+    "tests/staging-admin-access-preservation.test.cjs",
+    "src/components/DocumentRetrievalAccessPoint.jsx",
+    "src/components/FinanceAccountingEngine.jsx",
+    "src/components/FinanceDonorControlCockpit.jsx",
+    "src/components/DonorFunderRelations.jsx",
+    "src/firebase/signaturePlatform.js",
+    "src/firebase/meetingAttendanceSigning.js",
+    "tests/meeting-daily-attendance-email-signing.test.mjs",
+    "tests/fixtures/meeting-portal-fixture.jsx",
+    "src/components/PaymentSheetSignaturePad.jsx"
   ],
   "activityLog": [
     {
@@ -44,13 +95,192 @@
       "at": "2026-11-23T20:04:00Z",
       "action": "Fit implementation to existing Meeting Portal source-isolation allowlist",
       "description": "Restored the shared meeting policy and removed the new Worker test file after the isolated fixture guard rejected them. Moved initiation controls to the already-authorised Meeting Centre page and placed functional Worker tests in the existing Meeting Portal policy test file. No guard was weakened. PR #941."
+    },
+    {
+      "at": "2026-11-24T06:25:00Z",
+      "action": "owner-authorised-shared-dependency-scope-amendment",
+      "description": "The Meeting Portal's shared dependencies are touched only to expose Signature Portal completed-document tracking. Meeting screens, meeting routes, meeting data and meeting permissions remain unchanged.",
+      "prNumber": 948,
+      "files": [
+        "src/pages/SignaturePlatform.jsx",
+        "src/firebase/signatureStorage.js",
+        "drive-gateway/src/router.mjs"
+      ]
+    },
+    {
+      "at": "2026-11-24T11:11:00Z",
+      "action": "owner-authorised meeting leadership and Transition Committee governance scope extension",
+      "description": "User explicitly authorised repair of all failed PR #955 tests, necessary rule changes, retesting, merge and live production promotion. Scope extended to the exact changed Meeting Portal source, Firestore meeting rules and regression test files; no multi-portal scope is included."
+    },
+    {
+      "at": "2026-11-24T11:24:00Z",
+      "action": "owner-authorised legacy live-media authorization hardening",
+      "description": "Closed legacy callable bypasses: only the meeting-specific Meeting Administrator can moderate LiveKit or start/stop recording; appointed leaders are admitted by meeting-scoped UID; uninvited global administrators cannot enter live rooms. The Cloudflare Worker remains the active client gateway."
+    },
+    {
+      "at": "2026-11-24T11:40:00Z",
+      "action": "owner-authorised voting portal and ballot eligibility hardening",
+      "description": "Voting controls are now meeting-scoped; Transition Committee Chair/Secretary can open and close only leadership-election ballots; ordinary governance ballots are restricted to listed Board members; listed active members/employees can vote in pre-proceedings leadership elections."
+    },
+    {
+      "at": "2026-11-24T11:46:00Z",
+      "action": "meeting participant data integration included in active scope",
+      "description": "The final scope also includes the meeting participant/voting data adapter used by the meeting and voting portals."
+    },
+    {
+      "at": "2026-11-24T11:48:00Z",
+      "action": "verified baseline refresh",
+      "description": "The Meeting Portal baseline and rollback target now match the exact PR #955 base commit 331201cb3c626cc96cd006fe8263bf69bafea9b1. Baseline smoke and full regression were verified successful on that exact commit using run 45385986460."
+    },
+    {
+      "at": "2026-11-25T05:50:00Z",
+      "action": "owner-directed universal full Meeting Portal access and ten-year retention correction",
+      "description": "Everyone in IRPA is to have full access to the entire Meeting Portal, and anyone in IRPA may initiate/register a meeting. Removed active-status, organisational-role, category, invitation and participant-list gates from portal entry and ordinary portal reads. Kept meeting-specific leadership and operational authority, live-room admission, Board voting/quorum, protected Board records and audit safeguards separate. All meeting records and proceedings now have a minimum ten-year retention period; existing Worker records are reconciled when the record register is retrieved. PR #959 contains the implementation and regression tests; validation and production promotion remain pending."
+    },
+    {
+      "at": "2026-11-25T06:25:00Z",
+      "action": "completed universal access audit across application shell, staging rules and legacy functions",
+      "description": "The audit found and corrected remaining app-shell authority-selection/module visibility gates, staging Firestore role restrictions, legacy attendance/record callable paths and media UI conflation between live-room admission and moderation authority. All IRPA identities now receive the full Meeting Portal module set without role selection; external invitees retain only their invited meeting access. Meeting Administrator controls admission, participant removal, attendance and media moderation. Chairperson/Secretary controls remain separate."
+    },
+    {
+      "at": "2026-11-25T06:55:00Z",
+      "action": "closed remaining direct Firestore and legacy authorization bypasses",
+      "description": "Direct Firestore invitation/participant writes now require the meeting-specific Administrator; formal proceedings require all three validated meeting appointments; direct deletion of real meetings and meeting-linked governance records is blocked; trial-only deletion is preserved. Legacy attendance and working-document callables were aligned with the same access and authority boundaries."
+    },
+    {
+      "at": "2026-11-25T07:10:00Z",
+      "action": "extended universal access to category archives",
+      "description": "The Google Drive meeting archive authorization now allows every IRPA member/employee identity to access non-Board-restricted meeting category archives regardless of active status or participant listing. Board-restricted archives remain limited to authorised governance readers; external invitees retain only their invited meeting access."
+    },
+    {
+      "at": "2026-11-27T17:41:34.000Z",
+      "action": "owner-authorised coordinated shared-file protection cycle",
+      "description": "Independent Meeting Portal Change Record, smoke and lock-test cycle for the shared src/App.jsx dependency. Scope is limited to the common shell; portal-specific internals and protections remain unchanged."
+    },
+    {
+      "at": "2026-11-27T19:17:59.933Z",
+      "action": "owner-authorised shared protection-cycle diagnostic visibility extension",
+      "description": "Added the shared portal smoke reporter to the exact scope so failures expose complete assertion output; all seven owner lock tests remain mandatory."
+    },
+    {
+      "at": "2026-12-01T07:41:00.902Z",
+      "action": "owner-authorized-renewal",
+      "description": "Owner-authorized 72-hour repair-window renewal for PR #1037: restore explicit role selection in the shared application shell. Existing scope and portal-specific controls remain unchanged; no security rules, roles, revocations, signatures or audit records are modified."
+    },
+    {
+      "at": "2026-12-06T18:19:15.000Z",
+      "action": "Executive Director-approved 72-hour renewal for PR #1098",
+      "description": "Renewed for exactly 72 hours to verify the shared document upload component and its legacy fallback. No policy gates, portal permissions, Firestore rules, records, signatures or data are weakened or changed."
+    },
+    {
+      "at": "2026-12-08T04:34:57.774Z",
+      "expiresAt": "2026-12-11T04:34:57.774Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal documents pathway rebuild, canary verification and rollout",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1126#issuecomment-7506047523",
+      "command": "renew",
+      "reason": "documents pathway rebuild, canary verification and rollout",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-10T15:29:37Z",
+      "action": "owner-authorised shared Signature Portal PDF worker repair",
+      "description": "Owner authorised PR #1163 to repair the PDF.js worker bootstrap in src/pages/SignaturePlatform.jsx. Meeting Portal is a shared-file co-owner only; its runtime source, routes, data, permissions and governance are unchanged. Scope is limited to the single shared file; existing Meeting Portal protections and lock tests remain mandatory."
+    },
+    {
+      "at": "2026-12-14T08:43:30.112Z",
+      "expiresAt": "2026-12-17T08:43:30.112Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692675875",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-16T17:28:49Z",
+      "action": "owner-authorised-shared-archive-inbox-extension",
+      "description": "Owner instruction: “Please proceed with the plan for all the archives and profiles.” Shared component scope extension is limited to controlled archive inbox presentation, pagination and secure PDF preview; no role, Firestore rule, document or archive record changes."
+    },
+    {
+      "at": "2026-12-17T20:40:39.517Z",
+      "expiresAt": "2026-12-20T20:40:39.517Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal I am authorizing the extension of 72 more hours for PR #1356",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820283997",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1356",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-18T06:18:55.242Z",
+      "expiresAt": "2026-12-21T06:18:55.242Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal I am authorizing the extension of 72 more hours for PR #1369",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832158903",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1369",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-19T06:41:04.307Z",
+      "action": "owner-authorised-finance-shared-approval-extension",
+      "description": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Exact shared files: firestore.rules, src/components/FinanceAccountingEngine.jsx, src/components/FinanceDonorControlCockpit.jsx, src/components/DonorFunderRelations.jsx"
+    },
+    {
+      "at": "2026-12-21T10:57:45.416Z",
+      "expiresAt": "2026-12-24T10:57:45.416Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal narrow shared client helper scope for owner-controlled personal signing-portal deletion; no Meeting Portal runtime behavior change; preserve existing Meeting Portal lock tests.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1476#issuecomment-7909755285",
+      "command": "renew",
+      "reason": "narrow shared client helper scope for owner-controlled personal signing-portal deletion; no Meeting Portal runtime behavior change; preserve existing Meeting Portal lock tests.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-23T18:48:24Z",
+      "action": "opened",
+      "description": "Owner-authorized 72-hour Meeting Portal repair window for PR #1574. Owner authorization (23 December 2026): repair the Meeting Portal through opening its protection window. Exact scope is the authenticated daily-attendance owner-first handoff: both existing owner redirect paths pass ownerSigningToken to GatewaySigningPortal using gatewayToken. Preserve external guest emailSignToken and all signer, token, session, signature, document, archive, audit and delivery semantics. Add the paired static regression in tests/meeting-daily-attendance-email-signing.test.mjs. No Firestore rules, indexes, Gateway/Worker, credentials, auth roles, or other application behavior changes. Window closes at 2026-12-26T18:48:24Z."
+    },
+    {
+      "at": "2026-12-23T18:49:28Z",
+      "action": "repair",
+      "description": "Added paired Meeting Portal isolated browser regression and TEST-only fixture probe for the authenticated owner Gateway query. No production fixture, application behavior, rules or shared guard changed."
+    },
+    {
+      "at": "2026-12-23T18:50:54Z",
+      "action": "repair",
+      "description": "Recorded the authenticated owner-first Gateway route contract beside the existing daily attendance signing functions. Comment-only source documentation; no runtime behavior changed."
+    },
+    {
+      "at": "2026-12-27T07:01:51.476Z",
+      "expiresAt": "2026-12-30T07:01:51.476Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114399732",
+      "command": "renew",
+      "reason": "Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
     }
   ],
   "baseline": {
-    "commit": "7f285df5437f96a58e4fcf9e7d2a85b8a9ee112c",
-    "rollbackCommit": "7f285df5437f96a58e4fcf9e7d2a85b8a9ee112c"
+    "commit": "331201cb3c626cc96cd006fe8263bf69bafea9b1",
+    "rollbackCommit": "331201cb3c626cc96cd006fe8263bf69bafea9b1"
   },
   "durationHours": 72,
   "warningHours": 12,
-  "expiresAt": "2026-11-25T18:10:00Z"
+  "expiresAt": "2026-12-30T07:01:51.476Z",
+  "emergencyExpiresAt": null,
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:18:30Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true
+  }
 }

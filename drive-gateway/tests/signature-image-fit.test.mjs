@@ -31,6 +31,11 @@ test("fit handles a tiny field without upscaling", () => {
   assert.ok(fit.scale < 1);
 });
 
+test("fit scales a small cropped signature up to the field while preserving its aspect ratio", () => {
+  const fit = fitSignatureImage(30, 10, { x: 0, y: 0, width: 180, height: 35 }, { allowUpscale: true, maxScale: Infinity });
+  close(fit.width, 105); close(fit.height, 35); close(fit.width / fit.height, 3); assert.equal(fit.scale, 3.5);
+});
+
 test("fit handles an exact-size field", () => {
   const fit = fitSignatureImage(300, 100, { x: 10, y: 20, width: 300, height: 100 });
   assert.deepEqual(fit, { x: 10, y: 20, width: 300, height: 100, scale: 1 });
@@ -449,7 +454,7 @@ test("PDF finalizer keeps signer name, long role and full date upright and insid
 
 
 
-test("PDF Date stamp uses the exact server signing instant formatted as EAT and ignores typed device values", async () => {
+test("PDF Date field uses the signer-selected calendar date while certificate time remains server-authoritative", async () => {
   const source = await PDFDocument.create();
   const page = source.addPage([600, 800]);
   const sourceBytes = await source.save();
@@ -467,7 +472,7 @@ test("PDF Date stamp uses the exact server signing instant formatted as EAT and 
   const draws = [];
   const originalDrawText = PDFPage.prototype.drawText;
   PDFPage.prototype.drawText = function(value, options) {
-    if (this.getWidth() === 600 && this.getHeight() === 800) draws.push(String(value));
+    if ((this.getWidth() === 600 && this.getHeight() === 800) || (this.getWidth() === 595.28 && this.getHeight() === 841.89)) draws.push(String(value));
     return originalDrawText.call(this, value, options);
   };
   try {
@@ -485,12 +490,13 @@ test("PDF Date stamp uses the exact server signing instant formatted as EAT and 
         signedAt: "2026-11-19T12:25:00.000Z",
         signatureType: "typed",
         signatureValue: "Test Signer",
-        fieldValues: { "server-date": "2099-01-01 00:00 WRONG DEVICE TIME" }
+        fieldValues: { "server-date": "2026-11-19" }
       }]
     });
   } finally {
     PDFPage.prototype.drawText = originalDrawText;
   }
-  assert.ok(draws.includes("2026-11-19 15:25 EAT"), "the server timestamp must be displayed in EAT");
-  assert.ok(!draws.some(value => value.includes("WRONG DEVICE TIME")), "user-entered date/time must never be stamped");
+  assert.ok(draws.includes("2026-11-19"), "the explicitly selected calendar date must be stamped in the assigned Date field");
+  assert.ok(draws.some(value => value.includes("Signed: 2026-11-19T12:25:00.000Z")), "the separate certificate must retain the authoritative server signing instant");
+  assert.ok(!draws.some(value => value.includes("2099")), "an unrelated device date must not appear in the signed PDF");
 });

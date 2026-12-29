@@ -329,10 +329,14 @@ test("owner-first portal signing survives both direct envelope creation and draf
   assert.match(platform,/ownerSigningEnabled\?u\.uid:/);
   assert.match(storage,/ownerPreSignEmail:String\(ownerSigner\.email\|\|""\)\.trim\(\)\.toLowerCase\(\)/);
   assert.match(storage,/ownerSigningToken/);
-  assert.match(portal,/if\(updated\.ownerSigningToken\)\{window\.location\.assign\("\/\?emailSignToken="/);
+  assert.match(portal,/if\(updated\.ownerSigningToken\)\{window\.location\.assign\("\/\?gatewayToken="/);
   assert.match(portal,/Owner Sign in Portal & Release Signers/);
-  assert.match(portal,/if\(ownerSigningEnabled\)\{[\s\S]*?startSignatureWorkflow\(env\)[\s\S]*?window\.location\.assign\("\/\?emailSignToken="/);
+  assert.match(portal,/if\(ownerSigningEnabled\)\{[\s\S]*?startSignatureWorkflow\(env\)[\s\S]*?window\.location\.assign\("\/\?gatewayToken="/);
   assert.match(portal,/Save & Open Owner Signature Portal/);
+  assert.ok(portal.includes('window.location.assign("/?gatewayToken="+encodeURIComponent(updated.ownerSigningToken))'));
+  const app=fs.readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
+  assert.match(app,/const emailSigningToken=params\.get\("emailSignToken"\);if\(emailSigningToken\)return <EmailSigningReadOnlyPage token=\{emailSigningToken\}\/>/);
+  assert.match(app,/const\[gatewaySigningToken,setGatewaySigningToken\]=useState\(\(\)=>\{const token=params\.get\("gatewayToken"\)/);
 });
 
 test("Title is a real signer-assigned PDF field and Document Tracking shows holder and last action",()=>{
@@ -432,7 +436,7 @@ test("Prepare Envelope submission is a separate sticky control outside the PDF n
   const designer = page.indexOf("<PDFDesigner", start);
   assert.ok(start >= 0 && controls > start && designer > controls);
   assert.match(page.slice(controls, designer), /position:"sticky"/);
-  assert.match(page.slice(controls, designer), /type="submit"/);
+  assert.match(page.slice(controls, designer), /type="button"[^>]*className="create-envelope-action"[^>]*onClick={createEnvelope}/);
   assert.match(page.slice(controls, designer), /Independent of PDF navigation/);
   assert.doesNotMatch(page.slice(designer, page.indexOf("</form>", designer)), /type="submit"/);
 });
@@ -467,4 +471,48 @@ test("typed signer address takes precedence over a registered profile address wi
   assert.match(addSigner[1],/const recipientEmail=email;/);
   assert.match(addSigner[1],/uid:registered\.uid,identityType:"account"[\s\S]*?email:recipientEmail/);
   assert.doesNotMatch(addSigner[1],/email:registeredEmail/);
+});
+
+
+test("meeting attendance owner tokens use the authenticated Gateway signing route", () => {
+  const source = fs.readFileSync(new URL("../src/firebase/meetingAttendanceSigning.js", import.meta.url), "utf8");
+  const resumeStart = source.indexOf("export async function resumeDailyAttendanceSigning(");
+  const dispatchStart = source.indexOf("export async function dispatchDailyAttendanceSigning(");
+  assert.ok(resumeStart >= 0, "the existing attendance resume pathway must remain present");
+  assert.ok(dispatchStart > resumeStart, "the existing attendance dispatch pathway must remain present");
+  const resume = source.slice(resumeStart, dispatchStart);
+  const nextExport = source.indexOf("\\nexport async function", dispatchStart + 1);
+  const dispatch = source.slice(dispatchStart, nextExport < 0 ? source.length : nextExport);
+  const gatewayOwnerRedirect = 'window.location.assign("/?gatewayToken="+encodeURIComponent(started.ownerSigningToken))';
+  assert.ok(resume.includes(gatewayOwnerRedirect), "resuming attendance must send the authenticated owner token to GatewaySigningPortal");
+  assert.ok(dispatch.includes(gatewayOwnerRedirect), "initial attendance dispatch must send the authenticated owner token to GatewaySigningPortal");
+  assert.doesNotMatch(resume, /emailSignToken/);
+  assert.doesNotMatch(dispatch, /emailSignToken/);
+});
+
+test("confidential signing is an optional, owner-acknowledged envelope property enforced by Gateway",()=>{
+ const platform=fs.readFileSync(new URL("../src/firebase/signaturePlatform.js",import.meta.url),"utf8");
+ const gateway=fs.readFileSync(new URL("../drive-gateway/src/index.js",import.meta.url),"utf8");
+ assert.match(portal,/aria-label="Confidential document signing option"/);
+ assert.match(portal,/if\(confidentialityRequired&&!confidentialityAcknowledged\)throw new Error/);
+ assert.match(portal,/const confidentialSource=String\(source\.classification/);
+ assert.match(platform,/confidentialDocument:confidentialDocument===true/);
+ assert.match(gateway,/confidentialRequired=draft\.confidentialDocument===true\|\|sourceClassification==="confidential"/);
+ assert.match(gateway,/declaration\.actorUid!==uid/);
+ assert.match(gateway,/documentClassification:confidentialRequired\?"Confidential"/);
+ assert.match(gateway,/acceptedAt:now,actorUid:uid/);
+});
+
+
+test("Create Draft Envelope has a direct click action and retains keyboard form submission", () => {
+  assert.ok(portal.includes("<form onSubmit={createEnvelope} noValidate>"));
+  assert.ok(portal.includes('type="button" className="create-envelope-action" disabled={busy} aria-busy={busy?"true":"false"} onClick={createEnvelope}'));
+  const handlerStart = portal.indexOf("async function createEnvelope(e){");
+  const handlerEnd = portal.indexOf("\n async function saveAndClosePreparation(", handlerStart);
+  assert.ok(handlerStart >= 0 && handlerEnd > handlerStart, "the draft creation handler must exist");
+  const handler = portal.slice(handlerStart, handlerEnd);
+  assert.ok(handler.includes('setMessage("Create Draft Envelope clicked.'));
+  assert.ok(handler.includes("createSignatureEnvelopeViaGateway("));
+  assert.ok(handler.includes("finally{setBusy(false);}"));
+  assert.ok(handler.includes("Draft envelope saved. No invitations have been sent."));
 });

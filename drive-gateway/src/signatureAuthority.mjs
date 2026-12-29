@@ -18,7 +18,8 @@ export function normalizeGatewayAuthority(value) {
 export function gatewayAuthorityValues(record = {}) {
   const scalar = SCALAR_FIELDS.map(field => record?.[field]);
   const arrays = ARRAY_FIELDS.flatMap(field => {
-    const values = Array.isArray(record?.[field]) ? record[field] : [];
+    const raw = record?.[field];
+    const values = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : [];
     return values.flatMap(value => {
       if (typeof value === "string" || typeof value === "number") return [value];
       if (value && typeof value === "object") {

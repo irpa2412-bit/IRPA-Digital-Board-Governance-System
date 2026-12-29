@@ -10,7 +10,7 @@ This Worker replaces the grant crawler's Firebase Cloud Functions execution path
 5. Deploy with Wrangler and verify a scheduled run and an administrator-initiated run before disabling Firebase functions.
 
 ## Runtime
-- Cron: `0 */6 * * *` (UTC; Tanzania is UTC+3).
+- Scheduled cron is disabled during the production Firestore quota incident; the authenticated manual endpoint remains available.
 - Manual endpoint: `POST /run` with a Firebase ID token in `Authorization: Bearer <id-token>`.
 - Public source discovery only. All discovered records remain pending verification.
 - Firestore collections: `grantOpportunities`, `grantCrawlerStatus`, `grantCrawlerSources`, `grantCrawlerRuns`.

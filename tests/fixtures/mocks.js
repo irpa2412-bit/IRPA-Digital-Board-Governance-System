@@ -30,7 +30,7 @@ function initialStore() {
       { id: "fixture-board-member-inactive", name: "TEST Inactive Board Member", role: "Board Member", boardMember: true, status: "Inactive", email: "inactive@example.test", memberNumber: "TEST-BM-002", uid: "fixture-board-member-inactive-uid" },
       { id: "fixture-ordinary-member", name: "TEST Ordinary Member", role: "Member", boardMember: false, status: "Active", email: "ordinary@example.test", memberNumber: "TEST-M-001", uid: "fixture-ordinary-member-uid" }
     ],
-    employees: [], participants: [], resolutions: [], decisions: [], actions: [],
+    employees: [{ id: "fixture-board-secretary-employee", uid: "fixture-board-secretary-uid", name: "TEST Fixture Board Secretary", email: "board-secretary@example.test", role: "Board Secretary", department: "Board Secretariat", status: "Active", employeeNumber: "TEST-EMP-001" }], participants: [], resolutions: [], decisions: [], actions: [],
     meetingSubscriptions: [], votes: [], meetingRoomEvents: [], meetingRecords: [],
     meetingDailyAttendance: [], dailyAttendanceDispatches: {}, meetingWorkingDocuments: []
   };
@@ -68,14 +68,15 @@ export function setFixtureActor(kind = "host") {
   } : { ...hostUser };
   recordAction({ type: "actor-switch", actor: kind });
 }
-export async function getCurrentMemberProfile() {
+export async function getCurrentMemberProfile() { return null; }
+export async function getCurrentEmployeeProfile() {
   return auth.currentUser.uid === hostUser.uid
-    ? { uid: hostUser.uid, email: hostUser.email, role: "Board Secretary", status: "Active", registrationStatus: "Activated" }
+    ? { uid: hostUser.uid, email: hostUser.email, name: hostUser.displayName, role: "Board Secretary", department: "Board Secretariat", status: "Active", employmentStatus: "Active", employeeNumber: "TEST-EMP-001" }
     : null;
 }
-export async function getCurrentEmployeeProfile() { return null; }
 export async function getAdminProfile() { return null; }
 export async function getRecords(collection) { return clone(readStore()[collection] || []); }
+export async function getMyMeetingSubscriptions() { return clone(readStore().meetingSubscriptions || []); }
 export async function getAccessibleMeetingRecords() {
   const meetings = readStore().meetings || [];
   if (auth.currentUser?.uid === hostUser.uid) return clone(meetings);
@@ -147,6 +148,17 @@ export async function provisionAllMeetingCategoryArchives() { return { testOnly:
 export async function listMeetingBoardMembers() {
   return clone(readStore().members.filter(m => m.boardMember === true && ["active", "activated"].includes(String(m.status || "").toLowerCase())));
 }
+export async function listMeetingPeople() {
+  const directory = await listMeetingInviteeDirectory();
+  const rows = [...(Array.isArray(directory.boardMembers) ? directory.boardMembers : []), ...(Array.isArray(directory.members) ? directory.members : []), ...(Array.isArray(directory.employees) ? directory.employees : [])];
+  const seen = new Set();
+  return rows.filter(row => {
+    const uid = String(row.uid || "").trim();
+    if (!uid || seen.has(uid)) return false;
+    seen.add(uid);
+    return true;
+  }).map(row => ({ ...row, uid: String(row.uid).trim(), name: String(row.name || row.email || row.uid), email: String(row.email || "").toLowerCase() }));
+}
 export async function listMeetingInviteeDirectory() {
   const store = readStore();
   const active = rows => clone(rows.filter(m => ["active", "activated"].includes(String(m.status || m.employmentStatus || m.registrationStatus || "").toLowerCase())));
@@ -167,13 +179,50 @@ export async function callMeetingService(path, payload = {}) {
     writeStore(store); recordAction({ type: "meeting-update", meetingId, keys: Object.keys(payload.data || {}) });
     return { ok: true, testOnly: true };
   }
+  if (path === "/api/meeting-outcomes/public") {
+    return { resolutions: clone(store.resolutions || []), testOnly: true };
+  }
+  if (path === "/api/meeting-resolutions/create") {
+    const data = payload.data || {};
+    const row = { id: `TEST-resolution-${store.nextId++}`, ...clone(data), meetingId: data.meetingId || meetingId };
+    store.resolutions.push(row);
+    writeStore(store);
+    recordAction({ type: "resolution-create", resolutionId: row.id, meetingId: row.meetingId });
+    return { id: row.id, resolution: clone(row), testOnly: true };
+  }
+  if (path === "/api/meeting-resolutions/update") {
+    const resolutionId = payload.resolutionId;
+    store.resolutions = (store.resolutions || []).map(row => String(row.id) === String(resolutionId) ? { ...row, ...clone(payload.data || {}) } : row);
+    writeStore(store);
+    recordAction({ type: "resolution-update", resolutionId });
+    return { ok: true, testOnly: true };
+  }
+  if (path === "/api/meeting-resolutions/delete") {
+    store.resolutions = (store.resolutions || []).filter(row => String(row.id) !== String(payload.resolutionId));
+    writeStore(store);
+    recordAction({ type: "resolution-delete", resolutionId: payload.resolutionId });
+    return { ok: true, testOnly: true };
+  }
   if (path === "/api/meeting-room/event") {
     store.meetingRoomEvents.push({ id: `TEST-event-${store.nextId++}`, meetingId, ...(payload.event || {}) });
     writeStore(store); recordAction({ type: "meeting-event", meetingId }); return { ok: true };
   }
   if (path === "/api/meeting-voting/open") {
-    const issue = { id: "TEST-vote-001", meetingId, votingReference: payload.votingReference, status: "Open" };
-    store.votes.push(issue); writeStore(store); recordAction({ type: "vote-open", meetingId, issueId: issue.id }); return { issue };
+    const issue = {
+      id: `TEST-vote-${store.nextId++}`, meetingId,
+      resolutionId: payload.resolutionId || null,
+      resolutionReference: payload.resolutionReference || null,
+      votingReference: payload.votingReference, status: "Open"
+    };
+    store.votes.push(issue);
+    if (payload.resolutionId) {
+      store.resolutions = (store.resolutions || []).map(row => String(row.id) === String(payload.resolutionId)
+        ? { ...row, status: "Voting Open", votingStatus: "Voting Open", votingResult: "Pending", votingIssueId: issue.id }
+        : row);
+    }
+    writeStore(store);
+    recordAction({ type: "vote-open", meetingId, issueId: issue.id, resolutionId: payload.resolutionId || null });
+    return { issue, alreadyOpen: false, testOnly: true };
   }
   if (path === "/api/meeting-decisions/create") {
     const row = { id: `TEST-decision-${store.nextId++}`, ...(payload.data || {}), meetingId };
@@ -194,7 +243,7 @@ export async function assessMeetingQuorum({ meetingId } = {}) {
   const store = readStore();
   recordAction({ type: "quorum-assess", meetingId, quorumMet: true });
   const participants = store.participants.filter(p => p.meetingId === meetingId);
-  const boardMembers = participants.filter(p => p.participantUid);
+  const boardMembers = participants.filter(p => p.participantUid && /board member|board chairperson/i.test(String(p.participantRole || p.role || "")));
   return { assessment: {
     meetingId, boardMeeting: true, required: 1, present: 1, quorumMet: true, status: "MET",
     rule: "TEST fixture quorum: one authenticated Board Member",
@@ -276,3 +325,4 @@ export function onSnapshot(ref, callback) {
   return () => {};
 }
 export default function FixtureNoopComponent() { return React.createElement(React.Fragment, null); }
+

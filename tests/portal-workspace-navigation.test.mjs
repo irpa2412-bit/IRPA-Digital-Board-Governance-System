@@ -75,3 +75,22 @@ test("mobile horizontal containment does not create a competing scroll container
   assert.match(mobileEnhancementCss, /html,\s*body,\s*#root\s*\{[^}]*overflow-x:\s*clip\s*;/);
   assert.doesNotMatch(mobileEnhancementCss, /html,\s*body,\s*#root\s*\{[^}]*overflow-x:\s*hidden\s*;/);
 });
+
+
+const riskWorkspaceSource = readFileSync(new URL("../src/pages/GovernanceWorkspaces.jsx", import.meta.url), "utf8");
+
+test("Risk Register analysis remains in Internal Oversight with shared workflow outlets", () => {
+  const navDefinition = source.match(/const NAV=\{([\s\S]*?)\};const PORTAL_CHILDREN/);
+  assert.ok(navDefinition, "navigation group registry must be discoverable");
+  assert.doesNotMatch(navDefinition[1], /"Risk Register"/, "Risk Register is departmental/oversight navigation, not general Governance navigation");
+  assert.ok(source.includes('"Internal Oversight":["Risk Register","Reports","Audit Trail","Decisions","Actions"]'));
+  assert.ok(riskWorkspaceSource.includes('"Risk Register":{collection:"risks"'));
+  assert.ok(riskWorkspaceSource.includes("riskAnalysis=useMemo"));
+  for (const outlet of ['["Reports"','["Decisions"','["Actions"','["Documents"','["Audit Trail"']) assert.ok(riskWorkspaceSource.includes(outlet), `missing risk outlet: ${outlet}`);
+});
+
+test("ED and DIO receive Finance navigation and explicit read-only presentation", () => {
+  assert.ok(source.includes('if(["Executive Director","Director Internal Oversight","Internal Oversight Director"].includes(selected))m.push("Finance Portfolio")'));
+  assert.ok(source.includes('readOnlyAccess={["Executive Director","Director Internal Oversight","Internal Oversight Director"].includes(selectedAuthority)}'));
+  assert.ok(source.includes('financePortalAccess=sessionAdministrator||isFinancePortalMember(authorityProfile,authorityEmployee)||financeInitiatorPortalAccess||["Director Internal Oversight","Internal Oversight Director"].includes(selectedAuthority)'));
+});

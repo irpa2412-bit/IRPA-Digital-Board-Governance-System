@@ -1,0 +1,16 @@
+{
+  "requestId": "IRPA-DOCUMENTS-PATHWAY-FIXTURE-2026-12-08",
+  "requestedAt": "2026-12-08T05:28:43Z",
+  "mode": "fixture-only",
+  "fixtureOnly": true,
+  "realUserActivation": false,
+  "allowlistCount": 1,
+  "requireHealthReset": true,
+  "requireHealthResetAfterSuccess": true,
+  "requireHealthResetAfterFailure": true,
+  "requiredPreflight": {
+    "http": 200,
+    "documentPathwayV2Enabled": false,
+    "documentPathwayV2CanaryCount": 0
+  }
+}

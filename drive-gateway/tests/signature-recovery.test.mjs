@@ -36,9 +36,63 @@ test("recovery queue is owner-scoped and paginated",async()=>{
   const f=await fixture();
   assert.equal((await getRecoveryQueue(f.ctx,f.user)).total,1);
   assert.equal((await f.ctx.meta.get("envelopes","ENV-REC-1")).events.at(-1).type,"signer.signed");
-  assert.equal((await f.ctx.meta.list("recoveryAccessEvents")).at(-1).type,"recovery.queue.viewed");
+  assert.equal((await f.ctx.meta.list("recoveryAccessEvents")).length,0,"queue retrieval must not write access events");
   assert.equal((await getRecoveryQueue(f.ctx,f.other)).total,0);
   await assert.rejects(()=>assessRecoveryEvidence(f.ctx,f.other,"ENV-REC-1"),{status:403});
+});
+test("recovery queue uses owner-scoped Firestore reads and rechecks ownership",async()=>{
+  const f=await fixture();
+  const base=await f.ctx.meta.get("envelopes","ENV-REC-1");
+  f.ctx.meta.list=async()=>[];
+  const owned={...base,id:"FIRESTORE-OWNED",ownerUid:f.user.uid,status:"CompletionFailed"};
+  const other={...base,id:"FIRESTORE-OTHER",createdBy:undefined,createdByUid:undefined,ownerUid:f.other.uid,senderUid:f.other.uid,status:"CompletionFailed"};
+  const calls=[];
+  f.ctx.firestore={
+    list:async()=>{throw new Error("unscoped Firestore collection listing must not be used");},
+    listOwned:async(collection,uid,options)=>{
+      calls.push({collection,uid,options});
+      return collection==="envelopes"?[owned,other]:[];
+    }
+  };
+  const queue=await getRecoveryQueue(f.ctx,f.user,{recordAccess:false});
+  assert.deepEqual(queue.items.map(item=>item.envelopeId),["FIRESTORE-OWNED"]);
+  assert.deepEqual(calls,[
+    {collection:"envelopes",uid:f.user.uid,options:{admin:false}},
+    {collection:"signatureEnvelopes",uid:f.user.uid,options:{admin:false}}
+  ]);
+});
+test("queue isolates archive-source failures and returns records from the healthy source",async()=>{
+ const f=await fixture();const base=await f.ctx.meta.get("envelopes","ENV-REC-1");
+ f.ctx.meta.list=async()=>{throw Object.assign(new Error("DO unavailable"),{code:"DO_UNAVAILABLE"});};
+ f.ctx.firestore={listOwned:async(collection,uid)=>collection==="envelopes"?[{...base,id:"FS-ONLY",ownerUid:uid,status:"Sent"}]:[]};
+ const queue=await getRecoveryQueue(f.ctx,f.user);
+ assert.equal(queue.total,1);assert.equal(queue.items[0].envelopeId,"FS-ONLY");
+ assert.equal(queue.partial,true);assert.deepEqual(queue.sources,{durableObject:"unavailable",firestore:"available"});
+});
+test("queue falls back to Durable Object records when Firestore retrieval fails",async()=>{
+ const f=await fixture();f.ctx.firestore={listOwned:async()=>{throw Object.assign(new Error("Firestore unavailable"),{code:"FIRESTORE_RECOVERY_QUERY_FAILED"});}};
+ const queue=await getRecoveryQueue(f.ctx,f.user);
+ assert.equal(queue.total,1);assert.equal(queue.items[0].envelopeId,"ENV-REC-1");assert.equal(queue.partial,true);
+});
+test("queue fails with a bounded service error only when every configured source fails",async()=>{
+ const f=await fixture();f.ctx.meta.list=async()=>{throw new Error("DO unavailable");};
+ f.ctx.firestore={listOwned:async()=>{throw new Error("Firestore unavailable");}};
+ await assert.rejects(()=>getRecoveryQueue(f.ctx,f.user),error=>error.status===503&&error.code==="RECOVERY_SOURCES_UNAVAILABLE");
+});
+test("Firestore queue retrieval follows every cursor page and deduplicates owner aliases",async()=>{
+ const f=await fixture();f.ctx.meta.list=async()=>[];
+ const first={id:"FS-1",ownerUid:f.user.uid,status:"Sent",updatedAt:"2026-12-08T10:00:00Z"};
+ const second={id:"FS-2",createdBy:f.user.uid,status:"Signing",updatedAt:"2026-12-08T09:00:00Z"};
+ let calls=0;
+ f.ctx.firestore={async listOwnedPage(collection,uid,{cursors}={}){
+   calls++;
+   if(collection!=="envelopes")return{items:[],cursors:{},hasMore:false};
+   if(!cursors.createdBy)return{items:[first],cursors:{createdBy:"cursor-1"},hasMore:true};
+   if(cursors.createdBy==="cursor-1")return{items:[second],cursors:{},hasMore:false};
+   throw new Error("unexpected cursor");
+ }};
+ const queue=await getRecoveryQueue(f.ctx,f.user,{limit:50});
+ assert.equal(queue.total,2);assert.deepEqual(queue.items.map(item=>item.envelopeId),["FS-1","FS-2"]);assert.ok(calls>=3);
 });
 test("owner queue includes all non-completed envelopes across owner field aliases",async()=>{
  const f=await fixture();const base=await f.ctx.meta.get("envelopes","ENV-REC-1");
@@ -89,7 +143,7 @@ test("queue, evidence assessment and preview leave envelope, signer, field and s
   assert.deepEqual(after,before);
   const accessEvents=await f.ctx.meta.list("recoveryAccessEvents");
   assert.deepEqual(accessEvents.map(event=>event.type).sort(),[
-    "recovery.evidence.assessed","recovery.evidence.assessed","recovery.preview.generated","recovery.queue.viewed"
+    "recovery.evidence.assessed","recovery.evidence.assessed","recovery.preview.generated"
   ]);
 });
 
@@ -390,7 +444,7 @@ test("evidence assessment reports sanitised environment agreement and verifies p
   await f.ctx.meta.update("envelopes","ENV-REC-1",{completion:{archivePending:{storageId:stored.id,finalHash:hash,environment:"TEST",fileName:"preserved.pdf"}}});
   const before=await f.ctx.meta.get("envelopes","ENV-REC-1");
   const result=await assessRecoveryEvidence(f.ctx,f.user,"ENV-REC-1");
-  assert.deepEqual(result.environmentDiagnostics,{envelope:"TEST",preservedCopy:"TEST",gatewayExpected:"TEST",allMatch:true});
+  assert.deepEqual(result.environmentDiagnostics,{envelope:"TEST",preservedCopy:"TEST",gatewayRuntime:"test",gatewayExpected:"TEST",allMatch:true});
   assert.equal(result.archivePending.artifactBytesVerified,true);
   assert.equal(result.archivePending.artifactIntegrityStatus,"MATCH");
   assert.equal(JSON.stringify(result).includes(stored.id),false);
@@ -402,7 +456,7 @@ test("evidence assessment classifies legacy production environment without accep
   const envelope=await f.ctx.meta.get("envelopes","ENV-REC-1");
   await f.ctx.meta.update("envelopes","ENV-REC-1",{dataEnvironment:"PRODUCTION",completion:{archivePending:{storageId:"missing-pending",finalHash:"a".repeat(64),environment:"PRODUCTION"}}});
   const result=await assessRecoveryEvidence(f.ctx,f.user,"ENV-REC-1");
-  assert.deepEqual(result.environmentDiagnostics,{envelope:"LEGACY_PRODUCTION",preservedCopy:"LEGACY_PRODUCTION",gatewayExpected:"TEST",allMatch:false});
+  assert.deepEqual(result.environmentDiagnostics,{envelope:"LEGACY_PRODUCTION",preservedCopy:"LEGACY_PRODUCTION",gatewayRuntime:"test",gatewayExpected:"LEGACY_PRODUCTION",allMatch:false});
   assert.equal(result.archivePending.artifactIntegrityStatus,"MISSING");
 });
 
@@ -470,7 +524,8 @@ test("emergency retrieval rejects a non-owner explicitly",async()=>{
   assert.equal(response.status,403);
   const body=await response.json();
   assert.equal(body.error,"This envelope belongs to another owner.");
-  assert.equal(body.code,"NOT_YOUR_ENVELOPE");
+  assert.equal(body.code,"NOT_OWNER");
+  assert.match(body.requestId,/^[0-9a-f-]{36}$/i);
 });
 
 test("emergency retrieval returns stage log and SHA-256 without changing envelope or using a new timestamp",async()=>{
@@ -563,4 +618,84 @@ test("repeat emergency retrieval has the same verification result",async()=>{
   assert.equal(second.ok,true);
   assert.deepEqual(first.stages,second.stages);
   assert.equal(first.stages.find(stage=>stage.stageCode==="CERT_VERIFY").status,"PASS");
+});
+
+
+test("recovery assessment distinguishes production Worker runtime from a verified TRIAL data environment",async()=>{
+ const f=await fixture();
+ const envelope=await f.ctx.meta.get("envelopes","ENV-REC-1");
+ envelope.dataEnvironment="TRIAL";
+ envelope.externalReference="IRPA-TRIAL-SOURCE-1";
+ envelope.completion={archivePending:{storageId:"pending-trial",finalHash:await sha256Hex(await f.ctx.storage.get((await f.ctx.meta.get("documents","DOC-REC-1")).primaryStorageId)),environment:"TRIAL"}};
+ const sourceBytes=await f.ctx.storage.get((await f.ctx.meta.get("documents","DOC-REC-1")).primaryStorageId);
+ await f.ctx.storage.put({path:"pending/trial.pdf",bytes:sourceBytes,contentType:"application/pdf",metadata:{}}).then(async stored=>{envelope.completion.archivePending.storageId=stored.id;await f.ctx.meta.update("envelopes",envelope.id,envelope)});
+ f.ctx.env.IRPA_ENVIRONMENT="production";
+ f.ctx.resolveEnvelopeDataEnvironment=async(reference,ownerUid)=>{assert.equal(reference,"IRPA-TRIAL-SOURCE-1");assert.equal(ownerUid,"owner-1");return "TRIAL";};
+ const result=await assessRecoveryEvidence(f.ctx,f.user,envelope.id);
+ assert.equal(result.environmentDiagnostics.gatewayRuntime,"production");
+ assert.equal(result.environmentDiagnostics.gatewayExpected,"TRIAL");
+ assert.equal(result.environmentDiagnostics.allMatch,true);
+});
+
+test("recovery queue and evidence resolve signatureEnvelopes when legacy lookup throws 404",async()=>{
+  const f=await fixture();
+  const envelopeId="IRPA-ENV-2026-54530056";
+  const source=await f.ctx.storage.get((await f.ctx.meta.get("documents","DOC-REC-1")).primaryStorageId);
+  const sourceHash=await sha256Hex(source);
+  await f.ctx.meta.create("documents","DOC-REC-SIGNATURE",{id:"DOC-REC-SIGNATURE",fileId:(await f.ctx.meta.get("documents","DOC-REC-1")).primaryStorageId,sha256:sourceHash});
+  await f.ctx.meta.create("signatureEnvelopes",envelopeId,{
+    id:envelopeId,documentId:"DOC-REC-SIGNATURE",title:"Modern recovery lookup test",status:"InProgress",
+    ownerUid:f.user.uid,senderUid:f.user.uid,recordOrigin:"TRIAL",sha256:sourceHash,events:[],
+    fields:[{fieldId:"SIG-MODERN-1",type:"Signature",page:1,signerUid:"email-link-1"}],
+    recipients:[{uid:"email-link-1",email:"signer@example.test",name:"Test Signer"}],
+    signers:[{signerId:"S1",name:"Test Signer",email:"signer@example.test",status:"Signed",signedAt:"2026-11-22T10:00:00.000Z"}]
+  });
+  const originalGet=f.ctx.meta.get.bind(f.ctx.meta);
+  f.ctx.meta.get=async(collection,id)=>{
+    if(collection==="envelopes"&&id===envelopeId)throw Object.assign(new Error("Document not found"),{status:404});
+    return originalGet(collection,id);
+  };
+  const queue=await getRecoveryQueue(f.ctx,f.user,{recordAccess:false});
+  assert.ok(queue.items.some(item=>item.envelopeId===envelopeId&&item.collection==="signatureEnvelopes"));
+  const evidence=await assessRecoveryEvidence(f.ctx,f.user,envelopeId,{recordAccess:false});
+  assert.equal(evidence.envelopeId,envelopeId);
+  assert.equal(evidence.auditChain.status,"NOT_HASH_CHAINED");
+  assert.equal(evidence.sourceHashStatus,"VERIFIED");
+  assert.equal(evidence.summary.unverifiable,1);
+  assert.equal(evidence.signerSummary.length,1);
+  assert.equal((await f.ctx.meta.list("recoveryAccessEvents")).length,0);
+});
+
+test("recovery queue reads Firestore signatureEnvelopes and filters non-admin owners",async()=>{
+  const f=await fixture();
+  const envelopeId="IRPA-ENV-2026-54530056";
+  const sourceDoc=await f.ctx.meta.get("documents","DOC-REC-1");
+  const source=await f.ctx.storage.get(sourceDoc.primaryStorageId);
+  const sourceHash=await sha256Hex(source);
+  const document={id:"DOC-REC-FIRESTORE",fileId:sourceDoc.primaryStorageId,sha256:sourceHash};
+  const candidate={
+    id:envelopeId,documentId:document.id,title:"Firestore recovery candidate",status:"InProgress",
+    ownerUid:f.user.uid,senderUid:f.user.uid,recordOrigin:"TRIAL",sha256:sourceHash,events:[],
+    fields:[{fieldId:"SIG-FS-1",type:"Signature",page:1,signerUid:"email-link-1"}],
+    recipients:[{uid:"email-link-1",email:"signer@example.test",name:"Test Signer"}],
+    signers:[{signerId:"S1",name:"Test Signer",email:"signer@example.test",status:"Signed",signedAt:"2026-11-22T10:00:00.000Z"}]
+  };
+  const other={...candidate,id:"IRPA-ENV-OTHER",ownerUid:"another-owner",senderUid:"another-owner"};
+  f.ctx.meta.list=async collection=>collection==="recoveryAccessEvents"?[]:[];
+  f.ctx.meta.get=async(collection,id)=>{
+    if(collection==="envelopes")return null;
+    if(collection==="documents"&&id==="DOC-REC-1")return sourceDoc;
+    return null;
+  };
+  f.ctx.firestore={
+    listOwned:async(collection,ownerUid)=>collection==="signatureEnvelopes"?[candidate,other].filter(row=>row.ownerUid===ownerUid):[],
+    get:async(collection,id)=>collection==="signatureEnvelopes"&&id===envelopeId?candidate:collection==="documents"&&id===document.id?document:null
+  };
+  const queue=await getRecoveryQueue(f.ctx,{uid:f.user.uid},{recordAccess:false});
+  assert.deepEqual(queue.items.map(item=>item.envelopeId),[envelopeId]);
+  const evidence=await assessRecoveryEvidence(f.ctx,{uid:f.user.uid},envelopeId,{recordAccess:false});
+  assert.equal(evidence.envelopeId,envelopeId);
+  assert.equal(evidence.sourceHashStatus,"VERIFIED");
+  assert.equal(evidence.auditChain.status,"NOT_HASH_CHAINED");
+  assert.equal(evidence.summary.unverifiable,1);
 });

@@ -1,0 +1,110 @@
+name: Verify Production Gateway Reset State
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/verify-production-reset-state.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-production-gateway-reset
+  cancel-in-progress: false
+
+jobs:
+  verify-final-reset:
+    # Read-only Cloudflare API verification; production environment approval remains enforced.
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Poll live Gateway and active Worker version (read-only)
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          EXPECTED_BUILD: "9cb570b85da3c598c8d6d88e1f4f12b51db353d9"
+          EXPECTED_V2: "false"
+          EXPECTED_CANARY_COUNT: "0"
+          EXPECTED_RESET_VERSION_PREFIX: "527811b1"
+          KNOWN_CANARY_VERSION_PREFIX: "ea41e631"
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CF_API_TOKEN" || { echo "FAIL: Cloudflare API token unavailable; expected build=$EXPECTED_BUILD, V2=$EXPECTED_V2, canary count=$EXPECTED_CANARY_COUNT; observed build=UNAVAILABLE, V2=UNAVAILABLE, canary count=UNAVAILABLE"; exit 1; }
+          test -n "$CF_ACCOUNT_ID" || { echo "FAIL: Cloudflare account ID unavailable; expected build=$EXPECTED_BUILD, V2=$EXPECTED_V2, canary count=$EXPECTED_CANARY_COUNT; observed build=UNAVAILABLE, V2=UNAVAILABLE, canary count=UNAVAILABLE"; exit 1; }
+
+          deadline=$((SECONDS + 300))
+          attempt=0
+          last_build="UNAVAILABLE"
+          last_v2="UNAVAILABLE"
+          last_count="UNAVAILABLE"
+          last_worker_version="UNAVAILABLE"
+          last_health_http="000"
+          last_worker_match="false"
+
+          while (( SECONDS <= deadline )); do
+            attempt=$((attempt + 1))
+            last_health_http="$(curl --silent --show-error --max-time 12 -o /tmp/irpa-reset-health.json -w '%{http_code}' https://irpa-google-drive-gateway.irpa-governance.workers.dev/health 2>/dev/null || true)"
+            curl --silent --show-error --fail --max-time 20 \
+              -H "Authorization: Bearer $CF_API_TOKEN" \
+              -H "Accept: application/json" \
+              "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway/deployments" \
+              -o /tmp/irpa-reset-deployments.json 2>/dev/null || true
+
+            values="$(node <<'NODE'
+          const fs=require("node:fs");
+          let h={},d={};
+          try{h=JSON.parse(fs.readFileSync("/tmp/irpa-reset-health.json","utf8"))}catch{}
+          try{d=JSON.parse(fs.readFileSync("/tmp/irpa-reset-deployments.json","utf8"))}catch{}
+          const dep=d?.result?.deployments?.[0];
+          const active=(dep?.versions||[]).find(v=>Number(v?.percentage)===100);
+          const version=String(active?.version_id||"UNAVAILABLE");
+          const build=String(h?.commit??"UNAVAILABLE");
+          const v2=typeof h?.documentPathwayV2Enabled==="boolean"?String(h.documentPathwayV2Enabled):"UNAVAILABLE";
+          const count=Number.isInteger(h?.documentPathwayV2CanaryCount)?String(h.documentPathwayV2CanaryCount):"UNAVAILABLE";
+          const ok=h?.ok===true && h?.environment!=="staging" && build===process.env.EXPECTED_BUILD &&
+            v2===process.env.EXPECTED_V2 && count===process.env.EXPECTED_CANARY_COUNT &&
+            d?.success===true && version.startsWith(process.env.EXPECTED_RESET_VERSION_PREFIX) &&
+            !version.startsWith(process.env.KNOWN_CANARY_VERSION_PREFIX);
+          console.log([build,v2,count,version,ok?"true":"false"].join("|"));
+          NODE
+            )"
+            IFS='|' read -r last_build last_v2 last_count last_worker_version last_worker_match <<< "$values"
+
+            if [[ "$last_health_http" == "200" && "$last_worker_match" == "true" ]]; then
+              {
+                echo "## Production reset-state verifier"
+                echo "- Result: PASS"
+                echo "- Attempts: $attempt"
+                echo "- Gateway HTTP: observed $last_health_http; expected 200"
+                echo "- Gateway build: observed $last_build; expected $EXPECTED_BUILD"
+                echo "- V2: observed $last_v2; expected $EXPECTED_V2"
+                echo "- Canary count: observed $last_count; expected $EXPECTED_CANARY_COUNT"
+                echo "- Active Worker version: observed $last_worker_version; expected prefix $EXPECTED_RESET_VERSION_PREFIX"
+                echo "- Known canary version prefix rejected: $KNOWN_CANARY_VERSION_PREFIX"
+                echo "- No deployment, data write, fixture operation, or configuration change performed"
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "PASS attempt=$attempt HTTP=$last_health_http build observed=$last_build expected=$EXPECTED_BUILD V2 observed=$last_v2 expected=$EXPECTED_V2 count observed=$last_count expected=$EXPECTED_CANARY_COUNT WorkerVersion observed=$last_worker_version expectedPrefix=$EXPECTED_RESET_VERSION_PREFIX"
+              exit 0
+            fi
+
+            echo "FAIL attempt=$attempt HTTP observed=$last_health_http expected=200; build observed=$last_build expected=$EXPECTED_BUILD; V2 observed=$last_v2 expected=$EXPECTED_V2; canary count observed=$last_count expected=$EXPECTED_CANARY_COUNT; Worker version observed=$last_worker_version expected prefix=$EXPECTED_RESET_VERSION_PREFIX (canary prefix $KNOWN_CANARY_VERSION_PREFIX is forbidden)"
+            if (( SECONDS >= deadline )); then break; fi
+            sleep 15
+          done
+
+          {
+            echo "## Production reset-state verifier"
+            echo "- Result: FAIL — final reset state not verified"
+            echo "- Attempts: $attempt (15-second interval; maximum 5 minutes)"
+            echo "- Gateway HTTP: observed $last_health_http; expected 200"
+            echo "- Gateway build: observed $last_build; expected $EXPECTED_BUILD"
+            echo "- V2: observed $last_v2; expected $EXPECTED_V2"
+            echo "- Canary count: observed $last_count; expected $EXPECTED_CANARY_COUNT"
+            echo "- Active Worker version: observed $last_worker_version; expected prefix $EXPECTED_RESET_VERSION_PREFIX"
+            echo "- Known canary version prefix rejected: $KNOWN_CANARY_VERSION_PREFIX"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "HARD FAIL: final reset state wrong or unavailable after $attempt attempts; build observed=$last_build expected=$EXPECTED_BUILD; V2 observed=$last_v2 expected=$EXPECTED_V2; canary count observed=$last_count expected=$EXPECTED_CANARY_COUNT; Worker version observed=$last_worker_version expected prefix=$EXPECTED_RESET_VERSION_PREFIX"
+          exit 1

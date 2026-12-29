@@ -32,27 +32,12 @@ on:
       - "package-lock.json"
       - "vite.config.js"
       - "firebase.json"
-      - "firestore.rules"
-      - "firestore.indexes.json"
       - "storage.rules"
       - ".github/workflows/firebase-deploy.yml"
   workflow_dispatch:
     inputs:
       authorize_production_data_migration:
         description: "Owner approval to bootstrap production administrator authorization, synchronize claims, backfill signer metadata, and migrate Signature Profiles"
-        required: true
-        type: choice
-        options:
-          - "no"
-          - "yes"
-        default: "no"
-      confirm_production_firestore_rules_deployment:
-        description: "Type DEPLOY RULES to publish production Firestore rules and indexes. No push can publish them."
-        required: true
-        type: string
-        default: "no"
-      authorize_production_functions_deployment:
-        description: "Owner approval to deploy production Firebase Functions"
         required: true
         type: choice
         options:
@@ -366,52 +351,8 @@ jobs:
         env:
           GCP_SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
 
-      - name: Detect Firestore rules and indexes changes
-        id: firestore_changes
-        shell: bash
-        run: |
-          set -euo pipefail
-          if git diff --quiet HEAD^ HEAD -- firestore.rules firestore.indexes.json; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "Firestore rules and indexes are unchanged from the previous commit; skipping deployment."
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "Firestore rules or indexes changed; deployment is required."
-          fi
-
-      - name: Deploy Firestore Rules and Indexes (retry transient Google 5xx)
-        if: github.event_name == 'workflow_dispatch' && inputs.confirm_production_firestore_rules_deployment == 'DEPLOY RULES' && steps.firestore_changes.outputs.changed == 'true'
-        shell: bash
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
-        run: |
-          set -euo pipefail
-          credentials="$RUNNER_TEMP/firebase-service-account.json"
-          trap 'rm -f "$credentials"' EXIT
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$credentials"
-          export GOOGLE_APPLICATION_CREDENTIALS="$credentials"
-          for attempt in 1 2 3; do
-            echo "Firestore rules/indexes deployment attempt $attempt of 3"
-            set +e
-            output="$(npx --yes firebase-tools deploy --project irpa-digital-board-governance --only firestore:rules,firestore:indexes --non-interactive 2>&1)"
-            status=$?
-            set -e
-            echo "$output"
-            if [ "$status" -eq 0 ]; then
-              echo "Firestore rules and indexes deployed successfully."
-              exit 0
-            fi
-            if ! printf '%s' "$output" | grep -Eq 'HTTP Error: 5|503'; then
-              echo "Firestore deployment failed for a non-transient error; not retrying." >&2
-              exit "$status"
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "Firestore deployment still returns a transient HTTP 5xx after 3 attempts." >&2
-              exit "$status"
-            fi
-            echo "Transient Google Firestore Rules API 5xx detected; waiting 120 seconds before retry."
-            sleep 120
-          done
+      # Firestore rules and indexes are published only by firestore-production-no-billing.yml.
+      # This Firebase workflow owns Hosting only; it must never publish Firestore resources.
 
       - name: Verify live Firebase Hosting bundle
         env:
@@ -445,69 +386,9 @@ jobs:
           echo "Firebase Hosting bundle still does not match build $EXPECTED_BUILD_COMMIT after 18 attempts." >&2
           exit 1
 
-      # Keep Firebase function deployments independent from Firestore. The frontend is deployed by cloudflare-pages-deploy.yml.
-      # Google Cloud billing is currently closed for this project, so new Cloud Functions
-      # deployments cannot activate Cloud Build/Artifact Registry. Existing deployed
-      # functions remain untouched; deployment can be re-enabled when billing is restored.
-      - name: Deploy login authorization resolver
-        if: github.event_name == 'workflow_dispatch' && inputs.authorize_production_functions_deployment == 'yes'
-        continue-on-error: true
-        uses: w9jds/firebase-action@v14.17.0
-        with:
-          args: deploy --project irpa-digital-board-governance --only functions:resolveAuthenticatedLoginContext
-        env:
-          GCP_SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
-
-      - name: Deploy retained Firebase password-reset function
-        if: github.event_name == 'workflow_dispatch' && inputs.authorize_production_functions_deployment == 'yes'
-        continue-on-error: true
-        uses: w9jds/firebase-action@v14.17.0
-        with:
-          args: deploy --project irpa-digital-board-governance --only functions:preparePasswordResetPhone
-        env:
-          GCP_SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
-      
-      - name: Deploy actual-data access control callables
-        if: github.event_name == 'workflow_dispatch' && inputs.authorize_production_functions_deployment == 'yes'
-        id: actual_data_gate
-        continue-on-error: true
-        uses: w9jds/firebase-action@v14.17.0
-        with:
-          args: deploy --project irpa-digital-board-governance --only functions:getActualDataAccessStatus,functions:setActualDataAccess
-        env:
-          GCP_SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
-
-      - name: Report actual-data gate callable deployment status
-        if: always()
-        env:
-          ACTUAL_DATA_GATE_OUTCOME: ${{ steps.actual_data_gate.outcome }}
-        run: |
-          if [ "$ACTUAL_DATA_GATE_OUTCOME" = "success" ]; then
-            echo "ACTUAL_DATA_GATE_CALLABLES_DEPLOYED=true"
-          else
-            echo "::warning::Firestore rules keep actual operational writes closed, but administrator-controlled reopening remains unavailable until both actual-data gate callables deploy successfully. Check Cloud Functions billing, API enablement and service-account permissions."
-          fi
-
-      - name: Deploy signed meeting attendance register callables
-        if: github.event_name == 'workflow_dispatch' && inputs.authorize_production_functions_deployment == 'yes'
-        id: attendance_register
-        continue-on-error: true
-        uses: w9jds/firebase-action@v14.17.0
-        with:
-          args: deploy --project irpa-digital-board-governance --only functions:signMeetingAttendance,functions:getMeetingAttendanceRegister
-        env:
-          GCP_SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
-
-      - name: Report meeting attendance callable deployment status
-        if: always()
-        env:
-          ATTENDANCE_REGISTER_OUTCOME: ${{ steps.attendance_register.outcome }}
-        run: |
-          if [ "$ATTENDANCE_REGISTER_OUTCOME" = "success" ]; then
-            echo "MEETING_ATTENDANCE_REGISTER_CALLABLES_DEPLOYED=true"
-          else
-            echo "::warning::Meeting attendance UI is published, but its server-side signing/retrieval callables were not deployed. Check Firebase Cloud Functions billing, API enablement and service-account permissions before treating the register as live."
-          fi
+      # Actual-data access is served by the authenticated Cloudflare Gateway route. Meeting attendance
+      # server endpoints are being migrated to the same Worker; no Firebase Cloud Functions deploys
+      # are part of this production workflow (Spark-plan compatible).
       # Invitation removal is served by /api/invitations/remove on the Cloudflare gateway.
       # Firebase Cloud Functions deployment is intentionally not used for this migrated endpoint.
 

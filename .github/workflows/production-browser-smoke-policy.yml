@@ -1,0 +1,28 @@
+name: Production Browser Smoke Policy
+
+on:
+  push:
+    branches: [safety/public-only-production-smoke-20261222]
+    paths:
+      - ".github/workflows/production-browser-smoke.yml"
+      - ".github/workflows/production-browser-smoke-policy.yml"
+      - "tests/production-browser-smoke-policy.test.mjs"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/production-browser-smoke.yml"
+      - ".github/workflows/production-browser-smoke-policy.yml"
+      - "tests/production-browser-smoke-policy.test.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  public-only-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/production-browser-smoke-policy.test.mjs

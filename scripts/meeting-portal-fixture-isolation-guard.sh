@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-git fetch origin main:refs/remotes/origin/main
+BASE_REF="${GITHUB_BASE_REF:-main}"
+git fetch origin "${BASE_REF}:refs/remotes/origin/${BASE_REF}"
 EVENT_NAME="${EVENT_NAME:-}" node --input-type=module <<'NODE'
 import { execFileSync } from "node:child_process";
 import { evaluateSignatureWindowAmendment, evaluateSignatureWindowRepair, evaluateSignatureWindowClosure, evaluateSignatureWindowReopen } from "./scripts/portal-repair-window-guard-policy.mjs";
@@ -10,7 +11,8 @@ import { classifyProtectionOnlyChange } from "./scripts/portal-protection-check.
 // this feature branch diverged; no portal source or workflow is exempted.
 const eventName = process.env.EVENT_NAME?.trim();
 const isMainPush = eventName === "push" && process.env.GITHUB_REF === "refs/heads/main";
-const base = "origin/main";
+const baseRef = process.env.GITHUB_BASE_REF?.trim() || "main";
+const base = `origin/${baseRef}`;
 execFileSync("git", ["cat-file", "-e", `${base}^{commit}`]);
 const changed = execFileSync("git", ["diff", "--name-only", `${base}...HEAD`], { encoding: "utf8" })
   .trim().split("\n").filter(Boolean).sort();
@@ -32,6 +34,9 @@ const allowed = new Set([
   "tests/portal-protection-policy.test.mjs",
   "docs/portal-protection/change-record.json",
   "scripts/meeting-portal-fixture-isolation-guard.sh",
+  ".github/workflows/firestore-rules-approval.yml",
+  "scripts/firestore-rules-approval.mjs",
+  "tests/firestore-rules-approval.test.mjs",
   "scripts/portal-repair-window-guard-policy.mjs",
   ".github/workflows/finance-production-reset.yml",
   "docs/ACTUAL_DATA_ACCESS_GATE.md",
@@ -71,6 +76,7 @@ const allowed = new Set([
   "drive-gateway/src/index.js",
   "drive-gateway/src/meetingPortal.mjs",
   "drive-gateway/src/meetingServices.mjs",
+  "drive-gateway/tests/meeting-services-router.test.mjs",
   "drive-gateway/src/meetingEnvironment.mjs",
   "drive-gateway/src/meetingDeletion.mjs",
   "drive-gateway/tests/meeting-environment.test.mjs",
@@ -138,6 +144,11 @@ const allowed = new Set([
   "tests/fixtures/meeting-portal-fixture.css",
   "tests/fixtures/mocks.js",
   "tests/meeting-portal-browser.test.mjs",
+  "functions/liveMeeting.js",
+  "scripts/check-meeting-media-governance.mjs",
+  "src/firebase/meetingPolicy.js",
+  "src/pages/Resolutions.jsx",
+  "src/pages/Voting.jsx",
   "tests/meeting-room-authorization-boundary.test.mjs",
   // Explicitly permit the separate authenticated cross-portal mobile navigation race regression.
   "tests/browser/authenticated-governance-regression.spec.mjs",
@@ -368,9 +379,9 @@ if (changed.includes(wranglerPath)) {
     throw new Error("Production DRIVE_KV cannot be used by staging.");
   }
 }
-const guardOnlyWorkflowRepair = changed.includes(".github/workflows/meeting-portal-fixture-browser.yml") &&
-  changed.includes("tests/meeting-isolation-guard.test.mjs") &&
-  changed.every(path => path === ".github/workflows/meeting-portal-fixture-browser.yml" || path === "tests/meeting-isolation-guard.test.mjs");
+const guardOnlyWorkflowRepair = changed.includes("tests/meeting-isolation-guard.test.mjs") &&
+  changed.some(path => path === ".github/workflows/meeting-portal-fixture-browser.yml" || path === "scripts/meeting-portal-fixture-isolation-guard.sh") &&
+  changed.every(path => path === ".github/workflows/meeting-portal-fixture-browser.yml" || path === "scripts/meeting-portal-fixture-isolation-guard.sh" || path === "tests/meeting-isolation-guard.test.mjs");
 const testOnlySignatureNavigation = changed.includes("tests/meeting-portal-browser.test.mjs") &&
   changed.includes("tests/fixtures/meeting-portal-fixture.jsx");
 const testOnlyRegisterScope = changed.includes("src/firebase/data.js") &&
@@ -397,9 +408,11 @@ const signatureEmailLinkIdentityRepair =
   changed.includes("tests/signature-email-link-unification.test.mjs") &&
   changed.every(path => signatureEmailLinkIdentityPaths.has(path) ||
     path === ".github/workflows/meeting-portal-fixture-browser.yml");
+// Owner-authorised pathway replacement: select the existing reusable email-link implementation.
 const emailSigningRebuildPaths = new Set([
   "drive-gateway/src/emailSigningLinks.mjs", "drive-gateway/src/signing.mjs", "drive-gateway/src/index.js",
   "src/pages/EmailSigningReadOnlyPage.jsx", "src/pages/SignaturePlatform.jsx",
+  "drive-gateway/tests/e2e.test.mjs",
   "drive-gateway/tests/email-signing-contract.test.mjs", "drive-gateway/tests/email-signing-links.test.mjs",
   "drive-gateway/tests/email-signing-links.integration.test.mjs", "tests/email-signing-contract.test.mjs",
   ".github/workflows/email-signing-contract.yml"
@@ -409,17 +422,259 @@ const emailSigningRebuildIntegration = changed.includes("drive-gateway/src/signi
   changed.includes("drive-gateway/src/index.js") &&
   changed.includes("src/pages/EmailSigningReadOnlyPage.jsx") &&
   changed.includes("src/pages/SignaturePlatform.jsx") &&
+  changed.includes("drive-gateway/tests/e2e.test.mjs") &&
   changed.includes("drive-gateway/tests/email-signing-contract.test.mjs") &&
   changed.some(path => path.startsWith("drive-gateway/src/emailSigning/")) &&
   changed.every(path => emailSigningRebuildPaths.has(path) || path.startsWith("drive-gateway/src/emailSigning/"));
+// Coordinated cross-portal relationship support is allowed only as one complete,
+// authenticated integration. The shared portal-protection guard independently
+// validates every affected portal's open window, owner record and lock tests.
+const relationshipSupportPaths = new Set([
+  "docs/portal-protection/portal-register.json",
+  "docs/portal-protection/windows/board-members-portal.json",
+  "docs/portal-protection/windows/communication-and-media-portal.json",
+  "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/windows/invitation-portal.json",
+  "docs/portal-protection/windows/meeting-portal.json",
+  "docs/portal-protection/windows/members-and-employees-portal.json",
+  "docs/portal-protection/windows/signature-portal.json",
+  "docs/portal-protection/records/board-members-portal.json",
+  "docs/portal-protection/records/communication-and-media-portal.json",
+  "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/records/invitation-portal.json",
+  "docs/portal-protection/records/meeting-portal.json",
+  "docs/portal-protection/records/members-and-employees-portal.json",
+  "docs/portal-protection/records/signature-portal.json",
+  "scripts/meeting-portal-fixture-isolation-guard.sh",
+  "src/components/OrganisationalRelationshipSupport.jsx",
+  "src/pages/OrganisationalWorkingRelationships.jsx",
+  "src/pages/AuthorizationWorkflow.jsx",
+  "src/firebase/authorizationWorkflow.js",
+  "src/firebase/workflowLinks.js",
+  "src/governance/organisationalRelationships.js",
+  "tests/organisational-working-relationships.test.mjs",
+  "tests/organisational-working-relationships-rules.test.mjs",
+  "tests/working-relationship-portal-integration.test.mjs",
+  "tests/meeting-isolation-guard.test.mjs"
+]);
+const crossPortalRelationshipSupportIntegration =
+  changed.includes("src/components/OrganisationalRelationshipSupport.jsx") &&
+  changed.includes("src/App.jsx") &&
+  changed.includes("src/pages/OrganisationalWorkingRelationships.jsx") &&
+  changed.includes("src/pages/AuthorizationWorkflow.jsx") &&
+  changed.includes("src/firebase/authorizationWorkflow.js") &&
+  changed.includes("src/firebase/workflowLinks.js") &&
+  changed.includes("src/governance/organisationalRelationships.js") &&
+  changed.includes("firestore.rules") &&
+  changed.includes("tests/working-relationship-portal-integration.test.mjs") &&
+  changed.every(path => allowed.has(path) || relationshipSupportPaths.has(path));
+// The authority-selection repair changes only the shared authenticated shell,
+// its isolated browser fixtures/tests, and the seven independently owner-renewed
+// shared-shell protection windows. Keep this exception exact and validate that
+// each window's scope/prohibitions/history is unchanged except the renewal append.
+const authorityGateWindowPaths = [
+  "docs/portal-protection/windows/board-members-portal.json",
+  "docs/portal-protection/windows/communication-and-media-portal.json",
+  "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/windows/invitation-portal.json",
+  "docs/portal-protection/windows/meeting-portal.json",
+  "docs/portal-protection/windows/members-and-employees-portal.json",
+  "docs/portal-protection/windows/signature-portal.json"
+];
+const sharedShellAuthorityGateRepairFiles = new Set([
+  ...authorityGateWindowPaths,
+  ".github/workflows/authenticated-governance-browser-fixture.yml",
+  "tests/browser/authenticated-governance-regression.spec.mjs",
+  "package.json",
+  "playwright.authenticated-governance.config.mjs",
+  "scripts/seed-authenticated-browser-fixture.cjs",
+  "scripts/seed-startup-crash-fixtures.cjs",
+  "scripts/meeting-portal-fixture-isolation-guard.sh",
+  "src/App.jsx",
+  "tests/authority-selection-gate.test.mjs",
+  "tests/browser/authenticated-governance-regression.spec.mjs",
+  "tests/browser/authority-selection-gate.spec.mjs",
+  "tests/browser/startup-crash-authenticated.spec.mjs",
+  "tests/browser/signature-recovery-pwa.spec.mjs",
+  "tests/browser/upload-production-bundle.spec.mjs",
+  "tests/org-structure-access-preservation.test.cjs",
+  "tests/policies-strategic-plan-portal.test.mjs"
+]);
+const sharedShellAuthorityGateRepair =
+  changed.includes("src/App.jsx") &&
+  changed.includes("tests/authority-selection-gate.test.mjs") &&
+  changed.includes("tests/browser/authority-selection-gate.spec.mjs") &&
+  changed.includes("scripts/seed-authenticated-browser-fixture.cjs") &&
+  changed.every(path => sharedShellAuthorityGateRepairFiles.has(path)) &&
+  authorityGateWindowPaths.every(path => changed.includes(path) && (() => {
+    const baseline = JSON.parse(execFileSync("git", ["show", `${base}:${path}`], { encoding: "utf8" }));
+    const current = JSON.parse(execFileSync("git", ["show", `HEAD:${path}`], { encoding: "utf8" }));
+    const expectedAt = "2026-12-01T07:41:00.902Z";
+    const last = current.activityLog?.at(-1);
+    if (current.status !== "open" || current.openedAt !== expectedAt ||
+        current.lastActivityAt !== expectedAt ||
+        (current.expiresAt !== undefined && current.expiresAt !== "2026-12-04T07:41:00.902Z") ||
+        last?.at !== expectedAt || last?.action !== "owner-authorized-renewal" ||
+        !String(last?.description || "").includes("PR #1037")) return false;
+    const stripRenewal = value => {
+      const copy = structuredClone(value);
+      delete copy.openedAt;
+      delete copy.expiresAt;
+      delete copy.lastActivityAt;
+      if (copy.activityLog?.at(-1)?.action === "owner-authorized-renewal") copy.activityLog.pop();
+      return copy;
+    };
+    return JSON.stringify(stripRenewal(baseline)) === JSON.stringify(stripRenewal(current));
+  })());
+// The coordinated shared contrast repair is admitted only as a complete,
+// eight-owner governance amendment with exact owner records/windows and its
+// dedicated ownership regression. No Meeting Portal implementation paths are exempted.
+const contrastOwnerSlugs = [
+  "board-members-portal", "communication-and-media-portal",
+  "grants-intelligence-and-funding-opportunities-portal", "invitation-portal",
+  "meeting-portal", "members-and-employees-portal", "signature-portal", "gis-mapping"
+];
+const contrastOwnerDocs = contrastOwnerSlugs.flatMap(slug => [
+  `docs/portal-protection/windows/${slug}.json`,
+  `docs/portal-protection/records/${slug}.json`
+]);
+const contrastStandardRepairPaths = new Set([
+  ".github/workflows/contrast-baseline.yml",
+  "docs/approvals.md",
+  "docs/contrast-baseline/CONTRAST_REBASELINE_20261205.md",
+  "docs/portal-protection/portal-register.json",
+  ...contrastOwnerDocs,
+  "scripts/contrast-audit/axe-audit.mjs",
+  "src/App.jsx",
+  "src/firebase/auth.js",
+  "src/styles/tokens.css",
+  "tests/working-relationship-portal-integration.test.mjs",
+  "tests/meeting-isolation-guard.test.mjs",
+  "scripts/meeting-portal-fixture-isolation-guard.sh"
+]);
+const contrastStandardRepairRequired = [
+  ".github/workflows/contrast-baseline.yml",
+  "docs/approvals.md",
+  "docs/contrast-baseline/CONTRAST_REBASELINE_20261205.md",
+  "docs/portal-protection/portal-register.json",
+  ...contrastOwnerDocs,
+  "scripts/contrast-audit/axe-audit.mjs",
+  "src/App.jsx", "src/firebase/auth.js", "src/styles/tokens.css",
+  "tests/working-relationship-portal-integration.test.mjs"
+];
+const contrastStandardRepair =
+  contrastStandardRepairRequired.every(path => changed.includes(path)) &&
+  changed.every(path => allowed.has(path) || contrastStandardRepairPaths.has(path)) &&
+  !changed.some(path => path.startsWith("src/pages/Meetings") ||
+    path.startsWith("src/pages/MeetingRoom") || path.startsWith("src/meeting/") ||
+    path.startsWith("drive-gateway/src/meeting"));
+// Exact paired exception for the shared controlled-archive inbox presentation.
+const sharedArchiveInboxPaths = new Set([
+  "src/components/DocumentRetrievalAccessPoint.jsx",
+  "tests/document-lifecycle-archive-inbox-ui.test.mjs",
+  "scripts/meeting-portal-fixture-isolation-guard.sh",
+  ...["board-members-portal","communication-and-media-portal","grants-intelligence-and-funding-opportunities-portal","invitation-portal","meeting-portal","members-and-employees-portal","signature-portal"].flatMap(slug => [
+    `docs/portal-protection/records/${slug}.json`,
+    `docs/portal-protection/windows/${slug}.json`
+  ])
+]);
+const sharedArchiveInboxIntegration = changed.includes("src/components/DocumentRetrievalAccessPoint.jsx") &&
+  changed.includes("tests/document-lifecycle-archive-inbox-ui.test.mjs") &&
+  [...sharedArchiveInboxPaths].filter(path => path.startsWith("docs/portal-protection/")).every(path => changed.includes(path)) &&
+  changed.every(path => sharedArchiveInboxPaths.has(path));
+const initiatorGrantPortalPaths = new Set([
+  "docs/approvals.md",
+  "docs/portal-protection/records/board-members-portal.json",
+  "docs/portal-protection/records/communication-and-media-portal.json",
+  "docs/portal-protection/records/gis-mapping.json",
+  "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/records/invitation-portal.json",
+  "docs/portal-protection/records/meeting-portal.json",
+  "docs/portal-protection/records/members-and-employees-portal.json",
+  "docs/portal-protection/records/signature-portal.json",
+  "docs/portal-protection/windows/board-members-portal.json",
+  "docs/portal-protection/windows/communication-and-media-portal.json",
+  "docs/portal-protection/windows/gis-mapping.json",
+  "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/windows/invitation-portal.json",
+  "docs/portal-protection/windows/meeting-portal.json",
+  "docs/portal-protection/windows/members-and-employees-portal.json",
+  "docs/portal-protection/windows/signature-portal.json",
+  "docs/approval-portal-migration-notes.md",
+  "drive-gateway/src/approverAuthorisationRoutes.mjs",
+  "drive-gateway/tests/fixtures/dispatcher-route-table-baseline.json",
+  "drive-gateway/tests/initiator-authorisation-routes.test.mjs",
+  "src/pages/DocumentLifecycleModule.jsx",
+  "src/pages/ProcurementPortal.jsx",
+  "tests/browser/document-issue-workspace-tdz.spec.mjs",
+  "tests/browser/startup-crash-authenticated.spec.mjs"
+]);
+const initiatorGrantPortalIntegration =
+  changed.includes("drive-gateway/src/approverAuthorisationRoutes.mjs") &&
+  changed.includes("drive-gateway/tests/initiator-authorisation-routes.test.mjs") &&
+  changed.includes("src/pages/DocumentLifecycleModule.jsx") &&
+  changed.includes("src/pages/ProcurementPortal.jsx") &&
+  changed.every(path => allowed.has(path) || initiatorGrantPortalPaths.has(path));
+// The Finance DFA/ED approval PR is a separately tested, exact integration bundle.
+// Permit its seven owner-specific portal protection records/windows and paired
+// Finance source, Worker, Firestore-rule, CI and regression files only as one
+// complete PR diff. This lets the Meeting isolated browser job continue to run;
+// it does not exempt Meeting runtime files or weaken any Meeting policy test.
+const financeApprovalPathwayRequired = [
+  ".github/workflows/cloudflare-pages-deploy.yml",
+  ".github/workflows/cloudflare-production-gateway.yml",
+  ".github/workflows/finance-portal-approval-ci.yml",
+  ".github/workflows/firebase-deploy.yml",
+  "docs/portal-protection/records/board-members-portal.json",
+  "docs/portal-protection/records/communication-and-media-portal.json",
+  "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/records/invitation-portal.json",
+  "docs/portal-protection/records/meeting-portal.json",
+  "docs/portal-protection/records/members-and-employees-portal.json",
+  "docs/portal-protection/records/signature-portal.json",
+  "docs/portal-protection/windows/board-members-portal.json",
+  "docs/portal-protection/windows/communication-and-media-portal.json",
+  "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/windows/invitation-portal.json",
+  "docs/portal-protection/windows/meeting-portal.json",
+  "docs/portal-protection/windows/members-and-employees-portal.json",
+  "docs/portal-protection/windows/signature-portal.json",
+  "drive-gateway/src/approverAuthorisationRoutes.mjs",
+  "drive-gateway/src/employeeRegisterApproverResolver.mjs",
+  "drive-gateway/src/financialApprovalRoutes.mjs",
+  "drive-gateway/tests/approver-authorisation-routes.test.mjs",
+  "drive-gateway/tests/employee-register-approver-resolver.test.mjs",
+  "drive-gateway/tests/financial-approval-routes.test.mjs",
+  "drive-gateway/tests/initiator-authorisation-routes.test.mjs",
+  "firestore.rules",
+  "package.json",
+  "src/components/DonorFunderRelations.jsx",
+  "src/components/FinanceAccountingEngine.jsx",
+  "src/components/FinanceDonorControlCockpit.jsx",
+  "src/pages/FinancePortfolio.jsx",
+  "tests/finance-dfa-acceptance.test.cjs",
+  "tests/firestore.rules.test.cjs",
+];
+const financeApprovalPathwayIntegrationPaths = new Set([
+  ...financeApprovalPathwayRequired,
+  "scripts/meeting-portal-fixture-isolation-guard.sh",
+]);
+const financeApprovalPathwayIntegration =
+  financeApprovalPathwayRequired.every(path => changed.includes(path)) &&
+  changed.length === financeApprovalPathwayIntegrationPaths.size &&
+  changed.every(path => financeApprovalPathwayIntegrationPaths.has(path));
 const unexpected = changed.filter(path =>
-  !allowed.has(path) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&
+  !allowed.has(path) && !(sharedShellAuthorityGateRepair && sharedShellAuthorityGateRepairFiles.has(path)) && !(crossPortalRelationshipSupportIntegration && relationshipSupportPaths.has(path)) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&
   !(communicationMediaIntegration && communicationMediaPaths.has(path)) &&
   !(communicationMediaArchiveIntegration && communicationMediaArchivePaths.has(path)) &&
   !(path === "drive-gateway/tests/esign-storage-multipart.test.mjs" && signatureGatewayIntegration) &&
   !(grantAssistantPersistence && ["src/pages/GrantIntelligencePortal.jsx", "src/styles/app.css"].includes(path)) &&
   !(signatureEmailLinkSessionRepair && changed.includes(path)) &&
-  !(emailSigningRebuildIntegration && (emailSigningRebuildPaths.has(path) || path.startsWith("drive-gateway/src/emailSigning/")))
+  !(emailSigningRebuildIntegration && (emailSigningRebuildPaths.has(path) || path.startsWith("drive-gateway/src/emailSigning/"))) &&
+  !(contrastStandardRepair && contrastStandardRepairPaths.has(path)) &&
+  !(sharedArchiveInboxIntegration && sharedArchiveInboxPaths.has(path)) &&
+  !(initiatorGrantPortalIntegration && initiatorGrantPortalPaths.has(path)) &&
+  !(financeApprovalPathwayIntegration && financeApprovalPathwayIntegrationPaths.has(path))
 );
 if (unexpected.length) {
   console.error("Unexpected files changed outside the isolated meeting repair:", unexpected);
@@ -524,7 +779,7 @@ if (!isMainPush && eventName !== "workflow_dispatch" &&
     !changed.includes("src/pages/Meetings.jsx") &&
     !changed.includes("src/pages/OperationalGatewaysParticipants.jsx") &&
     !testOnlySignatureNavigation && !testOnlyRegisterScope && !invitationRemovalIntegration && !invitationMailResendIntegration &&
-    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration) {
+    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !sharedShellAuthorityGateRepair && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration && !contrastStandardRepair && !sharedArchiveInboxIntegration && !initiatorGrantPortalIntegration && !financeApprovalPathwayIntegration) {
   throw new Error("Meeting/participant source change or an explicitly paired isolated regression/guard test is missing.");
 }
 console.log(JSON.stringify({ result: "PASS", changedFiles: changed, unrelatedPortalSourceChanges: 0 }));

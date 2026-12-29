@@ -1,0 +1,16 @@
+name: A9 Document Governance Firestore Emulator E2E
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firestore-emulator-e2e:
+    if: false
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Retired staging workflow; no staging action is executed."

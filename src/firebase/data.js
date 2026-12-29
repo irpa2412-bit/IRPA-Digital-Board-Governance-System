@@ -6,6 +6,8 @@ import { getFunctions, httpsCallable } from "firebase/functions";
 import { canAccessMeetingCategory, MEETING_CATEGORIES } from "./meetingPolicy.js";
 import { listLifecycleDocuments } from "./documentLifecycle.js";
 import { reconcileRegisteredIdentityUidsViaGateway } from "./registeredIdentityReconciliation";
+import { resolveAdministratorProfile } from "./adminIdentityResolution";
+import { listMeetingInviteeDirectory as listMeetingInviteeDirectoryViaGateway } from "./meetingGatewayApi";
 
 const uniqueInductionValues=(values)=>[...new Set(values.flatMap(v=>Array.isArray(v)?v:String(v||"").split(",")).map(v=>String(v||"").trim()).filter(Boolean))];
 
@@ -41,7 +43,7 @@ export async function nextDocumentReference(){
 export async function createRecord(collectionName,data,recordId=null){if(isTrialDataMode()&&!isActualOnlyCollection(collectionName)){data={...data,recordOrigin:"TRIAL",trialData:true,isTrial:true};}else if(collectionName===COLLECTIONS.documents){data={...data,recordOrigin:data.recordOrigin||"PRODUCTION"};}const payload={...data,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};const ref=recordId?doc(db,collectionName,String(recordId)):null;if(ref)await setDoc(ref,payload);else{const created=await addDoc(collection(db,collectionName),payload);await writeAudit("CREATE",collectionName,created.id,data);return created.id;}await writeAudit("CREATE",collectionName,ref.id,data);return ref.id;}
 export async function upsertFinancePaymentTrace(traceId,data={}){if(!auth.currentUser)throw new Error("Authentication is required.");if(!traceId)throw new Error("A finance trace ID is required.");const ref=doc(db,COLLECTIONS.financePaymentTrace,traceId);const existing=await getDoc(ref);const actor=currentActor();const payload={...data,lastUpdatedByUid:actor.uid,lastUpdatedByEmail:actor.email,updatedAt:serverTimestamp()};if(!existing.exists()){payload.createdAt=serverTimestamp();payload.createdByUid=actor.uid;payload.createdByEmail=actor.email;await setDoc(ref,payload);await writeAudit("CREATE_FINANCE_PAYMENT_TRACE",COLLECTIONS.financePaymentTrace,traceId,data);}else{await updateDoc(ref,payload);await writeAudit("UPDATE_FINANCE_PAYMENT_TRACE",COLLECTIONS.financePaymentTrace,traceId,data);}return traceId;}
 async function getHighestRegistrationNumber(collectionName,fieldName){const snap=await getDocs(collection(db,collectionName));let highest=0;for(const item of snap.docs){const value=Number(String(item.data()?.[fieldName]||"").split("-").pop());if(Number.isInteger(value)&&value>highest)highest=value;}return highest;}
-async function requireActiveAdmin(){const user=auth.currentUser;if(!user?.uid)throw new Error("Authentication is required.");const email=String(user.email||"").trim().toLowerCase();if(email==="irpa2412@gmail.com")return user.uid;const snap=await getDoc(doc(db,COLLECTIONS.adminProfiles,user.uid));if(!snap.exists()||snap.data()?.active!==true)throw new Error("Administrator authorization is required.");return user.uid;}
+async function requireActiveAdmin(){const user=auth.currentUser;if(!user?.uid)throw new Error("Authentication is required.");const email=String(user.email||"").trim().toLowerCase();if(email==="irpa2412@gmail.com")return user.uid;const profile=await getAdminProfile(user.uid);if(profile?.active!==true)throw new Error("Administrator authorization is required.");return user.uid;}
 async function deleteCollectionRecords(collectionName,predicate=()=>true){const snap=await getDocs(collection(db,collectionName));let deleted=0;for(const item of snap.docs){if(predicate(item.data())){await deleteDoc(item.ref);deleted++;}}return deleted;}
 export async function createExternalAuditorProfile(data={}){await requireActiveAdmin();const email=String(data.email||"").trim().toLowerCase();const name=String(data.name||"").trim();if(!email||!email.includes("@"))throw new Error("A valid external auditor email is required.");if(!name)throw new Error("External auditor name is required.");const ref=doc(db,"auditorProfiles",email);await setDoc(ref,{email,name,role:"External Auditor",active:true,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),createdByUid:auth.currentUser?.uid||null},{merge:true});await writeAudit("CREATE_EXTERNAL_AUDITOR_PROFILE","auditorProfiles",email,{email,name,active:true});return{email,name};}
 export async function resetDocumentTrialData(){const uid=await requireActiveAdmin();const recordsDeleted=await deleteCollectionRecords(COLLECTIONS.documents,(data)=>String(data?.recordOrigin||"").toUpperCase()==="TRIAL"||data?.trialData===true||data?.isTrial===true);await writeAudit("ADMIN_RESET_DOCUMENT_TRIAL_DATA",COLLECTIONS.documents,"TRIAL_RESET",{recordsDeleted,trialOnly:true,signatureProfilesUntouched:true,adminUid:uid});return{recordsDeleted,trialOnly:true,signatureProfilesUntouched:true};}
@@ -184,8 +186,8 @@ export async function getControlledDocumentsForSigning({portal="Signature Portal
 }
 export async function getEmployeePaymentRequests(employeeUid){const s=await getDocs(query(collection(db,COLLECTIONS.staffPaymentRequests),where("employeeUid","==",employeeUid),orderBy("createdAt","desc")));return s.docs.map(x=>({id:x.id,...x.data()}));}
 async function digestKey(value){const bytes=new TextEncoder().encode(value);const digest=await crypto.subtle.digest("SHA-256",bytes);return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");}
-export async function openVotingIssue({meetingId,meetingReference,resolutionId=null,resolutionReference=null,votingReference}){if(!auth.currentUser)throw new Error("Authentication is required.");if(!meetingId)throw new Error("A meeting is required for every voting issue.");const origin=String(votingReference||"").trim();if(!origin)throw new Error("The voting origin / issue requiring voting action is required.");const meeting=await getRecord(COLLECTIONS.meetings,meetingId);if(!meeting)throw new Error("The originating meeting could not be found.");if(resolutionId){const resolution=await getRecord(COLLECTIONS.resolutions,resolutionId);if(!resolution)throw new Error("The linked resolution could not be found.");if(resolution.meetingId!==meetingId)throw new Error("A resolution can only be voted on within its originating meeting.");}const issueKey=await digestKey(`${meetingId}|${resolutionId||""}|${origin.toLowerCase()}`);const ref=doc(db,COLLECTIONS.votingIssues,issueKey);return runTransaction(db,async tx=>{const existing=await tx.get(ref);if(existing.exists()){const status=existing.data().status||"Open";if(status!=="Cancelled")return{...existing.data(),id:existing.id,alreadyOpen:true};}const data={meetingId,meetingReference:meetingReference||meeting.title||meetingId,resolutionId,resolutionReference,votingReference:origin,status:"Open",result:"Pending",anonymous:true,openedAt:serverTimestamp(),openedByProcess:true,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};tx.set(ref,data);return{...data,id:ref.id,alreadyOpen:false};});}
-export async function castAnonymousVote({votingIssueId,outcome,votingMethod="Meeting Vote"}){const uid=auth.currentUser?.uid;if(!uid)throw new Error("Authentication is required to cast a vote.");if(!votingIssueId)throw new Error("A voting issue is required.");if(!["For","Against","Abstain"].includes(outcome))throw new Error("Invalid voting outcome.");const issueRef=doc(db,COLLECTIONS.votingIssues,votingIssueId);const participationRef=doc(db,COLLECTIONS.votingIssues,votingIssueId,"participants",uid);const voteRef=doc(collection(db,COLLECTIONS.votes));const auditRef=doc(collection(db,COLLECTIONS.audit));await runTransaction(db,async tx=>{const issueSnap=await tx.get(issueRef);const participationSnap=await tx.get(participationRef);if(!issueSnap.exists())throw new Error("This voting issue does not exist.");const issue=issueSnap.data();if(issue.status!=="Open")throw new Error("Voting is closed for this issue.");if(participationSnap.exists())throw new Error("You have already voted on this issue. Duplicate voting is not permitted.");tx.set(participationRef,{uid,issueId:votingIssueId,createdAt:serverTimestamp()});tx.set(voteRef,{voteReference:`IRPA-VOTE-${voteRef.id}`,votingIssueId,meetingId:issue.meetingId,meetingReference:issue.meetingReference||issue.meetingId,resolutionId:issue.resolutionId||null,resolutionReference:issue.resolutionReference||null,votingReference:issue.votingReference,outcome,result:"Pending",status:"Locked",votingMethod,anonymous:true,votedAt:serverTimestamp(),createdAt:serverTimestamp()});tx.set(auditRef,auditData("ANONYMOUS_VOTE_CAST",COLLECTIONS.votes,voteRef.id,{votingIssueId,outcome,votingMethod,anonymous:true}));});return voteRef.id;}
+export async function openVotingIssue({meetingId,meetingReference,resolutionId=null,resolutionReference=null,votingReference}){if(!auth.currentUser)throw new Error("Authentication is required.");if(!meetingId)throw new Error("A meeting is required for every voting issue.");const origin=String(votingReference||"").trim();if(!origin)throw new Error("The voting origin / issue requiring voting action is required.");const meeting=await getRecord(COLLECTIONS.meetings,meetingId);if(!meeting)throw new Error("The originating meeting could not be found.");if(resolutionId){const resolution=await getRecord(COLLECTIONS.resolutions,resolutionId);if(!resolution)throw new Error("The linked resolution could not be found.");if(resolution.meetingId!==meetingId)throw new Error("A resolution can only be voted on within its originating meeting.");}const issueKey=await digestKey(`${meetingId}|${resolutionId||""}|${origin.toLowerCase()}`);const ref=doc(db,COLLECTIONS.votingIssues,issueKey);return runTransaction(db,async tx=>{const existing=await tx.get(ref);if(existing.exists()){const status=existing.data().status||"Open";if(status!=="Cancelled")return{...existing.data(),id:existing.id,alreadyOpen:true};}const data={meetingId,meetingReference:meetingReference||meeting.title||meetingId,resolutionId,resolutionReference,votingReference:origin,leadershipElection:meeting.leadershipElectionRequired===true&&meeting.transitionCommitteeActive===true,status:"Open",result:"Pending",anonymous:true,openedAt:serverTimestamp(),openedByProcess:true,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};tx.set(ref,data);return{...data,id:ref.id,alreadyOpen:false};});}
+export async function castAnonymousVote({votingIssueId,outcome,votingMethod="Meeting Vote"}){const uid=auth.currentUser?.uid;if(!uid)throw new Error("Authentication is required to cast a vote.");if(!votingIssueId)throw new Error("A voting issue is required.");if(!["For","Against","Abstain"].includes(outcome))throw new Error("Invalid voting outcome.");const issueRef=doc(db,COLLECTIONS.votingIssues,votingIssueId);const participationRef=doc(db,COLLECTIONS.votingIssues,votingIssueId,"participants",uid);const voteRef=doc(collection(db,COLLECTIONS.votes));const auditRef=doc(collection(db,COLLECTIONS.audit));await runTransaction(db,async tx=>{const issueSnap=await tx.get(issueRef);const participationSnap=await tx.get(participationRef);if(!issueSnap.exists())throw new Error("This voting issue does not exist.");const issue=issueSnap.data();if(issue.status!=="Open")throw new Error("Voting is closed for this issue.");if(participationSnap.exists())throw new Error("You have already voted on this issue. Duplicate voting is not permitted.");tx.set(participationRef,{uid,issueId:votingIssueId,createdAt:serverTimestamp()});tx.set(voteRef,{voteReference:`IRPA-VOTE-${voteRef.id}`,votingIssueId,meetingId:issue.meetingId,meetingReference:issue.meetingReference||issue.meetingId,resolutionId:issue.resolutionId||null,resolutionReference:issue.resolutionReference||null,votingReference:issue.votingReference,leadershipElection:issue.leadershipElection===true,outcome,result:"Pending",status:"Locked",votingMethod,anonymous:true,votedAt:serverTimestamp(),createdAt:serverTimestamp()});tx.set(auditRef,auditData("ANONYMOUS_VOTE_CAST",COLLECTIONS.votes,voteRef.id,{votingIssueId,outcome,votingMethod,anonymous:true}));});return voteRef.id;}
 export async function hasVotedOnIssue(votingIssueId){const uid=auth.currentUser?.uid;if(!uid||!votingIssueId)return false;const snap=await getDoc(doc(db,COLLECTIONS.votingIssues,votingIssueId,"participants",uid));return snap.exists();}
 export async function closeVotingIssue(votingIssueId,result="Pending"){if(!votingIssueId)throw new Error("A voting issue is required.");const ref=doc(db,COLLECTIONS.votingIssues,votingIssueId);const resultValue=["Passed","Rejected","Pending"].includes(result)?result:"Pending";let issue;await runTransaction(db,async tx=>{const snap=await tx.get(ref);if(!snap.exists())throw new Error("Voting issue not found.");issue=snap.data();if(issue.status!=="Open")throw new Error("This voting issue is already closed.");tx.update(ref,{status:"Closed",result:resultValue,closedAt:serverTimestamp(),updatedAt:serverTimestamp()});if(issue.resolutionId){const resolutionRef=doc(db,COLLECTIONS.resolutions,issue.resolutionId);const resolutionSnap=await tx.get(resolutionRef);if(!resolutionSnap.exists())throw new Error("The linked resolution no longer exists.");tx.update(resolutionRef,{status:resultValue,votingStatus:"Completed",votingResult:resultValue,votingIssueId,updatedAt:serverTimestamp()});}});await writeAudit("VOTING_ISSUE_CLOSED",COLLECTIONS.votingIssues,votingIssueId,{result:resultValue,resolutionId:issue?.resolutionId||null});return resultValue;}
 export async function createVoteCorrection({voteId,reason,correctionNote}){if(!voteId||!reason?.trim()||!correctionNote?.trim())throw new Error("Vote, correction reason and correction note are required.");const ref=doc(collection(db,COLLECTIONS.voteCorrections));const auditRef=doc(collection(db,COLLECTIONS.audit));await runTransaction(db,async tx=>{const voteSnap=await tx.get(doc(db,COLLECTIONS.votes,voteId));if(!voteSnap.exists())throw new Error("The original vote could not be found.");tx.set(ref,{voteId,reason:reason.trim(),correctionNote:correctionNote.trim(),originalVotePreserved:true,auditRequired:true,requestedByUid:auth.currentUser?.uid||null,requestedAt:serverTimestamp(),status:"Administrative Review",createdAt:serverTimestamp()});tx.set(auditRef,auditData("VOTE_CORRECTION_REQUEST_CREATED",COLLECTIONS.voteCorrections,ref.id,{voteId,reason:reason.trim(),originalVotePreserved:true,auditRequired:true}));});return ref.id;}
@@ -196,7 +198,13 @@ export async function removeEmployeeRecord(employeeId){const administratorUid=aw
 export async function updateRecord(collectionName,id,data,options={}){if(isTrialDataMode()){if(isActualOnlyCollection(collectionName))throw new Error("Trial mode cannot modify protected actual identity, security, signature or audit records.");const snap=await getDoc(doc(db,collectionName,id));if(!snap.exists())throw new Error("The trial register record could not be found.");if(!hasTrialMarker(snap.data()||{}))throw new Error("Trial mode cannot modify an ACTUAL record. Switch to the authorized ACTUAL environment for real records.");}const touchUpdatedAt=options.touchUpdatedAt!==false;const audit=options.audit!==false;const payload=touchUpdatedAt?{...data,updatedAt:serverTimestamp()}:data;await updateDoc(doc(db,collectionName,id),payload);if(audit)await writeAudit("UPDATE",collectionName,id,data);}
 export async function processPaymentRequest(id,changes){const actor=currentActor();await updateDoc(doc(db,COLLECTIONS.staffPaymentRequests,id),{...changes,actionByUid:actor.uid,actionByEmail:actor.email,actionAt:serverTimestamp(),updatedAt:serverTimestamp()});await writeAudit("PAYMENT_WORKFLOW_ACTION",COLLECTIONS.staffPaymentRequests,id,{...changes,actorUid:actor.uid,actorEmail:actor.email});}
 export async function deleteRecord(collectionName,id){if(isTrialDataMode()){if(isActualOnlyCollection(collectionName))throw new Error("Trial mode cannot delete protected actual identity, security, signature or audit records.");const snap=await getDoc(doc(db,collectionName,id));if(!snap.exists())throw new Error("The record could not be found.");if(!hasTrialMarker(snap.data()||{}))throw new Error("Trial mode is read-only for actual institutional records. Select the actual-data environment through the authorised workflow to make this change.");}await deleteDoc(doc(db,collectionName,id));await writeAudit("DELETE",collectionName,id);}
-export async function getAdminProfile(uid){return uid?getRecord(COLLECTIONS.adminProfiles,uid):null;}
+export async function getAdminProfile(uid){
+  return resolveAdministratorProfile(
+    uid,
+    targetUid=>getRecord(COLLECTIONS.adminProfiles,targetUid),
+    resolveAuthenticatedLoginContext
+  );
+}
 function institutionalRoleValues(record){
   if(!record)return[];
   return [
@@ -272,6 +280,59 @@ export async function resolveAuthenticatedLoginContext(){
     throw new Error(result.error||"Cloudflare could not verify the authenticated IRPA login context.");
   }
   return result;
+}
+
+export async function selectAccessAuthoritySession(authorityRole){
+ const user=auth.currentUser;if(!user?.uid)throw new Error("Authentication is required.");
+ const role=String(authorityRole||"").trim();if(!role)throw new Error("Select your access authority first.");
+ let token=await user.getIdToken();let sessionId="";
+ try{sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
+ const send=async(id,accessToken)=>fetch(getGoogleDriveGatewayUrl()+"/api/auth/access-authority-session",{
+  method:"POST",
+  headers:{"Content-Type":"application/json","Authorization":"Bearer "+accessToken,...(id?{"x-irpa-access-session":id}:{})},
+  body:JSON.stringify({authorityRole:role}),
+  cache:"no-store",
+  credentials:"omit"
+ });
+ const readResponse=async response=>response.json().catch(()=>({}));
+ let response=await send(sessionId,token);
+ let result=await readResponse(response);
+ let tokenRefreshed=false;
+ const refreshTokenAndRetry=async()=>{
+  token=await user.getIdToken(true);
+  tokenRefreshed=true;
+  response=await send(sessionId,token);
+  result=await readResponse(response);
+ };
+ if(response.status===401&&result.reasonCode==="AUTHENTICATION_REQUIRED")await refreshTokenAndRetry();
+ if(response.status===409&&result.reasonCode==="ACCESS_AUTHORITY_REQUIRED"&&sessionId){
+  try{window.sessionStorage.removeItem("irpaAccessAuthoritySessionId")}catch{}
+  sessionId="";
+  response=await send(sessionId,token);
+  result=await readResponse(response);
+  if(response.status===401&&result.reasonCode==="AUTHENTICATION_REQUIRED"&&!tokenRefreshed)await refreshTokenAndRetry();
+ }
+ if(!response.ok||result.ok!==true||!result.sessionId||result.session?.authorityRole!==role){
+  const code=String(result.reasonCode||"");
+  if(code==="AUTHORITY_NOT_HELD")throw new Error("The selected authority is not held by the authenticated account.");
+  if(code==="ACCESS_AUTHORITY_REQUIRED")throw new Error("Select your access authority first");
+  if(code==="AUTHENTICATION_REQUIRED")throw new Error("The Gateway rejected the refreshed Firebase sign-in token. Sign out and sign in again.");
+  throw new Error(result.error||"The Gateway could not establish the selected access-authority session.");
+ }
+ try{window.sessionStorage.setItem("irpaAccessAuthoritySessionId",result.sessionId)}catch{}
+ return result.session;
+}
+
+export async function getAccessAuthoritySession(){
+ const user=auth.currentUser;if(!user?.uid)return null;
+ let sessionId="";try{sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
+ if(!sessionId)return null;
+ const token=await user.getIdToken();
+ const response=await fetch(getGoogleDriveGatewayUrl()+"/api/auth/access-authority-session",{
+  method:"GET",headers:{"Authorization":"Bearer "+token,"x-irpa-access-session":sessionId}
+ });
+ const result=await response.json().catch(()=>({}));
+ return response.ok&&result.ok===true?result.session||null:null;
 }
 
 // Returns every active institutional register entry linked to the authenticated
@@ -502,6 +563,8 @@ export async function synchronizeRegisteredIdentityUids(){
       assigned: Number(summary.assigned || 0),
       alreadyAssigned: Number(summary.alreadyAssigned || 0),
       unresolved: Number(summary.unresolved || 0),
+      payments: result.paymentSummary || { total: 0, assigned: 0, alreadyAssigned: 0, unresolved: 0, conflicting: 0, errors: 0 },
+      paymentResults: result.paymentResults || [],
       results: result.results || []
     }
   };
@@ -538,9 +601,13 @@ export async function getResearchToolPermissions(){
 }
 
 export async function listMeetingInviteeDirectory(){
- if(!auth.currentUser?.uid)throw new Error("Authentication is required to load meeting participants.");
- const call=httpsCallable(getFunctions(undefined,"us-central1"),"listMeetingInviteeDirectory");const result=await call({});
- return {boardMembers:Array.isArray(result.data?.boardMembers)?result.data.boardMembers:[],members:Array.isArray(result.data?.members)?result.data.members:[],employees:Array.isArray(result.data?.employees)?result.data.employees:[]};
+  if(!auth.currentUser?.uid)throw new Error("Authentication is required to load meeting participants.");
+  const directory=await listMeetingInviteeDirectoryViaGateway();
+  return {
+    boardMembers:Array.isArray(directory?.boardMembers)?directory.boardMembers:[],
+    members:Array.isArray(directory?.members)?directory.members:[],
+    employees:Array.isArray(directory?.employees)?directory.employees:[]
+  };
 }
 
 /** Secure administrator-only removal through the existing Cloudflare gateway. */

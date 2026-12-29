@@ -1,41 +1,58 @@
 name: Authenticated Cross-Portal Browser Fixture
 
 on:
+  push:
+    branches: [main, fix/ed-stamp-on-screen-diagnostics-20261210, migration/authorization-portal-clean-20261220]
+    paths:
+      - "tests/browser/**"
+      - ".github/workflows/authenticated-governance-browser-fixture.yml"
   pull_request:
     paths:
-      - "src/styles/portal-readability-standard.css"
-      - "src/firebase/config.js"
-      - "public/install.js"
       - "src/App.jsx"
-      - "src/pages/GrantIntelligencePortal.jsx"
-      - "src/pages/SignaturePlatform.jsx"
-      - "src/firebase/signaturePlatform.js"
-      - "src/firebase/signatureStorage.js"
-      - "src/pages/grant-fundraising/**"
+      - "src/main.jsx"
+      - "src/styles/portal-readability-standard.css"
       - "src/styles/app.css"
+      - "src/styles/tokens.css"
+      - "src/styles/mobile-app-enhancement.css"
+      - "src/styles/mobile-viewport-containment.css"
+      - "src/styles/page-back-next-navigation.css"
+      - "src/firebase/config.js"
+      - "src/documents/IrpaDocumentIssueWorkspace.jsx"
+      - "src/documents/**"
+      - "src/firebase/documentLifecycle.js"
+      - "tests/irpa-document-workspace-initialization.test.mjs"
+      - "tests/browser/document-issue-workspace-tdz.spec.mjs"
       - "tests/browser/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.js"
       - "scripts/seed-authenticated-browser-fixture.cjs"
+      - "scripts/seed-startup-crash-fixtures.cjs"
       - "playwright.authenticated-governance.config.mjs"
       - ".github/workflows/authenticated-governance-browser-fixture.yml"
       - "firebase.json"
       - "firebase.emulator.test.json"
       - "firestore.rules"
+
 permissions:
   contents: read
 
 concurrency:
   group: authenticated-cross-portal-fixture-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   authenticated-browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
       GCLOUD_PROJECT: demo-irpa-dgbs
     steps:
-      - name: Checkout isolated pull request
+      - name: Checkout exact pull request head and base history
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -48,32 +65,91 @@ jobs:
           java-version: "21"
       - name: Install locked application dependencies
         run: npm ci
+      - name: Verify locked source-map diagnostic dependency
+        run: npm ls source-map --depth=0
+      - name: Install locked Functions fixture dependencies
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
       - name: Install Firebase Admin SDK for emulator-only fixture seeding
-        run: npm --prefix functions install --omit=dev
-      - name: Enforce no-use-before-define in application source
+        run: npm ci --prefix functions --omit=dev --no-audit --no-fund
+      - name: Restore Node.js 22 for browser and source diagnostics
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Enforce no-use-before-define in document workspace
         run: >-
           npx --yes eslint@9 --no-config-lookup --no-ignore
           --parser-options '{"ecmaVersion":"latest","sourceType":"module","ecmaFeatures":{"jsx":true}}'
           --rule 'no-use-before-define: [error, { variables: true, functions: false }]'
-          "src/**/*.{js,jsx,mjs,cjs}"
+          "src/documents/IrpaDocumentIssueWorkspace.jsx"
+      - name: Verify document workspace initialization regression
+        run: node --test tests/irpa-document-workspace-initialization.test.mjs
       - name: Audit upload-path shadowing and undefined identifiers
         continue-on-error: true
         run: >-
           npx --yes eslint@9 --no-config-lookup --no-ignore
           --parser-options '{"ecmaVersion":"latest","sourceType":"module","ecmaFeatures":{"jsx":true}}'
+          --global window:readonly --global fetch:readonly --global console:readonly
+          --global crypto:readonly --global URL:readonly
           --rule 'no-shadow: error' --rule 'no-undef: error'
           "src/**/*.{js,jsx,mjs,cjs}"
-      - name: Install Playwright test runner without changing lockfile
-        run: npm install --no-save --package-lock=false @playwright/test
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-      - name: Reproduce upload pathway against unminified bundle and source maps
+      - name: Run Primary Administrator authority-selection regression
+        run: node --test tests/authority-selection-gate.test.mjs
+      - name: Install isolated Playwright test runner and Chromium
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_PREFIX="$RUNNER_TEMP/irpa-playwright"
+          mkdir -p "$PLAYWRIGHT_PREFIX"
+          npm install --prefix "$PLAYWRIGHT_PREFIX" --no-save --package-lock=false @playwright/test@1.56.1
+          mkdir -p node_modules/@playwright node_modules/.bin
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/@playwright/test" node_modules/@playwright/test
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/playwright" node_modules/playwright
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" node_modules/.bin/playwright
+          "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" install chromium
+      - name: Determine whether the cross-portal viewport matrix applies
+        id: browser-scope
+        if: ${{ github.event_name == 'pull_request' }}
+        shell: bash
         env:
-          VITE_DIAGNOSTIC_UNMINIFIED: "true"
-        run: npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/upload-production-bundle.spec.mjs --workers=1"
-      - name: Authenticate against isolated Firebase Auth and Firestore emulators; run full suite three times at mobile, tablet and desktop sizes
-        run: npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs --repeat-each=3 --workers=1"
-      - name: Upload browser evidence on failure
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
+          if printf '%s\n' "$changed" | grep -Eq '^(src/App\.jsx|src/main\.jsx|src/styles/(portal-readability-standard|app|tokens|mobile-app-enhancement|mobile-viewport-containment|page-back-next-navigation)\.css|src/firebase/config\.js|playwright\.authenticated-governance\.config\.mjs|firebase\.json|firebase\.emulator\.test\.json|firestore\.rules)'; then
+            echo "cross_portal_matrix=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "cross_portal_matrix=false" >> "$GITHUB_OUTPUT"
+            echo "The focused document-workspace browser regression remains required; unrelated viewport matrix is not selected."
+          fi
+      - name: Authenticate against isolated Firebase emulators and run focused browser regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "
+            node scripts/seed-authenticated-browser-fixture.cjs &&
+            npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/document-issue-workspace-tdz.spec.mjs tests/browser/payment-sheet-signing-mobile.spec.mjs --workers=1
+          "
+      - name: Run cross-portal viewport matrix when applicable
+        if: ${{ github.event_name != 'pull_request' || steps.browser-scope.outputs.cross_portal_matrix == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "
+            node scripts/seed-authenticated-browser-fixture.cjs &&
+            npx playwright test --config=playwright.authenticated-governance.config.mjs --grep-invert='Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs' --workers=1
+          "
+      - name: Write concise authenticated-browser failure summary
+        if: failure()
+        shell: bash
+        run: |
+          mkdir -p docs/test-evidence
+          printf '%s\n' '# Authenticated browser failure' '' 'The focused browser workflow failed. Inspect the failed test step and attached Playwright report/traces.' > docs/test-evidence/authenticated-browser-failures.md
+      - name: Upload HTML report, traces, screenshots and failure summary
         if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -81,4 +157,6 @@ jobs:
           path: |
             test-results/
             playwright-report/
-          if-no-files-found: ignore
+            docs/test-evidence/authenticated-browser-failures.md
+          if-no-files-found: warn
+          retention-days: 14

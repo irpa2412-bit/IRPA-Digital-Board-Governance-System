@@ -1,4 +1,65 @@
+// CI rerun after manual-only meeting verification regression correction.
+// CI coverage refresh for the ED identity-profile quota repair.
+import { createLocalJWKSet, jwtVerify } from "jose";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
+import { stampPdf as stampCashReceiptPdf, sha256 as hashCashReceiptBytes } from "./stampCore.mjs";
+import {IRPA_DOCUMENT_TYPES} from "../../src/documents/irpaDocumentTypes.mjs";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+async function renderIrpaVerificationPdf(report) {
+  const pdf=await PDFDocument.create();
+  const regular=await pdf.embedFont(StandardFonts.Helvetica);
+  const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+  const pageSize=[595.28,841.89];
+  let page=pdf.addPage(pageSize),y=790;
+  const ink=rgb(0.12,0.18,0.16),muted=rgb(0.32,0.38,0.35);
+  const addPage=()=>{page=pdf.addPage(pageSize);y=790;};
+  const write=(value,{font=regular,size=10,color=ink,indent=0,gap=5}={})=>{
+    const text=String(value??"").replace(/[\r\n]+/g," ").trim();
+    if(!text)return;
+    const maxWidth=pageSize[0]-90-indent,words=text.split(/\s+/),lines=[];
+    let line="";
+    for(const word of words){
+      const candidate=line?line+" "+word:word;
+      if(line&&font.widthOfTextAtSize(candidate,size)>maxWidth){lines.push(line);line=word;}else line=candidate;
+    }
+    if(line)lines.push(line);
+    for(const part of lines){if(y<55)addPage();page.drawText(part,{x:45+indent,y,size,font,color});y-=size+4;}
+    y-=gap;
+  };
+  const label=value=>String(value||"").replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/[_-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+  const valueText=value=>Array.isArray(value)?value.map(item=>typeof item==="object"?JSON.stringify(item):String(item)).join("; "):typeof value==="object"&&value!==null?JSON.stringify(value):String(value);
+  page.drawText("IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)",{x:45,y,size:11,font:bold,color:ink});
+  y-=28;
+  write("QR DOCUMENT VERIFICATION REPORT",{font:bold,size:17,gap:10});
+  write(report.documentTypeLabel||"IRPA document",{font:bold,size:13});
+  write("Reference: "+(report.reference||"Not available"),{font:bold,size:11});
+  write("Authenticity: "+(report.authenticityStatus||"NOT VERIFIED"),{font:bold,size:11});
+  write("Issuance: "+(report.valid===true?"ISSUED AND VALID":(report.authenticityStatus==="VOID"?"VOID":"NOT VERIFIED")),{size:10});
+  if(report.issuedAt)write("Issue date: "+report.issuedAt,{size:10});
+  y-=5;
+  write("APPROVAL",{font:bold,size:12,gap:5});
+  const approval=report.approvalDetails||{status:report.status||"NOT RECORDED"};
+  write("Approval status: "+(approval.status||"NOT RECORDED"),{font:bold,size:10});
+  if(approval.approvedBy)write("Approved by: "+approval.approvedBy,{size:10});
+  if(approval.approvedAt)write("Approval date: "+approval.approvedAt,{size:10});
+  y-=5;
+  write("DETAILS RECORDED ON THE DOCUMENT",{font:bold,size:12,gap:5});
+  const details=report.documentDetails&&typeof report.documentDetails==="object"?report.documentDetails:{};
+  for(const [key,value] of Object.entries(details)){
+    if(value===null||value===undefined||value==="")continue;
+    write(label(key)+": "+valueText(value),{size:10,indent:8,gap:3});
+  }
+  if(!Object.keys(details).length)write("No additional document fields were available in the issued record.",{size:10});
+  y-=6;
+  write("HOW TO READ THIS REPORT",{font:bold,size:12,gap:5});
+  write("This report summarises only information recorded on the IRPA-issued document. Authenticity confirms whether the QR reference matches a valid issued record. Approval is shown separately and reflects the approval information recorded for that document.",{size:9,color:muted});
+  write("An approved expense or travel authorisation is not proof that money has been paid. Payment or settlement must be confirmed separately from the appropriate financial records.",{size:9,color:muted});
+  write("Generated from the IRPA public QR verification service. This report does not add details that are absent from the issued document record.",{size:8,color:muted,gap:0});
+  pdf.setTitle("IRPA QR Verification - "+String(report.reference||"Unverified"));
+  pdf.setAuthor("Improvement of Rangeland in Pastoral Areas (IRPA)");
+  return pdf.save();
+}
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_CONTENT_TYPES = new Set([
   "application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -10,6 +71,16 @@ const ALLOWED_CONTENT_TYPES = new Set([
   "image/gif","image/bmp","image/tiff","image/avif","application/zip","video/mp4","video/webm","video/quicktime","video/x-msvideo","video/x-matroska","audio/mpeg","audio/wav","audio/x-wav","audio/webm","audio/mp4","audio/x-m4a","audio/aac","audio/ogg","audio/flac"
 ]);
 const OAUTH_STATE_TTL = 600;
+async function getFirebaseJwks() {
+  if (jwksCache && Date.now() - jwksFetchedAt < 60 * 60 * 1000) return jwksCache;
+  const response = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
+  if (!response.ok) throw new Error("Unable to retrieve Firebase signing keys.");
+  const data = await response.json();
+  if (!Array.isArray(data.keys) || data.keys.length === 0) throw new Error("Firebase signing keys were not returned.");
+  jwksCache = Object.fromEntries(data.keys.map(key => [key.kid, key]));
+  jwksFetchedAt = Date.now();
+  return jwksCache;
+}
 import { buildMailMimeMessage, escapeHtml as escapeMailHtml, normalizeRecipientEmail, recipientDomain, safeMailError, sendWithRetry, validateMailHeader } from "./mailDelivery.js";
 
 import { classifySmtpReplyCategory } from "./invitationEmail.mjs";
@@ -22,13 +93,19 @@ import { maskEmailForConfirmation, formatEmailLinkExpiryEAT } from "./emailSigni
 import { buildEsignContext, EsignRecordDurableObject } from "./esignContext.mjs";
 import { verifyCanonicalSignatureEnvelope as verifyCanonicalSignatureEnvelopeRecord } from "./canonicalSignatureVerification.mjs";
 import { isCurrentSigningAuthorityRecord } from "./signingAuthorityPolicy.mjs";
+import { createGatewaySigningAuthorityVerifier } from "./signingAuthorityVerification.mjs";
+import { assertActiveVerifiedFirebaseIdentity } from "./stampIdentityAuthorization.mjs";
 import { normalizeGatewayAuthority, gatewayAuthorityCandidates, resolveGatewayAuthorityLabel } from "./signatureAuthority.mjs";
 import { signatureDraftOwnershipAllowed, validateSignatureDraftRecipients } from "./signatureDraftPolicy.mjs";
 import { runCleanup } from "./upload.mjs";
 import { createDocumentLifecycleRouter } from "./documentLifecycle.mjs";
+import { createSharedDocumentPathway } from "./sharedDocumentPathway.mjs";
+import { documentPathwayFlags } from "./documentPathwayFlags.mjs";
+import { resolveActivatedIdentity, isFirestoreCapacityFailure } from "./identityResolver.mjs";
 import { canProvisionSignatureProfileFolder } from "./signatureProfileAuthorization.mjs";
 import { canReadSignatureAsset, canReadFirestoreSignatureAsset, canUploadSignedDocument } from "./signatureAssetAuthorization.mjs";
 import { filterSignatureEnvelopeForCaller } from "./signatureWorkflowVisibility.mjs";
+import { officeDocumentAttributionEnabled, officeDocumentUploadEnabled, resolveOfficeProfileId, resolveDocumentOfficeAttribution, officeDocumentReadAllowed, officeDelegationScopeAllowsDocument, resolveOfficeConfidentialityLevel } from "./documentOfficeAttribution.mjs";
 
 import { InvitationRedemptionError, redeemInvitationToken, confirmInvitationPasswordSetup, getInvitationSessionState } from "./invitationRedemption.mjs";
 import { buildGoogleDriveAuthorizationParams } from "./googleDriveOAuth.mjs";
@@ -47,18 +124,77 @@ import {
   previewEmailSigning as previewGatewayEmailSigning,
   openEmailSigning as openGatewayEmailSigning,
   getSigningPdf as getGatewaySigningPdf,
+  getCompletedDocumentForOwner,
   resendInvitation as resendGatewayInvitation,
   resendAllUnsignedInvitations as resendAllGatewayUnsignedInvitations,
-  updateSignerContact as updateGatewaySignerContact
+  updateSignerContact as updateGatewaySignerContact,
+  createEnvelope as createGatewayEnvelope
 } from "./signing.mjs";
 import { evaluateActualDataAccessPolicy, ACTUAL_DATA_ATTESTATION } from "./actualDataAccessPolicy.mjs";
-import { authorizeIdentityReconciliation, classifyRegisteredIdentityRecord, summarizeIdentityReconciliation } from "./registeredIdentityReconciliation.mjs";
+import { authorizeIdentityReconciliation, classifyRegisteredIdentityRecord, classifyStaffPaymentIdentity, summarizeIdentityReconciliation } from "./registeredIdentityReconciliation.mjs";
+// UID reconciliation only links existing Firebase Authentication accounts to institutional register records. No Firebase accounts are created.
 import { diagnoseControlledDocument } from "./controlledDocumentDiagnostics.mjs";
 import { createLoginContextRoute } from "./loginContext.mjs";
+import { createAccessAuthoritySessionRoute, readAccessAuthoritySession, requireSessionAuthority } from "./accessAuthoritySession.mjs";
 import { createBootstrapPrimaryAdministratorRoute } from "./adminIdentity.mjs";
 import { createPasswordRecoveryRouter } from "./passwordRecovery.mjs";
 import { createSignatureRecoveryRouter } from "./signatureRecovery.mjs";
 import { isEsignPath } from "./esignPathPolicy.mjs";
+import { createAccountBackupRouter } from "./accountBackup.mjs";
+import { createGisUnitRouter } from "./gisUnit.mjs";
+import { createStorageReference, createFirestoreDocumentMeta, createR2StorageAdapter } from "./storageReference.mjs";
+import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
+import { createDocumentGovernanceRouter, assertGovernanceIssue, markGovernanceIssued } from "./documentGovernanceRouter.mjs";
+import { createRequestAuthorisationRouter } from "./requestAuthorisationRouter.mjs";
+import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes.mjs";
+import { createFormTemplateAuthorisationRouter } from "./formTemplateAuthorisationRoutes.mjs";
+import { createStaffFormWorkflowRouter, runStaffFormVerifiedCompletion } from "./staffFormWorkflowRouter.mjs";
+import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
+import { createAuthorityChainGatewayRouter } from "./authorityChainGateway.mjs";
+import { createAdministrativeAppointmentRouter } from "./administrativeAppointmentRouter.mjs";
+import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
+import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
+import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
+import { createPaymentSheetAuthoriserResolver, createPaymentSheetAuthoriserEmailResolver, createPaymentSheetAuthoriserUidResolver } from "./paymentSheetAuthorisation.mjs";
+
+async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice) {
+      const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
+      const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
+      const memberActive=identity?.memberActivated===true,employeeActive=identity?.employeeActive===true;
+      if(!memberActive&&!employeeActive)return false;
+      const unwrap=value=>{
+        if(!value||typeof value!=="object")return value;
+        if(Object.prototype.hasOwnProperty.call(value,"stringValue"))return value.stringValue;
+        if(Object.prototype.hasOwnProperty.call(value,"booleanValue"))return value.booleanValue;
+        if(Object.prototype.hasOwnProperty.call(value,"integerValue"))return Number(value.integerValue);
+        if(Object.prototype.hasOwnProperty.call(value,"doubleValue"))return Number(value.doubleValue);
+        if(Object.prototype.hasOwnProperty.call(value,"timestampValue"))return value.timestampValue;
+        if(Object.prototype.hasOwnProperty.call(value,"nullValue"))return null;
+        if(value.arrayValue)return (value.arrayValue.values||[]).map(unwrap);
+        if(value.mapValue)return unwrapRecord({fields:value.mapValue.fields||{}});
+        return value;
+      };
+      const unwrapRecord=record=>Object.fromEntries(Object.entries(record?.fields||record||{}).map(([key,value])=>[key,unwrap(value)]));
+      const member=memberActive?unwrapRecord(identity.memberRecord)||{}:{},employee=employeeActive?unwrapRecord(identity.employeeRecord)||{}:{};
+      const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
+      const expected=normalise(designatedOffice);
+      if(!expected)return false;
+      const assignedOffices=[member.office,member.department,member.departmentName,member.unit,member.unitName,employee.office,employee.department,employee.departmentName,employee.unit,employee.unitName].map(normalise).filter(Boolean);
+      return assignedOffices.includes(expected);
+    }
+
+async function resolvePaymentSheetRequester(env,user) {
+  const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
+  const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
+  const employeeActive=identity?.employeeActive===true,memberActive=identity?.memberActivated===true;
+  if(!employeeActive&&!memberActive)return {active:false,role:null,sourceCollection:null};
+  const sourceCollection=employeeActive?"employees":"members";
+  const profile=firestoreDocumentToPlain(employeeActive?identity.employeeRecord:identity.memberRecord)||{};
+  const candidates=gatewayAuthorityCandidates(profile);
+  const itSpecialistRole=candidates.find(role=>normalizeGatewayAuthority(role)==="it specialist");
+  const selectedRole=itSpecialistRole||candidates[0]||(employeeActive?"Employee":"Member");
+  return {active:true,role:resolveGatewayAuthorityLabel(profile,selectedRole)||selectedRole,sourceCollection};
+}
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -84,20 +220,382 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
   return verifyCanonicalSignatureEnvelopeRecord(ctx,envelopeId);
 }
 
+const approverAuthorisationRouter = createApproverAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
+const formTemplateAuthorisationRouter = createFormTemplateAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
+async function renderStaffApplicationSignaturePdf(request){
+  const pdf=await PDFDocument.create();
+  const regular=await pdf.embedFont(StandardFonts.Helvetica);
+  const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+  let page=pdf.addPage([595.28,841.89]);
+  const ink=rgb(0.12,0.18,0.16);
+  let y=790;
+  const write=(value,{font=regular,size=9,indent=0,gap=5}={})=>{
+    const raw=String(value??"").replace(/[\r\n]+/g," ").trim();
+    if(!raw)return;
+    const max=505-indent,words=raw.split(/\s+/),lines=[];let line="";
+    for(const word of words){const candidate=line?line+" "+word:word;if(line&&font.widthOfTextAtSize(candidate,size)>max){lines.push(line);line=word;}else line=candidate;}
+    if(line)lines.push(line);
+    for(const part of lines){if(y<70){const next=pdf.addPage([595.28,841.89]);y=790;next.drawText("IRPA STAFF APPLICATION — CONTINUED",{x:45,y,size:10,font:bold,color:ink});y-=24;page=next;}page.drawText(part,{x:45+indent,y,size,font,color:ink});y-=size+4;}
+    y-=gap;
+  };
+  page.drawText("IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)",{x:45,y,size:11,font:bold,color:ink});y-=30;
+  write("STAFF APPLICATION — AUTHORISED INTERNAL SIGNATURE",{font:bold,size:15,gap:12});
+  write("Request ID: "+request.id,{font:bold,size:10});
+  write("Form: "+request.formType,{font:bold,size:10});
+  write("Applicant: "+request.requesterName+" ("+request.requesterUid+")");
+  write("Appointment: "+request.requesterAppointment);
+  write("Submitted: "+request.createdAt);
+  write("Authorising office: "+request.authorisingOffice);
+  write("Final authorising officer: "+request.authorisingOfficerName);
+  write("Application particulars",{font:bold,size:11,gap:5});
+  for(const [key,value] of Object.entries(request.payload||{})){
+    if(value===null||value===undefined||value==="")continue;
+    write(key.replace(/([A-Z])/g," $1")+": "+(typeof value==="object"?JSON.stringify(value):String(value)),{indent:8});
+  }
+  if(request.paymentTransactionReference)write("Finance transaction reference: "+request.paymentTransactionReference);
+  if(request.financeStatus)write("Finance status: "+request.financeStatus);
+  write("Approval trail",{font:bold,size:11,gap:5});
+  for(const event of request.audit||[])write([event.event,event.stageName,event.actorUid,event.at].filter(Boolean).join(" — "),{indent:8,size:8});
+  const signaturePage=pdf.addPage([595.28,841.89]);
+  signaturePage.drawText("FINAL INTERNAL AUTHORISATION",{x:45,y:790,size:15,font:bold,color:ink});
+  signaturePage.drawText("Request: "+request.id,{x:45,y:755,size:10,font:regular,color:ink});
+  signaturePage.drawText("Final authorising office: "+request.authorisingOffice,{x:45,y:730,size:10,font:regular,color:ink});
+  signaturePage.drawText("Authorising officer: "+request.authorisingOfficerName,{x:45,y:705,size:10,font:regular,color:ink});
+  signaturePage.drawText("Signature must be completed through the IRPA Signature Gateway.",{x:45,y:650,size:10,font:regular,color:ink});
+  return{bytes:new Uint8Array(await pdf.save()),signaturePage:pdf.getPageCount()};
+}
+async function createStaffFormSignatureEnvelope({env,request,actorUid}){
+  const token=await getFirestoreAdminAccessToken(env);
+  const routeStages=(request.routeSnapshot?.stages||[]).filter(stage=>stage.mandatory!==false);
+  const finalStage=routeStages.at(-1);
+  const signerUid=String(finalStage?.authorisingOfficerUid||finalStage?.assigneeUid||request.authorisingOfficerUid||"").trim();
+  if(!signerUid||signerUid===String(request.requesterUid||""))throw Object.assign(new Error("The final internal authorising officer is missing or is the requester."),{status:409,code:"STAFF_FINAL_SIGNER_INVALID"});
+  const [signerRows,actorRows]=await Promise.all([
+    getFirestoreDocumentsByField(env,"employees","uid",signerUid,token,5),
+    getFirestoreDocumentsByField(env,"employees","uid",String(actorUid||""),token,5)
+  ]);
+  const signerProfile=(signerRows||[]).map(firestoreDocumentToPlain).find(profile=>String(profile?.uid||"")===signerUid);
+  const actorProfile=request.actorProfile||(actorRows||[]).map(firestoreDocumentToPlain).find(profile=>String(profile?.uid||"")===String(actorUid||""));
+  const signerEmail=String(signerProfile?.email||signerProfile?.emailAddress||"").trim().toLowerCase();
+  const signerName=String(signerProfile?.fullName||signerProfile?.name||finalStage?.assigneeName||"").trim();
+  const actorEmail=String(actorProfile?.email||actorProfile?.emailAddress||"").trim().toLowerCase();
+  const actorName=String(actorProfile?.fullName||actorProfile?.name||"").trim();
+  const active=["active","activated","registered"].includes(String(signerProfile?.status||signerProfile?.employmentStatus||signerProfile?.registrationStatus||"").toLowerCase());
+  const actorActive=["active","activated","registered"].includes(String(actorProfile?.status||actorProfile?.employmentStatus||actorProfile?.registrationStatus||"").toLowerCase());
+  if(!signerProfile||!active||!signerEmail||!signerName)throw Object.assign(new Error("The final authorising officer no longer has a current active Employee Register identity and verified delivery email."),{status:409,code:"STAFF_FINAL_SIGNER_PROFILE_UNVERIFIED"});
+  if(!actorProfile||!actorActive||!actorEmail)throw Object.assign(new Error("The staff-form envelope creator no longer has a current active Employee Register identity and verified email."),{status:409,code:"STAFF_SIGNATURE_ACTOR_PROFILE_UNVERIFIED"});
+  const externalReference="STAFFFORM-"+String(request.id).replace(/[^A-Za-z0-9_-]/g,"");
+  const sourceDocumentId="STAFFSRC-"+String(request.id).replace(/[^A-Za-z0-9]/g,"").slice(0,20).toUpperCase();
+  const rendered=await renderStaffApplicationSignaturePdf(request);
+  const bytes=rendered.bytes;
+  const digest=await hashCashReceiptBytes(bytes);
+  const existingDraftRaw=await getFirestoreDocument(env,"signatureEnvelopes/"+externalReference,token);
+  const existingDraft=existingDraftRaw?firestoreDocumentToPlain(existingDraftRaw):null;
+  const recordOrigin=String(request.recordOrigin|| (env.IRPA_ENVIRONMENT==="production"?"PRODUCTION":"TRIAL")).toUpperCase();
+  if(existingDraft&&(String(existingDraft.ownerUid||"")!==String(actorUid)||String(existingDraft.documentId||"")!==sourceDocumentId||String(existingDraft.recordOrigin||"").toUpperCase()!==recordOrigin))
+    throw Object.assign(new Error("An existing staff signature reference belongs to a different source request or actor."),{status:409,code:"STAFF_SIGNATURE_DRAFT_OWNERSHIP_MISMATCH"});
+  if(!existingDraft){
+    const draft={envelopeReference:externalReference,externalReference,documentId:sourceDocumentId,title:"Staff Application — "+request.formType,ownerUid:actorUid,senderUid:actorUid,ownerEmail:actorEmail,recordOrigin,trialData:recordOrigin==="TRIAL",status:"Draft",documentType:"STAFF_APPLICATION",requestId:request.id,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+    const response=await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents/signatureEnvelopes?documentId="+encodeURIComponent(externalReference),{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({fields:signatureDraftFirestoreValue(draft).mapValue.fields})});
+    if(!response.ok&&response.status!==409)throw new Error("Unable to persist the staff-form signature envelope reference.");
+    if(response.status===409){const latest=await getFirestoreDocument(env,"signatureEnvelopes/"+externalReference,token);if(!latest)throw new Error("The staff-form signature reference could not be reconciled.");}
+  }
+  const ctx=buildEsignContext({
+    env,verifyUser:async()=>({uid:actorUid,email:actorEmail,name:actorName}),
+    sendInvitation:async({to,name,link,title,ownerName,expiresAt,onStage})=>sendEmailSigningInvitation({email:to,name,link,title,ownerName,expiresAt,smtpSend:payload=>smtpSend(env,payload),logger:console,onStage}),
+    resolveEmailLinkProfileUid:async()=>null,logger:console,driveHelpers:{getDriveAccessToken,driveFetch},
+    resolveEnvelopeDataEnvironment:async(reference,owner)=>{
+      const raw=await getFirestoreDocument(env,"signatureEnvelopes/"+reference,token);
+      const draft=raw?firestoreDocumentToPlain(raw):null;
+      if(!draft||String(draft.ownerUid||"")!==String(typeof owner==="string"?owner:owner?.uid||""))throw Object.assign(new Error("The staff-form signature source draft could not be verified."),{status:403});
+      return String(draft.recordOrigin||"").toUpperCase()==="TRIAL"?"TRIAL":"ACTUAL";
+    }
+  });
+  if(existingDraft?.gatewayEnvelopeId){
+    const existingEnvelope=await ctx.meta.get("envelopes",String(existingDraft.gatewayEnvelopeId));
+    if(!existingEnvelope||String(existingEnvelope.externalReference||"")!==externalReference||String(existingEnvelope.documentId||"")!==sourceDocumentId)
+      throw Object.assign(new Error("The previously created staff-form Gateway envelope could not be verified; refusing to create a duplicate signing envelope."),{status:409,code:"STAFF_SIGNATURE_ENVELOPE_RECONCILIATION_FAILED"});
+    return{envelopeId:String(existingDraft.gatewayEnvelopeId),externalReference,signerUid,signerEmail,status:String(existingEnvelope.status||existingDraft.status||"Sent")};
+  }
+  const prior=await ctx.meta.get("documents",sourceDocumentId);
+  if(prior&&(String(prior.sha256||"")!==digest||String(prior.ownerUid||"")!==String(actorUid)))throw Object.assign(new Error("The staff-form signature source document conflicts with a prior source."),{status:409});
+  let sourceStorageId=String(prior?.primaryStorageId||"");
+  if(!sourceStorageId){
+    const stored=await ctx.storage.put({path:"Staff Applications/Working/"+sourceDocumentId+".pdf",bytes,contentType:"application/pdf",metadata:{idempotencyKey:"staff-form:"+request.id+":source",stampedSha256:digest,requestId:request.id,ownerUid:actorUid,state:"Staff Application Signature Source"}});
+    sourceStorageId=String(stored.id||"");
+    if(!sourceStorageId)throw new Error("The staff-form signature source PDF storage reference was not returned.");
+  }
+  const source={id:sourceDocumentId,status:"Stored",ownerUid:actorUid,ownerEmail:actorEmail,primaryStorageId:sourceStorageId,sha256:digest,fileSize:bytes.byteLength,fileName:sourceDocumentId+".pdf",title:"Staff Application — "+request.formType,classification:"Restricted",recordOrigin,createdAt:prior?.createdAt||new Date().toISOString()};
+  if(!prior)await ctx.meta.create("documents",sourceDocumentId,source);
+  const created=await createGatewayEnvelope(ctx,{uid:actorUid,email:actorEmail,name:actorName,isAdmin:false},{
+    documentId:sourceDocumentId,title:source.title,classification:"Restricted",archives:["administrative-documents"],signingMode:"Sequential",
+    externalReference,signers:[{identityType:"email-link",email:signerEmail,name:signerName,role:"Final Authorising Officer",order:1}],
+    fields:[{fieldId:"STAFF-FINAL-SIGNATURE",type:"Signature",page:rendered.signaturePage,x:15,y:25,width:35,height:10,signerId:"S1",required:true}]
+  });
+  const updatedDraft={...(existingDraft||{}),envelopeReference:externalReference,externalReference,documentId:sourceDocumentId,gatewayEnvelopeId:created.envelopeId,status:created.status||"Sent",signers:[{signerId:"S1",uid:null,identityType:"email-link",email:signerEmail,name:signerName,role:"Final Authorising Officer",status:"Pending"}],recordOrigin,requestId:request.id,updatedAt:new Date().toISOString()};
+  await updateFirestoreDocument(env,"signatureEnvelopes/"+externalReference,token,signatureDraftFirestoreValue(updatedDraft).mapValue.fields,Object.keys(updatedDraft));
+  return{envelopeId:created.envelopeId,externalReference,signerUid,signerEmail,status:created.status};
+}
+
+const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,createStaffFormSignatureEnvelope,json,corsHeaders});
+const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
+const authorityChainGatewayRouter = createAuthorityChainGatewayRouter({
+  authenticateFirebaseRequest,
+  getFirebaseProjectId,
+  getFirestoreAdminAccessToken,
+  getFirestoreDocument,
+  getFirestoreDocumentsByField,
+  firestoreDocumentToPlain,
+  readAccessAuthoritySession,
+  verifyGatewaySigningAuthority: (...args) => verifyGatewaySigningAuthority(...args),
+  json,
+  corsHeaders,
+  fetchFn: fetch
+});
+const administrativeAppointmentRouter = createAdministrativeAppointmentRouter({
+  authenticateFirebaseRequest,
+  getFirebaseProjectId,
+  getFirestoreAdminAccessToken,
+  getFirestoreDocument,
+  getFirestoreDocumentsByField,
+  firestoreDocumentToPlain,
+  readAccessAuthoritySession,
+  verifyGatewaySigningAuthority: (...args) => verifyGatewaySigningAuthority(...args),
+  json,
+  corsHeaders,
+  fetchFn: fetch
+});
+const externalFormsRouter = createExternalFormsRouter({
+  authenticateFirebaseRequest,
+  verifyExternalFormInitiator: async (request, env, claims) => {
+    const uid = String(claims.user_id || claims.uid || "");
+    const sessionId = String(request.headers.get("x-irpa-access-session") || "").trim();
+    const session = await readAccessAuthoritySession(env, uid, sessionId);
+    if (!session) throw Object.assign(new Error("Select your access authority first."), { status: 403, code: "ACCESS_AUTHORITY_REQUIRED" });
+    if (session.authorityRole === "Board Secretary") throw Object.assign(new Error("Board Secretary authority cannot initiate external signature deliveries."), { status: 403, code: "BOARD_SECRETARY_CANNOT_INITIATE_EXTERNAL_DELIVERY" });
+    return session;
+  },
+  getDocument: async (env, documentId) => {
+    const token = await getFirestoreAdminAccessToken(env);
+    const raw = await getFirestoreDocument(env, "documents/" + encodeURIComponent(documentId), token);
+    return raw ? firestoreDocumentToPlain(raw) : null;
+  },
+  loadDocumentPdf: async (env, record) => {
+    const fileId = String(record.sourceFileId || "");
+    if (!fileId) throw Object.assign(new Error("The issued document has no archived source PDF."), { status: 409 });
+    const accessToken = await getDriveAccessToken(env);
+    const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileId) + "?alt=media", {
+      headers: { Authorization: "Bearer " + accessToken }
+    });
+    if (!response.ok) throw Object.assign(new Error("Unable to retrieve the issued source PDF from Drive."), { status: 502 });
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length < 8 || bytes.length > 10 * 1024 * 1024 || new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") {
+      throw Object.assign(new Error("The archived source document is not a valid PDF within the 10 MB limit."), { status: 409 });
+    }
+    return bytes;
+  },
+  verifyExecutiveDirector: async (request, env, claims) => {
+    const user = { uid: String(claims.user_id || claims.uid || ""), email: String(claims.email || ""), token: claims.token };
+    const sessionId = String(request.headers.get("x-irpa-access-session") || "").trim();
+    await requireSessionAuthority({ env, user, expectedRole: "Executive Director", sessionId });
+    await verifyGatewaySigningAuthority(env, user, "Executive Director");
+  },
+  smtpSend: (env, message) => smtpSend(env, message),
+  archiveSignedPdf: async (env, record) => {
+    const firestoreToken = await getFirestoreAdminAccessToken(env);
+    const raw = await getFirestoreDocument(env, "documents/" + encodeURIComponent(record.documentId), firestoreToken);
+    const source = firestoreDocumentToPlain(raw) || {};
+    let parents = source.archiveFolderId ? [String(source.archiveFolderId)] : [];
+    const driveToken = await getDriveAccessToken(env);
+    if (!parents.length && record.sourceFileId) {
+      const sourceMeta = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(record.sourceFileId) + "?fields=parents", {
+        headers: { Authorization: "Bearer " + driveToken }
+      });
+      if (sourceMeta.ok) parents = (await sourceMeta.json()).parents || [];
+    }
+    if (!parents.length) throw new Error("The issued document archive folder could not be resolved.");
+    const boundary = "irpa-external-signed-" + crypto.randomUUID();
+    const displayType = ["INVOICE", "DONOR_INVOICE", "DONOR_INVOICE_FUND_REQUEST"].includes(record.documentType) ? "INVOICE" : record.documentType;
+    const metadata = { name: "IRPA-" + displayType + "-" + String(record.documentReference || record.documentId).replace(/[^A-Za-z0-9._-]/g, "-") + "-SIGNED.pdf", mimeType: "application/pdf", parents };
+    const pdfBytes = Uint8Array.from(atob(record.signedPdfBase64), char => char.charCodeAt(0));
+    const prefix = new TextEncoder().encode("--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(metadata) + "\r\n--" + boundary + "\r\nContent-Type: application/pdf\r\n\r\n");
+    const suffix = new TextEncoder().encode("\r\n--" + boundary + "--");
+    const body = new Uint8Array(prefix.length + pdfBytes.length + suffix.length);
+    body.set(prefix); body.set(pdfBytes, prefix.length); body.set(suffix, prefix.length + pdfBytes.length);
+    const uploaded = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink", {
+      method: "POST", headers: { Authorization: "Bearer " + driveToken, "Content-Type": "multipart/related; boundary=" + boundary }, body
+    });
+    if (!uploaded.ok) throw new Error("Google Drive could not archive the signed external PDF.");
+    const file = await uploaded.json();
+    if (!file.id) throw new Error("Google Drive did not return an archived signed PDF ID.");
+    await updateFirestoreDocument(env, "documents/" + encodeURIComponent(record.documentId), firestoreToken, {
+      externalSignatureDeliveryId: { stringValue: record.id },
+      externalSignatureStatus: { stringValue: "SIGNED" },
+      externalSignedPdfFileId: { stringValue: file.id },
+      externalSignedPdfWebViewLink: { stringValue: String(file.webViewLink || "") },
+      externalSignedPdfSha256: { stringValue: record.signedPdfHash },
+      externalSignedAt: { stringValue: record.signedAt }
+    });
+    return { fileId: file.id, webViewLink: file.webViewLink || null };
+  },
+  getArchivedSignedPdf: async (env, record) => {
+    if (!record.signedPdfFileId) return null;
+    const driveToken = await getDriveAccessToken(env);
+    const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(record.signedPdfFileId) + "?alt=media", {
+      headers: { Authorization: "Bearer " + driveToken }
+    });
+    if (!response.ok) return null;
+    return new Uint8Array(await response.arrayBuffer());
+  },
+  notifyInitiator: async (env, record) => {
+    if (!record.initiatorEmail) return;
+    const displayType = ["INVOICE", "DONOR_INVOICE", "DONOR_INVOICE_FUND_REQUEST"].includes(record.documentType) ? "INVOICE" : record.documentType;
+    await smtpSend(env, { to: record.initiatorEmail, subject: "IRPA external signature completed: " + displayType,
+      text: "The external signature for " + displayType + " has been completed. Delivery reference: " + record.id + ".",
+      html: "<p>The external signature for " + displayType + " has been completed.</p><p>Delivery reference: " + record.id + ".</p>" });
+  }
+});
+
+const requestAuthorisationRouter = createRequestAuthorisationRouter({
+  authenticateFirebaseRequest,
+  readAccessAuthoritySession,
+  verifyAuthority: async (env,claims,authorityRole) => {
+    await verifyGatewaySigningAuthority(env,{
+      uid:String(claims?.user_id||claims?.uid||""),
+      email:String(claims?.email||""),
+      token:claims?.token,
+      firebaseClaims:claims?.firebaseClaims||{}
+    },authorityRole);
+    return {verified:true};
+  },
+  getFirestoreAdminAccessToken,
+  getFirestoreDocument,
+  getFirestoreDocumentsByField,
+  firestoreDocumentToPlain,
+  resolverDeps:{getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain},
+  sendNotification: (env,message) => smtpSend(env,message),
+  getIssuedDocument: async (env,documentId) => {
+    const token = await getFirestoreAdminAccessToken(env);
+    const raw = await getFirestoreDocument(env,"documents/"+encodeURIComponent(documentId),token);
+    return raw ? firestoreDocumentToPlain(raw) : null;
+  }
+});
+
+const documentGovernanceRouter = createDocumentGovernanceRouter({
+  authenticateFirebaseRequest,
+  readAccessAuthoritySession,
+  verifyAuthority: async (env,claims,authorityRole) => {
+    await verifyGatewaySigningAuthority(env,{
+      uid:String(claims?.user_id||claims?.uid||""),
+      email:String(claims?.email||""),
+      token:claims?.token,
+      firebaseClaims:claims?.firebaseClaims||{}
+    },authorityRole);
+    return {verified:true};
+  },
+  getFirestoreAdminAccessToken,
+  getFirestoreDocument,
+  getFirestoreDocumentsByField,
+  firestoreDocumentToPlain,
+  sendNotification: (env,message) => smtpSend(env,message)
+});
+
+async function loadCashReceiptOfficialStamp(env) {
+  const token = await getFirestoreAdminAccessToken(env);
+  const raw = await getFirestoreDocument(env, "stampAssets/executive-director", token);
+  const asset = raw ? firestoreDocumentToPlain(raw) : null;
+  const enabled = asset?.enabled === true || String(asset?.enabled || "").toLowerCase() === "true";
+  if (!asset || !enabled || !String(asset.storageId || "").trim() || !String(asset.inkStorageId || "").trim() || !String(asset.inkSha256 || "").trim()) {
+    return { verified: false, stampId: null, sha256: null, bytes: null };
+  }
+  const storageContext = buildEsignContext({
+    env,
+    verifyUser: async () => null,
+    sendInvitation: async () => { throw new Error("Cash Receipt stamp adapter cannot send invitations."); },
+    logger: console,
+    driveHelpers: { getDriveAccessToken, driveFetch }
+  });
+  const storedBytes = await storageContext.storage.get(String(asset.inkStorageId));
+  if (!storedBytes) return { verified: false, stampId: null, sha256: null, bytes: null };
+  const bytes = storedBytes instanceof Uint8Array ? storedBytes : new Uint8Array(storedBytes);
+  if (!bytes.length) return { verified: false, stampId: null, sha256: null, bytes: null };
+  const digest = await hashCashReceiptBytes(bytes);
+  if (digest !== String(asset.inkSha256 || "").toLowerCase()) {
+    return { verified: false, stampId: null, sha256: null, bytes: null };
+  }
+  return { verified: true, stampId: "executive-director", sha256: digest, bytes };
+}
+async function getCashReceiptOfficialStamp({ env }) {
+  const asset = await loadCashReceiptOfficialStamp(env);
+  return { verified: asset.verified, stampId: asset.stampId, sha256: asset.sha256 };
+}
+async function applyCashReceiptOfficialStamp({ env, bytes }) {
+  const asset = await loadCashReceiptOfficialStamp(env);
+  if (!asset.verified || !asset.bytes) {
+    const error = new Error("The stored official IRPA stamp is not enabled or failed SHA-256 verification.");
+    error.status = 409;
+    error.code = "CASH_RECEIPT_OFFICIAL_STAMP_UNAVAILABLE";
+    throw error;
+  }
+  const stampedBytes = await stampCashReceiptPdf(bytes, asset.bytes, { page: 1, x: 36, y: 36, width: 120, height: 48 });
+  return { bytes: stampedBytes, stampId: asset.stampId, stampSha256: asset.sha256 };
+}
+
 const documentLifecycleRouter = createDocumentLifecycleRouter({
   getFirebaseProjectId: env => getFirebaseProjectId(env),
   verifyCanonicalSignatureEnvelope,
+  getDocumentAuthoritySession: async ({request,env,identity}) => readAccessAuthoritySession(env,identity.uid,String(request.headers.get("x-irpa-access-session")||"").trim()),
+  verifyDocumentAuthority: async ({request,env,claims,identity,expectedRole}) => {
+    const sessionId=String(request.headers.get("x-irpa-access-session")||"").trim();
+    const user={uid:identity.uid,email:identity.email,token:claims.token};
+    await requireSessionAuthority({env,user,expectedRole,sessionId});
+    return verifyGatewaySigningAuthority(env,user,expectedRole);
+  },
+  fetch: (...args) => fetch(...args),
   getFirestoreAdminAccessToken: env => getFirestoreAdminAccessToken(env),
+  getFirestoreDocumentsByField,
+  issueIrpaDocument: (env,input) => issueIrpaDocumentTransaction(env,input),
+  getCashReceiptOfficialStamp,
+  applyCashReceiptOfficialStamp,
+  assertGovernanceIssue: ({env,requestId,type}) => assertGovernanceIssue({env,requestId,type,store:createCloudflareGovernanceStore(env)}),
+  markGovernanceIssued: ({env,record,actor,documentId,reference}) => markGovernanceIssued({store:createCloudflareGovernanceStore(env),record,actor,documentId,reference}),
+  verifyIrpaDocument: (env,token) => verifyIrpaDocumentToken(env,token),
+  renderIrpaVerificationPdf,
+  findIrpaDocumentByReference: (env,reference) => findIrpaDocumentByReference(env,reference),
   allowedContentTypes: ALLOWED_CONTENT_TYPES,
   authenticateFirebaseRequest,
   getFirestoreDocument,
+  getInstitutionalProfileForUser,
+  getFirestoreDocumentsByEmail,
+  resolveActivatedIdentity,
   getDriveAccessToken,
   driveFetch,
+  storageReferences: env => {
+    const storageContext=buildEsignContext({env,verifyUser:async()=>null,sendInvitation:async()=>{},logger:console,driveHelpers:{getDriveAccessToken,driveFetch}});
+    return createStorageReference({drive:storageContext.storage,r2:createR2StorageAdapter(env.DOCUMENTS_R2||env.DOCUMENTS_BUCKET)});
+  },
   findOrCreateFolder,
   updateFirestoreDocument,
   firestoreDocumentToPlain,
   commitDocumentAndAudit: commitFirestoreDocumentAndAudit,
   recordLifecycleFailure: recordDocumentLifecycleFailure,
+  json,
+  corsHeaders
+});
+
+const sharedDocumentPathwayRouter = createSharedDocumentPathway({
+  authenticateFirebaseRequest,
+  resolveActivatedIdentity,
+  getFirestoreAdminAccessToken,
+  getFirestoreDocument,
+  getInstitutionalProfileForUser,
+  getFirestoreDocumentsByEmail,
+  getFirestoreDocumentsByField,
+  getDriveAccessToken,
+  findOrCreateFolder,
+  updateFirestoreDocument,
+  commitDocumentAndAudit: commitFirestoreDocumentAndAudit,
+  firestoreDocumentToPlain,
   json,
   corsHeaders
 });
@@ -153,6 +651,35 @@ const loginContextRoute = createLoginContextRoute({
   corsHeaders
 });
 
+const accessAuthoritySessionRoute = createAccessAuthoritySessionRoute({
+  authenticateFirebaseRequest,
+  verifyAuthority: async (env, claims, authorityRole) => verifyGatewaySigningAuthority(env, {
+    uid:String(claims?.user_id || ""),
+    email:String(claims?.email || ""),
+    token:claims?.token,
+    firebaseClaims:claims?.firebaseClaims || {}
+  }, authorityRole),
+  recordAudit: async (env, claims, details) => {
+    const adminToken=await getFirestoreAdminAccessToken(env);
+    const eventId="access-authority-denied-"+crypto.randomUUID();
+    const fields=signatureDraftFirestoreValue({
+      action:details.action,
+      reasonCode:details.reasonCode,
+      authorityRole:details.authorityRole,
+      actorUid:String(claims?.user_id||""),
+      actorEmail:String(claims?.email||"").trim().toLowerCase(),
+      occurredAt:details.occurredAt,
+      source:"Gateway access authority session"
+    }).mapValue.fields;
+    const response=await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents/audit?documentId="+encodeURIComponent(eventId),{
+      method:"POST",headers:{Authorization:"Bearer "+adminToken,"Content-Type":"application/json"},body:JSON.stringify({fields})
+    });
+    if(!response.ok)throw new Error("Access-authority denial audit could not be persisted.");
+  },
+  json,
+  corsHeaders
+});
+
 const bootstrapPrimaryAdministratorRoute = createBootstrapPrimaryAdministratorRoute({
   authenticateFirebaseRequest,
   getFirebaseAuthAdminAccessToken,
@@ -196,13 +723,85 @@ const smtpSelfcheckRoute = async (request, env) => {
 const signatureRecoveryRouter = createSignatureRecoveryRouter({
   authenticateFirebaseRequest,
   getFirestoreDocument,
-  buildContext: (env,claims,user) => buildEsignContext({
-    env,
-    verifyUser: async () => user,
-    sendInvitation: async () => { throw new Error("Read-only recovery routes do not send invitations."); },
-    logger: console,
-    driveHelpers: { getDriveAccessToken, driveFetch }
-  }),
+  buildContext: async (env,claims,user) => {
+    const ctx = buildEsignContext({
+      env,
+      verifyUser: async () => user,
+      sendInvitation: async () => { throw new Error("Read-only recovery routes do not send invitations."); },
+      logger: console,
+      driveHelpers: { getDriveAccessToken, driveFetch }
+    });
+    let adminTokenPromise;
+    const getAdminToken = () => adminTokenPromise || (adminTokenPromise = getFirestoreAdminAccessToken(env));
+    const allowedCollections = new Set(["envelopes","signatureEnvelopes","documents"]);
+    ctx.firestore = {
+      async get(collection,id) {
+        if (!allowedCollections.has(collection)) throw new Error("Recovery Firestore collection is not permitted.");
+        const adminToken = await getAdminToken();
+        const raw = await getFirestoreDocument(env, collection + "/" + id, adminToken);
+        return raw ? { ...(firestoreDocumentToPlain(raw) || {}), id } : null;
+      },
+      async listOwnedPage(collection, ownerUid, {admin=false,limit=25,cursors={}}={}) {
+        if (!["envelopes","signatureEnvelopes"].includes(collection)) {
+          throw new Error("Owner-scoped recovery listing is not permitted for this collection.");
+        }
+        const uid = String(ownerUid || "").trim();
+        if (!uid) throw new Error("An authenticated recovery owner is required.");
+        const safeLimit = Math.max(1, Math.min(50, Number.isInteger(Number(limit)) ? Number(limit) : 25));
+        const queryPage = async (fieldName, cursor) => {
+          const structuredQuery = {
+            from: [{collectionId:collection}],
+            ...(fieldName ? {where:{fieldFilter:{field:{fieldPath:fieldName},op:"EQUAL",value:{stringValue:uid}}}} : {}),
+            orderBy:[{field:{fieldPath:"__name__"},direction:"ASCENDING"}],
+            limit:safeLimit,
+            ...(cursor ? {startAt:{values:[{referenceValue:cursor}],before:false}} : {})
+          };
+          const adminToken = await getAdminToken();
+          const response = await fetch(
+            `https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents:runQuery`,
+            {method:"POST",headers:{Authorization:`Bearer ${adminToken}`,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery})}
+          );
+          if (!response.ok) {
+            const error = new Error("Unable to retrieve a bounded owner-scoped recovery page.");
+            error.status = response.status;
+            error.code = "FIRESTORE_RECOVERY_QUERY_FAILED";
+            throw error;
+          }
+          const rows = await response.json();
+          const documents = (Array.isArray(rows) ? rows : []).filter(row=>row.document).map(row=>row.document);
+          const lastName = documents.length ? String(documents[documents.length-1].name || "") : "";
+          return {
+            documents,
+            nextCursor:documents.length===safeLimit && lastName ? lastName : null
+          };
+        };
+        if (admin) {
+          const page = await queryPage(null,cursors.admin || null);
+          const items = page.documents.map(document=>{
+            const id=String(document.name||"").split("/").pop();
+            return id?{...(firestoreDocumentToPlain(document)||{}),id}:null;
+          }).filter(Boolean);
+          return {items,cursors:{admin:page.nextCursor},hasMore:Boolean(page.nextCursor),limit:safeLimit};
+        }
+        const fields=["createdBy","createdByUid","ownerUid","senderUid"];
+        const pages=await Promise.all(fields.map(field=>queryPage(field,cursors[field]||null)));
+        const byPath=new Map();
+        for(const page of pages)for(const document of page.documents){
+          const name=String(document?.name||"");
+          const id=name.split("/").pop();
+          if(id)byPath.set(name,{...(firestoreDocumentToPlain(document)||{}),id});
+        }
+        const nextCursors=Object.fromEntries(fields.map((field,index)=>[field,pages[index].nextCursor]));
+        const items=[...byPath.values()].sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+        return {items,cursors:nextCursors,hasMore:Object.values(nextCursors).some(Boolean),limit:safeLimit};
+      },
+      async listOwned(collection,ownerUid,options={}) {
+        const page=await this.listOwnedPage(collection,ownerUid,{...options,limit:50});
+        return page.items;
+      }
+    };
+    return ctx;
+  },
   json,
   corsHeaders
 });
@@ -219,64 +818,12 @@ const passwordRecoveryRouter = createPasswordRecoveryRouter({
 });
 
 
-async function verifyGatewaySigningAuthority(env,user,manualAuthorityIdentification) {
-  const input=normalizeGatewayAuthority(manualAuthorityIdentification);
-  if(!input||!user?.uid||!user?.token)throw Object.assign(new Error("Authenticated signing authority is required."),{status:403});
-  const adminToken=await getFirestoreAdminAccessToken(env);
-  const records=[];
-  const add=(document,sourceCollection,fallbackId,matchedByEmail=false)=>{
-    if(!document?.fields)return;
-    const record=firestoreDocumentToPlain(document)||{};
-    const id=String(document.name||"").split("/").pop()||fallbackId||user.uid;
-    const existing=records.find(item=>item.sourceCollection===sourceCollection&&item.id===id);
-    if(existing){if(!matchedByEmail)existing.matchedByEmail=false;return;}
-    records.push({id,...record,sourceCollection,matchedByEmail});
-  };
-  const readById=async(collection)=>{
-    try { add(await getFirestoreDocument(env,collection+"/"+user.uid,adminToken),collection,user.uid); }
-    catch(error) { console.error("Signing authority register lookup failed", {collection,code:String(error?.code||error?.status||"UNKNOWN")}); throw error; }
-  };
-  await readById("members");
-  await readById("employees");
-  const getRows=async(collection,field,value)=>{
-    try { return await getFirestoreDocumentsByField(env,collection,field,value,adminToken); }
-    catch(error) { console.error("Signing authority register lookup failed", {collection,code:String(error?.code||error?.status||"UNKNOWN")}); throw error; }
-  };
-  for(const collection of ["members","employees"]){
-    for(const row of await getRows(collection,"uid",user.uid))add(row,collection,user.uid,false);
-  }
-  const originalEmail=String(user.email||"");
-  const normalizedEmail=originalEmail.trim().toLowerCase();
-  const emailValues=[...new Set([normalizedEmail,originalEmail].filter(Boolean))];
-  for(const collection of ["members","employees"]){
-    for(const email of emailValues){
-      for(const row of await getRows(collection,"email",email))add(row,collection,user.uid,true);
-    }
-  }
-  const uniqueRecords=[...new Map(records.map(record=>[record.sourceCollection+":"+record.id,record])).values()];
-  const candidates=record=>gatewayAuthorityCandidates(record);
-  const active=record=>isCurrentSigningAuthorityRecord(record,user.uid);
-  const match=uniqueRecords.find(record=>active(record)&&candidates(record).includes(input));
-  if(!match){
-    const inactive=uniqueRecords.find(record=>!active(record));
-    const activeRecord=uniqueRecords.find(record=>active(record));
-    let reason,detailRecord;
-    if(!uniqueRecords.length){reason="no register record found for this account";detailRecord=null;}
-    else if(!activeRecord&&inactive){reason="record found but status is inactive";detailRecord=inactive;}
-    else {reason="record found but role does not match";detailRecord=activeRecord||inactive;}
-    const roleFields=detailRecord?["role","boardPosition","designation","jobTitle","position","title","authorityRole","unit","unitName","roles","assignedRoles","selectedRoles","roleAssignments"].filter(field=>Object.prototype.hasOwnProperty.call(detailRecord,field)).join(", "):"none";
-    throw Object.assign(new Error("SYSTEM VERIFICATION FAILED: "+reason+" (collection: "+(detailRecord?.sourceCollection||"members/employees")+"; record ID: "+(detailRecord?.id||"none")+"; role fields present: "+(roleFields||"none") + ")."),{status:403});
-  }
-  return{
-    verified:true,
-    authorityRole:String(resolveGatewayAuthorityLabel(match,input)||match.role||match.boardPosition||match.designation||match.jobTitle||match.position||match.title||manualAuthorityIdentification).trim(),
-    authorityDepartment:String(match.department||"").trim(),
-    authorityUnit:String(match.unit||match.unitName||"").trim(),
-    authoritySourceCollection:match.sourceCollection,
-    authoritySourceRecordId:match.id,
-    verificationMethod:"Authenticated Gateway Member/Employee Register Match"
-  };
-}
+const verifyGatewaySigningAuthority=createGatewaySigningAuthorityVerifier({
+  getFirestoreAdminAccessToken,
+  getFirestoreDocument,
+  getFirestoreDocumentsByField,
+  firestoreDocumentToPlain
+});
 
 async function verifyGatewayEmailSignerAuthority(env,email,requestedAuthorityRole="") {
   const normalized=String(email||"").trim().toLowerCase();
@@ -326,6 +873,9 @@ const metaOAuthRouter = createMetaOAuthRouter({
   corsHeaders
 });
 
+const accountBackupRouter = createAccountBackupRouter({ authenticateFirebaseRequest, getDriveAccessToken, corsHeaders, json });
+const gisUnitRouter = createGisUnitRouter({ authenticateFirebaseRequest, getFirestoreAdminAccessToken, getDriveAccessToken });
+
 const emergencyStorageDiscoveryRoute = createEmergencyStorageDiscoveryRoute({
   authenticateFirebaseRequest,
   getFirestoreDocument,
@@ -335,13 +885,509 @@ const emergencyStorageDiscoveryRoute = createEmergencyStorageDiscoveryRoute({
   corsHeaders
 });
 
+
+function featureFirestoreValue(value) {
+  if (value === null || value === undefined) return { nullValue: null };
+  if (typeof value === "boolean") return { booleanValue: value };
+  if (typeof value === "number" && Number.isInteger(value)) return { integerValue: String(value) };
+  if (typeof value === "number") return { doubleValue: value };
+  if (Array.isArray(value)) return { arrayValue: { values: value.map(featureFirestoreValue) } };
+  if (typeof value === "object") return { mapValue: { fields: Object.fromEntries(Object.entries(value).map(([key, item]) => [key, featureFirestoreValue(item)])) } };
+  return { stringValue: String(value) };
+}
+function featureFirestoreFields(fields) {
+  return Object.fromEntries(Object.entries(fields || {}).map(([key, value]) => [key, featureFirestoreValue(value)]));
+}
+async function createFeatureFirestoreDocument(env, collection, id, token, fields) {
+  const url = new URL("https://firestore.googleapis.com/v1/projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents/" + collection);
+  url.searchParams.set("documentId", cleanId(id));
+  const response = await fetch(url.toString(), {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: featureFirestoreFields(fields) })
+  });
+  if (response.status === 409) {
+    const conflict = new Error("Feature-module record already exists.");
+    conflict.status = 409;
+    conflict.code = "FEATURE_MODULE_RECORD_EXISTS";
+    throw conflict;
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    const failure = new Error(String(body?.error?.message || "Unable to create feature-module record.").slice(0, 240));
+    failure.status = response.status;
+    failure.code = "FEATURE_MODULE_CREATE_FAILED";
+    throw failure;
+  }
+  return response.json();
+}
+
+
+async function createFeatureModuleContext(moduleName, env) {
+  const moduleCollections = moduleName === "word-signing"
+    ? new Set(["wordSigning_envelopes", "wordSigning_versions", "wordSigning_audit"])
+    : moduleName === "electronic-stamp"
+      ? new Set(["stampVersions_envelopes", "stampVersions_versions", "stampVersions_audit"])
+      : moduleName === "payment-sheet"
+        ? new Set(["paymentSheets", "paymentSheets_audit"])
+        : new Set();
+  const requireCollection = collection => {
+    if (!moduleCollections.has(String(collection || ""))) {
+      const failure = new Error("Feature module Firestore collection is not declared.");
+      failure.code = "FEATURE_MODULE_COLLECTION_FORBIDDEN";
+      failure.status = 403;
+      throw failure;
+    }
+    return String(collection);
+  };
+  const getAdminToken = () => getFirestoreAdminAccessToken(env);
+  const esignContext = buildEsignContext({
+    env,
+    verifyUser: async () => null,
+    sendInvitation: async () => { throw new Error("Feature modules cannot send signing invitations through this adapter."); },
+    logger: console,
+    driveHelpers: { getDriveAccessToken, driveFetch }
+  });
+  const storageContext = esignContext.storage;
+  const readableStoragePrefixes = moduleName === "electronic-stamp"
+    ? ["electronic-stamp/versions/"]
+    : moduleName === "word-signing" ? ["word-signing/versions/"]
+    : moduleName === "payment-sheet" ? ["payment-sheets/"] : [];
+  const writableStoragePrefix = moduleName === "electronic-stamp" ? "electronic-stamp/versions/"
+    : moduleName === "word-signing" ? "word-signing/versions/"
+    : moduleName === "payment-sheet" ? "payment-sheets/" : null;
+  const verifyExecutiveDirector = async user => {
+    const identity = await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
+    const authority = await verifyGatewaySigningAuthority(env, user, "Executive Director");
+    if (authority?.verified !== true) {
+      const failure = new Error("Executive Director authority is required.");
+      failure.status = 403;
+      failure.code = "ED_AUTHORITY_REQUIRED";
+      throw failure;
+    }
+    return { ...identity, ...authority };
+  };
+  const paymentSheetAuthoriserDeps = {
+    getFirestoreAdminAccessToken: () => getFirestoreAdminAccessToken(env),
+    getFirestoreDocumentsByField: (...args) => getFirestoreDocumentsByField(env, ...args),
+    firestoreDocumentToPlain,
+    now: () => new Date()
+  };
+  const resolvePaymentSheetAuthoriser = moduleName === "payment-sheet"
+    ? createPaymentSheetAuthoriserResolver({...paymentSheetAuthoriserDeps,verifyExecutiveDirector})
+    : undefined;
+  const resolvePaymentSheetAuthoriserEmail = moduleName === "payment-sheet"
+    ? createPaymentSheetAuthoriserEmailResolver(paymentSheetAuthoriserDeps)
+    : undefined;
+  const resolvePaymentSheetAuthoriserUid = moduleName === "payment-sheet"
+    ? createPaymentSheetAuthoriserUidResolver(paymentSheetAuthoriserDeps)
+    : undefined;
+  const sha256Bytes = async bytes => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
+    .map(value => value.toString(16).padStart(2, "0")).join("");
+  const storage = Object.freeze({
+    async get(path, id) {
+      if (!readableStoragePrefixes.some(prefix => String(path || "").startsWith(prefix)) || !String(id || "").trim()) {
+        const failure = new Error("Feature module storage read is not declared.");
+        failure.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
+        failure.status = 403;
+        throw failure;
+      }
+      return storageContext.get(String(id));
+    },
+    async put(item) {
+      if (!writableStoragePrefix || !String(item?.path || "").startsWith(writableStoragePrefix)) {
+        const failure = new Error("Feature module storage write is not declared.");
+        failure.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
+        failure.status = 403;
+        throw failure;
+      }
+      return storageContext.put(item);
+    },
+    async delete(path, id) {
+      if (!readableStoragePrefixes.some(prefix => String(path || "").startsWith(prefix)) || !String(id || "").trim() || typeof storageContext.delete !== "function") {
+        const failure = new Error("Feature module storage delete is not declared.");
+        failure.code = "FEATURE_MODULE_STORAGE_FORBIDDEN"; failure.status = 403; throw failure;
+      }
+      return storageContext.delete(String(id));
+    }
+  });
+  const signedDocuments = moduleName === "electronic-stamp" ? Object.freeze({
+    async readCompletedPdf(envelopeId, user) {
+      await verifyExecutiveDirector(user);
+      const verification = await verifyCanonicalSignatureEnvelope(env, String(envelopeId || ""));
+      if (verification?.ok !== true) {
+        const failure = new Error("The completed signed PDF seal could not be verified: " + String(verification?.error || "canonical verification failed"));
+        failure.status = 409;
+        failure.code = "SIGNED_PDF_SEAL_VERIFICATION_FAILED";
+        throw failure;
+      }
+      const envelope = verification.envelope;
+      const origin = String(envelope.recordOrigin || envelope.dataEnvironment || "").toUpperCase();
+      if (envelope.trialData === true || envelope.fixture === true || origin === "TRIAL" || origin === "TEST") {
+        const failure = new Error("TRIAL and TEST signature fixtures are not eligible for electronic stamping.");
+        failure.status = 403;
+        failure.code = "STAMP_TRIAL_FIXTURE_BLOCKED";
+        throw failure;
+      }
+      const ownerUid = String(envelope.createdBy || envelope.createdByUid || envelope.ownerUid || "").trim();
+      if (!ownerUid) {
+        const failure = new Error("The verified signed envelope has no owner UID.");
+        failure.status = 409;
+        failure.code = "SIGNED_ENVELOPE_OWNER_MISSING";
+        throw failure;
+      }
+      const completed = await getCompletedDocumentForOwner(esignContext, { uid: ownerUid }, String(envelopeId));
+      const completedHash = String(completed?.hash || "").toLowerCase();
+      if (!/^[a-f0-9]{64}$/.test(completedHash) || completedHash !== String(verification.finalHash || "").toLowerCase()) {
+        const failure = new Error("The completed PDF bytes do not match the verified canonical signature hash.");
+        failure.status = 409;
+        failure.code = "SIGNED_PDF_FINAL_HASH_MISMATCH";
+        throw failure;
+      }
+      return {
+        ...completed,
+        sealVerified: true,
+        sealFinalHash: verification.finalHash,
+        envelope: {
+          id: String(envelopeId),
+          ownerUid,
+          title: String(envelope.title || envelope.documentTitle || completed.fileName || ""),
+          documentId: envelope.documentId || null,
+          externalReference: envelope.externalReference || null,
+          completedAt: completed.completedAt,
+          recordOrigin: envelope.recordOrigin || "ACTUAL",
+          trialData: false,
+          fixture: false
+        }
+      };
+    }
+  }) : null;
+  const stampImages = moduleName === "electronic-stamp" ? Object.freeze({
+    async readEnabled(user) {
+      await verifyExecutiveDirector(user);
+      const token = await getAdminToken();
+      const raw = await getFirestoreDocument(env, "stampAssets/executive-director", token);
+      const asset = raw ? firestoreDocumentToPlain(raw) : null;
+      if (!asset || asset.enabled !== true || !asset.inkStorageId) {
+        const failure = new Error("An enabled Executive Director stamp image with a saved ink derivative is required.");
+        failure.status = 409;
+        failure.code = "STAMP_IMAGE_NOT_ENABLED";
+        throw failure;
+      }
+      const bytes = await storageContext.get(String(asset.inkStorageId));
+      if (!(bytes instanceof Uint8Array) || !bytes.length) {
+        const failure = new Error("The saved Executive Director stamp ink image is unavailable.");
+        failure.status = 502;
+        failure.code = "STAMP_IMAGE_UNAVAILABLE";
+        throw failure;
+      }
+      const hash = await sha256Bytes(bytes);
+      if (hash !== String(asset.inkSha256 || "").toLowerCase()) {
+        const failure = new Error("The saved Executive Director stamp ink image failed SHA-256 verification.");
+        failure.status = 409;
+        failure.code = "STAMP_IMAGE_HASH_MISMATCH";
+        throw failure;
+      }
+      return {
+        enabled: true,
+        bytes,
+        sha256: hash,
+        imageId: "executive-director",
+        inkMode: asset.inkMode || "light-blue",
+        inkColor: asset.inkColor || "#5AA9E6"
+      };
+    }
+  }) : null;
+  const myDocuments = moduleName === "electronic-stamp" ? Object.freeze({
+    async createStampedVersionRecord(record, user) {
+      await verifyExecutiveDirector(user);
+      const envelopeId = String(record?.envelopeId || "");
+      const documentId = cleanId(record?.documentId);
+      const versionNumber = Number(record?.versionNumber);
+      const versionId = String(record?.versionId || "");
+      const expectedVersion = String(versionNumber).padStart(4, "0");
+      const expectedVersionId = cleanId(envelopeId) + "-v" + expectedVersion;
+      const expectedDocumentId = "STAMP-" + cleanId(envelopeId) + "-V" + expectedVersion;
+      const expectedStoragePath = "electronic-stamp/versions/" + expectedVersionId + ".pdf";
+      if (!envelopeId || !documentId || !Number.isInteger(versionNumber) || versionNumber < 1 ||
+          versionId !== expectedVersionId || documentId !== expectedDocumentId ||
+          String(record?.storagePath || "") !== expectedStoragePath ||
+          !String(record?.storageId || "").trim() ||
+          !/^[a-f0-9]{64}$/i.test(String(record?.sha256 || "")) ||
+          !/^[a-f0-9]{64}$/i.test(String(record?.originalSha256 || "")) ||
+          (record?.stampImageSha256 != null && !/^[a-f0-9]{64}$/i.test(String(record.stampImageSha256)))) {
+        const failure = new Error("The stamped My Documents record is invalid.");
+        failure.status = 400;
+        failure.code = "STAMP_MY_DOCUMENT_RECORD_INVALID";
+        throw failure;
+      }
+      const verification = await verifyCanonicalSignatureEnvelope(env, envelopeId);
+      if (verification?.ok !== true) {
+        const failure = new Error("The signed original seal could not be verified before creating its My Documents copy.");
+        failure.status = 409;
+        failure.code = "STAMP_MY_DOCUMENT_SEAL_INVALID";
+        throw failure;
+      }
+      const envelope = verification.envelope;
+      const ownerUid = String(envelope.createdBy || envelope.createdByUid || envelope.ownerUid || "").trim();
+      if (!ownerUid || ownerUid !== String(record.ownerUid || "")) {
+        const failure = new Error("The stamped copy owner does not match the verified envelope owner.");
+        failure.status = 403;
+        failure.code = "STAMP_MY_DOCUMENT_OWNER_MISMATCH";
+        throw failure;
+      }
+      const origin = String(envelope.recordOrigin || envelope.dataEnvironment || "").toUpperCase();
+      if (envelope.trialData === true || envelope.fixture === true || origin === "TRIAL" || origin === "TEST") {
+        const failure = new Error("TRIAL and TEST signature fixtures cannot create stamped My Documents records.");
+        failure.status = 403;
+        failure.code = "STAMP_TRIAL_FIXTURE_BLOCKED";
+        throw failure;
+      }
+      const storedBytes = await storageContext.get(String(record.storageId));
+      if (!(storedBytes instanceof Uint8Array) || await sha256Bytes(storedBytes) !== String(record.sha256).toLowerCase()) {
+        const failure = new Error("The stamped PDF failed storage read-back verification before My Documents indexing.");
+        failure.status = 409;
+        failure.code = "STAMP_MY_DOCUMENT_STORAGE_MISMATCH";
+        throw failure;
+      }
+      const token = await getAdminToken();
+      const existingRaw = await getFirestoreDocument(env, "documents/" + documentId, token);
+      if (existingRaw) {
+        const existing = firestoreDocumentToPlain(existingRaw) || {};
+        if (existing.sourceEnvelopeId === envelopeId &&
+            Number(existing.stampVersionNumber) === versionNumber &&
+            String(existing.hash || existing.sha256 || "") === String(record.sha256).toLowerCase() &&
+            String(existing.primaryStorageId || "") === String(record.storageId)) {
+          return { id: documentId, created: false, idempotent: true };
+        }
+        const conflict = new Error("The deterministic stamped My Documents record ID is already occupied by different content.");
+        conflict.status = 409;
+        conflict.code = "STAMP_MY_DOCUMENT_ID_CONFLICT";
+        throw conflict;
+      }
+      const now = String(record.createdAt || new Date().toISOString());
+      const documentRecord = {
+        id: documentId,
+        documentId,
+        ownerUid,
+        status: "Stored",
+        title: String(record.title || record.fileName || "Stamped signed PDF"),
+        fileName: String(record.fileName || documentId + ".pdf"),
+        contentType: "application/pdf",
+        mimeType: "application/pdf",
+        fileSize: Number(record.fileSize || storedBytes.length),
+        size: Number(record.fileSize || storedBytes.length),
+        primaryStorageId: String(record.storageId),
+        hash: String(record.sha256).toLowerCase(),
+        sha256: String(record.sha256).toLowerCase(),
+        classification: "Internal",
+        documentType: "Signed PDF",
+        category: "Signed documents",
+        archiveCategory: "Signed documents",
+        authorizedUids: [],
+        archives: [],
+        recordOrigin: "ACTUAL",
+        trialData: false,
+        fixture: false,
+        sourceEnvelopeId: envelopeId,
+        envelopeId,
+        sourceDocumentId: envelope.documentId || null,
+        stampVersionId: String(record.versionId || ""),
+        stampVersionNumber: versionNumber,
+        originalSha256: String(record.originalSha256 || verification.finalHash).toLowerCase(),
+        stampImageSha256: record.stampImageSha256 || null,
+        stampPosition: record.position || null,
+        stampOperation: String(record.operation || "APPLY"),
+        stampAppliedBy: String(user.uid || ""),
+        stampAppliedAt: now,
+        storageProvider: "Google Drive",
+        createdAt: now,
+        updatedAt: now
+      };
+      try {
+        await createFeatureFirestoreDocument(env, "documents", documentId, token, documentRecord);
+      } catch (cause) {
+        const racedRaw = await getFirestoreDocument(env, "documents/" + documentId, token);
+        const raced = racedRaw ? firestoreDocumentToPlain(racedRaw) || {} : null;
+        if (!raced || raced.sourceEnvelopeId !== envelopeId ||
+            Number(raced.stampVersionNumber) !== versionNumber ||
+            String(raced.hash || raced.sha256 || "") !== String(record.sha256).toLowerCase() ||
+            String(raced.primaryStorageId || "") !== String(record.storageId)) throw cause;
+      }
+      return { id: documentId, created: true, idempotent: false };
+    }
+  }) : null;
+  return Object.freeze({
+    authenticate: async request => {
+      const claims = await authenticateFirebaseRequest(request, env);
+      const user = {
+        uid: claims.user_id,
+        token: claims.token,
+        email: claims.email || "",
+        emailVerified: claims.firebaseClaims?.emailVerified === true,
+        disabled: false,
+        roles: Array.isArray(claims.firebaseClaims?.irpaRoles) ? claims.firebaseClaims.irpaRoles : [],
+        firebaseClaims: claims.firebaseClaims || {}
+      };
+      return Object.freeze({
+        ...user,
+        verifyExecutiveDirector: async () => verifyExecutiveDirector(user)
+      });
+    },
+    ...(moduleName === "payment-sheet" ? {
+      paymentSheetProcessor: env.PAYMENT_SHEET_PROCESSOR
+    } : {}),
+    paymentSheetEncryptionKey: String(env.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||""),
+    paymentSheetActualDataGate: async () => {
+      const token = await getFirestoreAdminAccessToken(env);
+      const gate = await getFirestoreDocument(env, "systemSettings/actualDataAccess", token);
+      const fields = gate?.fields || {};
+      return fields.enabled?.booleanValue === true && fields.status?.stringValue === "OPEN" && fields.finalTestsAttested?.booleanValue === true;
+    },
+    resolvePaymentOversightAuthority: async user => {
+      for(const role of ["Director Internal Oversight","Executive Director"]){
+        try{
+          const authority=await verifyGatewaySigningAuthority(env,user,role);
+          if(authority?.verified===true)return role;
+        }catch(error){
+          if([401,403].includes(Number(error?.status)))continue;
+          throw error;
+        }
+      }
+      return null;
+    },
+    resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
+    resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
+    ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail,resolvePaymentSheetAuthoriserUid} : {}),
+    verifyFreshEmail: async user => {
+      const uid=String(user?.uid||"").trim();
+      if(!uid)throw Object.assign(new Error("A verified Firebase account is required."),{status:401,code:"AUTH_REQUIRED"});
+      const fresh=await getFirebaseAuthUserByUid(env,uid);
+      const actualEmail=String(fresh?.email||"").trim().toLowerCase();
+      if(fresh?.disabled===true||fresh?.emailVerified!==true||!actualEmail||actualEmail!==String(user?.email||"").trim().toLowerCase())throw Object.assign(new Error("Refresh and verify the exact email address before continuing."),{status:403,code:"FRESH_EMAIL_VERIFICATION_REQUIRED"});
+      return {...user,email:actualEmail,emailVerified:true};
+    },
+    firestore: Object.freeze({
+      async get(collection, id) {
+        const name = requireCollection(collection);
+        const token = await getAdminToken();
+        const document = await getFirestoreDocument(env, name + "/" + cleanId(id), token);
+        return document ? { id: String(id), ...(firestoreDocumentToPlain(document) || {}) } : null;
+      },
+      async list(collection, field, value, limit = 100) {
+        const name = requireCollection(collection);
+        const token = await getAdminToken();
+        const rows = await getFirestoreDocumentsByField(env, name, String(field || ""), value, token, limit);
+        return rows.map(row => ({ id: String(row.name || "").split("/").pop(), ...(firestoreDocumentToPlain(row) || {}) }));
+      },
+      async create(collection, id, fields) {
+        const name = requireCollection(collection);
+        const safeId = cleanId(id);
+        if (!safeId) throw new Error("A valid feature-module record ID is required.");
+        const token = await getAdminToken();
+        return createFeatureFirestoreDocument(env, name, safeId, token, fields);
+      },
+      async update(collection, id, fields, mask) {
+        const name = requireCollection(collection);
+        const safeId = cleanId(id);
+        if (!safeId) throw new Error("A valid feature-module record ID is required.");
+        const token = await getAdminToken();
+        const existing = await getFirestoreDocument(env, name + "/" + safeId, token);
+        if (!existing) {
+          const failure = new Error("The feature-module record to update does not exist.");
+          failure.status = 404;
+          failure.code = "FEATURE_MODULE_RECORD_NOT_FOUND";
+          throw failure;
+        }
+        return updateFirestoreDocument(env, name + "/" + safeId, token, featureFirestoreFields(fields), mask || Object.keys(fields || {}));
+      },
+      async delete(collection, id) {
+        const name = requireCollection(collection);
+        if (moduleName !== "payment-sheet" || name !== "paymentSheets") {
+          const failure = new Error("Payment-sheet cleanup may delete only paymentSheets records.");
+          failure.status = 403; failure.code = "FEATURE_MODULE_DELETE_FORBIDDEN"; throw failure;
+        }
+        const safeId = cleanId(id);
+        if (!safeId) throw new Error("A valid payment-sheet record ID is required.");
+        const token = await getAdminToken();
+        const url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(String(env.FIREBASE_PROJECT_ID || "")) +
+          "/databases/(default)/documents/" + encodeURIComponent(name) + "/" + encodeURIComponent(safeId);
+        const response = await fetch(url, {method:"DELETE",headers:{Authorization:"Bearer " + token}});
+        if (response.status === 404) return false;
+        if (!response.ok) {
+          const failure = new Error("Payment-sheet TRIAL record cleanup failed with HTTP " + response.status + ".");
+          failure.status = response.status; failure.code = "PAYMENT_TRIAL_CLEANUP_FAILED"; throw failure;
+        }
+        return true;
+      }
+    }),
+    storage,
+    audit: Object.freeze({
+      async write(id, fields) {
+        const safeId = cleanId(id);
+        if (!safeId) throw new Error("A valid audit event ID is required.");
+        const token = await getAdminToken();
+        const auditCollection = moduleName === "word-signing" ? "wordSigning_audit" : moduleName === "payment-sheet" ? "paymentSheets_audit" : "stampVersions_audit";
+        return createFeatureFirestoreDocument(env, auditCollection, safeId, token, fields);
+      }
+    }),
+    ...(moduleName === "electronic-stamp" ? { signedDocuments, stampImages, myDocuments } : {}),
+    mailer: Object.freeze({
+      sendInvitation: message => sendInvitationEmail({
+        email: message?.email,
+        name: message?.name,
+        link: message?.link,
+        meetingAccess: message?.meetingAccess || null,
+        smtpSend: payload => smtpSend(env, payload),
+        logger: console
+      }),
+      ...(moduleName === "payment-sheet" ? {sendPaymentSheetLink: async message => {
+        const recipient=validateRecipient(message?.email);
+        const link=String(message?.link||"");
+        const expectedOrigin=new URL(String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app")).origin;
+        let parsed;
+        try{parsed=new URL(link);}catch{throw new Error("Payment-sheet email link is invalid.");}
+        if(!recipient||parsed.protocol!=="https:"||parsed.origin!==expectedOrigin||/[\r\n]/.test(link))throw new Error("Payment-sheet email recipient or secure link is invalid.");
+        const kind=String(message?.kind||"");
+        const introduction=kind==="owner"
+          ?"You are receiving this link as the requester and payer. It is a confirmation step before the intended payment to the payee's account. Open the payment sheet to review the payment record and confirm the payee's receiving particulars before proceeding. This link does not approve or execute a bank or mobile-money transfer."
+          :kind==="signer"
+            ?"You are receiving this link as the payee. Review your assigned payment details, enter your own receiving particulars and sign. The requester has selected the payment method; you cannot change it from this link. Signing records confirmation only and does not execute a transfer."
+            :"A payment-sheet signing update is available. Open the secure IRPA link to review it.";
+        const html='<p>'+escapeMailHtml(introduction)+'</p><p><a href="'+escapeMailHtml(link)+'">Open the secure payment-sheet link</a></p>';
+        const subject=kind==="signer"?"Payment details — payee signature requested":kind==="owner"?"Payment confirmation — requester action required":"Payment sheet signature update";
+        const text=introduction+"\n\nOpen the secure payment-sheet link: "+link;
+        const result=await smtpSend(env,{to:recipient,subject,text,html,fromName:"IRPA Digital Signing"});
+        return {accepted:true,result:String(result||"").slice(0,120)};
+      }} : {})    }),
+    appUrl:String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\/$/,""),
+    clock: () => new Date(),
+    id: () => crypto.randomUUID(),
+    verifyExecutiveDirector,
+    corsHeaders: request => corsHeaders(request),
+    verifyStampSessionAuthority: async (user, sessionId) => {
+      try {
+        return await readAccessAuthoritySession(env, user?.uid, sessionId);
+      } catch {
+        return null;
+      }
+    }
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
+    if (url.pathname === "/api/auth/access-authority-session") {
+      try { return await accessAuthoritySessionRoute(request, env); }
+      catch (error) { return json({ok:false,error:"Access-authority session could not be saved.",reasonCode:"ACCESS_AUTHORITY_SESSION_FAILED"},Number(error?.status)||503,corsHeaders(request)); }
+    }
+
+    const featureModuleResponse = await dispatchFeatureModule(request, env, url.pathname, moduleName => createFeatureModuleContext(moduleName, env));
+    if (featureModuleResponse) return featureModuleResponse;
 
     try {
       if (url.pathname === "/health") {
@@ -351,7 +1397,15 @@ export default {
           storageProvider: "Google Drive",
           version: String(env.GIT_SHA || "unknown"),
           commit: String(env.GIT_SHA || "unknown"),
-          firebaseProjectId: String(env.FIREBASE_PROJECT_ID || "unconfigured")
+          firebaseProjectId: String(env.FIREBASE_PROJECT_ID || "unconfigured"),
+          environment: String(env.IRPA_ENVIRONMENT || env.IRPA_WORKER_ENVIRONMENT || "production"),
+          documentPathwayV2Enabled: documentPathwayFlags(env).enabled,
+          documentPathwayV2CanaryCount: documentPathwayFlags(env).canaryCount,
+          documentPathwayV2Mode: documentPathwayFlags(env).mode,
+          officeDocumentUploadEnabled: officeDocumentUploadEnabled(env),
+          documentIssuanceModuleEnabled: env.DOCUMENT_ISSUANCE_MODULE_ENABLED === "true",
+          documentGovernanceEnforced: env.DOCUMENT_GOVERNANCE_ENFORCED === "true",
+          externalFormDeliveryEnabled: env.EXTERNAL_FORM_DELIVERY_ENABLED === "true"
         };
         if (env.IRPA_ENVIRONMENT === "staging") {
           health.environment = "staging";
@@ -372,11 +1426,22 @@ export default {
 
       // Normalize trailing slashes so portal upload/archive actions cannot be blocked by URL formatting.
       const pathname = url.pathname.replace(/\/+$/, "") || "/";
+      const externalFormsResponse = await externalFormsRouter(request, env, pathname);
+      if (externalFormsResponse) return new Response(externalFormsResponse.body, { status: externalFormsResponse.status, headers: { ...corsHeaders(request), ...Object.fromEntries(externalFormsResponse.headers) } });
+
+      const accountBackupResponse = await accountBackupRouter(request, env, pathname);
+      if (accountBackupResponse) return accountBackupResponse;
+      const gisUnitResponse = await gisUnitRouter(request, env, pathname);
+      if (gisUnitResponse) return gisUnitResponse;
 
       if (pathname === "/api/system/smtp-selfcheck" && request.method === "POST") return await smtpSelfcheckRoute(request, env);
       if (pathname === "/api/auth/password-reset/prepare" || pathname === "/api/auth/password-reset/clear") return await passwordRecoveryRouter(request, env, pathname);
       if (pathname === "/api/auth/bootstrap-primary-administrator") return await bootstrapPrimaryAdministratorRoute(request, env);
       if (pathname === "/api/auth/login-context") return await loginContextRoute(request, env);
+      const appointmentResponse = await administrativeAppointmentRouter(request, env, pathname);
+      if (appointmentResponse) return appointmentResponse;
+      const authorityChainResponse = await authorityChainGatewayRouter(request, env, pathname);
+      if (authorityChainResponse) return authorityChainResponse;
 
       if (pathname === "/api/system/release-readiness") return await createReleaseReadinessRoute({ authenticateFirebaseRequest, getFirestoreDocument, systemDiagnosticsRoute, actualDataAccessRoute, reconcileSignatureDocumentIds, corsHeaders })(request, env);
       if (pathname === "/api/signature-pathway/emergency-storage") return await emergencyStorageDiscoveryRoute(request, env);
@@ -384,6 +1449,13 @@ export default {
 
       const signatureRecoveryResponse = await signatureRecoveryRouter(request, env, pathname);
       if (signatureRecoveryResponse) return signatureRecoveryResponse;
+
+      const authorizationOptionsResponse = request.url.includes("/api/authorization/approver-options") ? await approverAuthorisationRouter(request,env,"/api/authorization/approver-options") : null;
+      if(authorizationOptionsResponse) return authorizationOptionsResponse;
+      if(pathname === "/api/admin-profile/approver-authorisations" || pathname === "/api/my/initiator-portals") { const response = await approverAuthorisationRouter(request,env,pathname); if(response) return response; }
+      if(pathname === "/api/admin-profile/form-template-authorisations") { const response = await formTemplateAuthorisationRouter(request,env,pathname); if(response) return response; }
+      if(pathname.startsWith("/api/staff-form-workflow")) { const response = await staffFormWorkflowRouter(request,env,pathname); if(response) return response; }
+      if(pathname === "/api/finance/approval" || pathname === "/api/procurement/po/approval" || pathname === "/api/procurement/po/initiate" || pathname === "/api/procurement/po/approvers" || pathname === "/api/procurement/po/tasks" || pathname === "/api/finance/approval/tasks") { const response = await financialApprovalRouter(request,env,pathname); if(response) return response; }
 
       const meetingPortalResponse = await meetingPortalRouter(request, env, pathname);
       if (meetingPortalResponse) return meetingPortalResponse;
@@ -409,9 +1481,28 @@ export default {
         if (communicationsResponse) return communicationsResponse;
       }
 
-      if (pathname.startsWith("/api/document-lifecycle/")) {
+      if (pathname.startsWith("/api/shared-documents/")) {
+        const sharedDocumentResponse = await sharedDocumentPathwayRouter(request, env, pathname);
+        if (sharedDocumentResponse) return sharedDocumentResponse;
+      }
+
+      if (pathname.startsWith("/api/requests-authorisation/")) {
+        const requestResponse = await requestAuthorisationRouter(request,env,pathname);
+        if (requestResponse) return new Response(requestResponse.body,{status:requestResponse.status,headers:{...corsHeaders(request),...Object.fromEntries(requestResponse.headers)}});
+      }
+
+      if (pathname.startsWith("/api/document-governance/")) {
+        const governanceResponse = await documentGovernanceRouter(request,env,pathname);
+        if (governanceResponse) return new Response(governanceResponse.body,{status:governanceResponse.status,headers:{...corsHeaders(request),...Object.fromEntries(governanceResponse.headers)}});
+      }
+
+      if (pathname.startsWith("/api/document-lifecycle/") || pathname.startsWith("/v/")) {
         const lifecycleResponse = await documentLifecycleRouter(request, env);
         if (lifecycleResponse) return lifecycleResponse;
+      }
+
+      if (pathname === "/api/personnel-archive/provision" && request.method === "POST") {
+        return await provisionAdministrativePersonnelArchive(request, env);
       }
 
       if (pathname === "/api/communication-media-archive/provision" && request.method === "POST") {
@@ -440,6 +1531,7 @@ export default {
       if (pathname === "/api/signature-pathway/reconcile" && request.method === "POST") {
         return await reconcileSignatureDocumentIds(request, env);
       }
+      if (pathname === "/api/signature/my-documents" && request.method === "GET") return await getSignatureOfficeDocumentsRoute(request,env);
       if (pathname === "/api/signature-workflow/list" && request.method === "GET") return await getSignatureWorkflowListRoute(request, env);
       if (pathname === "/api/signature-workflow/view" && request.method === "GET") return await getSignatureWorkflowViewRoute(request, env);
       if (pathname === "/api/signature-workflow/add-signer-dry-run" && request.method === "POST") return await addSignerDryRunRoute(request, env);
@@ -484,13 +1576,13 @@ export default {
       }
 
       if (url.pathname === "/api/delete" && request.method === "POST") {
-        return await deleteDriveFile(request, env);
+        return json({ok:false,error:"Document deletion is suspended during the IRPA recovery window. No Drive file or register record was changed.",code:"DOCUMENT_DELETION_SUSPENDED"},423,corsHeaders(request));
       }
       if (url.pathname === "/api/signature/distribution/download-copy" && request.method === "POST") {
         return await downloadMySignatureCopy(request, env);
       }
       if (url.pathname === "/api/signature/distribution/delete-copy" && request.method === "POST") {
-        return await deleteMySignatureCopy(request, env);
+        return json({ok:false,error:"Personal signed-copy deletion is suspended during the IRPA recovery window. No signed PDF or audit record was changed.",code:"PERSONAL_COPY_DELETION_SUSPENDED"},423,corsHeaders(request));
       }
 
       if (url.pathname === "/api/invitations/redeem" && request.method === "POST") {
@@ -581,7 +1673,119 @@ export default {
               Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,encode(v)])),
               Object.keys(fields)
             );
-            return persistSignatureMirror({envelope,completion,getDocument,updateDocument});
+            const mirrored=await persistSignatureMirror({envelope,completion,getDocument,updateDocument});
+            if(String(envelope?.externalReference||"").startsWith("STAFFFORM-")){
+              const requestId=String(envelope.externalReference).slice("STAFFFORM-".length);
+              const requestRaw=await getFirestoreDocument(env,"staffFormWorkflowRequests/"+requestId,token);
+              const requestData=requestRaw?firestoreDocumentToPlain(requestRaw):null;
+              if(!requestData)throw new Error("The staff-form request linked to this completed signature envelope was not found.");
+              const request={...requestData,id:requestId};
+              const staffCtx=buildEsignContext({env,verifyUser:async()=>null,sendInvitation:async()=>{},logger:console,driveHelpers:{getDriveAccessToken,driveFetch}});
+              const toFields=value=>signatureDraftFirestoreValue(value).mapValue.fields;
+              const persistRequest=async current=>updateFirestoreDocument(env,"staffFormWorkflowRequests/"+requestId,token,toFields(current),Object.keys(current).filter(key=>key!=="id"));
+              const appendAudit=async event=>{
+                const auditId="staff-form-completion-"+requestId+"-"+String(event.event||"EVENT").toLowerCase().replace(/[^a-z0-9_-]/g,"-");
+                const path="staffFormWorkflowAudit/"+auditId;
+                if(!(await getFirestoreDocument(env,path,token)))await updateFirestoreDocument(env,path,token,toFields({id:auditId,requestId,...event}),Object.keys({id:auditId,requestId,...event}));
+              };
+              const resolveRequesterMyDocumentsDestination=async requesterUid=>{
+                let profileRaw=await getFirestoreDocument(env,"employees/"+requesterUid,token);
+                if(!profileRaw&&request.requesterEmail){
+                  const matches=await getFirestoreDocumentsByField(env,"employees","email",String(request.requesterEmail).toLowerCase(),token,10);
+                  profileRaw=(matches||[]).find(row=>String(firestoreDocumentToPlain(row)?.uid||"")===String(requesterUid))||null;
+                }
+                const profile=profileRaw?firestoreDocumentToPlain(profileRaw):null;
+                const active=["active","activated","registered"].includes(String(profile?.status||profile?.employmentStatus||profile?.registrationStatus||"").toLowerCase());
+                if(!profileRaw||!profile||String(profile.uid||"")!==String(requesterUid)||!active)throw new Error("The requester's active Employee Register profile could not be verified.");
+                const ownerProfileId=String(profileRaw.name||"").split("/").pop()||String(profile.id||requesterUid);
+                const driveToken=await getDriveAccessToken(env);
+                const rootId=await findOrCreateFolder(env,driveToken,getDriveRootFolderName(env));
+                const myDocumentsId=await findOrCreateFolder(env,driveToken,"My Documents",rootId,{irpaGovernanceFolder:true,purpose:"Personal My Documents"});
+                const completedId=await findOrCreateFolder(env,driveToken,"Completed Signed Documents",myDocumentsId,{irpaGovernanceFolder:true,purpose:"Completed signed documents in personal My Documents"});
+                const profileFolderId=await findOrCreateFolder(env,driveToken,"IRPA-PROFILE-"+ownerProfileId,completedId,{irpaGovernanceFolder:true,purpose:"Requester completed staff applications",ownerUid:String(requesterUid),ownerProfileId});
+                const folder=await driveFetch(env,driveToken,"/drive/v3/files/"+encodeURIComponent(profileFolderId)+"?fields=id,name,mimeType,parents,description,trashed");
+                let folderMetadata={};try{folderMetadata=JSON.parse(String(folder.description||"{}"));}catch{}
+                if(folder.trashed===true||folder.mimeType!=="application/vnd.google-apps.folder"||!(folder.parents||[]).includes(completedId)||String(folderMetadata.ownerUid||"")!==String(requesterUid)||String(folderMetadata.ownerProfileId||"")!==ownerProfileId)
+                  throw new Error("The requester's My Documents folder ownership could not be verified.");
+                return{ownerProfileId,profileFolderId};
+              };
+              const issueStaffApplicationDocument=async(current,options)=>{
+                const gatewayEnvelope=await staffCtx.meta.get("envelopes",options.envelopeId);
+                if(!gatewayEnvelope||gatewayEnvelope.status!=="Completed"||gatewayEnvelope.completion?.finalHash!==options.finalHash)throw new Error("The canonical completed Gateway envelope changed before official staff-application issuance.");
+                const signedBytes=await staffCtx.storage.get(gatewayEnvelope.completion.primaryStorageId);
+                if(!(signedBytes instanceof Uint8Array)||!signedBytes.length||await hashCashReceiptBytes(signedBytes)!==options.finalHash)throw new Error("The canonical signed PDF failed SHA-256 verification before issuance.");
+                const documentId="IRPA-SA-"+String(current.id).replace(/[^A-Za-z0-9]/g,"").slice(0,16).toUpperCase();
+                let raw=await getFirestoreDocument(env,"documents/"+documentId,token);
+                let issued=raw?firestoreDocumentToPlain(raw):null;
+                if(issued&&(String(issued.requestId||"")!==String(current.id)||String(issued.signatureFinalHash||"").toLowerCase()!==String(options.finalHash).toLowerCase()))
+                  throw new Error("The deterministic STAFF_APPLICATION document ID is already bound to a different request or signature hash.");
+                if(!issued){
+                  issued=await issueIrpaDocumentTransaction(env,{
+                    type:"STAFF_APPLICATION",year:new Date().getUTCFullYear(),fixtureDocumentId:documentId,
+                    ownerUid:current.requesterUid,ownerEmail:current.requesterEmail,department:"Human Resources",portal:"Staff Applications",
+                    fields:{requestId:current.id,formType:current.formType,requesterName:current.requesterName,requesterEmployeeNumber:current.requesterEmployeeNumber||"",requesterAppointment:current.requesterAppointment||"",applicationPayload:current.payload||{},authorisingOffice:current.authorisingOffice||"",authorisingOfficerUid:current.authorisingOfficerUid||"",authorisingOfficerName:current.authorisingOfficerName||"",authorisedAt:(current.audit||[]).filter(item=>item.event==="APPROVE").at(-1)?.at||current.allAuthorisationsCompleteAt||null,financeStatus:current.financeStatus||"NOT_APPLICABLE",paymentTransactionReference:current.paymentTransactionReference||null,signatureEnvelopeId:options.envelopeId,signatureFinalHash:options.finalHash,signatureEvidenceIds:gatewayEnvelope.completion.cryptographicEvidenceIds||[],signatureCompletedAt:gatewayEnvelope.completion.completedAt}
+                  });
+                  raw=await getFirestoreDocument(env,"documents/"+documentId,token);
+                  issued=raw?firestoreDocumentToPlain(raw):issued;
+                }
+                let storageId=String(issued?.sourceFileId||issued?.primaryStorageId||"");
+                const fileName=String(issued?.fileName||gatewayEnvelope.completion.fileName||("IRPA-"+documentId+"-signed.pdf"));
+                if(!storageId){
+                  const stored=await staffCtx.storage.put({path:"Document Archives/Administrative Documents/Restricted/"+documentId+"/"+fileName,bytes:signedBytes,contentType:"application/pdf",metadata:{idempotencyKey:options.idempotencyKey,stampedSha256:options.finalHash,documentId,requestId:current.id,envelopeId:options.envelopeId,state:"Official Issued Staff Application"}});
+                  storageId=stored.id;
+                }
+                const issuedAt=String(issued?.issuedAt||new Date().toISOString());
+                await updateFirestoreDocument(env,"documents/"+documentId,token,toFields({status:"ISSUED",issuanceStatus:"ISSUED",approvalStatus:"APPROVED",sourceFileId:storageId,primaryStorageId:storageId,fileId:storageId,fileName,contentType:"application/pdf",sha256:options.finalHash,finalHash:options.finalHash,signatureEnvelopeId:options.envelopeId,signatureVerificationStatus:"VERIFIED",signatureCompletedAt:gatewayEnvelope.completion.completedAt,issuedAt,requestId:current.id,archiveReference:current.archiveReference||null}),["status","issuanceStatus","approvalStatus","sourceFileId","primaryStorageId","fileId","fileName","contentType","sha256","finalHash","signatureEnvelopeId","signatureVerificationStatus","signatureCompletedAt","issuedAt","requestId","archiveReference"]);
+                return{issued:true,documentId,reference:String(issued?.reference||""),sha256:options.finalHash,issuedAt,storageId};
+              };
+              const fileIssuedStaffFormInMyDocuments=async(issuedDocument,{requesterUid,destination,idempotencyKey})=>{
+                const raw=await getFirestoreDocument(env,"documents/"+issuedDocument.documentId,token);
+                const document=raw?firestoreDocumentToPlain(raw):null;
+                if(!document||document.status!=="ISSUED"||String(document.ownerUid||"")!==String(requesterUid)||String(document.sha256||"").toLowerCase()!==String(issuedDocument.sha256).toLowerCase())throw new Error("The issued STAFF_APPLICATION record is not owned by the requester or does not match the signed PDF hash.");
+                const sourceId=String(document.sourceFileId||document.primaryStorageId||"");
+                const bytes=sourceId?await staffCtx.storage.get(sourceId):null;
+                if(!(bytes instanceof Uint8Array)||await hashCashReceiptBytes(bytes)!==issuedDocument.sha256)throw new Error("The issued staff-application PDF failed integrity verification before My Documents filing.");
+                const fileName=String(document.fileName||("IRPA-"+issuedDocument.documentId+".pdf"));
+                const stored=await staffCtx.storage.put({path:fileName,parentFolderId:destination.profileFolderId,bytes,contentType:"application/pdf",metadata:{idempotencyKey,stampedSha256:issuedDocument.sha256,ownerUid:requesterUid,ownerProfileId:destination.ownerProfileId,documentId:issuedDocument.documentId,requestId:request.id,state:"Official Issued Staff Application — My Documents"}});
+                await updateFirestoreDocument(env,"documents/"+issuedDocument.documentId,token,toFields({myDocumentsFileId:stored.id,myDocumentsOwnerProfileId:destination.ownerProfileId,myDocumentsProfileFolderId:destination.profileFolderId,myDocumentsFiledAt:new Date().toISOString()}),["myDocumentsFileId","myDocumentsOwnerProfileId","myDocumentsProfileFolderId","myDocumentsFiledAt"]);
+                return{filed:true,fileId:stored.id,ownerProfileId:destination.ownerProfileId,profileFolderId:destination.profileFolderId,sha256:issuedDocument.sha256,filedAt:new Date().toISOString()};
+              };
+              const notifyStaffFormRequester=async(requesterUid,details)=>{
+                const email=String(request.requesterEmail||"").trim().toLowerCase();
+                if(!email||String(request.requesterUid)!==String(requesterUid))throw new Error("The requester's verified email is unavailable for completion notification.");
+                const notificationId="STAFFFORM-"+String(requestId);
+                const path="staffFormNotifications/"+notificationId;
+                const existingRaw=await getFirestoreDocument(env,path,token);
+                const existing=existingRaw?firestoreDocumentToPlain(existingRaw):null;
+                if(existing?.status==="SENT")return{sent:true,notificationId,sentAt:existing.sentAt};
+                if(existing?.status==="SENDING")throw new Error("The staff-form requester notification is already in progress and will not be duplicated.");
+                const startedAt=new Date().toISOString();
+                await updateFirestoreDocument(env,path,token,toFields({notificationId,requestId,requesterUid,email,documentId:details.documentId,reference:details.reference,fileId:details.fileId,status:"SENDING",idempotencyKey:details.idempotencyKey,startedAt}),["notificationId","requestId","requesterUid","email","documentId","reference","fileId","status","idempotencyKey","startedAt"]);
+                const subject="Your IRPA staff application is complete";
+                const textBody="Dear "+request.requesterName+",\n\nYour staff application has completed its final authorised internal signature, official issuance and filing in My Documents.\n\nDocument reference: "+details.reference+"\nOpen your completed document: https://drive.google.com/file/d/"+encodeURIComponent(details.fileId)+"/view\n\nIRPA Digital Board Governance System";
+                const htmlBody="<p>Dear "+escapeMailHtml(request.requesterName)+",</p><p>Your staff application has completed its final authorised internal signature, official issuance and filing in My Documents.</p><p><strong>Document reference:</strong> "+escapeMailHtml(details.reference)+"</p><p><a href=\"https://drive.google.com/file/d/"+encodeURIComponent(details.fileId)+"/view\">Open your completed document</a></p><p>IRPA Digital Board Governance System</p>";
+                try{
+                  const result=await smtpSend(env,{to:email,subject,text:textBody,html:htmlBody,fromName:"IRPA Staff Applications"});
+                  const sentAt=new Date().toISOString();
+                  await updateFirestoreDocument(env,path,token,toFields({status:"SENT",sentAt,providerMessageId:String(result?.messageId||result||"").slice(0,240)}),["status","sentAt","providerMessageId"]);
+                  return{sent:true,notificationId,sentAt};
+                }catch(error){
+                  await updateFirestoreDocument(env,path,token,toFields({status:"FAILED",failedAt:new Date().toISOString(),failureCode:"SMTP_DELIVERY_FAILED"}),["status","failedAt","failureCode"]);
+                  throw error;
+                }
+              };
+              await runStaffFormVerifiedCompletion({
+                request,envelopeId:envelope.id,
+                verifyCanonicalSignatureEnvelope:id=>verifyCanonicalSignatureEnvelopeRecord(staffCtx,id),
+                resolveRequesterMyDocumentsDestination,
+                issueStaffApplicationDocument,
+                fileIssuedStaffFormInMyDocuments,
+                notifyStaffFormRequester,
+                persistRequest,
+                appendAudit
+              });
+            }
+            return mirrored;
           };
           const persistSignerProgress = async ({envelope}) => {
             const token = await getFirestoreAdminAccessToken(env);
@@ -609,16 +1813,26 @@ export default {
             env,
             persistCompletedSignatureEnvelope,
             persistSignerProgress,
-            resolveEnvelopeDataEnvironment: async (externalReference,ownerUid) => {
+            resolveEnvelopeDataEnvironment: async (externalReference,owner) => {
+              const ownerUid=String(typeof owner==="string"?owner:owner?.uid||"").trim();
               if(!externalReference||!ownerUid)throw Object.assign(new Error("The source signing draft identity is incomplete."),{status:409});
               const adminToken=await getFirestoreAdminAccessToken(env);
               const snapshot=await getFirestoreDocument(env,`signatureEnvelopes/${externalReference}`,adminToken);
               const draft=firestoreDocumentToPlain(snapshot)||null;
-              if(!draft||String(draft.ownerUid||"")!==String(ownerUid))throw Object.assign(new Error("The source signing draft could not be verified for this owner."),{status:403});
+              if(!draft||String(draft.ownerUid||"")!==ownerUid)throw Object.assign(new Error("The source signing draft could not be verified for this owner."),{status:403});
               const origin=String(draft.recordOrigin||"").trim().toUpperCase();
-              if(origin==="TRIAL")return "TRIAL";
-              if(origin==="PRODUCTION")return "ACTUAL";
-              throw Object.assign(new Error("The source signing draft has no valid recorded data environment."),{status:409});
+              if(!["TRIAL","PRODUCTION"].includes(origin))throw Object.assign(new Error("The source signing draft has no valid recorded data environment."),{status:409});
+              if(!officeDocumentAttributionEnabled(env))return origin==="TRIAL"?"TRIAL":"ACTUAL";
+              const sessionId=String(owner?.accessAuthoritySessionId||"").trim();
+              if(!sessionId)throw Object.assign(new Error("Select the verified office authority again before creating the Gateway envelope."),{status:403,code:"ACCESS_AUTHORITY_REQUIRED"});
+              const authorityRequest={headers:new Headers({"x-irpa-access-session":sessionId})};
+              const claims={user_id:ownerUid,email:owner?.email||"",emailVerified:owner?.emailVerified===true,token:owner?.token||"",firebaseClaims:{emailVerified:owner?.emailVerified===true}};
+              const officeContext=await resolveSignatureOfficeContext(authorityRequest,env,claims,adminToken);
+              const officeAttribution=resolveDocumentOfficeAttribution({enabled:true,authenticatedUid:ownerUid,selectedAuthority:officeContext.session.authorityRole,authorityVerification:officeContext.verification,officeProfileId:officeContext.officeProfileId});
+              if(String(draft.ownerProfileId||"")!==officeContext.officeProfileId||String(draft.ownerProfileFolderId||"")!==officeContext.ownerProfileFolderId)throw Object.assign(new Error("The saved draft office profile or profile folder no longer matches the selected authority."),{status:409,code:"OFFICE_PROFILE_DRAFT_MISMATCH"});
+              if(String(draft.ownerAuthorityRole||"")!==officeAttribution.ownerAuthorityRole||String(draft.ownerAuthorityCapacity||"")!==officeAttribution.ownerAuthorityCapacity||String(draft.ownerAuthorityDelegationId||"")!==String(officeAttribution.ownerAuthorityDelegationId||""))throw Object.assign(new Error("The saved draft authority or delegation has changed; create a new draft under the current authority."),{status:409,code:"OFFICE_AUTHORITY_DRAFT_MISMATCH"});
+              if(!officeDelegationScopeAllowsDocument(officeContext.verification,draft))throw Object.assign(new Error("The active office delegation does not cover this document type."),{status:403,code:"OFFICE_DELEGATION_SCOPE_DENIED"});
+              return {dataEnvironment:origin==="TRIAL"?"TRIAL":"ACTUAL",officeAttribution:{...officeAttribution,ownerProfileFolderId:officeContext.ownerProfileFolderId}};
             },
             verifyUser: async req => {
               const claims = await authenticateFirebaseRequest(req, env);
@@ -626,8 +1840,29 @@ export default {
               const admin = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, adminToken);
               const member = await getFirestoreDocument(env, `members/${claims.user_id}`, adminToken);
               const employee = await getFirestoreDocument(env, `employees/${claims.user_id}`, adminToken);
-              const ownerProfile = firestoreDocumentToPlain(member || employee || admin) || {};
-              const adminData=firestoreDocumentToPlain(admin)||{};return {uid:claims.user_id,email:claims.email||"",name:String(ownerProfile.displayName||ownerProfile.fullName||ownerProfile.name||claims.name||claims.email||"IRPA Document Owner"),token:claims.token,isAdmin:Boolean(admin?.fields?.active?.booleanValue),isOwner:adminData.isOwner===true||String(adminData.role||"").trim().toLowerCase()==="owner"||ownerProfile.isOwner===true||String(ownerProfile.role||"").trim().toLowerCase()==="owner"};
+              const memberData=firestoreDocumentToPlain(member)||{};
+              const employeeData=firestoreDocumentToPlain(employee)||{};
+              const adminData=firestoreDocumentToPlain(admin)||{};
+              const ownerProfile={...adminData,...memberData,...employeeData};
+              const roleValues=[adminData,memberData,employeeData].flatMap(record=>[record.role,record.roles,record.assignedRoles]).flatMap(value=>Array.isArray(value)?value:typeof value==="string"?value.split(","):[]).map(value=>String(value||"").trim()).filter(Boolean);
+              return {uid:claims.user_id,email:claims.email||"",emailVerified:claims.firebaseClaims?.emailVerified===true,name:String(ownerProfile.displayName||ownerProfile.fullName||ownerProfile.name||claims.name||claims.email||"IRPA Document Owner"),token:claims.token,role:ownerProfile.role||"",roles:[...new Set(roleValues)],assignedRoles:[...new Set(roleValues)],accessAuthoritySessionId:String(req.headers.get("x-irpa-access-session")||""),isAdmin:Boolean(admin?.fields?.active?.booleanValue),isOwner:adminData.isOwner===true||String(adminData.role||"").trim().toLowerCase()==="owner"||ownerProfile.isOwner===true||String(ownerProfile.role||"").trim().toLowerCase()==="owner"};
+            },
+            getAccessAuthoritySession: async user => readAccessAuthoritySession(
+              env,user?.uid,user?.accessAuthoritySessionId
+            ),
+            verifyExecutiveDirector: async user => {
+              await requireSessionAuthority({
+                env,
+                user,
+                expectedRole:"Executive Director",
+                sessionId:user?.accessAuthoritySessionId
+              });
+              const identity = await assertActiveVerifiedFirebaseIdentity(
+                user,
+                uid => getFirebaseAuthUserByUid(env, uid)
+              );
+              const authority = await verifyGatewaySigningAuthority(env, user, "Executive Director");
+              return { ...identity, ...authority, authorityRole:"Executive Director", authoritySource:"access authority gate session" };
             },
             sendInvitationAudit: async details => {
               const message=buildSigningInvitationAuditMessage(details);
@@ -671,14 +1906,14 @@ export default {
               if(failure)throw failure;
               return result;
             },
-            sendCompletionEmail: async ({to,name,recipientRoles,title,fileName,completedAt,finalHash,bytes}) => {
+            sendCompletionEmail: async ({to,name,recipientRoles,title,fileName,completedAt,finalHash,bytes,onStage}) => {
               const safeTitle=String(title||"Completed signed document").replace(/[\r\n]+/g," ").slice(0,180);
               const safeName=String(name||"IRPA participant").slice(0,160);
               const roles=Array.isArray(recipientRoles)?recipientRoles.join(", "):"Signing participant";
               const subject="Completed signed document: "+safeTitle;
               const text="Dear "+safeName+",\n\nThe signing process for the following IRPA document is complete. The fully executed PDF is attached to this email.\n\nDocument: "+safeTitle+"\nYour role: "+roles+"\nCompleted: "+String(completedAt||"")+"\nSHA-256: "+String(finalHash||"")+"\n\nKeep this copy for your records. The authoritative execution record and audit trail remain protected in IRPA-DBGS.";
               const html="<p>Dear "+escapeMailHtml(safeName)+",</p><p>The signing process for the following IRPA document is complete. The fully executed PDF is attached to this email.</p><p><strong>Document:</strong> "+escapeMailHtml(safeTitle)+"<br><strong>Your role:</strong> "+escapeMailHtml(roles)+"<br><strong>Completed:</strong> "+escapeMailHtml(completedAt||"")+"</p><p><strong>SHA-256:</strong> "+escapeMailHtml(finalHash||"")+"</p><p>Keep this copy for your records. The authoritative execution record and audit trail remain protected in IRPA-DBGS.</p>";
-              return smtpSend(env,{to,subject,text,html,attachments:[{filename:fileName,contentType:"application/pdf",bytes}]});
+              return smtpSend(env,{to,subject,text,html,attachments:[{filename:fileName,contentType:"application/pdf",bytes}],onStage});
             },
             smtpSelfCheck: async () => { const result=await smtpSend(env,{to:resolveSmtpConfiguration(env).from,subject:"IRPA DBGS SMTP self-check",text:"This is a controlled SMTP connectivity and delivery self-check for IRPA-DBGS.",html:"<p>This is a controlled SMTP connectivity and delivery self-check for IRPA-DBGS.</p>"}); return {ok:true,stageCode:"SUBMIT",providerResponseClass:String(result||"").slice(0,3)}; },
             resolveEmailLinkProfileUid: async (email, signerName) => {
@@ -698,6 +1933,17 @@ export default {
             verifySigningAuthority: (user, manualAuthority) => verifyGatewaySigningAuthority(env, user, manualAuthority),
             driveHelpers: {getDriveAccessToken,driveFetch}
           });
+          // Stamp operations share the signing Drive adapter but use the issued-document Firestore register.
+          ctx.documentMeta=createFirestoreDocumentMeta({
+            env,
+            getFirestoreAdminAccessToken,
+            getFirestoreDocument,
+            updateFirestoreDocument,
+            firestoreDocumentToPlain,
+            fetchImpl:fetch
+          });
+          ctx.r2Storage=createR2StorageAdapter(env.DOCUMENTS_R2||env.DOCUMENTS_BUCKET);
+          ctx.storageReferences=createStorageReference({drive:ctx.storage,r2:ctx.r2Storage});
           const emailRouteUrl = new URL(request.url);
           const emailToken = request.headers.get("x-signing-token") || "";
           const emailRouteJson = (payload,status=200) => json(payload,status,corsHeaders(request));
@@ -755,6 +2001,10 @@ export default {
       console.error("Drive gateway error", error);
 
       const message = error?.message || "Drive gateway request failed.";
+      if (["TOKEN_INVALID","PROFILE_LOOKUP_FAILED","NOT_ACTIVATED"].includes(error?.code)) {
+        const status = Number(error.status) || (error.code === "NOT_ACTIVATED" ? 403 : error.code === "PROFILE_LOOKUP_FAILED" ? 503 : 401);
+        return json({ok:false,code:error.code,requestId:error.requestId||crypto.randomUUID()},status,corsHeaders(request));
+      }
       if (message === "Google Drive has not yet been authorized.") {
         return json({ok:false,code:"GOOGLE_DRIVE_NOT_AUTHORIZED",error:"Google Drive has not yet been authorized. An active IRPA administrator must complete Google Drive authorization in Settings before retrying this operation."},503,corsHeaders(request));
       }
@@ -772,6 +2022,9 @@ export default {
         ...(error?.googleMessage ? {googleMessage:error.googleMessage} : {})
       }, Number(error?.status || 0) || (isAuthError ? 401 : 500), corsHeaders(request));
     }
+  },
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runExternalFormReminders(env, (targetEnv, message) => smtpSend(targetEnv, message)));
   }
 };
 
@@ -912,8 +2165,8 @@ async function upload(request, env) {
     if (ownerUid !== claims.user_id) {
       return json({ ok: false, error: "A signature profile may only be uploaded by its owner." }, 403, corsHeaders(request));
     }
-    const { memberRecord, employeeRecord } = await getInstitutionalProfileForUser(env, claims);
-    const adminRecord = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, await getFirestoreAdminAccessToken(env));
+    const { memberRecord, employeeRecord } = await getInstitutionalProfileForUser(env, claims, claims.token);
+    const adminRecord = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, claims.token);
     if (!memberRecord && !employeeRecord && !adminRecord?.fields?.active?.booleanValue) {
       return json({ ok: false, error: "A registered IRPA member or employee profile is required before a Signature Profile asset can be uploaded." }, 403, corsHeaders(request));
     }
@@ -924,7 +2177,7 @@ async function upload(request, env) {
     if (!requestedFolderId || !data.meetingId || !data.meetingCategory) return json({ok:false,error:"Meeting ID, category and authorised archive folder are required."},400,corsHeaders(request));
     try { await authorizeMeetingArchiveUser(env, claims, String(data.meetingId), String(data.meetingCategory).toUpperCase()); }
     catch (error) { return json({ok:false,error:error.message||"Meeting archive access denied."},403,corsHeaders(request)); }
-  } else if (purpose === "Signed Documents Archive" || purpose === "Documents Portal" || purpose === "Controlled Documents" || purpose === "Communication Media") {
+  } else if (purpose === "Signed Documents Archive" || purpose === "Documents Portal" || purpose === "Controlled Documents" || purpose === "Communication Media" || purpose === "IRPA Personnel Archive") {
     if (!requestedFolderId) return json({ ok:false, error:"A controlled document archive folder is required." },400,corsHeaders(request));
   } else if (requestedFolderId || data.ownerUid) {
     return json({ ok: false, error: "Folder parameters are restricted to authorized IRPA archive uploads." }, 400, corsHeaders(request));
@@ -946,11 +2199,20 @@ async function upload(request, env) {
   const accessToken = await getDriveAccessToken(env);
   const rootId = await findOrCreateFolder(env, accessToken, getDriveRootFolderName(env));
   let purposeId;
-  if (purpose === "Signature Profile" || purpose === "Signed Documents Archive" || purpose === "Documents Portal" || purpose === "Controlled Documents" || purpose === "Meeting Products" || purpose === "Communication Media") {
+  if (purpose === "Signature Profile" || purpose === "Signed Documents Archive" || purpose === "Documents Portal" || purpose === "Controlled Documents" || purpose === "Meeting Products" || purpose === "Communication Media" || purpose === "IRPA Personnel Archive") {
     const folderMeta = await driveFetch(env, accessToken, `/drive/v3/files/${encodeURIComponent(requestedFolderId)}?fields=id,name,mimeType,description,trashed`);
     const folderDescription = parseDescription(folderMeta.description);
     if (folderMeta.mimeType !== "application/vnd.google-apps.folder" || folderMeta.trashed) {
       return json({ ok: false, error: "The requested IRPA archive folder is invalid." }, 409, corsHeaders(request));
+    }
+    if (purpose === "IRPA Personnel Archive") {
+      const recordType=String(folderDescription.recordType||"").trim().toUpperCase();
+      const recordId=String(folderDescription.recordId||"").trim();
+      const subjectUid=String(folderDescription.subjectUid||"").trim();
+      const authz=await authorizePersonnelArchiveManager(env,claims,recordType,recordId,subjectUid,String(folderDescription.subjectEmail||""));
+      if(!authz.allowed||folderDescription.irpaPersonnelArchive!==true||folderDescription.purpose!=="IRPA Administrative Personnel Archive"||folderDescription.profileOwnerSharing!==false||ownerUid!==subjectUid){
+        return json({ok:false,error:authz.reason||"The requested folder is not an authorised restricted personnel archive."},403,corsHeaders(request));
+      }
     }
     if (purpose === "Communication Media" && (folderDescription.irpaCommunicationMediaArchive !== true || folderDescription.purpose !== "IRPA Communication and Media Archive")) {
       return json({ok:false,error:"The requested folder is not the authorised IRPA Communication and Media Archive."},403,corsHeaders(request));
@@ -1024,7 +2286,10 @@ async function getFirebaseAuthAdminAccessToken(env) {
   const now = Math.floor(Date.now() / 1000);
   if (firebaseAuthAdminTokenCache.token && firebaseAuthAdminTokenCache.expiresAt > now + 60) return firebaseAuthAdminTokenCache.token;
   let serviceAccount;
-  try { serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON || ""); }
+  try { const storedCredential = env.FIREBASE_SERVICE_ACCOUNT && typeof env.FIREBASE_SERVICE_ACCOUNT.get === "function"
+      ? await env.FIREBASE_SERVICE_ACCOUNT.get()
+      : env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    serviceAccount = JSON.parse(typeof storedCredential === "string" ? storedCredential : ""); }
   catch { throw new Error("Firebase Authentication service identity is not configured correctly."); }
   if (serviceAccount.project_id !== getFirebaseProjectId(env) || typeof serviceAccount.client_email !== "string" || !serviceAccount.client_email.endsWith(".iam.gserviceaccount.com") || typeof serviceAccount.private_key !== "string") {
     throw new Error("Firebase Authentication service identity is invalid for this Firebase project.");
@@ -1038,6 +2303,39 @@ async function getFirebaseAuthAdminAccessToken(env) {
   if (!response.ok || typeof result.access_token !== "string") { firebaseAuthAdminTokenCache = { token: "", expiresAt: 0 }; throw new Error("Firebase Authentication service identity could not obtain an Identity Toolkit access token."); }
   firebaseAuthAdminTokenCache = { token: result.access_token, expiresAt: now + Math.min(Number(result.expires_in) || 3600, 3600) };
   return firebaseAuthAdminTokenCache.token;
+}
+
+async function getFirebaseAuthUserByUid(env, uid) {
+  const normalizedUid = String(uid || "").trim();
+  if (!normalizedUid) return null;
+  const token = await getFirebaseAuthAdminAccessToken(env);
+  const response = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(getFirebaseProjectId(env))}/accounts:lookup`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ localId: [normalizedUid] })
+    }
+  );
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error("Firebase account status could not be verified.");
+    error.status = 503;
+    error.code = "STAMP_AUTH_STATUS_UNAVAILABLE";
+    throw error;
+  }
+  const account = (Array.isArray(payload.users) ? payload.users : [])
+    .find(item => String(item.localId || "") === normalizedUid);
+  if (!account) return null;
+  return {
+    uid: String(account.localId),
+    email: String(account.email || "").trim().toLowerCase(),
+    disabled: account.disabled === true,
+    emailVerified: account.emailVerified === true
+  };
 }
 
 async function listFirebaseAuthUsers(env, token) {
@@ -1182,6 +2480,11 @@ async function reconcileRegisteredIdentityUidsRoute(request, env) {
     const collections = ["members", "employees"];
     const docsByCollection = await Promise.all(collections.map(name => getFirestoreCollectionDocuments(env, name, firestoreToken)));
     const authUsersForPolicy = authUsers.map(user => ({ uid: String(user.localId || user.uid || ""), email: String(user.email || "") }));
+    const registeredRecords = docsByCollection.flatMap((documents, index) => documents.map(document => {
+      const id = String(document.name || "").split("/").pop();
+      const data = firestoreDocumentToPlain(document) || {};
+      return { id, collection: collections[index], email: String(data.email || "").trim().toLowerCase(), name: String(data.name || data.fullName || ""), phone: String(data.phone || data.mobile || data.telephone || ""), uid: String(data.uid || "").trim() };
+    }));
     const results = [];
     for (let i = 0; i < collections.length; i++) {
       const collectionName = collections[i];
@@ -1190,7 +2493,7 @@ async function reconcileRegisteredIdentityUidsRoute(request, env) {
         const data = firestoreDocumentToPlain(document) || {};
         const line = { collection: collectionName, recordId, name: String(data.name || ""), email: String(data.email || "").trim().toLowerCase(), existingUid: String(data.uid || "").trim(), uid: null, status: "unresolved", reason: "" };
         try {
-          const decision = classifyRegisteredIdentityRecord({ email: line.email, existingUid: line.existingUid, authUsers: authUsersForPolicy });
+          const decision = classifyRegisteredIdentityRecord({ email: line.email, existingUid: line.existingUid, authUsers: authUsersForPolicy, registeredRecords, recordId, collectionName, recordName: String(data.name || data.fullName || ""), recordPhone: String(data.phone || data.mobile || data.telephone || "") });
           line.status = decision.status;
           line.reason = decision.reason;
           line.uid = decision.uid || line.existingUid || null;
@@ -1213,26 +2516,75 @@ async function reconcileRegisteredIdentityUidsRoute(request, env) {
         results.push(line);
       }
     }
+    step = "Read staff payroll and payment register";
+    const paymentDocs = await getFirestoreCollectionDocuments(env, "staffPaymentRequests", firestoreToken);
+    step = "Read reconciled Employee register for payroll links";
+    const reconciledEmployeeDocs = await getFirestoreCollectionDocuments(env, "employees", firestoreToken);
+    const employeeRecords = reconciledEmployeeDocs.map(document => {
+      const id = String(document.name || "").split("/").pop();
+      return { id, ...(firestoreDocumentToPlain(document) || {}) };
+    });
+    const paymentResults = [];
+    for (const document of paymentDocs) {
+      const recordId = String(document.name || "").split("/").pop();
+      const data = firestoreDocumentToPlain(document) || {};
+      const existingUid = String(data.employeeUid || "").trim();
+      const line = { collection: "staffPaymentRequests", recordId, employeeName: String(data.employeeName || ""), employeeEmail: String(data.employeeEmail || data.email || "").trim().toLowerCase(), employeeNumber: String(data.employeeNumber || data.employmentNumber || "").trim(), existingUid, uid: null, status: "unresolved", reason: "" };
+      try {
+        const decision = classifyStaffPaymentIdentity({
+          employeeUid: existingUid,
+          employeeEmail: line.employeeEmail,
+          employeeNumber: line.employeeNumber,
+          employees: employeeRecords
+        });
+        line.status = decision.status;
+        line.reason = decision.reason;
+        line.uid = decision.uid || existingUid || null;
+        if (decision.status === "assigned" && dryRun) {
+          line.reason += " Dry run only: no UID or audit writes were performed.";
+        } else if (decision.status === "assigned") {
+          step = "Write employee UID for staff payment " + recordId;
+          const employee = decision.employee || {};
+          const currentInvolved = Array.isArray(data.involvedUids) ? data.involvedUids.map(value => String(value || "").trim()).filter(Boolean) : [];
+          const involvedUids = [...new Set([...currentInvolved, decision.uid])];
+          await updateFirestoreDocument(env, "staffPaymentRequests/" + cleanId(recordId), firestoreToken, {
+            employeeUid: { stringValue: decision.uid },
+            employeeEmail: { stringValue: String(employee.email || line.employeeEmail).trim().toLowerCase() },
+            employeeNumber: { stringValue: String(employee.employeeNumber || employee.employmentNumber || line.employeeNumber).trim() },
+            involvedUids: { arrayValue: { values: involvedUids.map(value => ({ stringValue: value })) } },
+            employeeUidReconciledAt: { timestampValue: new Date().toISOString() },
+            employeeUidReconciledByUid: { stringValue: claims.user_id },
+            employeeUidReconciliationMethod: { stringValue: "EXACT_REGISTER_EMAIL_OR_EMPLOYMENT_NUMBER_MATCH" }
+          }, ["employeeUid", "employeeEmail", "employeeNumber", "involvedUids", "employeeUidReconciledAt", "employeeUidReconciledByUid", "employeeUidReconciliationMethod"]);
+        }
+      } catch (error) {
+        line.status = "error";
+        line.reason = "Step " + step + " failed: " + String(error?.message || error);
+      }
+      paymentResults.push(line);
+    }
     const summary = summarizeIdentityReconciliation(results);
+    const paymentSummary = summarizeIdentityReconciliation(paymentResults);
     if (dryRun) {
-      return json({ ok: true, dryRun: true, results, summary, authUsers: authUsers.length, auditWritten: false, safety: { accountCreationPerformed: false, existingUidsOverwritten: false, exactEmailMatchOnly: true, writesPerformed: false } }, 200, corsHeaders(request));
+      return json({ ok: true, dryRun: true, results, paymentResults, summary, paymentSummary, authUsers: authUsers.length, auditWritten: false, safety: { accountCreationPerformed: false, existingUidsOverwritten: false, exactEmailMatchOnly: true, exactEmployeeRegisterMatchOnly: true, writesPerformed: false } }, 200, corsHeaders(request));
     }
     step = "Write reconciliation audit";
     const auditId = "identity-reconcile-" + Date.now() + "-" + crypto.randomUUID().slice(0, 8);
     await updateFirestoreDocument(env, "audit/" + auditId, firestoreToken, {
       action: { stringValue: "REGISTERED_IDENTITY_UID_RECONCILIATION" },
       category: { stringValue: "SYSTEM_ADMINISTRATION" },
-      description: { stringValue: "Administrator-controlled exact-email UID reconciliation. Existing UIDs are never overwritten and no Firebase accounts are created." },
+      description: { stringValue: "Administrator-controlled exact-email register UID reconciliation for Members, Employees and staff payment records. Existing UIDs are never overwritten and no Firebase accounts are created." },
       performedByUid: { stringValue: claims.user_id },
       performedByEmail: { stringValue: email || String(profile?.fields?.email?.stringValue || "") },
       authUsersScanned: { integerValue: String(authUsers.length) },
       summary: { mapValue: { fields: Object.fromEntries(Object.entries(summary).map(([key, value]) => [key, { integerValue: String(value) }])) } },
+      paymentSummary: { mapValue: { fields: Object.fromEntries(Object.entries(paymentSummary).map(([key, value]) => [key, { integerValue: String(value) }])) } },
       results: { arrayValue: { values: results.map(item => ({ mapValue: { fields: Object.fromEntries(Object.entries(item).map(([key, value]) => [key, value == null ? { nullValue: null } : { stringValue: String(value) }])) } })) } },
       accountCreationPerformed: { booleanValue: false },
       existingUidsOverwritten: { booleanValue: false },
       createdAt: { timestampValue: new Date().toISOString() }
-    }, ["action", "category", "description", "performedByUid", "performedByEmail", "authUsersScanned", "summary", "results", "accountCreationPerformed", "existingUidsOverwritten", "createdAt"]);
-    return json({ ok: true, results, summary, authUsers: authUsers.length, auditId, safety: { accountCreationPerformed: false, existingUidsOverwritten: false, exactEmailMatchOnly: true } }, 200, corsHeaders(request));
+    }, ["action", "category", "description", "performedByUid", "performedByEmail", "authUsersScanned", "summary", "paymentSummary", "results", "accountCreationPerformed", "existingUidsOverwritten", "createdAt"]);
+    return json({ ok: true, results, paymentResults, summary, paymentSummary, authUsers: authUsers.length, auditId, safety: { accountCreationPerformed: false, existingUidsOverwritten: false, exactEmailMatchOnly: true, exactEmployeeRegisterMatchOnly: true } }, 200, corsHeaders(request));
   } catch (error) {
     console.error("Registered identity UID reconciliation failed", { step, error: String(error?.message || error) });
     return json({ ok: false, step, error: String(error?.message || "Registered identity reconciliation failed.") }, Number(error?.status || 0) || 500, corsHeaders(request));
@@ -1302,6 +2654,70 @@ async function actualDataAccessRoute(request, env) {
   }
 }
 
+async function resolveSignatureOfficeContext(request,env,claims,officeStoreToken=null){
+  const mappingAccessToken=officeStoreToken||await getFirestoreAdminAccessToken(env);
+  const uid=String(claims?.user_id||"").trim();
+  const sessionId=String(request.headers.get("x-irpa-access-session")||"").trim();
+  const session=await readAccessAuthoritySession(env,uid,sessionId);
+  if(!session?.authorityRole)throw Object.assign(new Error("Select a verified access authority before using office-owned signing."),{status:403,code:"ACCESS_AUTHORITY_REQUIRED"});
+  const verification=await verifyGatewaySigningAuthority(env,{
+    uid,email:claims?.email||"",token:claims?.token||"",emailVerified:claims?.emailVerified===true||claims?.firebaseClaims?.emailVerified===true,firebaseClaims:claims?.firebaseClaims||{}
+  },session.authorityRole);
+  const sourceCollection=String(verification.authoritySourceCollection||"");
+  const sourceRecordId=String(verification.authoritySourceRecordId||"");
+  const getMapping=async key=>{
+    const raw=await getFirestoreDocument(env,"accessProfileIdentities/"+key,mappingAccessToken);
+    return raw?firestoreDocumentToPlain(raw):null;
+  };
+  const createMapping=async(key,value)=>{
+    const url="https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents/accessProfileIdentities?documentId="+encodeURIComponent(key);
+    const response=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+mappingAccessToken,"Content-Type":"application/json"},body:JSON.stringify({fields:signatureDraftFirestoreValue(value).mapValue.fields})});
+    if(response.status===409)throw Object.assign(new Error("The office profile mapping already exists."),{code:"ALREADY_EXISTS"});
+    if(!response.ok)throw Object.assign(new Error("The office profile mapping could not be persisted."),{status:503,code:"OFFICE_PROFILE_MAPPING_WRITE_FAILED"});
+  };
+  const officeProfileId=await resolveOfficeProfileId({sourceCollection,sourceRecordId,getMapping,createMapping});
+  const folderPath="profileDriveFolders/"+officeProfileId;
+  const folderRaw=await getFirestoreDocument(env,folderPath,mappingAccessToken);
+  const folder=folderRaw?firestoreDocumentToPlain(folderRaw):null;
+  let ownerProfileFolderId=String(folder?.driveFolderId||"").trim();
+  if(folderRaw&&!ownerProfileFolderId)throw Object.assign(new Error("The saved office profile folder mapping is incomplete; it was not overwritten."),{status:409,code:"OFFICE_PROFILE_FOLDER_MAPPING_INVALID"});
+  if(!ownerProfileFolderId){
+    const driveToken=await getDriveAccessToken(env);
+    const governanceRootId=await findOrCreateFolder(env,driveToken,getDriveRootFolderName(env));
+    const officeProfilesRootId=await findOrCreateFolder(env,driveToken,"Office Profiles",governanceRootId,{
+      irpaGovernanceFolder:true,purpose:"Institutional Office Profile Archives"
+    });
+    const folderName="IRPA-OFFICE-"+officeProfileId;
+    const createdFolderId=await findOrCreateFolder(env,driveToken,folderName,officeProfilesRootId,{
+      irpaGovernanceOfficeProfile:true,officeProfileId,sourceCollection,sourceRecordId,
+      authorityRole:session.authorityRole,purpose:"Institutional Office Document Archive"
+    });
+    const folderRecord={
+      profileId:officeProfileId,driveFolderId:createdFolderId,folderName,
+      parentFolderId:officeProfilesRootId,sourceCollection,sourceRecordId,
+      authorityRole:session.authorityRole,purpose:"Institutional Office Document Archive",
+      createdAt:new Date().toISOString()
+    };
+    const folderUrl="https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents/profileDriveFolders?documentId="+encodeURIComponent(officeProfileId);
+    const folderResponse=await fetch(folderUrl,{method:"POST",headers:{Authorization:"Bearer "+mappingAccessToken,"Content-Type":"application/json"},body:JSON.stringify({fields:signatureDraftFirestoreValue(folderRecord).mapValue.fields})});
+    if(folderResponse.status===409){
+      const concurrentRaw=await getFirestoreDocument(env,folderPath,mappingAccessToken);
+      const concurrent=concurrentRaw?firestoreDocumentToPlain(concurrentRaw):null;
+      if(String(concurrent?.driveFolderId||"")!==createdFolderId)throw Object.assign(new Error("A conflicting office profile folder mapping was created concurrently."),{status:409,code:"OFFICE_PROFILE_FOLDER_MAPPING_CONFLICT"});
+      ownerProfileFolderId=String(concurrent.driveFolderId);
+    }else if(!folderResponse.ok){
+      throw Object.assign(new Error("The office Drive folder was created but its Firestore archive mapping could not be saved."),{status:503,code:"OFFICE_PROFILE_FOLDER_MAPPING_WRITE_FAILED"});
+    }else{
+      ownerProfileFolderId=createdFolderId;
+    }
+  }
+  return {
+    session,verification,officeProfileId,ownerProfileFolderId,active:true,
+    readableConfidentialityLevels:Array.isArray(verification.readableConfidentialityLevels)?verification.readableConfidentialityLevels:["L1"],
+    designatedL3:verification.designatedL3===true
+  };
+}
+
 function signatureDraftFirestoreValue(value, key = "") {
   if (value === null || value === undefined) return { nullValue: null };
   if (Array.isArray(value)) return { arrayValue: { values: value.map(item => signatureDraftFirestoreValue(item)) } };
@@ -1356,33 +2772,138 @@ async function systemDiagnosticsRoute(request, env) {
   } catch(error) { return json({...base,error:String(error?.message || error).slice(0,220)},Number(error?.status)||401,corsHeaders(request)); }
 }
 
-async function getSignatureWorkflowListRoute(request, env) {
-  const claims = await authenticateFirebaseRequest(request, env);
-  const actorUid = String(claims.user_id || "").trim();
-  if (!actorUid) return json({ok:false,error:"Authenticated identity is required."},401,corsHeaders(request));
-  const token = await getFirestoreAdminAccessToken(env);
-  const adminProfile = await getFirestoreDocument(env, "adminProfiles/" + actorUid, token);
-  const isAdmin = String(claims.email || "").trim().toLowerCase() === "irpa2412@gmail.com" || Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
-  const query = async (fieldPath, op) => {
-    const response = await fetch("https://firestore.googleapis.com/v1/projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents:runQuery", {
-      method:"POST", headers:{Authorization:"Bearer " + token,"Content-Type":"application/json"},
-      body:JSON.stringify({structuredQuery:{from:[{collectionId:"signatureEnvelopes"}],where:{fieldFilter:{field:{fieldPath},op,value:{stringValue:actorUid}}},limit:100}})
-    });
-    if (!response.ok) throw new Error("Unable to retrieve signing envelopes.");
-    return (await response.json()).filter(row=>row.document).map(row=>row.document);
-  };
-  const rows = isAdmin
-    ? await (async()=>{const response=await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents/signatureEnvelopes?pageSize=100",{headers:{Authorization:"Bearer "+token}});if(!response.ok)throw new Error("Unable to retrieve signing envelopes.");return (await response.json()).documents||[];})()
-    : (await Promise.all([query("participantUids","ARRAY_CONTAINS"),query("ownerUid","EQUAL"),query("senderUid","EQUAL")])).flat();
-  const unique = new Map(rows.map(row=>[String(row.name||"").split("/").pop(),row]));
-  const envelopes = [];
-  for (const [id,row] of unique) {
-    const envelope = {id,...(firestoreDocumentToPlain(row)||{})};
-    const filtered = filterSignatureEnvelopeForCaller(envelope,{authenticatedUid:actorUid,isAdmin});
-    if (filtered.allowed && !["Cancelled","Declined"].includes(String(envelope.status||""))) envelopes.push(filtered.view);
+async function listFirestoreDocumentsByFieldPaged(env,collectionId,fieldName,value,token){
+  const rows=[];
+  let cursor=null,pages=0;
+  while(true){
+    const structuredQuery={from:[{collectionId}],where:{fieldFilter:{field:{fieldPath:fieldName},op:"EQUAL",value:{stringValue:String(value)}}},orderBy:[{field:{fieldPath:"__name__"},direction:"ASCENDING"}],limit:100};
+    if(cursor)structuredQuery.startAt={values:[{referenceValue:cursor}],before:false};
+    const response=await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents:runQuery",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery})});
+    if(!response.ok)throw Object.assign(new Error("Unable to retrieve the office-profile document register."),{status:503,code:"PROFILE_DOCUMENT_REGISTER_UNAVAILABLE"});
+    const payload=await response.json();
+    const page=(payload||[]).filter(row=>row.document).map(row=>row.document);
+    rows.push(...page);pages+=1;
+    if(page.length<100)break;
+    cursor=page[page.length-1].name;
+    if(pages>=500)throw Object.assign(new Error("The office-profile document register exceeded its pagination safety limit."),{status:503,code:"PROFILE_DOCUMENT_REGISTER_LIMIT"});
   }
-  envelopes.sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")));
-  return json({ok:true,envelopes},200,{...corsHeaders(request),"Cache-Control":"no-store"});
+  return rows;
+}
+
+async function getSignatureOfficeDocumentsRoute(request,env){
+  const requestId=crypto.randomUUID();
+  try{
+    const claims=await authenticateFirebaseRequest(request,env);
+    const actorUid=String(claims.user_id||"").trim();
+    if(!actorUid)return json({ok:false,code:"TOKEN_INVALID",requestId},401,corsHeaders(request));
+    if(!officeDocumentAttributionEnabled(env))return json({ok:false,code:"OFFICE_OWNERSHIP_DISABLED",requestId},409,{...corsHeaders(request),"Cache-Control":"no-store"});
+    const token=await getFirestoreAdminAccessToken(env);
+    const officeContext=await resolveSignatureOfficeContext(request,env,claims,token);
+    const [officeRows,personalRows]=await Promise.all([
+      listFirestoreDocumentsByFieldPaged(env,"signatures","profileId",officeContext.officeProfileId,token),
+      listFirestoreDocumentsByFieldPaged(env,"signatures","signerUid",actorUid,token)
+    ]);
+    const rows=[...new Map([...officeRows,...personalRows].map(row=>[String(row.name||""),row])).values()];
+    const documents=[];
+    for(const row of rows){
+      const id=String(row.name||"").split("/").pop();
+      if(!id)continue;
+      const data={id,...(firestoreDocumentToPlain(row)||{})};
+      if(data.personalCopyDeleted===true||!data.signerArchiveUrl)continue;
+      if(!officeDelegationScopeAllowsDocument(officeContext.verification,data))continue;
+      const officeOwned=String(data.ownerProfileId||data.profileId||"")===officeContext.officeProfileId;
+      const personalSigner=String(data.signerUid||"")===actorUid&&data.copyRole!=="OfficeOwner";
+      if(!officeOwned&&!personalSigner)continue;
+      if(officeOwned&&!officeDocumentReadAllowed(data,{profileId:officeContext.officeProfileId,active:true,readableConfidentialityLevels:officeContext.readableConfidentialityLevels,designatedL3:officeContext.designatedL3}))continue;
+      if(personalSigner){
+        const level=resolveOfficeConfidentialityLevel(data);
+        const levels=Array.isArray(officeContext.readableConfidentialityLevels)?officeContext.readableConfidentialityLevels.map(value=>String(value||"").toUpperCase()):["L1"];
+        if(!level||(level!=="L1"&&!levels.includes(level))||(level==="L3"&&officeContext.designatedL3!==true))continue;
+      }
+      const {
+        ownerUid,senderUid,signerUid,signerEmail,signerId,actorUid:recordActorUid,
+        ...safe
+      }=data;
+      documents.push(safe);
+    }
+    documents.sort((a,b)=>{
+      const at=a.signedAt?.seconds?Number(a.signedAt.seconds)*1000:Date.parse(a.signedAt||0);
+      const bt=b.signedAt?.seconds?Number(b.signedAt.seconds)*1000:Date.parse(b.signedAt||0);
+      return bt-at;
+    });
+    return json({ok:true,requestId,profileId:officeContext.officeProfileId,documents},200,{...corsHeaders(request),"Cache-Control":"no-store"});
+  }catch(error){
+    const status=Number(error?.status)||503;
+    const code=String(error?.code||"PROFILE_LOOKUP_FAILED");
+    return json({ok:false,code,requestId},status,corsHeaders(request));
+  }
+}
+
+async function getSignatureWorkflowListRoute(request, env) {
+  const requestId = crypto.randomUUID();
+  let claims;
+  try { claims = await authenticateFirebaseRequest(request, env); }
+  catch (error) {
+    const code = ["TOKEN_INVALID","PROFILE_LOOKUP_FAILED","NOT_ACTIVATED"].includes(error?.code) ? error.code : "TOKEN_INVALID";
+    const status = code === "PROFILE_LOOKUP_FAILED" ? 503 : code === "NOT_ACTIVATED" ? 403 : 401;
+    return json({ok:false,code,requestId},status,corsHeaders(request));
+  }
+  const actorUid = String(claims.user_id || "").trim();
+  if (!actorUid) return json({ok:false,code:"TOKEN_INVALID",requestId},401,corsHeaders(request));
+  try {
+    const token = await getFirestoreAdminAccessToken(env);
+    const officeContext = officeDocumentAttributionEnabled(env) ? await resolveSignatureOfficeContext(request,env,claims,token) : null;
+    const adminProfile = await getFirestoreDocument(env, "adminProfiles/" + actorUid, token);
+    const isAdmin = Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
+    let personalProfile = await getFirestoreDocument(env, "signatureProfiles/" + actorUid, token);
+    if (!personalProfile && claims.email) {
+      const matches = await getFirestoreDocumentsByEmail(env, "signatureProfiles", claims.email, token);
+      personalProfile = matches[0] || null;
+    }
+    const profileFields = personalProfile?.fields || {};
+    const profileEmails = ["email","primaryEmail","secondaryEmail","alternateEmail","personalEmail","workEmail","contactEmail"]
+      .map(key => String(profileFields[key]?.stringValue || "").trim().toLowerCase()).filter(Boolean);
+    if (claims.firebaseClaims?.emailVerified && claims.email) profileEmails.push(String(claims.email).trim().toLowerCase());
+    const authenticatedEmails = [...new Set(profileEmails)];
+    const listCollection = async collectionId => {
+      const rows = [];
+      let pageToken = "";
+      let pages = 0;
+      do {
+        const url = new URL("https://firestore.googleapis.com/v1/projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents/" + collectionId);
+        url.searchParams.set("pageSize","1000");
+        if (pageToken) url.searchParams.set("pageToken",pageToken);
+        const response = await fetch(url.toString(),{headers:{Authorization:"Bearer " + token}});
+        if (!response.ok) throw new Error("Unable to retrieve " + collectionId + " records.");
+        const payload = await response.json();
+        rows.push(...(payload.documents || []));
+        pageToken = payload.nextPageToken || "";
+        pages += 1;
+        if (pages > 500) throw new Error("Collection pagination safety limit exceeded.");
+      } while (pageToken);
+      return rows;
+    };
+    const [signatureRows, legacyRows] = await Promise.all([
+      listCollection("signatureEnvelopes"),
+      listCollection("envelopes")
+    ]);
+    const unique = new Map();
+    for (const row of [...signatureRows,...legacyRows]) {
+      const id = String(row.name || "").split("/").pop();
+      if (id) unique.set(id,row);
+    }
+    const envelopes = [];
+    for (const [id,row] of unique) {
+      const envelope = {id,...(firestoreDocumentToPlain(row)||{})};
+      if(officeContext&&!officeDelegationScopeAllowsDocument(officeContext.verification,envelope))continue;
+      const filtered = filterSignatureEnvelopeForCaller(envelope,{authenticatedUid:actorUid,authenticatedEmails,isAdmin,activeProfileId:officeContext?.officeProfileId||"",activeProfileActive:officeContext?.active===true,readableConfidentialityLevels:officeContext?.readableConfidentialityLevels||["L1"],designatedL3:officeContext?.designatedL3===true});
+      if (filtered.allowed) envelopes.push(filtered.view);
+    }
+    envelopes.sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")));
+    return json({ok:true,requestId,totalScanned:signatureRows.length+legacyRows.length,envelopes},200,{...corsHeaders(request),"Cache-Control":"no-store"});
+  } catch (error) {
+    return json({ok:false,code:"PROFILE_LOOKUP_FAILED",requestId},503,corsHeaders(request));
+  }
 }
 
 async function getSignatureWorkflowViewRoute(request, env) {
@@ -1396,9 +2917,11 @@ async function getSignatureWorkflowViewRoute(request, env) {
   const record = await getFirestoreDocument(env, "signatureEnvelopes/" + envelopeId, token);
   if (!record?.fields) return json({ok:false,error:"Signing envelope not found."},404,corsHeaders(request));
   const envelope = {id:envelopeId,...(firestoreDocumentToPlain(record)||{})};
+  const officeContext = officeDocumentAttributionEnabled(env) ? await resolveSignatureOfficeContext(request,env,claims,token) : null;
   const adminProfile = await getFirestoreDocument(env, "adminProfiles/" + actorUid, token);
-  const isAdmin = String(claims.email || "").trim().toLowerCase() === "irpa2412@gmail.com" || Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
-  const filtered = filterSignatureEnvelopeForCaller(envelope,{authenticatedUid:actorUid,isAdmin});
+  const isAdmin = Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
+  if(officeContext&&!officeDelegationScopeAllowsDocument(officeContext.verification,envelope))return json({ok:false,error:"The active office delegation does not cover this document type."},404,corsHeaders(request));
+  const filtered = filterSignatureEnvelopeForCaller(envelope,{authenticatedUid:actorUid,isAdmin,activeProfileId:officeContext?.officeProfileId||"",activeProfileActive:officeContext?.active===true,readableConfidentialityLevels:officeContext?.readableConfidentialityLevels||["L1"],designatedL3:officeContext?.designatedL3===true});
   if (!filtered.allowed) return json({ok:false,error:"This signing envelope is not available to this account."},404,corsHeaders(request));
   return json({ok:true,envelope:filtered.view,visibilityScope:filtered.scope},200,{...corsHeaders(request),"Cache-Control":"no-store"});
 }
@@ -1416,8 +2939,8 @@ async function addSignerDryRunRoute(request, env) {
   if (!/^[A-Za-z0-9_-]{6,150}$/.test(envelopeId)) return json({ok:false,error:"Invalid envelopeId.",writesPerformed:false},400,cors);
   const token = await getFirestoreAdminAccessToken(env);
   const uid = String(claims.user_id || "");
-  const email = String(claims.email || "").trim().toLowerCase();
-  const admin = email === "irpa2412@gmail.com" || Boolean((await getFirestoreDocument(env,"adminProfiles/"+uid,token))?.fields?.active?.booleanValue === true);
+  const adminProfile = await getFirestoreDocument(env,"adminProfiles/"+uid,token);
+  const admin = Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
   const record = await getFirestoreDocument(env,"signatureEnvelopes/"+envelopeId,token);
   if (!record?.fields) return json({ok:false,error:"Envelope not found or not accessible.",writesPerformed:false},404,cors);
   const envelope = firestoreDocumentToPlain(record) || {};
@@ -1445,12 +2968,18 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     const adminToken = await getFirestoreAdminAccessToken(env);
     step = "Resolve active administrator/member/employee authority";
     const adminProfile = await getFirestoreDocument(env, "adminProfiles/" + uid, adminToken);
-    const activeAdmin = email === "irpa2412@gmail.com" || (adminProfile && adminProfile.fields && adminProfile.fields.active && adminProfile.fields.active.booleanValue === true && adminProfile.fields.role && adminProfile.fields.role.stringValue === "Administrator");
+    const activeAdmin = Boolean(adminProfile && adminProfile.fields && adminProfile.fields.active && adminProfile.fields.active.booleanValue === true && adminProfile.fields.role && adminProfile.fields.role.stringValue === "Administrator");
+    const officeContext = officeDocumentAttributionEnabled(env) ? await resolveSignatureOfficeContext(request,env,claims,adminToken) : null;
+    const officeAttribution = officeContext ? resolveDocumentOfficeAttribution({enabled:true,authenticatedUid:uid,selectedAuthority:officeContext.session.authorityRole,authorityVerification:officeContext.verification,officeProfileId:officeContext.officeProfileId}) : null;
     let member = await getFirestoreDocument(env, "members/" + uid, adminToken);
     if (!member && email) member = (await getFirestoreDocumentsByEmail(env, "members", email, adminToken))[0] || null;
+    let employee = await getFirestoreDocument(env, "employees/" + uid, adminToken);
+    if (!employee && email) employee = (await getFirestoreDocumentsByEmail(env, "employees", email, adminToken))[0] || null;
     const memberStatus = member && member.fields && ((member.fields.status && member.fields.status.stringValue) || (member.fields.registrationStatus && member.fields.registrationStatus.stringValue) || "");
+    const employeeStatus = employee && employee.fields && ((employee.fields.status && employee.fields.status.stringValue) || (employee.fields.employmentStatus && employee.fields.employmentStatus.stringValue) || (employee.fields.registrationStatus && employee.fields.registrationStatus.stringValue) || "");
     const activeMember = Boolean(member && member.fields) && ["Active", "Activated"].includes(memberStatus) && !(member.fields.accountActivated && member.fields.accountActivated.booleanValue === false);
-    if (!activeAdmin && !activeMember) return json({ok:false,step,error:"An active IRPA administrator or member profile is required to save a signing draft."},403,corsHeaders(request));
+    const activeEmployee = Boolean(employee && employee.fields) && ["Active", "Activated"].includes(employeeStatus) && !(employee.fields.accountActivated && employee.fields.accountActivated.booleanValue === false);
+    if (!activeAdmin && !activeMember && !activeEmployee) return json({ok:false,step,error:"An active IRPA administrator, member or employee profile is required to save a signing draft."},403,corsHeaders(request));
     step = "Validate draft and source controlled document";
     const body = await request.json();
     const draft = body && body.draft || {};
@@ -1460,11 +2989,21 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     const source = await getFirestoreDocument(env, "documents/" + documentId, adminToken);
     if (!source || !source.fields) return json({ok:false,step,error:"The selected controlled document was not found."},404,corsHeaders(request));
     const sourceData = firestoreDocumentToPlain(source) || {};
-    if (!signatureDraftOwnershipAllowed(sourceData,uid,activeAdmin)) return json({ok:false,step,error:"Only the source-document owner or an authorized administrator may create a signing draft."},403,corsHeaders(request));
+    const confidentialityLevel=officeAttribution?resolveOfficeConfidentialityLevel(sourceData):null;
+    const sourceClassification=String(sourceData.classification||sourceData.documentClassification||draft.documentClassification||"").trim().toLowerCase();
+    const confidentialRequired=draft.confidentialDocument===true||sourceClassification==="confidential";
+    const declaration=draft.confidentialityDeclaration&&typeof draft.confidentialityDeclaration==="object"?draft.confidentialityDeclaration:null;
+    if(confidentialRequired&&(!declaration||declaration.accepted!==true||declaration.version!=="IRPA-CONFIDENTIAL-SIGNING-1.0"||declaration.text!=="I confirm that this document is confidential and should be handled only by people authorised to access it under IRPA's applicable confidentiality and access controls. I understand that this declaration does not grant access or change existing signing or approval authorities."||declaration.actorUid!==uid))return json({ok:false,step,error:"A valid owner acknowledgement of the IRPA confidential-signing declaration is required before this envelope can be saved."},400,corsHeaders(request));
+    if(officeAttribution&&!confidentialityLevel)return json({ok:false,step,error:"The source document has no supported confidentiality level; office-owned signing is blocked."},409,corsHeaders(request));
+    if(officeContext&&!officeDelegationScopeAllowsDocument(officeContext.verification,sourceData))return json({ok:false,step,error:"The active office delegation does not cover this document type."},403,corsHeaders(request));
+    const sourceOwnershipAllowed=officeAttribution?signatureDraftOwnershipAllowed(sourceData,uid,false,officeAttribution.ownerProfileId):signatureDraftOwnershipAllowed(sourceData,uid,activeAdmin);
+    if (!sourceOwnershipAllowed) return json({ok:false,step,error:"The selected office profile does not own or have access to this source document."},403,corsHeaders(request));
     const existing = await getFirestoreDocument(env, "signatureEnvelopes/" + envelopeId, adminToken);
     const existingData = firestoreDocumentToPlain(existing) || {};
-    if (existing && String(existingData.ownerUid || existingData.senderUid || "") !== uid) return json({ok:false,step,error:"Only the original signing-draft owner may update this envelope."},403,corsHeaders(request));
-    const recipients = Array.isArray(draft.recipients) ? draft.recipients : [];
+    if (existing && officeAttribution && String(existingData.ownerProfileId||"")!==officeAttribution.ownerProfileId) return json({ok:false,step,error:"An existing draft cannot be re-attributed to a different office profile. Preserve it and create a new office-owned draft."},409,corsHeaders(request));
+    if (existing && !officeAttribution && String(existingData.ownerUid || existingData.senderUid || "") !== uid) return json({ok:false,step,error:"Only the original signing-draft owner may update this envelope."},403,corsHeaders(request));
+    let recipients = Array.isArray(draft.recipients) ? draft.recipients : [];
+    if(officeAttribution)recipients=recipients.map(recipient=>String(recipient?.uid||"")===uid?{...recipient,name:officeAttribution.ownerName,title:officeAttribution.ownerTitle,role:officeAttribution.ownerAuthorityRole}:recipient);
     const signingMode = String(draft.signingMode || "Sequential");
     const validationError = validateSignatureDraftRecipients(recipients,signingMode);
     if (validationError) return json({ok:false,step,error:validationError},400,corsHeaders(request));
@@ -1483,12 +3022,12 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     if (!participantUids.includes(uid)) return json({ok:false,step,error:"The authenticated owner must be a participant in the signing envelope."},400,corsHeaders(request));
     if (fields.some(field => field && field.signerUid && !participantUids.includes(String(field.signerUid)))) return json({ok:false,step,error:"Every assigned field must belong to a participant in this envelope."},400,corsHeaders(request));
     const now = new Date().toISOString();
-    const envelope = {...draft,envelopeReference:envelopeId,title:String(draft.title).trim(),documentId,senderUid:uid,senderEmail:email,ownerUid:uid,ownerEmail:email,recordOrigin:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION",trialData:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL",status:"Draft",signingMode,recipients,fields,participantUids,actionUids:Array.from(new Set(fields.map(field=>String(field && field.signerUid || "")).filter(Boolean))),updatedAt:now,...(existing?{}:{createdAt:now})};
+    const envelope = {...draft,envelopeReference:envelopeId,title:String(draft.title).trim(),documentId,senderUid:uid,senderEmail:email,ownerUid:uid,ownerEmail:email,documentClassification:confidentialRequired?"Confidential":draft.documentClassification||sourceData.classification||"Public",confidentialDocument:confidentialRequired,confidentialityDeclaration:confidentialRequired?{accepted:true,version:declaration.version,text:declaration.text,acceptedAt:now,actorUid:uid}:null,...(officeAttribution?{ownerProfileId:officeAttribution.ownerProfileId,ownerProfileFolderId:officeContext.ownerProfileFolderId,confidentialityLevel,ownerAuthorityRole:officeAttribution.ownerAuthorityRole,ownerAuthorityCapacity:officeAttribution.ownerAuthorityCapacity,ownerAuthorityDelegationId:officeAttribution.ownerAuthorityDelegationId,ownerAuthorityActorSourceRecordId:officeAttribution.ownerAuthorityActorSourceRecordId,ownerAuthorityVerificationMethod:officeAttribution.ownerAuthorityVerificationMethod,ownerAuthorityDelegationScope:officeAttribution.ownerAuthorityDelegationScope,ownerAttributionRuleVersion:officeAttribution.ownerAttributionRuleVersion,ownerAuthoritySourceCollection:officeAttribution.ownerAuthoritySourceCollection,ownerAuthoritySourceRecordId:officeAttribution.ownerAuthoritySourceRecordId,ownerName:officeAttribution.ownerName,ownerTitle:officeAttribution.ownerTitle}:{}),recordOrigin:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION",trialData:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL",status:"Draft",signingMode,recipients,fields,participantUids,actionUids:Array.from(new Set(fields.map(field=>String(field && field.signerUid || "")).filter(Boolean))),updatedAt:now,...(existing?{}:{createdAt:now})};
     delete envelope.id;
     step = "Commit envelope, source-document link and audit event atomically";
     const base = "projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents";
     const eventId = "signature-draft-" + Date.now() + "-" + crypto.randomUUID().slice(0,10);
-    const event = {envelopeId,event:"Owner Section Saved",details:{ownerUid:uid,ownerSignatureRequired:ownerSigningEnabled,assignedOwnerSignatureFieldIds:ownerSignatureFields.map(field=>String(field.fieldId||"")),fieldCount:fields.filter(field=>field && field.signerUid===uid).length,recipientCount:recipients.length,writePath:"authenticated-worker"},actorUid:uid,actorEmail:email,createdAt:now};
+    const event = {envelopeId,event:"Owner Section Saved",details:{ownerUid:uid,confidentialDocument:confidentialRequired,confidentialityDeclarationAccepted:confidentialRequired,confidentialityDeclarationVersion:confidentialRequired?declaration.version:null,ownerProfileId:officeAttribution?.ownerProfileId||null,ownerAuthorityRole:officeAttribution?.ownerAuthorityRole||null,ownerAuthorityCapacity:officeAttribution?.ownerAuthorityCapacity||null,ownerSignatureRequired:ownerSigningEnabled,assignedOwnerSignatureFieldIds:ownerSignatureFields.map(field=>String(field.fieldId||"")),fieldCount:fields.filter(field=>field && field.signerUid===uid).length,recipientCount:recipients.length,writePath:"authenticated-worker"},actorUid:uid,actorEmail:email,createdAt:now};
     const docFields = {signatureEnvelopeId:signatureDraftFirestoreValue(envelopeId),signatureReference:signatureDraftFirestoreValue(envelopeId),signatureStatus:signatureDraftFirestoreValue("Draft"),signatureOwnerUid:signatureDraftFirestoreValue(uid),workflowOwnerSectionSaved:signatureDraftFirestoreValue(true),authorizationRequestId:signatureDraftFirestoreValue(draft.authorizationRequestId || null),authorizationReference:signatureDraftFirestoreValue(draft.authorizationReference || null),updatedAt:signatureDraftFirestoreValue(now)};
     const writes = [
       {update:{name:base+"/signatureEnvelopes/"+envelopeId,fields:signatureDraftFirestoreValue(envelope).mapValue.fields},updateMask:{fieldPaths:Object.keys(envelope)},currentDocument:{exists:Boolean(existing)}},
@@ -1571,7 +3110,7 @@ async function mutateSignatureWorkflowEnvelopeRoute(request,env) {
 async function reconcileSignatureDocumentIds(request, env) {
   const claims = await authenticateFirebaseRequest(request, env);
   const adminRecord = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, await getFirestoreAdminAccessToken(env));
-  if (!adminRecord?.fields?.active?.booleanValue && String(claims.email || "").trim().toLowerCase() !== "irpa2412@gmail.com") return json({ok:false,error:"Administrator authorization is required for signature-pathway diagnostics."},403,corsHeaders(request));
+  if (!(adminRecord?.fields?.active?.booleanValue===true && adminRecord?.fields?.role?.stringValue==="Administrator")) return json({ok:false,error:"Administrator authorization is required for signature-pathway diagnostics."},403,corsHeaders(request));
   const body = await request.json().catch(() => ({}));
   if (body?.repairMismatches === true) return json({ok:false,error:"This diagnostic endpoint is read-only. Document and Drive metadata repair is not permitted."},400,corsHeaders(request));
   const dryRun = true;
@@ -1684,8 +3223,8 @@ async function controlledDocumentUploadPolicyCheck(request, env) {
   try {
     const claims = await authenticateFirebaseRequest(request, env);
     step = "Resolve active institutional profile";
-    const { memberRecord, employeeRecord } = await getInstitutionalProfileForUser(env, claims);
-    const adminRecord = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, await getFirestoreAdminAccessToken(env));
+    const { memberRecord, employeeRecord } = await getInstitutionalProfileForUser(env, claims, claims.token);
+    const adminRecord = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, claims.token);
     if (!memberRecord && !employeeRecord && !adminRecord?.fields?.active?.booleanValue) {
       return json({ ok: false, step, error: "An active IRPA member, employee or administrator profile is required for controlled document upload policy checks." }, 403, corsHeaders(request));
     }
@@ -1731,8 +3270,14 @@ async function registerControlledDocumentRecord(request, env) {
   const {memberRecord,employeeRecord} = await getInstitutionalProfileForUser(env,claims);
   const adminToken = await getFirestoreAdminAccessToken(env);
   const adminRecord = await getFirestoreDocument(env,"adminProfiles/"+claims.user_id,adminToken);
-  const isAdmin = String(claims.email||"").toLowerCase()==="irpa2412@gmail.com" || adminRecord?.fields?.active?.booleanValue===true;
+  const isAdmin = adminRecord?.fields?.active?.booleanValue===true && adminRecord?.fields?.role?.stringValue==="Administrator";
   if (!memberRecord && !employeeRecord && !isAdmin) return json({ok:false,error:"An active IRPA member, employee or administrator profile is required."},403,corsHeaders(request));
+  const selectedSessionId=String(request.headers.get("x-irpa-access-session")||"").trim();
+  let officeContext=null;
+  if(selectedSessionId){
+    if(!officeDocumentUploadEnabled(env))return json({ok:false,code:"OFFICE_OWNERSHIP_DISABLED",error:"Office-owned document registration is not enabled; no administrator or personal-profile fallback was used."},409,corsHeaders(request));
+    officeContext=await resolveSignatureOfficeContext(request,env,claims,adminToken);
+  }
   const data = await request.json();
   const documentId = cleanId(data.documentId||"");
   const supplied = data.documentPayload && typeof data.documentPayload==="object" ? data.documentPayload : null;
@@ -1756,7 +3301,7 @@ async function registerControlledDocumentRecord(request, env) {
   const driveFile = await driveFetch(env,driveToken,"/drive/v3/files/"+encodeURIComponent(driveFileId)+"?fields=id,name,parents,description,trashed");
   let driveDescription = {};
   try { driveDescription = JSON.parse(driveFile.description||"{}"); } catch {}
-  if (driveFile.trashed || String(driveFile.id||"")!==driveFileId || String(driveDescription.documentId||"")!==documentId || String(driveDescription.uploadedByUid||"")!==String(claims.user_id||"") || !Array.isArray(driveFile.parents) || !driveFile.parents.includes(archiveFolderId)) {
+  if (driveFile.trashed || String(driveFile.id||"")!==driveFileId || String(driveDescription.documentId||"")!==documentId || String(driveDescription.uploadedByUid||"")!==String(claims.user_id||"") || !Array.isArray(driveFile.parents) || !driveFile.parents.includes(archiveFolderId) || (officeContext && (String(driveDescription.ownerProfileId||"")!==officeContext.officeProfileId || String(driveDescription.ownerProfileFolderId||"")!==officeContext.ownerProfileFolderId))) {
     return json({ok:false,error:"STEP Drive file verification: Drive file ownership, document ID, or archive destination did not match the authenticated upload."},403,corsHeaders(request));
   }
   const gate = await getFirestoreDocument(env,"systemSettings/actualDataAccess",adminToken);
@@ -1764,7 +3309,8 @@ async function registerControlledDocumentRecord(request, env) {
   const actualOpen = gateFields.enabled?.booleanValue===true && gateFields.status?.stringValue==="OPEN" && gateFields.finalTestsAttested?.booleanValue===true;
   const requestedEnvironment = String(data.dataEnvironment||"TRIAL").toUpperCase();
   const recordOrigin = actualOpen && requestedEnvironment==="ACTUAL" && String(supplied.recordOrigin||"").toUpperCase()==="PRODUCTION" ? "PRODUCTION" : "TRIAL";
-  const record = {...supplied,recordOrigin,trialData:recordOrigin==="TRIAL",isTrial:recordOrigin==="TRIAL",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+  const officeAttribution=officeContext?resolveDocumentOfficeAttribution({enabled:true,authenticatedUid:claims.user_id,selectedAuthority:officeContext.session.authorityRole,authorityVerification:officeContext.verification,officeProfileId:officeContext.officeProfileId}):null;
+  const record = {...supplied,...(officeAttribution?{ownerProfileId:officeAttribution.ownerProfileId,profileId:officeAttribution.ownerProfileId,ownerProfileFolderId:officeContext.ownerProfileFolderId,ownerAuthorityRole:officeAttribution.ownerAuthorityRole,ownerAuthorityCapacity:officeAttribution.ownerAuthorityCapacity,ownerAuthorityDelegationId:officeAttribution.ownerAuthorityDelegationId||null,ownerAuthoritySourceCollection:officeAttribution.ownerAuthoritySourceCollection,ownerAuthoritySourceRecordId:officeAttribution.ownerAuthoritySourceRecordId,ownerAttributionRuleVersion:officeAttribution.ownerAttributionRuleVersion}:{}),recordOrigin,trialData:recordOrigin==="TRIAL",isTrial:recordOrigin==="TRIAL",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
   const path = "documents/"+documentId;
   const existing = await getFirestoreDocument(env,path,adminToken);
   if (existing) return json({ok:false,error:"STEP Firestore documents record: this document ID is already registered."},409,corsHeaders(request));
@@ -1777,10 +3323,16 @@ async function registerControlledDocumentRecord(request, env) {
 
 async function uploadControlledDocument(request, env) {
   const claims = await authenticateFirebaseRequest(request, env);
-  const { memberRecord, employeeRecord } = await getInstitutionalProfileForUser(env, claims);
-  const adminRecord = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, await getFirestoreAdminAccessToken(env));
+  const { memberRecord, employeeRecord } = await getInstitutionalProfileForUser(env, claims, claims.token);
+  const adminRecord = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, claims.token);
   if (!memberRecord && !employeeRecord && !adminRecord?.fields?.active?.booleanValue) {
     return json({ok:false,error:"An active IRPA member, employee or administrator profile is required for controlled document upload."},403,corsHeaders(request));
+  }
+  const selectedSessionId=String(request.headers.get("x-irpa-access-session")||"").trim();
+  let officeContext=null;
+  if(selectedSessionId){
+    if(!officeDocumentUploadEnabled(env))return json({ok:false,code:"OFFICE_OWNERSHIP_DISABLED",error:"Office-owned document upload is not enabled; no administrator or personal-profile fallback was used."},409,corsHeaders(request));
+    officeContext=await resolveSignatureOfficeContext(request,env,claims);
   }
   const data = await request.json();
   const fileName = cleanName(data.fileName || "IRPA-governance-document.pdf");
@@ -1815,7 +3367,7 @@ async function uploadControlledDocument(request, env) {
   if (bytes.length !== fileSize) return json({ok:false,error:"Uploaded document size could not be verified."},400,corsHeaders(request));
 
   const accessToken = await getDriveAccessToken(env);
-  const rootId = await findOrCreateFolder(env, accessToken, getDriveRootFolderName(env));
+  const rootId = officeContext ? officeContext.ownerProfileFolderId : await findOrCreateFolder(env, accessToken, getDriveRootFolderName(env));
 
   const archiveRootId = await findOrCreateFolder(env, accessToken, "Document Archives", rootId, {
     irpaGovernanceArchive:true,
@@ -1842,9 +3394,9 @@ async function uploadControlledDocument(request, env) {
     documentReference:reference,
     archiveCategory,
     classification,
-    publicAccess:classification==="Public"
+    publicAccess:classification==="Public" && !officeContext
   });
-  if (classification==="Public") await ensureAnyoneReaderPermission(env,accessToken,categoryFolderId);
+  if (classification==="Public" && !officeContext) await ensureAnyoneReaderPermission(env,accessToken,categoryFolderId);
 
   let governanceRootId = null;
   let governanceClassificationId = null;
@@ -1872,7 +3424,7 @@ async function uploadControlledDocument(request, env) {
       archiveCategory,
       classification
     });
-    if (classification==="Public") await ensureAnyoneReaderPermission(env,accessToken,governanceFolderId);
+    if (classification==="Public" && !officeContext) await ensureAnyoneReaderPermission(env,accessToken,governanceFolderId);
   }
 
   const uploadToFolder = async (folderId, purposeLabel, archiveChannel) => {
@@ -1891,7 +3443,8 @@ async function uploadControlledDocument(request, env) {
         documentReference:reference,
         archiveCategory,
         classification,
-        archiveChannel
+        archiveChannel,
+        ...(officeContext?{ownerProfileId:officeContext.officeProfileId,ownerProfileFolderId:officeContext.ownerProfileFolderId}: {})
       })
     };
     const boundary=`irpa-${crypto.randomUUID()}`;
@@ -1919,7 +3472,8 @@ async function uploadControlledDocument(request, env) {
       fileSize:Number(result.size||fileSize),
       webViewLink:result.webViewLink||`https://drive.google.com/file/d/${result.id}/view`,
       folderId,
-      archiveChannel
+      archiveChannel,
+      ...(officeContext?{ownerProfileId:officeContext.officeProfileId,ownerProfileFolderId:officeContext.ownerProfileFolderId}: {})
     };
   };
 
@@ -1941,15 +3495,16 @@ async function uploadControlledDocument(request, env) {
       folderId:categoryFolderId,
       archiveCategory,
       classification,
-      archivePath:`IRPA Governance System/Document Archives/${archiveCategory}/${classification}/${folderName}`,
+      archivePath:`${officeContext?"Office Profile":"IRPA Governance System"}/Document Archives/${archiveCategory}/${classification}/${folderName}`,
       archiveUidLink:`https://drive.google.com/drive/folders/${encodeURIComponent(categoryFolderId)}`,
       file:categoryFile
     },
+    ...(officeContext?{ownerProfileId:officeContext.officeProfileId,ownerProfileFolderId:officeContext.ownerProfileFolderId}: {}),
     governanceArchive:governanceFile ? {
       rootId:governanceRootId,
       classificationId:governanceClassificationId,
       folderId:governanceFolderId,
-      archivePath:`IRPA Governance System/Board of Directors Governance Archive/${classification}/${folderName}`,
+      archivePath:`${officeContext?"Office Profile":"IRPA Governance System"}/Board of Directors Governance Archive/${classification}/${folderName}`,
       archiveUidLink:`https://drive.google.com/drive/folders/${encodeURIComponent(governanceFolderId)}`,
       file:governanceFile
     } : null
@@ -1976,6 +3531,74 @@ async function authorizeCommunicationMediaDownload(env,claims){
   const roles=[...new Set([...communicationMediaRoleValues(member),...communicationMediaRoleValues(employee)])];
   const active=Boolean((member && (["Active","Activated"].includes(String(member.status||"")) || member?.registrationStatus==="Activated")) || (employee && (["Active","Activated"].includes(String(employee.status||"")) || employee?.employmentStatus==="Active")));
   return Boolean(active&&roles.some(role=>allowed.includes(role)));
+}
+
+async function authorizePersonnelArchiveManager(env,claims,recordType,recordId,subjectUid,subjectEmail){
+  const type=String(recordType||"").trim().toUpperCase();
+  if(!["EMPLOYEE","BOARD_MEMBER"].includes(type))return{allowed:false,reason:"A valid personnel record type is required."};
+  const uid=String(claims?.user_id||"").trim();
+  const email=String(claims?.email||"").trim().toLowerCase();
+  if(!uid)return{allowed:false,reason:"Authenticated institutional identity is required."};
+  const adminToken=await getFirestoreAdminAccessToken(env);
+  const [adminRaw,actorProfiles,targetRaw]=await Promise.all([
+    getFirestoreDocument(env,"adminProfiles/"+uid,adminToken).catch(()=>null),
+    getInstitutionalProfileForUser(env,claims,adminToken).catch(()=>({memberRecord:null,employeeRecord:null})),
+    getFirestoreDocument(env,(type==="EMPLOYEE"?"employees/":"members/")+String(recordId||""),adminToken).catch(()=>null)
+  ]);
+  if(!targetRaw)return{allowed:false,reason:"The target institutional register record was not found."};
+  const admin=firestoreDocumentToPlain(adminRaw)||{};
+  const actor=[firestoreDocumentToPlain(actorProfiles.memberRecord),firestoreDocumentToPlain(actorProfiles.employeeRecord)].filter(Boolean);
+  const target=firestoreDocumentToPlain(targetRaw)||{};
+  const roles=actor.flatMap(p=>[p.role,...(p.roles||[]),...(p.assignedRoles||[]),...(p.selectedRoles||[]),...(p.roleAssignments||[])])
+    .filter(Boolean).flatMap(v=>String(v).split(",").map(x=>x.trim().toLowerCase()));
+  const active=actor.some(p=>[p.status,p.employmentStatus,p.registrationStatus].some(v=>["active","activated"].includes(String(v||"").toLowerCase())));
+  const isAdmin=claims.admin===true||admin.active===true||email===String(env.AUTHORIZED_DRIVE_EMAIL||"").trim().toLowerCase();
+  const executive=roles.includes("executive director");
+  const allowedRole=type==="EMPLOYEE"
+    ? roles.some(r=>["director of finance and administration","director finance and administration","dfa","director human resources","hr manager","hr officer"].includes(r))||executive
+    : roles.some(r=>["board secretary","secretary to the board"].includes(r))||executive;
+  const targetUid=String(target.uid||"").trim();
+  const targetEmail=String(target.email||"").trim().toLowerCase();
+  if(!targetUid)return{allowed:false,reason:"The authoritative institutional register does not yet contain a verified Firebase Authentication UID. Reconcile the registered identity before provisioning an administrative archive."};
+  if(subjectUid&&String(subjectUid).trim()!==targetUid)return{allowed:false,reason:"The requested subject UID does not match the authoritative institutional register."};
+  if(subjectEmail&&targetEmail&&String(subjectEmail).trim().toLowerCase()!==targetEmail)return{allowed:false,reason:"The requested subject email does not match the authoritative institutional register."};
+  if(uid===targetUid||(email&&email===targetEmail))return{allowed:false,reason:"Profile owners cannot administer their own administrative profile or archive."};
+  if(!isAdmin&&(!active||!allowedRole))return{allowed:false,reason:type==="EMPLOYEE"?"HR records custodian authorization is required.":"Board Secretary authorization is required."};
+  if(type==="BOARD_MEMBER"&&!(target.boardMember===true||target.role==="Board Member"||target.boardPosition))return{allowed:false,reason:"The selected record is not a Board Member register entry."};
+  if(type==="EMPLOYEE"&&(target.boardMember===true||target.role==="Board Member"||target.boardPosition))return{allowed:false,reason:"A Board Member record cannot be stored in the employee HR archive."};
+  
+  return{allowed:true,uid,adminToken,target};
+}
+
+async function provisionAdministrativePersonnelArchive(request,env){
+  const claims=await authenticateFirebaseRequest(request,env);
+  const data=await request.json();
+  const recordType=String(data.recordType||"").trim().toUpperCase();
+  const recordId=cleanId(data.recordId||"");
+  if(!recordId)return json({ok:false,error:"An employee or Board Member register record ID is required."},400,corsHeaders(request));
+  const subjectUid=String(data.subjectUid||"").trim();
+  if(!subjectUid)return json({ok:false,error:"A verified registered Firebase Authentication UID is required; register document IDs are not identity UIDs."},400,corsHeaders(request));
+  const subjectEmail=String(data.subjectEmail||"").trim().toLowerCase();
+  const authz=await authorizePersonnelArchiveManager(env,claims,recordType,recordId,subjectUid,subjectEmail);
+  if(!authz.allowed)return json({ok:false,error:authz.reason},403,corsHeaders(request));
+  const accessToken=await getDriveAccessToken(env);
+  const rootId=await findOrCreateFolder(env,accessToken,getDriveRootFolderName(env));
+  const archiveRoot=await findOrCreateFolder(env,accessToken,"HR Google Drive Archive",rootId,{irpaPersonnelArchiveRoot:true,purpose:"IRPA Administrative Personnel Archives",archiveAccess:"Restricted"});
+  const categoryName=recordType==="EMPLOYEE"?"Employees":"Board Members";
+  const custodian=recordType==="EMPLOYEE"?"Director of Finance and Administration (interim HR custodian)":"Board Secretary";
+  const categoryId=await findOrCreateFolder(env,accessToken,categoryName,archiveRoot,{irpaPersonnelArchiveCategory:true,recordType,archiveAccess:"Restricted",custodian});
+  const registrationNumber=cleanName(data.registrationNumber||recordId);
+  const folderName="IRPA-"+(recordType==="EMPLOYEE"?"EMP-":"BOARD-")+cleanName(registrationNumber)+"-"+recordId;
+  const folderId=await findOrCreateFolder(env,accessToken,folderName,categoryId,{
+    irpaPersonnelArchive:true,purpose:"IRPA Administrative Personnel Archive",recordType,recordId,
+    subjectUid,subjectEmail,displayName:cleanName(data.displayName||registrationNumber),
+    custodian,
+    archiveAccess:"Restricted",profileOwnerSharing:false
+  });
+  const folder=await driveFetch(env,accessToken,"/drive/v3/files/"+encodeURIComponent(folderId)+"?fields=id,name,mimeType,description,trashed,parents");
+  const desc=parseDescription(folder.description);
+  if(folder.mimeType!=="application/vnd.google-apps.folder"||folder.trashed||desc.irpaPersonnelArchive!==true||desc.recordType!==recordType||String(desc.recordId)!==recordId||String(desc.subjectUid)!==subjectUid||!(folder.parents||[]).includes(categoryId))return json({ok:false,error:"The restricted personnel archive folder failed ownership and classification verification."},409,corsHeaders(request));
+  return json({ok:true,recordType,recordId,folderId,folderName,archivePath:getDriveRootFolderName(env)+"/HR Google Drive Archive/"+categoryName+"/"+folderName,storageProvider:"Google Drive",custodian:desc.custodian,profileOwnerSharing:false},200,corsHeaders(request));
 }
 
 async function provisionCommunicationMediaArchive(request, env) {
@@ -2117,6 +3740,22 @@ async function download(request, env) {
   const fileId = String(data.fileId || "").trim();
   if (!fileId) return json({ ok: false, error: "Google Drive file ID is required." }, 400, corsHeaders(request));
 
+  let personnelAuthorized=false;
+  let personnelFolderId="";
+  let personnelSubjectUid="";
+  if(data.personnelProfileId&&data.personnelDocumentId){
+    const adminToken=await getFirestoreAdminAccessToken(env);
+    const profileRaw=await getFirestoreDocument(env,"administrativeProfiles/"+cleanId(data.personnelProfileId),adminToken);
+    const documentRaw=await getFirestoreDocument(env,"administrativeProfileDocuments/"+cleanId(data.personnelDocumentId),adminToken);
+    const profile=firestoreDocumentToPlain(profileRaw)||{};
+    const personnelDoc=firestoreDocumentToPlain(documentRaw)||{};
+    personnelFolderId=String(profile.archiveFolderId||"");
+    personnelSubjectUid=String(profile.subjectUid||"");
+    const authz=profileRaw?await authorizePersonnelArchiveManager(env,claims,profile.recordType,profile.subjectRecordId,profile.subjectUid,profile.subjectEmail):{allowed:false};
+    personnelAuthorized=Boolean(authz.allowed&&profile.id!==claims.user_id&&profile.archiveFolderId&&personnelDoc.profileId===data.personnelProfileId&&personnelDoc.fileId===fileId&&personnelDoc.subjectUid===profile.subjectUid&&personnelDoc.recordType===profile.recordType);
+    if(!personnelAuthorized)return json({ok:false,error:"Administrative personnel archive download authorization failed."},403,corsHeaders(request));
+  }
+
   let controlledDocument = null;
   let controlledDocumentFields = {};
   let controlledAdmin = false;
@@ -2135,12 +3774,16 @@ async function download(request, env) {
   }
 
   const accessToken = await getDriveAccessToken(env);
-  const metadata = await driveFetch(env, accessToken, `/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,description`);
+  const metadata = await driveFetch(env, accessToken, `/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,description,parents`);
   const description = parseDescription(metadata.description);
   if (!description?.irpaGovernance) {
     return json({ ok: false, error: "The requested file is not an IRPA governance document." }, 403, corsHeaders(request));
   }
   const purpose = String(description.purpose || "");
+  if(purpose==="IRPA Personnel Archive"&&(!personnelAuthorized||!personnelFolderId||!personnelSubjectUid||String(description.ownerUid||"")!==personnelSubjectUid||!Array.isArray(metadata.parents)||!metadata.parents.includes(personnelFolderId)||!data.personnelProfileId)){
+    return json({ok:false,error:"Administrative personnel archive download authorization failed."},403,corsHeaders(request));
+  }
+
   if ((purpose === "Controlled Documents" || purpose === "Board of Directors Governance Documents") &&
       controlledDocument && String(controlledDocumentFields.driveFileId?.stringValue || controlledDocumentFields.fileId?.stringValue || "") === fileId &&
       String(description.documentId || "") !== cleanId(data.documentId || "")) {
@@ -2226,8 +3869,7 @@ async function downloadSignatureFile(request, env) {
   const recordDriveId = String(documentFields.driveFileId?.stringValue || documentFields.fileId?.stringValue || "");
   const adminProfile = await getFirestoreDocument(env, "adminProfiles/" + claims.user_id, firestoreAdminToken);
   const isAdministrator = (Boolean(adminProfile?.fields?.active?.booleanValue)
-    && String(adminProfile?.fields?.role?.stringValue || "") === "Administrator")
-    || String(claims.email || "").trim().toLowerCase() === "irpa2412@gmail.com";
+    && String(adminProfile?.fields?.role?.stringValue || "") === "Administrator");
   const actor = String(claims.user_id || "");
   const owner = String(envelopeFields.ownerUid?.stringValue || "");
   const sender = String(envelopeFields.senderUid?.stringValue || "");
@@ -2664,6 +4306,13 @@ async function ensureAnyoneReaderPermission(env, accessToken, folderId) {
 
 async function ensureSignedDocumentArchive(request, env) {
   const claims = await authenticateFirebaseRequest(request, env);
+  const selectedSessionId=String(request.headers.get("x-irpa-access-session")||"").trim();
+  let officeContext=null;
+  if(selectedSessionId){
+    const adminToken=await getFirestoreAdminAccessToken(env);
+    if(!officeDocumentAttributionEnabled(env))return json({ok:false,code:"OFFICE_OWNERSHIP_DISABLED",error:"Office-owned signed-document archive is not enabled; no personal-profile fallback was used."},409,corsHeaders(request));
+    officeContext=await resolveSignatureOfficeContext(request,env,claims,adminToken);
+  }
   const data = await request.json();
   const documentId = cleanId(data.documentId || "");
   if (!documentId) return json({ok:false,error:"Document UID is required."},400,corsHeaders(request));
@@ -2688,7 +4337,7 @@ async function ensureSignedDocumentArchive(request, env) {
   if (!allowedClassifications.includes(classification)) return json({ok:false,error:"Invalid document access classification."},400,corsHeaders(request));
 
   const accessToken = await getDriveAccessToken(env);
-  const rootId = await findOrCreateFolder(env, accessToken, getDriveRootFolderName(env));
+  const rootId = officeContext ? officeContext.ownerProfileFolderId : await findOrCreateFolder(env, accessToken, getDriveRootFolderName(env));
   const signedRootId = await findOrCreateFolder(env, accessToken, "Signed Documents Archive", rootId, {
     irpaGovernanceArchive:true,
     purpose:"Signed Documents Archive"
@@ -2714,9 +4363,9 @@ async function ensureSignedDocumentArchive(request, env) {
     documentReference:reference,
     archiveCategory,
     classification,
-    publicAccess:classification==="Public"
+    publicAccess:classification==="Public" && !officeContext
   });
-  if (classification==="Public") await ensureAnyoneReaderPermission(env,accessToken,folderId);
+  if (classification==="Public" && !officeContext) await ensureAnyoneReaderPermission(env,accessToken,folderId);
 
   let governanceRootId=null;
   let governanceClassificationId=null;
@@ -2744,7 +4393,7 @@ async function ensureSignedDocumentArchive(request, env) {
       archiveCategory,
       classification
     });
-    if (classification==="Public") await ensureAnyoneReaderPermission(env,accessToken,governanceFolderId);
+    if (classification==="Public" && !officeContext) await ensureAnyoneReaderPermission(env,accessToken,governanceFolderId);
   }
 
   return json({
@@ -2756,15 +4405,16 @@ async function ensureSignedDocumentArchive(request, env) {
     classificationId,
     archiveCategory,
     classification,
-    archivePath:`IRPA Governance System/Signed Documents Archive/${archiveCategory}/${classification}/${folderName}`,
+    archivePath:`${officeContext?"Office Profile":"IRPA Governance System"}/Signed Documents Archive/${archiveCategory}/${classification}/${folderName}`,
     archiveUidLink:`https://drive.google.com/drive/folders/${encodeURIComponent(folderId)}`,
     archiveCategoryUidLink:`https://drive.google.com/drive/folders/${encodeURIComponent(categoryId)}`,
-    archiveAccess:classification==="Public"?"Public":"Restricted",
+    archiveAccess:officeContext?"Restricted":classification==="Public"?"Public":"Restricted",
+    ...(officeContext?{ownerProfileId:officeContext.officeProfileId,profileId:officeContext.officeProfileId,ownerProfileFolderId:officeContext.ownerProfileFolderId,ownerAuthorityRole:officeContext.verification.authorityRole,ownerAuthorityCapacity:officeContext.verification.authorityCapacity||"holder",ownerAuthorityDelegationId:officeContext.verification.authorityDelegationId||null}: {}),
     governanceArchive:governanceFolderId ? {
       rootId:governanceRootId,
       classificationId:governanceClassificationId,
       folderId:governanceFolderId,
-      archivePath:`IRPA Governance System/Board of Directors Governance Archive/${classification}/Signed Documents/${folderName}`,
+      archivePath:`${officeContext?"Office Profile":"IRPA Governance System"}/Board of Directors Governance Archive/${classification}/Signed Documents/${folderName}`,
       archiveUidLink:`https://drive.google.com/drive/folders/${encodeURIComponent(governanceFolderId)}`
     } : null
   },200,corsHeaders(request));
@@ -3027,7 +4677,7 @@ async function sendSignatureInvitation(request, env) {
   const subject = validateMailHeader("IRPA Digital Board Governance — Signature Invitation", "Subject");
   const appUrl = String(env.IRPA_APP_URL || "https://irpa-digital-board-governance.web.app").replace(/\/$/,"");
   const link = `${appUrl}/?signEnvelope=${encodeURIComponent(envelopeId)}`;
-  const text = `Dear ${name || "IRPA Signer"},\n\nYou have been invited to participate in a document-signing workflow in the IRPA Digital Board Governance System.\n\nAssigned action: ${role}\n\nOpen the secure signing invitation:\n${link}\n\nRegards,\nIRPA Administration\ninfo@irpa.or.tz`;
+  const text = `Dear ${name || "IRPA Signer"},\n\nYou have been invited to participate in a document-signing workflow in the IRPA Digital Board Governance System.\n\nAssigned action: ${role}\n\nOpen the secure signing invitation:\n${link}\n\nRegards,\nIRPA Administration`;
   const htmlBody = `<!doctype html><html><body style="font-family:Arial,sans-serif;line-height:1.6;color:#1f2937"><h2>IRPA Digital Board Governance</h2><p>Dear ${escapeMailHtml(name || "IRPA Signer")},</p><p>You have been invited to participate in a document-signing workflow.</p><p><strong>Assigned action:</strong> ${escapeMailHtml(role)}</p><p><a href="${escapeMailHtml(link)}">Open Secure Signing Invitation</a></p><p>Regards,<br>IRPA Administration</p></body></html>`;
   const queuedAt = new Date().toISOString();
   await updateFirestoreDocument(env, `signatureEnvelopes/${envelopeId}`, await getFirestoreAdminAccessToken(env), {
@@ -3484,7 +5134,7 @@ async function findOrCreateFolder(env, accessToken, name, parentId = null, descr
     `name='${safeName}'`,
     "mimeType='application/vnd.google-apps.folder'",
     "trashed=false",
-    parentId ? `'${parentId}' in parents` : null
+    parentId ? `'${parentId}' in parents` : "'root' in parents"
   ].filter(Boolean).join(" and ");
   const listed = await driveFetch(env, accessToken, `/drive/v3/files?q=${encodeURIComponent(q)}&spaces=drive&pageSize=10&fields=files(id,name,parents)`);
   if (listed.files?.[0]?.id) return listed.files[0].id;
@@ -3519,49 +5169,54 @@ async function driveFetch(env, accessToken, path, options = {}) {
 
 async function authenticateFirebaseRequest(request, env, options = {}) {
   const header = request.headers.get("Authorization") || "";
-  const match = header.match(/^Bearer\s+(.+)$/i);
-  if (!match) throw new Error("Firebase authentication is required.");
+  const match = header.match(/^Bearer\s+([^\s]+)$/i);
+  if (!match) {
+    const error = new Error("Firebase authentication is required.");
+    error.status = 401;
+    error.code = "TOKEN_INVALID";
+    error.requestId = crypto.randomUUID();
+    throw error;
+  }
 
-  const token = match[1];
-  const parts = token.split(".");
-  if (parts.length !== 3) throw new Error("Invalid Firebase ID token.");
+  let payload;
+  try {
+    const jwks = await getFirebaseJwks();
+    const keySet = createLocalJWKSet({ keys: Object.values(jwks) });
+    const verified = await jwtVerify(match[1], keySet, {
+      issuer: `https://securetoken.google.com/${getFirebaseProjectId(env)}`,
+      audience: getFirebaseProjectId(env),
+      algorithms: ["RS256"],
+      requiredClaims: ["exp", "sub", "aud", "iss"],
+      clockTolerance: 5
+    });
+    payload = verified.payload;
+  } catch (cause) {
+    const error = new Error("Firebase ID token is invalid, expired, or not issued for this production project.");
+    error.status = 401;
+    error.code = "TOKEN_INVALID";
+    error.requestId = crypto.randomUUID();
+    error.cause = cause;
+    throw error;
+  }
 
-  const headerPart = JSON.parse(base64UrlDecode(parts[0]));
-  const payload = JSON.parse(base64UrlDecode(parts[1]));
-  const now = Math.floor(Date.now() / 1000);
-  if (payload.iss !== `https://securetoken.google.com/${getFirebaseProjectId(env)}`) throw new Error("Invalid Firebase token issuer.");
-  if (payload.aud !== getFirebaseProjectId(env)) throw new Error("Invalid Firebase token audience.");
-  if (!payload.sub || Number(payload.exp || 0) <= now) throw new Error("Firebase token is expired.");
-
-  const jwks = await getFirebaseJwks();
-  const jwk = jwks[headerPart.kid];
-  if (!jwk) throw new Error("Firebase token signing key not found.");
-
-  const key = await crypto.subtle.importKey(
-    "jwk",
-    jwk,
-    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-    false,
-    ["verify"]
-  );
-  const valid = await crypto.subtle.verify(
-    "RSASSA-PKCS1-v1_5",
-    key,
-    base64UrlBytes(parts[2]),
-    new TextEncoder().encode(`${parts[0]}.${parts[1]}`)
-  );
-  if (!valid) throw new Error("Invalid Firebase ID token signature.");
-
+  const uid = String(payload.user_id || payload.sub || "").trim();
+  if (!uid || uid !== String(payload.sub || "").trim()) {
+    const error = new Error("Firebase ID token subject is invalid.");
+    error.status = 401;
+    error.code = "TOKEN_INVALID";
+    throw error;
+  }
   const claims = {
-    token,
-    user_id: payload.user_id || payload.sub,
-    email: payload.email || null,
+    token: match[1],
+    user_id: uid,
+    email: typeof payload.email === "string" ? payload.email : null,
     firebaseClaims: {
       admin: payload.admin === true,
       irpaRoles: Array.isArray(payload.irpaRoles) ? payload.irpaRoles : [],
       name: payload.name || "",
       phoneNumber: payload.phone_number || "",
-      emailDeliveryService: payload.irpaEmailDeliveryService === true
+      emailDeliveryService: payload.irpaEmailDeliveryService === true,
+      emailVerified: payload.email_verified === true
     }
   };
   if (options.skipActivation !== true) await assertActivatedPortalUser(claims, env);
@@ -3569,62 +5224,30 @@ async function authenticateFirebaseRequest(request, env, options = {}) {
 }
 
 async function assertActivatedPortalUser(claims, env) {
-  const admin = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, claims.token);
-  if (admin?.fields?.active?.booleanValue === true) return;
-
-  // Invitation activation preserves the canonical institutional record ID
-  // and attaches the authenticated Firebase UID to that record. Some older
-  // authorization paths incorrectly assumed the institutional document ID
-  // was always identical to the Firebase UID. Resolve the same UID-first,
-  // email-fallback profile used by upload authorization so activated
-  // invitees are not rejected before the storage layer.
-  const { memberRecord, employeeRecord } = await getInstitutionalProfileForUser(env, claims);
-  const memberActivated = memberRecord && (
-    memberRecord.fields?.registrationStatus?.stringValue === "Activated" ||
-    memberRecord.fields?.status?.stringValue === "Activated" ||
-    memberRecord.fields?.accountActivated?.booleanValue === true
-  );
-  const employeeActive = employeeRecord && (
-    employeeRecord.fields?.registrationStatus?.stringValue === "Activated" ||
-    employeeRecord.fields?.status?.stringValue === "Active" ||
-    employeeRecord.fields?.employmentStatus?.stringValue === "Active"
-  ) && employeeRecord.fields?.accountActivated?.booleanValue !== false;
-
-  if (!memberActivated && !employeeActive) {
+  try {
+    const identity = await resolveActivatedIdentity({
+      env, claims, getFirestoreAdminAccessToken, getFirestoreDocument,
+      getInstitutionalProfileForUser, getFirestoreDocumentsByEmail
+    });
+    if (identity.activated) return;
     const error = new Error("IRPA_INVITATION_FAILURE:PORTAL_ACTIVATION_REQUIRED");
     error.status = 403;
+    error.code = "NOT_ACTIVATED";
+    error.requestId = crypto.randomUUID();
+    throw error;
+  } catch (cause) {
+    if (cause?.code === "NOT_ACTIVATED") throw cause;
+    const capacity = isFirestoreCapacityFailure(cause);
+    const error = new Error(capacity
+      ? "IRPA identity verification service is temporarily at capacity."
+      : "Portal activation profile lookup failed.");
+    error.status = 503;
+    error.code = capacity ? "PROFILE_LOOKUP_CAPACITY" : "PROFILE_LOOKUP_FAILED";
+    error.requestId = crypto.randomUUID();
+    error.cause = cause;
     throw error;
   }
 }
-
-async function getFirebaseJwks() {
-  if (jwksCache && Date.now() - jwksFetchedAt < 60 * 60 * 1000) {
-    return jwksCache;
-  }
-
-  const response = await fetch(
-    "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
-  );
-
-  if (!response.ok) {
-    throw new Error("Unable to retrieve Firebase signing keys.");
-  }
-
-  const data = await response.json();
-
-  if (!Array.isArray(data.keys) || data.keys.length === 0) {
-    throw new Error("Firebase signing keys were not returned.");
-  }
-
-  jwksCache = Object.fromEntries(
-    data.keys.map((key) => [key.kid, key])
-  );
-
-  jwksFetchedAt = Date.now();
-
-  return jwksCache;
-}
-
 
 async function queryFirestoreByEmail(env, collectionName, fieldName, email, firebaseToken) {
   const value = String(email || "").trim().toLowerCase();
@@ -3689,6 +5312,36 @@ async function getFirestoreDocumentsByField(env, collectionName, fieldName, valu
   return rows.filter(row => row.document).map(row => row.document);
 }
 
+async function getFirestoreDocumentsByFieldIn(env, collectionName, fieldName, values, firebaseToken, limit = 500) {
+  const options = [...new Set((Array.isArray(values) ? values : []).map(value => String(value ?? "").trim()).filter(Boolean))];
+  if (!options.length) return [];
+  if (options.length > 30) throw new Error("Firestore IN queries support at most 30 values.");
+  const response = await fetch(
+    `https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents:runQuery`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${firebaseToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ structuredQuery: {
+        from: [{ collectionId: collectionName }],
+        where: { fieldFilter: {
+          field: { fieldPath: fieldName },
+          op: "IN",
+          value: { arrayValue: { values: options.map(value => ({ stringValue: value })) } }
+        } },
+        limit: Math.min(1000, Math.max(1, Number(limit) || 500))
+      }})
+    }
+  );
+  if (!response.ok) {
+    const error = new Error("Unable to query the Firestore register.");
+    error.status = response.status;
+    error.code = "firestore-query-in-" + response.status;
+    throw error;
+  }
+  const rows = await response.json();
+  return rows.filter(row => row.document).map(row => row.document);
+}
+
 async function getFirestoreDocumentsByEmail(env, collectionName, email, firebaseToken) {
   const normalizedEmail = String(email || "").trim().toLowerCase();
   if (!normalizedEmail) return [];
@@ -3715,20 +5368,29 @@ async function getFirestoreDocumentsByEmail(env, collectionName, email, firebase
       })
     }
   );
-  if (!response.ok) throw new Error("Unable to verify the Firestore institutional profile.");
+  if (!response.ok) {
+    const failure = await response.clone().json().catch(() => ({}));
+    const googleError = failure?.error || {};
+    const code = String(googleError.status || "UNKNOWN").replaceAll("\r", " ").replaceAll("\n", " ").slice(0, 80);
+    const message = String(googleError.message || "No Firestore error message returned").replaceAll("\r", " ").replaceAll("\n", " ").slice(0, 240);
+    const error = new Error("Firestore " + collectionName + " email lookup failed: HTTP " + response.status + " " + code + " " + message);
+    error.status = response.status;
+    error.code = code;
+    throw error;
+  }
   const rows = await response.json();
   return rows.filter(row => row.document).map(row => row.document);
 }
 
-async function getInstitutionalProfileForUser(env, claims) {
+async function getInstitutionalProfileForUser(env, claims, token = claims?.token) {
   const uid = claims.user_id;
   const email = String(claims.email || "").trim().toLowerCase();
-  const directMember = await getFirestoreDocument(env, `members/${uid}`, claims.token);
-  const directEmployee = await getFirestoreDocument(env, `employees/${uid}`, claims.token);
+  const directMember = await getFirestoreDocument(env, `members/${uid}`, token);
+  const directEmployee = await getFirestoreDocument(env, `employees/${uid}`, token);
   if (directMember || directEmployee) return { memberRecord: directMember, employeeRecord: directEmployee };
   const [memberMatches, employeeMatches] = await Promise.all([
-    getFirestoreDocumentsByEmail(env, "members", email, claims.token),
-    getFirestoreDocumentsByEmail(env, "employees", email, claims.token)
+    getFirestoreDocumentsByEmail(env, "members", email, token),
+    getFirestoreDocumentsByEmail(env, "employees", email, token)
   ]);
   return {
     memberRecord: memberMatches[0] || null,
@@ -3783,7 +5445,10 @@ async function getFirestoreAdminAccessToken(env) {
   let diagnosticStep = "token creation";
   let serviceAccount;
   try {
-    serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON || "");
+    const storedCredential = env.FIREBASE_SERVICE_ACCOUNT && typeof env.FIREBASE_SERVICE_ACCOUNT.get === "function"
+      ? await env.FIREBASE_SERVICE_ACCOUNT.get()
+      : env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    serviceAccount = JSON.parse(typeof storedCredential === "string" ? storedCredential : "");
   } catch {
     throw new Error("Privileged Firestore identity is not configured correctly.");
   }
@@ -3877,6 +5542,100 @@ export async function commitFirestoreDocumentAndAudit(env, documentId, _firebase
   return response.json();
 }
 
+
+export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUid,ownerEmail,department,portal,registrationNumber,fixtureDocumentId},{getProjectId=getFirebaseProjectId,getAdminToken=getFirestoreAdminAccessToken,fetchImpl=fetch}={}) {
+  const project=getProjectId(env),token=await getAdminToken(env);
+  const specId=String(type||"").replace(/[^A-Z0-9_]/g,"");
+  if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(specId)||!Number.isInteger(year)||year<2000||year>9999)throw new Error("Invalid IRPA document type or year.");
+  const code={PROCUREMENT_REQUEST:"PRQ",REQUEST_FOR_QUOTATION:"RFQ",PURCHASE_ORDER:"PO",GOODS_SERVICES_RECEIVED_NOTE:"GRN",DELIVERY_NOTE:"DN",PAYMENT_VOUCHER:"PV",DONOR_INVOICE_FUND_REQUEST:"DFR",DONOR_INVOICE:"INV",CASH_RECEIPT:"CR",INVOICE:"INV",EXPENSE_CLAIM_TRAVEL_AUTHORISATION:"ETA",PETTY_CASH_IMPREST_VOUCHER:"PCV",PETTY_CASH_VOUCHER:"PCVCH",DONOR_FINANCIAL_REPORT:"DFRPT",STAFF_APPLICATION:"SA",DOCUMENT_REGISTER:"REG"}[specId];
+  if(!code)throw new Error("Unsupported IRPA document type.");
+  // Applicable invoice records share the public IRPA-INV reference namespace.
+  // Keep the legacy supplier counter document ID so existing sequence history is preserved.
+  const counterId=code==="INV"?"IRPA-INVOICE-"+year:"IRPA-"+specId+"-"+year;
+  const counterName=`projects/${project}/databases/(default)/documents/documentSequences/${counterId}`;
+  for(let attempt=0;attempt<6;attempt++){
+    const begun=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:beginTransaction`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({options:{readWrite:{}}})});
+    if(!begun.ok)throw new Error("Unable to begin IRPA document issuance transaction.");
+    const {transaction}=await begun.json();
+    const read=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:batchGet`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({documents:[counterName],transaction})});
+    if(!read.ok)throw new Error("Unable to read the IRPA document sequence transactionally.");
+    const rows=await read.json(),found=rows.find(x=>x.found)?.found;
+    const next=Number(found?.fields?.lastSequence?.integerValue||0)+1;
+    if(!Number.isSafeInteger(next)||next<1)throw new Error("Invalid IRPA document sequence counter.");
+    const reference=`IRPA-${code}-${year}-${String(next).padStart(6,"0")}`;
+    const documentId=fixtureDocumentId||("IRPA-"+crypto.randomUUID().replace(/-/g,"").slice(0,24).toUpperCase());
+    const tokenBytes=crypto.getRandomValues(new Uint8Array(30));
+    const verificationToken=btoa(String.fromCharCode(...tokenBytes)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/g,"");
+    const tokenDigest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verificationToken));
+    const verificationTokenHash=Array.from(new Uint8Array(tokenDigest),b=>b.toString(16).padStart(2,"0")).join("");
+    const issuedAt=new Date().toISOString();
+    const record={...fields,documentId,reference,documentType:specId,documentTypeCode:code,sequence:next,sequenceYear:year,ownerUid,ownerEmail:ownerEmail||null,department:department||null,portal,registrationNumber:registrationNumber||null,fixture:Boolean(fixtureDocumentId),verificationTokenHash,issuedAt,status:"WORKING",issuanceStatus:"PENDING_PDF",approvalStatus:"PENDING",createdAt:issuedAt,updatedAt:issuedAt};
+    const auditId=Date.now()+"-"+crypto.randomUUID();
+    const audit={action:"IRPA_DOCUMENT_ISSUED",collection:"documents",recordId:documentId,details:{documentType:specId,reference,sequence:next,year},actorUid:ownerUid,actorEmail:ownerEmail||null,createdAt:issuedAt};
+    const fs=(value)=>{if(value===null||value===undefined)return{nullValue:null};if(typeof value==="boolean")return{booleanValue:value};if(typeof value==="number"&&Number.isInteger(value))return{integerValue:String(value)};if(typeof value==="number")return{doubleValue:value};if(Array.isArray(value))return{arrayValue:{values:value.map(fs)}};if(typeof value==="object")return{mapValue:{fields:Object.fromEntries(Object.entries(value).map(([k,v])=>[k,fs(v)]))}};return{stringValue:String(value)}};
+    const fieldsToFs=value=>Object.fromEntries(Object.entries(value).filter(([,v])=>v!==undefined).map(([k,v])=>[k,fs(v)]));
+    const counterWrite={update:{name:counterName,fields:{documentType:{stringValue:code==="INV"?"INVOICE_SEQUENCE":specId},year:{integerValue:String(year)},lastSequence:{integerValue:String(next)},updatedAt:{timestampValue:issuedAt}}}};
+    counterWrite.currentDocument=found?{updateTime:found.updateTime}:{exists:false};
+    const writes=[counterWrite,{update:{name:`projects/${project}/databases/(default)/documents/documents/${documentId}`,fields:fieldsToFs(record)},currentDocument:{exists:false}},{update:{name:`projects/${project}/databases/(default)/documents/audit/${auditId}`,fields:fieldsToFs(audit)},currentDocument:{exists:false}}];
+    const committed=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:commit`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({transaction,writes})});
+    if(committed.ok)return{...record,verificationToken,amountInWords:fields.amountInWords||null};
+    const failure=await committed.json().catch(()=>({}));
+    if(committed.status!==409&&failure?.error?.status!=="ABORTED")throw new Error("Atomic IRPA document issuance failed: "+String(failure?.error?.message||committed.status).slice(0,240));
+  }
+  throw new Error("IRPA document issuance contention exceeded retry limit.");
+}
+
+export async function findIrpaDocumentByReference(env,reference,{getProjectId=getFirebaseProjectId,getAdminToken=getFirestoreAdminAccessToken,fetchImpl=fetch}={}) {
+  const value=String(reference||"").trim();
+  if(!/^IRPA-[A-Z0-9_]+-\d{4}-\d{6}$/.test(value))return null;
+  const project=getProjectId(env),token=await getAdminToken(env);
+  const response=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:runQuery`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery:{from:[{collectionId:"documents"}],where:{fieldFilter:{field:{fieldPath:"reference"},op:"EQUAL",value:{stringValue:value}}},limit:1}})});
+  if(!response.ok)throw new Error("Unable to validate the linked IRPA document reference.");
+  const rows=await response.json(),raw=rows.find(x=>x.document)?.document;
+  return raw?firestoreDocumentToPlain(raw):null;
+}
+
+export async function verifyIrpaDocumentToken(env,tokenValue,{getProjectId=getFirebaseProjectId,getAdminToken=getFirestoreAdminAccessToken,fetchImpl=fetch}={}) {
+  const token=String(tokenValue||"").trim();
+  if(!/^[A-Za-z0-9_-]{40}$/.test(token))return null;
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+  const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+  const project=getProjectId(env),adminToken=await getAdminToken(env);
+  const response=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:runQuery`,{method:"POST",headers:{Authorization:`Bearer ${adminToken}`,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery:{from:[{collectionId:"documents"}],where:{fieldFilter:{field:{fieldPath:"verificationTokenHash"},op:"EQUAL",value:{stringValue:hash}}},limit:1}})});
+  if(!response.ok)throw new Error("Unable to verify the IRPA document token.");
+  const rows=await response.json(),raw=rows.find(x=>x.document)?.document;
+  if(!raw)return null;
+  const data=firestoreDocumentToPlain(raw)||{};
+  const lifecycleStatus=String(data.status||"WORKING"),issuanceStatus=String(data.issuanceStatus||"ISSUED");
+  const revoked=["VOID","REVOKED","CANCELLED"].includes(lifecycleStatus)||issuanceStatus==="VOID";
+  const amount=Number.isFinite(Number(data.amount))?Number(data.amount):null;
+  const valid=issuanceStatus==="ISSUED"&&!revoked;
+  const documentType=String(data.documentType||"");
+  const documentSpec=IRPA_DOCUMENT_TYPES[documentType];
+  // Report only fields defined for this document type and actually stored on
+  // the issued record; never invent missing travel or approval information.
+  const documentDetails=Object.fromEntries((documentSpec?.fields||[])
+    .filter(key=>Object.prototype.hasOwnProperty.call(data,key))
+    .map(key=>[key,data[key]])
+    .filter(([,value])=>value!==null&&value!==undefined&&value!==""));
+  const approvalStatus=revoked?"VOID":String(data.approvalStatus||"PENDING").toUpperCase();
+  const approvedBy=typeof documentDetails.approvedBy==="string"?documentDetails.approvedBy:null;
+  return{
+    valid,
+    organizationName:"Improvement of Rangeland in Pastoral Areas (IRPA)",
+    authenticityStatus:valid?"VALID":(revoked?"VOID":"NOT ISSUED"),
+    reference:data.reference||null,
+    documentType,
+    documentTypeLabel:documentSpec?.label||documentType||null,
+    issuedAt:data.issuedAt||null,
+    amount,
+    currency:amount===null?null:(data.currency||null),
+    status:approvalStatus,
+    approvalDetails:{status:approvalStatus,approvedAt:data.approvedAt||null,approvedBy},
+    documentDetails
+  };
+}
+
 async function recordDocumentLifecycleFailure(env, claims, documentId, action, details = {}) {
   const firebaseToken = await getFirestoreAdminAccessToken(env);
   const base = `projects/${getFirebaseProjectId(env)}/databases/(default)/documents`;
@@ -3936,6 +5695,33 @@ async function getFirestoreDocument(env, path, firebaseToken) {
     throw new Error(`Firestore GET ${path} failed: HTTP ${response.status} ${googleStatus} ${googleMessage}`);
   }
   return response.json();
+}
+
+async function listFirestoreCollectionDocuments(env, collectionName, firebaseToken) {
+  const rows = [];
+  let pageToken = "";
+  let pages = 0;
+  do {
+    const url = new URL(`https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents/${encodeURIComponent(collectionName)}`);
+    url.searchParams.set("pageSize", "1000");
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+    const response = await fetch(url.toString(), { headers: { Authorization: `Bearer ${firebaseToken}` } });
+    if (!response.ok) {
+      const error = new Error(`Unable to retrieve Firestore collection ${collectionName}.`);
+      error.status = response.status;
+      error.code = "FIRESTORE_COLLECTION_LIST_FAILED";
+      throw error;
+    }
+    const payload = await response.json();
+    for (const document of payload.documents || []) {
+      const id = String(document.name || "").split("/").pop();
+      if (id) rows.push({ ...(firestoreDocumentToPlain(document) || {}), id });
+    }
+    pageToken = payload.nextPageToken || "";
+    pages += 1;
+    if (pages > 500) throw new Error("Firestore collection pagination safety limit exceeded.");
+  } while (pageToken);
+  return rows;
 }
 
 function firestoreMapArray(field) {
@@ -4058,15 +5844,17 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+// Staging origins https://irpa-dbg-staging-a73ec.web.app and https://irpa-dbg-staging-a73ec.firebaseapp.com are intentionally excluded from this production CORS allowlist.
 function corsHeaders(request) {
   const origin = request.headers.get("Origin") || "";
-  const allowed = origin === "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev" || origin === "https://irpa.or.tz" || origin === "https://www.irpa.or.tz" || origin === "https://irpa-digital-board-governance.web.app" || origin === "https://irpa-digital-board-governance.firebaseapp.com" || origin === "http://localhost:5173" || origin === "https://staging.irpa.or.tz" || origin === "https://irpa-dgb-meeting-room-staging.irpa-governance.workers.dev" || origin === "https://irpa-dbg-staging-a73ec.web.app" || origin === "https://irpa-dbg-staging-a73ec.firebaseapp.com";
+  const allowed = origin === "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev" || origin === "https://irpa.or.tz" || origin === "https://www.irpa.or.tz" || origin === "https://irpa-digital-board-governance.web.app" || origin === "https://irpa-digital-board-governance.firebaseapp.com";
   return {
     "Access-Control-Allow-Origin": allowed ? origin : "https://irpa.or.tz",
-    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-IRPA-Invitation-Version, x-signing-token",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-IRPA-Invitation-Version, x-signing-token, x-irpa-stamp-ink-mode, x-irpa-stamp-ink-color, x-irpa-access-session, X-Payment-Session",
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    "Access-Control-Expose-Headers": "x-irpa-stamp-enabled, x-irpa-stamp-sha256",
     "Vary": "Origin"
   };
 }
 
-export { EsignRecordDurableObject };
+export { EsignRecordDurableObject, ExternalFormDeliveryDurableObject, PaymentSheetProcessingDurableObject };

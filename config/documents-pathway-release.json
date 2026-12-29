@@ -1,0 +1,11 @@
+{
+  "gateway": {
+    "documentsV2": false,
+    "mode": "disabled",
+    "canaryUids": []
+  },
+  "frontend": {
+    "documentsV2": false
+  }
+}
+

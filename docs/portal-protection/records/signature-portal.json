@@ -6,7 +6,7 @@
     "affectedPortals": [
       "Signature Portal"
     ],
-    "reason": "Owner-authorised Signature Portal finalisation recovery for IRPA-ENV-2026-11501354. Record each finalisation stage and provide a zero-write sandbox diagnosis before any controlled retry.",
+    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries. The pre-existing shared readability stylesheet remains limited to the seven registered portal owners; GIS Mapping is independently included only for its renewed three-path contrast scope. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Owner-authorised Email-link E-signature pathway replacement. New envelopes select the already implemented reusable v2 module; existing envelope module values and historical invitations remain unchanged.\nOwner-authorised co-owner scope for the shared daily-attendance owner-first signing handoff: src/firebase/meetingAttendanceSigning.js routes the authenticated owner to GatewaySigningPortal via gatewayToken. This shared file is independently covered by the Meeting Portal owner-first signing scope and both portals' lock tests.\nOwner approval on 2026-12-25: payment-only Confidential Payment Sheet Signing (PDF) scope as recorded in docs/signature-recovery/confidential-payment-sheet-signing-change-record-2026-12-25.md. This explicit amendment authorizes new payment-sheet PDF construction/masking, hashes, payer-controlled payment terms, encrypted particulars, payment verification, isolated signer copies, Gateway routes/storage, UI and tests only; preserve all non-payment signing behavior. No rules publication, flags, merge, deployment or production data.\nPayment signer and owner collection links are dispatched inside the existing Signature Portal component using its existing portal deep-link mechanism; the shared application shell is unchanged.",
     "files": [
       "docs/portal-protection/records/signature-portal.json",
       "docs/portal-protection/windows/signature-portal.json",
@@ -22,9 +22,45 @@
       "drive-gateway/src/signing.mjs",
       "drive-gateway/tests/signature-finalisation-recovery.test.mjs",
       "tests/signature-recovery-owner-panel-finalisation.test.mjs",
-      "docs/signature-recovery/finalisation-recovery-change-record-2026-11-22.md"
+      "docs/signature-recovery/finalisation-recovery-change-record-2026-11-22.md",
+      "src/firebase/signatureStorage.js",
+      "drive-gateway/src/router.mjs",
+      "drive-gateway/src/signatureDistribution.mjs",
+      "drive-gateway/tests/completed-document-route.test.mjs",
+      "drive-gateway/src/index.js",
+      "drive-gateway/tests/signature-distribution.test.mjs",
+      "docs/signature-recovery/signature-email-link-distribution-change-record-2026-11-24.md",
+      "src/App.jsx",
+      "scripts/meeting-portal-fixture-isolation-guard.sh",
+      "scripts/portal-protection-smoke.mjs",
+      "src/components/SharedDocumentUpload.jsx",
+      "src/styles/portal-readability-standard.css",
+      "src/firebase/auth.js",
+      "src/styles/tokens.css",
+      "src/components/DocumentRetrievalAccessPoint.jsx",
+      "firestore.rules",
+      "src/components/FinanceAccountingEngine.jsx",
+      "src/components/FinanceDonorControlCockpit.jsx",
+      "src/components/DonorFunderRelations.jsx",
+      "drive-gateway/src/emailSigning/",
+      "drive-gateway/src/emailSigningLinks.mjs",
+      "drive-gateway/tests/email-signing-contract.test.mjs",
+      "drive-gateway/tests/email-signing-links.test.mjs",
+      "drive-gateway/tests/email-signing-links.integration.test.mjs",
+      "drive-gateway/tests/e2e.test.mjs",
+      "src/pages/EmailSigningReadOnlyPage.jsx",
+      ".github/workflows/email-signing-contract.yml",
+      "src/firebase/meetingAttendanceSigning.js",
+      "drive-gateway/src/paymentSheet.mjs",
+      "drive-gateway/tests/payment-sheet.test.mjs",
+      "docs/signature-recovery/confidential-payment-sheet-signing-change-record-2026-12-25.md",
+      "src/utils/paymentSheetRaster.mjs",
+      "tests/payment-sheet-raster.test.mjs",
+      "src/pages/ConfidentialPaymentSheetPalette.jsx",
+      "src/utils/signature/paymentSheetRoute.mjs",
+      "tests/payment-sheet-route.test.mjs"
     ],
-    "expectedEffect": "The recovery panel records finalisation stage outcomes for PDF_BUILD, HASH, ARCHIVE, CERTIFICATE and DISTRIBUTION with sanitised error codes/messages; a sandboxed Diagnose finalisation action reports each stage without writes. A second PR adds backup-first, audited, rate-limited owner/admin retry with seven-day undo and no direct Completed assignment.",
+    "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\nThe shared daily-attendance owner-first signing handoff uses GatewaySigningPortal via gatewayToken for the authenticated owner; external invited signers continue through EmailSigningReadOnlyPage via emailSignToken.\nPayment-only workflows use separate signer copies and payment-specific rules. No source-PDF disclosure to signers; non-payment envelopes retain the existing pathway.\nPayment signer and owner collection links mount only within Signature Portal through the existing portal deep-link; no shared application-shell routing or non-payment signing behavior changes.",
     "prohibitedChanges": [
       "Do not touch, redo, reassign, overwrite or delete any existing signature, signer record, signature stamp, signing audit event or stored source hash.",
       "Do not change signing rules, tokens, link format, sessions, signer identity, field assignment or stamping/PDF-building logic.",
@@ -32,14 +68,36 @@
       "Dry run must use isolated in-memory/sandbox dependencies and perform zero writes to the envelope, signing audit chain, archive, cryptographic evidence store or Google Drive.",
       "Do not change Firestore rules, secrets, environment variables, SMTP settings, Worker bindings, credentials or branch protection.",
       "Do not set Completed directly; only the existing normal finalisation flow may set Completed after every required step succeeds.",
-      "Do not bypass branch protection, required checks, portal-protection checks or production deployment approvals."
+      "Do not bypass branch protection, required checks, portal-protection checks or production deployment approvals.",
+      "Do not alter this portal's internal source, data model, business rules or role permissions.",
+      "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
+      "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
+      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests.",
+      "Do not change scripts/portal-protection-check.mjs or any required gate.",
+      "Do not change Firestore rules, authentication, role grants, signatures, audit history, retention, existing documents, envelopes or Drive objects.",
+      "Do not bypass required checks, portal lock tests, production canaries or rollback controls.",
+      "Do not alter authentication, authorization, portal routing, data models or business workflows.",
+      "Do not apply this stylesheet to GIS Mapping until its independent ownership contract is reconciled.",
+      "Do not weaken portal lock tests, security gates or production deployment controls.",
+      "Do not alter portal-specific authorization, permissions, data models or business workflows.",
+      "Do not introduce a synthetic identity or audit fixture into production builds.",
+      "Do not change Firestore rules, role grants, archive classifications, lifecycle transitions, stored records or Drive objects.",
+      "Do not modify any non-Finance collection rules, schema, or permissions.",
+      "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
+      "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
+      "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
+      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls.",
+      "Do not change the existing signer-facing feature set, signing rules, signing order, signer identity, field assignment, stamps, signatures, PDF, hashes, certificates, archive writes or audit records.",
+      "Do not change token format/hash custody, envelope/signer binding, session lifecycle, resend rules/eligibility or SMTP settings; enable only the already implemented reusable email-link pathway for new envelopes.",
+      "Do not migrate, rewrite, revoke, delete or otherwise mutate existing envelopes, signer records, invitations, signatures, audit history or completed PDFs."
     ],
     "lockTests": [
       "tests/signature-field-assignment-setup.test.mjs",
       "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
       "tests/signature-firestore-diagnostics.test.mjs",
-      "tests/signature-recovery-owner-panel-readonly.test.mjs — GET-only, endpoint allowlist, no persistence/action API, no direct completion.",
-      "drive-gateway/tests/signature-recovery.test.mjs — queue/evidence/preview preserve the complete envelope and signing evidence snapshot; access telemetry is stored separately."
+      "drive-gateway/tests/payment-sheet.test.mjs",
+      "tests/payment-sheet-raster.test.mjs",
+      "tests/payment-sheet-route.test.mjs"
     ],
     "fileEffects": [
       {
@@ -85,12 +143,65 @@
       {
         "path": "docs/signature-recovery/pr-partial-evidence-change-record-2026-11-22.md",
         "expectedEffect": "Records exact request sequence, source findings, scope, prohibited changes, baseline/rollback, validation limitations and deployment evidence status for SR-2026-11-22-01."
+      },
+      {
+        "path": "drive-gateway/src/signatureDistribution.mjs",
+        "expectedEffect": "Uses stable owner/signer-position recipient keys, preserves one legacy email-keyed record for one participant, sends every invited signer position independently, records per-attempt SMTP stages, retries known transient failures at most three times, and never retries ambiguous accepted-or-not outcomes. Email and My Documents retry trails are isolated; a failure in one does not block the other."
+      },
+      {
+        "path": "drive-gateway/src/index.js",
+        "expectedEffect": "Passes the existing Cloudflare SMTP transport stage callback through completion email delivery; no SMTP host, port, credentials, secrets or bindings change."
+      },
+      {
+        "path": "drive-gateway/tests/signature-distribution.test.mjs",
+        "expectedEffect": "Covers automatic bounded retry, stage audit, duplicate-email signer positions, invited-but-not-signed recipients, and preservation of independent manual retry behavior."
+      },
+      {
+        "path": "docs/signature-recovery/signature-email-link-distribution-change-record-2026-11-24.md",
+        "expectedEffect": "Records source findings, owner-approved scope, manual backup preservation, exact files and validation/release gates."
+      },
+      {
+        "path": "docs/signature-recovery/finalisation-recovery-change-record-2026-11-22.md",
+        "expectedEffect": "Appends the owner-authorised automatic email-link distribution repair decision and records that existing manual backup and recovery controls remain unchanged."
+      },
+      {
+        "path": "drive-gateway/src/emailSigning/",
+        "expectedEffect": "Uses the already implemented reusable email-link token and session lifecycle for newly created email-link envelopes; existing envelopes retain their recorded module."
+      },
+      {
+        "path": "drive-gateway/src/emailSigningLinks.mjs",
+        "expectedEffect": "Retains legacy token helpers for compatibility with envelopes already issued before the pathway switch."
+      },
+      {
+        "path": "drive-gateway/src/signing.mjs",
+        "expectedEffect": "Selects v2 for new email-link envelopes and preserves unconditional duplicate UID protection, signer positions and existing resend semantics."
+      },
+      {
+        "path": "drive-gateway/src/index.js",
+        "expectedEffect": "Maintains read-only invitation preview/PDF routes and explicit POST session creation on the existing Gateway."
+      },
+      {
+        "path": "src/pages/EmailSigningReadOnlyPage.jsx",
+        "expectedEffect": "Preserves external signer invitation preview, explicit Open Document to Sign session creation, field completion and submission."
+      },
+      {
+        "path": "drive-gateway/tests/e2e.test.mjs",
+        "expectedEffect": "Confirms new Gateway envelopes persist the reusable v2 module and existing signing flow tests still pass."
+      },
+      {
+        "path": "src/utils/signature/paymentSheetRoute.mjs",
+        "expectedEffect": "Resolves exactly one payment signer or owner collection route and rejects ambiguous dual-token links; does not alter non-payment routes."
+      },
+      {
+        "path": "tests/payment-sheet-route.test.mjs",
+        "expectedEffect": "Verifies ordinary Signature Portal navigation, signer invitation routing, owner collection routing and fail-closed handling of ambiguous links."
       }
     ]
   },
   "baseline": {
-    "commit": "25ddcc6d8f89b6a4103c37a254fbd2af0c26febe",
-    "rollbackCommit": "25ddcc6d8f89b6a4103c37a254fbd2af0c26febe"
+    "commit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
+    "rollbackCommit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
+    "evidencePullRequest": 1098
   },
   "validation": {
     "baselineSmoke": "PASS",
@@ -99,17 +210,24 @@
     },
     "fullRegression": "PASS",
     "evidence": [
-      "baseline smoke PASS — run 45039296254, job 137259916753, baseline commit 25ddcc6d8f89b6a4103c37a254fbd2af0c26febe — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/45039296254/job/137259916753",
-      "full regression PASS — run 45039296254, job 137259917115, npm run test:all executed inside Firestore emulator, baseline commit 25ddcc6d8f89b6a4103c37a254fbd2af0c26febe — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/45039296254/job/137259917115",
-      "Signature Portal portal smoke PASS — run 45039296254, job 137259917010, baseline commit 25ddcc6d8f89b6a4103c37a254fbd2af0c26febe — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/45039296254/job/137259917010",
       "PR-head owner panel GET-only guard PASS — run 45039296254, job 137259917010, code-bearing PR head 09a13716cc64f42a033eac662d40a3406b6ad45b",
       "PR-head Gateway no-mutation regression PASS — run 45039296254, job 137259917010, code-bearing PR head 09a13716cc64f42a033eac662d40a3406b6ad45b",
       "Initial evidence attempt FAIL — run 45038527520, job 137257570674: 15 subtests in tests/meeting-category-firestore-rules.test.cjs failed to initialise because Firestore emulator host/port was not started. Corrected workflow now starts the Firestore emulator; complete rerun 45039296254 job 137259917115 PASS.",
-      "Earlier uncorrected attempt run 45038527520: baseline smoke PASS (job 137257570878); Signature Portal smoke PASS (job 137257570841); full regression FAIL (job 137257570674). This failed attempt is retained for transparency."
+      "baseline smoke for Signature Portal on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320801",
+      "full regression for Signature Portal on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320468",
+      "Signature Portal portal smoke on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320801"
     ],
     "behaviourDifferences": [
       "Owner-facing, read-only recovery assessment panel is mounted in Signature Portal.",
-      "Recovery access telemetry is separated from envelope records; assessment GETs preserve the original envelope and signing audit chain."
+      "Recovery access telemetry is separated from envelope records; assessment GETs preserve the original envelope and signing audit chain.",
+      "The shared application shell exposes Meeting Portal navigation to all Members/Employees register identities independent of status or selected authority; no internal portal workflow or authorization boundary is changed.",
+      "The cross-portal browser fixture isolation guard is a shared validation dependency and changes no runtime portal behavior.",
+      "A shared authenticated-shell panel exposes the independent working-relationship and reporting workflow across all portal contexts; it does not modify portal-specific authority, permissions or business logic.",
+      "Presentation-only readability stylesheet will be loaded for registered non-GIS portal pages; no workflow or data behaviour is changed.",
+      "Shared light-theme and blue-theme semantic token values improve text and placeholder contrast.",
+      "Sign-in email and password controls receive explicit programmatic labels without changing authentication decisions.",
+      "Synthetic Administrator identity is enabled only in the contrast audit workflow build, never in production.",
+      "Finance-only shared rules/components changed; this portal's registered behavior and lock-test expectations remain unchanged."
     ],
     "prHeadCommit": "25afb42da83ead7f33719792fe93dbac8130c0b2",
     "prHeadRuns": [
@@ -250,6 +368,125 @@
       "command": "approve",
       "reason": "Extend the Signature Portal repair scope to make recovery queue, evidence assessment and preview GET requests strictly non-mutating: move recovery-access telemetry out of envelope records into a separate recoveryAccessEvents store. Preserve the original signing audit chain, signatures, signer identities, fields, tokens, hashes, certificates, archive records and all signing/finalisation behavior.",
       "prNumber": 895
+    },
+    {
+      "at": "2026-11-24T06:25:00Z",
+      "action": "owner-authorised-scope-amendment-for-completed-document-tracking",
+      "pullRequest": 948,
+      "files": [
+        "src/pages/SignaturePlatform.jsx",
+        "src/firebase/signatureStorage.js",
+        "drive-gateway/src/router.mjs",
+        "drive-gateway/src/signatureDistribution.mjs",
+        "drive-gateway/tests/completed-document-route.test.mjs"
+      ],
+      "prohibitedBehaviorUnchanged": true
+    },
+    {
+      "at": "2026-11-27T19:18:44.436Z",
+      "action": "owner-authorised shared protection-cycle diagnostic visibility extension",
+      "files": [
+        "scripts/portal-protection-smoke.mjs"
+      ],
+      "reason": "Expose complete failing portal smoke diagnostics without bypassing or weakening any portal lock tests."
+    },
+    {
+      "at": "2026-12-06T18:19:15.000Z",
+      "action": "Executive Director-approved 72-hour repair-window renewal for PR #1098",
+      "files": [
+        "src/components/SharedDocumentUpload.jsx"
+      ],
+      "reason": "Verify shared Documents Pathway behavior and retain the existing legacy fallback without weakening portal-specific controls."
+    },
+    {
+      "at": "2026-12-08T04:34:01.916Z",
+      "expiresAt": "2026-12-11T04:34:01.916Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal documents pathway rebuild, canary verification and rollout",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1128#issuecomment-7506032213",
+      "command": "renew",
+      "reason": "documents pathway rebuild, canary verification and rollout",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-14T08:41:43.461Z",
+      "expiresAt": "2026-12-17T08:41:43.461Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692632740",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-14T08:44:12.972Z",
+      "expiresAt": "2026-12-17T08:44:12.972Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692692048",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-17T20:37:05.369Z",
+      "expiresAt": "2026-12-20T20:37:05.369Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal I am authorizing the extension of 72 more hours for PR #1356",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820178400",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1356",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-18T06:19:54.123Z",
+      "expiresAt": "2026-12-21T06:19:54.123Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal I am authorizing the extension of 72 more hours for PR #1369",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832176351",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1369",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-21T10:57:56.431Z",
+      "expiresAt": "2026-12-24T10:57:56.431Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal narrow shared client helper scope for owner-controlled personal signing-portal deletion; preserve all existing signing and archive invariants and Signature Portal lock tests.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1477#issuecomment-7909755916",
+      "command": "renew",
+      "reason": "narrow shared client helper scope for owner-controlled personal signing-portal deletion; preserve all existing signing and archive invariants and Signature Portal lock tests.",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-24T13:40:40.666Z",
+      "expiresAt": "2026-12-27T13:40:40.666Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal Continue the approved cross-portal readability and information architecture repair in PR #1588; preserve existing scope, prohibitions, baseline evidence and lock tests.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1588#issuecomment-8034675213",
+      "command": "renew",
+      "reason": "Continue the approved cross-portal readability and information architecture repair in PR #1588; preserve existing scope, prohibitions, baseline evidence and lock tests.",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-27T07:02:39.616Z",
+      "expiresAt": "2026-12-30T07:02:39.616Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114415035",
+      "command": "renew",
+      "reason": "Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-27T22:03:16.595Z",
+      "expiresAt": "2026-12-30T22:03:16.595Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal Keep the Signature Portal repair window open for 72 hours for the owner-directed payment-sheet testing work: keep the payment authorisation pane persistently visible with an explanatory empty state; add the registered IT Specialist role as a requester without hard-coded person/email; and test IT Specialist creation and dispatch, signer signing, and authoriser decision. Preserve existing requester roles, signer privacy, authoriser workflow and email-link signing. No Firestore rules, secrets or flags.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1652#issuecomment-8131554669",
+      "command": "renew",
+      "reason": "Keep the Signature Portal repair window open for 72 hours for the owner-directed payment-sheet testing work: keep the payment authorisation pane persistently visible with an explanatory empty state; add the registered IT Specialist role as a requester without hard-coded person/email; and test IT Specialist creation and dispatch, signer signing, and authoriser decision. Preserve existing requester roles, signer privacy, authoriser workflow and email-link signing. No Firestore rules, secrets or flags.",
+      "prNumber": null
     }
   ],
   "repairWindow": {
@@ -409,15 +646,348 @@
         "rateLimitPerHour": 3,
         "neverSetCompletedDirectly": true
       }
+    },
+    {
+      "changeId": "SR-2026-11-24-01",
+      "status": "owner-approved-scope-amendment",
+      "approvedAt": "2026-11-24T08:11:25Z",
+      "ownerDecision": "Repair automatic distribution in the signature email-link e-signature system without affecting available systems; preserve existing manual backup designs.",
+      "sourceFindings": [
+        "Recipient selection deduplicates by normalized email, merging distinct signer positions that share an address.",
+        "Recipient selection filters to Signed signers and excludes invited signer positions not in Signed state.",
+        "Completion email delivery bypasses the existing bounded retry helper and makes one automatic attempt; the retry endpoint is separate and owner-triggered.",
+        "The completion email callback does not pass smtpSend's existing onStage callback, so individual SMTP stage evidence is not persisted.",
+        "Personal My Documents copies are restricted to Signed signers with a profile UID."
+      ],
+      "approvedScope": {
+        "files": [
+          "drive-gateway/src/signatureDistribution.mjs",
+          "drive-gateway/src/index.js",
+          "drive-gateway/tests/signature-distribution.test.mjs"
+        ],
+        "recipientIdentity": "Stable document-owner identity and one stable signer-position identity per envelope signer ID; never deduplicate by email.",
+        "recipients": "Document owner plus every invited signer/email-link assignment in the envelope; forwarded-link holders are not added as recipients.",
+        "retries": "At most three automatic attempts for known transient/pre-submit failures and explicit SMTP 4xx rate-limit responses. Authentication, invalid recipient, mailbox-full, permanent failures and ambiguous SUBMIT outcomes are not retried.",
+        "audit": "Persist bounded, sanitised per-attempt BUILD_MESSAGE, SMTP_CONNECT, SMTP_AUTH, RCPT_ACCEPTED and SUBMIT stage outcomes.",
+        "personalCopies": "Keep one independent My Documents copy per eligible profile UID, including profile holders among invited signer positions; email-only participants continue to receive email without a profile copy.",
+        "manualBackup": "Do not remove, redesign, disable or replace existing manual tracking, first-send/retry controls, recovery assessment, backup-first retry, or fallback paths."
+      },
+      "invariants": [
+        "Completed remains independent of email delivery.",
+        "No changes to signatures, signer identity, tokens, links, sessions, fields, stamping, PDF building, hashes, certificates or authoritative archive writes.",
+        "No Firestore rules, SMTP settings, secrets, Worker bindings, credentials or production envelope mutations.",
+        "Sent and Unknown outcomes are not automatically resent; ambiguous SUBMIT outcomes remain Unknown.",
+        "Manual backup and recovery designs remain intact."
+      ],
+      "validation": {
+        "sourceReview": "PASS",
+        "automatedTests": "PENDING",
+        "prChecks": "PENDING",
+        "productionDeployment": "NOT_AUTHORIZED",
+        "liveDeliveryVerification": "NOT_RUN"
+      }
     }
   ],
   "activeAmendment": {
-    "ownerDecision": "Do not move Completed after distribution. Completed is independent of email delivery; implement envelope-level distribution status and failed-recipient-only resend in its own PR.",
-    "files": [
-      "drive-gateway/src/signatureDistribution.mjs",
-      "drive-gateway/src/signing.mjs",
-      "src/pages/SignatureRecoveryOwnerPanel.jsx"
+    "id": "SIGNATURE-GATEWAY-UI-EXIT-FIT-2026-12-22",
+    "createdAt": "2026-12-22T16:54:00Z",
+    "affectedPortals": [
+      "Signature Portal"
     ],
-    "expectedEffect": "First PR stage recording and zero-write dry run; second PR envelope-level distribution status and failed-recipient-only resend; third PR backup-first audited retry. Completed remains independent of email delivery."
-  }
+    "reason": "Owner instructions on 2026-12-22: preserve the authenticated Gateway signing procedure; restore the white presentation and explicit exit procedure; include every assigned field in finalization; and enforce no submission without completion. The same active Signature Portal window also records the D56 shared client transport change: the existing Signature Platform fetch layer forwards the selected office authority session to its Gateway requests; no shared storage helper or Meeting Portal runtime behavior is changed. Additional owner-approved testing work (28 December 2026): persistent Payment Sheet authorisation pane with explanatory empty state; register-backed Member/Employee requester resolution including IT Specialist; isolated IT Specialist create/send, signer sign and authoriser decision test. Existing requester roles, signer privacy, authoriser steps and email-link signing remain unchanged.",
+    "files": [
+      "src/App.jsx",
+      "src/components/OrganisationalRelationshipSupport.jsx",
+      "firestore.rules",
+      "scripts/meeting-portal-fixture-isolation-guard.sh",
+      "src/pages/OrganisationalWorkingRelationships.jsx",
+      "src/governance/organisationalRelationships.js",
+      "src/pages/AuthorizationWorkflow.jsx",
+      "src/firebase/authorizationWorkflow.js",
+      "src/firebase/workflowLinks.js",
+      "src/pages/GatewaySigningPortal.jsx",
+      "drive-gateway/src/signing.mjs",
+      "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
+      "tests/signature-gateway-signing-pathway.test.mjs",
+      "src/firebase/signaturePlatform.js",
+      "src/utils/signature/signature-portal.css",
+      "src/pages/SignaturePlatform.jsx",
+      "src/components/PaymentSheetSignaturePad.jsx",
+      "src/pages/PaymentSheetAuthorisationInbox.jsx",
+      "drive-gateway/src/paymentSheetRouter.mjs",
+      "drive-gateway/src/featureModuleDispatcher.mjs",
+      "drive-gateway/tests/payment-sheet-structured-route.test.mjs",
+      "drive-gateway/tests/feature-module-dispatcher.test.mjs",
+      "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs",
+      "drive-gateway/tests/payment-sheet-durable-object.workerd.test.mjs",
+      "tests/signature-palette-signer-management.test.mjs",
+      "tests/browser/signature-type-palette-gate.spec.mjs",
+      "tests/browser/signature-type-palette-harness.jsx",
+      "tests/payment-sheet-fixtures/gateway-server.mjs",
+      "docs/portal-protection/records/signature-portal.json",
+      "docs/portal-protection/windows/signature-portal.json",
+      "drive-gateway/src/index.js",
+      "drive-gateway/src/paymentSheet.mjs",
+      "drive-gateway/tests/payment-sheet.test.mjs",
+      "src/pages/SignaturePlatformWithUpload.jsx"
+    ],
+    "expectedEffect": "The Gateway keeps its existing authenticated session and signing workflow, displays a white interface with a visible leave-session control, constrains signature previews to assigned boxes, requires every assigned Signature/Initials/Text/Number/Comment/Remarks/Name/Title/Checkbox/Date field to be complete before submission, sends a date value that the Gateway replaces with its authoritative server timestamp, persists all completed signer field values for PDF finalization, and rejects incomplete submissions server-side. This PR also adds a distinct confidential-document declaration to the Signature Portal's Prepare Envelope workflow: the authenticated document owner must acknowledge the declaration before a confidential draft is accepted; the version, declaration text, timestamp and actor UID are persisted and restored, and Gateway independently validates the acknowledgement. Existing ordinary signing, payment-sheet masking declarations and external-signature prerequisite declarations remain separate. The Payment Sheet authorisation pane remains visible when no rows are waiting and explains whether the signed-in user lacks current ED/delegation authority or there are simply no signed rows. Payment Sheet palette access and create/send are resolved against an active Member/Employee register identity; the role recorded for the requester is taken from that register, including IT Specialist, with no person/email allowlist. Existing requester roles, signer privacy, authoriser workflow and email-link routes remain unchanged.",
+    "prohibitedChanges": [
+      "Do not change Gateway token format, authentication, signer identity, assignment, signing order, session validation, consent or submission authorization.",
+      "Do not change the 100% per-page signature setting, PDF stamping geometry, hashes, certificates, audit chain, archive or distribution semantics; only ensure all assigned completed field values reach the existing PDF finalizer.",
+      "Do not mutate or revoke existing envelopes, signer records, invitations, signatures, completed PDFs or stored evidence.",
+      "Do not weaken profile-based server authorization, document classification/owner/department/role checks or download SHA-256 verification.",
+      "Do not change Firestore rules, Worker routes, secrets, environment variables, SMTP settings, Worker bindings or production data.",
+      "Do not weaken required tests, portal-protection checks, branch protection, production canaries or rollback controls.",
+      "Shared shell, organisational relationship, authorisation workflow and Firestore dependency files are listed for inherited cross-portal governance coverage only; do not modify them in this repair.",
+      "Do not change ordinary signing identity, signer assignment, signing order, tokens, sessions, signatures, PDF stamping, hashes, certificates, archive or distribution semantics.",
+      "Do not merge the confidential-document declaration with the separate confidential payment-sheet masking declaration or external-signature prerequisite declaration.",
+      "Do not change Firestore rules, secrets, environment variables, Worker bindings, production flags, actual-data access settings or production data.",
+      "Do not remove existing requester roles or restrict active registered IRPA Members or Employees by office title.",
+      "Do not alter signer privacy, own-row-only access, authoriser decision steps or the existing email-link signing system."
+    ],
+    "lockTests": [
+      "tests/signature-gateway-signing-pathway.test.mjs",
+      "tests/signature-field-assignment-setup.test.mjs",
+      "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
+      "tests/signature-firestore-diagnostics.test.mjs",
+      "drive-gateway/tests/emailSignerIsolation.test.mjs",
+      "drive-gateway/tests/controlled-authenticated-signing-flow.test.mjs",
+      "tests/signature-palette-signer-management.test.mjs",
+      "tests/browser/signature-type-palette-gate.spec.mjs",
+      "drive-gateway/tests/payment-sheet-structured-route.test.mjs",
+      "drive-gateway/tests/feature-module-dispatcher.test.mjs"
+    ],
+    "scopeAmendments": [
+      {
+        "prNumber": 1538,
+        "operation": "D56 office-profile signature attribution — authority-session transport",
+        "affectedPortals": [
+          "Signature Portal"
+        ],
+        "files": [
+          "src/firebase/signaturePlatform.js"
+        ],
+        "reason": "The Signature Platform fetch layer propagates the selected access-authority session to Gateway requests used by the D56 office-profile signing pathway. This file is already within the existing Signature Portal repair-window scope. The shared storage helper is unchanged; no portal guard, repair window, registry, signing authority, Firestore rules, secrets, tokens, signed documents or deployment configuration is changed."
+      },
+      {
+        "prNumber": 1607,
+        "operation": "Confidential document signing declaration",
+        "affectedPortals": [
+          "Signature Portal"
+        ],
+        "files": [
+          "src/pages/SignaturePlatform.jsx",
+          "src/firebase/signaturePlatform.js",
+          "drive-gateway/src/index.js"
+        ],
+        "reason": "Owner instruction to continue PR #1607. Add an explicit confidential-document choice and owner acknowledgement to the Signature Portal signing-draft workflow; persist and restore the declaration and enforce the authenticated owner's acknowledgement in Gateway. The shared SignaturePlatform page is co-owned by Meeting Portal; its independent record and lock tests remain applicable. Ordinary signing, payment-sheet masking and external-signature prerequisite declarations remain separate.",
+        "expectedEffect": "Confidential documents cannot enter signing-draft preparation without an explicit acknowledgement from the authenticated document owner. The exact declaration version and text, acceptance timestamp and actor UID are retained and audited; reopening a draft restores the acknowledgement state.",
+        "prohibitedChanges": [
+          "No changes to ordinary signing semantics, signer identity, assignment, signing order, token/session lifecycle, PDF stamping, hashes, certificates, archive or distribution.",
+          "No Firestore rules, secrets, environment variables, Worker bindings, production flags, actual-data settings or production data changes.",
+          "No assistant-run signing/payment trials, invitations, signer or owner link opening, or production login."
+        ],
+        "lockTests": [
+          "tests/signature-confidentiality-declaration.test.mjs",
+          "tests/signature-workflow-policy.test.mjs",
+          "tests/meeting-portal-protection.test.mjs"
+        ]
+      }
+    ]
+  },
+  "amendmentHistory": [
+    {
+      "id": "SHARED-APP-SHELL-2026-11-27",
+      "createdAt": "2026-11-27T17:41:34.000Z",
+      "affectedPortals": [
+        "Signature Portal"
+      ],
+      "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged.",
+      "files": [
+        "src/App.jsx",
+        "scripts/meeting-portal-fixture-isolation-guard.sh",
+        "scripts/portal-protection-smoke.mjs",
+        "src/components/OrganisationalRelationshipSupport.jsx",
+        "firestore.rules",
+        "src/pages/OrganisationalWorkingRelationships.jsx",
+        "src/governance/organisationalRelationships.js",
+        "src/pages/AuthorizationWorkflow.jsx",
+        "src/firebase/authorizationWorkflow.js",
+        "src/firebase/workflowLinks.js"
+      ],
+      "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate.",
+      "prohibitedChanges": [
+        "Do not alter this portal's internal source, data model, business rules or role permissions.",
+        "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
+        "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
+        "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests."
+      ],
+      "lockTests": [
+        "tests/signature-field-assignment-setup.test.mjs",
+        "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
+        "tests/signature-firestore-diagnostics.test.mjs"
+      ]
+    },
+    {
+      "id": "SHARED-ARCHIVE-INBOX-2026-12-16",
+      "createdAt": "2026-12-16T17:28:49Z",
+      "affectedPortals": [
+        "Signature Portal"
+      ],
+      "reason": "Owner-authorised shared controlled archive inbox and secure PDF preview presentation update. Existing authority, classification, audit and retention policies remain unchanged.",
+      "files": [
+        "src/components/DocumentRetrievalAccessPoint.jsx"
+      ]
+    },
+    {
+      "id": "FINANCE-SHARED-APPROVAL-2026-12-19",
+      "createdAt": "2026-12-19T06:40:03.105Z",
+      "affectedPortals": [
+        "Signature Portal"
+      ],
+      "reason": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+      "files": [
+        "firestore.rules",
+        "src/components/FinanceAccountingEngine.jsx",
+        "src/components/FinanceDonorControlCockpit.jsx",
+        "src/components/DonorFunderRelations.jsx"
+      ],
+      "expectedEffect": "Finance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
+      "prohibitedChanges": [
+        "Do not modify any non-Finance collection rules, schema, or permissions.",
+        "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
+        "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
+        "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
+        "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls."
+      ],
+      "lockTests": [
+        "tests/signature-field-assignment-setup.test.mjs",
+        "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
+        "tests/signature-firestore-diagnostics.test.mjs"
+      ]
+    },
+    {
+      "id": "SIGNATURE-MEETING-OWNER-FIRST-GATEWAY-HANDOFF-2026-12-21",
+      "createdAt": "2026-12-21T18:34:00Z",
+      "affectedPortals": [
+        "Signature Portal"
+      ],
+      "reason": "Owner-authorised co-owner scope for the shared Meeting Portal daily-attendance owner-first signing handoff. The shared client route uses GatewaySigningPortal via gatewayToken for the authenticated owner.",
+      "files": [
+        "src/firebase/meetingAttendanceSigning.js"
+      ],
+      "expectedEffect": "Owner-first authenticated meeting attendance signing opens GatewaySigningPortal; external guest signing remains on EmailSigningReadOnlyPage.",
+      "prohibitedChanges": [
+        "Do not change signer identity, assigned fields, signing order, token hashing, session lifecycle, SMTP, audit, PDF, signature, hashes, certificates or archive semantics.",
+        "Do not change Firestore rules, existing records, secrets, Worker bindings or production configuration."
+      ],
+      "lockTests": [
+        "tests/signature-workflow-policy.test.mjs",
+        "tests/meeting-portal-protection.test.mjs"
+      ]
+    },
+    {
+      "id": "SIGNATURE-GATEWAY-UI-EXIT-FIT-2026-12-22",
+      "createdAt": "2026-12-22T16:54:00Z",
+      "affectedPortals": [
+        "Signature Portal"
+      ],
+      "reason": "Owner instructions on 2026-12-22: preserve the authenticated Gateway signing procedure; restore the white presentation and explicit exit procedure; include every assigned field in finalization; and enforce no submission without completion.",
+      "files": [
+        "src/App.jsx",
+        "src/components/OrganisationalRelationshipSupport.jsx",
+        "firestore.rules",
+        "scripts/meeting-portal-fixture-isolation-guard.sh",
+        "src/pages/OrganisationalWorkingRelationships.jsx",
+        "src/governance/organisationalRelationships.js",
+        "src/pages/AuthorizationWorkflow.jsx",
+        "src/firebase/authorizationWorkflow.js",
+        "src/firebase/workflowLinks.js",
+        "src/pages/GatewaySigningPortal.jsx",
+        "drive-gateway/src/signing.mjs",
+        "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
+        "tests/signature-gateway-signing-pathway.test.mjs"
+      ],
+      "expectedEffect": "The Gateway keeps its existing authenticated session and signing workflow, displays a white interface with a visible leave-session control, constrains signature previews to assigned boxes, requires every assigned Signature/Initials/Text/Number/Comment/Remarks/Name/Title/Checkbox/Date field to be complete before submission, sends a date value that the Gateway replaces with its authoritative server timestamp, persists all completed signer field values for PDF finalization, and rejects incomplete submissions server-side.",
+      "prohibitedChanges": [
+        "Do not change Gateway token format, authentication, signer identity, assignment, signing order, session validation, consent or submission authorization.",
+        "Do not change the 100% per-page signature setting, PDF stamping geometry, hashes, certificates, audit chain, archive or distribution semantics; only ensure all assigned completed field values reach the existing PDF finalizer.",
+        "Do not mutate or revoke existing envelopes, signer records, invitations, signatures, completed PDFs or stored evidence.",
+        "Do not weaken profile-based server authorization, document classification/owner/department/role checks or download SHA-256 verification.",
+        "Do not change Firestore rules, Worker routes, secrets, environment variables, SMTP settings, Worker bindings or production data.",
+        "Do not weaken required tests, portal-protection checks, branch protection, production canaries or rollback controls.",
+        "Shared shell, organisational relationship, authorisation workflow and Firestore dependency files are listed for inherited cross-portal governance coverage only; do not modify them in this repair."
+      ],
+      "lockTests": [
+        "tests/signature-gateway-signing-pathway.test.mjs",
+        "tests/signature-field-assignment-setup.test.mjs",
+        "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
+        "tests/signature-firestore-diagnostics.test.mjs",
+        "drive-gateway/tests/emailSignerIsolation.test.mjs",
+        "drive-gateway/tests/controlled-authenticated-signing-flow.test.mjs"
+      ]
+    }
+  ],
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:19:00Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true
+  },
+  "renewalCiTrigger": {
+    "recordedAt": "2026-12-08T07:32:00+03:00",
+    "purpose": "Owner-authored additive Change Record update to trigger the unchanged required CI after the renewal workflow's bot-authored commits.",
+    "renewalCommand": "RENEW Signature Portal documents pathway rebuild, canary verification and rollout",
+    "requiredChecksUnchanged": true
+  },
+  "lockTests": [
+    "tests/signature-gateway-signing-pathway.test.mjs",
+    "tests/signature-field-assignment-setup.test.mjs",
+    "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
+    "tests/signature-firestore-diagnostics.test.mjs",
+    "drive-gateway/tests/emailSignerIsolation.test.mjs",
+    "drive-gateway/tests/controlled-authenticated-signing-flow.test.mjs"
+  ],
+  "scopeAmendments": [
+    {
+      "prNumber": 1652,
+      "operation": "Payment Sheet requester register access and persistent authorisation-pane testing",
+      "affectedPortals": [
+        "Signature Portal"
+      ],
+      "files": [
+        "src/pages/PaymentSheetAuthorisationInbox.jsx",
+        "drive-gateway/src/paymentSheetRouter.mjs",
+        "drive-gateway/src/featureModuleDispatcher.mjs",
+        "drive-gateway/tests/payment-sheet-structured-route.test.mjs",
+        "drive-gateway/tests/feature-module-dispatcher.test.mjs",
+        "drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs",
+        "drive-gateway/tests/payment-sheet-durable-object.workerd.test.mjs",
+        "tests/signature-palette-signer-management.test.mjs",
+        "tests/browser/signature-type-palette-gate.spec.mjs",
+        "tests/browser/signature-type-palette-harness.jsx",
+        "tests/payment-sheet-fixtures/gateway-server.mjs",
+        "docs/portal-protection/records/signature-portal.json",
+        "docs/portal-protection/windows/signature-portal.json",
+        "drive-gateway/src/index.js",
+        "drive-gateway/src/paymentSheet.mjs",
+        "drive-gateway/tests/payment-sheet.test.mjs",
+        "src/pages/SignaturePlatformWithUpload.jsx"
+      ],
+      "reason": "Owner instruction on 28 December 2026: keep the Payment Sheet authorisation pane visible with a clear empty-state reason; admit active registered Member/Employee requesters including IT Specialist by register role rather than person/email; preserve all existing requester roles, signer privacy, authoriser steps and email-link signing.",
+      "expectedEffect": "Active registered Member/Employee accounts can prepare and dispatch structured Payment Sheets, and the requester role/source is recorded from the authoritative register. The IT Specialist test completes creation and dispatch, existing email-link signer signing, and authoriser decision. The authorisation pane remains mounted and explains the no-items reason.",
+      "prohibitedChanges": [
+        "No Firestore rules, secrets, flags, production data or deployment settings.",
+        "No change to sign-in, signer privacy, email-link format/session or authoriser decision behavior.",
+        "No removal of existing requester roles or changes to other portals."
+      ],
+      "lockTests": [
+        "tests/signature-palette-signer-management.test.mjs",
+        "tests/browser/signature-type-palette-gate.spec.mjs",
+        "drive-gateway/tests/payment-sheet-structured-route.test.mjs",
+        "drive-gateway/tests/feature-module-dispatcher.test.mjs"
+      ]
+    }
+  ]
 }

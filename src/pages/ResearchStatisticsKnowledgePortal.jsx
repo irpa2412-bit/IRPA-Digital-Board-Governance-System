@@ -2,7 +2,7 @@ import React,{useMemo,useState}from"react";
 import { auth } from "../firebase/config";
 import { getGoogleDriveGatewayUrl } from "../firebase/gatewayUrl";
 import{createRecord,getRecords,updateRecord,COLLECTIONS}from"../firebase/data";
-import PortalDocumentAccessPoint from"../components/PortalDocumentAccessPoint";import{ResearchInformationRequestPanel}from"../components/ResearchInformationGovernance";
+import PortalDocumentAccessPoint from"../components/PortalDocumentAccessPoint";import{ResearchInformationRequestPanel}from"../authorization/ResearchInformationRequestPanel.jsx";
 import StatisticalAnalysisWorkbench from"../components/StatisticalAnalysisWorkbench";
 import ResearchDataCollectionStudio from"../components/ResearchDataCollectionStudio";
 

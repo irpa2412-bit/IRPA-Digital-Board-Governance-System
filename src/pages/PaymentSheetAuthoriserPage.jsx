@@ -1,0 +1,104 @@
+import React,{useCallback,useEffect,useRef,useState} from "react";
+import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
+
+const panel={width:"calc(100% - 24px)",maxWidth:900,boxSizing:"border-box",margin:"12px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
+const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
+const input={width:"100%",boxSizing:"border-box",padding:9,border:"1px solid var(--border)",borderRadius:6};
+
+export default function PaymentSheetAuthoriserPage({token=""}){
+ const [loading,setLoading]=useState(true),[error,setError]=useState(""),[sheet,setSheet]=useState(null),[sessionToken,setSessionToken]=useState(""),[decisions,setDecisions]=useState({}),[busy,setBusy]=useState(false),[complete,setComplete]=useState(false),[notice,setNotice]=useState("");
+ const canvasRef=useRef(null),drawingRef=useRef(false),inkRef=useRef(false);
+ const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
+ const clearSignature=useCallback(()=>{const canvas=canvasRef.current;if(canvas){const context=canvas.getContext("2d");context.clearRect(0,0,canvas.width,canvas.height);}inkRef.current=false;},[]);
+ useEffect(()=>{
+  let cancelled=false;
+  (async()=>{
+   try{
+    const parts=String(token||"").split(".");
+    if(parts.length!==2||!/^[A-Za-z0-9_-]{8,80}$/.test(parts[0])||!/^[a-f0-9]{64}$/i.test(parts[1]))throw new Error("This authoriser invitation link is invalid.");
+    if(!gateway)throw new Error("The secure Gateway is unavailable.");
+    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(parts[0])+"/authoriser/open",{method:"POST",headers:{"content-type":"application/json",Accept:"application/json"},body:JSON.stringify({token:parts.join(".")}),credentials:"omit",cache:"no-store"});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok||data.ok!==true)throw new Error(data.error||"This authoriser invitation is unavailable, expired or already used.");
+    if(cancelled)return;
+    if(!data.sessionToken||!Array.isArray(data.rows))throw new Error("The Gateway did not return a valid item-scoped authorisation session.");
+    setSheet(data);setSessionToken(data.sessionToken);
+    try{window.history.replaceState({},"",window.location.pathname+window.location.hash);}catch{}
+   }catch(e){if(!cancelled)setError(e?.message||"The authoriser invitation could not be opened.");}
+   finally{if(!cancelled)setLoading(false);}
+  })();
+  return()=>{cancelled=true;};
+ },[gateway,token]);
+ const refreshRows=async()=>{
+  if(!sheet?.id||!sessionToken||!gateway||complete)return;
+  setError("");
+  try{
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheet.id)+"/authoriser/rows",{headers:{"X-Payment-Session":sessionToken,Accept:"application/json"},credentials:"omit",cache:"no-store"});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok||data.ok!==true)throw new Error(data.error||"The assigned authoriser session is no longer valid.");
+   setSheet(previous=>({...previous,rows:data.rows||[]}));
+  }catch(e){setError(e?.message||"The signed payee rows could not be refreshed.");}
+ };
+ useEffect(()=>{
+  if(!sheet?.id||!sessionToken||complete)return;
+  const timer=setInterval(()=>{void refreshRows();},10000);
+  return()=>clearInterval(timer);
+ },[sheet?.id,sessionToken,complete]);
+ const pointerDown=event=>{
+  const canvas=canvasRef.current;if(!canvas||complete)return;
+  drawingRef.current=true;canvas.setPointerCapture?.(event.pointerId);
+  const rect=canvas.getBoundingClientRect(),x=(event.clientX-rect.left)*canvas.width/rect.width,y=(event.clientY-rect.top)*canvas.height/rect.height;
+  const context=canvas.getContext("2d");context.beginPath();context.moveTo(x,y);context.lineWidth=3;context.lineCap="round";context.lineJoin="round";context.strokeStyle="#111827";
+ };
+ const pointerMove=event=>{
+  if(!drawingRef.current)return;
+  const canvas=canvasRef.current,rect=canvas.getBoundingClientRect(),x=(event.clientX-rect.left)*canvas.width/rect.width,y=(event.clientY-rect.top)*canvas.height/rect.height;
+  const context=canvas.getContext("2d");context.lineTo(x,y);context.stroke();inkRef.current=true;
+ };
+ const pointerUp=()=>{drawingRef.current=false;};
+ const submit=async()=>{
+  setError("");setNotice("");
+  if(!sheet||!sessionToken||!gateway)throw new Error("The authorisation session is unavailable.");
+  const rows=sheet.rows||[];
+  const payload=rows.map(row=>({signerId:row.signerId,decision:decisions[row.signerId]?.decision||"",reason:String(decisions[row.signerId]?.reason||"").trim()}));
+  if(payload.some(item=>!["AUTHORISED","REJECTED"].includes(item.decision))){setError("Select an authorisation decision for every signed payee row.");return;}
+  if(payload.some(item=>item.decision==="REJECTED"&&!item.reason)){setError("Enter a reason for every rejected payee row.");return;}
+  if(!inkRef.current){setError("Draw your signature in the signature box. A saved profile signature is not used here.");return;}
+  setBusy(true);
+  try{
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheet.id)+"/authorisation",{method:"POST",headers:{"X-Payment-Session":sessionToken,"content-type":"application/json",Accept:"application/json"},body:JSON.stringify({sessionToken,decisions:payload,signature:{type:"drawn",value:canvasRef.current.toDataURL("image/png")}}),credentials:"omit",cache:"no-store"});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok||data.ok!==true)throw new Error(data.error||"The Gateway did not accept the authorisation decisions.");
+   if(data.allDecided===true){setComplete(true);setSessionToken("");setNotice("All payee rows have a recorded decision. This invitation session is closed.");}
+   else{setDecisions({});clearSignature();setSheet(previous=>({...previous,status:data.status||previous.status,rows:(previous.rows||[]).filter(row=>!payload.some(item=>item.signerId===row.signerId))}));setNotice("Decisions recorded. Refresh signed payee rows to review any later signatures.");}
+  }catch(e){setError(e?.message||"The authorisation decision could not be recorded.");}
+  finally{setBusy(false);}
+ };
+ return <main style={panel} data-payment-sheet-authoriser-page="true">
+  <h2>Authoriser review — confidential payment sheet</h2>
+  {loading&&<p role="status">Opening the secure authoriser invitation…</p>}
+  {error&&<p role="alert" style={{color:"var(--error,var(--text))"}}>{error}</p>}
+  {notice&&!complete&&<p role="status">{notice}</p>}
+  {sheet&&!loading&&<section>
+   <p>Payment sheet: <strong>{sheet.title||"Payment Sheet"}</strong> · {sheet.period||""}</p>
+   <p>Only payee rows already signed and verified by the Gateway are shown here. This invitation cannot open another sheet or another person’s signing copy.</p>
+   <button type="button" style={{...button,background:"#4b5563",marginBottom:10}} onClick={refreshRows} disabled={busy||complete}>Refresh signed payee rows</button>
+   <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",minWidth:520}}>
+    <thead><tr><th style={{textAlign:"left",padding:8}}>Payee</th><th style={{textAlign:"left",padding:8}}>Amount</th><th style={{textAlign:"left",padding:8}}>Signed</th><th style={{textAlign:"left",padding:8}}>Decision</th></tr></thead>
+    <tbody>{sheet.rows.map(row=><tr key={row.signerId}>
+     <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signerName}</td>
+     <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.amount} {row.currency||""}</td>
+     <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signedAt||"—"}</td>
+     <td style={{padding:8,borderTop:"1px solid var(--border)"}}><select aria-label={"Decision for "+row.signerName} disabled={complete||busy} value={decisions[row.signerId]?.decision||""} onChange={event=>setDecisions(previous=>({...previous,[row.signerId]:{...previous[row.signerId],decision:event.target.value}}))} style={input}><option value="">Choose decision</option><option value="AUTHORISED">Authorise</option><option value="REJECTED">Reject</option></select>{decisions[row.signerId]?.decision==="REJECTED"&&<textarea aria-label={"Rejection reason for "+row.signerName} disabled={complete||busy} value={decisions[row.signerId]?.reason||""} onChange={event=>setDecisions(previous=>({...previous,[row.signerId]:{...previous[row.signerId],reason:event.target.value}}))} placeholder="Required reason" rows={2} style={{...input,marginTop:6}}/>}</td>
+    </tr>)}</tbody>
+   </table></div>
+   {!complete&&<section style={{marginTop:18,border:"1px solid var(--border)",borderRadius:8,padding:12}}>
+    <h3>Draw your signature</h3><p>Sign below on this invitation page. A stored profile signature is never loaded or applied.</p>
+    <canvas ref={canvasRef} width={900} height={240} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onPointerLeave={pointerUp} aria-label="Draw authoriser signature" style={{display:"block",width:"100%",height:160,border:"1px solid var(--border)",borderRadius:6,background:"#fff",touchAction:"none"}}/>
+    <button type="button" style={{...button,background:"#4b5563",marginTop:8}} onClick={clearSignature} disabled={busy}>Clear signature</button>
+   </section>}
+   {complete?<p role="status">{notice||"Your authorisation decisions have been recorded."}</p>:<button type="button" style={{...button,marginTop:14}} onClick={submit} disabled={busy||!sheet.rows.length}>{busy?"Recording decisions…":"Submit authorisation decisions"}</button>}
+  </section>}
+  {!loading&&!sheet&&!error&&<p role="alert">This authoriser invitation is unavailable.</p>}
+ </main>;
+}

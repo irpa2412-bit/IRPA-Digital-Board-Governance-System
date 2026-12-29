@@ -1,0 +1,21 @@
+const assert = require("node:assert/strict");
+const { before, after, beforeEach, test } = require("node:test");
+const { initializeTestEnvironment, assertFails } = require("@firebase/rules-unit-testing");
+let env;
+const projectId = process.env.GCLOUD_PROJECT || "irpa-digital-board-governance";
+before(async()=>{env=await initializeTestEnvironment({projectId,firestore:{rules:require("node:fs").readFileSync("firestore.rules","utf8")}});});
+after(async()=>{await env.cleanup();});
+beforeEach(async()=>{await env.clearFirestore();await env.withSecurityRulesDisabled(async c=>{
+ const db=c.firestore(),now=new Date();
+ await db.doc("employees/ed").set({uid:"ed",status:"Active",role:"Executive Director"});
+ await db.doc("employees/delegate").set({uid:"delegate",status:"Active",role:"Employee"});
+ await db.doc("employees/requester").set({uid:"requester",status:"Active",role:"Employee"});
+ await db.doc("employees/reviewer").set({uid:"reviewer",status:"Active",role:"Director Internal Oversight"});
+ await db.doc("approverDelegations/grant").set({employeeUid:"delegate",edUid:"ed",grantType:"APPROVER",portal:"PROCUREMENT",docTypes:["PROCUREMENT_REQUEST"],status:"ACTIVE",effectiveFromAt:new Date(now.getTime()-86400000),effectiveToAt:new Date(now.getTime()+86400000)});
+ await db.doc("workflowActions/request").set({workflowType:"Authorization",module:"Authorization & Approvals",status:"Under Review",stageIndex:2,requestedByUid:"requester",reviewerUid:"reviewer",approverUid:"delegate",approverEdUid:"ed",approverDelegationId:"grant",approverAuthorityRole:"ED Delegate",approverPortal:"PROCUREMENT",approverDocType:"PROCUREMENT_REQUEST",approverRuleVersion:"V1",involvedUids:["requester","reviewer","delegate"],recordOrigin:"TRIAL",history:[]});
+});});
+test("unauthorised update is denied",async()=>{const db=env.authenticatedContext("outsider").firestore();await assertFails(db.doc("workflowActions/request").update({title:"tampered"}));});
+test("direct approval-state change by a reviewer is denied",async()=>{const db=env.authenticatedContext("reviewer").firestore();await assertFails(db.doc("workflowActions/request").update({status:"Approved",stageIndex:3}));});
+test("expired delegate is denied",async()=>{await env.withSecurityRulesDisabled(async c=>c.firestore().doc("approverDelegations/grant").update({effectiveToAt:new Date(Date.now()-1000)}));const db=env.authenticatedContext("delegate").firestore();await assertFails(db.doc("workflowActions/request").update({status:"Approved",stageIndex:3,decisionReason:"no"}));});
+test("revoked delegate is denied",async()=>{await env.withSecurityRulesDisabled(async c=>c.firestore().doc("approverDelegations/grant").update({status:"REVOKED"}));const db=env.authenticatedContext("delegate").firestore();await assertFails(db.doc("workflowActions/request").update({status:"Approved",stageIndex:3,decisionReason:"no"}));});
+test("self approval is denied",async()=>{await env.withSecurityRulesDisabled(async c=>{const db=c.firestore();await db.doc("employees/requester").set({uid:"requester",status:"Active",role:"Executive Director"});await db.doc("workflowActions/request").update({approverUid:"requester",approverEdUid:"requester",approverDelegationId:"",approverAuthorityRole:"Executive Director"});});const db=env.authenticatedContext("requester").firestore();await assertFails(db.doc("workflowActions/request").update({status:"Approved",stageIndex:3}));});

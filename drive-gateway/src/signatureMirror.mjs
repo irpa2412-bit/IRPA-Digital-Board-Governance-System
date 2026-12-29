@@ -79,9 +79,13 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
   });
   const lastSignedByUid = [...signers].reverse().find(s => s.uid && s.status === "Signed")?.uid || null;
   const timestamp = now();
+  const ownerUid = clean(envelope.createdBy || envelope.createdByUid || envelope.ownerUid);
+  const ownerProfileId = clean(envelope.ownerProfileId);
+  const ownerProfileFolderId = clean(envelope.ownerProfileFolderId);
 
   await updateDocument(path, {
     status: "Completed", signers, completedAt: completion.completedAt,
+    ...(ownerProfileId?{profileId:ownerProfileId,ownerProfileId,bucketFolderId:ownerProfileFolderId,confidentialityLevel:clean(existing.confidentialityLevel||envelope.confidentialityLevel||"L1").toUpperCase()}:{}),
     signedDocumentUrl, ownerCompletedDocumentUrl: signedDocumentUrl,
     signedDocumentPath: signedDocumentUrl, signedPdfReference: signedFileId,
     lastSignedByUid, gatewayStatus: "Completed", gatewayFinalHash: completion.finalHash,
@@ -89,13 +93,14 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
   });
   for (const signer of signers.filter(s => s.status === "Signed")) {
     const assignedSigner=(envelope.signers||[]).find(x=>(x.uid&&x.uid===signer.uid)||(x.email&&x.email===signer.email));
-    const signerCopy=(completion.files||[]).find(file=>file?.kind==="signer-copy"&&file.signerId===(assignedSigner?.id||""));
-    if(!signerCopy?.id)throw new Error("Completed signer archive copy is missing for an assigned signer.");
-    const signerArchiveUrl="https://drive.google.com/file/d/"+encodeURIComponent(signerCopy.id)+"/view";
+    const signerIsOfficeOwner=Boolean(ownerProfileId&&(clean(signer.uid)===ownerUid||clean(signer.profileUid)===ownerUid));
+    const signerCopy=(completion.files||[]).find(file=>(file?.kind==="signer-copy"&&file.signerId===(assignedSigner?.id||""))||(file?.kind==="owner-copy"&&(ownerProfileId?clean(file.recipientProfileId)===ownerProfileId:clean(envelope.createdBy)===clean(signer.profileUid||signer.uid))));
+    const signerArchiveUrl=signerCopy?.id?"https://drive.google.com/file/d/"+encodeURIComponent(signerCopy.id)+"/view":null;
     const signatureRecordId="gateway-"+envelopeId+"-"+clean(signer.uid||assignedSigner?.id||signer.email);
     await updateDocument("signatures/"+signatureRecordId,{
-      envelopeId,documentId:clean(existing.documentId||envelope.documentId),
+      envelopeId,ownerUid,ownerProfileId:ownerProfileId||null,profileId:ownerProfileId||null,bucketFolderId:ownerProfileFolderId||null,ownerAuthorityRole:clean(envelope.ownerAuthorityRole),ownerAuthorityCapacity:clean(envelope.ownerAuthorityCapacity),ownerAuthorityDelegationId:clean(envelope.ownerAuthorityDelegationId)||null,ownerAuthorityActorSourceRecordId:clean(envelope.ownerAuthorityActorSourceRecordId)||null,ownerAuthorityVerificationMethod:clean(envelope.ownerAuthorityVerificationMethod),ownerAuthorityDelegationScope:envelope.ownerAuthorityDelegationScope||null,ownerAttributionRuleVersion:clean(envelope.ownerAttributionRuleVersion),documentType:clean(envelope.documentType||existing.documentType),confidentialityLevel:clean(envelope.confidentialityLevel||"L3").toUpperCase(),documentId:clean(existing.documentId||envelope.documentId),
       recordOrigin:existing.recordOrigin||"PRODUCTION",trialData:existing.trialData===true,
+      category:"Signed documents",archiveCategory:"Signed documents",
       documentReference:clean(existing.documentReference||existing.envelopeReference||envelope.externalReference),
       documentTitle:clean(existing.title||envelope.title),
       signerUid:signer.profileUid||signer.uid||null,signerId:assignedSigner?.id||null,signerIdentityType:assignedSigner?.identityType||"email-link",signerEmail:signer.email||"",signerName:signer.name||"",
@@ -105,9 +110,9 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
       ownerDeclaredParticulars:assignedSigner?.declaredParticulars||{},
       signerDeclarations:assignedSigner?.signerDeclarations||{},
       declarationDiscrepancy:assignedSigner?.declarationDiscrepancy||null,
-      signatureStatus:"Signed",status:"Signed",signedAt:signer.signedAt||timestamp,
-      signerArchiveUrl,signerArchiveFileId:signerCopy.id,copyRole:"Signer",personalCopyDeleted:false,
-      gatewayEnvelopeId:envelope.id,gatewayDocumentHash:completion.finalHash,
+      signatureStatus:"Signed",status:"Signed",completedDocumentStatus:"Completed signed",signedAt:signer.signedAt||timestamp,completedAt:completion.completedAt||timestamp,
+      signerArchiveUrl,completedCopyUrl:signerArchiveUrl,signerArchiveFileId:signerCopy?.id||null,driveFileId:signerCopy?.id||null,signerArchiveFolderId:signerIsOfficeOwner?ownerProfileFolderId||null:null,personalCopyStatus:signerCopy?.id?"Stored":"NotStored",copyRole:signerIsOfficeOwner?"OfficeOwner":"Signer",personalCopyDeleted:false,
+      gatewayEnvelopeId:envelope.id,gatewayDocumentHash:completion.finalHash,signedDocumentHash:completion.finalHash,
       cryptographicEvidenceStatus:(completion.signerEvidence||[]).some(item=>item.signerId===assignedSigner?.id)?"Verified":"GatewayAuditOnly",archiveProtocol:(completion.signerEvidence||[]).some(item=>item.signerId===assignedSigner?.id)?"IRPA-GATEWAY-CRYPTOGRAPHIC-EVIDENCE-1":"IRPA-GATEWAY-AUDIT-CHAIN-1",
       immutable:true
     });
@@ -126,36 +131,46 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
       });
     }
   }
-  const ownerUid = clean(envelope.createdBy);
   const ownerCopy = (completion.files || []).find(file => file?.kind === "owner-copy");
   const ownerAlreadySigner = ownerUid && signers.some(signer => (signer.uid === ownerUid || signer.profileUid === ownerUid) && signer.status === "Signed");
   if (ownerUid && ownerCopy?.id && !ownerAlreadySigner) {
     const ownerArchiveUrl = "https://drive.google.com/file/d/" + encodeURIComponent(ownerCopy.id) + "/view";
-    const ownerRecordId = "gateway-" + envelopeId + "-" + ownerUid;
+    const officeOwner=Boolean(ownerProfileId);
+    const ownerRecordId = "gateway-" + envelopeId + "-" + (officeOwner?ownerProfileId:ownerUid);
     await updateDocument("signatures/" + ownerRecordId, {
-      envelopeId,
+      envelopeId,ownerUid,ownerProfileId:ownerProfileId||null,profileId:ownerProfileId||null,bucketFolderId:ownerProfileFolderId||null,ownerAuthorityRole:clean(envelope.ownerAuthorityRole),ownerAuthorityCapacity:clean(envelope.ownerAuthorityCapacity),ownerAuthorityDelegationId:clean(envelope.ownerAuthorityDelegationId)||null,ownerAuthorityActorSourceRecordId:clean(envelope.ownerAuthorityActorSourceRecordId)||null,ownerAuthorityVerificationMethod:clean(envelope.ownerAuthorityVerificationMethod),ownerAuthorityDelegationScope:envelope.ownerAuthorityDelegationScope||null,ownerAttributionRuleVersion:clean(envelope.ownerAttributionRuleVersion),
+      documentType:clean(envelope.documentType||existing.documentType),confidentialityLevel:clean(envelope.confidentialityLevel||"L3").toUpperCase(),
       documentId: clean(existing.documentId || envelope.documentId),
       recordOrigin: existing.recordOrigin || "PRODUCTION",
+      category: "Signed documents",
+      archiveCategory: "Signed documents",
       trialData: existing.trialData === true,
       documentReference: clean(existing.documentReference || existing.envelopeReference || envelope.externalReference),
       documentTitle: clean(existing.title || envelope.title),
-      signerUid: ownerUid,
+      signerUid: officeOwner?null:ownerUid,
       signerId: null,
-      signerIdentityType: "account",
-      signerEmail: clean(envelope.ownerEmail),
+      signerIdentityType: officeOwner?"office-profile":"account",
+      signerEmail: officeOwner?"":clean(envelope.ownerEmail),
       signerName: clean(envelope.ownerName) || "Document Owner",
-      workflowRole: "Document Owner",
-      signatureAuthority: "",
-      signatureAuthorityVerificationStatus: "NotRequired",
+      signerTitle: clean(envelope.ownerTitle),
+      workflowRole: officeOwner?clean(envelope.ownerAuthorityRole||"Document Owner"):"Document Owner",
+      signatureAuthority: officeOwner?clean(envelope.ownerAuthorityRole):"",
+      signatureAuthorityVerificationStatus: officeOwner?"Verified":"NotRequired",
       signatureStatus: "Owner Copy",
       status: "Completed",
+      completedDocumentStatus: "Completed signed",
       signedAt: completion.completedAt || timestamp,
+      completedAt: completion.completedAt || timestamp,
       signerArchiveUrl: ownerArchiveUrl,
+      completedCopyUrl: ownerArchiveUrl,
       signerArchiveFileId: ownerCopy.id,
-      copyRole: "Owner",
+      driveFileId: ownerCopy.id,
+      signerArchiveFolderId: ownerProfileFolderId||null,
+      copyRole: officeOwner?"OfficeOwner":"Owner",
       personalCopyDeleted: false,
       gatewayEnvelopeId: envelope.id,
       gatewayDocumentHash: completion.finalHash,
+      signedDocumentHash: completion.finalHash,
       cryptographicEvidenceStatus: "NotApplicable",
       archiveProtocol: "IRPA-GATEWAY-OWNER-COPY-1",
       immutable: true
@@ -169,6 +184,7 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
       event: "Gateway Signing Completed",
       details: {
         documentId: clean(existing.documentId || envelope.documentId),
+        ownerProfileId:ownerProfileId||null,ownerAuthorityRole:clean(envelope.ownerAuthorityRole),ownerAuthorityCapacity:clean(envelope.ownerAuthorityCapacity),ownerAuthorityDelegationId:clean(envelope.ownerAuthorityDelegationId)||null,ownerAttributionRuleVersion:clean(envelope.ownerAttributionRuleVersion),
         eventType: "Gateway Signing Completed", action: "COMPLETED", status: "Completed",
         signedDocumentUrl, signedPdfReference: signedFileId,
         finalHash: completion.finalHash, completedAt: completion.completedAt, source: "drive-gateway"

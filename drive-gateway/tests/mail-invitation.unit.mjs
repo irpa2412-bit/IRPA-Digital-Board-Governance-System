@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handleSendInvitationEmail, sendWithRetry, isRetryableMailError, isInvitationQueueActive } from "../src/invitationEmail.mjs";
+import { handleSendInvitationEmail, sendWithRetry, isRetryableMailError, isInvitationQueueActive, buildEmailSigningInvitationMessage } from "../src/invitationEmail.mjs";
 import { queueInductionEmail } from "../../functions/queueInductionEmail.mjs";
 
 const quiet = { error() {}, log() {} };
@@ -33,6 +33,23 @@ function deps(overrides={}) {
     ...overrides
   };
 }
+
+test("email signing invitation offers the Gateway installation opportunity alongside the secure signing link",()=>{
+ const invitation=buildEmailSigningInvitationMessage({
+  name:"IRPA Signer",
+  link:"https://irpa.example.test/?emailSignToken=ENV-1.S1.secret",
+  title:"Staff Application",
+  ownerName:"IRPA Administration"
+ });
+ assert.match(invitation.text,/Open your secure link:/);
+ assert.match(invitation.text,/Optional Gateway installation:/);
+ assert.match(invitation.text,/https:\/\/irpa\.example\.test\//);
+ assert.match(invitation.html,/Open secure document link/);
+ assert.match(invitation.html,/href="https:\/\/irpa\.example\.test\/">Open IRPA app installation page/);
+ assert.match(invitation.html,/Install app or Installation help/);
+ assert.equal((invitation.html.match(/emailSignToken/g)||[]).length,1,"the signing token stays only in the secure document link");
+ assert.match(invitation.html,/does not sign, approve or change this document/);
+});
 
 test("rejects requests without Firebase service authentication",async()=>{
   const result=await handleSendInvitationEmail(req(good,null),makeEnv(),deps({authenticateFirebaseRequest:async()=>{throw new Error("no token");}}));

@@ -5,20 +5,15 @@ import { readFileSync } from "node:fs";
 const workflow = readFileSync(new URL("../../.github/workflows/cloudflare-production-gateway.yml", import.meta.url), "utf8");
 const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 
-test("production deploy safely syncs the Firebase service account secret to the exact Worker", () => {
-  assert.match(workflow, /Sync Firebase service account secret to production Worker/);
-  assert.match(workflow, /FIREBASE_SERVICE_ACCOUNT_JSON: \$\{\{ secrets\.FIREBASE_SERVICE_ACCOUNT_JSON \}\}/);
-  assert.match(workflow, /if \[\[ -n "\$\{FIREBASE_SERVICE_ACCOUNT_JSON:-\}" \]\]/);
-  assert.match(workflow, /printf '%s' "\$FIREBASE_SERVICE_ACCOUNT_JSON" \| npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON --config wrangler\.toml --name irpa-google-drive-gateway > \/tmp\/irpa-secret-sync\.log 2>&1/);
-  assert.match(workflow, /Firebase secret sync failed; continuing with Worker deployment/);
-  assert.match(workflow, /::warning::GitHub Actions secret FIREBASE_SERVICE_ACCOUNT_JSON is missing/);
-  assert.doesNotMatch(workflow, /if: \$\{\{ secrets\.FIREBASE_SERVICE_ACCOUNT_JSON/);
-  assert.doesNotMatch(workflow, /echo\s+["']?\$FIREBASE_SERVICE_ACCOUNT_JSON/);
+test("production deploy does not read or synchronize Firebase service account secrets", () => {
+  assert.doesNotMatch(workflow, /Sync Firebase service account secret to production Worker/);
+  assert.doesNotMatch(workflow, /FIREBASE_SERVICE_ACCOUNT_JSON:\s*\$\{\{\s*secrets\.FIREBASE_SERVICE_ACCOUNT_JSON\s*\}\}/);
+  assert.doesNotMatch(workflow, /wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON/);
+  assert.match(workflow, /Deploy IRPA Gateway to Cloudflare Production/);
+  assert.match(workflow, /GIT_SHA:\s*\$\{\{\s*github\.sha\s*\}\}/);
   assert.match(workflow, /deadline=\$\(\(SECONDS \+ 180\)\)/);
   assert.match(workflow, /sleep 5/);
-  assert.match(workflow, /if: failure\(\)/);
   assert.match(workflow, /Report failure details for phone-friendly logs/);
-  assert.match(workflow, /tail -30/);
 });
 
 test("diagnostics classify Firebase service account failures without exposing values", () => {

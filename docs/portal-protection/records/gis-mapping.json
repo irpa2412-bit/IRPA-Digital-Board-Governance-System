@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "status": "complete",
+  "declaration": {
+    "affectedPortals": [
+      "GIS Mapping"
+    ],
+    "reason": "Owner-authorised platform-wide contrast remediation. GIS Mapping is an eighth independent owner of the shared application shell, authentication controls and shared design tokens; its dedicated lock tests and exact baseline evidence remain mandatory.",
+    "files": [
+      "docs/portal-protection/portal-register.json",
+      "docs/portal-protection/windows/gis-mapping.json",
+      "docs/portal-protection/records/gis-mapping.json",
+      "src/App.jsx",
+      "src/firebase/auth.js",
+      "src/styles/tokens.css"
+    ],
+    "expectedEffect": "Apply the approved shared contrast-token corrections and explicit sign-in labels without changing GIS-specific source, data, map behaviour, permissions, Worker routes or Firestore rules. The synthetic audit identity remains build-scoped to the contrast workflow only.",
+    "prohibitedChanges": [
+      "Do not change GIS Mapping or any other portal source files in this PR.",
+      "Do not change Worker routes, Firestore rules, deployment workflows, the protection policy or guard script.",
+      "Do not alter another portal's register entry, window, Change Record, lock tests or permissions.",
+      "Do not merge or deploy this PR as part of this maintenance authorization.",
+      "Do not change GIS-specific runtime source, map data, GIS permissions, Worker routes or Firestore rules.",
+      "Do not introduce a synthetic identity, test credential or audit fixture into production builds.",
+      "Do not weaken any portal lock test, security gate or production deployment control."
+    ]
+  },
+  "repairWindow": {
+    "openedAt": "2026-12-05T04:28:03Z",
+    "lastActivityAt": "2026-12-05T04:28:03Z",
+    "emergency": false
+  },
+  "baseline": {
+    "commit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
+    "rollbackCommit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
+    "evidencePullRequest": 1098
+  },
+  "validation": {
+    "baselineSmoke": "PASS",
+    "portalSmoke": {
+      "GIS Mapping": "PASS"
+    },
+    "dependentSmoke": {},
+    "fullRegression": "PASS",
+    "evidence": [
+      "baseline smoke for GIS Mapping on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320801",
+      "full regression for GIS Mapping on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320468",
+      "GIS Mapping portal smoke on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320801"
+    ],
+    "behaviourDifferences": [
+      "The shared light-theme and blue-theme semantic token values improve text and placeholder contrast across shared application surfaces.",
+      "The sign-in email and password controls receive explicit programmatic labels; no sign-in, authentication or authorization decision changes.",
+      "The synthetic Administrator identity is enabled only in the contrast audit build and is not present in production builds."
+    ]
+  },
+  "closure": {
+    "closedAt": "",
+    "updatedBaselineCommit": ""
+  },
+  "portal": "GIS Mapping",
+  "renewals": [
+    {
+      "at": "2026-12-08T12:32:21.129Z",
+      "expiresAt": "2026-12-11T12:32:21.129Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping platform-wide contrast remediation: include GIS Mapping as an eighth independent owner of the shared application shell, authentication controls, and shared design tokens; require its dedicated lock tests and exact baseline evidence. No GIS-specific runtime source, Worker route, Firestore rule, data, or unrelated workflow changes are authorized.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1097#issuecomment-7517020553",
+      "command": "renew",
+      "reason": "platform-wide contrast remediation: include GIS Mapping as an eighth independent owner of the shared application shell, authentication controls, and shared design tokens; require its dedicated lock tests and exact baseline evidence. No GIS-specific runtime source, Worker route, Firestore rule, data, or unrelated workflow changes are authorized.",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-14T08:42:25.170Z",
+      "expiresAt": "2026-12-17T08:42:25.170Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692650858",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-17T20:38:49.682Z",
+      "expiresAt": "2026-12-20T20:38:49.682Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping I am authorizing the extension of 72 more hours for PR #1356",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820216512",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1356",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-18T06:17:20.640Z",
+      "expiresAt": "2026-12-21T06:17:20.640Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping I am authorizing the extension of 72 more hours for PR #1369",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832130347",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1369",
+      "prNumber": null
+    },
+    {
+      "at": "2026-12-24T04:53:25.839Z",
+      "expiresAt": "2026-12-27T04:53:25.839Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping 72-hour owner-authorized Firestore Rules restructuring and necessary regression tests. Preserve all existing authorization boundaries, access permissions and security protections.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1579#issuecomment-8021083560",
+      "command": "renew",
+      "reason": "72-hour owner-authorized Firestore Rules restructuring and necessary regression tests. Preserve all existing authorization boundaries, access permissions and security protections.",
+      "prNumber": null
+    }
+  ],
+  "activeAmendment": {
+    "id": "SHARED-EMPLOYEE-PAYMENTS-2026-12-19",
+    "createdAt": "2026-12-19T11:45:00Z",
+    "affectedPortals": [
+      "GIS Mapping"
+    ],
+    "reason": "Owner-authorized shared employee payment workflow migration. GIS Mapping is an independent co-owner of firestore.rules and src/App.jsx; the rules change is limited to the employee payment collections and the shell change exposes the Employee Payments Portal to current Employee Register identities. No GIS-specific collection, map data, GIS permission, Worker route or runtime behavior changes.",
+    "files": [
+      "src/App.jsx",
+      "firestore.rules",
+      "firestore.staging.rules",
+      "docs/portal-protection/windows/gis-mapping.json",
+      "docs/portal-protection/records/gis-mapping.json"
+    ],
+    "expectedEffect": "Retire direct browser writes to legacy staffPaymentRequests and deny direct browser read/write to staffFormWorkflowConfigs, staffFormWorkflowRequests and staffFormWorkflowAudit. New applications, approvals and settlement remain server-authorized through the employee payment Gateway. The shared app shell exposes Employee Payments to current Employee Register identities. GIS Mapping data, permissions, maps and routes remain unchanged.",
+    "prohibitedChanges": [
+      "Do not change any GIS collection rules or GIS data.",
+      "Do not change GIS permissions, map data, Worker routes or GIS-specific runtime source.",
+      "Do not alter any unrelated Firestore collection, role, authorization, retention, audit or deployment rule.",
+      "Do not weaken any portal lock test, security gate or production deployment control."
+    ],
+    "lockTests": [
+      "tests/gis-mapping-portal.test.mjs",
+      "tests/gis-plot-extractor.test.mjs",
+      "tests/gis-plot-extractor-files.test.mjs",
+      "tests/gis-workspace-integration.test.mjs"
+    ]
+  },
+  "amendmentHistory": [
+    {
+      "id": "SHARED-EMPLOYEE-PAYMENTS-2026-12-19",
+      "createdAt": "2026-12-19T11:45:00Z",
+      "affectedPortals": [
+        "GIS Mapping"
+      ],
+      "reason": "Owner-authorized shared employee payment workflow migration. GIS Mapping is an independent co-owner of firestore.rules and src/App.jsx; the rules change is limited to the employee payment collections and the shell change exposes the Employee Payments Portal to current Employee Register identities. No GIS-specific collection, map data, GIS permission, Worker route or runtime behavior changes.",
+      "files": [
+        "src/App.jsx",
+        "firestore.rules",
+        "firestore.staging.rules",
+        "docs/portal-protection/windows/gis-mapping.json",
+        "docs/portal-protection/records/gis-mapping.json"
+      ],
+      "expectedEffect": "Retire direct browser writes to legacy staffPaymentRequests and deny direct browser read/write to staffFormWorkflowConfigs, staffFormWorkflowRequests and staffFormWorkflowAudit. New applications, approvals and settlement remain server-authorized through the employee payment Gateway. The shared app shell exposes Employee Payments to current Employee Register identities. GIS Mapping data, permissions, maps and routes remain unchanged.",
+      "prohibitedChanges": [
+        "Do not change any GIS collection rules or GIS data.",
+        "Do not change GIS permissions, map data, Worker routes or GIS-specific runtime source.",
+        "Do not alter any unrelated Firestore collection, role, authorization, retention, audit or deployment rule.",
+        "Do not weaken any portal lock test, security gate or production deployment control."
+      ],
+      "lockTests": [
+        "tests/gis-mapping-portal.test.mjs",
+        "tests/gis-plot-extractor.test.mjs",
+        "tests/gis-plot-extractor-files.test.mjs",
+        "tests/gis-workspace-integration.test.mjs"
+      ]
+    }
+  ]
+}
