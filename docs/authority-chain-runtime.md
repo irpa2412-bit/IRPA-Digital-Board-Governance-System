@@ -18,6 +18,14 @@ The Gateway derives the actor from verified Firebase authentication, validates t
 
 An Authorization & Approvals inquiry must include the exact Position UID and action context (`actionKey`, `actionScope`, and `actionRef`). The Gateway evaluates current appointment and source-linked delegation evidence. Missing, ambiguous, stale, or unsupported evidence is refused or returned as indeterminate; it is never inferred from a name, title, reporting line, duty assignment, or profile placement.
 
+## PCU Position UID issuance — owner decision 29 December 2026
+
+PCU Position UIDs are a newly introduced institutional identifier approach effective 29 December 2026. The PCU baseline import must backfill a generated UID for each existing canonical position record whose Position UID is absent, without replacing an existing UID or rewriting the source job description. Each generated value is namespaced as an IRPA PCU Position UID, stored on the canonical PCU job-description/position record, and accompanied by generation time, generating actor and scheme version. The operation is idempotent: repeat imports preserve already-issued identifiers.
+
+The Executive Director position receives a permanent PCU Position UID and is explicitly marked as the enduring organisation/system-owner identity. The permanent identifier is attached to the Executive Director position record, not used as a Firebase authentication UID and not copied into another officer's identity. It does not itself grant system access or authority.
+
+A PCU Position UID identifies an institutional position, not the person occupying it. Firebase Person UID, PCU Position UID, Appointment UID and appointment-letter Document UID remain distinct. Administrative Profiles must separately bind the authenticated person to the exact PCU Position UID through a current appointment. Duty assignment and profile distribution remain informational and do not grant permissions.
+
 ## Appointment evidence
 
 Administrative appointment records bind the exact Person UID, Position UID, Appointment UID, effective dates, scopes, limits, status, and the system-stamped Document UID of the registered appointment letter. The Gateway verifies the letter reference against the existing Documents register. It does not create or replace a Document UID stamp.
