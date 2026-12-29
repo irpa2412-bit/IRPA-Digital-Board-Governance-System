@@ -37,6 +37,8 @@ test("every controlled issuance type generates Excel and PDF while preserving th
 });
 
 test("the Donor Invoice keeps donor particulars, amount wording, and receiving-bank/payment particulars", () => {
+  assert.match(workspace, /function documentOutputTitle\(spec\)/);
+  assert.match(workspace, /"DONOR INVOICE"/);
   assert.match(workspace, /const donorInvoiceLabels=/);
   assert.match(workspace, /amount:"Amount"/);
   assert.match(workspace, /if\(spec\.code==="INV"\)/);
