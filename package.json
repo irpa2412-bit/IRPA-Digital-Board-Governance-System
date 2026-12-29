@@ -16,13 +16,8 @@
     "test:all:administrative-personnel-archive": "npm run test:administrative-personnel-archive",
     "check:production-readability": "node scripts/check-production-readability.mjs",
     "verify:production-readability": "node scripts/verify-production-readability.mjs",
-     feat/gateway-financial-control-unified-20261229
-    "test:finance-policy": "node --test tests/finance-portal-policy.test.cjs",
-    "test:security-rules": "node --test --test-concurrency=1 tests/firestore.rules.test.cjs tests/procurement-gateway-write-boundary.test.mjs tests/meeting-category-firestore-rules.test.cjs tests/signature-gateway-firestore-rules.test.cjs tests/finance-portal-policy.test.cjs tests/org-structure-access-preservation.test.cjs tests/gis-field-entry-firestore-rules.test.cjs",
-
     "test:finance-policy": "node --test tests/finance-portal-policy.test.cjs drive-gateway/tests/finance-portfolio-register-access.test.mjs tests/gateway-test-proxy-isolation.test.mjs",
-    "test:security-rules": "node --test --test-concurrency=1 tests/firestore.rules.test.cjs tests/meeting-category-firestore-rules.test.cjs tests/signature-gateway-firestore-rules.test.cjs tests/finance-portal-policy.test.cjs tests/org-structure-access-preservation.test.cjs tests/gis-field-entry-firestore-rules.test.cjs",
-     main
+    "test:security-rules": "node --test --test-concurrency=1 tests/firestore.rules.test.cjs tests/procurement-gateway-write-boundary.test.mjs tests/meeting-category-firestore-rules.test.cjs tests/signature-gateway-firestore-rules.test.cjs tests/finance-portal-policy.test.cjs tests/org-structure-access-preservation.test.cjs tests/gis-field-entry-firestore-rules.test.mjs",
     "test:fundraising-registry": "node --test tests/fundraising-source-registry.test.mjs",
     "test:portal-navigation": "node --test tests/portal-workspace-navigation.test.mjs",
     "test:ed-system-wide-supervision": "node --test tests/executive-director-system-wide-supervision.test.mjs tests/portal-access-blockers.test.mjs",
