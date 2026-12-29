@@ -59,7 +59,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
     const pdf=await authenticatedFetch("/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser/document.pdf");
     if(!pdf.ok){const data=await pdf.json().catch(()=>({}));throw new Error(data.error||"The complete signed Payment Sheet could not be retrieved.");}
     if(!String(pdf.headers.get("content-type")||"").toLowerCase().includes("application/pdf"))throw new Error("The Gateway did not return the complete signed PDF.");
-    const blob=await pdf.blob(),objectUrl=URL.createObjectURL(blob);
+    const pdfBytes=new Uint8Array(await pdf.arrayBuffer());\n    const digest=await crypto.subtle.digest("SHA-256",pdfBytes),hash=[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");\n    if(pdf.headers.get("x-document-sha256")!==hash)throw new Error("The complete signed Payment Sheet failed its SHA-256 integrity check.");\n    const blob=new Blob([pdfBytes],{type:"application/pdf"}),objectUrl=URL.createObjectURL(blob);
     if(cancelled){URL.revokeObjectURL(objectUrl);return;}
     setPdfUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return objectUrl;});
    }catch(e){if(!cancelled)setError(e?.message||"The authoriser document could not be opened.");}
