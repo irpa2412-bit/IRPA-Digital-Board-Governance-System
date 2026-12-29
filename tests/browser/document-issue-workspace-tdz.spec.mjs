@@ -205,7 +205,7 @@ test("Finance Director can render INVOICE and Cash Receipt forms and generate fi
   const invoiceDownload = page.waitForEvent("download");
   await review.getByRole("button", { name: "Confirm and issue approved document" }).click();
   await invoiceDownload;
-  await expect(page.getByText(/matching workbook/PDF were archived in Finance Documents/i)).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText("matching workbook/PDF were archived in Finance Documents", { exact: false })).toBeVisible({ timeout: 30000 });
 
   await form.locator("select").first().selectOption("CASH_RECEIPT");
   await expect(field("Payer")).toBeVisible();
