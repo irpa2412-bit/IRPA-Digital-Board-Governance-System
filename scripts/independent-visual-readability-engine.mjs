@@ -73,12 +73,29 @@ async function scanNormal(page,ctx){
 async function firstUsable(page,selector,excludeNavigation=false){
  const list=page.locator(selector),count=await list.count();for(let i=0;i<count;i++){const item=list.nth(i);if(!await item.isVisible().catch(()=>false)||await item.isDisabled().catch(()=>false))continue;if(excludeNavigation&&await item.evaluate(e=>!!e.closest(".desktop-webapp-navigation-roller,.mobile-global-nav")).catch(()=>true))continue;return item}return null;
 }
+async function firstHoverable(page,selector){
+ const list=page.locator(selector),count=await list.count();
+ for(let i=0;i<count;i++){
+  const item=list.nth(i);
+  if(!await item.isVisible().catch(()=>false)||await item.isDisabled().catch(()=>false))continue;
+  const receivesPointer=await item.evaluate(element=>{
+   const rect=element.getBoundingClientRect();
+   if(rect.width<=0||rect.height<=0)return false;
+   const x=Math.min(window.innerWidth-1,Math.max(0,rect.left+rect.width/2));
+   const y=Math.min(window.innerHeight-1,Math.max(0,rect.top+rect.height/2));
+   const hit=document.elementFromPoint(x,y);
+   return Boolean(hit&&(hit===element||element.contains(hit)));
+  }).catch(()=>false);
+  if(receivesPointer)return item;
+ }
+ return null;
+}
 async function markState(ctx,state,status,reason=""){ctx.stateCoverage[state]=status;if(status==="failed")failures.push({role:ctx.role,fixture:ctx.fixture||"",portal:ctx.portal,screen:ctx.portal,viewport:ctx.viewport,theme:ctx.theme,state,element:"interaction-state",ratio:null,reason,screenshot:null})}
 export async function inspectPage(page,ctx){
  await page.evaluate(()=>document.querySelectorAll("[data-irpa-visual-audit-marker]").forEach(e=>e.remove()));
  const original=await page.evaluate(()=>({x:scrollX,y:scrollY})),audit={...ctx,stateCoverage:{}},normalElements=await scanNormal(page,audit);
  await markState(audit,"normal","tested");
- const hover=await firstUsable(page,"button:visible:not(:disabled),a:visible[href],[role=button]:visible:not([aria-disabled=true])");
+ const hover=await firstHoverable(page,"button:visible:not(:disabled),a:visible[href],[role=button]:visible:not([aria-disabled=true])");
  if(hover){try{await hover.hover({timeout:1500});await page.waitForTimeout(50);await measureViewport(page,audit,"hover");await markState(audit,"hover","tested")}catch(e){await markState(audit,"hover","failed","Could not render hover state: "+e.message)}}else await markState(audit,"hover","not-present");
  const focus=await firstUsable(page,"button:visible:not(:disabled),a:visible[href],input:visible:not(:disabled),select:visible:not(:disabled),textarea:visible:not(:disabled),[tabindex]:visible:not([tabindex='-1'])");
  if(focus){try{await focus.focus({timeout:1500});await page.waitForTimeout(40);await measureViewport(page,audit,"focus");await markState(audit,"focus","tested")}catch(e){await markState(audit,"focus","failed","Could not render focus state: "+e.message)}}else await markState(audit,"focus","not-present");
