@@ -81,8 +81,8 @@ function issueOutputFields({spec,fields,issued}){
  return output;
 }
 function documentOutputTitle(spec){return spec?.code==="INV"&&(spec.destinationPortal||spec.portal)==="Documents Portal"?"DONOR INVOICE":spec.label;}
-function buildIrpaFormWorkbookForIssue({spec,fields,issued}){
- return buildIrpaFormWorkbook({
+async function buildIrpaFormWorkbookForIssue({spec,fields,issued}){
+ return await buildIrpaFormWorkbook({
   title:documentOutputTitle(spec),
   fields:issueOutputFields({spec,fields,issued}),
   reference:issued.reference,
@@ -368,7 +368,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   if(!pending)return;
   setBusy(true);setError("");setMessage("");
   try{
-   const excelWorkbook=buildIrpaFormWorkbookForIssue({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
+   const excelWorkbook=await buildIrpaFormWorkbookForIssue({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
    const financeWorkbook=pending.spec.department==="Finance"?excelWorkbook:null;
    const pdfBytes=await renderLetterheadPdf({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
    const attachment=await attachIssuedIrpaDocumentPdf(pending.result.documentId,pdfBytes,financeWorkbook);
