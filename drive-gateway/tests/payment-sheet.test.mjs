@@ -773,29 +773,31 @@ test("a redeemed payee session cannot submit particulars for a different existin
  assert.equal(stored.signers[1].particularsCiphertext,null,"a payee session cannot write another person's row");
 });
 
-test("authoriser invitation requires the assigned authenticated UID and is single-use after redemption",async()=>{
+test("authoriser document access uses the assigned Firebase identity and current ED delegation, not a bearer session",async()=>{
  const now=new Date("2026-12-28T08:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
- const id="PAY-AUTH-EMPTY-1234",secret="d".repeat(64);
+ const id="PAY-AUTH-EMPTY-1234";
  await meta.create("paymentSheets",id,{
   id,documentType:"PAYMENT_SHEET",requesterUid:"requester-uid",documentOwnerUid:"requester-uid",
   authoriserStatus:"ASSIGNED",authoriserUid:"delegate-uid",authoriserEmail:"delegate@example.org",
-  authoriserTokenHash:await sha256Hex(new TextEncoder().encode(secret)),authoriserTokenStatus:"issued",
-  authoriserTokenExpiresAt:new Date(now.getTime()+7*24*60*60*1000).toISOString(),
   signers:[{signerId:"row-owned",signerName:"Payee One",amount:90000,currency:"TZS",status:"SIGNED",confirmed:true,flagged:false,signedAt:"2026-12-28T08:01:00.000Z"}],audit:[]
  });
  const service=createPaymentSheetService({meta,storage,env:{},now:()=>now});
- await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret}),error=>error.code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
- await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret,actorUid:"requester-uid"}),error=>error.code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
- const opened=await service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"});
- assert.ok(opened.sessionToken,"the assigned signed-in authoriser receives an item-scoped session");
- assert.equal(opened.sessionExpiresAt,null,"the active authoriser session remains available for the current decision workflow");
- assert.deepEqual(opened.rows.map(row=>row.signerId),["row-owned"]);
- await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
- const refreshed=await service.authoriserRowsForSession({id,sessionToken:opened.sessionToken});
- assert.deepEqual(refreshed.rows.map(row=>row.signerId),["row-owned"]);
- const stored=await meta.get("paymentSheets",id);
- stored.authoriserTokenStatus="decided";await meta.update("paymentSheets",id,stored);
- await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
+ const actor={uid:"delegate-uid",email:"delegate@example.org"};
+ const authority={uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"delegation-123"};
+ assert.equal(service.openAuthoriser,undefined,"the bearer-token authoriser opening path is retired");
+ assert.equal(service.authoriserSessionIdentity,undefined,"authoriser sessions are not a second identity path");
+ assert.equal(service.authoriserRowsForSession,undefined,"authoriser rows are read only through authenticated document access");
+ await assert.rejects(()=>service.authorisationDocument({id,actor,authority}),error=>error.code==="PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED");
+ const declaration={
+  accepted:true,
+  version:"IRPA-PAYMENT-SHEET-AUTHORISER-ACCESS-1.0",
+  text:"I confirm that I am entering the Payment Sheet authorisation category as the selected Executive Director or current ED delegate. I understand that the Gateway verifies my signed-in identity and current authority before opening this confidential document or accepting a decision."
+ };
+ await service.acceptAuthoriserAccessDeclaration({id,actor,authority,declaration});
+ const opened=await service.authorisationDocument({id,actor,authority});
+ assert.equal(opened.ok,true);
+ assert.deepEqual(opened.task.rows.map(row=>row.signerId),["row-owned"]);
+ await assert.rejects(()=>service.authorisationDocument({id,actor:{uid:"forwarded-uid",email:"other@example.org"},authority:{...authority,uid:"forwarded-uid"}}),error=>error.code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
 });
 
 
