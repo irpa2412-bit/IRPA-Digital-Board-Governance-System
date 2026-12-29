@@ -345,15 +345,6 @@ export async function handlePaymentSheetRoute(request,ctx){
    const result=await service.deliveryPdf({id:deliveryMatch[1],signerId:deliveryMatch[2],actor:user});
    return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'inline; filename="IRPA-authorised-payment-sheet-row.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers}});
   }
-  if(method==="GET"&&authoriserOpenMatch){
-   const user=await requireFreshUser(ctx,request);
-   if(typeof ctx.resolvePaymentSheetAuthoriser!=="function")throw fail("The authenticated Executive Director/delegation resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
-   const authority=await ctx.resolvePaymentSheetAuthoriser(user);
-   if(!authority||String(authority.uid||"")!==String(user.uid||""))throw fail("The authenticated account no longer has current Payment Sheet authorisation authority.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
-   const result=await withPaymentSheetLock(ctx,authoriserOpenMatch[1],()=>service.authorisationDocument({id:authoriserOpenMatch[1],actor:user,authority}));
-   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
-  }
-  
   if(method==="POST"&&authorisationMatch){
     const user=await requireFreshUser(ctx,request);
     if(typeof ctx.resolvePaymentSheetAuthoriser!=="function")throw fail("The authenticated Executive Director/delegation resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
