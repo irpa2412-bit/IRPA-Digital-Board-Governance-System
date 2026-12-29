@@ -64,11 +64,14 @@ async function login(page,fixture){
  await page.locator('.auth-card input[type="password"]').fill(fixture.password);
  await page.getByRole("button",{name:"Sign In Securely"}).click();
  const heading=page.locator(".topbar h2");
- if(fixture.choice){
+ const visualRoleFixture=fixture.email.startsWith("irpa-visual-role-");
+ const authorityChoice=fixture.choice||(visualRoleFixture?fixture.role:null);
+ if(authorityChoice){
   const gate=page.locator(".authority-capacity-gate");
-  await expect.poll(async()=>await gate.isVisible().catch(()=>false)||(await heading.count())>0,{timeout:45000}).toBeTruthy();
+  if(visualRoleFixture)await expect(gate,"each registered role fixture must select its own authority before portal inspection").toBeVisible({timeout:45000});
+  else await expect.poll(async()=>await gate.isVisible().catch(()=>false)||(await heading.count())>0,{timeout:45000}).toBeTruthy();
   if(await gate.isVisible().catch(()=>false)){
-   await gate.getByRole("radio",{name:new RegExp(fixture.choice,"i")}).click();
+   await gate.getByRole("radio",{name:authorityChoice,exact:true}).click();
    await gate.getByRole("button",{name:"Enter Authorized Pathway"}).click();
   }
  }
