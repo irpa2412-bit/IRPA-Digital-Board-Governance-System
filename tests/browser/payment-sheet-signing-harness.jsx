@@ -63,11 +63,6 @@ window.__paymentSheetRenderedPdfMaskProbe=async()=>{
 };
 
 const mode=params.get("mode")||"signer";
-fix/payment-bearer-full-document-lifecycle-20261228
-const role=owner?"owner":mode==="authoriser"?"authoriser":"signer";
-const syntheticEmail=["payment-sheet","browser",role].join("-")+"@example.invalid";
-const syntheticPassword=["IRPA","PaymentSheet",role,"Password","2026"].join("-");
-
 const owner=mode==="owner";
 const authoriserMode=mode.startsWith("authoriser");
 const forwardedMode=mode==="authoriser-forwarded"||mode==="authoriser-wrong-signed-in";
@@ -77,7 +72,6 @@ const syntheticPassword=["IRPA","PaymentSheet",identityRole,"Password","2026"].j
 const sheetId=params.get("sheet")||"PAY-test1234";
 const emailLinkToken=params.get("emailSignToken")||("irpa-payment-authoriser."+sheetId);
 window.__paymentSheetFixtureIdentity={email:syntheticEmail,password:syntheticPassword};
- main
 async function authenticateEmulatorUser(){
  let credential;
  try{credential=await createUserWithEmailAndPassword(auth,syntheticEmail,syntheticPassword);}
@@ -97,11 +91,6 @@ async function authenticateEmulatorUser(){
 }
 if(mode!=="mask-probe"){
  const root=createRoot(document.getElementById("root"));
- fix/payment-bearer-full-document-lifecycle-20261228
- if(mode==="authoriser"){const render=()=>root.render(<PaymentSheetAuthoriserPage token={"PAY-test1234."+"a".repeat(64)}/>);if(params.get("auth")==="1")authenticateEmulatorUser().then(render).catch(error=>root.render(<p role="alert">{error?.message||"Synthetic Firebase authentication failed."}</p>));else render();}
- else if(mode==="signer")root.render(<PaymentSheetSigningPage signerToken="PAY-test1234.signer-one.test-token"/>);
- else authenticateEmulatorUser().then(()=>root.render(<PaymentSheetSigningPage ownerSheetId="PAY-test1234"/>)).catch(error=>root.render(<p role="alert">{error?.message||"Synthetic Firebase authentication failed."}</p>));
-
  if(authoriserMode){
   authenticateEmulatorUser().then(async()=>{
    if(mode==="authoriser-fresh"||mode==="authoriser-forwarded"||mode==="authoriser")await signOut(auth);
@@ -111,5 +100,4 @@ if(mode!=="mask-probe"){
   authenticateEmulatorUser().then(()=>root.render(<PaymentSheetSigningPage signerToken={sheetId+".signer-one.test-token"}/>)).catch(error=>root.render(<p role="alert">{error?.message||"Synthetic payee authentication failed."}</p>));
  }else if(mode==="signer")root.render(<PaymentSheetSigningPage signerToken={sheetId+".signer-one.test-token"}/>);
  else if(owner)authenticateEmulatorUser().then(()=>root.render(<PaymentSheetSigningPage ownerSheetId={sheetId}/>)).catch(error=>root.render(<p role="alert">{error?.message||"Synthetic Firebase authentication failed."}</p>));
- main
 }
