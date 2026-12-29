@@ -80,7 +80,7 @@ test("staff leave forms do not require Finance handoff and Funds Availability is
  const payments=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
  const settings=await readFile(new URL("../../src/pages/StaffFormWorkflowSettings.jsx",import.meta.url),"utf8");
  assert.match(source,/FINANCIAL_FORM_TYPES\.has\(formType\)&&\(!finance/);
- assert.match(source,/status:"APPROVED",applicationStatus:"APPROVED",assignedUid:null,financeStatus:"NOT_APPLICABLE"/);
+ assert.match(source,/status:"APPROVED",applicationStatus:"APPROVED",assignedUid:null,financeStatus:record\.financeStatus==="COMPLETED"\?"COMPLETED":"NOT_APPLICABLE"/);
  assert.match(source,/const leavePeriodForm=/);
  assert.match(source,/LEAVE_FORM_FIELDS_REQUIRED/);
  assert.match(source,/RETURN_DATE_REQUIRED/);
