@@ -29,7 +29,7 @@ test("authorised row delivery reaches the named Implementer and register-resolve
   implementerEmail:"implementer@example.org",deliveryRecipientsRequired:true,
   financeAttendantUid:"finance-1",financeAttendant:{uid:"finance-1"},
   authoriserStatus:"ASSIGNED",authoriserUid:"ed-1",authoriserEmail:"ed@example.org",
-  authoriserTokenHash:await sha256Hex(new TextEncoder().encode(authoriserSecret)),authoriserTokenStatus:"issued",
+  authoriserTokenHash:await sha256Hex(new TextEncoder().encode(authoriserSecret)),authoriserTokenStatus:"issued",authoriserTokenExpiresAt:"2027-01-04T12:00:00.000Z",
   title:"Field payment",period:"December 2026",status:"IN_PROGRESS",originalStorageId:original.id,originalHash:await sha256Hex(originalBytes),
   compiledSheetStorageId:compiledAsset.id,compiledSheetHash:await sha256Hex(compiledBytes),
   signers:[{signerId:"row-one",signerName:"Payee One",email:"payee@example.org",status:"SIGNED",confirmed:true,flagged:false,amount:125000,currency:"TZS",signedStorageId:signed.id,signedHash:await sha256Hex(signedBytes),requesterPaymentDetailsStorageId:details.id,requesterPaymentDetailsHash:await sha256Hex(detailsBytes),signatureStorageId:signature.id,signatureField:{page:1,x:10,y:20,width:30,height:8},nameField:{page:1,x:10,y:30,width:30,height:5},dateField:{page:1,x:45,y:30,width:20,height:5}}],
