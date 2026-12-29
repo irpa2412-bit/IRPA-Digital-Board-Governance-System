@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resolvePaymentSheetRoute, resolvePaymentEmailSigningRoute } from "../src/utils/signature/paymentSheetRoute.mjs";
+import { resolvePaymentSheetRoute, resolvePaymentEmailSigningRoute } from "../src/pages/paymentSheetEmailRoute.mjs";
 
 test("ordinary Signature Portal navigation keeps the existing workspace",()=>{
  assert.equal(resolvePaymentSheetRoute("?portal=Signature%20Platform"),null);
@@ -14,7 +14,7 @@ test("payment signer invitation selects only the authenticated signer page",()=>
  });
 });
 
-test("payment authoriser invitation selects only its no-login bearer signing page",()=>{
+test("payment authoriser invitation selects its authenticated authoriser page",()=>{
  const secret="a".repeat(64);
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678."+secret),{mode:"authoriser",authoriserToken:"sheet_12345678."+secret});
  assert.deepEqual(resolvePaymentEmailSigningRoute("irpa-payment-authoriser.sheet_12345678.short"),{mode:"invalid"});
@@ -85,7 +85,7 @@ test("email-signature route parser recognises payer and payee links, rejects mal
  assert.equal(resolvePaymentEmailSigningRoute("ordinary-email-signature-token"),null);
 });
 
-test("payee and authoriser links open without Firebase sign-in while requester/owner pages remain authenticated",()=>{
+test("payee invitation remains email-link based while authoriser requires Firebase sign-in and current authority",()=>{
  const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
  const emailPage=readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
  const payee=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
@@ -99,7 +99,10 @@ test("payee and authoriser links open without Firebase sign-in while requester/o
  assert.ok(authoriser.includes("/authoriser/open"));
  assert.ok(authoriser.includes("X-Payment-Session"));
  assert.ok(authoriser.includes('signature:{type:"drawn"'));
- assert.ok(!authoriser.includes("firebase/auth"));
+ assert.ok(authoriser.includes("firebase/auth"));
+ assert.ok(authoriser.includes("onAuthStateChanged"));
+ assert.ok(authoriser.includes("loginWithEmail"));
+ assert.ok(authoriser.includes("Authorization:"));
  assert.ok(payee.includes("if(ownerSheetId)"));
  assert.ok(payee.includes("Authorization:\"Bearer \"+idToken"),"the requester/owner collection still requires Firebase authentication");
 });
