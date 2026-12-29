@@ -28,7 +28,7 @@ export default function IrpaFormOutputActions({
     setError("");
     try {
       if (action === "excel") {
-        const bytes = buildIrpaFormWorkbook(payload);
+        const bytes = await buildIrpaFormWorkbook(payload);
         downloadIrpaFormWorkbook(bytes, filename);
       } else {
         const bytes = await buildIrpaFormPdf(payload);
