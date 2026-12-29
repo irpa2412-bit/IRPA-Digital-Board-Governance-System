@@ -763,7 +763,6 @@ test("a redeemed payee session cannot submit particulars for a different existin
  assert.equal(stored.signers[1].particularsCiphertext,null,"a payee session cannot write another person's row");
 });
 
- fix/p1-authenticated-payment-authoriser-20261228
 test("the Payment Sheet service exposes no bearer authoriser session API",async()=>{
  const meta=memoryMeta(),storage=memoryStorage();
  const service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2026-12-28T08:00:00.000Z")});
@@ -795,5 +794,4 @@ test("authoriser invitation requires the assigned authenticated UID before showi
  refreshed=await service.authoriserRowsForSession({id,sessionToken:opened.sessionToken});
  assert.deepEqual(refreshed.rows.map(row=>row.signerId),["row-owned"]);
  await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
- main
 });
