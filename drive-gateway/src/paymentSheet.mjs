@@ -2,6 +2,7 @@ import { PDFDocument, PDFName, StandardFonts, rgb } from "pdf-lib";
 import { issueEmailSigningLink, inspectEmailSigningLink, createFreshSigningSession, markEmailSignerSigned } from "./emailSigning/index.mjs";
 import { validateSignatureInput } from "./pdf.mjs";
 import { randomHex } from "./util.mjs";
+import { IRPA_EMBLEM_PNG_BASE64 } from "./paymentSheetBrand.mjs";
 
 const METHODS = new Set(["mobile_money", "bank_account"]);
 const CURRENCIES = /^[A-Z]{3}$/;
@@ -1435,11 +1436,14 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(totalAmountMinorUnits>1000000000000000n)throw fail("Calculated payment-sheet total is outside the allowed range.",422,"PAYMENT_SHEET_AMOUNT_INVALID");
       const totalAmount=Number(totalAmountMinorUnits)/100;
       const pdf=await PDFDocument.create({updateMetadata:false}),page=pdf.addPage([612,792]),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+      const logoBytes=Uint8Array.from(atob(IRPA_EMBLEM_PNG_BASE64),character=>character.charCodeAt(0));
+      const logo=await pdf.embedPng(logoBytes);
       const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),rule=rgb(.68,.76,.71),green=rgb(.91,.95,.92),white=rgb(1,1,1);
-      const drawHeader=(target,targetFont,targetBold)=>{
-        target.drawText("IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)",{x:42,y:760,size:10,font:targetBold,color:ink});
-        target.drawText("Pastoral Prosperity",{x:42,y:744,size:8,font:targetFont,color:muted});
-        target.drawText(title,{x:42,y:712,size:17,font:targetBold,color:ink});
+      const drawHeader=(target,targetFont,targetBold,targetLogo)=>{
+        target.drawImage(targetLogo,{x:42,y:730,width:28,height:36});
+        target.drawText("IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)",{x:80,y:760,size:10,font:targetBold,color:ink});
+        target.drawText("Pastoral Prosperity",{x:80,y:744,size:8,font:targetFont,color:muted});
+        target.drawText(title,{x:80,y:712,size:17,font:targetBold,color:ink});
         target.drawLine({start:{x:42,y:700},end:{x:570,y:700},color:rule,thickness:1});
         target.drawRectangle({x:42,y:674,width:528,height:18,color:green,borderColor:rule,borderWidth:.5});
         target.drawText("DOCUMENT CONTROL",{x:49,y:680,size:8,font:targetBold,color:ink});
@@ -1453,7 +1457,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         target.drawLine({start:{x:42,y:38},end:{x:570,y:38},color:rule,thickness:.5});
         target.drawText("IRPA · PAYMENT SHEET · Supporting document only",{x:42,y:25,size:7,font:targetFont,color:muted});
       };
-      drawHeader(page,font,bold);
+      drawHeader(page,font,bold,logo);
       for(let index=0;index<signers.length;index++){
         const row=signers[index],y=556-index*46;
         page.drawRectangle({x:42,y:y-5,width:528,height:42,color:white,borderColor:rule,borderWidth:.35});
@@ -1472,7 +1476,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         const signerCopies=[];
         for(let index=0;index<signers.length;index++){
           const row=signers[index],copyPdf=await PDFDocument.create({updateMetadata:false}),copyPage=copyPdf.addPage([612,792]),copyFont=await copyPdf.embedFont(StandardFonts.Helvetica),copyBold=await copyPdf.embedFont(StandardFonts.HelveticaBold);
-          drawHeader(copyPage,copyFont,copyBold);
+          const copyLogo=await copyPdf.embedPng(logoBytes);
+          drawHeader(copyPage,copyFont,copyBold,copyLogo);
           const y=556;
           copyPage.drawText(String(index+1),{x:42,y,size:9,font:copyFont});
           copyPage.drawText(row.email.slice(0,42),{x:75,y,size:9,font:copyFont});
