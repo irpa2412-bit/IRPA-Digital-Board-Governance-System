@@ -174,33 +174,59 @@ export function createAuthorityChainGatewayRouter(deps = {}) {
     return `AUTHORITY_CHAIN_AUDIT:${id}`;
   }
 
-  const handleInquiry = createAuthorityChainAdapter({
-    authenticateRequester: async input => ({verified:true,provider:"FIREBASE_AUTH",uid:input.__authenticatedUid}),
-    authorizeInquiry: args => authorizeInquiry(args),
-    readContext: async input => {
-      const token = await getFirestoreAdminAccessToken(input.env);
-      if (input.sourcePortal === "PCU") {
-        const pcu = await readPcuContext(input.env,token);
-        return {recordRefs:pcu.sourceRecordRefs,data:{authorityContext:pcu.translated.authorityContext}};
-      }
-      if (input.sourcePortal === "ADMINISTRATIVE_PROFILES") {
-        const result = await readAdministrativeProfilesContext({
-          env:input.env,token,principal:input.principal,tenantId:input.tenantId,subjectUid:input.subjectUid
-        });
-        const allowed = new Set(input.requestedFields);
-        const data = Object.fromEntries(Object.entries(result).filter(([key]) => allowed.has(key)));
-        return {recordRefs:result.recordRefs,data};
-      }
-      fail("Unsupported authority-chain source portal.", "INVALID_SOURCE_PORTAL", 400);
-    },
-    evaluateAuthorization: async ({ inquiry, positionAppointmentLinks }) => ({
-      decision:"INDETERMINATE",
-      decisionRef:`GATEWAY_AUTHORITY_EVALUATION:${inquiry.correlationId}`,
-      recordRefs:positionAppointmentLinks.map(item => item.appointmentSourceRef),
-      reasonCode:"ACTION_AUTHORITY_EVALUATOR_NOT_YET_CONNECTED"
-    }),
-    recordInquiryAudit: async event => { await writeAudit(event.env || {},event); }
-  });
+  return async function authorityChainGatewayRouter(request, env, pathname = new URL(request.url).pathname.replace(/\\/+$/,"")) {
+    if (pathname !== "/api/integration/authority-chain/inquiry") return null;
+    if (request.method !== "POST") return json({ok:false,error:"Method not allowed."},405,corsHeaders(request));
+    try {
+      const claims = await authenticateFirebaseRequest(request,env);
+      const body = await request.json();
+      if (!body || typeof body !== "object" || Array.isArray(body)) fail("A structured authority inquiry is required.", "INVALID_INQUIRY", 400);
+      const requesterPortal = clean(body.requesterPortal);
+      const sourcePortal = clean(body.sourcePortal);
+      const requestedFields = Array.isArray(body.requestedFields) ? body.requestedFields : [];
+      const allowlist = sourcePortal === "PCU" ? PCU_FIELD_ALLOWLIST : ADMIN_FIELD_ALLOWLIST;
+      if (requestedFields.some(field => !allowlist.has(clean(field)))) fail("The requested field list contains an unapproved field.", "FIELD_NOT_ALLOWED", 400);
+      const principal = {uid:claims.user_id,authenticated:true,identityProvider:"FIREBASE_AUTH"};
+      const handleInquiry = createAuthorityChainAdapter({
+        authenticateRequester: async () => ({verified:true,provider:"FIREBASE_AUTH",uid:claims.user_id}),
+        authorizeInquiry: args => authorizeInquiry({...args,request,env,claims}),
+        readContext: async input => {
+          const token = await getFirestoreAdminAccessToken(env);
+          if (input.sourcePortal === "PCU") {
+            const pcu = await readPcuContext(env,token);
+            return {recordRefs:pcu.sourceRecordRefs,data:{authorityContext:pcu.translated.authorityContext}};
+          }
+          if (input.sourcePortal === "ADMINISTRATIVE_PROFILES") {
+            const result = await readAdministrativeProfilesContext({
+              env,token,principal,tenantId:input.tenantId,subjectUid:input.subjectUid
+            });
+            const allowed = new Set(input.requestedFields);
+            const data = Object.fromEntries(Object.entries(result).filter(([key]) => allowed.has(key)));
+            return {recordRefs:result.recordRefs,data};
+          }
+          fail("Unsupported authority-chain source portal.", "INVALID_SOURCE_PORTAL", 400);
+        },
+        evaluateAuthorization: async ({ inquiry, positionAppointmentLinks }) => ({
+          decision:"INDETERMINATE",
+          decisionRef:`GATEWAY_AUTHORITY_EVALUATION:${inquiry.correlationId}`,
+          recordRefs:positionAppointmentLinks.map(item => item.appointmentSourceRef)
+        }),
+        recordInquiryAudit: async event => { await writeAudit(env,event); }
+      });
+      const result = await handleInquiry({
+        ...body,
+        requesterUid:claims.user_id,
+        requesterPortal,
+        sourcePortal,
+        requestedFields,
+        __authenticatedUid:claims.user_id
+      });
+      return json({ok:true,result},200,corsHeaders(request));
+    } catch (error) {
+      const status = Number(error?.status) || 503;
+      return json({ok:false,error:String(error?.message||"Authority-chain inquiry failed."),reasonCode:String(error?.code||"AUTHORITY_CHAIN_FAILED")},status,corsHeaders(request));
+    }
+  };
 
   return async function authorityChainGatewayRouter(request, env, pathname = new URL(request.url).pathname.replace(/\/+$/,"")) {
     if (pathname !== "/api/integration/authority-chain/inquiry") return null;
