@@ -6,7 +6,6 @@ import {auth,firebaseConfig} from "../../src/firebase/config.js";
 import StructuredPaymentSheetPalette from "../../src/pages/StructuredPaymentSheetPalette.jsx";
 import PaymentSheetSigningPage from "../../src/pages/PaymentSheetSigningPage.jsx";
 import PaymentSheetRequesterPage from "../../src/pages/PaymentSheetRequesterPage.jsx";
-import PaymentSheetAuthoriserPage from "../../src/pages/PaymentSheetAuthoriserPage.jsx";
 import EmailSigningReadOnlyPage from "../../src/pages/EmailSigningReadOnlyPage.jsx";
 
 const params=new URLSearchParams(window.location.search),role=params.get("role")||"owner";
