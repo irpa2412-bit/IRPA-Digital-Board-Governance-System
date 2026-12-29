@@ -4,6 +4,8 @@ import { auth } from "../firebase/config";
 import { getGoogleDriveGatewayUrl, getTrialGoogleDriveGatewayUrl } from "../firebase/gatewayUrl";
 import { IRPA_DOCUMENT_TYPES, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, documentGovernanceTier } from "../documents/irpaDocumentTypes.mjs";
 import ControlledDocumentUpload from "../components/ControlledDocumentUpload";
+import InitiatorFormReview from "./InitiatorFormReview.jsx";
+import IrpaFormOutputActions from "../documents/IrpaFormOutputActions.jsx";
 
 const CATEGORIES = ["Governance", "Administration", "Finance", "Procurement", "Programme", "Operations", "Human Resources", "Information Technology"];
 const clean = value => String(value ?? "").trim();
@@ -56,6 +58,9 @@ export default function GeneralRequestsWorkspace({ onSupportingDocumentUploaded 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewToken, setReviewToken] = useState("");
+  const [submittedOutput, setSubmittedOutput] = useState(null);
   const selectedDocumentSpec = documentType ? IRPA_DOCUMENT_TYPES[documentType] : null;
   const configuredTier = documentType ? documentGovernanceTier(documentType) : "tier2";
   const tier = Number(String(configuredTier || "tier2").replace("tier", ""));
@@ -95,8 +100,24 @@ export default function GeneralRequestsWorkspace({ onSupportingDocumentUploaded 
     return () => { active = false; };
   }, [tier, category, documentType]);
 
-  const submit = async event => {
+  const reviewFields = [
+    { label: "Category", value: category },
+    { label: "Request type", value: requestType },
+    { label: "Request title", value: title },
+    { label: "Authorisation tier", value: "Tier " + tier },
+    ...(Number(tier) === 3 ? [] : [{ label: "Authorising officer UID", value: authoriserUid }]),
+    ...(selectedDocumentSpec ? [{ label: "Document to issue after approval", value: selectedDocumentSpec.label || documentType },
+      ...selectedDocumentSpec.fields.map(field => ({ label: fieldLabel(field), value: documentFields[field] || "" }))] : []),
+    ...(supportingDocument ? [{ label: "Supporting document reference", value: supportingDocument.reference || supportingDocument.id }] : []),
+    ...(details ? [{ label: "Request details", value: details }] : [])
+  ];
+  const submit = event => {
     event.preventDefault();
+    if (!event.currentTarget.reportValidity()) return;
+    setReviewToken("IRPA-DRAFT-" + (globalThis.crypto?.randomUUID?.() || Date.now().toString(36)));
+    setReviewOpen(true);
+  };
+  const confirmSubmit = async () => {
     setBusy(true); setError(""); setMessage("");
     try {
       const result = await api("requests", "POST", {
@@ -106,7 +127,19 @@ export default function GeneralRequestsWorkspace({ onSupportingDocumentUploaded 
         ...(supportingDocument ? { supportingDocument: { documentId: supportingDocument.id, reference: supportingDocument.reference } } : {}),
         details: details ? { description: details } : {}
       });
-      setMessage("Request submitted. Tracking reference: " + result.request.id + ".");
+      const saved = result.request || {};
+      setSubmittedOutput({
+        title: "IRPA Request & Authorisation — " + title,
+        fields: [...reviewFields,
+          { label: "Tracking reference", value: saved.id || "Not returned" },
+          { label: "Workflow status", value: saved.status || "SUBMITTED" }],
+        reference: saved.id || "",
+        qrValue: saved.id ? "IRPA-REQUEST-" + saved.id : "",
+        issuedAt: saved.submittedAt || new Date().toISOString(),
+        status: saved.status || "SUBMITTED"
+      });
+      setMessage("Request submitted. Tracking reference: " + (saved.id || "recorded") + ".");
+      setReviewOpen(false);
       setRequestType(""); setTitle(""); setDetails(""); setDocumentType(""); setDocumentFields({}); setSupportingDocument(null); setHistory(null);
       await refresh();
     } catch (reason) { setError(reason?.message || "Request submission failed."); }
@@ -183,6 +216,17 @@ export default function GeneralRequestsWorkspace({ onSupportingDocumentUploaded 
         <label style={{marginTop:12}}>Request details<textarea value={details} onChange={event => setDetails(event.target.value)} maxLength={4000} placeholder="Describe the request and its purpose."/></label>
         <div className="request-actions" style={{marginTop:12}}><button type="submit" disabled={busy || (Number(tier) !== 3 && !authoriserUid)}>{busy ? "Processing…" : "Submit request"}</button><button type="button" disabled={busy} onClick={() => refresh().catch(reason => setError(reason.message))}>Refresh requests</button></div>
       </form>
+      <InitiatorFormReview
+        open={reviewOpen}
+        title={"IRPA Request & Authorisation — " + (title || requestType || "New Request")}
+        subtitle={"Category: " + category + " · Tier " + tier + " · Review before submission"}
+        fields={reviewFields}
+        qrValue={reviewToken}
+        busy={busy}
+        confirmLabel="Submit request"
+        onEdit={() => setReviewOpen(false)}
+        onConfirm={confirmSubmit}
+      />
       <div className="request-supporting-document" data-testid="request-supporting-document">
         <ControlledDocumentUpload
           purpose="Authorization Request Supporting Document"
@@ -202,6 +246,11 @@ export default function GeneralRequestsWorkspace({ onSupportingDocumentUploaded 
     </div>
     {error && <p className="request-error" role="alert">{error}</p>}
     {message && <p className="request-success" role="status">{message}</p>}
+    {submittedOutput && <div className="request-panel" aria-label="Submitted request document copies">
+      <h3>Submitted request copies</h3>
+      <p>These copies reflect the submitted request and its current authorisation status. They do not approve the request or issue the selected document.</p>
+      <IrpaFormOutputActions {...submittedOutput}/>
+    </div>}
     <div className="request-panel">
       <h3>Assigned authorisation inbox</h3>
       {tasks.length === 0 ? <p>No requests are currently assigned to this authority.</p> : tasks.map(task => <article className="request-row" key={task.id}>
