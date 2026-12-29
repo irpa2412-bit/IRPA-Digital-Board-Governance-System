@@ -221,4 +221,5 @@ test("entire workspace collapse ribbon toggles on pointer and keyboard interacti
   ]) assert.ok(entry.includes(fragment), "Missing whole-ribbon interaction marker: " + fragment);
   assert.match(css, /\.irpa-workspace-pane-collapse-bar:hover/);
   assert.match(css, /\.irpa-workspace-pane-collapse-bar:focus-visible/);
+  assert.match(css, /\.irpa-workspace-pane-collapse-bar\\s*\\{[^}]*scroll-margin-block-start: 190px/s);
 });
