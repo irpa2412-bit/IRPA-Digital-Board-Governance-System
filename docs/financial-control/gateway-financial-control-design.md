@@ -62,7 +62,7 @@ Ambiguous or open-ended budget lines may overlap where the Executive Director au
 - The Gateway validates authenticated identity, active appointment/authority, portal access, FAF chain, budget position, evidence provenance and audit before accepting an expenditure transition.
 - Firestore client rules deny direct creation of controlled initial expenditure requests and direct mutation of protected financial-control fields. Gateway writes use the existing privileged server path and preserve audit provenance.
 - Portals call the Gateway and display its result; they do not calculate or authoritatively decide available funds.
-- Any un-migrated direct-write route remains a release blocker. The system must fail closed rather than silently fall back to client writes.
+- Any un-migrated direct-write route remains a release blocker. The former Procurement browser-side creation function is now fail-closed and Firestore client create permission for `procurementRequests` is denied. A Gateway creation endpoint is intentionally deferred to the post-current-release Finance / Procurement integration phase; no browser-side fallback is permitted.
 
 ## Migration order
 
