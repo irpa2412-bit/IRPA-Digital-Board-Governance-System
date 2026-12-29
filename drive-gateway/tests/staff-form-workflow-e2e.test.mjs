@@ -163,7 +163,11 @@ test("all 14 distinct registered staff form workflows require the Gateway declar
  assert.equal(STAFF_WORKFLOW_TYPES.length,14,"Special Leave is an alias of LEAVE_APPLICATION, not a fifteenth workflow type");
  assert.ok(staffTemplates.some(form=>form.formKey==="SPECIAL_LEAVE_FORM"&&form.workflowType==="LEAVE_APPLICATION"),"Special Leave must retain the existing Staff Leave workflow alias");
  for(const formType of STAFF_WORKFLOW_TYPES){
-  const config=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"TRIAL independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:FINANCIAL_TYPES.has(formType)?"finance-1":""});
+  const stages=formType==="EMERGENCY_LOAN_REQUEST"?[
+   {stageName:"HR eligibility",assigneeUid:"hr-1",fieldNames:["hrEligibilityStatus","hrEligibilityNotes"],decisionType:"VERIFY",mandatory:true,effectiveFrom:today,formTypes:[formType]},
+   {stageName:"ED Office Decision",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}
+  ]:[{stageName:"TRIAL independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}];
+  const config=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages,financeAssigneeUid:FINANCIAL_TYPES.has(formType)?"finance-1":""});
   assert.equal(config.response.status,200,formType+" route configuration: "+JSON.stringify(config.data));
   const payload=validStaffPayload(formType);
   let result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,payload});
