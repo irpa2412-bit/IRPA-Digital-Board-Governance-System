@@ -8,12 +8,8 @@ import {loginWithEmail,loginWithGoogle} from "../firebase/auth.js";
 import {auth} from "../firebase/config.js";
 import PaymentSheetSigningPage from "./PaymentSheetSigningPage.jsx";
 import PaymentSheetAuthoriserPage from "./PaymentSheetAuthoriserPage.jsx";
-fix/payment-bearer-full-document-lifecycle-20261228
 import PaymentSheetDeliveryPage from "./PaymentSheetDeliveryPage.jsx";
-import {resolvePaymentEmailSigningRoute} from "./paymentSheetEmailRoute.mjs";
-
 import {resolvePaymentEmailSigningRoute} from "../utils/paymentSheetEmailRoute.mjs";
-main
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 pdfjsLib.GlobalWorkerOptions.workerSrc=pdfWorker;
