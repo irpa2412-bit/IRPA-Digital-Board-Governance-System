@@ -31,11 +31,15 @@ window.__testAuth=auth;
 const signerToken=params.get("paymentSignerToken"),authoriserToken=params.get("paymentAuthoriserToken");
 if(signerToken)root.render(<PaymentSheetSigningPage signerToken={signerToken}/>);
 else if(authoriserToken)root.render(<PaymentSheetAuthoriserPage token={authoriserToken}/>);
-else authenticateEmulatorUser().then(()=>{
+else {
  const content=params.get("paymentRequesterSheet")
   ? <PaymentSheetRequesterPage sheetId={params.get("paymentRequesterSheet")}/>
   : params.get("paymentOwnerSheet")
   ? <PaymentSheetSigningPage ownerSheetId={params.get("paymentOwnerSheet")}/>
   : <StructuredPaymentSheetPalette declarationAccepted={true} declarationAcceptedAt="2026-12-27T00:00:00.000Z"/>;
  root.render(content);
-}).catch(error=>root.render(<p role="alert">{error?.message||"Firebase Auth emulator setup failed."}</p>));
+ window.__testAuthReady=authenticateEmulatorUser().catch(error=>{
+  root.render(<p role="alert">{error?.message||"Firebase Auth emulator setup failed."}</p>);
+  throw error;
+ });
+}
