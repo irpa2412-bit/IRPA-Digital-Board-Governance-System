@@ -1,17 +1,12 @@
- fix/payment-bearer-full-document-lifecycle-20261228
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {onAuthStateChanged} from "firebase/auth";
 import {auth} from "../firebase/config";
 import {loginWithEmail} from "../firebase/auth";
 
-import React,{useEffect,useRef,useState} from "react";
+import React,{useCallback,useEffect,useRef,useState} from "react";
 import {onAuthStateChanged} from "firebase/auth";
 import {auth} from "../firebase/config";
-import {
- loginWithEmail,logout,beginPasswordResetMobileVerification,
- verifyPasswordResetMobileOtp,sendPasswordReset
-} from "../firebase/auth";
- main
+import {loginWithEmail,logout,beginPasswordResetMobileVerification,verifyPasswordResetMobileOtp,sendPasswordReset} from "../firebase/auth";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 import PaymentSheetCompletePdfViewer from "./PaymentSheetCompletePdfViewer.jsx";
 
@@ -21,31 +16,6 @@ const input={width:"100%",boxSizing:"border-box",padding:10,border:"1px solid va
 const ACCESS_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-AUTHORISER-ACCESS-1.0";
 const ACCESS_DECLARATION_TEXT="I confirm that I am entering the Payment Sheet authorisation category as the selected Executive Director or current ED delegate. I understand that the Gateway verifies my signed-in identity and current authority before opening this confidential document or accepting a decision.";
 const terminalStatuses=new Set(["AUTHORISED","REJECTED","PARTIALLY_AUTHORISED"]);
-
- fix/payment-bearer-full-document-lifecycle-20261228
-export default function PaymentSheetAuthoriserPage({token=""}){
- const [authReady,setAuthReady]=useState(false),[user,setUser]=useState(null),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[authBusy,setAuthBusy]=useState(false),[authError,setAuthError]=useState("");
- const [loading,setLoading]=useState(true),[error,setError]=useState(""),[sheet,setSheet]=useState(null),[sessionToken,setSessionToken]=useState(""),[decisions,setDecisions]=useState({}),[busy,setBusy]=useState(false),[complete,setComplete]=useState(false),[notice,setNotice]=useState(""),[documentUrl,setDocumentUrl]=useState("");
- const canvasRef=useRef(null),drawingRef=useRef(false),inkRef=useRef(false);
- const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
- useEffect(()=>{const unsubscribe=onAuthStateChanged(auth,current=>{setUser(current||null);setAuthReady(true);});return()=>unsubscribe();},[]);
- const clearSignature=useCallback(()=>{const canvas=canvasRef.current;if(canvas){const context=canvas.getContext("2d");context.clearRect(0,0,canvas.width,canvas.height);}inkRef.current=false;},[]);
- const loadSignedDocument=useCallback(async(id,activeSession)=>{
-  const current=auth.currentUser;if(!current?.uid)throw new Error("Sign in with the assigned IRPA account before opening this Payment Sheet.");
-  const idToken=await current.getIdToken(true);
-  const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(id)+"/authoriser/document.pdf",{headers:{Authorization:"Bearer "+idToken,"X-Payment-Session":activeSession,Accept:"application/pdf"},credentials:"omit",cache:"no-store"});
-  if(response.status===404){setDocumentUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return "";});return;}
-  if(!response.ok)throw new Error("The complete signed payment-sheet document could not be rendered. Gateway returned "+response.status+".");
-  const bytes=new Uint8Array(await response.arrayBuffer());
-  if(bytes.length<5||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("The Gateway did not return a valid complete signed payment-sheet PDF.");
-  const digest=await crypto.subtle.digest("SHA-256",bytes),hash=[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");
-  if(response.headers.get("x-document-sha256")!==hash)throw new Error("The complete signed payment-sheet document failed its SHA-256 integrity check.");
-  const next=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
-  setDocumentUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return next;});
- },[gateway]);
- useEffect(()=>()=>{if(documentUrl)URL.revokeObjectURL(documentUrl);},[documentUrl]);
- useEffect(()=>{
-  if(!authReady||!user)return;
 
 export default function PaymentSheetAuthoriserPage({sheetId=""}){
  sheetId=String(sheetId||"").trim();
@@ -68,7 +38,6 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
 
  useEffect(()=>{
   if(!authReady||!user||!validSheetId||!gateway)return;
- main
   let cancelled=false;
   const run=async()=>{
    setLoading(true);setError("");setNotice("");
@@ -79,7 +48,6 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
     return fetch(gateway+path,{...options,headers:{...(options.headers||{}),Authorization:"Bearer "+idToken,Accept:"application/json"},credentials:"omit",cache:"no-store"});
    };
    try{
- fix/payment-bearer-full-document-lifecycle-20261228
     const parts=String(token||"").split(".");
     if(parts.length!==2||!/^[A-Za-z0-9_-]{8,80}$/.test(parts[0])||!/^[a-f0-9]{64}$/i.test(parts[1]))throw new Error("This authoriser invitation link is invalid.");
     if(!gateway)throw new Error("The secure Gateway is unavailable.");
@@ -115,12 +83,10 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
     if(cancelled){URL.revokeObjectURL(objectUrl);return;}
     setPdfUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return objectUrl;});
    }catch(e){if(!cancelled)setError(e?.message||"The authoriser document could not be opened.");}
- main
    finally{if(!cancelled)setLoading(false);}
   };
   void run();
   return()=>{cancelled=true;};
- fix/payment-bearer-full-document-lifecycle-20261228
  },[authReady,user,gateway,token,loadSignedDocument]);
  const refreshRows=async()=>{
   if(!sheet?.id||!sessionToken||!gateway||complete)return;
@@ -175,7 +141,6 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
  const point=event=>{
   const canvas=canvasRef.current,rect=canvas.getBoundingClientRect();
   return{x:(event.clientX-rect.left)*canvas.width/rect.width,y:(event.clientY-rect.top)*canvas.height/rect.height};
- main
  };
  const pointerDown=event=>{
   const canvas=canvasRef.current;if(!canvas||complete)return;
@@ -201,7 +166,6 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
   try{
    const current=auth.currentUser;if(!current?.uid)throw new Error("Your authenticated authoriser session is required.");
    const idToken=await current.getIdToken(true);
- fix/payment-bearer-full-document-lifecycle-20261228
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheet.id)+"/authorisation",{method:"POST",headers:{Authorization:"Bearer "+idToken,"X-Payment-Session":sessionToken,"content-type":"application/json",Accept:"application/json"},body:JSON.stringify({sessionToken,decisions:payload,signature:{type:"drawn",value:canvasRef.current.toDataURL("image/png")}}),credentials:"omit",cache:"no-store"});
 
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authorisation",{
@@ -209,7 +173,6 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
     body:JSON.stringify({decisions:[{signerId:row.signerId,decision,reason:reason.trim()}],signature:{type:"drawn",value:canvasRef.current.toDataURL("image/png")}}),
     credentials:"omit",cache:"no-store"
    });
- main
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"The Gateway did not accept this row decision.");
    clearSignature();setDecision("");setReason("");
@@ -218,8 +181,6 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
   }catch(e){setError(e?.message||"The authorisation decision could not be recorded.");}
   finally{setBusy(false);}
  };
- fix/payment-bearer-full-document-lifecycle-20261228
- const signIn=async event=>{event.preventDefault();setAuthBusy(true);setAuthError("");try{await loginWithEmail(email,password);setPassword("");}catch(e){setAuthError(e?.message||"IRPA sign-in failed.");}finally{setAuthBusy(false);}};
  if(!authReady)return <main style={panel}><p role="status">Checking your IRPA sign-in…</p></main>;
  if(!user)return <main style={panel} data-payment-sheet-authoriser-login="true"><h2>Sign in to review the confidential Payment Sheet</h2><p>The invitation identifies the sheet only. It does not reveal payee details or authorise a payment. Sign in with the current assigned Executive Director or active ED delegate account.</p>{authError&&<p role="alert">{authError}</p>}<form onSubmit={signIn}><label htmlFor="payment-authoriser-email">IRPA registered email</label><input id="payment-authoriser-email" type="email" autoComplete="username" required value={email} onChange={event=>setEmail(event.target.value)} style={input}/><label htmlFor="payment-authoriser-password">Password</label><input id="payment-authoriser-password" type="password" autoComplete="current-password" required value={password} onChange={event=>setPassword(event.target.value)} style={input}/><button type="submit" style={{...button,marginTop:12}} disabled={authBusy}>{authBusy?"Signing in…":"Sign in"}</button></form></main>;
 
@@ -247,12 +208,10 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
   <div id="password-reset-recaptcha"/>
  </main>;
 
- main
  return <main style={panel} data-payment-sheet-authoriser-page="true">
   <h2>Authoriser review — confidential Payment Sheet</h2>
   <p>Signed in as <strong>{user.email||user.uid}</strong>. The Gateway rechecks your current ED/delegation authority before every document read and decision.</p>
   {error&&<p role="alert" style={{color:"var(--error,var(--text))"}}>{error}</p>}
- fix/payment-bearer-full-document-lifecycle-20261228
   {notice&&!complete&&<p role="status">{notice}</p>}
   {sheet&&!loading&&<section>
    <p>Payment sheet: <strong>{sheet.title||"Payment Sheet"}</strong> · {sheet.period||""}</p>
@@ -295,7 +254,6 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
     {decision==="REJECTED"&&<><label htmlFor="payment-row-reason">Reason for rejection</label><textarea id="payment-row-reason" value={reason} onChange={event=>setReason(event.target.value)} rows={3} style={input} disabled={busy}/></>}
     <h3>Draw your signature</h3>
     <p>Your signature is required for this individual row. A saved profile signature is not loaded or applied.</p>
- main
     <canvas ref={canvasRef} width={900} height={240} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onPointerLeave={pointerUp} aria-label="Draw authoriser signature" style={{display:"block",width:"100%",height:160,border:"1px solid var(--border)",borderRadius:6,background:"#fff",touchAction:"none"}}/>
     <button type="button" style={{...button,background:"#4b5563",marginTop:8}} onClick={clearSignature} disabled={busy}>Clear signature</button>
     <button type="button" style={{...button,marginTop:8,marginLeft:8}} onClick={submitDecision} disabled={busy||!decision||!signatureDrawn}>{busy?"Recording decision…":"Sign and submit this row"}</button>
