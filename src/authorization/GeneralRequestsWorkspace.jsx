@@ -56,7 +56,6 @@ export default function GeneralRequestsWorkspace({ onSupportingDocumentUploaded 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [activeAuthority, setActiveAuthority] = useState("");
   const selectedDocumentSpec = documentType ? IRPA_DOCUMENT_TYPES[documentType] : null;
   const configuredTier = documentType ? documentGovernanceTier(documentType) : "tier2";
   const tier = Number(String(configuredTier || "tier2").replace("tier", ""));
@@ -71,7 +70,6 @@ export default function GeneralRequestsWorkspace({ onSupportingDocumentUploaded 
   }, []);
 
   useEffect(() => {
-    try { setActiveAuthority(clean(window.sessionStorage.getItem("irpaActiveAccessAuthority"))); } catch {}
     let active = true;
     Promise.all([api("requests/mine"), api("requests/assigned")]).then(([own, assigned]) => {
       if (!active) return;
