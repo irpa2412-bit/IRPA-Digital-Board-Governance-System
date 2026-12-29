@@ -116,7 +116,7 @@ jobs:
           # keeps the upload-path audit strict without failing on unrelated
           # legacy findings in untouched shared modules.
           mapfile -t changed_source_files < <(
-            git diff --name-only "${BASE_SHA}...${GITHUB_SHA}" -- src |
+            git diff --name-only "${BASE_SHA}...HEAD" -- src |
               grep -E '\\.(js|jsx|mjs|cjs)$' || true
           )
           if (("${#changed_source_files[@]}" > 0)); then
