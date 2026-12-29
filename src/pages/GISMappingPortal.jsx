@@ -2,7 +2,6 @@ import React,{useEffect,useMemo,useState} from "react";
 import {addDoc,collection,getDocs,limit,orderBy,query,serverTimestamp} from "firebase/firestore";
 import {auth,db} from "../firebase/config";
 import GISPlotExtractor from "./GISPlotExtractor";
-import IrpaFormOutputActions from "../documents/IrpaFormOutputActions.jsx";
 
 const ROLES=["Administrator","GIS Officer","GIS Specialist","GIS Technician","Director Research","Research Manager","Research Officer","Director Environment","Environment Officer","Rangeland Officer","Director Field Operations","Field Assistant","Monitoring & Evaluation Officer","Project Officer","Executive Director"];
 const clean=value=>String(value??"").trim();
@@ -49,7 +48,7 @@ function googleDirectionsUrl(entries){
 }
 export default function GISMappingPortal({profile,employee,admin=false,selectedAuthority=""}){
  const user=auth.currentUser;
- const [entries,setEntries]=useState([]),[selected,setSelected]=useState(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[submittedOutput,setSubmittedOutput]=useState(null);
+ const [entries,setEntries]=useState([]),[selected,setSelected]=useState(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [form,setForm]=useState({project:"",activity:"",locationName:"",latitude:"",longitude:"",accuracy:"",recordedAt:localDateTime(Date.now()),fieldTeam:"",notes:""});
  const actorRole=clean(selectedAuthority||profile?.role||employee?.role);
  const assignedUnit=clean(profile?.unit||employee?.unit);
@@ -86,7 +85,6 @@ export default function GISMappingPortal({profile,employee,admin=false,selectedA
    const trial=isTrialDataMode();
    const payload={project:clean(form.project),activity:clean(form.activity),locationName:clean(form.locationName),latitude,longitude,accuracyMeters:accuracy,recordedAt:new Date(form.recordedAt||Date.now()).toISOString(),fieldTeam:clean(form.fieldTeam),notes:clean(form.notes),createdByUid:user.uid,createdByEmail:user.email||"",createdByName:clean(profile?.name||employee?.name||user.displayName||user.email),createdByRole:actorRole,recordOrigin:trial?"TRIAL":"PRODUCTION",trialData:trial,isTrial:trial,status:"RECORDED",createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
    const ref=await addDoc(collection(db,"gisFieldEntries"),payload);
-    setSubmittedOutput({title:"IRPA Field GPS Entry",fields:[{label:"Project / Programme",value:payload.project},{label:"Field Activity",value:payload.activity},{label:"Location / Site Name",value:payload.locationName},{label:"Latitude (WGS 84)",value:payload.latitude},{label:"Longitude (WGS 84)",value:payload.longitude},{label:"GPS Accuracy (metres)",value:payload.accuracyMeters??"Not recorded"},{label:"Recorded At",value:payload.recordedAt},{label:"Field Team / Recorder",value:payload.fieldTeam},{label:"Observations / Notes",value:payload.notes},{label:"Data Origin",value:payload.recordOrigin},{label:"Record UID",value:ref.id},{label:"Status",value:payload.status}],reference:ref.id,qrValue:"IRPA-GIS-ENTRY-"+ref.id,issuedAt:new Date().toISOString(),status:payload.status});
    setNotice("GPS field entry saved. It is now available in the GIS map and field register.");
    setForm({project:"",activity:"",locationName:"",latitude:"",longitude:"",accuracy:"",recordedAt:localDateTime(Date.now()),fieldTeam:"",notes:""});
    await load();setSelected({id:ref.id,...payload});
@@ -105,7 +103,7 @@ export default function GISMappingPortal({profile,employee,admin=false,selectedA
  return <div className="page gis-mapping-page">
   <div className="page-header"><div><div className="brand-kicker">IRPA · GEOSPATIAL INFORMATION SYSTEMS</div><h1>GIS Mapping Portal</h1><p>Field GPS register, geospatial observations and Google Maps visualisation for IRPA projects.</p></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" className="secondary-button" onClick={()=>void load()} disabled={loading||busy}>Refresh field entries</button>{routeForVisible&&<a className="secondary-button" href={routeForVisible} target="_blank" rel="noreferrer">Open field route in Google Maps</a>}</div></div>
   <div className="detail-grid" style={{marginBottom:16}}><div className="panel"><span>GPS entries loaded</span><strong>{entries.length}</strong></div><div className="panel"><span>Projects represented</span><strong>{projects.length}</strong></div><div className="panel"><span>Current data environment</span><strong>{isTrialDataMode()?"TRIAL":"ACTUAL"}</strong></div></div>
-  {notice&&<div className="success-message action-feedback" role="status">{notice}</div>}{error&&<div className="error-message action-feedback" role="alert">{error}</div>}{submittedOutput&&<section className="panel" aria-label="Field GPS document copies"><h2>Saved field GPS record copies</h2><p className="panel-description">The output preserves the submitted coordinate reference system and TRIAL / PRODUCTION provenance; map eligibility remains governed by the GIS register.</p><IrpaFormOutputActions {...submittedOutput}/></section>}
+  {notice&&<div className="success-message action-feedback" role="status">{notice}</div>}{error&&<div className="error-message action-feedback" role="alert">{error}</div>}
   {canRecord&&<section className="panel"><div className="panel-header"><div><h2>Record Field GPS Entry</h2><span>Capture GPS from a mobile device or enter coordinates manually.</span></div><button type="button" className="secondary-button" onClick={captureGPS} disabled={busy}>Capture device GPS</button></div>
    <form onSubmit={save}><div className="form-grid">
     <Field label="Project / Programme"><input style={styles.input} name="project" value={form.project} onChange={change} required maxLength={160}/></Field>
