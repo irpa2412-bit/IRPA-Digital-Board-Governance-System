@@ -65,6 +65,27 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
     ...(Array.isArray(record?.roleAssignments) ? record.roleAssignments : [])
   ]).flatMap(value => splitRoles([value])))];
 
+  const financeRoleAliases = new Map([
+    ["financepersonnel","Finance Personnel"],
+    ["financemanager","Finance Manager"],
+    ["accountant","Accountant"],
+    ["financeofficer","Finance Officer"],
+    ["executivedirector","Executive Director"],
+    ["directorfinanceadministration","Director Finance & Administration"],
+    ["directorfinanceandadministration","Director Finance and Administration"],
+    ["directoroffinanceandadministration","Director of Finance and Administration"],
+    ["directoroffinanceadministration","Director of Finance and Administration"]
+  ]);
+  const financeRoleValues = employees.flatMap(record => [
+    record?.title, record?.position, record?.departmentalRole,
+    record?.currentAppointment?.title, record?.currentAppointment?.position,
+    record?.currentAppointment?.designation, record?.jobTitle
+  ]).map(value => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, ""));
+  financeRoleValues.forEach(value => {
+    const role = financeRoleAliases.get(value);
+    if (role && !employeeRoles.includes(role)) employeeRoles.push(role);
+  });
+
   const contextValues = employees.flatMap(record => [
     record?.department, record?.unit, record?.jobTitle, record?.position, record?.title, record?.designation
   ]).map(normalized).filter(Boolean);
@@ -130,7 +151,7 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
     ok: true, uid, email,
     administrator: admin?.active === true ? admin : null,
     member: members[0] || null,
-    employee,
+    employee: employee ? { ...employee, roles: [...new Set([...(Array.isArray(employee.roles) ? employee.roles : []), ...employeeRoles])] } : null,
     roles: configuredRoles.length ? configuredRoles : employeeRoles,
     authorities,
     identityResolution: employee
