@@ -336,6 +336,7 @@ test("the Gateway authorisation route requires a signed-in selected current auth
  }),ctxFor({uid:"ed-1",email:"ed@example.org",emailVerified:true}));
  assert.equal(accepted.status,200);
  assert.equal((await accepted.json()).ok,true);
+});
 
 test("the Gateway requires authenticated current authority to open and decide, and rechecks identity under the sheet lock",async()=>{
  const {meta,storage}=await setup();
