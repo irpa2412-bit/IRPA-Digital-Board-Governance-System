@@ -60,6 +60,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
     if(!pdf.ok){const data=await pdf.json().catch(()=>({}));throw new Error(data.error||"The complete signed Payment Sheet could not be retrieved.");}
     if(!String(pdf.headers.get("content-type")||"").toLowerCase().includes("application/pdf"))throw new Error("The Gateway did not return the complete signed PDF.");
     const pdfBytes=new Uint8Array(await pdf.arrayBuffer());
+    if(pdfBytes.length<5||String.fromCharCode(...pdfBytes.subarray(0,5))!=="%PDF-")throw new Error("The Gateway did not return a valid complete signed payment-sheet PDF.");
     const digest=await crypto.subtle.digest("SHA-256",pdfBytes),hash=[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");
     if(pdf.headers.get("x-document-sha256")!==hash)throw new Error("The complete signed Payment Sheet failed its SHA-256 integrity check.");
     const blob=new Blob([pdfBytes],{type:"application/pdf"}),objectUrl=URL.createObjectURL(blob);
