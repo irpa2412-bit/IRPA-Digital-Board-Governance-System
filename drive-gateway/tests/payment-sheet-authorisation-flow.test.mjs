@@ -95,10 +95,6 @@ async function setup(data=record(),options={}){
  const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async()=>true,now:()=>new Date("2026-12-27T09:00:00.000Z")});
  return {meta,storage,service};
 
- const authoriserToken=ID+"."+authoriserSecret;
- if(options.skipAuthoriserOpen===true)return {meta,storage,service,authoriserSessionToken:null,authoriserToken};
- const opened=await service.openAuthoriser({id:ID,token:authoriserToken,actorUid:String(data.authoriserUid||"")});
- return {meta,storage,service,authoriserSessionToken:opened.sessionToken,authoriserToken};
 }
 async function freshAuthoriserBearer(meta,tokenSecret="8".repeat(64)){
  const stored=await meta.get("paymentSheets",ID);
