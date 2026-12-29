@@ -182,6 +182,15 @@ export function createAuthorityChainGatewayRouter(deps = {}) {
       if (!body || typeof body !== "object" || Array.isArray(body)) fail("A structured authority inquiry is required.", "INVALID_INQUIRY", 400);
       const requesterPortal = clean(body.requesterPortal);
       const sourcePortal = clean(body.sourcePortal);
+      const connectionFlag = requesterPortal === "ADMINISTRATIVE_PROFILES"
+        ? "AUTHORITY_CHAIN_PCU_TO_AP_ENABLED"
+        : requesterPortal === "AUTHORIZATION_APPROVALS"
+          ? "AUTHORITY_CHAIN_AP_TO_AA_ENABLED" : "";
+      if (env.AUTHORITY_CHAIN_MASTER_ENABLED !== "true" ||
+          env.AUTHORITY_CHAIN_OWNER_RELEASE_AUTHORIZED !== "true" ||
+          !connectionFlag || env[connectionFlag] !== "true") {
+        fail("This authority-chain connection is not enabled for release.", "AUTHORITY_CHAIN_DISABLED", 503);
+      }
       const requestedFields = Array.isArray(body.requestedFields) ? body.requestedFields : [];
       const allowlist = sourcePortal === "PCU" ? PCU_FIELD_ALLOWLIST : ADMIN_FIELD_ALLOWLIST;
       if (requestedFields.some(field => !allowlist.has(clean(field)))) fail("The requested field list contains an unapproved field.", "FIELD_NOT_ALLOWED", 400);
