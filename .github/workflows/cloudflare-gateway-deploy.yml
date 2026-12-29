@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: cloudflare-production-gateway
+  group: cloudflare-legacy-gateway-deploy
   cancel-in-progress: false
 
 permissions:
