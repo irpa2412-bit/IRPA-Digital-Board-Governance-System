@@ -43,6 +43,20 @@ export function evaluatePositionActionAuthority({
     clean(item?.personUid) === actor && clean(item?.positionUid) === position
   );
   const activeActorRows = actorRows.filter(item => current(item, Number(now)));
+  if (activeActorRows.length > 1)
+    return result("INDETERMINATE", "AMBIGUOUS_CURRENT_APPOINTMENT", "More than one current appointment matches this exact person and Position UID.", activeActorRows.map(x => x.sourceRef));
+  if (activeActorRows.length === 1) {
+    const appointment = activeActorRows[0];
+    const refs = [appointment.sourceRef, appointment.positionSourceRef, appointment.personSourceRef, appointment.appointmentLetterSourceRef];
+    if (!clean(appointment.appointmentUid) || !clean(appointment.appointmentLetterDocumentUid))
+      return result("DENY", "APPOINTMENT_LETTER_UID_REQUIRED", "The appointment has no linked system-UID-stamped appointment letter.", refs);
+    if (!scopeMatches(appointment.scope, scope))
+      return result("DENY", "APPOINTMENT_SCOPE_NOT_GRANTED", "The current appointment does not record this exact action scope.", refs);
+    if (clean(appointment.limits))
+      return result("INDETERMINATE", "APPOINTMENT_LIMITS_REQUIRE_REVIEW", "Appointment limits are recorded but cannot be safely evaluated by the current action resolver.", refs);
+    return result("ALLOW", null, "Current appointment, exact Position UID, action scope and stamped appointment-letter link are verified.", refs, "APPOINTEE");
+  }
+
   const revokedActor = actorRows.find(item => clean(item.status).toUpperCase() === "REVOKED" || item.revoked === true || item.revokedAt || item.revokedByUid || item.endedAt);
   if (revokedActor)
     return result("DENY", "APPOINTMENT_REVOKED", "The matching appointment has been revoked or ended.", [revokedActor.sourceRef]);
@@ -58,19 +72,6 @@ export function evaluatePositionActionAuthority({
   });
   if (futureActor)
     return result("DENY", "APPOINTMENT_NOT_YET_EFFECTIVE", "The matching appointment has not reached its effective date.", [futureActor.sourceRef]);
-  if (activeActorRows.length > 1)
-    return result("INDETERMINATE", "AMBIGUOUS_CURRENT_APPOINTMENT", "More than one current appointment matches this exact person and Position UID.", actorRows.map(x => x.sourceRef));
-  if (activeActorRows.length === 1) {
-    const appointment = activeActorRows[0];
-    const refs = [appointment.sourceRef, appointment.positionSourceRef, appointment.personSourceRef, appointment.appointmentLetterSourceRef];
-    if (!clean(appointment.appointmentUid) || !clean(appointment.appointmentLetterDocumentUid))
-      return result("DENY", "APPOINTMENT_LETTER_UID_REQUIRED", "The appointment has no linked system-UID-stamped appointment letter.", refs);
-    if (!scopeMatches(appointment.scope, scope))
-      return result("DENY", "APPOINTMENT_SCOPE_NOT_GRANTED", "The current appointment does not record this exact action scope.", refs);
-    if (clean(appointment.limits))
-      return result("INDETERMINATE", "APPOINTMENT_LIMITS_REQUIRE_REVIEW", "Appointment limits are recorded but cannot be safely evaluated by the current action resolver.", refs);
-    return result("ALLOW", null, "Current appointment, exact Position UID, action scope and stamped appointment-letter link are verified.", refs, "APPOINTEE");
-  }
 
   const relatedDelegations = delegations.filter(item =>
     clean(item?.delegateUid) === actor &&
