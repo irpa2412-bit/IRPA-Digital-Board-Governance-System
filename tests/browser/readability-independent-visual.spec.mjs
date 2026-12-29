@@ -110,7 +110,7 @@ async function walkPortals(page,fixture,viewport,theme){
     const children=(await dialog.locator("button.mobile-nav-subportal").allTextContents()).map(v=>v.trim()).filter(Boolean);
     const title=(await page.locator(".topbar h2").first().textContent().catch(()=>""))?.trim()||label;
     await closeMobileNavigation(dialog,page);
-    await inspectCurrent(page,fixture,viewport,theme,title+" · "+label);visited.add(label);
+    await inspectCurrent(page,fixture,viewport,theme,title+" · "+label);visited.add(title);
     for(const child of children){
      try{
       dialog=await openMobileNavigation(page);
@@ -140,7 +140,7 @@ async function walkDesktopSidebar(page,fixture,viewport,theme){
  const parentCount=await parents.count();
  for(let i=0;i<parentCount;i++){
   const parent=parents.nth(i);
-  const label=(await parent.innerText().catch(()=>"")).replace(/\s+/g," ").trim();
+  const label=(await parent.innerText().catch(()=>"")).replace(/[›⌄]/g,"").replace(/\s+/g," ").trim();
   if(!label||!await parent.isVisible().catch(()=>false))continue;
   try{
    await parent.click({timeout:2500});await page.waitForTimeout(100);
@@ -154,7 +154,7 @@ async function walkDesktopSidebar(page,fixture,viewport,theme){
      if(!await child.isVisible().catch(()=>false))continue;
      await child.click({timeout:2500});await page.waitForTimeout(100);
      const childTitle=(await page.locator(".topbar h2").first().textContent().catch(()=>""))?.trim()||childLabel;
-     await inspectCurrent(page,fixture,viewport,theme,childTitle+" · "+childLabel);visited.add(childLabel);
+     await inspectCurrent(page,fixture,viewport,theme,childTitle+" · "+childLabel);visited.add(childTitle);
     }catch(error){failures.push({role:fixture.role,fixture:fixture.email,portal:childLabel,screen:childLabel,viewport,theme,element:"desktop sidebar sub-portal navigation",ratio:null,reason:"Could not open/test: "+error.message,screenshot:await captureNavigationFailure(page,fixture,childLabel,error.message)})}
    }
   }catch(error){failures.push({role:fixture.role,fixture:fixture.email,portal:label,screen:label,viewport,theme,element:"desktop sidebar portal navigation",ratio:null,reason:"Could not open/test: "+error.message,screenshot:await captureNavigationFailure(page,fixture,label,error.message)})}
