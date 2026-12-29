@@ -80,7 +80,6 @@ jobs:
       - name: Run complete Payment Sheet browser acceptance in one isolated emulator session
         run: npm run test:payment-sheet-mobile-browser
 
- fix/p1-authenticated-payment-authoriser-20261228
  
       - name: Test payee bearer access and authenticated authoriser access controls on phone and laptop
         run: npx playwright test --config=playwright.payment-sheet.config.mjs tests/browser/payment-sheet-bearer-links.spec.mjs
@@ -88,7 +87,6 @@ jobs:
       - name: Test structured Payment Sheet sender-to-signer-to-sender flow against real Gateway routes
         run: npx playwright test --config=playwright.payment-sheet.config.mjs tests/browser/structured-payment-sheet-real-routes.spec.mjs tests/browser/signature-type-palette-gate.spec.mjs
 
- main
       - name: Upload structured Payment Sheet browser screenshots and traces
         if: always()
         uses: actions/upload-artifact@v4
