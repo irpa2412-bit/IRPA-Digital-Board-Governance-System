@@ -80,9 +80,10 @@ function issueOutputFields({spec,fields,issued}){
  }
  return output;
 }
+function documentOutputTitle(spec){return spec?.code==="INV"&&(spec.destinationPortal||spec.portal)==="Documents Portal"?"DONOR INVOICE":spec.label;}
 function buildIrpaFormWorkbookForIssue({spec,fields,issued}){
  return buildIrpaFormWorkbook({
-  title:spec.label,
+  title:documentOutputTitle(spec),
   fields:issueOutputFields({spec,fields,issued}),
   reference:issued.reference,
   issuedAt:issued.issuedAt,
