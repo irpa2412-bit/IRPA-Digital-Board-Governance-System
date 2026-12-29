@@ -1,4 +1,7 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
+import {onAuthStateChanged} from "firebase/auth";
+import {auth} from "../firebase/config";
+import {loginWithEmail} from "../firebase/auth";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 import PaymentSheetCompletePdfViewer from "../components/PaymentSheetCompletePdfViewer.jsx";
 
@@ -7,12 +10,16 @@ const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",c
 const input={width:"100%",boxSizing:"border-box",padding:9,border:"1px solid var(--border)",borderRadius:6};
 
 export default function PaymentSheetAuthoriserPage({token=""}){
+ const [authReady,setAuthReady]=useState(false),[user,setUser]=useState(null),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[authBusy,setAuthBusy]=useState(false),[authError,setAuthError]=useState("");
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[sheet,setSheet]=useState(null),[sessionToken,setSessionToken]=useState(""),[decisions,setDecisions]=useState({}),[busy,setBusy]=useState(false),[complete,setComplete]=useState(false),[notice,setNotice]=useState(""),[documentUrl,setDocumentUrl]=useState("");
  const canvasRef=useRef(null),drawingRef=useRef(false),inkRef=useRef(false);
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
+ useEffect(()=>{const unsubscribe=onAuthStateChanged(auth,current=>{setUser(current||null);setAuthReady(true);});return()=>unsubscribe();},[]);
  const clearSignature=useCallback(()=>{const canvas=canvasRef.current;if(canvas){const context=canvas.getContext("2d");context.clearRect(0,0,canvas.width,canvas.height);}inkRef.current=false;},[]);
  const loadSignedDocument=useCallback(async(id,activeSession)=>{
-  const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(id)+"/authoriser/document.pdf",{headers:{"X-Payment-Session":activeSession,Accept:"application/pdf"},credentials:"omit",cache:"no-store"});
+  const current=auth.currentUser;if(!current?.uid)throw new Error("Sign in with the assigned IRPA account before opening this Payment Sheet.");
+  const idToken=await current.getIdToken(true);
+  const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(id)+"/authoriser/document.pdf",{headers:{Authorization:"Bearer "+idToken,"X-Payment-Session":activeSession,Accept:"application/pdf"},credentials:"omit",cache:"no-store"});
   if(response.status===404){setDocumentUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return "";});return;}
   if(!response.ok)throw new Error("The complete signed payment-sheet document could not be rendered. Gateway returned "+response.status+".");
   const bytes=new Uint8Array(await response.arrayBuffer());
@@ -24,13 +31,16 @@ export default function PaymentSheetAuthoriserPage({token=""}){
  },[gateway]);
  useEffect(()=>()=>{if(documentUrl)URL.revokeObjectURL(documentUrl);},[documentUrl]);
  useEffect(()=>{
+  if(!authReady||!user)return;
   let cancelled=false;
   (async()=>{
    try{
     const parts=String(token||"").split(".");
     if(parts.length!==2||!/^[A-Za-z0-9_-]{8,80}$/.test(parts[0])||!/^[a-f0-9]{64}$/i.test(parts[1]))throw new Error("This authoriser invitation link is invalid.");
     if(!gateway)throw new Error("The secure Gateway is unavailable.");
-    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(parts[0])+"/authoriser/open",{method:"POST",headers:{"content-type":"application/json",Accept:"application/json"},body:JSON.stringify({token:parts.join(".")}),credentials:"omit",cache:"no-store"});
+    const current=auth.currentUser;if(!current?.uid)throw new Error("Sign in with the assigned IRPA account before opening this Payment Sheet.");
+    const idToken=await current.getIdToken(true);
+    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(parts[0])+"/authoriser/open",{method:"POST",headers:{Authorization:"Bearer "+idToken,"content-type":"application/json",Accept:"application/json"},body:JSON.stringify({token:parts.join(".")}),credentials:"omit",cache:"no-store"});
     const data=await response.json().catch(()=>({}));
     if(!response.ok||data.ok!==true)throw new Error(data.error||"This authoriser invitation is unavailable, expired or already used.");
     if(cancelled)return;
@@ -41,12 +51,14 @@ export default function PaymentSheetAuthoriserPage({token=""}){
    finally{if(!cancelled)setLoading(false);}
   })();
   return()=>{cancelled=true;};
- },[gateway,token,loadSignedDocument]);
+ },[authReady,user,gateway,token,loadSignedDocument]);
  const refreshRows=async()=>{
   if(!sheet?.id||!sessionToken||!gateway||complete)return;
   setError("");
   try{
-   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheet.id)+"/authoriser/rows",{headers:{"X-Payment-Session":sessionToken,Accept:"application/json"},credentials:"omit",cache:"no-store"});
+   const current=auth.currentUser;if(!current?.uid)throw new Error("Your authenticated authoriser session is required.");
+   const idToken=await current.getIdToken(true);
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheet.id)+"/authoriser/rows",{headers:{Authorization:"Bearer "+idToken,"X-Payment-Session":sessionToken,Accept:"application/json"},credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"The assigned authoriser session is no longer valid.");
    setSheet(previous=>({...previous,rows:data.rows||[]}));
@@ -81,7 +93,9 @@ export default function PaymentSheetAuthoriserPage({token=""}){
   if(!inkRef.current){setError("Draw your signature in the signature box. A saved profile signature is not used here.");return;}
   setBusy(true);
   try{
-   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheet.id)+"/authorisation",{method:"POST",headers:{"X-Payment-Session":sessionToken,"content-type":"application/json",Accept:"application/json"},body:JSON.stringify({sessionToken,decisions:payload,signature:{type:"drawn",value:canvasRef.current.toDataURL("image/png")}}),credentials:"omit",cache:"no-store"});
+   const current=auth.currentUser;if(!current?.uid)throw new Error("Your authenticated authoriser session is required.");
+   const idToken=await current.getIdToken(true);
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheet.id)+"/authorisation",{method:"POST",headers:{Authorization:"Bearer "+idToken,"X-Payment-Session":sessionToken,"content-type":"application/json",Accept:"application/json"},body:JSON.stringify({sessionToken,decisions:payload,signature:{type:"drawn",value:canvasRef.current.toDataURL("image/png")}}),credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"The Gateway did not accept the authorisation decisions.");
    if(data.allDecided===true){setComplete(true);setSessionToken("");setNotice("All payee rows have a recorded decision. This invitation session is closed.");}
@@ -89,6 +103,9 @@ export default function PaymentSheetAuthoriserPage({token=""}){
   }catch(e){setError(e?.message||"The authorisation decision could not be recorded.");}
   finally{setBusy(false);}
  };
+ const signIn=async event=>{event.preventDefault();setAuthBusy(true);setAuthError("");try{await loginWithEmail(email,password);setPassword("");}catch(e){setAuthError(e?.message||"IRPA sign-in failed.");}finally{setAuthBusy(false);}};
+ if(!authReady)return <main style={panel}><p role="status">Checking your IRPA sign-in…</p></main>;
+ if(!user)return <main style={panel} data-payment-sheet-authoriser-login="true"><h2>Sign in to review the confidential Payment Sheet</h2><p>The invitation identifies the sheet only. It does not reveal payee details or authorise a payment. Sign in with the current assigned Executive Director or active ED delegate account.</p>{authError&&<p role="alert">{authError}</p>}<form onSubmit={signIn}><label htmlFor="payment-authoriser-email">IRPA registered email</label><input id="payment-authoriser-email" type="email" autoComplete="username" required value={email} onChange={event=>setEmail(event.target.value)} style={input}/><label htmlFor="payment-authoriser-password">Password</label><input id="payment-authoriser-password" type="password" autoComplete="current-password" required value={password} onChange={event=>setPassword(event.target.value)} style={input}/><button type="submit" style={{...button,marginTop:12}} disabled={authBusy}>{authBusy?"Signing in…":"Sign in"}</button></form></main>;
  return <main style={panel} data-payment-sheet-authoriser-page="true">
   <h2>Authoriser review — confidential payment sheet</h2>
   {loading&&<p role="status">Opening the secure authoriser invitation…</p>}
