@@ -215,7 +215,7 @@ async function brandXlsxWorkbook(workbookBytes, headerRow, metadataRows, fieldRo
     (qrBytes
       ? '<xdr:oneCellAnchor><xdr:from><xdr:col>2</xdr:col><xdr:colOff>45720</xdr:colOff><xdr:row>5</xdr:row><xdr:rowOff>45720</xdr:rowOff></xdr:from>' +
         '<xdr:ext cx="762000" cy="762000"/>' +
-        '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="3" name="IRPA Verification QR"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
+        '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="3" name="IRPA Document Reference QR"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
         '<xdr:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
         '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="762000" cy="762000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>' +
         '<xdr:clientData/></xdr:oneCellAnchor>'
@@ -423,32 +423,34 @@ export async function buildIrpaFormPdf({
       // Preserve the entered amount field even if the amount-in-words formatter rejects it.
     }
   }
-  const wordsAfterIndex = dateFieldIndex >= 0 ? dateFieldIndex : amountFieldIndex;
-
   for (const [entryIndex, entry] of entries.entries()) {
     const label = String(entry.label || "Field").trim();
     const value = displayValue(entry.value);
     const labelLines = wrapText(label + ":", bold, 9, contentWidth);
     const valueLines = wrapText(value, regular, 9, contentWidth - mm(5));
-    const height = labelLines.length * mm(4.4) + valueLines.length * mm(4.4) + mm(3);
+    const showAmountWordsWithDate = Boolean(amountWords && entryIndex === dateFieldIndex);
+    const amountLines = showAmountWordsWithDate
+      ? wrapText("Amount in words: " + amountWords, bold, 8.5, contentWidth)
+      : [];
+    const height = labelLines.length * mm(4.4)
+      + amountLines.length * mm(4.4)
+      + valueLines.length * mm(4.4)
+      + mm(showAmountWordsWithDate ? 2 : 3);
     ensureSpace(height);
     labelLines.forEach((lineText, index) => page.drawText(lineText, {
       x: left, y: contentY - index * mm(4.4), size: 9, font: bold, color: ink
     }));
     let valueY = contentY - labelLines.length * mm(4.4);
+    if (showAmountWordsWithDate) {
+      amountLines.forEach((lineText, index) => page.drawText(lineText, {
+        x: left, y: valueY - index * mm(4.4), size: 8.5, font: bold, color: ink
+      }));
+      valueY -= amountLines.length * mm(4.4);
+    }
     valueLines.forEach((lineText, index) => page.drawText(lineText, {
       x: left + mm(5), y: valueY - index * mm(4.4), size: 9, font: regular, color: ink
     }));
     contentY -= height;
-    if (amountWords && entryIndex === wordsAfterIndex) {
-      const amountLines = wrapText("Amount in words: " + amountWords, bold, 8.5, contentWidth);
-      const amountHeight = amountLines.length * mm(4.4) + mm(2);
-      ensureSpace(amountHeight);
-      amountLines.forEach((lineText, index) => page.drawText(lineText, {
-        x: left, y: contentY - index * mm(4.4), size: 8.5, font: bold, color: ink
-      }));
-      contentY -= amountHeight;
-    }
   }
 
   const pages = pdf.getPages();
