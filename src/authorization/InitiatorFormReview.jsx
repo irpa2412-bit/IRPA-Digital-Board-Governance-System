@@ -10,7 +10,7 @@ export default function InitiatorFormReview({open,title,subtitle,fields=[],qrVal
  return <div role="dialog" aria-modal="true" aria-label="Complete form review" style={{position:"fixed",inset:0,zIndex:14000,background:"rgba(15,23,42,.72)",overflowY:"auto",padding:"24px 12px"}}>
   <section className="panel" data-irpa-no-collapse="true" style={{maxWidth:980,margin:"0 auto",background:"#fff",color:"#17212b",maxHeight:"none",overflow:"visible",padding:0,border:"1px solid #d6ded8"}}>
    <div aria-label="IRPA institutional letterhead" style={{aspectRatio:"794 / 185",overflow:"hidden",position:"relative",background:"#fff"}}>
-    <img src="/assets/letterhead.svg" alt="Improvement of Rangeland in Pastoral Areas institutional letterhead" style={{display:"block",width:"100%",height:"auto",maxWidth:"none",position:"absolute",left:0,top:0}}/>
+    <img src="/assets/letterhead.svg" alt="Improvement of Rangeland in Pastoral Areas institutional letterhead" style={{display:"block",width:"100%",height:"auto",maxWidth:"none",position:"absolute",left:0,top:0,objectPosition:"top"}}/>
    </div>
    <div style={{padding:"0 34px 28px"}}>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:14,flexWrap:"wrap",borderBottom:"1px solid #d6ded8",paddingBottom:12}}>
