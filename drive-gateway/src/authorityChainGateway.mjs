@@ -201,8 +201,12 @@ export function createAuthorityChainGatewayRouter(deps = {}) {
         readContext: async input => {
           const token = await getFirestoreAdminAccessToken(env);
           if (input.sourcePortal === "PCU") {
-            const pcu = await readPcuContext(env,token);
-            return {recordRefs:pcu.sourceRecordRefs,data:{authorityContext:pcu.translated.authorityContext}};
+            const result = await readAdministrativeProfilesContext({
+              env,token,principal,tenantId:input.tenantId,subjectUid:input.subjectUid
+            });
+            const allowed = new Set(input.requestedFields);
+            const data = Object.fromEntries(Object.entries(result).filter(([key]) => allowed.has(key)));
+            return {recordRefs:result.recordRefs,data};
           }
           if (input.sourcePortal === "ADMINISTRATIVE_PROFILES") {
             const result = await readAdministrativeProfilesContext({
