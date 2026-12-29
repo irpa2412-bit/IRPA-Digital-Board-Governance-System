@@ -74,7 +74,7 @@ export async function handlePaymentSheetRoute(request,ctx){
  const authoriserRowsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/rows$/);
  const authoriserDocumentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/document\.pdf$/);
 
- const authoriserDocumentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/document\.pdf$/);
+
  const authoriserNoticeResendMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/notices\/([A-Za-z0-9_-]{1,100})\/resend$/);
  const authoriserDeclarationMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/access-declaration$/);
  const authoriserAssignmentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser$/);
