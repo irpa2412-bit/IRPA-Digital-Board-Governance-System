@@ -5,18 +5,21 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-29T06:58:06.000Z",
-  "expiresAt": "2027-01-01T06:58:06.000Z",
-  "lastActivityAt": "2026-12-29T06:58:06.000Z",
+  "openedAt": "2026-12-24T04:53:25.839Z",
+  "expiresAt": "2026-12-27T04:53:25.839Z",
+  "lastActivityAt": "2026-12-24T04:53:25.839Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorized 72-hour repair window for Gateway-verified Finance Portfolio access: active Finance/accounting roles from the Employee Register or Member Register receive staff access; the Executive Director and Director of Internal Oversight receive supervisory read-only access. Scope includes the registered shared shell dependencies and their GIS Mapping Change Record/window evidence. No GIS-specific runtime, Firestore rules, secrets, feature flags, deployment settings, or email-link signing changes.",
+  "reason": "Owner-authorised platform-wide contrast remediation covering the shared application shell, authentication controls and shared design tokens; GIS Mapping is an eighth independent owner and its existing lock tests remain mandatory.",
   "scope": [
+    "docs/portal-protection/portal-register.json",
+    "docs/portal-protection/records/gis-mapping.json",
+    "docs/portal-protection/windows/gis-mapping.json",
+    "firestore.rules",
+    "firestore.staging.rules",
     "src/App.jsx",
     "src/firebase/auth.js",
-    "src/styles/tokens.css",
-    "docs/portal-protection/windows/gis-mapping.json",
-    "docs/portal-protection/records/gis-mapping.json"
+    "src/styles/tokens.css"
   ],
   "activityLog": [
     {
@@ -83,15 +86,6 @@
       "reason": "72-hour owner-authorized Firestore Rules restructuring and necessary regression tests. Preserve all existing authorization boundaries, access permissions and security protections.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
-    },
-    {
-      "at": "2026-12-29T06:58:06.000Z",
-      "expiresAt": "2027-01-01T06:58:06.000Z",
-      "actor": "irpa2412-bit",
-      "quotedApproval": "necessary 72-hour repair windows",
-      "action": "owner-approved-72-hour-renewal",
-      "description": "Owner-authorized 72-hour repair window for Gateway-verified Finance Portfolio access: active Finance/accounting roles from the Employee Register or Member Register receive staff access; the Executive Director and Director of Internal Oversight receive supervisory read-only access. Scope includes the registered shared shell dependencies and their GIS Mapping Change Record/window evidence. No GIS-specific runtime, Firestore rules, secrets, feature flags, deployment settings, or email-link signing changes.",
-      "prNumber": 1671
     }
   ],
   "emergencyExpiresAt": null
