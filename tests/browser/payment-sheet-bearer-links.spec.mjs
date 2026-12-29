@@ -2,7 +2,7 @@ import {test,expect} from "playwright/test";
 import {createHash} from "node:crypto";
 import {PDFDocument} from "pdf-lib";
 
- fix/p1-authenticated-payment-authoriser-20261228
+
 test("Payment Sheet authorisation inbox sends an authenticated identity token and never a bearer session",async({page})=>{
  let observed=null;
  await page.route("**/api/payment-sheets/authorisation-tasks",async route=>{
@@ -217,5 +217,5 @@ test("replayed authoriser bearer invitation is still blocked before sign-in",asy
  await expect(page.getByRole("alert")).toContainText("Authentication is required.");
  expect(openAuthorization).toBeUndefined();
  await expect(page.getByText("Payee One")).toHaveCount(0);
- main
+
 });
