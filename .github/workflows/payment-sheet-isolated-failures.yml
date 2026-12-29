@@ -15,6 +15,9 @@ on:
       - "tests/payment-sheet-fixtures/**"
       - "playwright.payment-sheet.config.mjs"
       - ".github/workflows/payment-sheet-isolated-failures.yml"
+  push:
+    branches:
+      - "fix/payment-bearer-full-document-lifecycle-20261228"
   workflow_dispatch:
 
 permissions:
