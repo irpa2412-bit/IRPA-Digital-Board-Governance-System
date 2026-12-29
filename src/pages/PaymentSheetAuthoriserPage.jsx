@@ -3,7 +3,7 @@ import {onAuthStateChanged} from "firebase/auth";
 import {auth} from "../firebase/config";
 import {loginWithEmail} from "../firebase/auth";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
-import PaymentSheetCompletePdfViewer from "../components/PaymentSheetCompletePdfViewer.jsx";
+import PaymentSheetCompletePdfViewer from "./PaymentSheetCompletePdfViewer.jsx";
 
 const panel={width:"calc(100% - 24px)",maxWidth:900,boxSizing:"border-box",margin:"12px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
