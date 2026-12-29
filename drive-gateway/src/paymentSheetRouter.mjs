@@ -71,7 +71,6 @@ export async function handlePaymentSheetRoute(request,ctx){
  const deliveryMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/delivery\/([A-Za-z0-9_-]{1,100})$/);
  const authorisationMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authorisation$/);
  const authoriserOpenMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/open$/);
- fix/payment-bearer-full-document-lifecycle-20261228
  const authoriserRowsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/rows$/);
  const authoriserDocumentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/document\.pdf$/);
 
@@ -79,7 +78,6 @@ export async function handlePaymentSheetRoute(request,ctx){
  const authoriserNoticeResendMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/notices\/([A-Za-z0-9_-]{1,100})\/resend$/);
  const authoriserDeclarationMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/access-declaration$/);
  const authoriserAssignmentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser$/);
- main
  const sendMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/send$/);
  const legacyCopyMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signer-copy\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const openMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/open$/);
@@ -338,7 +336,6 @@ export async function handlePaymentSheetRoute(request,ctx){
    const bytes=await service.financePdf({id:financeMatch[1],actor:user});
    return new Response(bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-payment-finance-report.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox",...headers}});
   }
- fix/payment-bearer-full-document-lifecycle-20261228
   if(method==="GET"&&financeCompiledMatch){
    const user=await requireFreshUser(ctx,request);
    const result=await service.financeCompiledPdf({id:financeCompiledMatch[1],actor:user});
@@ -420,7 +417,6 @@ export async function handlePaymentSheetRoute(request,ctx){
     });
     return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
    }
- main
   if(method==="POST"&&sendMatch){
    const user=await requireFreshUser(ctx,request);
    const requester=await requireRegisteredRequester(ctx,user);
