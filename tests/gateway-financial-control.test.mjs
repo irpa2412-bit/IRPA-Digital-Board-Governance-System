@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   assertBudgetLineCanStart,
+  assertBudgetLineOverlapPermitted,
   assertFafAuthorisationFreshness,
   assertFafChainReference,
   calculateBudgetLinePosition,
@@ -88,4 +89,62 @@ test("does not apply pending confirmation expiry after authorisation", () => {
   assert.equal(assertFafAuthorisationFreshness({
     faf: { status: "Authorised", fundsConfirmedAt: "2026-12-01T10:00:00Z" }
   }), false);
+});
+
+
+test("permits ambiguous budget-line overlap only with verified Gateway ED authorization", () => {
+  const result = assertBudgetLineOverlapPermitted({
+    overlap: {
+      kind: "ambiguous_or_open_ended",
+      urgentIssue: "Urgent pastoral water access repair",
+      rationale: "Complementary expenditure needed to address the immediate issue",
+      auditUid: "audit-overlap-01"
+    },
+    authorityVerification: {
+      verified: true,
+      decision: "approved",
+      authoritySource: "gateway_authority_service",
+      decisionUid: "authority-decision-01",
+      actorUid: "officer-uid-01"
+    }
+  });
+  assert.equal(result.permitted, true);
+  assert.equal(result.authorityDecisionUid, "authority-decision-01");
+});
+
+test("rejects overlap when ED authority has not been verified by Gateway", () => {
+  assert.throws(
+    () => assertBudgetLineOverlapPermitted({
+      overlap: {
+        kind: "ambiguous_or_open_ended",
+        urgentIssue: "Urgent issue",
+        rationale: "Complementary support",
+        auditUid: "audit-overlap-02"
+      },
+      authorityVerification: { verified: false, decision: "approved", actorUid: "officer-uid-02" }
+    }),
+    error => error.code === "BUDGET_OVERLAP_ED_AUTHORIZATION_REQUIRED"
+  );
+});
+
+test("ED overlap authorization does not waive donor or Board approval requirements", () => {
+  assert.throws(
+    () => assertBudgetLineOverlapPermitted({
+      overlap: {
+        kind: "ambiguous_or_open_ended",
+        urgentIssue: "Urgent issue",
+        rationale: "Complementary support",
+        auditUid: "audit-overlap-03",
+        donorRestricted: true
+      },
+      authorityVerification: {
+        verified: true,
+        decision: "approved",
+        authoritySource: "gateway_authority_service",
+        decisionUid: "authority-decision-03",
+        actorUid: "officer-uid-03"
+      }
+    }),
+    error => error.code === "BUDGET_OVERLAP_HIGHER_APPROVAL_REQUIRED"
+  );
 });
