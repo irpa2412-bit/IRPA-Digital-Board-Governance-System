@@ -200,7 +200,7 @@ for(const [index,fixture] of roles.entries()){
   await page.setViewportSize({width:390,height:844});
   await login(page,fixture);
   await inspectCurrent(page,fixture,"mobile","light","Dashboard");
-  if(index===0)await walkPortals(page,fixture,"mobile","light");
+  await walkPortals(page,fixture,"mobile","light");
   await page.setViewportSize({width:1440,height:900});
   await page.emulateMedia({colorScheme:"dark"});
   await page.reload();
