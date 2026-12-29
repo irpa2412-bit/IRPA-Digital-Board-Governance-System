@@ -110,7 +110,6 @@ test("signer page fits a phone viewport and completes a signing interaction in u
  expect(dimensions.body,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
 });
 
- fix/payment-bearer-full-document-lifecycle-20261228
 test("delegated authoriser invitation requires Firebase sign-in and reviews the complete signed document",async({page})=>{
  await mkdir("artifacts",{recursive:true});
  await page.setViewportSize({width:360,height:800});
@@ -190,7 +189,7 @@ test("authoriser gets a clear rendering error when the signed PDF is invalid",as
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser&auth=1");
  await expect(page.getByRole("alert")).toContainText("The Gateway did not return a valid complete signed payment-sheet PDF.");
  await page.screenshot({path:"artifacts/payment-sheet-authoriser-document-error.png",fullPage:true});
-
+});
 
 test("payee email link opens without requiring login even when the browser already has a signed-in account",async({page})=>{
  let openHeaders=null,copyHeaders=null;
@@ -216,5 +215,4 @@ test("payee email link opens without requiring login even when the browser alrea
  await page.screenshot({path:test.info().outputPath("payee-already-authenticated-laptop.png"),fullPage:true});
  expect(openHeaders).not.toBeNull();
  expect(copyHeaders).not.toBeNull();
- main
 });
