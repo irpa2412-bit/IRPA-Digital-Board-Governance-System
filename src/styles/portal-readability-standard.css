@@ -420,7 +420,10 @@
   outline-offset: 3px;
 }
 #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed {
-  overflow: hidden;
+  overflow: visible !important;
+  height: auto !important;
+  min-height: 60px !important;
+  max-height: none !important;
 }
 #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed > :not(.irpa-workspace-pane-collapse-bar) {
   height: 0 !important;
@@ -500,5 +503,108 @@
     max-width: 100% !important;
     margin-left: 0 !important;
     margin-right: 0 !important;
+  }
+}
+
+
+/* Allow the real pane toggle to shrink inside narrow nested workspace columns. */
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed {
+  box-sizing: border-box;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed .irpa-workspace-pane-collapse-title {
+  flex: 1 1 14rem;
+  min-width: 0;
+  max-width: 100%;
+}
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle {
+  box-sizing: border-box;
+  flex: 0 1 112px;
+  min-width: 0 !important;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+ 
+/* Tablet: place the restore action at the leading edge of the collapsed pane.
+   The content column can be wider than the viewport; the control must remain
+   reachable without horizontal scrolling. */
+@media screen and (min-width: 601px) and (max-width: 1100px) {
+  #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
+    justify-content: flex-start;
+  }
+  #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle {
+    order: -1;
+    flex: 0 0 112px;
+    margin-inline-end: 10px;
+  }
+}
+
+ 
+/* Keep nested portal content from expanding the shell beyond the viewport.
+   Wide tables remain scrollable in their own wrappers; the workspace controls
+   stay in the visible content column. */
+#root .app-shell > .main-area {
+  min-width: 0;
+}
+#root .app-shell > .main-area > .content-area {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+#root .app-shell .active-portal-content,
+#root .app-shell .active-portal-content :is(.page, .panel, .module-panel) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
+  justify-content: flex-start;
+}
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
+  position: relative;
+  z-index: 5;
+}
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle {
+  order: -1;
+  position: static;
+  left: auto;
+  z-index: 6;
+  flex: 0 0 112px;
+  margin-inline-end: 10px;
+  align-self: flex-start;
+}
+
+ 
+/* Keep the confidential authorisation inbox heading legible on the dark portal panel. */
+#root .app-shell .content-area .page .panel h2.payment-sheet-authorisation-heading {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+
+/* Preserve WCAG AA contrast for the dark Payment Sheet authorisation pane.
+   The platform-wide navy heading rule must not override this scoped dark surface. */
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content [data-testid="payment-sheet-authorisation-pane"] :is(h1,h2,h3,h4,h5,h6) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  opacity: 1 !important;
+}
+
+/* Mobile page navigation must remain in document flow; sticky placement obscures workspace content and intercepts controls. */
+@media (max-width: 760px) {
+  #root .app-shell .page-back-next-navigation {
+    position: relative !important;
+    inset-block-start: auto !important;
+    top: auto !important;
+    z-index: 1 !important;
   }
 }

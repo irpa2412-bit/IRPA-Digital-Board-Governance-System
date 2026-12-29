@@ -16,6 +16,7 @@ async function main() {
   const auth = admin.auth();
   const db = admin.firestore();
   const user = await auth.createUser({ email, password, emailVerified: true, displayName: "IRPA Browser Fixture Administrator" });
+  await auth.setCustomUserClaims(user.uid, { admin: true });
   await db.collection("adminProfiles").doc(user.uid).set({
     uid: user.uid,
     email,
@@ -142,6 +143,19 @@ async function main() {
     roles: []
   });
 
+const visualAuditRoles = ["Accountant","Board Secretary","Communication & Media","Communication and Media","Communications & Media","Communications & Media Officer","Communications Manager","Communications Officer","Communications and Media","Community Development Director","Director Community Development","Director Environment","Director Field Operations","Director Finance & Administration","Director Finance and Administration","Director Human Resources","Director Internal Oversight","Director Livestock","Director Operations","Director Outreach","Director Research","Director of Finance and Administration","Director, Research, Statistics and Knowledge","Environment Director","Environment Officer","Executive Director","Field Assistant","Finance Manager","Finance Officer","Finance Personnel","GIS Officer","GIS Specialist","GIS Technician","HR Manager","IT Specialist","Information Technology Officer","Internal Oversight Director","Livestock Director","Media Manager","Media Officer","Monitoring & Evaluation Officer","Outreach Director","Procurement Manager","Procurement Officer","Procurement Team Member","Project Officer","Public Relations Officer","Rangeland Officer","Research Directorate Director","Research Manager","Research Officer","Research, Statistics & Knowledge Officer","Secretary to the Board"];
+  for (const role of visualAuditRoles) {
+    const slug = role.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    await createMemberFixture({
+      email: "irpa-visual-role-" + slug + "@example.test",
+      displayName: "IRPA Visual Audit " + role + " Fixture",
+      roles: [role],
+      employeeRoles: [role],
+      ...(role === "Board Secretary" ? { boardPosition: "Board Secretary" } : {})
+    });
+  }
+
+
   await db.collection("administrativeProfiles").doc("fixture-employee-" + staffFixture.uid).set({
     recordType: "EMPLOYEE",
     subjectRecordId: staffFixture.uid,
@@ -161,7 +175,7 @@ async function main() {
     fixtureOnly: true
   });
 
-  process.stdout.write("Seeded isolated Firebase Emulator two-role, multi-role administrator, one-role and no-role browser fixtures plus employee and board administrative-profile fixtures.\\n");
+  process.stdout.write("Seeded isolated Firebase Emulator role matrix, authority fixtures, and employee and board administrative-profile fixtures.\\n");
   await db.terminate();
   await admin.app().delete();
 }

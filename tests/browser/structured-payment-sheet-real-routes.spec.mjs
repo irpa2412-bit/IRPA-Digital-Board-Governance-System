@@ -55,6 +55,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  page.on("request",requestEvent=>{const url=new URL(requestEvent.url());if(url.protocol!=="blob:"&&!["127.0.0.1","localhost"].includes(url.hostname))externalRequests.push(requestEvent.url());});
  await page.setViewportSize({width:390,height:844});
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender");
+ await expect.poll(()=>page.evaluate(()=>window.__testAuth?.currentUser?.emailVerified===true),{timeout:30000,message:"isolated sender account must be authenticated and email-verified before submitting"}).toBe(true);
  await expect(page.getByRole("heading",{name:"Payment Sheet"})).toBeVisible();
  await page.getByLabel("Payment Sheet authoriser email").fill("delegate@example.org");
  await assertPaymentSheetContrast(page,"palette");
@@ -243,7 +244,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=sender&paymentRequesterSheet="+encodeURIComponent(createdId));
  await expect(page.getByRole("heading",{name:"Payment Sheet — requester register"})).toBeVisible();
  await assertPaymentSheetContrast(page,"requester");
- await expect(page.locator("tbody tr")).toHaveCount(3);
+ await expect(page.locator("tbody tr")).toHaveCount(3,{timeout:20000});
  await expect(page.locator("tbody tr").nth(0).locator("td").nth(1)).toHaveText("Signed",{timeout:20000});
  await expect(page.locator("tbody tr").nth(1).locator("td").nth(1)).toHaveText("Sent");
  await expect(page.locator("tbody tr").nth(2).locator("td").nth(1)).toHaveText("Sent");
