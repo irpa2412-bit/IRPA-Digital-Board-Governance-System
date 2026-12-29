@@ -136,7 +136,7 @@ function install(root, suites = []) {
   const b = spawnSync("npm", ["install", "--no-save", "--package-lock=false", "--legacy-peer-deps", "playwright@1.56.1"], { cwd: root, encoding: "utf8", timeout: 15 * 60 * 1000, maxBuffer: 20 * 1024 * 1024 });
   if (b.status !== 0) throw new Error("Playwright install failed: " + redact((b.stderr || b.stdout || "").slice(-1000)));
   if (suites.some(suite => /playwright test/.test(suite.command || ""))) {
-    const browser = spawnSync("npx", ["playwright", "install", "--with-deps", "chromium"], { cwd: root, encoding: "utf8", timeout: 20 * 60 * 1000, maxBuffer: 20 * 1024 * 1024 });
+    const browser = spawnSync("npx", ["playwright", "install", "chromium"], { cwd: root, encoding: "utf8", timeout: 20 * 60 * 1000, maxBuffer: 20 * 1024 * 1024 });
     if (browser.status !== 0) throw new Error("Chromium install failed: " + redact((browser.stderr || browser.stdout || "").slice(-1000)));
   }
 }
