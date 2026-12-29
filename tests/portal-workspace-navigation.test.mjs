@@ -111,7 +111,7 @@ test("core interlinks cover Finance, Procurement, Members and Administrative Pro
 
 test("new core interlinks and related portal inquiries remain gated by the authenticated module registry, not hard-coded roles", () => {
   assert.ok(interlinkSource.includes('const MODULE_GATED_CORE_TARGETS=new Set(["Finance Portfolio","Procurement","Members & Personnel","Administrative Profiles & Archives"])'));
-  assert.ok(interlinkSource.includes("CORE.filter(([,target])=>!MODULE_GATED_CORE_TARGETS.has(target)||modules.includes(target))"));
+  assert.ok(interlinkSource.includes("CORE.filter(([,target])=>isCoreLinkVisible(target,modules))"));
   assert.ok(interlinkSource.includes("connectedPortals=(INTERACTIVE_PORTAL_CONNECTIONS[active]||[]).filter(target=>target!==active&&modules.includes(target))"));
   assert.ok(!interlinkSource.includes("const finance="));
 });
