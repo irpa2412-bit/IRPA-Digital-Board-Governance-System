@@ -106,8 +106,8 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
   {error&&<p id="payment-sheet-authorisation-error" role="alert">{error}</p>}
   {signatureProfileError&&<p role="alert">{signatureProfileError}</p>}
   {message&&<p role="status">{message}</p>}
-  {!loading&&!available&&<p role="status" data-testid="payment-sheet-authorisation-empty-reason">{availabilityReason}</p>}
-  {!loading&&available&&tasks.length===0&&<p role="status" data-testid="payment-sheet-authorisation-empty-reason">No signed signer rows are currently awaiting your decision. This authorisation pane remains open; refresh to check again.</p>}
+  {!loading&&!available&&<p id="payment-sheet-authorisation-empty-reason" role="status" data-testid="payment-sheet-authorisation-empty-reason">{availabilityReason}</p>}
+  {!loading&&available&&tasks.length===0&&<p id="payment-sheet-authorisation-empty-reason" role="status" data-testid="payment-sheet-authorisation-empty-reason">No signed signer rows are currently awaiting your decision. This authorisation pane remains open; refresh to check again.</p>}
   {tasks.map(task=><article key={task.id} style={{marginTop:14,padding:12,border:"1px solid var(--border)",borderRadius:9,background:"var(--surface)"}}>
    <h3 style={{margin:"0 0 4px"}}>{task.title}</h3>
    <p style={{margin:"0 0 10px",opacity:.78}}>{task.period} · Reference {task.id} · {task.status}</p>
