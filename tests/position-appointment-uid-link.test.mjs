@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { createPositionAppointmentUidLink } from "../src/integration/positionAppointmentUidLink.mjs";
 const position = { tenantId:"irpa", positionUid:"pcu-position-uid-ed", identityKey:"PCU_POSITION_UID", sourcePortal:"PCU", sourceRef:"PCU:ORG_NODE:executive-director", authorityContextRef:"PCU:MANDATE:executive-director-mandate" };
 const person = { tenantId:"irpa", personUid:"firebase-person-uid", identityKey:"FIREBASE_AUTH_UID", identityProvider:"FIREBASE_AUTH", identityVerified:true, sourceRef:"employees/employee-17", personRef:"people/person-17" };
-const appointment = { tenantId:"irpa", appointmentUid:"appointment-uid-2026-001", sourceRef:"ADMIN_PROFILES:APPOINTMENT:appointment-2026-001", sourcePortal:"ADMINISTRATIVE_PROFILES", positionUid:position.positionUid, personUid:person.personUid, status:"ACTIVE", effectiveFrom:"2026-12-01T00:00:00.000Z", effectiveTo:null, scope:["position-mandate"], limits:["subject to institutional delegation rules"] };
+const appointment = { tenantId:"irpa", appointmentUid:"appointment-uid-2026-001", sourceRef:"ADMIN_PROFILES:APPOINTMENT:appointment-2026-001", sourcePortal:"ADMINISTRATIVE_PROFILES", positionUid:position.positionUid, personUid:person.personUid, status:"ACTIVE", effectiveFrom:"2026-12-01T00:00:00.000Z", effectiveTo:null, scope:["position-mandate"], limits:["subject to institutional delegation rules"], appointmentLetterDocumentUid:"IRPA-DOC-2026-0001", appointmentLetterSourceRef:"DOCUMENTS:IRPA-DOC-2026-0001" };
 
 test("appointment binds stable position UID to Firebase person UID",()=>{
  const link=createPositionAppointmentUidLink({tenantId:"irpa",position,person,appointment});
  assert.equal(link.positionUid,position.positionUid); assert.equal(link.personUid,person.personUid);
- assert.equal(link.appointmentUid,appointment.appointmentUid);
+ assert.equal(link.appointmentUid,appointment.appointmentUid); assert.equal(link.appointmentLetterDocumentUid,appointment.appointmentLetterDocumentUid); assert.equal(link.appointmentLetterSourceRef,appointment.appointmentLetterSourceRef);
  assert.equal(link.positionAuthorityContextRef,position.authorityContextRef);
  assert.equal(link.appointmentStatus,"ACTIVE"); assert.equal(link.bindingValidated,true); assert.equal(link.authoritativeSourceVerificationRequired,true);
  assert.equal(link.identityVerificationRequired,true); assert.equal(link.authorityActivated,false);
