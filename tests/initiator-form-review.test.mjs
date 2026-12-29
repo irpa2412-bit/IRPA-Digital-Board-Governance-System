@@ -6,7 +6,7 @@ const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
 test("shared initiator review uses the historical IRPA letterhead crop, serif fields and a non-verifying draft QR",async()=>{
  const review=await read("src/authorization/InitiatorFormReview.jsx");
  assert.match(review,/\/assets\/letterhead\.svg/);
- assert.match(review,/height:230px,overflow:"hidden"/);
+ assert.match(review,/aspectRatio:"794 \/ 185",overflow:"hidden"/);
  assert.match(review,/objectPosition:"top"/);
  assert.match(review,/Times New Roman/);
  assert.match(review,/fields\.map/);
@@ -73,8 +73,8 @@ test("generic governance and cross-portal research forms provide saved output co
 
 test("form template review and authorised blank-template preview use the full-width historical header crop",async()=>{
  const source=await read("src/authorization/FormTemplateAuthorisationPanel.jsx");
- assert.match(source,/height:190px;object-fit:cover;object-position:top center/);
- assert.match(source,/height:190,objectFit:"cover",objectPosition:"top center"/);
+ assert.match(source,/\.letterhead-viewport\{aspect-ratio:794\/185;overflow:hidden/);
+ assert.match(source,/aspectRatio:"794 \/ 185"/);
  assert.match(source,/class="field-list"/);
  assert.match(source,/class="field"/);
  assert.match(source,/blank-value/);
