@@ -119,7 +119,7 @@ test("authoriser invitation is single-use after authenticated redemption and aut
  assert.match(dispatch,/WAITING_FOR_PAYEE_SIGNATURE/);
  assert.doesNotMatch(dispatch,/kind:"authoriser"/,"authoriser is not emailed at dispatch");
  assert.match(signRow,/kind:"authoriser-signed-payee"/,"each completed payee signature triggers authoriser delivery");
- assert.match(openAuthoriser,/record\.authoriserTokenStatus\s*!==\s*"issued"/);
+ assert.match(openAuthoriser,/String\(record\.authoriserTokenStatus\|\|""\)\s*!==\s*"issued"/);
  assert.doesNotMatch(openAuthoriser,/\["issued","opened"\]/);
  assert.match(openAuthoriser,/record\.authoriserTokenStatus\s*=\s*"opened"/);
  assert.match(openAuthoriser,/PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED/);
