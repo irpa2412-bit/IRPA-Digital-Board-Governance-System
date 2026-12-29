@@ -56,6 +56,14 @@ export default defineConfig(({ mode }) => {
             res.setHeader("cache-control", "no-store");
             res.end(JSON.stringify(body));
           };
+          if (path === "/api/auth/password-attempt-state" || path === "/api/auth/password-attempt-clear") {
+            if (req.method !== "POST") return send(405, { ok: false, error: "Method not allowed." });
+            return send(200, { ok: true, allowed: true, attemptsRemaining: 3, stage: "FIRST" });
+          }
+          if (path === "/api/invitations/session-state") {
+            if (req.method !== "POST") return send(405, { ok: false, error: "Method not allowed." });
+            return send(401, { ok: false, error: "No invitation session in isolated browser fixture." });
+          }
           if (path !== "/api/finance/portfolio/access") {
             return send(501, { ok: false, error: "No local Gateway fixture is registered for this route.", code: "LOCAL_GATEWAY_FIXTURE_NOT_FOUND" });
           }
