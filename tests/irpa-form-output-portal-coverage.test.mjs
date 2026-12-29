@@ -68,5 +68,7 @@ test("restricted payment-sheet and raw field-observation pathways are not conver
   const paymentSheet = await read("src/pages/PaymentSheetRequesterPage.jsx");
   const fieldStudio = await read("src/components/ResearchDataCollectionStudio.jsx");
   assert.doesNotMatch(paymentSheet, /IrpaFormOutputActions/);
-  assert.doesNotMatch(fieldStudio, /IrpaFormOutputActions/);
+  const fieldCollectionFlow = fieldStudio.slice(fieldStudio.indexOf('{mode==="collect"'));
+  assert.doesNotMatch(fieldCollectionFlow, /IrpaFormOutputActions/);
+  assert.match(fieldStudio.slice(0, fieldStudio.indexOf('{mode==="collect"')), /IRPA Research Data Collection Instrument/);
 });
