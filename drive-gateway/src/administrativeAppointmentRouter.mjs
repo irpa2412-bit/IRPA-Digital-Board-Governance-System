@@ -98,7 +98,7 @@ export function createAdministrativeAppointmentRouter(deps = {}) {
       .sort((a,b)=>String(b.effectiveFrom||"").localeCompare(String(a.effectiveFrom||"")));
   }
 
-  return async function administrativeAppointmentRouter(request, env, pathname = new URL(request.url).pathname.replace(/\\/+$/,"")) {
+  return async function administrativeAppointmentRouter(request, env, pathname = new URL(request.url).pathname.replace(/\/+$/,"")) {
     if (pathname !== "/api/admin-profile/appointments" && !pathname.startsWith("/api/admin-profile/appointments/")) return null;
     try {
       const {claims,uid} = await actor(request,env);
