@@ -96,7 +96,16 @@ jobs:
           npx --yes eslint@9 --no-config-lookup --no-ignore
           --parser-options '{"ecmaVersion":"latest","sourceType":"module","ecmaFeatures":{"jsx":true}}'
           --global window:readonly --global fetch:readonly --global console:readonly
-          --global crypto:readonly --global URL:readonly
+          --global crypto:readonly --global URL:readonly --global TextEncoder:readonly
+          --global TextDecoder:readonly --global AbortController:readonly --global setTimeout:readonly
+          --global clearTimeout:readonly --global queueMicrotask:readonly --global URLSearchParams:readonly
+          --global btoa:readonly --global atob:readonly --global File:readonly --global navigator:readonly
+          --global Notification:readonly --global CustomEvent:readonly --global Image:readonly
+          --global document:readonly --global FileReader:readonly --global Headers:readonly
+          --global Request:readonly --global Response:readonly --global Blob:readonly
+          --global FormData:readonly --global sessionStorage:readonly --global DOMParser:readonly
+          --global DOMException:readonly --global __IRPA_STAGING_BUILD__:readonly
+          --global __IRPA_DEFAULT_GATEWAY_URL__:readonly
           --rule 'no-shadow: error' --rule 'no-undef: error'
           "src/**/*.{js,jsx,mjs,cjs}"
       - name: Run Primary Administrator authority-selection regression

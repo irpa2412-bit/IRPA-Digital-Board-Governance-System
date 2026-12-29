@@ -97,7 +97,7 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
  };
  return <section style={panel} data-testid="payment-sheet-authorisation-pane" data-payment-sheet-authorisation-inbox="true" aria-label="Payment Sheet authorisation pane">
   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
-   <div><span className="eyebrow">PAYMENT SHEET</span><h2 style={{margin:"4px 0",color:"var(--text)"}}>Pending signer-row authorisations</h2>
+   <div><span className="eyebrow">PAYMENT SHEET</span><h2 style={{margin:"4px 0",color:"#ffffff",WebkitTextFillColor:"#ffffff"}}>Pending signer-row authorisations</h2>
     {authority&&<p style={{margin:"4px 0",opacity:.8}}>Verified authority: <strong>{authority.authorityRole}</strong> · {authority.capacity}</p>}
    </div>
    <button type="button" style={button} onClick={()=>void refresh()} disabled={loading||Boolean(busyId)}>Refresh</button>

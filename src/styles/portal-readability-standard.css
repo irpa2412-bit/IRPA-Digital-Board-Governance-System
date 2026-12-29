@@ -544,3 +544,34 @@
     margin-inline-end: 10px;
   }
 }
+
+ 
+/* Keep nested portal content from expanding the shell beyond the viewport.
+   Wide tables remain scrollable in their own wrappers; the workspace controls
+   stay in the visible content column. */
+#root .app-shell > .main-area {
+  min-width: 0;
+}
+#root .app-shell > .main-area > .content-area {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+#root .app-shell .active-portal-content,
+#root .app-shell .active-portal-content :is(.page, .panel, .module-panel) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
+  justify-content: flex-start;
+}
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle {
+  order: -1;
+  position: sticky;
+  left: 8px;
+  z-index: 2;
+  flex: 0 0 112px;
+  margin-inline-end: 10px;
+  align-self: flex-start;
+}
