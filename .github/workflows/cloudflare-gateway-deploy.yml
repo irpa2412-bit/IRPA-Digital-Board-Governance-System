@@ -64,6 +64,7 @@ jobs:
           NODE
 
       - name: Refuse to re-enable a release already rolled back
+        id: preflight
         env:
           GIT_SHA: ${{ github.sha }}
         shell: bash
@@ -75,13 +76,17 @@ jobs:
           const fs = require("node:fs");
           const h = JSON.parse(fs.readFileSync("/tmp/release-preflight-health.json", "utf8"));
           if (h.ok !== true || h.environment === "staging" || !h.commit) throw new Error("RELEASE_PREFLIGHT_HEALTH_INVALID");
-          if (h.commit === process.env.GIT_SHA && h.documentPathwayV2Enabled === false) {
-            throw new Error("RELEASE_ALREADY_ROLLED_BACK; refusing to re-enable V2 in another queued deployment.");
-          }
-          if (h.commit === process.env.GIT_SHA &&
-              (h.documentPathwayV2Enabled !== false || h.documentPathwayV2Mode !== "disabled" || h.documentPathwayV2CanaryCount !== 0)) {
+          if (h.commit === process.env.GIT_SHA) {
+            if (h.documentPathwayV2Enabled === false &&
+                h.documentPathwayV2Mode === "disabled" &&
+                h.documentPathwayV2CanaryCount === 0) {
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "already_rolled_back=true\n");
+              console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},targetCommit:process.env.GIT_SHA,action:"safe-no-op-already-rolled-back"}));
+              process.exit(0);
+            }
             throw new Error("CURRENT_RELEASE_COMMIT_HAS_UNEXPECTED_DOCUMENT_PATHWAY_STATE");
           }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "already_rolled_back=false\n");
           console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},targetCommit:process.env.GIT_SHA,action:"proceed"}));
           NODE
 
@@ -92,6 +97,7 @@ jobs:
         run: npm test
 
       - name: Record current production Worker version for rollback
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         env:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -112,6 +118,7 @@ jobs:
           echo "- Version ID: $rollback" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Recover existing production bindings and prepare ESIGN_DO safely
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         env:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -214,6 +221,7 @@ jobs:
           echo "Prepared production cutover configuration. IDs and credentials are intentionally not printed."
 
       - name: Verify explicit production cutover configuration
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         run: |
           set -euo pipefail
           node <<'NODE'
@@ -268,6 +276,7 @@ jobs:
           npm run build
 
       - name: Recheck rollback state immediately before Gateway deployment
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         env:
           GIT_SHA: ${{ github.sha }}
         shell: bash
@@ -290,6 +299,7 @@ jobs:
           NODE
 
       - name: Deploy production Worker — authorized cutover
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -301,6 +311,7 @@ jobs:
             --var IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:${{ steps.pathway.outputs.documents_v2 }} --var IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:${{ steps.pathway.outputs.all_users }} --var IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:${{ steps.pathway.outputs.canary_uids }}
 
       - name: Record production Worker deployment ID and version
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         id: production-worker-version
         env:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -329,6 +340,7 @@ jobs:
           NODE
 
       - name: Verify production gateway
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         id: verify-production-gateway
         env:
           EXPECTED_WORKER_COMMIT: ${{ github.sha }}
@@ -337,6 +349,7 @@ jobs:
           node scripts/verify-production-health.mjs
 
       - name: Verify production meeting transcript translation route
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         run: |
           set -euo pipefail
           base="https://irpa-google-drive-gateway.irpa-governance.workers.dev"
@@ -349,6 +362,7 @@ jobs:
           echo "Cloudflare Gateway routed /api/meeting-transcripts/translate and enforced authentication (HTTP 401 without credentials)."
 
       - name: Verify Worker token rejection for actual-data and attendance routes
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -375,6 +389,7 @@ jobs:
           done
 
       - name: Verify production CORS
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         run: |
           set -euo pipefail
           headers="$(curl --silent --show-error -D - -o /dev/null -X OPTIONS             -H "Origin: https://irpa-digital-board-governance.web.app"             -H "Access-Control-Request-Method: POST"             -H "Access-Control-Request-Headers: content-type,authorization"             https://irpa-google-drive-gateway.irpa-governance.workers.dev/api/invitations/redeem)"
@@ -385,7 +400,7 @@ jobs:
           echo "$headers" | grep -i '^access-control-allow-headers:' | grep -qi 'authorization'
 
       - name: Rollback Gateway and frontend V2 if any production gate fails
-        if: failure()
+        if: failure() && steps.preflight.outputs.already_rolled_back != 'true'
         working-directory: drive-gateway
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -413,6 +428,7 @@ jobs:
           echo "PASS: Gateway and frontend rollback checks completed with V2=false."
 
       - name: Verify migrated authentication runtime is live
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         run: |
           set -euo pipefail
           base="https://irpa-google-drive-gateway.irpa-governance.workers.dev"
@@ -436,6 +452,7 @@ jobs:
           echo "$reset" | grep -q '"status":"FIRST"'
 
       - name: Verify production document-reference auth gate
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         run: |
           set -euo pipefail
           base="https://irpa-google-drive-gateway.irpa-governance.workers.dev"
