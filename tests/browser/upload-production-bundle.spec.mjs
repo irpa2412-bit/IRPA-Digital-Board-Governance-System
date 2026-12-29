@@ -1,8 +1,12 @@
 import { test, expect } from "@playwright/test";
 
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+fix/authenticated-browser-gateway-fixtures-20261219
+import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
+
 import { mockLoginContext } from "./helpers/mock-access-authority-session.mjs";
 import { expandAllWorkspacePanes } from "./helpers/expand-workspace-panes.mjs";
+main
 
 const fixtureEmail = "irpa-browser-fixture-admin@example.test";
 const fixturePassword = "FixtureOnly-Password-2026!";
@@ -99,6 +103,8 @@ test("production minified bundle completes authenticated Create Drive file with 
     }
     return route.abort();
   });
+
+  await mockAccessAuthoritySession(page);
 
   // This test exercises the current controlled-upload UI. Keep the fixture in
   // TRIAL so the browser test can never write to live institutional records.

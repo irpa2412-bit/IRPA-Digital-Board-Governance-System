@@ -10,6 +10,26 @@ const fixture = {
 test.setTimeout(90000);
 
 test.beforeEach(async ({ page }) => {
+  await page.route("https://api.open-meteo.com/v1/forecast**", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      current: {
+        temperature_2m: 27,
+        relative_humidity_2m: 62,
+        apparent_temperature: 30,
+        weather_code: 61,
+        wind_speed_10m: 9
+      },
+      daily: {
+        time: ["2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22"],
+        weather_code: [61, 61, 61, 61],
+        temperature_2m_max: [28, 29, 30, 29],
+        temperature_2m_min: [20, 20, 21, 20],
+        precipitation_probability_max: [95, 93, 36, 40]
+      }
+    })
+  }));
   page.on("request", request => {
     const url = new URL(request.url());
     const path = url.pathname.replace("/__irpa_gateway", "");
