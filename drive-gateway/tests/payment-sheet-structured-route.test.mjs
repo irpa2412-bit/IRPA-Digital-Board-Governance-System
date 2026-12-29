@@ -6,6 +6,7 @@ import {PDFDocument,PDFName} from "pdf-lib";
 
 const sha256Hex=bytes=>createHash("sha256").update(bytes).digest("hex");
 import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
+import {PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT} from "../src/paymentSheet.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 
 test("an unassigned authoriser never blocks payee invitations",async()=>{
@@ -269,6 +270,8 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const edTasks=await call("/api/payment-sheets/authorisation-tasks",{user:"ed-uid"});
  assert.equal(edTasks.status,200);
  assert.equal((await edTasks.json()).tasks.length,0,"the ED is not automatically substituted for a different nominated authoriser");
+ const accessDeclaration=await call("/api/payment-sheets/"+sheetId+"/authoriser/access-declaration",{method:"POST",user:"delegate-uid",body:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT}});
+ assert.equal(accessDeclaration.status,200,"the signed-in current delegate must accept the confidential access-category declaration before the task is listed");
  const tasks=await call("/api/payment-sheets/authorisation-tasks",{user:"delegate-uid"});
  assert.equal(tasks.status,200,"a non-ED authoriser with a current ED delegation can view the assigned task");
  const tasksData=await tasks.json();
