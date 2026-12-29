@@ -1,12 +1,12 @@
 # J7 — Historic Drive reference recovery manifest
 
 **Prepared:** 2026-12-29  
-**Purpose:** Preserve the available historic document references for the Internal Oversight recovery diagnostic.  
+**Purpose:** Preserve the twelve system-generated IRPA document UIDs for the Internal Oversight recovery diagnostic.  
 **Mode:** Evidence-only; no production or Drive writes.
 
-## Available document references
+## Available system-generated document UIDs
 
-The prior J7 diagnostic identified the following twelve IRPA document UIDs:
+The following twelve identifiers are the existing IRPA-DBGS document UIDs. They are system-generated identifiers and are the authoritative keys for resolving the corresponding records in IRPA's own document register and Gateway/archive metadata. They are not missing user-supplied references and must not be recreated, replaced, or manually re-entered.
 
 1. `IRPA-2596C4CCD1844C3AA6EEEF20`
 2. `IRPA-267D076237FC42869798EDD8`
@@ -21,18 +21,19 @@ The prior J7 diagnostic identified the following twelve IRPA document UIDs:
 11. `IRPA-C0C72A97013D40BFAF7B8C49`
 12. `IRPA-F47E79806F724B24BC10A8B3`
 
-## Verified diagnostic boundary
+## Diagnostic interpretation
 
-- The prior read-only diagnostic reported HTTP 404 for the Drive metadata/download lookup for all twelve references.
-- The available reference set contains the IRPA document UIDs above. It does **not** contain the corresponding Drive file IDs, verified owner UIDs, or restored Drive URLs.
-- Repository code search for these exact document UIDs returned no matches. No Drive file ID or URL is inferred or fabricated in this manifest.
+- The prior read-only diagnostic reported HTTP 404 when attempting Drive metadata/download lookup for these twelve UIDs.
+- A Drive 404 is evidence that the attempted Drive target could not be resolved by that lookup. It is **not** evidence that the system-generated UID source is missing, nor does it invalidate the UID.
+- The previous diagnostic did not surface the matching internal document-register rows or their linked Drive file IDs/owner UIDs. That is a record-resolution gap to investigate through IRPA-DBGS's own document register and controlled Gateway/archive metadata—not a reason to ask for or invent another UID source.
+- Repository source confirms the controlled-document flow obtains a system reference through the authenticated Gateway `/api/documents/next-reference` endpoint, allocates a distinct Firestore document record ID, and registers the document record through the controlled Gateway. The system reference and Firestore record ID are distinct identifiers; preserve and resolve the UID supplied in this recovery set exactly as stored.
 - The separate archive diagnostic issue #633 classifies missing references, trashed/404 files, metadata identity mismatches, content/hash failures, and PDF validation failures separately.
-- The twelve references are an allowlisted recovery set only. The nineteen previously passing records identified by the diagnostic remain outside any write set.
+- The twelve UIDs are the allowlisted recovery set. The nineteen previously passing records identified by the diagnostic remain outside any write set.
 - No document migration, metadata rewrite, Drive upload, file deletion, Firestore mutation, or production access test is performed by this manifest.
 
-## Recovery acceptance requirements
+## Recovery procedure and acceptance requirements
 
-For each UID, the recovery process must resolve its exact Drive file ID and owner identity from a trusted source, verify the Drive metadata and content hash, classify the result, and record evidence. Only verified recoverable records may be considered for a separately controlled recovery. Missing, trashed, identity-mismatched, or content-invalid sources remain unresolved; do not replace them with guessed links or synthetic documents.
+For each supplied UID, first resolve the exact corresponding record from the system's authoritative document register and Gateway/archive metadata. Retrieve the stored Drive file ID, owner identity, archive metadata, and recorded integrity values from those linked system records; do not infer them from the UID string or a Drive URL. Then verify the Drive metadata and content hash, classify the outcome (available, missing, trashed, identity mismatch, content/hash failure, or other validation failure), and preserve evidence. Only records whose original source and integrity are verified may be considered for a separately controlled recovery. Do not change the UID, synthesize a replacement document, or broaden the write set.
 
 ## Related work
 
