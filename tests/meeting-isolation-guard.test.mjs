@@ -631,10 +631,10 @@ guardTest("email-link pathway rebuild is a complete paired Signature Portal inte
 });
 
 guardTest("Finance Portfolio Gateway access is an exact paired integration and does not exempt unrelated portal changes", () => {
-  assert.match(guard, /const financePortfolioGatewayAccessPaths = new Set\\(\\[/);
-  assert.match(guard, /const financePortfolioGatewayAccessRequired = \\[/);
+  assert.match(guard, /const financePortfolioGatewayAccessPaths = new Set\(\[/);
+  assert.match(guard, /const financePortfolioGatewayAccessRequired = \[/);
   assert.match(guard, /const financePortfolioGatewayAccess =/);
-  assert.match(guard, /changed\\.every\\(path => financePortfolioGatewayAccessPaths\\.has\\(path\\)\\)/);
+  assert.match(guard, /changed\.every\\(path => financePortfolioGatewayAccessPaths\.has\\(path\\)\\)/);
   assert.match(guard, /!financePortfolioGatewayAccess/);
   for (const path of [
     "docs/portal-protection/records/gis-mapping.json",
@@ -652,5 +652,5 @@ guardTest("Finance Portfolio Gateway access is an exact paired integration and d
     "tests/meeting-isolation-guard.test.mjs",
     "vite.config.js"
   ]) assert.ok(guard.includes(`"${path}"`), `missing exact Finance integration path: ${path}`);
-  assert.doesNotMatch(guard.slice(guard.indexOf("const financePortfolioGatewayAccessPaths"), guard.indexOf("const financePortfolioGatewayAccessRequired")), /firestore\\.rules|wrangler\\.toml|secrets/);
+  assert.doesNotMatch(guard.slice(guard.indexOf("const financePortfolioGatewayAccessPaths"), guard.indexOf("const financePortfolioGatewayAccessRequired")), /firestore\.rules|wrangler\.toml|secrets/);
 });
