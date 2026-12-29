@@ -333,14 +333,14 @@ export async function handlePaymentSheetRoute(request,ctx){
   }
   if(method==="GET"&&authoriserDocumentMatch){
    const user=await requireFreshUser(ctx,request);
-   if(typeof ctx.resolvePaymentSheetAuthoriserUid!=="function")throw fail("The current Employee Register and ED-delegation UID resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
-   const sessionToken=String(request.headers.get("X-Payment-Session")||"");
+   if(typeof ctx.resolvePaymentSheetAuthoriser!=="function")throw fail("The current Employee Register and ED-delegation authority resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
+   const authority=await ctx.resolvePaymentSheetAuthoriser(user);
+   if(String(authority?.uid||"")!==String(user.uid||"")||!["Executive Director","ED Delegate"].includes(String(authority?.authorityRole||"")))throw fail("Only the current authenticated Executive Director or active ED delegate may read the complete signed Payment Sheet.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
    const result=await withPaymentSheetLock(ctx,authoriserDocumentMatch[1],async()=>{
-    const assigned=await service.authoriserSessionIdentity({id:authoriserDocumentMatch[1],sessionToken});
-    if(String(assigned.uid||"")!==String(user.uid||"")||String(assigned.email||"").trim().toLowerCase()!==String(user.email||"").trim().toLowerCase())throw fail("The authenticated account does not own this authoriser session.",403,"PAYMENT_SHEET_AUTHORISER_SESSION_FORBIDDEN");
-    const authority=await ctx.resolvePaymentSheetAuthoriserUid(user.uid);
-    if(String(authority?.uid||"")!==String(user.uid||""))throw fail("The assigned authoriser is no longer eligible to read this Payment Sheet.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
-    return service.authoriserDocumentForSession({id:authoriserDocumentMatch[1],sessionToken});
+    const assigned=await ctx.firestore.get("paymentSheets",authoriserDocumentMatch[1]);
+    if(assigned?.documentType!=="PAYMENT_SHEET"||assigned?.authoriserStatus!=="ASSIGNED"||String(assigned?.authoriserUid||"")!==String(user.uid||"")||String(assigned?.authoriserEmail||"").trim().toLowerCase()!==String(user.email||"").trim().toLowerCase())throw fail("The authenticated account does not match the currently assigned authoriser.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
+    if(String(assigned?.requesterUid||"")===String(user.uid||"")||String(assigned?.documentOwnerUid||"")===String(user.uid||""))throw fail("The requester/document owner cannot access authoriser-only document details.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+    return service.authoriserDocumentForSession({id:authoriserDocumentMatch[1],sessionToken:String(request.headers.get("X-Payment-Session")||"")});
    });
    return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'inline; filename="IRPA-signed-payment-sheet.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers}});
   }
