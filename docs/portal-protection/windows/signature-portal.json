@@ -5,12 +5,12 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-27T22:03:16.595Z",
-  "expiresAt": "2026-12-30T22:03:16.595Z",
-  "lastActivityAt": "2026-12-27T22:03:16.595Z",
+  "openedAt": "2026-12-29T07:40:00Z",
+  "expiresAt": "2027-01-01T07:40:00Z",
+  "lastActivityAt": "2026-12-29T07:40:00Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-approved narrow shared-file scope addition for owner-controlled personal signing-portal deletion: src/firebase/signaturePlatform.js. The owner renewal command is recorded at https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1477#issuecomment-7909755916. The 72-hour repair window opened 2026-12-21T10:57:56.431Z and expires 2026-12-24T10:57:56.431Z. The helper does not change signing tokens, sessions, invitations, signer authority, signatures, hashes, certificates or authoritative archives. Existing Signature Portal lock tests remain mandatory. Owner-authorised Email-link E-signature pathway replacement: select the existing reusable v2 invitation/session lifecycle for new email-link envelopes; preserve existing envelope versions, signer feature set, token/session/resend/field/signature/PDF/hash/certificate/archive/audit semantics.\nOwner-authorised co-owner scope for the shared Meeting Portal daily-attendance owner-first signing handoff. Exact shared file: src/firebase/meetingAttendanceSigning.js. Authenticated owner-first signing uses GatewaySigningPortal via gatewayToken; external guest emailSignToken flow and all signing semantics remain unchanged.\nOwner approval on 2026-12-25: explicit 72-hour Signature Portal repair window for Confidential Payment Sheet Signing (PDF), including payment-only palette and masking, irreversible signer copies, no original disclosure, payer-controlled amount/currency/method, encrypted particulars, mobile verification, simultaneous invitations, row-isolated signing, immediate requester notification, requester and Finance PDFs, row-level payment controls, hashes, dedicated Gateway modules/UI/routes/storage/tests/change records. Preserve all non-payment signing behavior. No Firestore rules publication, flags, merge, deployment or production data. DIO full-sheet access is read-only with append-only comments.\nPayment signer and owner collection links are routed through the existing Signature Portal component and portal deep-link parameter; no shared application-shell or Meeting Portal route is modified. Owner-approved 28 December 2026 testing scope: keep the Payment Sheet authorisation pane continuously visible with an explicit no-items reason; resolve Payment Sheet requester eligibility from active Member/Employee register identity, including the registered IT Specialist role; preserve existing requester access, signer privacy, authoriser steps and email-link signing. Verify the IT Specialist create/send → signer sign → authoriser decision route in isolated tests.",
+  "reason": "Owner-authorised 72-hour J5 shared portal navigation integration repair. Adds authenticated-module-registry-gated navigation links only. No portal workflows, data, roles, approval/signing authority, connectivity switches, Firestore rules, secrets or feature flags are changed. Every affected portal's independent lock tests remain mandatory.",
   "scope": [
     "src/pages/SignaturePlatform.jsx",
     "src/pages/SignaturePlatformWithUpload.jsx",
@@ -85,7 +85,9 @@
     "tests/signature-palette-signer-management.test.mjs",
     "tests/browser/signature-type-palette-gate.spec.mjs",
     "tests/browser/signature-type-palette-harness.jsx",
-    "tests/payment-sheet-fixtures/gateway-server.mjs"
+    "tests/payment-sheet-fixtures/gateway-server.mjs",
+    "src/components/ModuleInterlinkBar.jsx",
+    "tests/portal-workspace-navigation.test.mjs"
   ],
   "activityLog": [
     {
@@ -311,6 +313,14 @@
       "reason": "Keep the Signature Portal repair window open for 72 hours for the owner-directed payment-sheet testing work: keep the payment authorisation pane persistently visible with an explanatory empty state; add the registered IT Specialist role as a requester without hard-coded person/email; and test IT Specialist creation and dispatch, signer signing, and authoriser decision. Preserve existing requester roles, signer privacy, authoriser workflow and email-link signing. No Firestore rules, secrets or flags.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-29T07:40:00Z",
+      "expiresAt": "2027-01-01T07:40:00Z",
+      "actor": "irpa2412-bit",
+      "action": "owner-approved-72-hour-renewal",
+      "description": "Owner-authorised 72-hour J5 shared portal navigation integration repair. Adds authenticated-module-registry-gated navigation links only. No portal workflows, data, roles, approval/signing authority, connectivity switches, Firestore rules, secrets or feature flags are changed. Every affected portal's independent lock tests remain mandatory.",
+      "prNumber": 1674
     }
   ],
   "emergencyExpiresAt": null,
