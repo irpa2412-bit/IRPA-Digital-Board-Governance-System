@@ -93,7 +93,7 @@ if(mode!=="mask-probe"){
  const root=createRoot(document.getElementById("root"));
  if(authoriserMode){
   authenticateEmulatorUser().then(async()=>{
-   if(mode==="authoriser-fresh"||mode==="authoriser-forwarded")await signOut(auth);
+   if(mode==="authoriser-fresh"||mode==="authoriser-forwarded"||mode==="authoriser")await signOut(auth);
    root.render(<EmailSigningReadOnlyPage token={emailLinkToken}/>);
   }).catch(error=>root.render(<p role="alert">{error?.message||"Synthetic authoriser authentication failed."}</p>));
  }else if(mode==="signer-authenticated"){
