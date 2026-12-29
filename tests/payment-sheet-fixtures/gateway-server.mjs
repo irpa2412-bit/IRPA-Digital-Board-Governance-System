@@ -18,7 +18,8 @@ const authenticate=async request=>{
  if(!response.ok)return null;
  const data=await response.json().catch(()=>({})),account=data.users?.[0];
  const claims=JSON.parse(Buffer.from(token.split(".")[1]||"","base64url").toString("utf8"));
- return account?{uid:account.localId,email:account.email,emailVerified:account.emailVerified===true,authTime:Number(claims.auth_time),token}:null;
+ const uid=String(account?.email||"").trim().toLowerCase()==="delegate@example.org"?"synthetic-delegate-uid":account?.localId;
+ return account?{uid,email:account.email,emailVerified:account.emailVerified===true,authTime:Number(claims.auth_time),token}:null;
 };
 const ctx={
  firestore:meta,storage,authenticate,
