@@ -244,7 +244,6 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal((await assignedRegister.json()).canReassignAuthoriser,false,"a valid authoriser removes the reassignment prompt");
 
  const requesterDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"requester-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}});
- fix/p1-authenticated-payment-authoriser-20261228
   assert.equal(requesterDecision.status,403,"the requester cannot authorise their own payment sheet");
   const noLoginAuthoriserOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{user:null});
   assert.equal(noLoginAuthoriserOpen.status,401,"an authoriser link without sign-in cannot open or disclose the document");
@@ -303,16 +302,13 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  delegationActive=false;
  const revokedDelegationDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
   method:"POST",user:"delegate-uid",sessionToken:authoriserSession,body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
- main
  });
  assert.equal(revokedDelegationDecision.status,403,"a signed-in selected UID whose ED delegation is no longer current cannot view or decide rows");
  delegationActive=true;
  const firstDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
- fix/p1-authenticated-payment-authoriser-20261228
   method:"POST",user:"delegate-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
 
   method:"POST",user:"delegate-uid",sessionToken:authoriserSession,body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
- main
  });
  assert.equal(firstDecision.status,200);
  current=await meta.get("paymentSheets",sheetId);
@@ -335,7 +331,6 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["AUTHORISED","SIGNED"]);
  assert.equal(current.status,"AWAITING_AUTHORISATION");
- fix/p1-authenticated-payment-authoriser-20261228
  const refreshedRows=await call("/api/payment-sheets/authorisation-tasks",{user:"delegate-uid"});
  assert.equal(refreshedRows.status,200,"the signed-in selected authoriser can refresh newly signed rows");
  const refreshedTasks=(await refreshedRows.json()).tasks.find(task=>task.id===sheetId);
@@ -344,7 +339,6 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const refreshedRows=await call("/api/payment-sheets/"+sheetId+"/authoriser/rows",{user:"delegate-uid",sessionToken:authoriserSession});
  assert.equal(refreshedRows.status,200,"the authenticated assigned delegate can refresh newly signed rows");
  assert.deepEqual((await refreshedRows.json()).rows.map(row=>row.signerId),[secondId]);
- main
  const beforeSecondDecision=await call("/api/payment-sheets/"+sheetId+"/compiled.pdf");
  assert.equal(beforeSecondDecision.status,200);
  const beforeSecondDecisionBytes=new Uint8Array(await beforeSecondDecision.arrayBuffer());
@@ -354,20 +348,16 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(await sha256Hex(beforeSecondDecisionBytes),current.compiledSheetHash);
 
  const missingReason=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
- fix/p1-authenticated-payment-authoriser-20261228
   method:"POST",user:"delegate-uid",body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"  "}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
 
   method:"POST",user:"delegate-uid",sessionToken:authoriserSession,body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"  "}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
- main
  });
  assert.equal(missingReason.status,422);
  assert.equal((await missingReason.json()).code,"PAYMENT_SHEET_REJECTION_REASON_REQUIRED");
  const rejected=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
- fix/p1-authenticated-payment-authoriser-20261228
   method:"POST",user:"delegate-uid",body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"Supporting particulars need correction."}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
 
   method:"POST",user:"delegate-uid",sessionToken:authoriserSession,body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"Supporting particulars need correction."}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
- main
  });
  assert.equal(rejected.status,200);
  current=await meta.get("paymentSheets",sheetId);
