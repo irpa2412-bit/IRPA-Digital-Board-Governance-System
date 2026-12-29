@@ -44,7 +44,7 @@ test("authorised row delivery reaches the named Implementer and register-resolve
   notifyRequester:async message=>{notifications.push(message);return {accepted:true};},
   now:()=>new Date("2026-12-28T12:00:00.000Z")
  });
- const authoriserOpen=await service.openAuthoriser({id:ID,token:ID+"."+authoriserSecret});
+ const authoriserOpen=await service.openAuthoriser({id:ID,token:ID+"."+authoriserSecret,actorUid:"ed-1"});
  const authoriserDocument=await service.authoriserDocumentForSession({id:ID,sessionToken:authoriserOpen.sessionToken});
  const completePdf=await PDFDocument.load(authoriserDocument.bytes);
  assert.equal(completePdf.getPageCount(),2,"the authoriser document contains the signed payment sheet and the verified payee particulars page");
