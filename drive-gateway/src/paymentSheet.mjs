@@ -727,22 +727,14 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const base=String(appUrl||"").replace(/\/$/,"");
       if(!/^https:\/\//i.test(base))throw fail("A secure application URL is required for payment-sheet links.",503,"PAYMENT_SHEET_APP_URL_UNAVAILABLE");
       const ownerLink=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-owner."+id);
-      const authoriserLink=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-authoriser."+id);
-      if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid){
+      if(record.authoriserStatus==="ASSIGNED"&&record.authoriserUid){
+        record.authoriserLinkDeliveryStatus="WAITING_FOR_PAYEE_SIGNATURE";
+      }else{
         record.authoriserLinkDeliveryStatus="NOT_ASSIGNED";
-        record.authoriserTokenHash=null;record.authoriserTokenStatus="not_issued";
-      }else record.authoriserLinkDeliveryStatus="WAITING_FOR_PAYEE_SIGNATURE";
+      }
+      record.authoriserTokenHash=null;record.authoriserTokenStatus="not_issued";record.authoriserTokenExpiresAt=null;
+      record.authoriserSessionTokenHash=null;record.authoriserSessionStatus="revoked";record.authoriserSessionExpiresAt=null;
       record.status="DISPATCHING";
-
-       if(record.authoriserStatus==="ASSIGNED"&&record.authoriserUid){
-         record.authoriserTokenHash=null;record.authoriserTokenStatus="not_issued";record.authoriserTokenExpiresAt=null;
-         record.authoriserSessionTokenHash=null;record.authoriserSessionStatus="revoked";record.authoriserSessionExpiresAt=null;
-         if(record.authoriserLinkDeliveryStatus!=="SENT")record.authoriserLinkDeliveryStatus="NOT_SENT";
-       }else{
-         record.authoriserLinkDeliveryStatus="NOT_ASSIGNED";
-         record.authoriserTokenHash=null;record.authoriserTokenStatus="not_issued";
-       }
-       record.status="DISPATCHING";
       await appendAudit(record,{event:retrying?"PAYMENT_SHEET_DISPATCH_RETRY_STARTED":"PAYMENT_SHEET_DISPATCH_STARTED",actorUid:String(actor.uid),at:now().toISOString(),signerCount:record.signers.length});
       await saveRecord(record);
       let saveQueue=Promise.resolve();
