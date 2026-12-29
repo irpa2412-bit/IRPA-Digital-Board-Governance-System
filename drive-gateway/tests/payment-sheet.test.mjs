@@ -724,7 +724,8 @@ test("payer method assignment is blocked after payee particulars or signature ex
 
 
 test("payment invitation is a no-login bearer token scoped to one payee row and remains reusable until signed",async()=>{
- const now=new Date("2026-12-27T12:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
+ let now=new Date("2026-12-27T12:00:00.000Z");
+ const meta=memoryMeta(),storage=memoryStorage();
  const id="PAY-INVITE-12345678",signerId="row-one",secret="a".repeat(64);
  await meta.create("paymentSheets",id,{
   id,documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",
@@ -742,8 +743,10 @@ test("payment invitation is a no-login bearer token scoped to one payee row and 
  const saved=await meta.get("paymentSheets",id);
  assert.equal(saved.signers[0].emailLinkStatus,"opened");
  assert.equal(saved.signers[0].uid,null,"payee identity remains the invitation record, not a Firebase UID");
+ assert.equal(saved.signers[0].paymentInvitationExpiresAt,null,"legacy finite invitation expiry metadata is cleared");
+ now=new Date(now.getTime()+8*24*60*60*1000);
  const reopened=await service.openSigner({id,signerId,token});
- assert.ok(reopened.signer.sessionToken,"the same unsigned payee invitation renews its session after reload");
+ assert.ok(reopened.signer.sessionToken,"the same unsigned payee invitation remains valid more than seven days after issuance and renews its session after reload");
  assert.notEqual(reopened.signer.sessionToken,opened.signer.sessionToken);
  await assert.rejects(()=>service.signerCopyForSession({id,signerId:"another-row",sessionToken:opened.signer.sessionToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
  const expiredId="PAY-INVITE-EXPIRED1",expiredSecret="b".repeat(64);
