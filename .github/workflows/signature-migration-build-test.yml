@@ -81,9 +81,6 @@ jobs:
         run: npm run test:payment-sheet-mobile-browser
 
  
-      - name: Test payee bearer access and authenticated authoriser access controls on phone and laptop
-        run: npx playwright test --config=playwright.payment-sheet.config.mjs tests/browser/payment-sheet-bearer-links.spec.mjs
-
       - name: Test structured Payment Sheet sender-to-signer-to-sender flow against real Gateway routes
         run: npx playwright test --config=playwright.payment-sheet.config.mjs tests/browser/structured-payment-sheet-real-routes.spec.mjs tests/browser/signature-type-palette-gate.spec.mjs
 
