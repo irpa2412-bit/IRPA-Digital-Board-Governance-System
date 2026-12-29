@@ -338,48 +338,41 @@ test("the Gateway authorisation route requires a signed-in selected current auth
  assert.equal((await accepted.json()).ok,true);
 });
 
-test("the Gateway requires authenticated current authority to open and decide, and rechecks identity under the sheet lock",async()=>{
+test("the Gateway requires sign-in before opening the complete signed document and deciding; forwarded links expose nothing",async()=>{
  const {meta,storage}=await setup();
- const authoriserToken=await freshAuthoriserBearer(meta);
  const ctx={
-  firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  firestore:meta,storage,
   authenticate:async request=>request.headers.get("x-test-uid")==="ed-1"?{uid:"ed-1",email:"ed@example.org",emailVerified:true}:null,
   verifyFreshEmail:async user=>user,
   resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-1"?authority:null,
   corsHeaders:()=>({})
  };
- const noLogin=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/open",{
-  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:authoriserToken})
- }),ctx);
- assert.equal(noLogin.status,401,"a forwarded invitation cannot open authorisation details without sign-in");
- const opened=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/open",{
-  method:"GET",headers:{"content-type":"application/json","x-test-uid":"ed-1"},body:JSON.stringify({token:authoriserToken})
- }),ctx);
- assert.equal(opened.status,200,"the authenticated assigned ED can redeem the invitation");
- const sessionToken=(await opened.json()).sessionToken;
- const noLoginRows=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/rows",{
-  method:"GET",headers:{"X-Payment-Session":sessionToken}
- }),ctx);
- assert.equal(noLoginRows.status,401,"a payment session alone cannot expose signed payment rows");
- const authenticatedRows=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/rows",{
-  method:"GET",headers:{"x-test-uid":"ed-1","X-Payment-Session":sessionToken}
- }),ctx);
- assert.equal(authenticatedRows.status,200);
- assert.equal((await authenticatedRows.json()).rows.length,2);
- const noLoginDecision=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
-  method:"POST",headers:{"content-type":"application/json","X-Payment-Session":sessionToken},
+ const anonymousOpen=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/open"),ctx);
+ assert.equal(anonymousOpen.status,401,"a forwarded document link cannot expose the sheet before sign-in");
+ const opened=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/open",{headers:{"x-test-uid":"ed-1"}}),ctx);
+ assert.equal(opened.status,200,"the authenticated assigned ED returns to the same document");
+ const task=(await opened.json()).task;
+ assert.equal(task.id,ID);
+ assert.equal(task.rows.length,2);
+ const anonymousPdf=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/document.pdf"),ctx);
+ assert.equal(anonymousPdf.status,401,"the complete signed document remains private until login");
+ const fullPdf=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/document.pdf",{headers:{"x-test-uid":"ed-1"}}),ctx);
+ assert.equal(fullPdf.status,200);
+ assert.equal(fullPdf.headers.get("content-type"),"application/pdf");
+ const pdf=await PDFDocument.load(new Uint8Array(await fullPdf.arrayBuffer()));
+ assert.equal(pdf.getPageCount(),5);
+ const anonymousDecision=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
+  method:"POST",headers:{"content-type":"application/json"},
   body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE})
  }),ctx);
- assert.equal(noLoginDecision.status,401,"a payment session alone cannot authorise a row");
- const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
-  method:"POST",headers:{"content-type":"application/json","x-test-uid":"ed-1","X-Payment-Session":sessionToken},
+ assert.equal(anonymousDecision.status,401,"the document link alone cannot authorise a payment row");
+ const decision=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
+  method:"POST",headers:{"content-type":"application/json","x-test-uid":"ed-1"},
   body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE})
  }),ctx);
- assert.equal(response.status,200);
- assert.equal((await response.json()).ok,true);
- const stored=await meta.get("paymentSheets",ID);
- assert.equal(stored.signers[0].status,"AUTHORISED");
- assert.equal(stored.signers[1].status,"SIGNED");
+ assert.equal(decision.status,200);
+ assert.equal((await meta.get("paymentSheets",ID)).signers[0].status,"AUTHORISED");
+ assert.equal((await meta.get("paymentSheets",ID)).signers[1].status,"SIGNED");
 });
 
 test("the Gateway rejects signed-in requester self-authorisation even if the requester resolves as ED",async()=>{
@@ -401,7 +394,7 @@ test("the Gateway rejects signed-in requester self-authorisation even if the req
 });
 
 test("the Gateway rejects requester self-authorisation even with a valid authenticated ED session",async()=>{
- const {meta,storage,authoriserToken}=await setup(record({requesterUid:"ed-1",documentOwnerUid:"ed-1",authoriserUid:"ed-1"}),{skipAuthoriserOpen:true});
+ const {meta,storage}=await setup(record({requesterUid:"ed-1",documentOwnerUid:"ed-1",authoriserUid:"ed-1"}));
  const ctx={
   firestore:meta,storage,
   authenticate:async request=>request.headers.get("x-test-uid")==="ed-1"?{uid:"ed-1",email:"ed@example.org",emailVerified:true}:null,
@@ -409,13 +402,14 @@ test("the Gateway rejects requester self-authorisation even with a valid authent
   resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-1"?authority:null,
   corsHeaders:()=>({})
  };
- const opened=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/open",{
-  method:"GET",headers:{"content-type":"application/json","x-test-uid":"ed-1"},body:JSON.stringify({token:authoriserToken})
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
+  method:"POST",headers:{"content-type":"application/json","x-test-uid":"ed-1"},
+  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE})
  }),ctx);
- assert.equal(opened.status,403);
- assert.equal((await opened.json()).code,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).code,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+ assert.equal((await meta.get("paymentSheets",ID)).signers[0].status,"SIGNED");
 });
-
 
 test("active registered Executive Director and Internal Oversight roles may create structured Payment Sheets",async()=>{
  const declarationText="I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.";
