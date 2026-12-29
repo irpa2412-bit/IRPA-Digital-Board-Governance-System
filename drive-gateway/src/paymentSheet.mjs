@@ -806,7 +806,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!authenticatedUid||authenticatedUid!==String(record.authoriserUid||""))throw fail("The signed-in account does not match the assigned Payment Sheet authoriser.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
       if(authenticatedUid===String(record.requesterUid||""))throw fail("The requester cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
       if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid||parts.length!==2||parts[0]!==id||!/^[a-f0-9]{64}$/i.test(parts[1]))throw fail("This authoriser invitation is unavailable.",403,"PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
-      if(!["issued","opened"].includes(String(record.authoriserTokenStatus||"")))throw fail("This authoriser invitation has been decided, replaced or revoked.",410,"PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
+      if(String(record.authoriserTokenStatus||"")!=="issued")throw fail("This authoriser invitation has already been redeemed, decided, replaced or revoked.",410,"PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
       const suppliedHash=await sha256Hex(new TextEncoder().encode(parts[1]));
       if(suppliedHash!==String(record.authoriserTokenHash||""))throw fail("This authoriser invitation is invalid, decided or has been replaced.",401,"PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
       const sessionSecret=randomHex(32),sessionToken=id+".authoriser."+sessionSecret,sessionHash=await sha256Hex(new TextEncoder().encode(sessionSecret));
