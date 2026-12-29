@@ -43,6 +43,46 @@ export default defineConfig(({ mode }) => {
       "__IRPA_DEFAULT_GATEWAY_URL__": JSON.stringify(stagingBuild ? STAGING_GATEWAY_URL : PRODUCTION_GATEWAY_URL)
     },
     plugins: [react(), {
+      name: "irpa-isolated-gateway-fixture",
+      configurePreviewServer(server) {
+        if (!authenticatedBrowserFixture) return;
+        server.middlewares.use((req, res, next) => {
+          const requestUrl = new URL(req.url || "/", "http://127.0.0.1");
+          if (!requestUrl.pathname.startsWith("/__irpa_gateway/")) return next();
+          const path = requestUrl.pathname.slice("/__irpa_gateway".length);
+          const send = (status, body) => {
+            res.statusCode = status;
+            res.setHeader("content-type", "application/json");
+            res.setHeader("cache-control", "no-store");
+            res.end(JSON.stringify(body));
+          };
+          if (path !== "/api/finance/portfolio/access") {
+            return send(501, { ok: false, error: "No local Gateway fixture is registered for this route.", code: "LOCAL_GATEWAY_FIXTURE_NOT_FOUND" });
+          }
+          if (req.method !== "GET") return send(405, { ok: false, error: "Method not allowed." });
+          const token = String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
+          let claims = {};
+          try {
+            const payload = token.split(".")[1] || "";
+            claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+          } catch {}
+          const uid = String(claims.user_id || claims.sub || "").trim();
+          const email = String(claims.email || "").trim().toLowerCase();
+          if (!uid || !email) return send(401, { ok: false, allowed: false, error: "Authentication is required." });
+          const identity = email.replace(/[^a-z0-9]/g, "");
+          if (identity.includes("executivedirector")) {
+            return send(200, { ok: true, allowed: true, financeStaff: false, readOnly: true, roles: ["Executive Director"], registerSources: ["employees"], identityResolution: "ISOLATED_TEST_FIXTURE" });
+          }
+          if (identity.includes("internaloversight")) {
+            return send(200, { ok: true, allowed: true, financeStaff: false, readOnly: true, roles: ["Director Internal Oversight"], registerSources: ["employees"], identityResolution: "ISOLATED_TEST_FIXTURE" });
+          }
+          if (identity.includes("finance") || identity.includes("account")) {
+            return send(200, { ok: true, allowed: true, financeStaff: true, readOnly: false, roles: ["Finance Officer"], registerSources: ["employees"], identityResolution: "ISOLATED_TEST_FIXTURE" });
+          }
+          return send(403, { ok: false, allowed: false, financeStaff: false, error: "The isolated test identity has no Finance register role.", code: "FINANCE_REGISTER_ROLE_REQUIRED" });
+        });
+      }
+    }, {
       name: "irpa-commit-keyed-service-worker",
       closeBundle() {
         const workerPath = resolve(process.cwd(), "dist/sw.js");
@@ -85,16 +125,9 @@ export default defineConfig(({ mode }) => {
       }
     },
     server: { port: 5173 },
-    // The authenticated browser fixture uses a same-origin local proxy to the
-    // production Gateway. This avoids changing the production CORS allowlist.
-    preview: authenticatedBrowserFixture ? {
-      proxy: {
-        "/__irpa_gateway": {
-          target: PRODUCTION_GATEWAY_URL,
-          changeOrigin: true,
-          rewrite: path => path.startsWith("/__irpa_gateway") ? path.slice("/__irpa_gateway".length) : path
-        }
-      }
-    } : undefined
+// The authenticated browser fixture must never proxy to a production or staging Gateway.
+    // Payment/document routes are fulfilled by Playwright fixtures; the Finance access route
+    // is served by the local-only middleware above. Unknown Gateway paths fail closed.
+    preview: authenticatedBrowserFixture ? {} : undefined
   };
 });
