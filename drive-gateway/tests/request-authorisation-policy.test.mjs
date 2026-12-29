@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
- requiresExecutiveDirectorAuthorisation,resolveSecondMostSeniorDirector,validateSelectedAuthoriser,
+ requiresExecutiveDirectorAuthorisation,validateSelectedAuthoriser,
  revalidateSelectedAuthoriser,buildRequestTrackingRecord,canWithdrawRequest,
  resolveRequesterChosenAppealAuthority,nextSuccessionOfficer,resolveFinalRequestDestination
 } from "../src/requestAuthorisationPolicy.mjs";
@@ -21,14 +21,13 @@ test("Tier 1 and Tier 2 require ED-office authorisation; Tier 3 does not",()=>{
  assert.throws(()=>requiresExecutiveDirectorAuthorisation(4),{code:"INVALID_REQUEST_TIER"});
 });
 
-test("ED-originated requests route only to the DIO, with a valid delegated substitute as fallback",()=>{
- const selected=resolveSecondMostSeniorDirector(officers,"ed");
+test("ED-originated requests use an explicitly selected eligible officer and never self-select",()=>{
+ const selected=validateSelectedAuthoriser({selectedUid:"dio",requesterUid:"ed",eligibleCandidates:officers});
  assert.equal(selected.uid,"dio");
  assert.notEqual(selected.uid,"ed");
- assert.notEqual(selected.uid,"bs");
- const delegated={uid:"dio-delegate",appointmentTitle:"Programme Officer",authorityRole:"ED Delegate",delegated:true,delegationId:"DIO-DELEGATION-1",seniorityRank:4};
- assert.equal(resolveSecondMostSeniorDirector([officers[2],delegated],"ed").uid,"dio-delegate");
- assert.equal(resolveSecondMostSeniorDirector([officers[2]],"ed"),null);
+ assert.equal(validateSelectedAuthoriser({selectedUid:"dfa",requesterUid:"ed",eligibleCandidates:officers}).uid,"dfa");
+ assert.throws(()=>validateSelectedAuthoriser({selectedUid:"ed",requesterUid:"ed",eligibleCandidates:officers}),{code:"SELF_SELECTION_BLOCKED"});
+ assert.throws(()=>validateSelectedAuthoriser({selectedUid:"bs",requesterUid:"ed",eligibleCandidates:officers}),{code:"AUTHORISER_UNAVAILABLE"});
 });
 
 test("authoriser selection rejects self-selection, unavailable officers and Board Secretary",()=>{
