@@ -10,6 +10,9 @@ const inquiry = {
   tenantId: "irpa",
   subjectUid: "subject-1",
   positionUid: "pcu-position-uid-ed",
+  actionKey: "APPROVE",
+  actionScope: "AUTHORIZATION_APPROVALS:APPROVE",
+  actionRef: "authorization-request-1",
   purpose: "Resolve organisation context",
   requestedFields: ["nodeRefs", "dutyRefs"],
   correlationId: "corr-1",
@@ -245,5 +248,48 @@ test("Authorization & Approvals fails closed when the subject has no appointment
     ...inquiry, requesterPortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
     sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
     requestedFields: ["subjectIdentityLinks", "appointmentIdentityLinks"]
-  }), error => error.code === "SUBJECT_POSITION_APPOINTMENT_UNRESOLVED" && error.status === 403);
+  }), error => error.code === "SUBJECT_POSITION_APPOINTMENT_OR_DELEGATION_UNRESOLVED" && error.status === 403);
+});
+
+test("Authorization & Approvals permits a source-linked delegation to reach the action evaluator without inventing an appointment", async () => {
+  let evaluated = false;
+  const handle = createAuthorityChainAdapter({
+    now: fixedNow,
+    authenticateRequester,
+    authorizeInquiry: async () => ({ allowed: true }),
+    readContext: async () => ({
+      recordRefs: ["adminProfiles/personnel/subject-1", "people/person-1", "PCU:DELEGATION:delegation-1"],
+      data: {
+        authorityContext: { delegationContext: [{
+          sourceRef: "PCU:DELEGATION:delegation-1",
+          delegatorUid: "delegator-1",
+          delegateUid: "subject-1",
+          status: "ACTIVE",
+          startsAt: "2026-12-01T00:00:00.000Z",
+          endsAt: "2027-01-01T00:00:00.000Z",
+          scopes: ["AUTHORIZATION_APPROVALS:APPROVE"],
+          permissionsActivated: false,
+          grantedClaims: []
+        }] },
+        subjectIdentityLinks: [{ uid: "subject-1", identityProvider: "FIREBASE_AUTH", identityVerified: true, tenantId: "irpa", recordRef: "adminProfiles/personnel/subject-1", permissionsActivated: false, grantedClaims: [] }],
+        appointmentIdentityLinks: []
+      }
+    }),
+    evaluateAuthorization: async value => {
+      evaluated = true;
+      assert.equal(value.positionAppointmentLinks.length, 0);
+      assert.equal(value.authorityContext.authorityContext.delegationContext[0].delegateUid, "subject-1");
+      return { decision: "ALLOW", decisionRef: "delegated-decision-1", recordRefs: ["PCU:DELEGATION:delegation-1"] };
+    },
+    recordInquiryAudit: async () => {}
+  });
+  const result = await handle({
+    ...inquiry,
+    requesterPortal: AUTHORITY_PORTALS.AUTHORIZATION_APPROVALS,
+    sourcePortal: AUTHORITY_PORTALS.ADMINISTRATIVE_PROFILES,
+    requestedFields: ["authorityContext", "subjectIdentityLinks", "appointmentIdentityLinks"]
+  });
+  assert.equal(evaluated, true);
+  assert.equal(result.decision, "ALLOW");
+  assert.equal(result.permissionsActivated, false);
 });

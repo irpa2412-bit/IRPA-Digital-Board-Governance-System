@@ -39,7 +39,8 @@ The repository's V4.1 inventory identifies 14 staff-form keys in `src/pages/Staf
 | Payment Voucher | Finance / Authorization & Approvals | Individual employee | ED (Tier 1) | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
 | Purchase Order | Procurement / Authorization & Approvals | Individual employee | ED (Tier 1) | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
 | Expense Claim / Travel Authorisation | Finance / Employee Payments | Individual employee | ED (Tier 1) | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
-| Petty Cash / Imprest Voucher | Finance / Authorization & Approvals | Individual employee | ED (Tier 1) | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
+| Cash Imprest Voucher | Finance / Authorization & Approvals | Individual employee | ED (Tier 1) | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
+| Petty Cash Voucher (independent form) | Finance / Authorization & Approvals | Individual employee | ED (Tier 1) | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
 | Procurement Request | Procurement / Authorization & Approvals | Individual employee | ED (Tier 1) | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
 | Donor Financial Report | Finance / Document Governance | Assigned employee | ED (Tier 2) | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
 | INVOICE | Document Governance | Assigned employee | ED (Tier 2); existing approval state preserved | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
