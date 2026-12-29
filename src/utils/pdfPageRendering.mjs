@@ -22,7 +22,7 @@ export async function renderPdfPageToCanvas(pdf, pageNumber, canvas, {
 
   canvas.width = pixelWidth;
   canvas.height = pixelHeight;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
+  const context = canvas.getContext("2d");
   if (!context) throw new Error("The browser could not allocate a 2D PDF canvas context.");
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.fillStyle = "#ffffff";
