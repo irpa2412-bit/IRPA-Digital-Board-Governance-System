@@ -341,7 +341,7 @@ test("the Gateway authorisation route requires a signed-in selected current auth
 test("the Gateway requires sign-in before opening the complete signed document and deciding; forwarded links expose nothing",async()=>{
  const {meta,storage}=await setup();
  const ctx={
-  firestore:meta,storage,
+  firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   authenticate:async request=>request.headers.get("x-test-uid")==="ed-1"?{uid:"ed-1",email:"ed@example.org",emailVerified:true}:null,
   verifyFreshEmail:async user=>user,
   resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-1"?authority:null,
