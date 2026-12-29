@@ -63,7 +63,7 @@ test("Excel download contains the IRPA emblem, letterhead details, styled headin
   const { buildIrpaFormWorkbook } = await import("../src/documents/irpaFormDocumentOutput.mjs");
   const priorFetch = globalThis.fetch;
   const priorDocument = globalThis.document;
-  const emblemMatch = letterheadSvg.match(/data:image\\/png;base64,([^"]+)/);
+  const emblemMatch = letterheadSvg.match(/data:image\/png;base64,([^"]+)/);
   const logoBytesForCanvas = Uint8Array.from(Buffer.from(emblemMatch[1], "base64"));
   globalThis.document = { createElement: tag => {
     assert.equal(tag, "canvas");
@@ -103,7 +103,7 @@ test("Excel download contains the IRPA emblem, letterhead details, styled headin
     assert.match(drawing, /r:embed="rId1"/);
     assert.match(drawing, /IRPA Verification QR/);
     assert.match(drawing, /r:embed="rId2"/);
-    assert.match(await zip.file("xl/drawings/_rels/drawing1.xml.rels").async("string"), /Target="..\\/media\\/irpa-qr\\.png"/);
+    assert.ok((await zip.file("xl/drawings/_rels/drawing1.xml.rels").async("string")).includes('Target="../media/irpa-qr.png"'));
     assert.ok(zip.file("xl/media/irpa-qr.png"));
     assert.match(styles, /Times New Roman/);
     assert.match(styles, /FF176437/);
