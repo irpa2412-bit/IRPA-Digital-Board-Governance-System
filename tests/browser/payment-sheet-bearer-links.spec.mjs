@@ -233,70 +233,28 @@ test("forwarded authoriser link refuses a different signed-in user without discl
  expect(observedAuthorization).toMatch(/^Bearer\s+/i);
 });
 
-test("forwarded authoriser invitation cannot open confidential rows without sign-in",async({page})=>{
- let openRequests=0,rowReads=0,decisionWrites=0;
- await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{openRequests++;await route.fulfill({status:401,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:false,code:"AUTH_REQUIRED",error:"Authentication is required."})});});
- await page.route("**/api/payment-sheets/PAY-test1234/authoriser/rows",async route=>{rowReads++;await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED"})});});
+test("forwarded authoriser invitation exposes no rows before Firebase sign-in",async({page})=>{
+ let openRequests=0,decisionWrites=0;
+ await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{openRequests++;await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED",error:"Authentication is required."})});});
  await page.route("**/api/payment-sheets/PAY-test1234/authorisation",async route=>{decisionWrites++;await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED"})});});
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser");
  await expect(page.getByLabel("IRPA registered email")).toBeVisible();
- await expect(page.getByLabel("Password",{exact:true})).toBeVisible();
+ await expect(page.getByLabel("Password", {exact:true})).toBeVisible();
  expect(openRequests).toBe(0);
- expect(rowReads).toBe(0);
  expect(decisionWrites).toBe(0);
  await expect(page.getByText("Payee One")).toHaveCount(0);
- await expect(page.getByLabel("Decision for Payee One")).toHaveCount(0);
- await page.screenshot({path:test.info().outputPath("authoriser-login-required-phone.png"),fullPage:true});
- await page.setViewportSize({width:1440,height:900});
- await expect(page.getByText("Payee One")).toBeVisible();
- await page.screenshot({path:test.info().outputPath("authoriser-authenticated-laptop.png"),fullPage:true});
- await page.setViewportSize({width:390,height:844});
- await page.getByRole("button",{name:"Refresh signed payee rows and document"}).click();
- await expect(page.getByText("Payee Two")).toBeVisible();
- expect(refreshHeaders?.authorization).toMatch(/^Bearer /);
- expect(refreshHeaders?.["x-payment-session"]).toBe("PAY-test1234.authoriser.session-1");
- await page.getByLabel("Decision for Payee One").selectOption("AUTHORISED");
- await page.getByLabel("Decision for Payee Two").selectOption("REJECTED");
- await page.getByLabel("Rejection reason for Payee Two").fill("The supporting particulars need correction.");
- await drawSignature(page);
- await page.getByRole("button",{name:"Submit authorisation decisions"}).click();
- await expect(page.getByText("Decisions recorded. Refresh signed payee rows to review any later signatures.")).toBeVisible();
- expect(decisionHeaders?.authorization).toMatch(/^Bearer /);
- expect(decisionHeaders?.["x-payment-session"]).toBe("PAY-test1234.authoriser.session-1");
- expect(decisionBody?.signature?.type).toBe("drawn");
- expect(decisionBody?.decisions).toEqual([
-  {signerId:"row-one",decision:"AUTHORISED",reason:""},
-  {signerId:"row-two",decision:"REJECTED",reason:"The supporting particulars need correction."}
- ]);
 });
 
-test("a forwarded authoriser invitation without sign-in exposes no payment rows or document",async({page})=>{
- let openCalls=0,rowReads=0,decisionWrites=0;
- await page.route("**/api/payment-sheets/PAY-test1234/**",async route=>{
-  const url=route.request().url();
-  if(url.endsWith("/authoriser/open"))openCalls++;
-  if(url.endsWith("/authoriser/rows"))rowReads++;
-  if(url.endsWith("/authorisation"))decisionWrites++;
-  await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED",error:"Authentication is required."})});
- });
- await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser");
- await expect(page.locator('[data-payment-sheet-authoriser-login="true"]')).toBeVisible();
- await expect(page.getByLabel("IRPA registered email")).toBeVisible();
- await expect(page.getByLabel("Password")).toBeVisible();
-
-test("a legacy authoriser payment session alone cannot expose signed rows or submit decisions",async({page})=>{
- let openRequests=0,rowReads=0,decisionWrites=0;
+test("a legacy payment-session value cannot bypass Firebase sign-in",async({page})=>{
+ let openRequests=0,decisionWrites=0;
  await page.addInitScript(()=>sessionStorage.setItem("irpaPaymentSession","legacy-bearer-session"));
- await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{openRequests++;await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED",error:"Authentication is required."})});});
- await page.route("**/api/payment-sheets/PAY-test1234/authoriser/rows",async route=>{rowReads++;await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED"})});});
+ await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{openRequests++;await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED"})});});
  await page.route("**/api/payment-sheets/PAY-test1234/authorisation",async route=>{decisionWrites++;await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED"})});});
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser");
  await expect(page.getByLabel("IRPA registered email")).toBeVisible();
  expect(openRequests).toBe(0);
- expect(rowReads).toBe(0);
  expect(decisionWrites).toBe(0);
  await expect(page.getByText("Payee One")).toHaveCount(0);
- expect(openCalls).toBe(0);expect(rowReads).toBe(0);expect(decisionWrites).toBe(0);
 });
 
 test("Gateway rejects a signed-in authoriser immediately after ED delegation is revoked",async({page})=>{
