@@ -145,14 +145,19 @@ test("non-financial staff application creates its final Gateway envelope only af
  assert.equal(h.envelopes[0].actorUid,"director-senior");
 });
 
-test("ED-originated request routes first to the highest-ranked independent director",async()=>{
+test("ED-originated request retains configured HR and officer stages without automatic substitution",async()=>{
  const h=harness(),formType="EMERGENCY_LOAN_REQUEST";
- let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Management review",assigneeUid:"director-junior",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[
+  {stageName:"HR eligibility",assigneeUid:"hr-1",fieldNames:["hrEligibilityStatus","hrEligibilityNotes"],decisionType:"VERIFY",mandatory:true,effectiveFrom:today,formTypes:[formType]},
+  {stageName:"ED Office Decision",assigneeUid:"director-junior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}
+ ],financeAssigneeUid:"finance-1"});
  assert.equal(result.response.status,200);
- result=await call(h,"ed-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:250000,currency:"TZS",period:"December 2026",justification:"Urgent request",urgencyJustification:"Emergency",recoveryMonths:5,monthlyRecovery:50000}});
+ result=await call(h,"ed-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:250000,currency:"TZS",period:"December 2026",justification:"Urgent request",urgencyJustification:"Emergency",recoveryMonths:5}});
  assert.equal(result.response.status,201);
- assert.equal(result.data.request.assignedUid,"director-senior");
+ assert.equal(result.data.request.assignedUid,"hr-1","the configured HR eligibility stage must remain first");
+ assert.deepEqual(result.data.request.routeSnapshot.stages.map(stage=>stage.assigneeUid),["hr-1","director-junior"]);
  assert.equal(result.data.request.routeSnapshot.edOriginIndependentApproval,true);
+ assert.notEqual(result.data.request.assignedUid,"director-senior","the Gateway must not auto-select the highest-ranked director");
 });
 
 
