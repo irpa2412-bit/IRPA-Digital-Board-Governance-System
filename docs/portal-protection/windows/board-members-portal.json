@@ -5,12 +5,12 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-29T07:33:05Z",
-  "expiresAt": "2027-01-01T07:33:05Z",
-  "lastActivityAt": "2026-12-29T07:33:05Z",
+  "openedAt": "2026-12-29T07:40:00Z",
+  "expiresAt": "2027-01-01T07:40:00Z",
+  "lastActivityAt": "2026-12-29T07:40:00Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorised 72-hour J5 shared navigation integration repair window. Scope is limited to src/components/ModuleInterlinkBar.jsx, its navigation regression test, and this protection record/window. The change adds module-registry-gated navigation links only; it does not change portal workflows, data, roles, approval/signing authority, connectivity switches, Firestore rules, secrets or feature flags. Shared-file impact: Board Members, Communication and Media, Grants Intelligence and Funding Opportunities, Invitation, Meeting, Members and Employees, and Signature portals. All affected portal lock tests remain mandatory.",
+  "reason": "Owner-authorised 72-hour J5 shared portal navigation integration repair. Adds authenticated-module-registry-gated navigation links only. No portal workflows, data, roles, approval/signing authority, connectivity switches, Firestore rules, secrets or feature flags are changed. Every affected portal's independent lock tests remain mandatory.",
   "scope": [
     "src/components/ModuleInterlinkBar.jsx",
     "tests/portal-workspace-navigation.test.mjs",
@@ -172,6 +172,15 @@
       "quotedApproval": "necessary 72-hour repair windows",
       "action": "owner-approved-72-hour-renewal",
       "description": "Owner-authorised 72-hour J5 shared navigation integration repair window. Scope is limited to src/components/ModuleInterlinkBar.jsx, its navigation regression test, and this protection record/window. The change adds module-registry-gated navigation links only; it does not change portal workflows, data, roles, approval/signing authority, connectivity switches, Firestore rules, secrets or feature flags. Shared-file impact: Board Members, Communication and Media, Grants Intelligence and Funding Opportunities, Invitation, Meeting, Members and Employees, and Signature portals. All affected portal lock tests remain mandatory.",
+      "prNumber": 1674
+    },
+    {
+      "at": "2026-12-29T07:40:00Z",
+      "expiresAt": "2027-01-01T07:40:00Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "necessary 72-hour repair windows",
+      "action": "owner-approved-72-hour-renewal",
+      "description": "Owner-authorised 72-hour J5 shared portal navigation integration repair. Adds authenticated-module-registry-gated navigation links only. No portal workflows, data, roles, approval/signing authority, connectivity switches, Firestore rules, secrets or feature flags are changed. Every affected portal's independent lock tests remain mandatory.",
       "prNumber": 1674
     }
   ],
