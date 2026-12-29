@@ -12,7 +12,7 @@ function reviewCopyPack(forms){
   const entries=forms.filter(form=>form.group===group);
   if(!entries.length)return "";
   const copies=entries.map(form=>{
-   const rows=(form.fields||[]).map(field=>`<tr><th>${escapeHtml(field.label)}</th><td>${escapeHtml(field.type||"text")}</td><td>${field.required?"Required":"Optional"}</td><td>${escapeHtml((field.options||[]).join(" / ")||"—")}</td><td>${escapeHtml(field.fieldOwner||"APPLICANT")}</td></tr>`).join("");
+   const rows=(form.fields||[]).map(field=>`<section class="field-meta"><strong>${escapeHtml(field.label)}</strong><p>Type: ${escapeHtml(field.type||"text")} · ${field.required?"Required":"Optional"} · Owner: ${escapeHtml(field.fieldOwner||"APPLICANT")}</p>${field.options?.length?`<small>Available selections: ${escapeHtml(field.options.join(" / "))}</small>`:""}</section>`).join("");
    const preset=Object.entries(form.preset||{}).map(([key,value])=>`<p><strong>${escapeHtml(labelField(key))}:</strong> ${escapeHtml(value)}</p>`).join("");
    const approval=form.status==="AUTHORISED"
     ?`<strong class="status-approved">CURRENT REGISTRY STATUS: AUTHORISED FOR USE</strong><p>Authorisation: ${escapeHtml(form.authorisation?.authorizationLabel||"Recorded")} · Version ${escapeHtml(form.authorisation?.version||"—")}</p>`
@@ -24,14 +24,14 @@ function reviewCopyPack(forms){
     <p><strong>Form key:</strong> ${escapeHtml(form.formKey)} · <strong>Workflow type:</strong> ${escapeHtml(form.workflowType)}</p>
     <p><strong>Template fingerprint:</strong> <code>${escapeHtml(form.templateFingerprint||"Not returned")}</code></p>
     ${approval}${preset}
-    <table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Options</th><th>Field owner</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="fields">${rows}</div>
    </article>`;
   }).join("");
   return `<section class="form-group"><h2>${escapeHtml(GROUP_LABELS[group]||group)} · ${entries.length} templates</h2>${copies}</section>`;
  }).join("");
  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IRPA form template review pack</title>
  <style>
- body{font:14px Arial,sans-serif;color:#17212b;margin:24px;line-height:1.45}
+ body{font:14px "Times New Roman",serif;color:#17212b;margin:24px;line-height:1.45}
  header{border-bottom:4px solid #24533f;padding-bottom:16px;margin-bottom:22px}
  header img{display:block;width:100%;height:190px;object-fit:cover;object-position:top center;margin-bottom:12px}
  .review-stamp,.copy-stamp{display:inline-block;padding:6px 10px;border:2px solid #9a3412;color:#9a3412;font-weight:800;letter-spacing:.04em}
@@ -41,9 +41,11 @@ function reviewCopyPack(forms){
  .copy-stamp{font-size:12px;border-width:1px}
  .status-approved{color:#166534}
  .status-pending{color:#9a3412}
- table{width:100%;border-collapse:collapse;margin-top:12px}
- th,td{border:1px solid #cbd5e1;padding:7px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
- th{background:#f1f5f9}
+ .fields{margin-top:12px}
+ .field-meta{margin:10px 0;padding-bottom:8px;border-bottom:1px solid #e2e8f0;break-inside:avoid}
+ .field-meta strong{display:block;font-size:13px}
+ .field-meta p{margin:3px 0 0 16px;font-size:12px;color:#475569}
+ .field-meta small{display:block;margin:3px 0 0 16px;font-size:11px;color:#59645e}
  footer{border-top:2px solid #94a3b8;margin-top:26px;padding-top:12px;font-size:12px}
  code{overflow-wrap:anywhere}
  @media print{body{margin:12mm}.form-copy{break-inside:avoid}}
