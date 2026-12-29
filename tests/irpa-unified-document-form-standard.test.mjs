@@ -62,6 +62,13 @@ test("the Donor Invoice keeps donor particulars, amount wording, and receiving-b
 test("Excel download contains the IRPA emblem, letterhead details, styled heading and printable particulars", async () => {
   const { buildIrpaFormWorkbook } = await import("../src/documents/irpaFormDocumentOutput.mjs");
   const priorFetch = globalThis.fetch;
+  const priorDocument = globalThis.document;
+  const emblemMatch = letterheadSvg.match(/data:image\\/png;base64,([^"]+)/);
+  const logoBytesForCanvas = Uint8Array.from(Buffer.from(emblemMatch[1], "base64"));
+  globalThis.document = { createElement: tag => {
+    assert.equal(tag, "canvas");
+    return { width: 0, height: 0, getContext: () => ({ fillStyle: "", fillRect() {} }), toBlob: callback => callback(new Blob([logoBytesForCanvas], { type: "image/png" })) };
+  }};
   globalThis.fetch = async url => {
     assert.equal(String(url), "/assets/letterhead.svg");
     return { ok: true, text: async () => letterheadSvg };
@@ -84,6 +91,7 @@ test("Excel download contains the IRPA emblem, letterhead details, styled headin
     for (const path of [
       "xl/styles.xml",
       "xl/media/irpa-emblem.png",
+      "xl/media/irpa-qr.png",
       "xl/drawings/drawing1.xml",
       "xl/drawings/_rels/drawing1.xml.rels",
       "xl/worksheets/_rels/sheet1.xml.rels"
@@ -93,6 +101,10 @@ test("Excel download contains the IRPA emblem, letterhead details, styled headin
     const sheetXml = await zip.file("xl/worksheets/sheet1.xml").async("string");
     assert.match(drawing, /IRPA Emblem/);
     assert.match(drawing, /r:embed="rId1"/);
+    assert.match(drawing, /IRPA Verification QR/);
+    assert.match(drawing, /r:embed="rId2"/);
+    assert.match(await zip.file("xl/drawings/_rels/drawing1.xml.rels").async("string"), /Target="..\\/media\\/irpa-qr\\.png"/);
+    assert.ok(zip.file("xl/media/irpa-qr.png"));
     assert.match(styles, /Times New Roman/);
     assert.match(styles, /FF176437/);
     assert.match(sheetXml, /<drawing r:id="rId1"\/>/);
@@ -106,6 +118,7 @@ test("Excel download contains the IRPA emblem, letterhead details, styled headin
     assert.ok(rows.some(row => row[0] === "Verification URL" && String(row[1]).includes("irpa.or.tz/verify/")));
   } finally {
     globalThis.fetch = priorFetch;
+    globalThis.document = priorDocument;
   }
 });
 
