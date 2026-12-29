@@ -723,7 +723,7 @@ test("a redeemed payee session cannot submit particulars for a different existin
  assert.equal(stored.signers[1].particularsCiphertext,null,"a payee session cannot write another person's row");
 });
 
-test("authoriser invitation requires the assigned authenticated UID and is single-use",async()=>{
+test("authoriser invitation requires the assigned authenticated UID and remains reusable until decision",async()=>{
  const now=new Date("2026-12-28T08:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
  const id="PAY-AUTH-EMPTY-1234",secret="d".repeat(64);
  await meta.create("paymentSheets",id,{
@@ -740,8 +740,10 @@ test("authoriser invitation requires the assigned authenticated UID and is singl
  assert.ok(opened.sessionToken,"the assigned signed-in authoriser receives an item-scoped session");
  assert.equal(opened.sessionExpiresAt,null,"the active authoriser session remains available for the current decision workflow");
  assert.deepEqual(opened.rows.map(row=>row.signerId),["row-owned"]);
- await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
- const refreshed=await service.authoriserRowsForSession({id,sessionToken:opened.sessionToken});
+ const reopened=await service.openAuthoriser({id,token:id+"."+secret,actorUid:"delegate-uid"});
+ assert.ok(reopened.sessionToken);
+ assert.notEqual(reopened.sessionToken,opened.sessionToken,"reopening creates a fresh item-scoped session without consuming the invitation");
+ const refreshed=await service.authoriserRowsForSession({id,sessionToken:reopened.sessionToken});
  assert.deepEqual(refreshed.rows.map(row=>row.signerId),["row-owned"]);
  const stored=await meta.get("paymentSheets",id);
  stored.authoriserTokenStatus="decided";await meta.update("paymentSheets",id,stored);
