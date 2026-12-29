@@ -22,8 +22,8 @@ export default function PaymentSheetAuthoriserPage({token=""}){
  const [recoveryStep,setRecoveryStep]=useState("idle"),[recoveryConfirmation,setRecoveryConfirmation]=useState(null),[recoveryCode,setRecoveryCode]=useState(""),[maskedPhone,setMaskedPhone]=useState("");
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [sheet,setSheet]=useState(null),[rows,setRows]=useState([]),[pdfUrl,setPdfUrl]=useState("");
- const [declarationRequired,setDeclarationRequired]=useState(false),[declarationAccepted,setDeclarationAccepted]=useState(false);
- const [decision,setDecision]=useState(""),[reason,setReason]=useState(""),[complete,setComplete]=useState(false),[reloadCount,setReloadCount]=useState(0);
+ const [declarationRequired,setDeclarationRequired]=useState(false);
+ const [decision,setDecision]=useState(""),[reason,setReason]=useState(""),[complete,setComplete]=useState(false),[reloadCount,setReloadCount]=useState(0),[signatureDrawn,setSignatureDrawn]=useState(false);
  const canvasRef=useRef(null),drawingRef=useRef(false),inkRef=useRef(false);
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
 
@@ -54,7 +54,7 @@ export default function PaymentSheetAuthoriserPage({token=""}){
     if(!opened.ok||openedData.ok!==true)throw new Error(openedData.error||"The signed-in account is not the selected current authoriser for this Payment Sheet.");
     const task=openedData.task||{};
     if(cancelled)return;
-    setDeclarationRequired(false);setDeclarationAccepted(true);setSheet(task);setRows(Array.isArray(task.rows)?task.rows:[]);
+    setDeclarationRequired(false);setSheet(task);setRows(Array.isArray(task.rows)?task.rows:[]);
     setComplete(terminalStatuses.has(String(task.status||"").toUpperCase())&&(task.rows||[]).length===0);
     const pdf=await authenticatedFetch("/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser/document.pdf");
     if(!pdf.ok){const data=await pdf.json().catch(()=>({}));throw new Error(data.error||"The complete signed Payment Sheet could not be retrieved.");}
@@ -98,7 +98,7 @@ export default function PaymentSheetAuthoriserPage({token=""}){
    });
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"The Gateway did not accept the access declaration.");
-   setDeclarationAccepted(true);setDeclarationRequired(false);setReloadCount(value=>value+1);
+   setDeclarationRequired(false);setReloadCount(value=>value+1);
   }catch(e){setError(e?.message||"The access declaration could not be recorded.");}
   finally{setBusy(false);}
  };
@@ -115,12 +115,12 @@ export default function PaymentSheetAuthoriserPage({token=""}){
  const pointerMove=event=>{
   if(!drawingRef.current)return;
   const p=point(event),context=canvasRef.current?.getContext("2d");if(!context)return;
-  context.lineTo(p.x,p.y);context.stroke();inkRef.current=true;
+  context.lineTo(p.x,p.y);context.stroke();inkRef.current=true;setSignatureDrawn(true);
  };
  const pointerUp=()=>{drawingRef.current=false;};
  const clearSignature=()=>{
   const canvas=canvasRef.current;if(canvas)canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);
-  inkRef.current=false;
+  inkRef.current=false;setSignatureDrawn(false);
  };
  const submitDecision=async()=>{
   const row=rows[0];
@@ -198,7 +198,7 @@ export default function PaymentSheetAuthoriserPage({token=""}){
     <p>Your signature is required for this individual row. A saved profile signature is not loaded or applied.</p>
     <canvas ref={canvasRef} width={900} height={240} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onPointerLeave={pointerUp} aria-label="Draw authoriser signature" style={{display:"block",width:"100%",height:160,border:"1px solid var(--border)",borderRadius:6,background:"#fff",touchAction:"none"}}/>
     <button type="button" style={{...button,background:"#4b5563",marginTop:8}} onClick={clearSignature} disabled={busy}>Clear signature</button>
-    <button type="button" style={{...button,marginTop:8,marginLeft:8}} onClick={submitDecision} disabled={busy||!decision||!inkRef.current}>{busy?"Recording decision…":"Sign and submit this row"}</button>
+    <button type="button" style={{...button,marginTop:8,marginLeft:8}} onClick={submitDecision} disabled={busy||!decision||!signatureDrawn}>{busy?"Recording decision…":"Sign and submit this row"}</button>
    </section>}
   </section>}
   <button type="button" style={{...button,background:"#4b5563",marginTop:14}} onClick={()=>logout()} disabled={busy}>Sign out</button>
