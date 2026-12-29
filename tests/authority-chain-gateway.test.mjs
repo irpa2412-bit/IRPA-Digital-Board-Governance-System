@@ -71,6 +71,10 @@ test("Authorization & Approvals inquiry requires an exact Position UID", async (
     sourcePortal: "ADMINISTRATIVE_PROFILES",
     tenantId: "irpa",
     subjectUid: "officer-uid",
+    positionUid: "PCU-POSITION-1",
+    actionKey: "APPROVE",
+    actionScope: "AUTHORIZATION_APPROVALS:APPROVE",
+    actionRef: "request-1",
     purpose: "Evaluate action authority",
     requestedFields: ["authorityContext", "subjectIdentityLinks", "appointmentIdentityLinks"],
     correlationId: "corr-002"
