@@ -197,3 +197,28 @@ test("operational stat, identity, workflow-stage and record-detail cards are not
     assert.ok(!keepVisible.includes(selector), "Operational card must collapse with its parent: " + selector);
   }
 });
+
+
+test("document output buttons retain readable contrast, touch targets and mobile stacking", () => {
+  const output = fs.readFileSync(new URL("../src/documents/IrpaFormOutputActions.jsx", import.meta.url), "utf8");
+  assert.match(output, /minHeight: 44/);
+  assert.match(output, /background: "#155b3b"/);
+  assert.match(output, /color: "#ffffff"/);
+  assert.match(css, /\.irpa-form-output-actions > button\s*\{[^}]*min-height: 44px !important;[^}]*background: #155b3b !important;[^}]*color: #ffffff !important;/s);
+  assert.match(css, /@media \(max-width: 600px\)[\s\S]*?\.irpa-form-output-actions > button\s*\{[^}]*flex: 1 1 100%/);
+});
+
+test("entire workspace collapse ribbon toggles on pointer and keyboard interaction", () => {
+  for (const fragment of [
+    'bar.dataset.irpaPaneCollapseRibbon = "true"',
+    'bar.setAttribute("role", "group")',
+    'bar.setAttribute("tabindex", "0")',
+    'target?.closest("[data-irpa-pane-collapse-ribbon]")',
+    'const activatePaneRibbon = (ribbon, event) =>',
+    'event.key !== "Enter" && event.key !== " "',
+    'appRoot.addEventListener("keydown", handleKeyDown)',
+    'appRoot.removeEventListener("keydown", handleKeyDown)'
+  ]) assert.ok(entry.includes(fragment), "Missing whole-ribbon interaction marker: " + fragment);
+  assert.match(css, /\.irpa-workspace-pane-collapse-bar:hover/);
+  assert.match(css, /\.irpa-workspace-pane-collapse-bar:focus-visible/);
+});
