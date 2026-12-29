@@ -9,6 +9,7 @@ import PaymentSheetRequesterPage from "../../src/pages/PaymentSheetRequesterPage
 import PaymentSheetAuthoriserPage from "../../src/pages/PaymentSheetAuthoriserPage.jsx";
 
 const params=new URLSearchParams(window.location.search),role=params.get("role")||"owner";
+const authoriserToken=params.get("paymentAuthoriserToken");
 const syntheticEmail=role=>["irpa","test",role].join("-")+"@example.invalid";
 const syntheticPassword=role=>["IRPA","Emulator",role,"Password","2026"].join("-");
 const accounts=Object.fromEntries(["owner","sender","signer","signer2","signer3"].map(role=>[role,{email:syntheticEmail(role),password:syntheticPassword(role)}]));
@@ -28,24 +29,9 @@ async function authenticateEmulatorUser(){
 }
 const root=createRoot(document.getElementById("root"));
 window.__testAuth=auth;
- fix/payment-bearer-full-document-lifecycle-20261228
-const signerToken=params.get("paymentSignerToken"),authoriserToken=params.get("paymentAuthoriserToken");
-if(signerToken)root.render(<PaymentSheetSigningPage signerToken={signerToken}/>);
-else if(authoriserToken)root.render(<PaymentSheetAuthoriserPage token={authoriserToken}/>);
-else {
- const content=params.get("paymentRequesterSheet")
-  ? <PaymentSheetRequesterPage sheetId={params.get("paymentRequesterSheet")}/>
-  : params.get("paymentOwnerSheet")
-  ? <PaymentSheetSigningPage ownerSheetId={params.get("paymentOwnerSheet")}/>
-  : <StructuredPaymentSheetPalette declarationAccepted={true} declarationAcceptedAt="2026-12-27T00:00:00.000Z"/>;
- root.render(content);
- window.__testAuthReady=authenticateEmulatorUser().catch(error=>{
-  root.render(<p role="alert">{error?.message||"Firebase Auth emulator setup failed."}</p>);
-  throw error;
- });
-}
-
-const content=params.get("paymentSignerToken")
+const content=authoriserToken
+ ? <PaymentSheetAuthoriserPage token={authoriserToken}/>
+ : params.get("paymentSignerToken")
  ? <PaymentSheetSigningPage signerToken={params.get("paymentSignerToken")}/>
  : params.get("paymentRequesterSheet")
  ? <PaymentSheetRequesterPage sheetId={params.get("paymentRequesterSheet")}/>
@@ -57,4 +43,3 @@ window.__testAuthReady=authenticateEmulatorUser().catch(error=>{
  root.render(<p role="alert">{error?.message||"Firebase Auth emulator setup failed."}</p>);
  throw error;
 });
- main
