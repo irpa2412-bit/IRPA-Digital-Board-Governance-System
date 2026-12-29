@@ -94,17 +94,24 @@ export function buildIrpaFormWorkbook({
     ...(status ? [["Status", status]] : []),
     ["NGO Registration No.", IRPA_REGISTRATION_NUMBER],
     ["PARTICULARS", "DETAILS"],
-    ...entries.map(field => [field.label, safeExcelValue(field.value)])
   ];
-  const amountField = entries.find(field => /^(amount|estimated amount)$/i.test(field.label));
+  const amountFieldIndex = entries.findIndex(field => /^(amount|estimated amount)$/i.test(field.label));
+  const dateFieldIndex = entries.findIndex(field => /^date$/i.test(field.label) || /^date$/i.test(field.name));
+  const amountField = amountFieldIndex >= 0 ? entries[amountFieldIndex] : null;
   const currencyField = entries.find(field => /^currency$/i.test(field.label));
+  let amountWordsRow = null;
   if (amountField && amountField.value !== undefined && String(amountField.value).trim() !== "") {
     try {
-      rows.push(["Amount in words", amountInWords(Number(amountField.value), String(currencyField?.value || "TZS").toUpperCase())]);
+      amountWordsRow = ["Amount in words", amountInWords(Number(amountField.value), String(currencyField?.value || "TZS").toUpperCase())];
     } catch {
       // The entered amount remains present; invalid values are not silently rewritten.
     }
   }
+  const wordsAfterIndex = dateFieldIndex >= 0 ? dateFieldIndex : amountFieldIndex;
+  entries.forEach((field, index) => {
+    rows.push([field.label, safeExcelValue(field.value)]);
+    if (amountWordsRow && index === wordsAfterIndex) rows.push(amountWordsRow);
+  });
   rows.push(
     ["Verification URL", verificationUrl || (qrValue ? (/DRAFT|NOT SUBMITTED/i.test(String(status||"")) ? "Draft reference only — not an issued-document verification URL" : "Request reference only — no public verification URL") : "Not available")],
     ["Institutional motto", "IRPA — Pastoral Prosperity"]
@@ -222,25 +229,21 @@ export async function buildIrpaFormPdf({
   };
 
   newPage();
-  const amountField = entries.find(field => /^(amount|estimated amount)$/i.test(field.label));
+  const amountFieldIndex = entries.findIndex(field => /^(amount|estimated amount)$/i.test(field.label));
+  const dateFieldIndex = entries.findIndex(field => /^date$/i.test(field.label) || /^date$/i.test(field.name));
+  const amountField = amountFieldIndex >= 0 ? entries[amountFieldIndex] : null;
   const currencyField = entries.find(field => /^currency$/i.test(field.label));
+  let amountWords = "";
   if (amountField && amountField.value !== undefined && String(amountField.value).trim() !== "") {
     try {
-      const words = amountInWords(Number(amountField.value), String(currencyField?.value || "TZS").toUpperCase());
-      const line = "Amount in words: " + words;
-      const lines = wrapText(line, bold, 8.5, contentWidth);
-      const height = lines.length * mm(4.4) + mm(2);
-      ensureSpace(height);
-      lines.forEach((lineText, index) => page.drawText(lineText, {
-        x: left, y: contentY - index * mm(4.4), size: 8.5, font: bold, color: ink
-      }));
-      contentY -= height;
+      amountWords = amountInWords(Number(amountField.value), String(currencyField?.value || "TZS").toUpperCase());
     } catch {
-      // Preserve the amount field below even if the words formatter rejects it.
+      // Preserve the entered amount field even if the amount-in-words formatter rejects it.
     }
   }
+  const wordsAfterIndex = dateFieldIndex >= 0 ? dateFieldIndex : amountFieldIndex;
 
-  for (const entry of entries) {
+  for (const [entryIndex, entry] of entries.entries()) {
     const label = String(entry.label || "Field").trim();
     const value = displayValue(entry.value);
     const labelLines = wrapText(label + ":", bold, 9, contentWidth);
@@ -255,6 +258,15 @@ export async function buildIrpaFormPdf({
       x: left + mm(5), y: valueY - index * mm(4.4), size: 9, font: regular, color: ink
     }));
     contentY -= height;
+    if (amountWords && entryIndex === wordsAfterIndex) {
+      const amountLines = wrapText("Amount in words: " + amountWords, bold, 8.5, contentWidth);
+      const amountHeight = amountLines.length * mm(4.4) + mm(2);
+      ensureSpace(amountHeight);
+      amountLines.forEach((lineText, index) => page.drawText(lineText, {
+        x: left, y: contentY - index * mm(4.4), size: 8.5, font: bold, color: ink
+      }));
+      contentY -= amountHeight;
+    }
   }
 
   const pages = pdf.getPages();
