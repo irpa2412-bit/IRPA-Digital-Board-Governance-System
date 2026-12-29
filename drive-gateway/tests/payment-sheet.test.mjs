@@ -130,7 +130,7 @@ test("a previously issued payee email link remains login-free and opens its own 
  assert.equal(opened.signer.signerId,signerId);
  assert.match(opened.signer.sessionToken,new RegExp("^"+id+"\\."+signerId+"\\.[a-f0-9]{64}$"));
  const stored=await meta.get("paymentSheets",id);
- assert.equal(stored.signers[0].emailLinkStatus,"redeemed");
+ assert.equal(stored.signers[0].emailLinkStatus,"opened","the invitation remains reusable until the signer completes or the owner revokes it");
  assert.equal(stored.signers[0].sessionTokenStatus,"active");
  assert.ok(stored.signers[0].sessionTokenHash);
  assert.equal(stored.signers[0].uid,undefined,"the login-free payee path does not bind a Firebase account");
