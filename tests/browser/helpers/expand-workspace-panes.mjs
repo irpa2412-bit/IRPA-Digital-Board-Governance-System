@@ -183,13 +183,21 @@ export async function expandAllWorkspacePanes(page) {
         // It is not guaranteed to have been detected above while its layout
         // is still settling, so explicitly reveal against that scrollport too.
         const mainArea = document.querySelector("#root .app-shell .main-area");
-        if (mainArea && mainArea.scrollHeight > mainArea.clientHeight + 1) {
+        if (mainArea) {
           const targetRect = element.getBoundingClientRect();
           const mainRect = mainArea.getBoundingClientRect();
-          const top = mainRect.top + mainArea.clientTop + 8;
-          const bottom = top + mainArea.clientHeight - 16;
-          if (targetRect.top < top) mainArea.scrollTop -= top - targetRect.top;
-          else if (targetRect.bottom > bottom) mainArea.scrollTop += targetRect.bottom - bottom;
+          if (mainArea.scrollHeight > mainArea.clientHeight + 1) {
+            const top = mainRect.top + mainArea.clientTop + 8;
+            const bottom = top + mainArea.clientHeight - 16;
+            if (targetRect.top < top) mainArea.scrollTop -= top - targetRect.top;
+            else if (targetRect.bottom > bottom) mainArea.scrollTop += targetRect.bottom - bottom;
+          }
+          if (mainArea.scrollWidth > mainArea.clientWidth + 1) {
+            const left = mainRect.left + mainArea.clientLeft + 8;
+            const right = left + mainArea.clientWidth - 16;
+            if (targetRect.left < left) mainArea.scrollLeft -= left - targetRect.left;
+            else if (targetRect.right > right) mainArea.scrollLeft += targetRect.right - right;
+          }
         }
 
         element.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
