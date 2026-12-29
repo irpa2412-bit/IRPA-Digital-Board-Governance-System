@@ -81,7 +81,7 @@ export function createAuthorityChainGatewayRouter(deps = {}) {
     return { translated, sourceRecordRefs: translated.sourceRecordRefs };
   }
 
-  async function readAdministrativeProfilesContext({ env, token, principal, tenantId, subjectUid }) {
+  async function readAdministrativeProfilesContext({ env, token, principal, tenantId, subjectUid, positionUid = "" }) {
     if (tenantId !== "irpa") fail("Unsupported institutional tenant.", "TENANT_NOT_SUPPORTED", 400);
     const profileDocs = await getFirestoreDocumentsByField(env,"administrativeProfiles","subjectUid",subjectUid,token,10);
     if (profileDocs.length > 1) fail("Multiple Administrative Profiles match the same verified subject UID.", "AMBIGUOUS_ADMINISTRATIVE_PROFILE", 409);
@@ -105,19 +105,45 @@ export function createAuthorityChainGatewayRouter(deps = {}) {
       sourceRef:`ADMINISTRATIVE_PROFILES:APPOINTMENT:${documentId(raw)}`,
       sourcePortal:"ADMINISTRATIVE_PROFILES"
     }));
+    const scopedAppointments = appointments.filter(record => !clean(positionUid) || clean(record.positionUid) === clean(positionUid));
     const distribution = distributePcuUidContextToAdministrativeProfiles({
       principal,
       translatedPcuContext:pcu.translated,
       personnelRecords,
-      appointments,
+      appointments:scopedAppointments,
       tenantId:"irpa",
       subjectUid
     });
+    const officer = distribution.officerProfileDistribution;
+    const positionUids = new Set((officer?.appointmentRecords || []).map(item => clean(item.positionUid)).filter(Boolean));
+    const authorityPositions = pcu.translated.authorityContext.positions.filter(item => positionUids.has(clean(item.positionUid)));
+    const authorityNodeRefs = new Set(pcu.translated.authorityContext.hierarchy.filter(item => positionUids.has(clean(item.positionUid))).map(item => clean(item.sourceRef)));
+    const dutyAssignmentRefs = new Set((officer?.dutyAssignments || []).map(item => clean(item.assignmentSourceRef)));
+    const dutyRefs = new Set((officer?.dutyAssignments || []).map(item => clean(item.dutySourceRef)));
+    const authorityDuties = pcu.translated.authorityContext.dutyContext.filter(item => dutyRefs.has(clean(item.sourceRef)));
+    const authorityAssignments = pcu.translated.authorityContext.dutyAssignments.filter(item => dutyAssignmentRefs.has(clean(item.sourceRef)));
+    const authorityDelegations = pcu.translated.authorityContext.delegationContext.filter(item => clean(item.delegatorUid) === subjectUid || clean(item.delegateUid) === subjectUid);
+    const mandateRefs = new Set([...authorityPositions.map(item => clean(item.mandateRef)), ...authorityDuties.map(item => clean(item.mandateRef))].filter(Boolean));
+    const authorityMandates = pcu.translated.authorityContext.mandateContext.filter(item => mandateRefs.has(clean(item.sourceRef)));
+    const authorityReporting = pcu.translated.authorityContext.reportingRelationships.filter(item => authorityNodeRefs.has(clean(item.fromNodeRef)) || authorityNodeRefs.has(clean(item.toNodeRef)));
+    const authorityContext = Object.freeze({
+      ...pcu.translated.authorityContext,
+      sourceRecordRefs:Object.freeze([...authorityPositions.map(item=>item.sourceRef),...authorityPositions.map(item=>item.authorityContextRef),...authorityNodeRefs,...authorityReporting.map(item=>item.sourceRef),...authorityDuties.map(item=>item.sourceRef),...authorityAssignments.map(item=>item.sourceRef),...authorityDelegations.map(item=>item.sourceRef),...authorityMandates.map(item=>item.sourceRef)]),
+      positions:Object.freeze(authorityPositions),
+      hierarchy:Object.freeze(pcu.translated.authorityContext.hierarchy.filter(item=>authorityNodeRefs.has(clean(item.sourceRef)))),
+      reportingRelationships:Object.freeze(authorityReporting),
+      mandateContext:Object.freeze(authorityMandates),
+      dutyContext:Object.freeze(authorityDuties),
+      dutyAssignments:Object.freeze(authorityAssignments),
+      delegationContext:Object.freeze(authorityDelegations),
+      workflowStructure:Object.freeze([])
+    });
     const refs = [
-      ...(profileId ? [`ADMINISTRATIVE_PROFILES:${profileId}`] : []),
+      ...(profileId ? ["ADMINISTRATIVE_PROFILES:" + profileId] : []),
       ...personnelRecords.map(record => record.recordRef),
-      ...appointments.map(record => record.recordRef),
-      ...pcu.sourceRecordRefs
+      ...personnelRecords.map(record => clean(record.personRef)).filter(Boolean),
+      ...scopedAppointments.map(record => record.recordRef),
+      ...authorityContext.sourceRecordRefs
     ];
     return {
       profile: profile ? {
@@ -126,7 +152,7 @@ export function createAuthorityChainGatewayRouter(deps = {}) {
         recordType: profile.recordType || null,
         institutionalDesignation: profile.institutionalDesignation || null
       } : null,
-      authorityContext: pcu.translated.authorityContext,
+      authorityContext,
       subjectIdentityLinks: distribution.subjectIdentityLinks,
       appointmentIdentityLinks: distribution.appointmentIdentityLinks,
       officerProfileDistribution: distribution.officerProfileDistribution,
@@ -202,7 +228,7 @@ export function createAuthorityChainGatewayRouter(deps = {}) {
           const token = await getFirestoreAdminAccessToken(env);
           if (input.sourcePortal === "PCU") {
             const result = await readAdministrativeProfilesContext({
-              env,token,principal,tenantId:input.tenantId,subjectUid:input.subjectUid
+              env,token,principal,tenantId:input.tenantId,subjectUid:input.subjectUid,positionUid:input.positionUid
             });
             const allowed = new Set(input.requestedFields);
             const data = Object.fromEntries(Object.entries(result).filter(([key]) => allowed.has(key)));
