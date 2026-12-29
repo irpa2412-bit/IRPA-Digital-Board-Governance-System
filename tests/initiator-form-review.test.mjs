@@ -71,6 +71,18 @@ test("generic governance and cross-portal research forms provide saved output co
  assert.match(research,/IrpaFormOutputActions/);
 });
 
+
+test("general Requests and Authorisations submissions use the same review and saved document outputs",async()=>{
+ const general=await read("src/authorization/GeneralRequestsWorkspace.jsx");
+ assert.match(general,/InitiatorFormReview/);
+ assert.match(general,/const reviewFields =/);
+ assert.match(general,/const confirmSubmit = async/);
+ assert.match(general,/api\("requests", "POST"/);
+ assert.match(general,/IRPA-REQUEST-/);
+ assert.match(general,/submittedOutput/);
+ assert.match(general,/IrpaFormOutputActions/);
+});
+
 test("form template review and authorised blank-template preview use the full-width historical header crop",async()=>{
  const source=await read("src/authorization/FormTemplateAuthorisationPanel.jsx");
  assert.match(source,/\.letterhead-viewport\{aspect-ratio:794\/185;overflow:hidden/);
