@@ -4,7 +4,8 @@ const FIXTURE_AUTHORITIES = {
   "irpa-browser-fixture-multi-role@example.test": ["Board Secretary", "Executive Director", "Administrator"],
   "irpa-browser-fixture-one-role@example.test": ["Executive Director"],
   "irpa-browser-fixture-no-role@example.test": [],
-  "irpa-browser-fixture-admin@example.test": ["Administrator"]
+  "irpa-browser-fixture-admin@example.test": ["Administrator"],
+  "irpa-startup-finance-director@example.test": ["Director Finance & Administration"]
 };
 
 const VISUAL_AUDIT_AUTHORITIES = Object.fromEntries(["Accountant","Board Secretary","Communication & Media","Communication and Media","Communications & Media","Communications & Media Officer","Communications Manager","Communications Officer","Communications and Media","Community Development Director","Director Community Development","Director Environment","Director Field Operations","Director Finance & Administration","Director Finance and Administration","Director Human Resources","Director Internal Oversight","Director Livestock","Director Operations","Director Outreach","Director Research","Director of Finance and Administration","Director, Research, Statistics and Knowledge","Environment Director","Environment Officer","Executive Director","Field Assistant","Finance Manager","Finance Officer","Finance Personnel","GIS Officer","GIS Specialist","GIS Technician","HR Manager","IT Specialist","Information Technology Officer","Internal Oversight Director","Livestock Director","Media Manager","Media Officer","Monitoring & Evaluation Officer","Outreach Director","Procurement Manager","Procurement Officer","Procurement Team Member","Project Officer","Public Relations Officer","Rangeland Officer","Research Directorate Director","Research Manager","Research Officer","Research, Statistics & Knowledge Officer","Secretary to the Board"].map(role => {
