@@ -45,11 +45,11 @@ test("staff and organisational form submission preserve their existing workflow 
  const organisational=await read("src/pages/AuthorizationWorkflow.jsx");
  assert.match(staff,/InitiatorFormReview/);
  assert.match(staff,/api\("\/api\/staff-form-workflow\/requests","POST"/);
- assert.match(staff,/submittedOutput/);
+ assert.match(staff,/submittedOutput/);\n assert.match(staff,/savedRequest\\.id/);\n assert.match(staff,/IRPA-STAFF-REQUEST-/);
  assert.match(staff,/IrpaFormOutputActions/);
  assert.match(organisational,/InitiatorFormReview/);
  assert.match(organisational,/createAuthorizationWorkflow\(/);
- assert.match(organisational,/submittedOutput/);
+ assert.match(organisational,/submittedOutput/);\n assert.match(organisational,/IRPA-AUTH-REQUEST-/);
  assert.match(organisational,/IrpaFormOutputActions/);
 });
 
@@ -58,11 +58,11 @@ test("generic governance and cross-portal research forms provide saved output co
  const research=await read("src/authorization/ResearchInformationRequestPanel.jsx");
  assert.match(workspace,/InitiatorFormReview/);
  assert.match(workspace,/createRecord\(cfg\.collection,payload\)/);
- assert.match(workspace,/submittedOutput/);
+ assert.match(workspace,/submittedOutput/);\n assert.match(workspace,/IRPA-GOVERNANCE-RECORD-/);
  assert.match(workspace,/IrpaFormOutputActions/);
  assert.match(research,/InitiatorFormReview/);
  assert.match(research,/createRecord\(COLLECTIONS\.researchInformationRequests/);
- assert.match(research,/submittedOutput/);
+ assert.match(research,/submittedOutput/);\n assert.match(research,/IRPA-RESEARCH-REQUEST-/);
  assert.match(research,/IrpaFormOutputActions/);
 });
 
