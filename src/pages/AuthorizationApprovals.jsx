@@ -3,7 +3,6 @@ import AuthorizationWorkflow from"./AuthorizationWorkflow";
 import ApprovalPortalDashboard from"./ApprovalPortalDashboard";
 import FinancePortfolio from"./FinancePortfolio";
 import ProcurementPortal from"./ProcurementPortal";
-import FormTemplateAuthorisationPanel from"../authorization/FormTemplateAuthorisationPanel.jsx";
 import GeneralRequestsWorkspace from"../authorization/GeneralRequestsWorkspace.jsx";
 const PORTAL_LAYOUT_CSS = `/* Authorization & Approvals: contain every panel and wide data surface within the available viewport. */
 .authorization-approvals-portal {
@@ -124,6 +123,5 @@ export default function AuthorizationApprovals({profile,employee,isAdmin=false,f
   {pane("finance-approvals","Finance approval tasks",<FinancePortfolio profile={profile} employee={employee} isAdmin={isAdmin} view="approvals"/>)}
   {pane("procurement-approvals","Procurement approval tasks",<ProcurementPortal profile={profile} view="approvals"/>)}
   {pane("new-request","Submit an organisational authorization request",<AuthorizationWorkflow supportingDocument={doc}/>)}
-  {pane("form-template-authorisation","Form template authorisation for execution",<FormTemplateAuthorisationPanel/>)}
  </main>;
 }

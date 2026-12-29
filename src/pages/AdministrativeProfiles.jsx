@@ -9,6 +9,7 @@ import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import{getAccessAuthoritySession}from"../firebase/data";
 import{uploadBytes,ref,storage}from"../firebase/signatureStorage";
 import StaffFormWorkflowSettings from "./StaffFormWorkflowSettings";
+import FormTemplateAuthorisationPanel from "../authorization/FormTemplateAuthorisationPanel.jsx";
 import PcuExecutiveAuthorizationExtension from "./PcuExecutiveAuthorizationExtension";
 import{provisionAdministrativePersonnelArchive,downloadAdministrativePersonnelDocument}from"../firebase/personnelArchiveStorage";
 import{runPersonnelArchiveStage}from"./personnelArchiveTimeout.mjs";
@@ -313,9 +314,13 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      setDocuments(old=>[{id:created.id,...row},...old]);setFile(null);setDocType("");e.target.reset();setMessage("Document uploaded to the restricted Google Drive personnel archive and registered in the administrative profile.");
    }catch(e){setError(e?.message||"Unable to upload the personnel record.");}finally{setBusy(false);}
  }
- if(!permitted)return <div className="page"><div className="panel"><h1>Administrative Profiles &amp; Archives</h1><p>This workspace is restricted to designated HR records custodians, the Board Secretary, Executive Director and system administrators.</p></div></div>;
+ if(!permitted)return <div className="page">
+  <FormTemplateAuthorisationPanel/>
+  <div className="panel"><h1>Administrative Profiles &amp; Archives</h1><p>This workspace is restricted to designated HR records custodians, the Board Secretary, Executive Director and system administrators. The separate form-template approval control above is shown only when the Gateway verifies the current ED or a valid ED delegate with the dedicated form-template scope.</p></div>
+ </div>;
  return <div className="page members-personnel-page">
   <div className="page-header"><div><span className="eyebrow">RESTRICTED INSTITUTIONAL RECORDS</span><h1>Administrative Profiles &amp; Archives</h1><p>Separate administrative records. Existing member and employee workspaces are not modified by this module.</p></div></div>
+  <FormTemplateAuthorisationPanel/>
   {isExecutive&&stampSessionVerified&&<div className="panel"><div className="panel-header"><div><h2>Executive Director electronic stamp</h2><span>Manage the institutional stamp image used by document stamping.</span></div></div>
    <div className="form-grid"><div className="form-field"><label>Upload / replace stamp image (PNG or JPEG)</label><input type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" data-irpa-no-gate onChange={e=>{setStampFile(e.target.files?.[0]||null);setStampError("");setStampMessage(e.target.files?.[0]?"Ready to upload: "+e.target.files[0].name:"");}}/><small>Image type is verified by the Gateway from its file signature. The original upload is retained unchanged.</small></div><div className="form-field"><label>Stored stamp status</label><strong>{stampExists?(stampEnabled?"Enabled":"Disabled"):"No stored image"}</strong></div><div className="form-field"><label>Ink colour</label><select value={stampInkMode} onChange={e=>previewStampInk(e.target.value,stampInkColor)}><option value="light-blue">Light blue (default)</option><option value="original">Original colours</option><option value="custom">Custom</option></select></div>{stampInkMode==="custom"&&<div className="form-field"><label>Custom ink colour</label><input type="color" value={stampInkColor} onChange={e=>previewStampInk("custom",e.target.value)}/></div>}</div>
    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}><button type="button" onClick={()=>manageStamp("upload")} disabled={stampBusy||!stampFile}>{stampBusy?(stampFile?"Uploading…":"Processing…"):"Upload / Replace"}</button><button type="button" className="secondary-button" onClick={loadStampImage} disabled={stampBusy}>View stored image</button><button type="button" className="secondary-button" onClick={saveStampInk} disabled={stampBusy||!stampOriginalBlob||!stampInkDirty}>Save ink setting</button><button type="button" className="secondary-button" onClick={()=>manageStamp("disable")} disabled={stampBusy||!stampExists||!stampEnabled}>Disable stamp</button><button type="button" className="secondary-button" onClick={()=>manageStamp("remove")} disabled={stampBusy||!stampExists}>Remove stamp</button></div>

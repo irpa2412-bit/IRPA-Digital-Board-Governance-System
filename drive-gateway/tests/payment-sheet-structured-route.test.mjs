@@ -57,7 +57,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   resolvePaymentSheetRequester:async user=>user?.registeredRole?{active:true,role:user.registeredRole,sourceCollection:user.registerSourceCollection||"employees"}:{active:false},
   resolvePaymentSheetAuthoriserEmail:async email=>email==="ed@example.org"?{authorised:true,status:"ASSIGNED",uid:"ed-uid",email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid"}:email==="delegate@example.org"?{authorised:true,status:"ASSIGNED",uid:"delegate-uid",email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"},
   resolvePaymentOversightAuthority:async user=>user?.uid==="ed-uid"?"Executive Director":user?.uid==="dio-uid"?"Director Internal Oversight":null,
-    resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-uid"?authority:user?.uid==="delegate-uid"?{uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:null,
+    resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-uid"?authority:user?.uid==="delegate-uid"&&delegationActive?{uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:null,
   resolvePaymentSheetAuthoriserUid:async uid=>!delegationActive?null:uid==="delegate-uid"?{uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:uid==="ed-uid"?authority:null,
   resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").toLowerCase()==="ed@example.org"?{authorised:true,email:"ed@example.org",uid:"ed-uid",authorityRole:"Executive Director",edUid:"ed-uid",delegationId:null}:String(email||"").toLowerCase()==="delegate@example.org"?{authorised:true,email:"delegate@example.org",uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,email:String(email||"").toLowerCase(),reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
   resolvePaymentSheetFinanceAttendant:async uid=>uid==="finance-uid"?{uid:"finance-uid",sourceCollection:"employees",sourceRecordId:"finance-uid",displayName:"Finance Attendant",role:"Finance Officer",email:"finance@example.org"}:null,
@@ -259,14 +259,15 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const initialAuthoriserToken=String(initialAuthoriserLink.searchParams.get("emailSignToken")||"").slice("irpa-payment-authoriser.".length);
  const authoriserLink=new URL(mail.filter(item=>item.kind==="authoriser-signed-payee").at(-1).link);
  const authoriserToken=String(authoriserLink.searchParams.get("emailSignToken")||"").slice("irpa-payment-authoriser.".length);
- const guessedAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:sheetId}});
+ const guessedAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:sheetId}});
  assert.notEqual(guessedAuthoriser.status,200,"a sheet ID alone cannot open an authoriser item");
- const alteredAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:authoriserToken.slice(0,-1)+(authoriserToken.endsWith("a")?"b":"a")}});
+ const alteredAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:authoriserToken.slice(0,-1)+(authoriserToken.endsWith("a")?"b":"a")}});
  assert.equal(alteredAuthoriser.status,401,"an altered authoriser bearer token is rejected");
  delegationActive=false;
- const revokedBeforeOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:authoriserToken}});
+ const revokedBeforeOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:authoriserToken}});
  assert.equal(revokedBeforeOpen.status,403,"a revoked ED delegation cannot redeem an invitation or view signed payee data");
  delegationActive=true;
+ fix/payment-bearer-full-document-lifecycle-20261228
  const authoriserOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:authoriserToken}});
  assert.equal(authoriserOpen.status,200,"authoriser bearer link opens without Firebase sign-in after current delegation verification");
  let authoriserSession=(await authoriserOpen.json()).sessionToken;
@@ -276,14 +277,23 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const replacedAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",body:{token:initialAuthoriserToken}});
  assert.equal(replacedAuthoriser.status,200,"earlier authoriser invitation links remain usable until the decision when the same delegate remains assigned");
  authoriserSession=(await replacedAuthoriser.json()).sessionToken;
+
+ const authoriserOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:authoriserToken}});
+ assert.equal(authoriserOpen.status,200,"the signed-in assigned ED delegate can redeem the invitation after current delegation verification");
+ const authoriserSession=(await authoriserOpen.json()).sessionToken;
+ const replayAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:authoriserToken}});
+ assert.equal(replayAuthoriser.status,410,"authoriser invitation token is single-use");
+ const replacedAuthoriser=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{method:"POST",user:"delegate-uid",body:{token:initialAuthoriserToken}});
+ assert.notEqual(replacedAuthoriser.status,200,"replaced authoriser invitation cannot be redeemed");
+ main
  delegationActive=false;
  const revokedDelegationDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
-  method:"POST",sessionToken:authoriserSession,body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
+  method:"POST",user:"delegate-uid",sessionToken:authoriserSession,body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
  });
  assert.equal(revokedDelegationDecision.status,403,"Gateway rechecks the assigned UID's current ED delegation at decision time");
  delegationActive=true;
  const firstDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
-  method:"POST",sessionToken:authoriserSession,body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
+  method:"POST",user:"delegate-uid",sessionToken:authoriserSession,body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
  });
  assert.equal(firstDecision.status,200);
  current=await meta.get("paymentSheets",sheetId);
@@ -301,8 +311,8 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["AUTHORISED","SIGNED"]);
  assert.equal(current.status,"AWAITING_AUTHORISATION");
- const refreshedRows=await call("/api/payment-sheets/"+sheetId+"/authoriser/rows",{sessionToken:authoriserSession});
- assert.equal(refreshedRows.status,200,"the same bearer session can refresh newly signed rows without login");
+ const refreshedRows=await call("/api/payment-sheets/"+sheetId+"/authoriser/rows",{user:"delegate-uid",sessionToken:authoriserSession});
+ assert.equal(refreshedRows.status,200,"the authenticated assigned delegate can refresh newly signed rows");
  assert.deepEqual((await refreshedRows.json()).rows.map(row=>row.signerId),[secondId]);
  const beforeSecondDecision=await call("/api/payment-sheets/"+sheetId+"/compiled.pdf");
  assert.equal(beforeSecondDecision.status,200);
@@ -313,12 +323,12 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(await sha256Hex(beforeSecondDecisionBytes),current.compiledSheetHash);
 
  const missingReason=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
-  method:"POST",sessionToken:authoriserSession,body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"  "}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
+  method:"POST",user:"delegate-uid",sessionToken:authoriserSession,body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"  "}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
  });
  assert.equal(missingReason.status,422);
  assert.equal((await missingReason.json()).code,"PAYMENT_SHEET_REJECTION_REASON_REQUIRED");
  const rejected=await call("/api/payment-sheets/"+sheetId+"/authorisation",{
-  method:"POST",sessionToken:authoriserSession,body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"Supporting particulars need correction."}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
+  method:"POST",user:"delegate-uid",sessionToken:authoriserSession,body:{decisions:[{signerId:secondId,decision:"REJECTED",reason:"Supporting particulars need correction."}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}
  });
  assert.equal(rejected.status,200);
  current=await meta.get("paymentSheets",sheetId);

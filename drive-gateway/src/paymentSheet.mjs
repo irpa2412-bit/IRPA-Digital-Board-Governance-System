@@ -800,11 +800,15 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await saveRecord(record);
       return {ok:true,id,signerId:row.signerId,invitationStatus:"REVOKED"};
     },
-    async openAuthoriser({id,token}) {
+    async openAuthoriser({id,token,actorUid}) {
       const record=await getRecord(id),parts=String(token||"").split(".");
+      const authenticatedUid=String(actorUid||"");
+      if(!authenticatedUid||authenticatedUid!==String(record.authoriserUid||""))throw fail("The signed-in account does not match the assigned Payment Sheet authoriser.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
+      if(authenticatedUid===String(record.requesterUid||""))throw fail("The requester cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
       if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid||parts.length!==2||parts[0]!==id||!/^[a-f0-9]{64}$/i.test(parts[1]))throw fail("This authoriser invitation is unavailable.",403,"PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
       if(!["issued","opened"].includes(String(record.authoriserTokenStatus||"")))throw fail("This authoriser invitation has been decided, replaced or revoked.",410,"PAYMENT_SHEET_AUTHORISER_LINK_REDEEMED");
       const suppliedHash=await sha256Hex(new TextEncoder().encode(parts[1]));
+ fix/payment-bearer-full-document-lifecycle-20261228
       const validTokenHash=suppliedHash===String(record.authoriserTokenHash||"")||(record.authoriserTokenHistory||[]).some(item=>String(item.tokenHash||"")===suppliedHash&&["issued","opened"].includes(String(item.status||""))&&String(item.authoriserUid||"")===String(record.authoriserUid||"")&&String(item.delegationId||"")===String(record.authoriserDelegationId||""));
       if(!validTokenHash)throw fail("This authoriser invitation is invalid, decided or revoked.",401,"PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
       const sessionSecret=randomHex(32),sessionToken=id+".authoriser."+sessionSecret,sessionHash=await sha256Hex(new TextEncoder().encode(sessionSecret));
@@ -812,6 +816,15 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       record.authoriserTokenHistory=(record.authoriserTokenHistory||[]).map(item=>String(item.tokenHash||"")===suppliedHash?{...item,status:"opened",openedAt:now().toISOString()}:item);
       record.authoriserSessionTokenHash=sessionHash;record.authoriserSessionExpiresAt=null;record.authoriserSessionStatus="active";
       await appendAudit(record,{event:"PAYMENT_AUTHORISER_BEARER_LINK_REDEEMED",actorUid:String(record.authoriserUid),actorIdentityType:"PAYMENT_AUTHORISER_BEARER",at:now().toISOString()});
+
+      if(suppliedHash!==String(record.authoriserTokenHash||""))throw fail("This authoriser invitation is invalid or has been replaced.",401,"PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
+      const expiry=Date.parse(String(record.authoriserTokenExpiresAt||""));
+      if(!Number.isFinite(expiry)||expiry<=now().getTime())throw fail("This authoriser invitation has expired. Ask the requester for a replacement link.",410,"PAYMENT_SHEET_AUTHORISER_LINK_EXPIRED");
+      const sessionSecret=randomHex(32),sessionToken=id+".authoriser."+sessionSecret,sessionHash=await sha256Hex(new TextEncoder().encode(sessionSecret)),expiresAt=new Date(now().getTime()+15*60*1000).toISOString();
+      record.authoriserTokenStatus="redeemed";record.authoriserTokenRedeemedAt=now().toISOString();
+      record.authoriserSessionTokenHash=sessionHash;record.authoriserSessionExpiresAt=expiresAt;record.authoriserSessionStatus="active";
+      await appendAudit(record,{event:"PAYMENT_AUTHORISER_AUTHENTICATED_SESSION_OPENED",actorUid:authenticatedUid,actorIdentityType:"AUTHENTICATED_EMPLOYEE",at:now().toISOString()});
+ main
       await saveRecord(record);
       return {ok:true,id,title:record.title,period:record.period,status:record.status,authoriser:{uid:record.authoriserUid,email:record.authoriserEmail,authorityRole:record.authoriserAuthorityRole||null},sessionToken,sessionExpiresAt:null,rows:(record.signers||[]).filter(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true).map(row=>({signerId:row.signerId,signerName:row.signerName,amount:row.amount,currency:row.currency,signedAt:row.signedAt||null}))};
     },
