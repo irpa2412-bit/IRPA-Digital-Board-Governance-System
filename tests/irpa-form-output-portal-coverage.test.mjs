@@ -30,19 +30,21 @@ test("research study, dataset, knowledge and output registration forms offer the
 });
 
 test("applicant, governance, auditor, and communications records expose the same draft output actions", async () => {
-  const [induction, resolutions, auditors, social, voting] = await Promise.all([
+  const [induction, resolutions, auditors, social, voting, meetings] = await Promise.all([
     read("src/pages/InductionOrientation.jsx"),
     read("src/pages/Resolutions.jsx"),
     read("src/pages/AuditorsSpecialInvitees.jsx"),
     read("src/pages/SocialMediaAccounts.jsx"),
-    read("src/pages/Voting.jsx")
+    read("src/pages/Voting.jsx"),
+    read("src/pages/Meetings.jsx")
   ]);
   for (const [name, source] of [
     ["induction application", induction],
     ["meeting resolution", resolutions],
     ["auditor / special invitee registration", auditors],
     ["social-media account registration", social],
-    ["voting issue", voting]
+    ["voting issue", voting],
+    ["meeting registration", meetings]
   ]) assert.match(source, /IrpaFormOutputActions/, name + " standard output");
   assert.match(induction, /Applicant full name/);
   assert.match(induction, /SUBMITTED — AWAITING ADMINISTRATOR LINK/);
@@ -53,6 +55,9 @@ test("applicant, governance, auditor, and communications records expose the same
   assert.match(voting, /DRAFT — NOT OPENED/);
   assert.doesNotMatch(voting, /castAnonymousVote\(\{votingIssueId:[^}]*fields/);
   assert.doesNotMatch(social, /metaStatus\.accessToken|accessToken/);
+  assert.match(meetings, /IRPA Meeting Registration/);
+  const meetingOutput = meetings.slice(meetings.indexOf("<IrpaFormOutputActions"), meetings.indexOf("/>", meetings.indexOf("<IrpaFormOutputActions")));
+  assert.doesNotMatch(meetingOutput, /platformAccessUrl|platformMeetingId|platformPasscode|participantUids|participantEmails|selectedBoardMemberIds/);
 });
 
 test("research instrument builder exports its definition schema, not submitted field responses", async () => {
