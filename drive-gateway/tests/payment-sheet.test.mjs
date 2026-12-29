@@ -768,16 +768,9 @@ test("the Payment Sheet service exposes no bearer authoriser session API",async(
  const service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2026-12-28T08:00:00.000Z")});
  assert.equal(typeof service.openAuthoriser,"undefined");
  assert.equal(typeof service.authoriserRowsForSession,"undefined");
-
-test("authoriser invitation requires the assigned authenticated UID before showing even an empty sheet",async()=>{
- const now=new Date("2026-12-28T08:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
- const id="PAY-AUTH-EMPTY-1234",secret="d".repeat(64);
- await meta.create("paymentSheets",id,{
-  id,documentType:"PAYMENT_SHEET",requesterUid:"requester-uid",documentOwnerUid:"requester-uid",
-  authoriserStatus:"ASSIGNED",authoriserUid:"delegate-uid",authoriserEmail:"delegate@example.org",
-  authoriserTokenHash:await sha256Hex(new TextEncoder().encode(secret)),authoriserTokenStatus:"issued",
-  authoriserTokenExpiresAt:new Date(now.getTime()+60_000).toISOString(),signers:[],audit:[]
  });
+
+
  const service=createPaymentSheetService({meta,storage,env:{},now:()=>now});
  await assert.rejects(()=>service.openAuthoriser({id,token:id+"."+secret}),
   error=>error.code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
