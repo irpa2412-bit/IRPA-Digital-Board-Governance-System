@@ -72,6 +72,12 @@ function postedExpenditure(record) {
 export function calculateBudgetLinePosition({ budgetLine, commitments = [], transactions = [] }) {
   const budgetLineUid = canonicalBudgetLineUid(budgetLine);
   const allocation = resolveBudgetLineAllocation(budgetLine);
+  if (commitments.some(record => !clean(record?.budgetLineUid) && isOpenCommitment(record))) {
+    reject(409, "COMMITMENT_BUDGET_LINE_RECONCILIATION_REQUIRED", "An active commitment has no canonical budget-line identity. Finance must reconcile it before a new commitment can be accepted.");
+  }
+  if (transactions.some(record => !clean(record?.budgetLineUid) && ["posted", "reconciled"].includes(clean(record?.status).toLowerCase()))) {
+    reject(409, "EXPENDITURE_BUDGET_LINE_RECONCILIATION_REQUIRED", "A posted expenditure has no canonical budget-line identity. Finance must reconcile it before a new commitment can be accepted.");
+  }
   const lineCommitments = commitments.filter(record => clean(record?.budgetLineUid) === budgetLineUid && isOpenCommitment(record));
   const lineTransactions = transactions.filter(record => clean(record?.budgetLineUid) === budgetLineUid);
   const outstandingCommitments = lineCommitments.reduce((sum, record) => sum + commitmentOutstanding(record), 0);
@@ -116,7 +122,9 @@ export function assertFafChainReference({ faf, originatingRequestId, downstreamR
 }
 
 export function assertFafAuthorisationFreshness({ faf, now = new Date(), validityWorkingDays = 5, isWorkingDay = day => day.getDay() !== 0 && day.getDay() !== 6 }) {
-  if (!faf || clean(faf.status).toLowerCase() !== "pending_authorisation") {
+  const status = clean(faf?.status).toLowerCase();
+  if (["authorised", "authorized"].includes(status)) return false;
+  if (!faf || status !== "pending_authorisation") {
     reject(409, "FAF_NOT_AWAITING_AUTHORISATION", "Only a pending Funds Availability Confirmation can be authorised.");
   }
   const confirmedAt = new Date(faf.fundsConfirmedAt || faf.availabilityConfirmedAt || "");
