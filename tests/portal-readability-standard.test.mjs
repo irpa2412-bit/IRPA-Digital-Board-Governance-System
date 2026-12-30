@@ -309,7 +309,7 @@ test("shared form-output readability repair is admitted only as the exact eight-
     "tests/browser/helpers/expand-workspace-panes.mjs",
     "tests/irpa-unified-document-form-standard.test.mjs",
     "tests/portal-readability-standard.test.mjs"
-  ]) assert.ok(allowlist.includes(\`"\${path}"\`), \`missing exact shared bundle path: \${path}\`);
+  ]) assert.ok(allowlist.includes('"' + path + '"'), "missing exact shared bundle path: " + path);
   assert.match(guard, /sharedFormOutputReadabilityRequired\.every\(path => changed\.includes\(path\)\)/);
   assert.match(guard, /changed\.every\(path => sharedFormOutputReadabilityPaths\.has\(path\)\)/);
   assert.match(guard, /!sharedFormOutputReadabilityRepair/);
