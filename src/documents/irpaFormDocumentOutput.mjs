@@ -20,17 +20,26 @@ const safeExcelValue = value => {
 };
 const safeFilename = value => String(value || "IRPA-Form")
   .trim().replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 120) || "IRPA-Form";
+const hasFormValue = value => {
+  if (value === null || value === undefined) return false;
+  if (typeof value === "string") return value.trim().length > 0;
+  if (Array.isArray(value)) return value.some(hasFormValue);
+  if (typeof value === "object") return Object.keys(value).length > 0;
+  return true; // Preserve meaningful false and zero values.
+};
 const normaliseFields = fields => {
-  if (Array.isArray(fields)) return fields.map((field, index) => ({
-    name: String(field?.name || field?.label || "field-" + (index + 1)),
-    label: String(field?.label || field?.name || "Field " + (index + 1)),
-    value: field?.value
-  }));
-  return Object.entries(fields || {}).map(([name, value]) => ({
-    name,
-    label: name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/^./, c => c.toUpperCase()),
-    value
-  }));
+  const entries = Array.isArray(fields)
+    ? fields.map((field, index) => ({
+        name: String(field?.name || field?.label || "field-" + (index + 1)),
+        label: String(field?.label || field?.name || "Field " + (index + 1)),
+        value: field?.value
+      }))
+    : Object.entries(fields || {}).map(([name, value]) => ({
+        name,
+        label: name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/^./, c => c.toUpperCase()),
+        value
+      }));
+  return entries.filter(field => hasFormValue(field.value));
 };
 const wrapText = (value, font, size, maxWidth) => {
   const words = String(value ?? "").split(/\s+/).filter(Boolean);
@@ -259,13 +268,12 @@ export async function buildIrpaFormWorkbook({
     ["", "Contact: +255 784 777 760"],
     ["", "", verificationUrl ? "Scan to verify" : (qrValue ? (/DRAFT|NOT SUBMITTED/i.test(String(status||"")) ? "Draft review only" : "Request reference only") : "")],
     [String(title || "IRPA FORM").toUpperCase(), ""],
-    ["Reference", reference || "Not yet allocated"],
-    ["Date issued / prepared", issuedAt ? new Date(issuedAt).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" }) : "Not recorded"],
+    ...(reference ? [["Reference", reference]] : []),
+    ...(issuedAt ? [["Date issued", new Date(issuedAt).toLocaleString("en-GB", { timeZone: "Africa/Dar_es_Salaam" })]] : []),
     ...(status ? [["Status", status]] : []),
-    ["NGO Registration No.", IRPA_REGISTRATION_NUMBER],
     ["PARTICULARS", "DETAILS"],
   ];
-  const amountFieldIndex = entries.findIndex(field => /^(amount|estimated amount)$/i.test(field.label));
+  const includeAmountWords = /invoice|voucher|imprest|payment|expense claim/i.test(String(title || ""));\n  const amountFieldIndex = includeAmountWords ? entries.findIndex(field => /^(amount|estimated amount)$/i.test(field.label)) : -1;
   const dateFieldIndex = entries.findIndex(field => /^date$/i.test(field.label) || /^date$/i.test(field.name));
   const amountField = amountFieldIndex >= 0 ? entries[amountFieldIndex] : null;
   const currencyField = entries.find(field => /^currency$/i.test(field.label));
@@ -287,11 +295,7 @@ export async function buildIrpaFormWorkbook({
       fieldRows.push(rows.length);
     }
   });
-  rows.push(
-    ["Verification URL", verificationUrl || (qrValue ? (/DRAFT|NOT SUBMITTED/i.test(String(status||"")) ? "Draft reference only — not an issued-document verification URL" : "Request reference only — no public verification URL") : "Not available")],
-    ["Institutional motto", "IRPA — Pastoral Prosperity"]
-  );
-  const footerRows = [rows.length - 1, rows.length];
+  const footerRows = [];
 
   const sheet = XLSX.utils.aoa_to_sheet(rows);
   sheet["!cols"] = [{ wch: 26 }, { wch: 72 }, { wch: 18 }];
@@ -302,12 +306,13 @@ export async function buildIrpaFormWorkbook({
   ];
   sheet["!rows"] = [
     { hpt: 24 }, { hpt: 18 }, { hpt: 18 }, { hpt: 18 }, { hpt: 16 },
-    { hpt: 28 }, { hpt: 20 }, { hpt: 20 }, ...(status ? [{ hpt: 20 }] : []),
-    { hpt: 20 }, { hpt: 22 },
+    { hpt: 28 },
+    ...metadataRows.map(() => ({ hpt: 20 })),
+    { hpt: 22 },
     ...fieldRows.map(() => ({ hpt: 28 }))
   ];
   sheet["!freeze"] = { xSplit: 0, ySplit: headerRow, topLeftCell: "A" + (headerRow + 1), activePane: "bottomLeft", state: "frozen" };
-  sheet["!autofilter"] = { ref: "A" + headerRow + ":B" + Math.max(headerRow + 1, rows.length - 2) };
+  sheet["!autofilter"] = { ref: "A" + headerRow + ":B" + Math.max(headerRow + 1, rows.length) };
   sheet["!pageSetup"] = { orientation: "portrait", paperSize: 9, fitToWidth: 1, fitToHeight: 0 };
   sheet["!margins"] = { left: 0.25, right: 0.25, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.2 };
   const workbook = XLSX.utils.book_new();
@@ -455,15 +460,8 @@ export async function buildIrpaFormPdf({
 
   const pages = pdf.getPages();
   pages.forEach((target, index) => {
-    target.drawText("NGO Registration No.: " + IRPA_REGISTRATION_NUMBER, {
-      x: left, y: mm(31), size: 8, font: regular, color: muted
-    });
     if (verificationUrl) {
       target.drawText("Verify: " + verificationUrl, {
-        x: left, y: mm(6), size: 5.5, font: regular, color: muted, maxWidth: mm(160)
-      });
-    } else if (qrValue) {
-      target.drawText((/DRAFT|NOT SUBMITTED/i.test(String(status||"")) ? "Draft reference: " : "Request reference: ") + qrValue, {
         x: left, y: mm(6), size: 5.5, font: regular, color: muted, maxWidth: mm(160)
       });
     }
