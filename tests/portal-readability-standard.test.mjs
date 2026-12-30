@@ -230,3 +230,17 @@ test("Payment Sheet authorisation status and error text use theme-aware high-con
   assert.match(css, /section\[data-testid="payment-sheet-authorisation-pane"\] :is\(p\[role="status"\], p\[role="alert"\]\) \{[^}]*color: var\(--text, #f4f8f6\) !important/s);
   assert.doesNotMatch(css, /payment-sheet-authorisation-heading \{[^}]*color: #ffffff !important/s);
 });
+
+
+test("Payment Sheet semantic text tokens meet WCAG AA on dark, light and blue surfaces", () => {
+  const themePairs = [
+    ["#f4f8f6", "#0e251b"],
+    ["#17372b", "#f4f8f5"],
+    ["#ffffff", "#1672bf"]
+  ];
+  for (const [foreground, background] of themePairs) {
+    assert.ok(contrast(foreground, background) >= 4.5, `${foreground} on ${background} must be at least 4.5:1`);
+    assert.ok(tokens.includes(`--text:${foreground}`) || tokens.includes(`--text: ${foreground}`), `Missing theme text token ${foreground}`);
+    assert.ok(tokens.includes(`--surface-raised:${background}`) || tokens.includes(`--surface-raised: ${background}`), `Missing theme surface token ${background}`);
+  }
+});
