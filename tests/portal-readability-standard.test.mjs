@@ -279,9 +279,10 @@ test("connected institutional portal shortcuts stay visible and are not collapse
   assert.match(entry, /pane\.closest\(NEVER_COLLAPSE_PANE_SELECTOR\)/);
 });
 
-test("shared form-output readability repair is explicitly isolated from Meeting Portal runtime changes", () => {
+test("shared form-output readability repair is admitted only as the exact eight-owner shared bundle", () => {
   const guard = fs.readFileSync(new URL("../scripts/meeting-portal-fixture-isolation-guard.sh", import.meta.url), "utf8");
-  const exactSharedPaths = [
+  const allowlist = guard.match(/const sharedFormOutputReadabilityPaths = new Set\(\[([\s\S]*?)\]\);/)?.[1] || "";
+  for (const path of [
     "docs/approvals.md",
     "docs/portal-protection/records/board-members-portal.json",
     "docs/portal-protection/records/communication-and-media-portal.json",
@@ -308,14 +309,12 @@ test("shared form-output readability repair is explicitly isolated from Meeting 
     "tests/browser/helpers/expand-workspace-panes.mjs",
     "tests/irpa-unified-document-form-standard.test.mjs",
     "tests/portal-readability-standard.test.mjs"
-  ];
-  assert.match(guard, /const readabilityOnlyFiles = new Set\(\[/);
-  for (const path of exactSharedPaths) {
-    assert.ok(guard.includes(`"${path}"`), `missing exact shared readability allowlist path: ${path}`);
-  }
-  assert.match(guard, /changed\.every\(path => readabilityOnlyFiles\.has\(path\)\)/);
-  assert.match(guard, /!readabilityOnlyChange/);
-  const allowlist = guard.match(/const readabilityOnlyFiles = new Set\(\[([\s\S]*?)\]\);/)?.[1] || "";
-  assert.ok(!allowlist.includes('"src/pages/Meetings.jsx"'), "Meeting Portal runtime remains outside this shared repair exception");
-  assert.ok(!allowlist.includes('"drive-gateway/src/meetingServices.mjs"'), "Meeting Gateway runtime remains outside this shared repair exception");
+  ]) assert.ok(allowlist.includes(\`"\${path}"\`), \`missing exact shared bundle path: \${path}\`);
+  assert.match(guard, /sharedFormOutputReadabilityRequired\.every\(path => changed\.includes\(path\)\)/);
+  assert.match(guard, /changed\.every\(path => sharedFormOutputReadabilityPaths\.has\(path\)\)/);
+  assert.match(guard, /!sharedFormOutputReadabilityRepair/);
+  assert.ok(!allowlist.includes('"src/pages/Meetings.jsx"'), "Meeting Portal runtime remains outside the shared bundle");
+  assert.ok(!allowlist.includes('"drive-gateway/src/meetingServices.mjs"'), "Meeting Gateway runtime remains outside the shared bundle");
+  assert.match(guard, /!changed\.includes\("package\.json"\)/);
+  assert.match(guard, /!changed\.includes\("package-lock\.json"\)/);
 });
