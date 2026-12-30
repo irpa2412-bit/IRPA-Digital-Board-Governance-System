@@ -172,6 +172,11 @@ test("prepares encrypted transfer instructions and enforces independent Finance 
   const initiated = await service.initiateBatch({ actor: initiatedBy, batchId: prepared.batch.id });
   assert.equal(initiated.batch.status, "AWAITING_FINAL_AUTHORIZATION");
   assert.equal(initiated.batch.initiatedByUid, initiatedBy.uid);
+  const rowAfterInitiation = await store.firestore.get("financeBankTransfers", prepared.transfers[0].id);
+  assert.equal(rowAfterInitiation.createdByUid, "finance-maker");
+  assert.equal(rowAfterInitiation.checkedByUid, "finance-checker");
+  assert.equal(rowAfterInitiation.initiatedByUid, "finance-initiator");
+  assert.equal(rowAfterInitiation.authorisedByUid, undefined);
   await assert.rejects(
     () => service.submitBatch({ actor: initiatedBy, batchId: prepared.batch.id }),
     error => error.code === "KCB_TRANSFER_AUTHORISER_NOT_INDEPENDENT"
