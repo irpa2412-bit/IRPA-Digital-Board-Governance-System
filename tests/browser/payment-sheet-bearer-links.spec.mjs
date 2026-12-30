@@ -186,7 +186,7 @@ test("forwarded authoriser link refuses a different signed-in user without discl
  await page.getByLabel("Password",{exact:true}).fill(fixture.password);
  await page.getByRole("button",{name:"Sign in",exact:true}).click();
  await expect(page.getByRole("heading",{name:"Authoriser review — confidential Payment Sheet"})).toBeVisible();
- await expect(page.getByRole("alert")).toContainText("not assigned to the signed-in account");
+ await expect(page.getByRole("alert")).toContainText("different assigned authoriser account");
  await expect(page.getByText("Payee One",{exact:true})).toHaveCount(0);
  await page.screenshot({path:test.info().outputPath("authoriser-forwarded-refused-phone.png"),fullPage:true});
  await page.setViewportSize({width:1440,height:900});
