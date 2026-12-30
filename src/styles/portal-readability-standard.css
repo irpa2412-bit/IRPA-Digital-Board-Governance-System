@@ -117,6 +117,46 @@
   -webkit-text-fill-color: #173b2d !important;
 }
 
+/* Procurement workflow-map stage cards: keep inactive white cards dark and active
+   navy cards light, including all child text despite the global button policy. */
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card {
+  color: #13213a !important;
+  -webkit-text-fill-color: #13213a !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card :is(.procurement-stage-number, .procurement-stage-status) {
+  color: #13213a !important;
+  -webkit-text-fill-color: #13213a !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card .procurement-stage-title {
+  color: #13213a !important;
+  -webkit-text-fill-color: #13213a !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card .procurement-stage-action {
+  color: #725400 !important;
+  -webkit-text-fill-color: #725400 !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card .procurement-stage-description {
+  color: #46536a !important;
+  -webkit-text-fill-color: #46536a !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card-active {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card-active .procurement-stage-title {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card-active .procurement-stage-action {
+  color: #f3d982 !important;
+  -webkit-text-fill-color: #f3d982 !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card-active .procurement-stage-description {
+  color: #e3e9f4 !important;
+  -webkit-text-fill-color: #e3e9f4 !important;
+}
+
+
 #root .app-shell .content-area:not(.dashboard-content-area) .page :where(a, .text-button) {
   color: var(--irpa-readable-action);
   -webkit-text-fill-color: var(--irpa-readable-action);
