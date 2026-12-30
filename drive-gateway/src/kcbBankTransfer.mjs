@@ -362,6 +362,22 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
   const declarationRecordId = async uid => "KCB-ACCESS-DECL-" + (await sha256Hex(new TextEncoder().encode(
     String(uid) + "|" + KCB_PAYMENT_ACCESS_DECLARATION_VERSION
   ))).slice(0, 40).toUpperCase();
+  const dispatchOutstandingRemindersCore = async actor => {
+    const batches = await firestore.list(COLLECTIONS.batches, "bank", "KCB Bank Tanzania", 100);
+    let sent = 0, failed = 0, examined = 0;
+    for (const batch of batches.slice(-100)) {
+      if (!openStatuses.has(String(batch.status || "").toUpperCase())) continue;
+      examined++;
+      const result = await notifyBatchParticipants(batch, { reminder: true, eventKey: "OUTSTANDING_" + String(batch.status || "UNKNOWN") });
+      sent += result.sent || 0;
+      failed += result.failed || 0;
+    }
+    await appendAudit("KCB-OUTSTANDING-REMINDERS", "KCB_OUTSTANDING_PAYMENT_REMINDERS_DISPATCHED", actor, {
+      batchesExamined: examined, emailsAccepted: sent, emailFailures: failed,
+      dispatchSource: actor?.uid === "GATEWAY_SCHEDULER" ? "SCHEDULED_WORKER" : "AUTHENTICATED_FINANCE"
+    });
+    return { ok: true, batchesExamined: examined, emailsAccepted: sent, emailFailures: failed, reminderIntervalHours: 24 };
+  };
 
   const privateGet = async id => {
     const bytes = await storage.get("payment-sheets/", String(id));
@@ -574,19 +590,10 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     },
     async dispatchOutstandingReminders({ actor }) {
       await requireFinance(actor);
-      const batches = await firestore.list(COLLECTIONS.batches, "bank", "KCB Bank Tanzania", 100);
-      let sent = 0, failed = 0, examined = 0;
-      for (const batch of batches.slice(-100)) {
-        if (!openStatuses.has(String(batch.status || "").toUpperCase())) continue;
-        examined++;
-        const result = await notifyBatchParticipants(batch, { reminder: true, eventKey: "OUTSTANDING_" + String(batch.status || "UNKNOWN") });
-        sent += result.sent || 0;
-        failed += result.failed || 0;
-      }
-      await appendAudit("KCB-OUTSTANDING-REMINDERS", "KCB_OUTSTANDING_PAYMENT_REMINDERS_DISPATCHED", actor, {
-        batchesExamined: examined, emailsAccepted: sent, emailFailures: failed
-      });
-      return { ok: true, batchesExamined: examined, emailsAccepted: sent, emailFailures: failed, reminderIntervalHours: 24 };
+      return dispatchOutstandingRemindersCore(actor);
+    },
+    async dispatchScheduledOutstandingReminders() {
+      return dispatchOutstandingRemindersCore({ uid: "GATEWAY_SCHEDULER" });
     },
 
     async eligibleSheets({ actor }) {
@@ -1020,6 +1027,25 @@ async function withKcbBankLock(ctx, key, operation) {
   await previous;
   try { return await operation(); }
   finally { release(); if (localKcbLocks.get(lockKey) === tail) localKcbLocks.delete(lockKey); }
+}
+
+export async function runKcbPaymentReminderSchedule(ctx) {
+  const service = createKcbBankTransferService({
+    firestore: ctx.firestore,
+    storage: ctx.storage,
+    audit: ctx.audit,
+    env: {
+      ...ctx.kcbBuni,
+      resolvePaymentFinanceAuthority: ctx.resolvePaymentFinanceAuthority,
+      paymentSheetActualDataGate: ctx.paymentSheetActualDataGate,
+      IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY: ctx.paymentSheetEncryptionKey,
+      resolvePaymentStaffEmail: ctx.resolvePaymentStaffEmail,
+      sendPaymentNotice: ctx.mailer?.sendPaymentNotice
+    },
+    fetchImpl: ctx.fetch || globalThis.fetch,
+    now: ctx.clock || (() => new Date())
+  });
+  return withKcbBankLock(ctx, "outstanding-reminders", () => service.dispatchScheduledOutstandingReminders());
 }
 
 export async function handleKcbBankTransferRoute(request, ctx) {
