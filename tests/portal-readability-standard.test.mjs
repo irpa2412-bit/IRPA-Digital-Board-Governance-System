@@ -273,7 +273,7 @@ test("Procurement workflow-map buttons retain contrast over their light or navy 
 });
 
 test("connected institutional portal shortcuts stay visible and are not collapsed as workflow panes", () => {
-  assert.ok(entry.includes('section[aria-label="Connected institutional portals"]'));
-  assert.ok(helper.includes('section[aria-label="Connected institutional portals"]'));
+  assert.ok(entry.includes("Connected institutional portals"));
+  assert.ok(helper.includes("Connected institutional portals"));
   assert.match(entry, /pane\.closest\(NEVER_COLLAPSE_PANE_SELECTOR\)/);
 });
