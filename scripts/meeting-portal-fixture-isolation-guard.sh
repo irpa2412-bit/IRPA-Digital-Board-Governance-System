@@ -644,6 +644,45 @@ const financeApprovalPathwayIntegration =
   financeApprovalPathwayRequired.every(path => changed.includes(path)) &&
   changed.length === financeApprovalPathwayIntegrationPaths.size &&
   changed.every(path => financeApprovalPathwayIntegrationPaths.has(path));
+// Root dependency manifests may change only for the exact high-severity Hono/tar remediation.
+let packageJsonReadabilityOnly = !changed.includes("package.json");
+if (changed.includes("package.json")) {
+  const baselinePackage = JSON.parse(execFileSync("git", ["show", `${base}:package.json`], { encoding: "utf8" }));
+  const currentPackage = JSON.parse(execFileSync("git", ["show", "HEAD:package.json"], { encoding: "utf8" }));
+  const normalizeTarOverride = value => {
+    const copy = structuredClone(value);
+    if (copy.overrides) copy.overrides.tar = "__TAR_SECURITY_OVERRIDE__";
+    return copy;
+  };
+  packageJsonReadabilityOnly =
+    baselinePackage.overrides?.tar === "8.1.0" &&
+    currentPackage.overrides?.tar === "8.2.3" &&
+    JSON.stringify(normalizeTarOverride(baselinePackage)) === JSON.stringify(normalizeTarOverride(currentPackage));
+}
+let packageLockSecurityPatchOnly = !changed.includes("package-lock.json");
+if (changed.includes("package-lock.json")) {
+  const baselineLock = JSON.parse(execFileSync("git", ["show", `${base}:package-lock.json`], { encoding: "utf8" }));
+  const currentLock = JSON.parse(execFileSync("git", ["show", "HEAD:package-lock.json"], { encoding: "utf8" }));
+  const normalizeSecurityPackages = value => {
+    const copy = structuredClone(value);
+    for (const path of ["node_modules/hono", "node_modules/tar"]) {
+      const entry = copy.packages?.[path];
+      if (entry) {
+        delete entry.version;
+        delete entry.resolved;
+        delete entry.integrity;
+      }
+    }
+    return copy;
+  };
+  packageLockSecurityPatchOnly =
+    baselineLock.packages?.["node_modules/hono"]?.version === "4.13.23" &&
+    currentLock.packages?.["node_modules/hono"]?.version === "4.13.26" &&
+    baselineLock.packages?.["node_modules/tar"]?.version === "8.1.0" &&
+    currentLock.packages?.["node_modules/tar"]?.version === "8.2.3" &&
+    JSON.stringify(normalizeSecurityPackages(baselineLock)) === JSON.stringify(normalizeSecurityPackages(currentLock));
+}
+
 const sharedFormOutputReadabilityPaths = new Set([
   "docs/approvals.md",
   "docs/portal-protection/records/board-members-portal.json",
@@ -781,44 +820,6 @@ const readabilityOnlyFiles = new Set([
   "tests/meeting-isolation-guard.test.mjs",
   "tests/portal-readability-standard.test.mjs"
 ]);
-// Root dependency manifests may change only for the exact high-severity Hono/tar remediation.
-let packageJsonReadabilityOnly = !changed.includes("package.json");
-if (changed.includes("package.json")) {
-  const baselinePackage = JSON.parse(execFileSync("git", ["show", `${base}:package.json`], { encoding: "utf8" }));
-  const currentPackage = JSON.parse(execFileSync("git", ["show", "HEAD:package.json"], { encoding: "utf8" }));
-  const normalizeTarOverride = value => {
-    const copy = structuredClone(value);
-    if (copy.overrides) copy.overrides.tar = "__TAR_SECURITY_OVERRIDE__";
-    return copy;
-  };
-  packageJsonReadabilityOnly =
-    baselinePackage.overrides?.tar === "8.1.0" &&
-    currentPackage.overrides?.tar === "8.2.3" &&
-    JSON.stringify(normalizeTarOverride(baselinePackage)) === JSON.stringify(normalizeTarOverride(currentPackage));
-}
-let packageLockSecurityPatchOnly = !changed.includes("package-lock.json");
-if (changed.includes("package-lock.json")) {
-  const baselineLock = JSON.parse(execFileSync("git", ["show", `${base}:package-lock.json`], { encoding: "utf8" }));
-  const currentLock = JSON.parse(execFileSync("git", ["show", "HEAD:package-lock.json"], { encoding: "utf8" }));
-  const normalizeSecurityPackages = value => {
-    const copy = structuredClone(value);
-    for (const path of ["node_modules/hono", "node_modules/tar"]) {
-      const entry = copy.packages?.[path];
-      if (entry) {
-        delete entry.version;
-        delete entry.resolved;
-        delete entry.integrity;
-      }
-    }
-    return copy;
-  };
-  packageLockSecurityPatchOnly =
-    baselineLock.packages?.["node_modules/hono"]?.version === "4.13.23" &&
-    currentLock.packages?.["node_modules/hono"]?.version === "4.13.26" &&
-    baselineLock.packages?.["node_modules/tar"]?.version === "8.1.0" &&
-    currentLock.packages?.["node_modules/tar"]?.version === "8.2.3" &&
-    JSON.stringify(normalizeSecurityPackages(baselineLock)) === JSON.stringify(normalizeSecurityPackages(currentLock));
-}
 const readabilityOnlyChange = changed.includes("src/styles/portal-readability-standard.css") &&
   changed.every(path => readabilityOnlyFiles.has(path)) && packageJsonReadabilityOnly;
 
