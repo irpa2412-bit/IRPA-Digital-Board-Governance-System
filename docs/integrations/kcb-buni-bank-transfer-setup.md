@@ -111,6 +111,8 @@ Every bank-transfer batch must record four separate, authenticated officers. One
 3. **Transfer initiated by** — a third Finance officer who initiates the checked batch for final authorisation. This stage records the initiation and does not send a request to the bank.
 4. **Authorised by** — a fourth Finance officer who independently reviews the batch, types the exact final confirmation phrase, and authorises release. The final authoriser must differ from the preparer, checker and initiator. Only after this decision does the Gateway make the configured KCB submission request.
 
+Every KCB Gateway operation also requires a verified Firebase ID token containing Firebase's `firebase.sign_in_second_factor` claim. A merely enrolled factor is insufficient: the current sign-in must have completed the second factor. The same gate applies to Finance users and any other officer accessing KCB bank-operation routes; absent proof is rejected with `KCB_BANK_OPERATIONS_2FA_REQUIRED`.
+
 The Gateway enforces each stage server-side, not only in the interface. It records each officer UID and timestamp on the batch and writes separate audit events. The batch role register exposes the four roles distinctly. The approved transfer snapshot is revalidated at initiation and final authorisation; any changed row, amount, currency, source hash or beneficiary ciphertext blocks progression.
 
 This is an IRPA four-person control and does not replace KCB's own mandate, signing rules or any bank-side authorisation step required by the subscribed KCB product. A KCB request response is not proof of settlement; reconciliation remains separate. Existing UNKNOWN-state handling and no-automatic-retry behaviour remain in force.
