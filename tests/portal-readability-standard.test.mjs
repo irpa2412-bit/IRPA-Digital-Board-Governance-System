@@ -212,7 +212,9 @@ test("entire workspace collapse ribbon toggles on pointer and keyboard interacti
   for (const fragment of [
     'bar.dataset.irpaPaneCollapseRibbon = "true"',
     'bar.setAttribute("role", "group")',
+    'bar.setAttribute("aria-roledescription", "Workspace pane controls")',
     'bar.setAttribute("tabindex", "0")',
+    'bar.setAttribute("aria-label", "Collapse or expand " + heading.text + " section")',
     'target?.closest("[data-irpa-pane-collapse-ribbon]")',
     'const activatePaneRibbon = (ribbon, event) =>',
     'event.key !== "Enter" && event.key !== " "',
@@ -230,6 +232,7 @@ test("Payment Sheet authorisation status and error text use theme-aware high-con
   assert.match(css, /section\[data-testid="payment-sheet-authorisation-pane"\] :is\(p\[role="status"\], p\[role="alert"\]\) \{[^}]*color: var\(--text, #f4f8f6\) !important/s);
   assert.match(css, /payment-sheet-authorisation-heading \{[^}]*-webkit-text-fill-color: var\(--text, #f4f8f6\) !important/s);
   assert.match(css, /section\[data-testid="payment-sheet-authorisation-pane"\] :is\(p\[role="status"\], p\[role="alert"\]\) \{[^}]*-webkit-text-fill-color: var\(--text, #f4f8f6\) !important/s);
+  assert.match(css, /section\[data-testid="payment-sheet-authorisation-pane"\] :is\(p\[role="status"\], p\[role="alert"\]\) \{[^}]*font-weight: 600 !important;[^}]*line-height: 1\.5 !important;/s);
   assert.doesNotMatch(css, /payment-sheet-authorisation-heading \{[^}]*color: #ffffff !important/s);
   assert.doesNotMatch(css, /data-testid="payment-sheet-authorisation-pane"[^}]*:is\(h1,h2,h3,h4,h5,h6\)/s);
 });
