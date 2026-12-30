@@ -1187,6 +1187,15 @@ table td{color:var(--text)}
   opacity: 1 !important;
   line-height: 1.5;
 }
+/* Payment Sheet authorisation content uses the dark raised theme surface
+   even when the surrounding portal canvas is light. The generic muted-text
+   token above is intended for light cards and is insufficient on this surface.
+   Apply the active theme text token to all readable text inside this pane. */
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content [data-testid="payment-sheet-authorisation-pane"] :is(h1,h2,h3,h4,h5,h6,p,li,small,strong,em,b,label,legend,.eyebrow,.muted,.hint,.help-text,.field-help,.panel-description,.table-subtext) {
+  color: var(--text) !important;
+  -webkit-text-fill-color: var(--text) !important;
+  opacity: 1 !important;
+}
 #root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content :is(input:not([type=checkbox]):not([type=radio]),select,textarea,.table-search) {
   min-height: 42px;
   background: #ffffff !important;

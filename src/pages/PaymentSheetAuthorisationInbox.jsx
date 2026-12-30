@@ -9,7 +9,7 @@ import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmat
 const panel={width:"calc(100% - 24px)",maxWidth:1100,boxSizing:"border-box",margin:"14px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
 const input={width:"100%",boxSizing:"border-box",padding:9,border:"1px solid var(--border)",borderRadius:7,background:"var(--surface)",color:"var(--text)"};
-const statusText={color:"#f4f8f6",WebkitTextFillColor:"#f4f8f6",opacity:1};
+const statusText={color:"var(--text)",WebkitTextFillColor:"var(--text)",opacity:1};
 
 export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
  const [available,setAvailable]=useState(false),[authority,setAuthority]=useState(null),[tasks,setTasks]=useState([]),[availabilityReason,setAvailabilityReason]=useState("Sign in to check whether you have Payment Sheet authorisation tasks.");

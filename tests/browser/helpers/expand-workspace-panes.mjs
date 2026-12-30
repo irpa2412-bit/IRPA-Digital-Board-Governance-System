@@ -1,4 +1,3 @@
-/* global IntersectionObserver */
 import { expect } from "@playwright/test";
 
 const PANE_SELECTOR = ".panel, .module-panel, .welcome-panel";
@@ -69,20 +68,6 @@ export async function expandAllWorkspacePanes(page) {
       )];
 
       const inspect = (toggle) => {
-        // A nested pane inside a collapsed parent is not yet a reachable control.
-        // Expand its outermost collapsed ancestor first; otherwise its own
-        // bounding box can be non-zero while the parent clips it completely.
-        const ownPane = toggle.closest('[data-irpa-pane-enhanced="true"]');
-        let parentPane = ownPane?.parentElement?.closest('[data-irpa-pane-enhanced="true"]') || null;
-        while (parentPane && workspace.contains(parentPane)) {
-          const parentToggle = parentPane.querySelector(
-            ':scope > .irpa-workspace-pane-collapse-bar > [data-irpa-pane-collapse-toggle]'
-          );
-          if (parentToggle?.getAttribute("aria-expanded") === "false") {
-            return { reachable: false, hiddenReason: "inside-collapsed-parent-pane" };
-          }
-          parentPane = parentPane.parentElement?.closest('[data-irpa-pane-enhanced="true"]') || null;
-        }
         let node = toggle;
         let hiddenReason = null;
         while (node && node !== workspace) {
@@ -179,139 +164,86 @@ export async function expandAllWorkspacePanes(page) {
           ancestor = ancestor.parentElement;
         }
 
-        // Scroll nested panes from the innermost scrollport outward. The
-        // usable region is each scrollport's intersection with the viewport;
-        // using the full scrollport rectangle is wrong when the app shell has
-        // itself been moved partly beneath the sticky header.
+        // Reveal through inner table/panel scrollports first.
         scrollableAncestors.forEach(({element:container,scrollsX,scrollsY}) => {
           const targetRect = element.getBoundingClientRect();
           const containerRect = container.getBoundingClientRect();
-          const left = Math.max(containerRect.left + container.clientLeft + 8, 8);
-          const right = Math.min(containerRect.left + container.clientLeft + container.clientWidth - 8, window.innerWidth - 8);
-          const top = Math.max(containerRect.top + container.clientTop + 8, 8);
-          const bottom = Math.min(containerRect.top + container.clientTop + container.clientHeight - 8, window.innerHeight - 8);
-          if (scrollsX && right > left) {
+          if (scrollsX) {
+            const left = containerRect.left + container.clientLeft + 8;
+            const right = left + container.clientWidth - 16;
             if (targetRect.left < left) container.scrollLeft -= left - targetRect.left;
             else if (targetRect.right > right) container.scrollLeft += targetRect.right - right;
           }
-          if (scrollsY && bottom > top) {
+          if (scrollsY) {
+            const top = containerRect.top + container.clientTop + 8;
+            const bottom = top + container.clientHeight - 16;
             if (targetRect.top < top) container.scrollTop -= top - targetRect.top;
             else if (targetRect.bottom > bottom) container.scrollTop += targetRect.bottom - bottom;
           }
         });
 
-        // The document element can be the page scroll root even when its
-        // computed overflow is "visible". Include it whenever the document
-        // has a real scroll range so the same measured ancestor pass handles
-        // both nested and document scrolling.
-        const scrollRoot = document.scrollingElement;
-        if (scrollRoot && scrollRoot.scrollHeight > scrollRoot.clientHeight + 1
-          && !scrollableAncestors.some(item => item.element === scrollRoot)) {
-          scrollableAncestors.push({
-            element: scrollRoot,
-            scrollsX: scrollRoot.scrollWidth > scrollRoot.clientWidth + 1,
-            scrollsY: scrollRoot.scrollHeight > scrollRoot.clientHeight + 1
-          });
+        // On phone layouts, .main-area is the primary scrolling element.
+        // It is not guaranteed to have been detected above while its layout
+        // is still settling, so explicitly reveal against that scrollport too.
+        const mainArea = document.querySelector("#root .app-shell .main-area");
+        if (mainArea) {
+          const targetRect = element.getBoundingClientRect();
+          const mainRect = mainArea.getBoundingClientRect();
+          if (mainArea.scrollHeight > mainArea.clientHeight + 1) {
+            const top = mainRect.top + mainArea.clientTop + 8;
+            const bottom = top + mainArea.clientHeight - 16;
+            if (targetRect.top < top) mainArea.scrollTop -= top - targetRect.top;
+            else if (targetRect.bottom > bottom) mainArea.scrollTop += targetRect.bottom - bottom;
+          }
+          if (mainArea.scrollWidth > mainArea.clientWidth + 1) {
+            const left = mainRect.left + mainArea.clientLeft + 8;
+            const right = left + mainArea.clientWidth - 16;
+            if (targetRect.left < left) mainArea.scrollLeft -= left - targetRect.left;
+            else if (targetRect.right > right) mainArea.scrollLeft += targetRect.right - right;
+          }
         }
 
-        // After correcting nested scrollports, adjust the outer page only
-        // when the control is still outside the actual viewport. This avoids
-        // a second blind scrollIntoView pass while still bringing controls
-        // below or above the fold into view on the document scroll root.
-        const afterAncestorScroll = element.getBoundingClientRect();
-        let nextWindowTop = window.scrollY;
-        let nextWindowLeft = window.scrollX;
-        if (afterAncestorScroll.top < 8) nextWindowTop += afterAncestorScroll.top - 8;
-        else if (afterAncestorScroll.bottom > window.innerHeight - 8) {
-          nextWindowTop += afterAncestorScroll.bottom - window.innerHeight + 8;
+        element.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+        const finalRect = element.getBoundingClientRect();
+        if (finalRect.top < 12) window.scrollBy(0, finalRect.top - 12);
+        else if (finalRect.bottom > window.innerHeight - 12) {
+          window.scrollBy(0, finalRect.bottom - window.innerHeight + 12);
         }
-        if (afterAncestorScroll.left < 8) nextWindowLeft += afterAncestorScroll.left - 8;
-        else if (afterAncestorScroll.right > window.innerWidth - 8) {
-          nextWindowLeft += afterAncestorScroll.right - window.innerWidth + 8;
-        }
-        if (nextWindowTop !== window.scrollY || nextWindowLeft !== window.scrollX) {
-          window.scrollTo({
-            top: Math.max(0, nextWindowTop),
-            left: Math.max(0, nextWindowLeft),
-            behavior: "instant"
-          });
+        if (finalRect.left < 8) window.scrollBy(finalRect.left - 8, 0);
+        else if (finalRect.right > window.innerWidth - 8) {
+          window.scrollBy(finalRect.right - window.innerWidth + 8, 0);
         }
       });
 
-      // The explicit ancestor-scroll pass above is authoritative. Do not
-      // invoke Playwright's secondary scrollIntoViewIfNeeded here: it can
-      // re-align a nested scrollport behind fixed application chrome after the
-      // measured ancestor positions have been corrected. The real viewport
-      // and visibility assertions below remain mandatory.
+      // The explicit ancestor-scroll pass above is authoritative. Playwright's
+      // secondary scrollIntoViewIfNeeded can re-align a nested scrollport behind
+      // the fixed application chrome, so do not undo that measured position.
       await toggle.evaluate(element => new Promise(resolve => {
-        window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
       }));
-      // A window-bounds check alone is insufficient: IntersectionObserver
-      // also accounts for clipping by nested overflow/paint containment
-      // ancestors, which is what Playwright's toBeInViewport assertion uses.
-      fullyInViewport = await toggle.evaluate((element) => new Promise(resolve => {
-        const observer = new IntersectionObserver(entries => {
-          observer.disconnect();
-          resolve(entries[0]?.intersectionRatio > 0);
-        }, { threshold: 0 });
-        observer.observe(element);
-      }));
+      fullyInViewport = await toggle.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0
+          && rect.top >= -1 && rect.left >= -1
+          && rect.bottom <= window.innerHeight + 1
+          && rect.right <= window.innerWidth + 1;
+      });
       if (fullyInViewport) break;
       await page.waitForTimeout(80);
     }
-    const viewportDiagnostic = await toggle.evaluate(async (element) => {
+    const viewportDiagnostic = await toggle.evaluate((element) => {
       const rect = element.getBoundingClientRect();
       const mainArea = document.querySelector("#root .app-shell .main-area");
       const mainRect = mainArea?.getBoundingClientRect();
       return {
         button: { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left, width: rect.width, height: rect.height },
-        viewport: { width: window.innerWidth, height: window.innerHeight, scrollX: window.scrollX, scrollY: window.scrollY },
-        scrollRoot: document.scrollingElement ? {
-          tag: document.scrollingElement.tagName,
-          scrollTop: document.scrollingElement.scrollTop,
-          clientHeight: document.scrollingElement.clientHeight,
-          scrollHeight: document.scrollingElement.scrollHeight,
-          overflowX: getComputedStyle(document.scrollingElement).overflowX,
-          overflowY: getComputedStyle(document.scrollingElement).overflowY
-        } : null,
-        mainArea: mainRect ? { top: mainRect.top, bottom: mainRect.bottom, scrollTop: mainArea.scrollTop, clientHeight: mainArea.clientHeight, scrollHeight: mainArea.scrollHeight } : null,
-        intersection: await new Promise(resolve => {
-          const observer = new IntersectionObserver(entries => {
-            observer.disconnect();
-            resolve({ ratio: entries[0]?.intersectionRatio ?? 0, rect: entries[0]?.intersectionRect ? {
-              top: entries[0].intersectionRect.top, right: entries[0].intersectionRect.right,
-              bottom: entries[0].intersectionRect.bottom, left: entries[0].intersectionRect.left
-            } : null });
-          }, { threshold: 0 });
-          observer.observe(element);
-        }),
-        clippingAncestors: (() => {
-          const chain = [];
-          let node = element.parentElement;
-          while (node && node !== document.documentElement) {
-            const style = getComputedStyle(node);
-            const rect = node.getBoundingClientRect();
-            const clipsX = /(hidden|clip|auto|scroll)/.test(style.overflowX);
-            const clipsY = /(hidden|clip|auto|scroll)/.test(style.overflowY);
-            if (clipsX || clipsY || style.contain.includes("paint") || style.clipPath !== "none") {
-              chain.push({ tag: node.tagName, id: node.id, className: String(node.className || "").slice(0, 140),
-                overflowX: style.overflowX, overflowY: style.overflowY, contain: style.contain, clipPath: style.clipPath,
-                rect: { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left },
-                client: { width: node.clientWidth, height: node.clientHeight },
-                scroll: { width: node.scrollWidth, height: node.scrollHeight, left: node.scrollLeft, top: node.scrollTop } });
-            }
-            node = node.parentElement;
-          }
-          return chain;
-        })()
+        viewport: { width: window.innerWidth, height: window.innerHeight, scrollY: window.scrollY },
+        mainArea: mainRect ? { top: mainRect.top, bottom: mainRect.bottom, scrollTop: mainArea.scrollTop, clientHeight: mainArea.clientHeight, scrollHeight: mainArea.scrollHeight } : null
       };
     });
     if (!fullyInViewport) {
       throw new Error("The pane EXPAND control could not be brought fully into the viewport: " + JSON.stringify(viewportDiagnostic));
     }
-    // Re-resolve the locator after app scroll/layout effects, then use
-    // Playwright's native scroll on the current control before asserting.
-    await toggle.scrollIntoViewIfNeeded();
     await expect(toggle, "the pane EXPAND control must be inside the viewport").toBeInViewport();
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");

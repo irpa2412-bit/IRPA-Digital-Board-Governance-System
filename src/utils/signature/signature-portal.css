@@ -278,11 +278,3 @@
   opacity: 1 !important;
 }
 
-/* The Payment Sheet authorisation region is rendered by its own page
-   component, outside the Signature Platform root. Scope the contrast repair
-   to that named region's status/error copy only. */
-[aria-label="Payment Sheet authorisation pane"] :is(p, [role="status"], [role="alert"]) {
-  color: #f4f8f6 !important;
-  -webkit-text-fill-color: #f4f8f6 !important;
-  opacity: 1 !important;
-}
