@@ -1272,6 +1272,12 @@ async function createFeatureModuleContext(moduleName, env) {
     },
     resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
+    resolvePaymentStaffEmail: async uid => {
+      const account = await getFirebaseAuthUserByUid(env, String(uid || ""));
+      const email = String(account?.email || "").trim().toLowerCase();
+      if (!account || account.disabled === true || account.emailVerified !== true || !email) return null;
+      return { email, emailVerified: true, disabled: false };
+    },
     ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail,resolvePaymentSheetAuthoriserUid} : {}),
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
@@ -1405,6 +1411,17 @@ async function createFeatureModuleContext(moduleName, env) {
         const text=introduction+"\n\n"+(isAuthoriser?"Open the Payment Sheet authorisation page":"Open the secure payment-sheet link")+": "+link;
         const result=await smtpSend(env,{to:recipient,subject,text,html,fromName:"IRPA Digital Signing"});
         return {accepted:true,result:String(result||"").slice(0,120)};
+      }} : {}),
+      ...(moduleName === "kcb-bank-transfer" ? {sendPaymentNotice: async message => {
+        const recipient = validateRecipient(message?.email);
+        const subject = validateMailHeader(message?.subject || "IRPA payment workflow notification", "Subject");
+        const text = String(message?.text || "").slice(0, 12000);
+        if (!recipient || !subject.trim() || !text.trim() || /[\r\n]/.test(subject)) {
+          throw new Error("A verified recipient, valid subject and payment notification text are required.");
+        }
+        const html = "<div style=\"font-family:Arial,sans-serif;line-height:1.6;color:#1f2937\"><pre style=\"font-family:Arial,sans-serif;white-space:pre-wrap\">" + escapeMailHtml(text) + "</pre></div>";
+        const result = await smtpSend(env, { to: recipient, subject, text, html, fromName: "IRPA Finance" });
+        return { accepted: true, messageId: String(result || "").slice(0, 160) };
       }} : {})    }),
     appUrl:String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\/$/,""),
     clock: () => new Date(),
