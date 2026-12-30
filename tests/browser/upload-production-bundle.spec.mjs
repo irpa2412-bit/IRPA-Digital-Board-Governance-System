@@ -2,7 +2,17 @@ import { test, expect } from "@playwright/test";
 
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { mockLoginContext } from "./helpers/mock-access-authority-session.mjs";
-import { expandAllWorkspacePanes } from "./helpers/expand-workspace-panes.mjs";
+
+async function expandUploadWorkspace(page) {
+  const uploadPanel = page.locator(".controlled-document-upload-panel");
+  const pane = uploadPanel.locator("xpath=ancestor-or-self::*[@data-irpa-pane-enhanced='true'][1]");
+  const toggle = pane.locator(".irpa-workspace-pane-collapse-bar > [data-irpa-pane-collapse-toggle]");
+  if (await toggle.count()) {
+    await expect(toggle).toBeVisible();
+    if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  }
+}
 
 const fixtureEmail = "irpa-browser-fixture-admin@example.test";
 const fixturePassword = "FixtureOnly-Password-2026!";
@@ -113,7 +123,7 @@ test("production minified bundle completes authenticated Create Drive file with 
   await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
   await page.getByRole("button", { name: "Sign In Securely" }).click();
   await expect(page.locator(".topbar h2")).toContainText("Authorization", { timeout: 45000 });
-  await expandAllWorkspacePanes(page);
+  await expandUploadWorkspace(page);
   await expect(page.getByText("CONTROLLED DOCUMENT UPLOAD")).toBeVisible({ timeout: 30000 });
   await page.getByPlaceholder("Enter document title").fill("Upload Runtime Browser Fixture");
   await page.getByLabel("Document Type").selectOption("Governance");

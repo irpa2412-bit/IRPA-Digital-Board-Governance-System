@@ -190,6 +190,7 @@ test("forwarded authoriser link refuses a different signed-in user without discl
 });
 
 test("forwarded authoriser invitation cannot open confidential rows without sign-in",async({page})=>{
+ await page.setViewportSize(test.info().project.name==="laptop-1440x900"?{width:1440,height:900}:{width:390,height:844});
  let openRequests=0,rowReads=0,decisionWrites=0;
  await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{openRequests++;await route.fulfill({status:401,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:false,code:"AUTH_REQUIRED",error:"Authentication is required."})});});
  await page.route("**/api/payment-sheets/PAY-test1234/authoriser/rows",async route=>{rowReads++;await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED"})});});
@@ -203,8 +204,8 @@ test("forwarded authoriser invitation cannot open confidential rows without sign
  await expect(page.getByText("Payee One")).toHaveCount(0);
  await expect(page.getByLabel("Decision for Payee One")).toHaveCount(0);
  await page.screenshot({path:test.info().outputPath("authoriser-login-required-phone.png"),fullPage:true});
- await page.setViewportSize({width:1440,height:900});
- await page.screenshot({path:test.info().outputPath("authoriser-login-required-laptop.png"),fullPage:true});
+ await page.setViewportSize(test.info().project.name==="laptop-1440x900"?{width:390,height:844}:{width:1440,height:900});
+ await page.screenshot({path:test.info().outputPath(test.info().project.name==="laptop-1440x900"?"authoriser-login-required-phone.png":"authoriser-login-required-laptop.png"),fullPage:true});
 });
 
 test("a legacy authoriser payment session alone cannot expose signed rows or submit decisions",async({page})=>{
