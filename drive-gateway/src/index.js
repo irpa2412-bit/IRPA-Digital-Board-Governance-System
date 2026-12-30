@@ -1364,6 +1364,7 @@ async function createFeatureModuleContext(moduleName, env) {
                   :"A payment-sheet signing update is available. Open the secure IRPA link to review it.";
         const html='<p>'+escapeMailHtml(introduction)+'</p><p><a href="'+escapeMailHtml(link)+'">'+(isAuthoriser?"Open the Payment Sheet authorisation page":"Open the secure payment-sheet link")+'</a></p>';
         const subject=kind==="signer"?"Payment details — payee signature requested":kind==="owner"?"Payment confirmation — requester action required":isAuthoriser?"Payment Sheet authorisation — your signature required":isRequesterReturn?"Payment Sheet returned to requester — action required":"Payment sheet signature update";
+        const text=introduction+"\n\n"+(isAuthoriser?"Open the Payment Sheet authorisation page":"Open the secure payment-sheet link")+": "+link;
         const result=await smtpSend(env,{to:recipient,subject,text,html,fromName:"IRPA Digital Signing"});
         return {accepted:true,result:String(result||"").slice(0,120)};
       }} : {})    }),
