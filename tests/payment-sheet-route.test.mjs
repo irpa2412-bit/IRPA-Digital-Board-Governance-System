@@ -111,6 +111,12 @@ test("payee links remain login-free and authoriser links open through authentica
  assert.doesNotMatch(signerBranch,/Authorization:/,"the payee signer-token route does not attach a Firebase login token");
  assert.doesNotMatch(signerBranch,/password|loginWithEmail|loginWithGoogle/i,"the payee signer-token path does not request credentials");
  assert.match(authoriser,/Sign in and continue/i);
+ assert.match(authoriser,/loginWithGoogle/,"Google sign-in returns to the same authoriser route");
+ assert.match(authoriser,/loginWithEmail/,"the existing sign-in method remains available");
+ assert.match(authoriser,/getMySignatureProfile/,"the saved profile signature is used");
+ assert.doesNotMatch(authoriser,/<canvas/i,"authorisation does not accept a newly drawn signature");
+ assert.match(authoriser,/CONFIRM MY SIGNATURE AND AUTHORIZE/);
+ assert.match(authoriser,/Sign out/,"shared-device sign-out remains available");
  assert.match(authoriser,/ACCESS_DECLARATION_TEXT/);
  assert.match(authoriser,/authoriser\/access-declaration/);
  assert.ok(inbox.includes('sheetId?gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser/open"'));
