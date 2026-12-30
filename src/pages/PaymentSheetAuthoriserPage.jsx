@@ -18,7 +18,7 @@ const terminalStatuses=new Set(["AUTHORISED","REJECTED","PARTIALLY_AUTHORISED"])
 export default function PaymentSheetAuthoriserPage({sheetId=""}){
  sheetId=String(sheetId||"").trim();
  const validSheetId=/^[A-Za-z0-9_-]{8,80}$/.test(sheetId);
- const [authReady,setAuthReady]=useState(false),[user,setUser]=useState(null);
+ const [authReady,setAuthReady]=useState(false),[user,setUser]=useState(null),[showLogin,setShowLogin]=useState(false);
  const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[authBusy,setAuthBusy]=useState(false),[authError,setAuthError]=useState("");
  const [recoveryStep,setRecoveryStep]=useState("idle"),[recoveryConfirmation,setRecoveryConfirmation]=useState(null),[recoveryCode,setRecoveryCode]=useState(""),[maskedPhone,setMaskedPhone]=useState("");
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -56,7 +56,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
      if(!cancelled){setDeclarationRequired(true);setSheet(null);setRows([]);setComplete(false);}
      return;
     }
-    if(!opened.ok||openedData.ok!==true)throw new Error(openedData.error||"The signed-in account is not the selected current authoriser for this Payment Sheet.");
+    if(!opened.ok||openedData.ok!==true){const code=String(openedData.code||"");if(code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH"||code==="PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN")throw new Error("ACCESS REFUSED: This link belongs to a different assigned authoriser account. Sign in with the currently delegated IRPA account. This link remains available.");if(code==="PAYMENT_SHEET_AUTHORISER_REQUIRED"||code==="PAYMENT_SHEET_ED_DELEGATION_REQUIRED")throw new Error("ACCESS REFUSED: This account does not currently have delegated Payment Sheet authorisation. The link remains available if the current delegation is restored or the requester assigns you.");throw new Error(openedData.error||"ACCESS REFUSED: This account cannot open this Payment Sheet.");}
     const task=openedData.task||{};
     if(cancelled)return;
     setDeclarationRequired(false);setSheet(task);setRows(Array.isArray(task.rows)?task.rows:[]);
@@ -137,8 +137,9 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
  if(!validSheetId)return <main style={panel} role="alert">This authoriser invitation is invalid. Ask the requester to resend the confidential Payment Sheet email.</main>;
  if(!authReady)return <main style={panel}><p role="status">Checking your IRPA sign-in…</p></main>;
  if(!user)return <main style={panel}>
-  <h2>Sign in and continue to review the confidential Payment Sheet</h2>
-  <p>The email link identifies this document only. It does not open the document or authorise a payment. Sign in with the IRPA account currently assigned as the Executive Director or active ED delegate.</p>
+  <p>PLEASE LOGIN TO IRPA-DBGS BEFORE OPENING THIS LINK</p>
+  {!showLogin&&<button type="button" style={button} onClick={()=>setShowLogin(true)}>Login</button>}
+  {showLogin&&<>
   {authError&&<p role="alert">{authError}</p>}
   {recoveryStep==="idle"&&<form onSubmit={signIn}>
    <label htmlFor="payment-authoriser-email">IRPA registered email</label>
@@ -156,6 +157,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
   </section>}
   {recoveryStep==="sent"&&<p role="status">Password setup/reset email sent. Complete it, return to this same invitation link, and sign in to continue with this Payment Sheet.</p>}
   <div id="password-reset-recaptcha"/>
+  </>}
  </main>;
 
  return <main style={panel} data-payment-sheet-authoriser-page="true">

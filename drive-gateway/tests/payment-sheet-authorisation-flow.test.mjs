@@ -512,3 +512,41 @@ test("Gateway exposes the authorised Finance inbox only after fresh identity ver
  assert.equal(payload.tasks.length,1);
  assert.equal(payload.tasks[0].id,ID);
 });
+
+
+test("authoriser link is not consumed by signed-out, wrong-account or temporarily undelegated opens",async()=>{
+ const {meta,storage}=await setup();
+ let user=null,authorityResult=null;
+ const ctx={
+  firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  authenticate:async()=>user,verifyFreshEmail:async value=>value,
+  resolvePaymentSheetAuthoriser:async()=>authorityResult,corsHeaders:()=>({})
+ };
+ const url="https://gateway.test/api/payment-sheets/"+ID+"/authoriser/open";
+ const open=()=>handlePaymentSheetRoute(new Request(url,{headers:{"x-test-uid":user?.uid||""}}),ctx);
+ let stored=await meta.get("paymentSheets",ID);
+ stored.authoriserTokenExpiresAt="2020-01-01T00:00:00.000Z";
+ await meta.update("paymentSheets",ID,stored);
+ assert.equal((await open()).status,401,"signed-out access is refused");
+ user={uid:"other-user",email:"other@example.org",emailVerified:true};
+ authorityResult={uid:"other-user",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-1",delegationId:"grant-1"};
+ assert.equal((await open()).status,403,"wrong signed-in account is refused");
+ stored=await meta.get("paymentSheets",ID);
+ assert.equal(stored.authoriserUid,"ed-1");
+ assert.equal(stored.authoriserTokenStatus,undefined);
+ user={uid:"ed-1",email:"ed@example.org",emailVerified:true};authorityResult=null;
+ assert.equal((await open()).status,403,"temporarily missing delegation is refused");
+ stored=await meta.get("paymentSheets",ID);
+ assert.equal(stored.authoriserUid,"ed-1","temporary refusal does not cancel the assignment");
+ authorityResult=authority;
+ const valid=await open();
+ assert.equal(valid.status,200,"the same link works when the assigned UID has current authority again");
+ assert.equal((await valid.json()).task.id,ID);
+});
+
+test("authoriser signed-out page shows the exact login prompt and withholds document UI until login",()=>{
+ const page=readFileSync(new URL("../../src/pages/PaymentSheetAuthoriserPage.jsx",import.meta.url),"utf8");
+ assert.ok(page.includes("PLEASE LOGIN TO IRPA-DBGS BEFORE OPENING THIS LINK"));
+ assert.ok(page.includes(">Login</button>"));
+ assert.ok(page.includes("ACCESS REFUSED: This link belongs to a different assigned authoriser account."));
+});

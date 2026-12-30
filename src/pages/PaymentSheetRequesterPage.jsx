@@ -100,7 +100,7 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
     <p>Selected authoriser: <strong>{record.authoriserEmail}</strong></p>
     <button type="button" style={button} disabled={authoriserBusy} onClick={sendForAuthorization}>{authoriserBusy?"Sending…":"SEND FOR AUTHORIZATION"}</button>
    </section>}
-   {record.authoriserLinkDeliveryStatus==="SENT"&&<p role="status">Sent for authorisation to {record.authoriserEmail}.</p>}
+   {record.authoriserLinkDeliveryStatus==="SENT"&&<section aria-label="Pending authorisation request" style={{margin:"12px 0",padding:12,border:"1px solid var(--border)",borderRadius:8}}><p role="status">Authorization request pending with {record.authoriserEmail}.</p>{(record.rows||[]).some(row=>row.status==="SIGNED")&&<button type="button" style={button} disabled={authoriserBusy} onClick={sendForAuthorization}>{authoriserBusy?"Resending…":"RESEND AUTHORIZATION EMAIL"}</button>}</section>}
    {!record.canReassignAuthoriser&&record.authoriserStatus!=="ASSIGNED"&&<p role="status">Payee signatures are pending. If no authorised officer matches the nominated email, this sheet returns here for reassignment after a payee signs.</p>}
    <div style={{display:"flex",gap:8,flexWrap:"wrap",margin:"10px 0"}}><button type="button" style={button} onClick={()=>downloadFullSheet("source")}>Download full source sheet</button><button type="button" style={button} onClick={()=>downloadFullSheet("compiled")}>Download compiled sheet</button></div>
    <div style={{overflowX:"auto"}}>
