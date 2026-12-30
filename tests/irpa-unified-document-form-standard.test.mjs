@@ -185,5 +185,5 @@ test("form document output omits unpopulated optional fields and keeps the three
   assert.match(outputActions, /fontSize: 14/);
   assert.match(readabilityCss, /\.irpa-form-output-actions > button \{[\s\S]*?background: #155b3b !important/);
   assert.match(readabilityCss, /\.irpa-form-output-actions > button:focus-visible/);
-  assert.match(readabilityCss, /@media \\(max-width: 600px\\)[\\s\\S]*?\\.irpa-form-output-actions > button/);
+  assert.match(readabilityCss, /@media \(max-width: 600px\)[\s\S]*?\.irpa-form-output-actions > button/);
 });
