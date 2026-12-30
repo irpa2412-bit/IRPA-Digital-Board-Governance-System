@@ -144,6 +144,109 @@ function methodConfig(method) { return METHODS[method] || METHODS["Request for Q
 function requireStatus(record,status,message) {
   if(record.status!==status) throw fail(message||"This procurement action is not open at the current workflow stage.",409,"PROCUREMENT_STAGE_CONFLICT");
 }
+
+function procurementMethodFromAuthorization(value) {
+  const method=clean(value);
+  if(["Open Tender","Competitive Tender"].includes(method)) return "Competitive Tender";
+  if(["Competitive Quotations","Request for Quotations"].includes(method)) return "Request for Quotations";
+  if(["Single Source (justification required)","Direct Procurement"].includes(method)) return "Direct Procurement";
+  if(["Framework / Existing Contract","Framework Contract"].includes(method)) return "Framework Contract";
+  return "Request for Quotations";
+}
+async function resolveApprovedFaf(ctx,reference,procurementAmount) {
+  const ref=clean(reference);
+  if(!ref) throw fail("Procurement authorization requires the originating approved Funds Availability Confirmation reference.",409,"PROCUREMENT_FAF_REFERENCE_REQUIRED");
+  let rows=await ctx.firestore.list("staffFormWorkflowRequests","reference",ref,10);
+  if(!rows.length){const byId=await ctx.firestore.get("staffFormWorkflowRequests",ref);if(byId)rows=[byId];}
+  if(rows.length!==1) throw fail(rows.length?"The FAF reference is ambiguous. Use the exact unique system reference.":"The originating FAF could not be found in the authoritative staff-form register.",409,"PROCUREMENT_FAF_NOT_FOUND");
+  const faf=rows[0],payload=faf.payload||{};
+  const approved=["SIGNATURE_PENDING","APPROVED","COMPLETED"].includes(String(faf.status||"").toUpperCase()) &&
+    String(faf.applicationStatus||"").toUpperCase()==="APPROVED" &&
+    String(faf.financeStatus||"").toUpperCase()==="COMPLETED" && Boolean(faf.allAuthorisationsCompleteAt);
+  if(faf.formType!=="FUNDS_AVAILABILITY_CONFIRMATION"||!approved)
+    throw fail("Procurement cannot proceed until the FAF has Finance verification and final ED-office/delegated approval (Section C).",409,"PROCUREMENT_FAF_NOT_APPROVED");
+  const budgetLineUid=clean(faf.budgetLineUid||payload.budgetLineUid||payload.financeBudgetLineUid);
+  if(!budgetLineUid) throw fail("The approved FAF does not yet carry a canonical Finance Budget Line UID. Procurement initiation is held rather than relying on a free-text budget line.",409,"PROCUREMENT_BUDGET_LINE_UID_REQUIRED");
+  const confirmedAmount=Number(payload.amount??faf.amount??NaN),availableBalance=Number(payload.availableBalance??faf.availableBalance??NaN),committedAmount=Number(payload.committedAmount??faf.committedAmount??0);
+  if(!Number.isFinite(confirmedAmount)||confirmedAmount<=0||!Number.isFinite(availableBalance)||availableBalance<0||!Number.isFinite(committedAmount)||committedAmount<0)
+    throw fail("The approved FAF is missing a valid confirmed amount, available balance or commitments figure.",409,"PROCUREMENT_FAF_FINANCIAL_POSITION_INCOMPLETE");
+  if(!Number.isFinite(procurementAmount)||procurementAmount<=0||procurementAmount>confirmedAmount||procurementAmount>availableBalance)
+    throw fail("The procurement estimate exceeds the approved FAF amount or available budget position.",409,"PROCUREMENT_FAF_INSUFFICIENT_FUNDS");
+  return {id:String(faf.id||ref),reference:clean(faf.reference)||ref,budgetLineUid,confirmedAmount,availableBalance,committedAmount,
+    currency:clean(payload.currency||faf.currency||"TZS"),fundingSource:clean(payload.fundingSource||faf.fundingSource||""),
+    budgetLine:clean(payload.budgetLine||faf.budgetLine||""),financeVerifiedAt:faf.financeFieldsCompletedAt||faf.financeVerificationCompletedAt||null,
+    approvedAt:faf.allAuthorisationsCompleteAt||null};
+}
+async function materializeApprovedAuthorization(ctx,actor,authorizationId) {
+  const id=safeId(authorizationId);
+  if(!id) throw fail("A central procurement authorization ID is required.");
+  const authorization=await ctx.firestore.get(COLLECTIONS.workflow,id);
+  if(!authorization||authorization.workflowType!=="Authorization"||authorization.module!=="Authorization & Approvals"||
+    authorization.status!=="Approved"||authorization.destinationPortal!=="Procurement Portal"||
+    !["Procurement Authorization","Procurement Request","RFQ / Supplier Sourcing"].includes(authorization.requestCategory))
+    throw fail("Only an approved Procurement Authorization / Request / RFQ workflow can generate a PR.",409,"PROCUREMENT_AUTHORIZATION_NOT_APPROVED");
+  const decision=authorization.decisionRecord||{},approvedByUid=clean(decision.approverUid||authorization.approverUid);
+  if(!isTeam(actor)&&approvedByUid!==actor.uid) throw fail("Only the approving officer or Procurement Team may materialize this approved authorization.",403,"PROCUREMENT_AUTHORIZATION_RECEIPT_FORBIDDEN");
+  if(authorization.procurementRequestId) {
+    const linked=await ctx.firestore.get(COLLECTIONS.requests,authorization.procurementRequestId);
+    if(linked) return {request:linked,idempotent:true};
+    throw fail("The authorization references a missing Procurement record; reconcile the link before retrying.",409,"PROCUREMENT_AUTHORIZATION_LINK_BROKEN");
+  }
+  const requestId="AUTH-"+id,existing=await ctx.firestore.get(COLLECTIONS.requests,requestId);
+  if(existing) {
+    await ctx.firestore.update(COLLECTIONS.workflow,id,{procurementRequestId:requestId,deliveryStatus:"RECEIVED",deliveredToPortal:"Procurement Portal",receivedByUid:actor.uid,receivedAt:stamp(ctx),updatedAt:stamp(ctx)});
+    return {request:existing,idempotent:true};
+  }
+  const details=authorization.applicationDetails&&typeof authorization.applicationDetails==="object"?authorization.applicationDetails:{};
+  const title=clean(authorization.title)||"Procurement Request",description=clean(details.specifications||authorization.requestedAction||authorization.justification);
+  const department=clean(details.department||authorization.department),unit=clean(details.unit||authorization.unit);
+  const estimatedAmount=Number(details.estimatedAmount??authorization.amount),currency=clean(details.currency||authorization.currency||"TZS");
+  if(!description||!department||!unit||!Number.isFinite(estimatedAmount)||estimatedAmount<=0)
+    throw fail("The approved procurement authorization is missing its description, department, unit or valid estimated amount.",409,"PROCUREMENT_AUTHORIZATION_DETAILS_INCOMPLETE");
+  if(!DEPARTMENTS.includes(department)||!(UNITS[department]||[]).includes(unit))
+    throw fail("The approved authorization contains a department/unit that is not in the current IRPA structure.",409,"PROCUREMENT_AUTHORIZATION_ORG_SCOPE_INVALID");
+  const faf=await resolveApprovedFaf(ctx,details.originatingFafReference||authorization.originatingFafReference,estimatedAmount);
+  if(clean(details.budgetLine)&&clean(details.budgetLine)!==faf.budgetLine)
+    throw fail("The procurement form budget-line text does not match the Finance-verified FAF budget line.",409,"PROCUREMENT_FAF_BUDGET_LINE_MISMATCH");
+  const method=procurementMethodFromAuthorization(details.procurementMethod),methodSettings=methodConfig(method);
+  const requested=Number(details.quotationRequiredCount||methodSettings.default);
+  const required=Math.max(methodSettings.min,Math.min(methodSettings.max,Number.isFinite(requested)?requested:methodSettings.default));
+  const proposedVendorName=clean(details.supplierName);
+  let vendor=null;
+  if(proposedVendorName) {
+    const matches=await ctx.firestore.list(COLLECTIONS.vendors,"name",proposedVendorName,5);
+    if(matches.length>1) throw fail("The proposed supplier name matches multiple vendor records. Use a unique registered vendor.",409,"PROCUREMENT_VENDOR_NAME_AMBIGUOUS");
+    vendor=matches[0]||null;if(vendor)vendorEligible(vendor);
+  }
+  const requestNumber=await ctx.firestore.nextNumber("requestNumber","IRPA-PREQ");
+  const documentReference=await ctx.firestore.nextNumber("documentReference","IRPA-DOC");
+  const prNumber=await ctx.firestore.nextNumber("prNumber","IRPA-PR");
+  const now=stamp(ctx),record={
+    id:requestId,requestNumber,documentReference,documentReferenceType:"Procurement Document",
+    prNumber,prGeneratedAt:now,prGeneratedByUid:actor.uid,prGeneratedAutomatically:true,
+    title,description,department,unit,estimatedAmount,currency,procurementMethod:method,quotationRequiredCount:required,
+    vendorId:vendor?.id||null,vendorUid:vendor?.vendorUid||null,vendorName:vendor?.name||proposedVendorName||null,
+    vendorNumber:vendor?.vendorNumber||vendor?.vendorRegistrationNumber||null,vendorRegistrationNumber:vendor?.vendorNumber||vendor?.vendorRegistrationNumber||null,
+    vendorStatus:vendor?vendorClass(vendor):null,originatingAuthorizationId:id,
+    originatingAuthorizationReference:clean(authorization.reference)||id,originatingFafId:faf.id,originatingFafReference:faf.reference,
+    budgetLineUid:faf.budgetLineUid,budgetLine:faf.budgetLine,fundingSource:faf.fundingSource,
+    fafFinancialPosition:{confirmedAmount:faf.confirmedAmount,availableBalance:faf.availableBalance,committedAmount:faf.committedAmount,currency:faf.currency,financeVerifiedAt:faf.financeVerifiedAt,approvedAt:faf.approvedAt},
+    centralAuthorizationStatus:"Approved",centralAuthorizationApprovedByUid:approvedByUid,
+    centralAuthorizationApprovedByName:clean(decision.approverName||authorization.approverName),
+    centralAuthorizationApprovedAt:authorization.approvedAt||decision.recordedAt||now,
+    status:"Quotations Required",authorizationStage:"QUOTATIONS",authorizationStatus:"Approved",
+    quotationCount:0,requestedByUid:clean(authorization.requestedByUid),requestedByEmail:clean(authorization.requestedByEmail),
+    requestedByName:clean(authorization.requestedByName),createdAt:now,updatedAt:now,destinationPortal:"Procurement Portal",recordOrigin:"PRODUCTION"
+  };
+  await ctx.firestore.create(COLLECTIONS.requests,requestId,record);
+  await ctx.firestore.update(COLLECTIONS.workflow,id,{procurementRequestId:requestId,procurementPrNumber:prNumber,deliveryStatus:"RECEIVED",
+    deliveredToPortal:"Procurement Portal",receivedByUid:actor.uid,receivedByName:actor.displayName,receivedAt:now,updatedAt:now});
+  await audit(ctx,actor,"PROCUREMENT_AUTHORIZATION_PR_GENERATED",COLLECTIONS.requests,requestId,{prNumber,requestNumber,
+    authorizationId:id,authorizationReference:record.originatingAuthorizationReference,fafId:faf.id,fafReference:faf.reference,
+    budgetLineUid:faf.budgetLineUid,approvedByUid});
+  return {request:record,idempotent:false};
+}
+
 async function enrichRecords(ctx,requests) {
   return Promise.all(requests.map(async record => {
     const quotes=await ctx.firestore.list(COLLECTIONS.quotations,"requestId",record.id,20).catch(()=>[]);
@@ -478,6 +581,11 @@ export async function handleProcurementRoute(request,ctx) {
       return json({ok:true,status:next},200,headers);
     }
 
+    if(method==="POST" && path==="/api/procurement/authorization-deliveries/materialize") {
+      const result=await materializeApprovedAuthorization(ctx,actor,body?.id);
+      return json({ok:true,id:result.request.id,requestNumber:result.request.requestNumber,prNumber:result.request.prNumber,status:result.request.status,idempotent:result.idempotent},result.idempotent?200:201,headers);
+    }
+
     if(method==="POST" && path==="/api/procurement/authorization-deliveries/ack") {
       requireTeam(actor);
       const id=safeId(body?.id);
@@ -485,11 +593,12 @@ export async function handleProcurementRoute(request,ctx) {
       const record=await ctx.firestore.get(COLLECTIONS.workflow,id);
       if(!record||record.workflowType!=="Authorization"||record.destinationPortal!=="Procurement Portal"||record.status!=="Approved")
         throw fail("Only an approved central procurement authorization can be acknowledged.",409,"PROCUREMENT_DELIVERY_NOT_APPROVED");
-      if(record.deliveryStatus==="RECEIVED") return json({ok:true,idempotent:true},200,headers);
-      const now=stamp(ctx);
-      await ctx.firestore.update(COLLECTIONS.workflow,id,{deliveryStatus:"RECEIVED",deliveredToPortal:"Procurement Portal",receivedByUid:actor.uid,receivedByName:actor.displayName,receivedAt:now,updatedAt:now});
-      await audit(ctx,actor,"PROCUREMENT_AUTHORIZATION_DELIVERY_RECEIVED",COLLECTIONS.workflow,id,{reference:record.reference,requestCategory:record.requestCategory});
-      return json({ok:true},200,headers);
+      const materialized=await materializeApprovedAuthorization(ctx,actor,id),now=stamp(ctx);
+      if(record.deliveryStatus!=="RECEIVED") {
+        await ctx.firestore.update(COLLECTIONS.workflow,id,{deliveryStatus:"RECEIVED",deliveredToPortal:"Procurement Portal",receivedByUid:actor.uid,receivedByName:actor.displayName,receivedAt:now,updatedAt:now});
+        await audit(ctx,actor,"PROCUREMENT_AUTHORIZATION_DELIVERY_RECEIVED",COLLECTIONS.workflow,id,{reference:record.reference,requestCategory:record.requestCategory,procurementRequestId:materialized.request.id,prNumber:materialized.request.prNumber});
+      }
+      return json({ok:true,procurementRequestId:materialized.request.id,prNumber:materialized.request.prNumber,idempotent:materialized.idempotent},materialized.idempotent?200:201,headers);
     }
 
     if(method==="POST" && path==="/api/procurement/requests/evidence") {
