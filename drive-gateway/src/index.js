@@ -933,7 +933,7 @@ async function createFeatureModuleContext(moduleName, env) {
         : moduleName === "kcb-bank-transfer"
           ? new Set(["paymentSheets", "financeBankTransfers", "financeBankTransferBatches", "financeReconciliations", "financeBankTransferAudit"])
           : moduleName === "procurement"
-            ? new Set(["employees","members","staffFormWorkflowRequests","procurementVendors","procurementRequests","procurementQuotations","procurementQuotationHashes","procurementVendorScores","procurementVendorBlacklist","procurementVendorProbation","workflowActions","systemSettings","financeTransactions","financePaymentTrace","procurementAudit"])
+            ? new Set(["employees","members","staffFormWorkflowRequests","financeBudgets","procurementVendors","procurementRequests","procurementQuotations","procurementQuotationHashes","procurementVendorScores","procurementVendorBlacklist","procurementVendorProbation","workflowActions","systemSettings","financeTransactions","financePaymentTrace","procurementAudit"])
             : new Set();
   const requireCollection = collection => {
     if (!moduleCollections.has(String(collection || ""))) {
