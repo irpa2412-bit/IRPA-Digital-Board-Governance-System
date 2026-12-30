@@ -185,7 +185,9 @@ test("delegated authoriser invitation requires Firebase sign-in and reviews the 
  await page.setViewportSize({width:360,height:800});
  await page.getByLabel("Decision").selectOption("AUTHORISED");
  const canvas=page.getByLabel("Draw authoriser signature");
+ await canvas.scrollIntoViewIfNeeded();
  const bounds=await canvas.boundingBox();expect(bounds).not.toBeNull();
+ expect(bounds.y).toBeGreaterThanOrEqual(0);expect(bounds.y+bounds.height).toBeLessThanOrEqual(800);
  await page.mouse.move(bounds.x+30,bounds.y+40);await page.mouse.down();await page.mouse.move(bounds.x+150,bounds.y+100,{steps:8});await page.mouse.up();
  await page.getByRole("button",{name:"Sign and submit this row"}).click();
  await expect(page.getByText(/All signed payee rows have a recorded decision/)).toBeVisible();
