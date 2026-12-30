@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-27T07:02:15.680Z",
-  "expiresAt": "2026-12-30T07:02:15.680Z",
-  "lastActivityAt": "2026-12-27T07:02:15.680Z",
+  "openedAt": "2026-12-30T06:32:56.399Z",
+  "expiresAt": "2027-01-02T06:32:56.399Z",
+  "lastActivityAt": "2026-12-30T06:32:56.399Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
@@ -129,6 +129,17 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1626#issuecomment-8114408556",
       "command": "renew",
       "reason": "Coordinated 72-hour shared PaymentSheetSignaturePad repair window; scope limited to src/components/PaymentSheetSignaturePad.jsx; preserve portal authority, data, workflows and lock tests.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-30T06:32:56.399Z",
+      "expiresAt": "2027-01-02T06:32:56.399Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Grants Intelligence and Funding Opportunities Portal 72-hour owner-authorized renewal for PR #1681: the shared application-shell ribbon collapse/expand interaction and form document-output readability repair. Preserve Grants Intelligence and Funding Opportunities Portal as an independent owner, its dedicated lock tests, exact baseline evidence, and all existing authorization boundaries. No portal-specific runtime source, data, permissions, Gateway routes, Firestore rules, or unrelated workflow changes are authorized. Do not bypass required checks or production-promotion controls.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1681#issuecomment-8212385699",
+      "command": "renew",
+      "reason": "72-hour owner-authorized renewal for PR #1681: the shared application-shell ribbon collapse/expand interaction and form document-output readability repair. Preserve Grants Intelligence and Funding Opportunities Portal as an independent owner, its dedicated lock tests, exact baseline evidence, and all existing authorization boundaries. No portal-specific runtime source, data, permissions, Gateway routes, Firestore rules, or unrelated workflow changes are authorized. Do not bypass required checks or production-promotion controls.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
     }
