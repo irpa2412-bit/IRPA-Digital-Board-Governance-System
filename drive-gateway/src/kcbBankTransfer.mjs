@@ -39,7 +39,7 @@ function readConfig(env = {}) {
     contract = env.KCB_BUNI_TRANSFER_CONTRACT_JSON ? JSON.parse(String(env.KCB_BUNI_TRANSFER_CONTRACT_JSON)) : null;
     if (contract && (contract.version !== 1 || !contract.transfer?.path || !contract.transfer?.requestTemplate ||
       !contract.status?.path || !contract.status?.requestTemplate || !contract.response?.transferReferencePath ||
-      !contract.response?.statusPath || !contract.response?.statusMap)) {
+      !contract.response?.statusPath || !contract.response?.statusMap || !Object.keys(contract.response.statusMap || {}).length)) {
       throw new Error("Required transfer/status request and response mappings are missing.");
     }
     if (contract) {
@@ -509,7 +509,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         const context = {
           batch: { reference: batch.reference, id: batch.id, currency: batch.currency, totalAmount: batch.totalAmount },
           transfer: { reference: transfer.idempotencyKey, id: transfer.id, amount: transfer.amount, currency: transfer.currency, payee: transfer.payee },
-          beneficiary: { bankName: beneficiary.bankName, accountName: beneficiary.accountName, accountNumber: beneficiary.accountNumber, branch: beneficiary.branch || "", swiftCode: beneficiary.swiftCode || "" },
+          beneficiary: { bankName: beneficiary.bankName, bankCountry: beneficiary.bankCountry || "", bankCountryName: beneficiary.bankCountryName || "", bankCode: beneficiary.bankCode || "", routingCode: beneficiary.routingCode || "", accountName: beneficiary.accountName, accountNumber: beneficiary.accountNumber, branch: beneficiary.branch || "", swiftCode: beneficiary.swiftCode || "" },
           source: { paymentSheetId: transfer.paymentSheetId, signerId: transfer.signerId, signedHash: transfer.sourceSignedHash }
         };
         const payload = renderTemplate(config.contract.transfer.requestTemplate, context);
@@ -552,7 +552,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       const context = {
         batch: { id: transfer.batchId, reference: transfer.batchId },
         transfer: { reference: transfer.idempotencyKey, id: transfer.id, amount: transfer.amount, currency: transfer.currency, bankReference: transfer.bankReference || "" },
-        beneficiary: { accountNumber: beneficiary.accountNumber, accountName: beneficiary.accountName, bankName: beneficiary.bankName }
+        beneficiary: { accountNumber: beneficiary.accountNumber, accountName: beneficiary.accountName, bankName: beneficiary.bankName, bankCountry: beneficiary.bankCountry || "", bankCountryName: beneficiary.bankCountryName || "", bankCode: beneficiary.bankCode || "", routingCode: beneficiary.routingCode || "" }
       };
       const payload = renderTemplate(config.contract.status.requestTemplate, context);
       const response = await callKcb(config.contract.status, payload);
