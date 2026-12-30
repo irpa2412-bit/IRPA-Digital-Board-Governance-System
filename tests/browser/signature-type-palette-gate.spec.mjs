@@ -121,3 +121,48 @@ test("authoriser keeps the pane visible when authority is valid but the queue is
  await expect(page.getByTestId("payment-sheet-authorisation-empty-reason")).toContainText("No signed signer rows are currently awaiting your decision.");
  await expect(pane.getByText(/Verified authority: Executive Director/)).toBeVisible();
 });
+
+
+test("Payment Sheet authorisation empty state meets WCAG AA in both themes at phone and laptop widths",async({page})=>{
+ await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:false,allowed:false,requesterRole:""})}));
+ await page.route("**/api/payment-sheets/authorisation-tasks",route=>route.fulfill({status:403,contentType:"application/json",body:JSON.stringify({ok:false,error:"No current authoriser authority."})}));
+ await page.setViewportSize({width:390,height:844});
+ await page.goto("/tests/browser/signature-type-palette-harness.html?signerOnly=false&paneOnly=true");
+ const pane=page.getByTestId("payment-sheet-authorisation-pane");
+ await expect(pane).toBeVisible();
+ await expect(page.getByTestId("payment-sheet-authorisation-empty-reason")).toContainText("No authorisation items are assigned to this account");
+ for(const viewport of [{name:"phone",width:390,height:844},{name:"laptop",width:1440,height:900}]){
+  await page.setViewportSize({width:viewport.width,height:viewport.height});
+  for(const theme of ["surface-dark","surface-light"]){
+   await pane.evaluate((el,name)=>{el.classList.remove("surface-dark","surface-light");el.classList.add(name);},theme);
+   const measurements=await pane.evaluate(el=>{
+    const style=getComputedStyle(el),status=el.querySelector('[data-testid="payment-sheet-authorisation-empty-reason"]'),button=el.querySelector("button");
+    const token=name=>style.getPropertyValue(name).trim();
+    const statusStyle=getComputedStyle(status),buttonStyle=getComputedStyle(button);
+    return {
+     background:style.backgroundColor,
+     foreground:statusStyle.color,
+     buttonBackground:buttonStyle.backgroundColor,
+     buttonForeground:buttonStyle.color,
+     buttonBorder:buttonStyle.borderTopColor,
+     buttonHeight:button.getBoundingClientRect().height,
+     buttonWidth:button.getBoundingClientRect().width,
+     paneWidth:el.clientWidth,
+     paneScrollWidth:el.scrollWidth,
+     documentWidth:document.documentElement.scrollWidth,
+     viewportWidth:window.innerWidth,
+     tokens:Object.fromEntries(["--surface-raised","--text","--text-muted","--placeholder","--error","--border","--border-strong","--focus"].map(key=>[key,token(key)]))
+    };
+   });
+   for(const [key,value] of Object.entries(measurements.tokens)) expect(value,theme+" "+key+" must be defined").not.toBe("");
+   expect(contrastRatio(measurements.foreground,measurements.background),theme+" empty-state text contrast").toBeGreaterThanOrEqual(4.5);
+   expect(contrastRatio(measurements.buttonForeground,measurements.buttonBackground),theme+" button label contrast").toBeGreaterThanOrEqual(4.5);
+   expect(contrastRatio(measurements.buttonBorder,measurements.buttonBackground),theme+" button border contrast").toBeGreaterThanOrEqual(3);
+   expect(measurements.buttonHeight).toBeGreaterThanOrEqual(44);
+   expect(measurements.buttonWidth).toBeGreaterThanOrEqual(44);
+   expect(measurements.paneScrollWidth).toBeLessThanOrEqual(measurements.paneWidth+1);
+   expect(measurements.documentWidth).toBeLessThanOrEqual(measurements.viewportWidth+1);
+   await page.screenshot({path:test.info().outputPath("authorisation-empty-"+viewport.name+"-"+theme+".png"),fullPage:true});
+  }
+ }
+});
