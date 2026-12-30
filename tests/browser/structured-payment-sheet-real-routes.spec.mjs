@@ -237,7 +237,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await expectAllPaymentSheetPagesRendered(page);
  await page.screenshot({path:test.info().outputPath("12-authoriser-complete-signed-document-phone.png"),fullPage:true});
  await page.reload();
- await expect(page.getByText("Payee One")).toBeVisible({timeout:20000});
+ await expect(page.getByText("Test Beneficiary")).toBeVisible({timeout:20000});
  await expectAllPaymentSheetPagesRendered(page);
  await page.screenshot({path:test.info().outputPath("12b-authoriser-complete-signed-document-reopened.png"),fullPage:true});
  await expect.poll(async()=>{const response=await request.get("http://127.0.0.1:4176/__test/emails");const data=await response.json();return data.emails.some(item=>item.kind==="requester-notice"&&item.email===senderEmail);}).toBe(true);
