@@ -225,6 +225,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  authoriserToken=authoriserEmailToken.replace(/^irpa-payment-authoriser\./,"");
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=authoriser&paymentAuthoriserToken="+encodeURIComponent("irpa-payment-authoriser."+authoriserToken));
  await expect(page.locator('[data-payment-sheet-authoriser-page="true"]')).toBeVisible({timeout:20000});
+ await page.waitForFunction(()=>window.__testAuth?.currentUser?.email==="delegate@example.org",{timeout:30000});
  await expect(page.getByRole("heading",{name:"Confidential access declaration"})).toBeVisible();
  const completePdfResponse=page.waitForResponse(response=>response.url().includes("/authoriser/document.pdf"));
  await page.getByRole("button",{name:"Accept and open this Payment Sheet"}).click();
