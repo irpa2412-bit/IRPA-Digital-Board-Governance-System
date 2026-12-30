@@ -1,0 +1,151 @@
+name: Cross-Portal Layout Browser Report
+
+on:
+  pull_request:
+    paths:
+      - "tests/browser/**"
+      - "src/App.jsx"
+      - "src/main.jsx"
+      - "src/styles/**"
+      - "playwright.authenticated-governance.config.mjs"
+      - ".github/workflows/cross-portal-layout-browser-report.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tests/browser/**"
+      - "src/App.jsx"
+      - "src/main.jsx"
+      - "src/styles/**"
+      - "playwright.authenticated-governance.config.mjs"
+      - ".github/workflows/cross-portal-layout-browser-report.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: cross-portal-layout-report-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  layout-report:
+    name: Report-only cross-portal layout
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    continue-on-error: true
+    env:
+      GCLOUD_PROJECT: demo-irpa-dgbs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install locked application dependencies
+        run: npm ci
+      - name: Install locked Functions fixture dependencies
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - name: Install Firebase Admin SDK for emulator-only fixture seeding
+        run: npm ci --prefix functions --omit=dev --no-audit --no-fund
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install isolated Playwright runner and Chromium
+        run: |
+          set -euo pipefail
+          prefix="$RUNNER_TEMP/irpa-playwright"
+          mkdir -p "$prefix" node_modules/@playwright node_modules/.bin
+          npm install --prefix "$prefix" --no-save --package-lock=false @playwright/test@1.56.1
+          ln -sfn "$prefix/node_modules/@playwright/test" node_modules/@playwright/test
+          ln -sfn "$prefix/node_modules/playwright" node_modules/playwright
+          ln -sfn "$prefix/node_modules/.bin/playwright" node_modules/.bin/playwright
+          "$prefix/node_modules/.bin/playwright" install chromium
+      - name: Run every report-only layout test and viewport
+        run: |
+          set -euo pipefail
+          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "
+            node scripts/seed-authenticated-browser-fixture.cjs &&
+            npx playwright test --config=playwright.authenticated-governance.config.mjs --grep='authenticated fundraising and governance portal regression|all registered portal workspaces retain readability|fundraising source registry renders and filters' --workers=1
+          "
+      - name: Create one assigned issue per reported failing test
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = 'test-results/results.json';
+            if (!fs.existsSync(path)) {
+              core.warning('No Playwright JSON report was produced; no per-test issue can be created.');
+              return;
+            }
+            const report = JSON.parse(fs.readFileSync(path, 'utf8'));
+            const failures = [];
+            function visit(suites, parents = []) {
+              for (const suite of suites || []) {
+                const names = [...parents, suite.title].filter(Boolean);
+                for (const spec of suite.specs || []) {
+                  for (const test of spec.tests || []) {
+                    for (const result of test.results || []) {
+                      if (['failed', 'timedOut', 'interrupted'].includes(result.status)) {
+                        failures.push({ title: [...names, spec.title].filter(Boolean).join(' › '), project: test.projectName || 'default', error: result.error?.message || result.status });
+                      }
+                    }
+                  }
+                }
+                visit(suite.suites, names);
+              }
+            }
+            visit(report.suites);
+            if (!failures.length) {
+              core.info('No report-only test failures were recorded.');
+              return;
+            }
+            const owner = context.repo.owner;
+            const due = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+            for (const failure of failures) {
+              const title = '[Browser layout] ' + failure.title + ' (' + failure.project + ')';
+              const body = [
+                'Automatically recorded report-only browser failure.',
+                '',
+                '**Owner:** @' + owner,
+                '**Target fix date:** ' + due,
+                '**Workflow run:** ' + context.serverUrl + '/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId,
+                '**Test:** ' + failure.title,
+                '**Project:** ' + failure.project,
+                '',
+                'Failure details: ' + String(failure.error).slice(0, 12000),
+                '',
+                'This issue is not a waiver of the test. Keep the test enabled and resolve the underlying layout/readability defect.'
+              ].join('\n');
+              const issue = await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                assignees: [owner]
+              });
+              core.info('Created ' + issue.data.html_url);
+            }
+      - name: Upload layout report, screenshots and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cross-portal-layout-report
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+          retention-days: 30
