@@ -230,7 +230,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  const completePdfResponse=page.waitForResponse(response=>response.url().includes("/authoriser/document.pdf"));
  await page.getByRole("button",{name:"Accept and open this Payment Sheet"}).click();
  await expect(page.getByRole("heading",{name:"Authoriser review — confidential Payment Sheet"})).toBeVisible();
- await expect(page.getByText("Payee One")).toBeVisible();
+ await expect(page.getByText("Test Beneficiary")).toBeVisible();
  const completePdfBytes=await (await completePdfResponse).body();
  const completePdf=await PDFDocument.load(completePdfBytes,{updateMetadata:false});
  expect(completePdf.getPageCount(),"the authenticated authoriser receives the complete signed document").toBeGreaterThan(0);
