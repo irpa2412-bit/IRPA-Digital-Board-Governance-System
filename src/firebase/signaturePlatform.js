@@ -15,12 +15,12 @@ import { resolveSourceDocumentIntegrity } from "./signatureSourceIntegrity.js";
 const SIGNATURE_SCREEN="Signature workflow";
 const SIGNATURE_USER_TYPE="logged-in owner or signer";
 const collection=(...args)=>runSignatureFirestore({operation:"collection",collectionPath:String(args[1]||"unknown"),screen:SIGNATURE_SCREEN,userType:SIGNATURE_USER_TYPE},()=>firestoreCollection(...args));
-const query=(ref,...constraints)=>runSignatureFirestore({operation:"query",target:ref,screen:SIGNATURE_SCREEN,userType:SIGNATURE_USER_TYPE},()=>firestoreQuery(ref,...constraints));
+const query=(documentRef,...constraints)=>runSignatureFirestore({operation:"query",target:documentRef,screen:SIGNATURE_SCREEN,userType:SIGNATURE_USER_TYPE},()=>firestoreQuery(documentRef,...constraints));
 const arrayUnion=(...values)=>runSignatureFirestore({operation:"arrayUnion",collectionPath:"signatureEnvelopes.workflowHistory",screen:SIGNATURE_SCREEN,userType:SIGNATURE_USER_TYPE},()=>firestoreArrayUnion(...values));
-const getDoc=ref=>runSignatureFirestore({operation:"getDoc",target:ref,screen:SIGNATURE_SCREEN,userType:SIGNATURE_USER_TYPE},()=>firestoreGetDoc(ref));
-const getDocs=ref=>runSignatureFirestore({operation:"getDocs",target:ref,screen:SIGNATURE_SCREEN,userType:SIGNATURE_USER_TYPE},()=>firestoreGetDocs(ref));
-const setDoc=(ref,data,options)=>runSignatureFirestore({operation:"setDoc",target:ref,screen:SIGNATURE_SCREEN,userType:SIGNATURE_USER_TYPE},()=>firestoreSetDoc(ref,data,options));
-const updateDoc=(ref,data)=>runSignatureFirestore({operation:"updateDoc",target:ref,screen:SIGNATURE_SCREEN,userType:SIGNATURE_USER_TYPE},()=>firestoreUpdateDoc(ref,data));
+const getDoc=documentRef=>runSignatureFirestore({operation:"getDoc",target:documentRef,screen:SIGNATURE_SCREEN,userType:SIGNATURE_USER_TYPE},()=>firestoreGetDoc(documentRef));
+const getDocs=documentRef=>runSignatureFirestore({operation:"getDocs",target:documentRef,screen:SIGNATURE_SCREEN,userType:SIGNATURE_USER_TYPE},()=>firestoreGetDocs(documentRef));
+const setDoc=(documentRef,data,options)=>runSignatureFirestore({operation:"setDoc",target:documentRef,screen:SIGNATURE_SCREEN,userType:SIGNATURE_USER_TYPE},()=>firestoreSetDoc(documentRef,data,options));
+const updateDoc=(documentRef,data)=>runSignatureFirestore({operation:"updateDoc",target:documentRef,screen:SIGNATURE_SCREEN,userType:SIGNATURE_USER_TYPE},()=>firestoreUpdateDoc(documentRef,data));
 const runTransaction=(...args)=>runSignatureFirestore({operation:"runTransaction",collectionPath:"signatureProfiles/[masked]+signatureEvents/[masked]",screen:SIGNATURE_SCREEN,userType:SIGNATURE_USER_TYPE},()=>firestoreRunTransaction(...args));
 const writeBatch=(...args)=>wrapSignatureBatch(firestoreWriteBatch(...args),{screen:SIGNATURE_SCREEN,userType:SIGNATURE_USER_TYPE,collectionPath:"signatureEnvelopes/[masked]+documents/[masked]"});
 
@@ -122,8 +122,8 @@ async function uploadAsset(uid,type,file,folderId){
 }
 export async function migrateExistingSignatureProfile(){
   const u=user();
-  const ref=doc(db,PROFILE_COLLECTION,u.uid);
-  const snap=await getDoc(ref);
+  const documentRef=doc(db,PROFILE_COLLECTION,u.uid);
+  const snap=await getDoc(documentRef);
   if(!snap.exists()) return {migrated:false,reason:"No existing Signature Profile"};
   const profile={id:snap.id,...snap.data()};
   const identity=await ensureMySignerIdentity(profile,{organisationName:IRPA_ORGANISATION});
@@ -483,7 +483,7 @@ export async function syncGatewaySigningMirror(envelopeId,gatewayStatus){
   const u=user();
   if(!envelopeId||gatewayStatus?.externalReference!==envelopeId)throw new Error("Gateway status does not match the Signature Portal envelope.");
   if(gatewayStatus.auditChainValid!==true)throw new Error("The Gateway audit chain did not verify. The Signature Portal status will not be synchronized.");
-  const ref=doc(db,ENVELOPE_COLLECTION,envelopeId),snap=await getDoc(ref);
+  const documentRef=doc(db,ENVELOPE_COLLECTION,envelopeId),snap=await getDoc(documentRef);
   if(!snap.exists())throw new Error("The Signature Portal envelope no longer exists.");
   const envelope={id:snap.id,...snap.data()};
   if(!Array.isArray(envelope.participantUids)||!envelope.participantUids.includes(u.uid))throw new Error("You are not assigned to this Signature Portal envelope.");

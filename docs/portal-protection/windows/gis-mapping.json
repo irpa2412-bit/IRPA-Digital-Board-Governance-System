@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-24T04:53:25.839Z",
-  "expiresAt": "2026-12-27T04:53:25.839Z",
-  "lastActivityAt": "2026-12-24T04:53:25.839Z",
+  "openedAt": "2026-12-30T06:24:50.426Z",
+  "expiresAt": "2027-01-02T06:24:50.426Z",
+  "lastActivityAt": "2026-12-30T06:24:50.426Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised platform-wide contrast remediation covering the shared application shell, authentication controls and shared design tokens; GIS Mapping is an eighth independent owner and its existing lock tests remain mandatory.",
@@ -84,6 +84,17 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1579#issuecomment-8021083560",
       "command": "renew",
       "reason": "72-hour owner-authorized Firestore Rules restructuring and necessary regression tests. Preserve all existing authorization boundaries, access permissions and security protections.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-30T06:24:50.426Z",
+      "expiresAt": "2027-01-02T06:24:50.426Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping 72-hour owner-authorized renewal for PR #1681: the shared application-shell ribbon collapse/expand interaction and form document-output readability repair. Preserve GIS Mapping as an independent owner, its dedicated lock tests, exact baseline evidence, and all existing authorization boundaries. No GIS-specific runtime source, map data, GIS permissions, Worker routes, Firestore rules, or unrelated workflow changes are authorized. Do not bypass any required checks or production-promotion controls.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1681#issuecomment-8212135166",
+      "command": "renew",
+      "reason": "72-hour owner-authorized renewal for PR #1681: the shared application-shell ribbon collapse/expand interaction and form document-output readability repair. Preserve GIS Mapping as an independent owner, its dedicated lock tests, exact baseline evidence, and all existing authorization boundaries. No GIS-specific runtime source, map data, GIS permissions, Worker routes, Firestore rules, or unrelated workflow changes are authorized. Do not bypass any required checks or production-promotion controls.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
     }

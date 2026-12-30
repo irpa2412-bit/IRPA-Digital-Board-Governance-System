@@ -34,8 +34,9 @@ jobs:
           node-version: 22
       - name: Validate highlighter JavaScript syntax
         run: node --check scripts/ci-failure-highlighter.mjs
-      - name: Require successful no-op and recursion guard
+      - name: Require explicit workflow completion sources and non-recursive push handling
         run: |
           grep -Fq "github.event_name == 'push'" .github/workflows/ci-failure-highlighter.yml
-          grep -Fq "github.event.workflow_run.name != 'CI Failure Highlighter'" .github/workflows/ci-failure-highlighter.yml
-          grep -Fq "github.event.workflow_run.name != 'Consolidated Test Failure Register'" .github/workflows/ci-failure-highlighter.yml
+          grep -Fq "github.event_name == 'workflow_run'" .github/workflows/ci-failure-highlighter.yml
+          grep -Fq "workflows:" .github/workflows/ci-failure-highlighter.yml
+          ! grep -Fq '"CI Failure Highlighter"' .github/workflows/ci-failure-highlighter.yml

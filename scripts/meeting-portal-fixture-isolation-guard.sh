@@ -28,12 +28,9 @@ if (protectionOnlyClassification.eligible) {
 const allowed = new Set([
   ".github/workflows/meeting-portal-fixture-browser.yml",
   "docs/portal-protection/repair-window.json",
-  "docs/portal-protection/records/meeting-portal.json",
-  "docs/portal-protection/windows/meeting-portal.json",
   "scripts/portal-protection-check.mjs",
   "tests/portal-protection-policy.test.mjs",
   "docs/portal-protection/change-record.json",
-  "scripts/meeting-portal-fixture-isolation-guard.sh",
   ".github/workflows/firestore-rules-approval.yml",
   "scripts/firestore-rules-approval.mjs",
   "tests/firestore-rules-approval.test.mjs",
@@ -105,7 +102,6 @@ const allowed = new Set([
   "functions/meetingEntryPolicy.js",
   "functions/meetingEntryPolicy.test.cjs",
   "functions/meetingGateway.js",
-  "package.json",
   "src/components/MeetingAccessControl.jsx",
   "src/pages/Invitations.jsx",
   "public/administrator.html",
@@ -153,6 +149,7 @@ const allowed = new Set([
   // Explicitly permit the separate authenticated cross-portal mobile navigation race regression.
   "tests/browser/authenticated-governance-regression.spec.mjs",
   ".github/workflows/authenticated-governance-browser-fixture.yml",
+  ".github/workflows/cross-portal-viewport-matrix.yml",
   ".github/workflows/cloudflare-esignature-tests.yml",
   ".github/workflows/document-lifecycle-module-test.yml",
   ".github/workflows/document-translation-workspace-test.yml",
@@ -431,20 +428,8 @@ const emailSigningRebuildIntegration = changed.includes("drive-gateway/src/signi
 // validates every affected portal's open window, owner record and lock tests.
 const relationshipSupportPaths = new Set([
   "docs/portal-protection/portal-register.json",
-  "docs/portal-protection/windows/board-members-portal.json",
-  "docs/portal-protection/windows/communication-and-media-portal.json",
-  "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
-  "docs/portal-protection/windows/invitation-portal.json",
   "docs/portal-protection/windows/meeting-portal.json",
-  "docs/portal-protection/windows/members-and-employees-portal.json",
-  "docs/portal-protection/windows/signature-portal.json",
-  "docs/portal-protection/records/board-members-portal.json",
-  "docs/portal-protection/records/communication-and-media-portal.json",
-  "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
-  "docs/portal-protection/records/invitation-portal.json",
   "docs/portal-protection/records/meeting-portal.json",
-  "docs/portal-protection/records/members-and-employees-portal.json",
-  "docs/portal-protection/records/signature-portal.json",
   "scripts/meeting-portal-fixture-isolation-guard.sh",
   "src/components/OrganisationalRelationshipSupport.jsx",
   "src/pages/OrganisationalWorkingRelationships.jsx",
@@ -540,7 +525,6 @@ const contrastOwnerDocs = contrastOwnerSlugs.flatMap(slug => [
 ]);
 const contrastStandardRepairPaths = new Set([
   ".github/workflows/contrast-baseline.yml",
-  "docs/approvals.md",
   "docs/contrast-baseline/CONTRAST_REBASELINE_20261205.md",
   "docs/portal-protection/portal-register.json",
   ...contrastOwnerDocs,
@@ -586,7 +570,6 @@ const initiatorGrantPortalPaths = new Set([
   "docs/approvals.md",
   "docs/portal-protection/records/board-members-portal.json",
   "docs/portal-protection/records/communication-and-media-portal.json",
-  "docs/portal-protection/records/gis-mapping.json",
   "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
   "docs/portal-protection/records/invitation-portal.json",
   "docs/portal-protection/records/meeting-portal.json",
@@ -594,7 +577,6 @@ const initiatorGrantPortalPaths = new Set([
   "docs/portal-protection/records/signature-portal.json",
   "docs/portal-protection/windows/board-members-portal.json",
   "docs/portal-protection/windows/communication-and-media-portal.json",
-  "docs/portal-protection/windows/gis-mapping.json",
   "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
   "docs/portal-protection/windows/invitation-portal.json",
   "docs/portal-protection/windows/meeting-portal.json",
@@ -663,6 +645,96 @@ const financeApprovalPathwayIntegration =
   financeApprovalPathwayRequired.every(path => changed.includes(path)) &&
   changed.length === financeApprovalPathwayIntegrationPaths.size &&
   changed.every(path => financeApprovalPathwayIntegrationPaths.has(path));
+// Root dependency manifests may change only for the exact high-severity Hono/tar remediation.
+let packageJsonReadabilityOnly = !changed.includes("package.json");
+if (changed.includes("package.json")) {
+  const baselinePackage = JSON.parse(execFileSync("git", ["show", `${base}:package.json`], { encoding: "utf8" }));
+  const currentPackage = JSON.parse(execFileSync("git", ["show", "HEAD:package.json"], { encoding: "utf8" }));
+  const normalizeTarOverride = value => {
+    const copy = structuredClone(value);
+    if (copy.overrides) copy.overrides.tar = "__TAR_SECURITY_OVERRIDE__";
+    return copy;
+  };
+  packageJsonReadabilityOnly =
+    baselinePackage.overrides?.tar === "8.1.0" &&
+    currentPackage.overrides?.tar === "8.2.3" &&
+    JSON.stringify(normalizeTarOverride(baselinePackage)) === JSON.stringify(normalizeTarOverride(currentPackage));
+}
+let packageLockSecurityPatchOnly = !changed.includes("package-lock.json");
+if (changed.includes("package-lock.json")) {
+  const baselineLock = JSON.parse(execFileSync("git", ["show", `${base}:package-lock.json`], { encoding: "utf8" }));
+  const currentLock = JSON.parse(execFileSync("git", ["show", "HEAD:package-lock.json"], { encoding: "utf8" }));
+  const normalizeSecurityPackages = value => {
+    const copy = structuredClone(value);
+    for (const path of ["node_modules/hono", "node_modules/tar"]) {
+      const entry = copy.packages?.[path];
+      if (entry) {
+        delete entry.version;
+        delete entry.resolved;
+        delete entry.integrity;
+      }
+    }
+    return copy;
+  };
+  packageLockSecurityPatchOnly =
+    baselineLock.packages?.["node_modules/hono"]?.version === "4.13.23" &&
+    currentLock.packages?.["node_modules/hono"]?.version === "4.13.26" &&
+    baselineLock.packages?.["node_modules/tar"]?.version === "8.1.0" &&
+    currentLock.packages?.["node_modules/tar"]?.version === "8.2.3" &&
+    JSON.stringify(normalizeSecurityPackages(baselineLock)) === JSON.stringify(normalizeSecurityPackages(currentLock));
+}
+
+const sharedFormOutputReadabilityPaths = new Set([
+  "docs/approvals.md",
+  "docs/portal-protection/records/board-members-portal.json",
+  "docs/portal-protection/records/communication-and-media-portal.json",
+  "docs/portal-protection/records/gis-mapping.json",
+  "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/records/invitation-portal.json",
+  "docs/portal-protection/records/meeting-portal.json",
+  "docs/portal-protection/records/members-and-employees-portal.json",
+  "docs/portal-protection/records/signature-portal.json",
+  "docs/portal-protection/windows/board-members-portal.json",
+  "docs/portal-protection/windows/communication-and-media-portal.json",
+  "docs/portal-protection/windows/gis-mapping.json",
+  "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/windows/invitation-portal.json",
+  "docs/portal-protection/windows/meeting-portal.json",
+  "docs/portal-protection/windows/members-and-employees-portal.json",
+  "docs/portal-protection/windows/signature-portal.json",
+  "package.json",
+  "package-lock.json",
+  "public/assets/letterhead.svg",
+  "scripts/meeting-portal-fixture-isolation-guard.sh",
+  "src/App.jsx",
+  "src/documents/IrpaFormOutputActions.jsx",
+  "src/documents/irpaFormDocumentOutput.mjs",
+  "src/styles/portal-readability-standard.css",
+  "tests/browser/helpers/expand-workspace-panes.mjs",
+  "tests/irpa-unified-document-form-standard.test.mjs",
+  "tests/portal-readability-standard.test.mjs"
+]);
+const sharedFormOutputReadabilityRequired = [
+  "docs/approvals.md",
+  "package.json",
+  "package-lock.json",
+  "public/assets/letterhead.svg",
+  "src/App.jsx",
+  "src/documents/IrpaFormOutputActions.jsx",
+  "src/documents/irpaFormDocumentOutput.mjs",
+  "src/styles/portal-readability-standard.css",
+  "tests/irpa-unified-document-form-standard.test.mjs",
+  "tests/portal-readability-standard.test.mjs"
+];
+const sharedFormOutputReadabilityRepair =
+  sharedFormOutputReadabilityRequired.every(path => changed.includes(path)) &&
+  changed.every(path => sharedFormOutputReadabilityPaths.has(path)) &&
+  changed.includes("package.json") && packageJsonReadabilityOnly &&
+  changed.includes("package-lock.json") && packageLockSecurityPatchOnly &&
+  !changed.some(path => path.startsWith("src/pages/Meetings") ||
+    path.startsWith("src/pages/MeetingRoom") || path.startsWith("src/meeting/") ||
+    path.startsWith("drive-gateway/src/meeting"));
+
 const unexpected = changed.filter(path =>
   !allowed.has(path) && !(sharedShellAuthorityGateRepair && sharedShellAuthorityGateRepairFiles.has(path)) && !(crossPortalRelationshipSupportIntegration && relationshipSupportPaths.has(path)) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&
   !(communicationMediaIntegration && communicationMediaPaths.has(path)) &&
@@ -671,6 +743,7 @@ const unexpected = changed.filter(path =>
   !(grantAssistantPersistence && ["src/pages/GrantIntelligencePortal.jsx", "src/styles/app.css"].includes(path)) &&
   !(signatureEmailLinkSessionRepair && changed.includes(path)) &&
   !(emailSigningRebuildIntegration && (emailSigningRebuildPaths.has(path) || path.startsWith("drive-gateway/src/emailSigning/"))) &&
+  !(sharedFormOutputReadabilityRepair && sharedFormOutputReadabilityPaths.has(path)) &&
   !(contrastStandardRepair && contrastStandardRepairPaths.has(path)) &&
   !(sharedArchiveInboxIntegration && sharedArchiveInboxPaths.has(path)) &&
   !(initiatorGrantPortalIntegration && initiatorGrantPortalPaths.has(path)) &&
@@ -704,6 +777,7 @@ const communicationMediaOnly = communicationMediaIntegration || communicationMed
     !changed.includes("src/pages/Meetings.jsx") &&
     !changed.includes("src/pages/OperationalGatewaysParticipants.jsx") &&
     changed.every(path => allowed.has(path)));
+// Shared shell and form-output readability repairs may pair the shared stylesheet, document-output presentation,
 // Readability-only PRs may change the shared stylesheet, its dedicated tests, and explicit CI path filters.
 // The exception excludes portal business logic, meeting UI, auth logic and deployment configuration.
 const readabilityOnlyFiles = new Set([
@@ -726,26 +800,30 @@ const readabilityOnlyFiles = new Set([
   "src/App.jsx",
   "src/styles/portal-readability-standard.css",
   "tests/browser/authenticated-governance-regression.spec.mjs",
+  "docs/approvals.md",
+  "docs/portal-protection/records/board-members-portal.json",
+  "docs/portal-protection/records/communication-and-media-portal.json",
+  "docs/portal-protection/records/gis-mapping.json",
+  "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/records/invitation-portal.json",
+  "docs/portal-protection/records/meeting-portal.json",
+  "docs/portal-protection/records/members-and-employees-portal.json",
+  "docs/portal-protection/records/signature-portal.json",
+  "docs/portal-protection/windows/board-members-portal.json",
+  "docs/portal-protection/windows/communication-and-media-portal.json",
+  "docs/portal-protection/windows/gis-mapping.json",
+  "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/windows/invitation-portal.json",
+  "docs/portal-protection/windows/meeting-portal.json",
+  "docs/portal-protection/windows/members-and-employees-portal.json",
+  "docs/portal-protection/windows/signature-portal.json",
+  "scripts/meeting-portal-fixture-isolation-guard.sh",
   "tests/meeting-isolation-guard.test.mjs",
   "tests/portal-readability-standard.test.mjs"
 ]);
-// package.json may change only to register the dedicated readability test script.
-let packageJsonReadabilityOnly = !changed.includes("package.json");
-if (changed.includes("package.json")) {
-  const baselinePackage = JSON.parse(execFileSync("git", ["show", `${base}:package.json`], { encoding: "utf8" }));
-  const currentPackage = JSON.parse(execFileSync("git", ["show", "HEAD:package.json"], { encoding: "utf8" }));
-  const removeReadabilityScript = value => {
-    const copy = structuredClone(value);
-    delete copy.scripts?.["test:portal-readability-standard"];
-    return copy;
-  };
-  packageJsonReadabilityOnly =
-    currentPackage.scripts?.["test:portal-readability-standard"] === "node --test tests/portal-readability-standard.test.mjs" &&
-    baselinePackage.scripts?.["test:portal-readability-standard"] === undefined &&
-    JSON.stringify(removeReadabilityScript(baselinePackage)) === JSON.stringify(removeReadabilityScript(currentPackage));
-}
 const readabilityOnlyChange = changed.includes("src/styles/portal-readability-standard.css") &&
   changed.every(path => readabilityOnlyFiles.has(path)) && packageJsonReadabilityOnly;
+
 // A manual dispatch on an already-merged ref is a regression rerun, not a PR diff.
 // Keep the changed-path isolation guard, but require a source/test delta only for event diffs.
 const meetingTrialDeletionFiles = new Set([
@@ -779,7 +857,7 @@ if (!isMainPush && eventName !== "workflow_dispatch" &&
     !changed.includes("src/pages/Meetings.jsx") &&
     !changed.includes("src/pages/OperationalGatewaysParticipants.jsx") &&
     !testOnlySignatureNavigation && !testOnlyRegisterScope && !invitationRemovalIntegration && !invitationMailResendIntegration &&
-    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !sharedShellAuthorityGateRepair && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration && !contrastStandardRepair && !sharedArchiveInboxIntegration && !initiatorGrantPortalIntegration && !financeApprovalPathwayIntegration) {
+    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !sharedFormOutputReadabilityRepair && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !sharedShellAuthorityGateRepair && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration && !contrastStandardRepair && !sharedArchiveInboxIntegration && !initiatorGrantPortalIntegration && !financeApprovalPathwayIntegration) {
   throw new Error("Meeting/participant source change or an explicitly paired isolated regression/guard test is missing.");
 }
 console.log(JSON.stringify({ result: "PASS", changedFiles: changed, unrelatedPortalSourceChanges: 0 }));

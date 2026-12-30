@@ -19,7 +19,7 @@ function contrastRatio(foreground,background){
 test("declaration gates NORMAL and PAYMENT SHEET signing choices and their palettes",async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:true,requesterRole:"IT Specialist"})}));
- await page.goto("/tests/browser/signature-type-palette-harness.html");
+ await page.goto("/tests/browser/signature-type-palette-harness.html?signerOnly=false");
  const gate=page.getByTestId("signature-type-gate");
  await expect(gate).toBeVisible();
  await expect(page.getByTestId("signature-type-selection")).toHaveCount(0);
@@ -57,7 +57,7 @@ test("declaration gates NORMAL and PAYMENT SHEET signing choices and their palet
  await expect(page.getByText("Selected: NORMAL — standard document-signing workflow.")).toBeVisible();
  const normal=page.getByTestId("normal-signature-palette");
  await expect(normal).toBeVisible();
- await expect(normal.getByRole("heading",{name:"Signing Invitation"})).toBeVisible();
+ await expect(normal.getByRole("heading",{name:"Email-link E-signature Portal"})).toBeVisible();
  await page.screenshot({path:test.info().outputPath("03-normal-existing-signature-palette.png"),fullPage:true});
 
  await confidentialChoice.getByRole("radio").check();
@@ -102,7 +102,7 @@ test("payment authorisation pane stays visible and explains why no items are wai
  await page.setViewportSize({width:390,height:844});
  await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:false,requesterRole:""})}));
  await page.route("**/api/payment-sheets/authorisation-tasks",route=>route.fulfill({status:403,contentType:"application/json",body:JSON.stringify({ok:false,error:"No current authoriser authority."})}));
- await page.goto("/tests/browser/signature-type-palette-harness.html?paneOnly=true");
+ await page.goto("/tests/browser/signature-type-palette-harness.html?signerOnly=false&paneOnly=true");
  const pane=page.getByTestId("payment-sheet-authorisation-pane");
  await expect(pane).toBeVisible();
  await expect(pane.getByRole("heading",{name:"Pending signer-row authorisations"})).toBeVisible();
@@ -114,7 +114,7 @@ test("payment authorisation pane stays visible and explains why no items are wai
 test("authoriser keeps the pane visible when authority is valid but the queue is empty",async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:true,requesterRole:"IT Specialist"})}));
- await page.route("**/api/payment-sheets/authorisation-tasks",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,authority:{role:"Executive Director",capacity:"OFFICE_HOLDER"},tasks:[]})}));
+ await page.route("**/api/payment-sheets/authorisation-tasks",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,authority:{authorityRole:"Executive Director",capacity:"OFFICE_HOLDER"},tasks:[]})}));
  await page.goto("/tests/browser/signature-type-palette-harness.html?signerOnly=false");
  const pane=page.getByTestId("payment-sheet-authorisation-pane");
  await expect(pane).toBeVisible();

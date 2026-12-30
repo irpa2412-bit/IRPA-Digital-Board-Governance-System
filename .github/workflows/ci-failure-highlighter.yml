@@ -4,6 +4,26 @@ on:
   push:
     branches: [main]
   workflow_run:
+    workflows:
+      - "Authenticated Cross-Portal Browser Fixture"
+      - "Signature Portal Migration Build Test"
+      - "Gateway Syntax and Literal Newline Guard"
+      - "IRPA Security Baseline Gate"
+      - "IRPA Release Build"
+      - "email-signing-contract"
+      - "IRPA-DBGS Readability Release Gate"
+      - "Firebase-free governance migration checks"
+      - "Shared Document Pathway CI"
+      - "Authentication and Identity Parity Tests"
+      - "Signature security regression"
+      - "PDF E-Signature Tests"
+      - "Signature Envelope Refresh and Delivery Regression"
+      - "Meeting Cloudflare Migration Tests"
+      - "IRPA Document Governance Stage 2 CI"
+      - "External Form Delivery and Invoice Regression"
+      - "Authorization Functions Integration Gate"
+      - "Signature DOCX end-to-end"
+      - "Firebase Functions Entrypoint Integrity Test"
     types: [completed]
 
 permissions:
@@ -12,14 +32,14 @@ permissions:
 
 jobs:
   noop:
-    if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_run' && (github.event.workflow_run.name == 'CI Failure Highlighter' || github.event.workflow_run.name == 'Consolidated Test Failure Register')) }}
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     steps:
       - name: Record intentional push and recursion no-op
         run: echo "No report collection is required for a main push or the highlighter/consolidated-register recursion guard."
 
   collect:
-    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.name != 'CI Failure Highlighter' && github.event.workflow_run.name != 'Consolidated Test Failure Register' }}
+    if: ${{ github.event_name == 'workflow_run' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

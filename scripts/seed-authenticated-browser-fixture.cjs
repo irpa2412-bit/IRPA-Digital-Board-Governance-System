@@ -16,6 +16,7 @@ async function main() {
   const auth = admin.auth();
   const db = admin.firestore();
   const user = await auth.createUser({ email, password, emailVerified: true, displayName: "IRPA Browser Fixture Administrator" });
+  await auth.setCustomUserClaims(user.uid, { admin: true });
   await db.collection("adminProfiles").doc(user.uid).set({
     uid: user.uid,
     email,
