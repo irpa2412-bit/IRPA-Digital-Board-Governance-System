@@ -310,12 +310,13 @@ test("shared form-output readability repair is explicitly isolated from Meeting 
     "tests/irpa-unified-document-form-standard.test.mjs",
     "tests/portal-readability-standard.test.mjs"
   ];
-  assert.match(guard, /const readabilityOnlyFiles = new Set\\(\\[/);
+  assert.match(guard, /const readabilityOnlyFiles = new Set\(\[/);
   for (const path of exactSharedPaths) {
     assert.ok(guard.includes(`"${path}"`), `missing exact shared readability allowlist path: ${path}`);
   }
-  assert.match(guard, /changed\\.every\\(path => readabilityOnlyFiles\\.has\\(path\\)\\)/);
+  assert.match(guard, /changed\.every\(path => readabilityOnlyFiles\.has\(path\)\)/);
   assert.match(guard, /!readabilityOnlyChange/);
-  assert.ok(!guard.includes('"src/pages/Meetings.jsx"'), "Meeting Portal runtime remains outside this shared repair exception");
-  assert.ok(!guard.includes('"drive-gateway/src/meetingServices.mjs"'), "Meeting Gateway runtime remains outside this shared repair exception");
+  const allowlist = guard.match(/const readabilityOnlyFiles = new Set\(\[([\s\S]*?)\]\);/)?.[1] || "";
+  assert.ok(!allowlist.includes('"src/pages/Meetings.jsx"'), "Meeting Portal runtime remains outside this shared repair exception");
+  assert.ok(!allowlist.includes('"drive-gateway/src/meetingServices.mjs"'), "Meeting Gateway runtime remains outside this shared repair exception");
 });
