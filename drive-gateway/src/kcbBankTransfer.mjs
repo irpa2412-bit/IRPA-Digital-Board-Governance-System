@@ -276,7 +276,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     add(batch.initiatedByUid, participantRoleLabels.initiator);
     add(batch.authorisedByUid, participantRoleLabels.authoriser);
     add(batch.rejectedByUid, participantRoleLabels.rejector);
-    const sheet = await get(COLLECTIONS.sheets, String(batch.paymentSheetId || ""));
+    const sheet = await get(COLLECTIONS.sheets, String(batch.paymentSheetId || "")).catch(() => null);
     if (sheet) {
       for (const uid of [sheet.ownerUid, sheet.requesterUid, sheet.requestedByUid, sheet.createdByUid]) {
         add(uid, participantRoleLabels.requester);
@@ -337,8 +337,8 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         const delivery = await env.sendPaymentNotice({ email, subject, text });
         if (delivery?.accepted !== true) throw fail("The mail provider did not confirm acceptance of the notification.", 502, "PAYMENT_EMAIL_NOT_ACCEPTED");
         const sentAt = clock().toISOString();
-        if (reminder) reminderState[uidHash] = sentAt;
-        else notificationState[stateKey] = { sentAt, messageId: clean(delivery.messageId || "").slice(0, 160), eventKey: String(eventKey || batch.status) };
+        reminderState[uidHash] = sentAt;
+        if (!reminder) notificationState[stateKey] = { sentAt, messageId: clean(delivery.messageId || "").slice(0, 160), eventKey: String(eventKey || batch.status) };
         batch.emailNotificationState = notificationState;
         batch.outstandingReminderByUid = reminderState;
         await save(COLLECTIONS.batches, String(batch.id), batch);
@@ -521,11 +521,11 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         "Payment Operations Access Declaration — " + KCB_PAYMENT_ACCESS_DECLARATION_VERSION,
         "",
         "Dear IRPA officer,",
-        "This is a copy of the payment operations declaration you acknowledged at the authenticated, two-factor-protected access gate.",
+        "This is a copy of the payment operations declaration you are acknowledging at the authenticated, two-factor-protected access gate.",
         "",
         KCB_PAYMENT_ACCESS_DECLARATION_TEXT,
         "",
-        "Acknowledging this email copy is not an approval of a payment, transfer batch or bank instruction. Your acknowledgement was recorded in the IRPA-DBGS audit trail only after this email was accepted for delivery.",
+        "Acknowledging this email copy is not an approval of a payment, transfer batch or bank instruction. The Gateway records your acknowledgement only after this email is accepted and the acknowledgement audit record is successfully saved. If the gate does not confirm acknowledgement, payment access remains blocked.",
         "",
         "Authenticated officer: " + String(actor.uid),
         "Declaration version: " + KCB_PAYMENT_ACCESS_DECLARATION_VERSION,
