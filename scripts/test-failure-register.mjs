@@ -158,7 +158,12 @@ function portal(f) {
   return "Gateway / Shared";
 }
 function classify(f, base) {
-  const same = base?.failures?.some(x => norm(x.test) === norm(f.test));
+  const same = base?.failures?.some(x =>
+    norm(x.test) === norm(f.test) &&
+    norm(x.file) === norm(f.file) &&
+    Number(x.line ?? 0) === Number(f.line ?? 0) &&
+    norm(x.assertion) === norm(f.assertion)
+  );
   if (stale(f)) return { causeClass: "STALE", firstSeenOnMain: same ? "yes" : base?.status === 0 ? "no" : "unknown", evidenceClass: "Obsolete or retired staging expectation identified in failure output." };
   if (!base || base.status === null) return { causeClass: "UNKNOWN", firstSeenOnMain: "unknown", evidenceClass: "Base-SHA comparison unavailable." };
   if (same) return { causeClass: "DEFECT", firstSeenOnMain: "yes", evidenceClass: "Same test also fails on the PR base SHA." };
