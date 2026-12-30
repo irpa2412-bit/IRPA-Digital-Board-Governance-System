@@ -5,7 +5,9 @@ const COLLECTIONS = Object.freeze({
   transfers: "financeBankTransfers",
   batches: "financeBankTransferBatches",
   reconciliations: "financeBankReconciliations",
-  audit: "financeBankTransferAudit"
+  audit: "financeBankTransferAudit",
+  signatories: "financeBankSignatories",
+  operators: "financeBankOperators"
 });
 const KCB_HOSTS = new Set(["uat.buni.kcbgroup.com", "buni.kcbgroup.com"]);
 const HEX = /^[a-f0-9]{64}$/i;
@@ -789,17 +791,55 @@ export async function handleKcbBankTransferRoute(request, ctx) {
   const requireUser = async () => {
     const user = await ctx.authenticate(request);
     if (!user?.uid || !user?.email || user.emailVerified !== true) throw fail("A signed-in, verified IRPA account is required.", 401, "AUTH_REQUIRED");
+    if (!String(user.firebaseClaims?.signInSecondFactor || "").trim()) throw fail("Bank operations require a completed Firebase two-factor sign-in. Sign out and sign in again using your enrolled second factor.", 403, "BANK_OPERATIONS_2FA_REQUIRED");
     if (typeof ctx.verifyFreshEmail !== "function") throw fail("Fresh email verification is unavailable.", 503, "FRESH_EMAIL_VERIFICATION_UNAVAILABLE");
     return ctx.verifyFreshEmail(user);
+  };
+  const requireExecutiveDirector = async actor => {
+    if (typeof actor?.verifyExecutiveDirector !== "function") throw fail("Executive Director authority verification is unavailable.", 503, "ED_AUTHORITY_VERIFICATION_UNAVAILABLE");
+    const verified = await actor.verifyExecutiveDirector();
+    if (verified?.verified !== true) throw fail("Only the active Executive Director may manage bank signatories and system operators.", 403, "ED_AUTHORITY_REQUIRED");
   };
   const service = createKcbBankTransferService({
     firestore: ctx.firestore, storage: ctx.storage, audit: ctx.audit,
     env: { ...ctx.kcbBuni, resolvePaymentFinanceAuthority: ctx.resolvePaymentFinanceAuthority,
       paymentSheetActualDataGate: ctx.paymentSheetActualDataGate,
+      verifyBankOperatorIdentity: ctx.verifyBankOperatorIdentity,
       IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY: ctx.paymentSheetEncryptionKey },
     fetchImpl: ctx.fetch || globalThis.fetch, now: ctx.clock || (() => new Date())
   });
   try {
+    if (method === "GET" && path === "/api/kcb-bank-transfer/bank-operations/roster") {
+      const actor = await requireUser();
+      await requireExecutiveDirector(actor);
+      return json({ ok: true, ...(await service.listBankOperations({ actor })) });
+    }
+    if (method === "POST" && path === "/api/kcb-bank-transfer/bank-operations/signatories") {
+      const actor = await requireUser();
+      await requireExecutiveDirector(actor);
+      const body = await request.json().catch(() => ({}));
+      return json(await service.addBankSignatory({ actor, body }), 201);
+    }
+    if (method === "POST" && path === "/api/kcb-bank-transfer/bank-operations/operators") {
+      const actor = await requireUser();
+      await requireExecutiveDirector(actor);
+      const body = await request.json().catch(() => ({}));
+      return json(await service.addBankOperator({ actor, body }), 201);
+    }
+    const operatorRevoke = path.match(/^\\/api\\/kcb-bank-transfer\\/bank-operations\\/operators\\/([A-Za-z0-9_-]{1,128})\\/revoke$/);
+    if (method === "POST" && operatorRevoke) {
+      const actor = await requireUser();
+      await requireExecutiveDirector(actor);
+      const body = await request.json().catch(() => ({}));
+      return json(await service.revokeBankOperator({ actor, uid: operatorRevoke[1], reason: body.reason }));
+    }
+    const signatoryRevoke = path.match(/^\\/api\\/kcb-bank-transfer\\/bank-operations\\/signatories\\/([A-Za-z0-9_-]{8,100})\\/revoke$/);
+    if (method === "POST" && signatoryRevoke) {
+      const actor = await requireUser();
+      await requireExecutiveDirector(actor);
+      const body = await request.json().catch(() => ({}));
+      return json(await service.revokeBankSignatory({ actor, id: signatoryRevoke[1], reason: body.reason }));
+    }
     if (method === "GET" && path === "/api/kcb-bank-transfer/connection/status") {
       const actor = await requireUser();
       const result = service.connectionStatus();
