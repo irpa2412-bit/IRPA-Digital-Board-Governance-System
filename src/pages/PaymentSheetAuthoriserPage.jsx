@@ -37,7 +37,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
   if(!authReady||!user||!validSheetId||!gateway)return;
   let cancelled=false;
   const run=async()=>{
-   setLoading(true);setError("");setNotice("");
+   setLoading(true);setError("");
    const authenticatedFetch=async(path,options={})=>{
     const current=auth.currentUser;
     if(!current?.uid)throw new Error("Sign in with the assigned IRPA account before opening this Payment Sheet.");
@@ -106,7 +106,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
   }catch(e){setError(e?.message||"The access declaration could not be recorded.");}
   finally{setBusy(false);}
  };
- const refresh=()=>{setReloadCount(value=>value+1);};
+ const refresh=()=>{setNotice("");setError("");setReloadCount(value=>value+1);};
  const point=event=>{
   const canvas=canvasRef.current,rect=canvas.getBoundingClientRect();
   return{x:(event.clientX-rect.left)*canvas.width/rect.width,y:(event.clientY-rect.top)*canvas.height/rect.height};
