@@ -71,7 +71,7 @@ function readConfig(env = {}) {
 }
 
 function publicConnectionStatus(config) {
-  const oauthReady = Boolean(config.credentialsReady && config.baseUrl && config.tokenUrl && config.supportedEnvironment);
+  const oauthReady = Boolean(config.credentialsReady && config.baseUrl && config.tokenUrl && config.supportedEnvironment && config.productionAllowed);
   const transferReady = Boolean(oauthReady && config.contractReady && config.productionAllowed);
   return {
     bank: "KCB Bank Tanzania",
@@ -222,7 +222,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     return new Uint8Array(bytes);
   };
   const getToken = async () => {
-    if (!config.credentialsReady || !config.baseUrl || !config.tokenUrl || !config.supportedEnvironment) {
+    if (!config.credentialsReady || !config.baseUrl || !config.tokenUrl || !config.supportedEnvironment || !config.productionAllowed) {
       throw fail("KCB BUNI OAuth credentials and approved endpoints are not configured.", 503, "KCB_BUNI_OAUTH_NOT_CONFIGURED");
     }
     const tokenUrl = assertKcbUrl(config.tokenUrl, { allowPath: true });
@@ -349,6 +349,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     },
     async testConnection({ actor }) {
       await requireFinance(actor);
+      if (config.environment === "PRODUCTION" && !config.productionAllowed) throw fail("KCB production connection testing requires explicit production approval.", 403, "KCB_PRODUCTION_NOT_APPROVED");
       const token = await getToken();
       await appendAudit("KCB-CONNECTION", "KCB_BUNI_OAUTH_TEST_SUCCEEDED", actor, { environment: config.environment, expiresIn: token.expiresIn });
       return { ok: true, bank: "KCB Bank Tanzania", provider: "KCB BUNI", environment: config.environment, oauthValidated: true, expiresIn: token.expiresIn, transferReady: config.contractReady };
