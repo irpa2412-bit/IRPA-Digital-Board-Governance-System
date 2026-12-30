@@ -685,6 +685,20 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       const rows = await firestore.list(COLLECTIONS.reconciliations, "bank", "KCB Bank Tanzania", 100);
       return rows.slice(-100).reverse().map(item => ({ id: item.id, ...(item.summary || {}) }));
     },
+    async bankOperationsAccessPreflight({ actor }) {
+      if (!financeIdentity(actor)) return { allowed: false, requiresTwoFactor: false };
+      const factorPresent = Boolean(String(actor.firebaseClaims?.signInSecondFactor || "").trim());
+      if (await financeOffice(actor)) return { allowed: factorPresent, requiresTwoFactor: !factorPresent, accessType: "FINANCE" };
+      const operator = await get(COLLECTIONS.operators, String(actor.uid));
+      if (!operator || String(operator.email || "").toLowerCase() !== String(actor.email).toLowerCase() ||
+          !Array.isArray(operator.capabilities) || !operator.capabilities.includes("BANK_OPERATIONS") ||
+          !["PENDING_2FA", "ACTIVE"].includes(operator.status)) return { allowed: false, requiresTwoFactor: false };
+      return {
+        allowed: factorPresent && operator.status === "ACTIVE" && operator.permissionsActivated === true,
+        requiresTwoFactor: !factorPresent || operator.status === "PENDING_2FA",
+        accessType: "BANK_SYSTEM_OPERATOR"
+      };
+    },
     async bankOperationsAccess({ actor }) {
       await requireFinance(actor);
       return { allowed: true, accessType: await financeOffice(actor) ? "FINANCE" : "BANK_SYSTEM_OPERATOR" };
@@ -816,8 +830,11 @@ export async function handleKcbBankTransferRoute(request, ctx) {
   });
   try {
     if (method === "GET" && path === "/api/kcb-bank-transfer/bank-operations/my-access") {
-      const actor = await requireUser();
-      return json({ ok: true, ...(await service.bankOperationsAccess({ actor })) });
+      const user = await ctx.authenticate(request);
+      if (!user?.uid || !user?.email || user.emailVerified !== true) throw fail("A signed-in, verified IRPA account is required.", 401, "AUTH_REQUIRED");
+      if (typeof ctx.verifyFreshEmail !== "function") throw fail("Fresh email verification is unavailable.", 503, "FRESH_EMAIL_VERIFICATION_UNAVAILABLE");
+      const actor = await ctx.verifyFreshEmail(user);
+      return json({ ok: true, ...(await service.bankOperationsAccessPreflight({ actor })) });
     }
     if (method === "GET" && path === "/api/kcb-bank-transfer/bank-operations/roster") {
       const actor = await requireUser();
