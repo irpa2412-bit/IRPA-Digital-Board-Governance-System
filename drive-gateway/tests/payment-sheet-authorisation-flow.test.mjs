@@ -21,16 +21,9 @@ test("authoriser receives complete signed payment documents and payment particul
  await assert.rejects(()=>undeclared.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority}),error=>error.code==="PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED");
 });
 
-test("requester can retry failed and resend delivered authoriser notices",async()=>{
- const {meta,service}=await setup(),current={authorised:true,uid:"ed-1",email:"ed@example.org"};
- const failed=await service.retryAuthoriserNotice({id:ID,signerId:"row-1",actor:{uid:"requester-1"},authoriserResolution:current,sendLink:async()=>({accepted:false}),appUrl:"https://irpa.example.org"});
- assert.equal(failed.deliveryStatus,"FAILED");let stored=await meta.get("paymentSheets",ID);
- assert.equal(stored.signers[0].authoriserNotice.status,"FAILED");assert.equal(stored.signers[0].authoriserNotice.attempts,1);
- const sent=await service.retryAuthoriserNotice({id:ID,signerId:"row-1",actor:{uid:"requester-1"},authoriserResolution:current,sendLink:async message=>({accepted:message.email==="ed@example.org"}),appUrl:"https://irpa.example.org"});
- assert.equal(sent.deliveryStatus,"SENT");stored=await meta.get("paymentSheets",ID);
- assert.equal(stored.signers[0].authoriserNotice.status,"SENT");assert.equal(stored.signers[0].authoriserNotice.attempts,2);
- assert.equal(stored.audit.at(-1).event,"PAYMENT_SHEET_SIGNED_ROW_AUTHORISER_NOTICE_RESENT");
- await assert.rejects(()=>service.retryAuthoriserNotice({id:ID,signerId:"row-2",actor:{uid:"other-user"},authoriserResolution:current,sendLink:async()=>({accepted:true}),appUrl:"https://irpa.example.org"}),error=>error.code==="PAYMENT_SHEET_OWNER_REQUIRED");
+test("per-row authoriser notice resend service is retired; explicit sheet send is the only delivery action",async()=>{
+ const {service}=await setup();
+ assert.equal(typeof service.retryAuthoriserNotice,"undefined");
 });
 
 test("Gateway authoriser PDF endpoint requires the authenticated current authority",async()=>{
@@ -42,20 +35,14 @@ test("Gateway authoriser PDF endpoint requires the authenticated current authori
  const pdf=await PDFDocument.load(new Uint8Array(await response.arrayBuffer()));assert.equal(pdf.getPageCount(),5);
 });
 
-test("Gateway requester resend route persists failed delivery and success",async()=>{
- const {meta,storage}=await setup();let accepted=false;
+test("legacy per-row authoriser notice resend route is retired",async()=>{
+ const {meta,storage}=await setup();
  const ctx={firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
-  authenticate:async()=>({uid:"requester-1",email:"requester@example.org",emailVerified:true}),verifyFreshEmail:async user=>user,
-  resolvePaymentSheetAuthoriserEmail:async email=>({authorised:true,uid:"ed-1",email}),
-  mailer:{sendPaymentSheetLink:async message=>({accepted,email:message.email})},appUrl:"https://irpa.example.org",corsHeaders:()=>({})};
+  authenticate:async()=>({uid:"requester-1",email:"requester@example.org",emailVerified:true}),verifyFreshEmail:async user=>user,corsHeaders:()=>({})};
  const url="https://gateway.test/api/payment-sheets/"+ID+"/authoriser/notices/row-1/resend";
- const first=await handlePaymentSheetRoute(new Request(url,{method:"POST",headers:{Authorization:"Bearer requester","content-type":"application/json"},body:"{}"}),ctx);
- assert.equal(first.status,200);assert.equal((await first.json()).deliveryStatus,"FAILED");accepted=true;
- const second=await handlePaymentSheetRoute(new Request(url,{method:"POST",headers:{Authorization:"Bearer requester","content-type":"application/json"},body:"{}"}),ctx);
- assert.equal(second.status,200);assert.equal((await second.json()).deliveryStatus,"SENT");
- const stored=await meta.get("paymentSheets",ID);assert.equal(stored.signers[0].authoriserNotice.status,"SENT");assert.equal(stored.signers[0].authoriserNotice.attempts,2);
+ const response=await handlePaymentSheetRoute(new Request(url,{method:"POST",headers:{Authorization:"Bearer requester","content-type":"application/json"},body:"{}"}),ctx);
+ assert.equal(response.status,404,"only the explicit requester SEND FOR AUTHORIZATION route can deliver the authoriser link");
 });
-
 
 
 const ID="PAY-AUTH-TEST-12345678";
