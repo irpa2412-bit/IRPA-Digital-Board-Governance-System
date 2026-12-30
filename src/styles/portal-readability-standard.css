@@ -703,6 +703,8 @@ html body #root .app-shell .main-area > .content-area:not(.dashboard-content-are
   color: var(--text, #f4f8f6) !important;
   -webkit-text-fill-color: var(--text, #f4f8f6) !important;
   opacity: 1 !important;
+  font-weight: 600 !important;
+  line-height: 1.5 !important;
 }
 /* Keep collapse ribbons below the fixed portal navigation when brought into view. */
 html body #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapse-bar {
