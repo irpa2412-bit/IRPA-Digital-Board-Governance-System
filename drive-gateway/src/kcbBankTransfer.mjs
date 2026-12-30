@@ -123,6 +123,7 @@ function mappedStatus(value, statusMap) {
 function summaryTransfer(record) {
   return {
     id: record.id,
+    irpaReference: record.idempotencyKey || null,
     paymentSheetId: record.paymentSheetId,
     signerId: record.signerId,
     payee: record.payee,
@@ -344,10 +345,11 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       const id = clean(paymentSheetId);
       if (!SAFE_ID.test(id)) throw fail("Select a valid authorised Payment Sheet.", 422, "KCB_PAYMENT_SHEET_ID_INVALID");
       const sheet = await get(COLLECTIONS.sheets, id);
-      if (!sheet || sheet.documentType !== "PAYMENT_SHEET" || sheet.designatedFinanceOffice !== "Finance") {
+      if (!sheet || sheet.documentType !== "PAYMENT_SHEET" || sheet.designatedFinanceOffice !== "Finance" ||
+          !["TRIAL", "ACTUAL"].includes(String(sheet.recordOrigin || ""))) {
         throw fail("Payment Sheet was not found in the registered Finance queue.", 404, "KCB_PAYMENT_SHEET_NOT_FOUND");
       }
-      const transfers = [];
+      const candidates = [];
       for (const row of sheet.signers || []) {
         if (row.status !== "AUTHORISED" || row.paymentMethod !== "bank_account") continue;
         const verified = await currentSheetRow(id, row.signerId);
@@ -360,46 +362,62 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
           particularsVersion: row.particularsVersion, amount, currency
         });
         const prior = await firestore.list(COLLECTIONS.transfers, "idempotencyKey", idempotencyKey, 2);
-        if (prior.length) continue;
+        if (prior.length) {
+          const reusable = prior.find(item => item.status === "PREPARED" && !clean(item.batchId));
+          if (reusable) candidates.push({ transfer: reusable, existing: true });
+          continue;
+        }
         const transferId = "KCBT-" + idempotencyKey.slice(5, 37);
         const beneficiaryCiphertext = await encryptPaymentParticulars(verified.particulars, {
           secret: secret(), envelopeId: transferId, signerId: String(row.signerId)
         });
-        const transfer = {
-          id: transferId, batchId: "", paymentSheetId: id, signerId: String(row.signerId),
-          payee: String(row.signerName || verified.particulars.accountName || "Payee").slice(0, 120),
-          amount, currency, beneficiaryCiphertext, idempotencyKey, sourceSignedHash: verified.signedHash,
-          sourceArchiveHash: verified.archiveHash, particularsVersion: Number(row.particularsVersion || 0),
-          recordOrigin: String(sheet.recordOrigin), status: "PREPARED", reconciliationStatus: "UNMATCHED",
-          createdByUid: String(actor.uid), createdAt: clock().toISOString()
-        };
-        await firestore.create(COLLECTIONS.transfers, transferId, transfer).catch(async error => {
-          if (Number(error?.status) !== 409 && error?.code !== "FEATURE_MODULE_RECORD_EXISTS") throw error;
-          const existing = await get(COLLECTIONS.transfers, transferId);
-          if (!existing || existing.idempotencyKey !== idempotencyKey) throw error;
-          if (!["CANCELLED", "FAILED"].includes(existing.status)) return;
-          throw fail("This authorised payee row already has a transfer record. Review its status instead of creating a duplicate.", 409, "KCB_TRANSFER_DUPLICATE_BLOCKED");
+        candidates.push({
+          existing: false,
+          transfer: {
+            id: transferId, batchId: "", paymentSheetId: id, signerId: String(row.signerId),
+            payee: String(row.signerName || verified.particulars.accountName || "Payee").slice(0, 120),
+            amount, currency, beneficiaryCiphertext, idempotencyKey, sourceSignedHash: verified.signedHash,
+            sourceArchiveHash: verified.archiveHash, particularsVersion: Number(row.particularsVersion || 0),
+            recordOrigin: String(sheet.recordOrigin), status: "PREPARED", reconciliationStatus: "UNMATCHED",
+            createdByUid: String(actor.uid), createdAt: clock().toISOString()
+          }
         });
-        transfers.push(transfer);
       }
-      if (!transfers.length) throw fail("No new bank-account payee rows are ready for a KCB transfer batch.", 409, "KCB_NO_NEW_READY_TRANSFERS");
-      const currencies = [...new Set(transfers.map(row => row.currency))];
-      if (currencies.length !== 1) throw fail("A KCB transfer batch must contain a single currency.", 422, "KCB_BATCH_CURRENCY_MIXED");
+      if (!candidates.length) throw fail("No new or unbatched authorised bank-account rows are available. Existing transfer records must be reviewed in the batch register.", 409, "KCB_NO_NEW_READY_TRANSFERS");
+      const currencies = [...new Set(candidates.map(item => item.transfer.currency))];
+      if (currencies.length !== 1) throw fail("A KCB transfer batch must contain a single currency. No transfer records were written.", 422, "KCB_BATCH_CURRENCY_MIXED");
       const batchId = "KCB-BATCH-" + crypto.randomUUID();
       const batch = {
         id: batchId, reference: "IRPA-KCB-" + crypto.randomUUID().replace(/-/g, "").slice(0, 16).toUpperCase(),
-        paymentSheetId: id, transferIds: transfers.map(row => row.id), currency: currencies[0],
-        totalAmount: transfers.reduce((sum, row) => sum + row.amount, 0), transferCount: transfers.length,
+        paymentSheetId: id, transferIds: candidates.map(item => item.transfer.id), currency: currencies[0],
+        totalAmount: candidates.reduce((sum, item) => sum + item.transfer.amount, 0), transferCount: candidates.length,
         status: "DRAFT", createdByUid: String(actor.uid), createdAt: clock().toISOString(),
         recordOrigin: String(sheet.recordOrigin), bank: "KCB Bank Tanzania", provider: "KCB BUNI"
       };
       await firestore.create(COLLECTIONS.batches, batchId, batch);
-      for (const row of transfers) {
-        row.batchId = batchId;
-        await save(COLLECTIONS.transfers, row.id, row);
+      const attached = [];
+      try {
+        for (const candidate of candidates) {
+          const transfer = { ...candidate.transfer, batchId };
+          if (candidate.existing) {
+            await save(COLLECTIONS.transfers, transfer.id, transfer);
+          } else {
+            await firestore.create(COLLECTIONS.transfers, transfer.id, transfer);
+          }
+          attached.push(transfer);
+        }
+      } catch (error) {
+        batch.status = "PREPARATION_FAILED";
+        batch.preparationFailedAt = clock().toISOString();
+        batch.preparationFailureCode = String(error?.code || "KCB_BATCH_PREPARATION_FAILED").slice(0, 80);
+        await save(COLLECTIONS.batches, batchId, batch).catch(() => {});
+        await appendAudit(batchId, "KCB_TRANSFER_BATCH_PREPARATION_FAILED", actor, {
+          attachedCount: attached.length, expectedCount: candidates.length, reasonCode: batch.preparationFailureCode
+        }).catch(() => {});
+        throw fail("The KCB batch could not be fully prepared. No bank transfer was submitted; review the incomplete batch before continuing.", 503, "KCB_BATCH_PREPARATION_FAILED");
       }
       await appendAudit(batchId, "KCB_TRANSFER_BATCH_PREPARED", actor, { transferCount: batch.transferCount, totalAmount: batch.totalAmount, currency: batch.currency, paymentSheetId: id });
-      return { ok: true, batch: summaryBatch(batch), transfers: transfers.map(summaryTransfer) };
+      return { ok: true, batch: summaryBatch(batch), transfers: attached.map(summaryTransfer) };
     },
     async listBatches({ actor }) {
       await requireFinance(actor);
@@ -583,7 +601,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         exceptions: results.filter(item => item.status === "EXCEPTION").length,
         importedByUid: String(actor.uid), importedAt: clock().toISOString()
       };
-      await firestore.create(COLLECTIONS.reconciliations, statementId, { id: statementId, bank: "KCB Bank Tanzania", recordOrigin: matchedOrigins.values().next().value || "UNMATCHED", bank: "KCB Bank Tanzania", summary, results, importedAt: summary.importedAt });
+      await firestore.create(COLLECTIONS.reconciliations, statementId, { id: statementId, bank: "KCB Bank Tanzania", recordOrigin: matchedOrigins.values().next().value || "UNMATCHED", summary, results, importedAt: summary.importedAt });
       await appendAudit(statementId, "KCB_BANK_STATEMENT_IMPORTED", actor, summary);
       return { ok: true, idempotent: false, reconciliation: summary, results };
     },
