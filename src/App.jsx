@@ -865,7 +865,7 @@ const SKIP_SELECTOR = [
   ".portal-information", ".portal-information-label", ".portal-info",
   ".portal-info-card", ".portal-context", ".portal-summary",
   ".portal-description", ".portal-identity", ".portal-metadata",
-  ".portal-overview", ".portal-label", "[data-irpa-portal-info]",
+  ".portal-overview", ".portal-label", "section[aria-label=\"Connected institutional portals\"]", "[data-irpa-portal-info]",
   "[data-irpa-keep-visible]",
 ].join(",");
 
@@ -889,7 +889,7 @@ const NEVER_COLLAPSE_PANE_SELECTOR = [
   ".portal-information", ".portal-information-label", ".portal-info",
   ".portal-context", ".portal-summary", ".portal-description",
   ".portal-identity", ".portal-metadata", ".portal-overview",
-  ".portal-label", "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
+  ".portal-label", "section[aria-label=\"Connected institutional portals\"]", "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
 ].join(",");
 
 function getHeading(pane) {
