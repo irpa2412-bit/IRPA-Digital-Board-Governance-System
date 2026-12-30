@@ -144,7 +144,7 @@ test("delegated authoriser invitation requires Firebase sign-in and reviews the 
   expect(route.request().method()).toBe("GET");
   expect(route.request().headers().authorization).toMatch(/^Bearer\s+\S+/i);
   documentReads++;
-  return route.fulfill({status:200,contentType:"application/pdf",headers:{...corsHeaders,"x-document-sha256":completePdfHash},body:completePdf});
+  return route.fulfill({status:200,contentType:"application/pdf",headers:{...corsHeaders,"x-document-sha256":completePdfHash},body:Buffer.from(completePdf)});
  });
  await page.route(gateway+"/authorisation",async route=>{
   if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers:corsHeaders});
