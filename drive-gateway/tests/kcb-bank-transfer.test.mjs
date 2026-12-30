@@ -78,7 +78,7 @@ test("Finance can reach the Gateway-verified authorised Payment Sheet handoff th
   const { store } = await makeService();
   const request = new Request("https://gateway.test/api/kcb-bank-transfer/eligible-payment-sheets", { method: "GET" });
   const ctx = {
-    authenticate: async () => ({ uid: "finance-route-user", email: "finance@example.org", emailVerified: true }),
+    authenticate: async () => ({ uid: "finance-route-user", email: "finance@example.org", emailVerified: true, firebaseClaims: { signInSecondFactor: "totp" } }),
     verifyFreshEmail: async user => user,
     resolvePaymentFinanceAuthority: async actor => actor?.uid === "finance-route-user",
     paymentSheetEncryptionKey: SECRET,
@@ -272,4 +272,21 @@ test("KCB connection rejects non-KCB endpoint hosts", async () => {
     () => service.testConnection({ actor: { uid: "finance-checker", email: "checker@example.org", emailVerified: true } }),
     error => error.code === "KCB_BUNI_OAUTH_NOT_CONFIGURED"
   );
+});
+
+test("KCB Gateway rejects Finance users whose Firebase sign-in did not complete a second factor", async () => {
+  const { store } = await makeService();
+  const response = await handleKcbBankTransferRoute(
+    new Request("https://gateway.test/api/kcb-bank-transfer/eligible-payment-sheets"),
+    {
+      authenticate: async () => ({ uid: "finance-no-mfa", email: "finance@example.org", emailVerified: true, firebaseClaims: {} }),
+      verifyFreshEmail: async user => user,
+      resolvePaymentFinanceAuthority: async () => true,
+      paymentSheetEncryptionKey: SECRET,
+      kcbBuni: {}, firestore: store.firestore, storage: store.storage,
+      audit: { write: async () => ({ ok: true }) }, corsHeaders: () => ({})
+    }
+  );
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).code, "KCB_BANK_OPERATIONS_2FA_REQUIRED");
 });
