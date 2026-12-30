@@ -930,7 +930,9 @@ async function createFeatureModuleContext(moduleName, env) {
       ? new Set(["stampVersions_envelopes", "stampVersions_versions", "stampVersions_audit"])
       : moduleName === "payment-sheet"
         ? new Set(["paymentSheets", "paymentSheets_audit"])
-        : new Set();
+        : moduleName === "kcb-bank-transfer"
+          ? new Set(["paymentSheets", "financeBankTransfers", "financeBankTransferBatches", "financeReconciliations", "financeBankTransferAudit"])
+          : new Set();
   const requireCollection = collection => {
     if (!moduleCollections.has(String(collection || ""))) {
       const failure = new Error("Feature module Firestore collection is not declared.");
@@ -952,7 +954,7 @@ async function createFeatureModuleContext(moduleName, env) {
   const readableStoragePrefixes = moduleName === "electronic-stamp"
     ? ["electronic-stamp/versions/"]
     : moduleName === "word-signing" ? ["word-signing/versions/"]
-    : moduleName === "payment-sheet" ? ["payment-sheets/"] : [];
+    : moduleName === "payment-sheet" || moduleName === "kcb-bank-transfer" ? ["payment-sheets/"] : [];
   const writableStoragePrefix = moduleName === "electronic-stamp" ? "electronic-stamp/versions/"
     : moduleName === "word-signing" ? "word-signing/versions/"
     : moduleName === "payment-sheet" ? "payment-sheets/" : null;
@@ -1238,6 +1240,19 @@ async function createFeatureModuleContext(moduleName, env) {
       paymentSheetProcessor: env.PAYMENT_SHEET_PROCESSOR
     } : {}),
     paymentSheetEncryptionKey: String(env.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||""),
+    ...(moduleName === "kcb-bank-transfer" ? {
+      kcbBuni: Object.freeze({
+        KCB_BUNI_ENVIRONMENT: String(env.KCB_BUNI_ENVIRONMENT || ""),
+        KCB_BUNI_BASE_URL: String(env.KCB_BUNI_BASE_URL || ""),
+        KCB_BUNI_TOKEN_URL: String(env.KCB_BUNI_TOKEN_URL || ""),
+        KCB_BUNI_CLIENT_ID: String(env.KCB_BUNI_CLIENT_ID || ""),
+        KCB_BUNI_CLIENT_SECRET: String(env.KCB_BUNI_CLIENT_SECRET || ""),
+        KCB_BUNI_TRANSFER_CONTRACT_JSON: String(env.KCB_BUNI_TRANSFER_CONTRACT_JSON || ""),
+        KCB_BUNI_PRODUCTION_APPROVED: String(env.KCB_BUNI_PRODUCTION_APPROVED || ""),
+        KCB_BUNI_CALLBACK_TOKEN: String(env.KCB_BUNI_CALLBACK_TOKEN || "")
+      }),
+      fetch: (...args) => fetch(...args)
+    } : {}),
     paymentSheetActualDataGate: async () => {
       const token = await getFirestoreAdminAccessToken(env);
       const gate = await getFirestoreDocument(env, "systemSettings/actualDataAccess", token);
