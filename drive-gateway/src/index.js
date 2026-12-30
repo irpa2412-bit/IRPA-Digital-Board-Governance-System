@@ -2,7 +2,8 @@
 // CI coverage refresh for the ED identity-profile quota repair.
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
+import { createRestrictedFeatureModuleContext, dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
+import { runKcbPaymentReminderSchedule } from "./kcbBankTransfer.mjs";
 import { stampPdf as stampCashReceiptPdf, sha256 as hashCashReceiptBytes } from "./stampCore.mjs";
 import {IRPA_DOCUMENT_TYPES} from "../../src/documents/irpaDocumentTypes.mjs";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
@@ -2088,6 +2089,26 @@ export default {
   },
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(runExternalFormReminders(env, (targetEnv, message) => smtpSend(targetEnv, message)));
+    // Reuse the existing Worker scheduled trigger; do not add another cron expression.
+    // The KCB module must be explicitly enabled before its reminder scan can run.
+    if (env.KCB_BANK_TRANSFER_MODULE_ENABLED === "true") {
+      ctx.waitUntil((async () => {
+        try {
+          const baseContext = await createFeatureModuleContext("kcb-bank-transfer", env);
+          const restrictedContext = createRestrictedFeatureModuleContext("kcb-bank-transfer", baseContext);
+          const result = await runKcbPaymentReminderSchedule(restrictedContext);
+          console.log("KCB outstanding payment reminder scan completed", {
+            batchesExamined: Number(result?.batchesExamined || 0),
+            emailsAccepted: Number(result?.emailsAccepted || 0),
+            emailFailures: Number(result?.emailFailures || 0)
+          });
+        } catch (error) {
+          console.error("KCB outstanding payment reminder scan failed", {
+            code: String(error?.code || "KCB_REMINDER_SCHEDULE_FAILED").slice(0, 80)
+          });
+        }
+      })());
+    }
   }
 };
 
