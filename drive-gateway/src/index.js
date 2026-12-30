@@ -1414,7 +1414,7 @@ async function createFeatureModuleContext(moduleName, env) {
         return {accepted:true,result:String(result||"").slice(0,120)};
       }} : {}),
       ...(moduleName === "kcb-bank-transfer" ? {sendPaymentNotice: async message => {
-        const recipient = validateRecipient(message?.email);
+        const recipient = normalizeRecipientEmail(message?.email);
         const subject = validateMailHeader(message?.subject || "IRPA payment workflow notification", "Subject");
         const text = String(message?.text || "").slice(0, 12000);
         if (!recipient || !subject.trim() || !text.trim() || /[\r\n]/.test(subject)) {
