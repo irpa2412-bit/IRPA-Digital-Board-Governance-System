@@ -40,9 +40,9 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
   const run=async()=>{
    setLoading(true);setError("");setNotice("");
    let ownProfile=null;
-   try{ownProfile=await getMySignatureProfile();}catch{throw new Error("Your own saved Signature Profile could not be verified. Refresh or contact the System Owner.");}
-   if(!ownProfile||ownProfile.uid!==user.uid||String(ownProfile.email||"").trim().toLowerCase()!==String(user.email||"").trim().toLowerCase()||String(ownProfile.status||"").toLowerCase()!=="active"||!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(String(ownProfile.signatureUrl||""))||!/^[a-f0-9]{64}$/i.test(String(ownProfile.signatureSha256||"")))throw new Error("An active saved Signature Profile owned by this signed-in UID is required. Drawn, typed or email-matched signatures are not accepted.");
-   if(!cancelled)setSignatureProfile(ownProfile);
+   try{ownProfile=await getMySignatureProfile();}catch{ownProfile=null;}
+   const profileValid=Boolean(ownProfile&&ownProfile.uid===user.uid&&String(ownProfile.email||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(ownProfile.status||"").toLowerCase()==="active"&&/^data:image\\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(String(ownProfile.signatureUrl||""))&&/^[a-f0-9]{64}$/i.test(String(ownProfile.signatureSha256||"")));
+   if(!cancelled){setSignatureProfile(profileValid?ownProfile:null);setSignatureProfileError(profileValid?"":"An active saved Signature Profile owned by this signed-in UID is required to authorise. You can still review the declaration and document.");}
    const authenticatedFetch=async(path,options={})=>{
     const current=auth.currentUser;
     if(!current?.uid)throw new Error("Sign in with the assigned IRPA account before opening this Payment Sheet.");

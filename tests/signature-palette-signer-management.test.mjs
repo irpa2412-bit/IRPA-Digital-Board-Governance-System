@@ -74,12 +74,12 @@ test("the structured Payment Sheet is the payment-specific palette exposed in Si
 
 test("authoriser nomination starts in the Payment Sheet entry pane and reassignment remains available in the requester owner link",()=>{
  const palette=fs.readFileSync("src/pages/StructuredPaymentSheetPalette.jsx","utf8");
- const ownerPage=fs.readFileSync("src/pages/PaymentSheetSigningPage.jsx","utf8");
+ const requesterPage=fs.readFileSync("src/pages/PaymentSheetRequesterPage.jsx","utf8");
  assert.ok(!palette.includes("authoriserEmail"),"the requester selects the ED or active ED delegate after payee signing");
  assert.ok(palette.includes("SEND FOR AUTHORIZATION"));
- assert.ok(ownerPage.includes("collection.canReassignAuthoriser"));
- assert.ok(ownerPage.includes('Owner link replacement authoriser email'));
- assert.ok(ownerPage.includes('/api/payment-sheets/"+encodeURIComponent(ownerSheetId)+"/authoriser'));
+ assert.ok(requesterPage.includes("record.canReassignAuthoriser"),"authoriser selection is available in the requester register after a payee signs");
+ assert.ok(requesterPage.includes('Replacement Payment Sheet authoriser email'));
+ assert.ok(requesterPage.includes('/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser'));
 });
 
 test("the single Signature Portal declaration gate precedes the Payment Sheet sender fields",()=>{
@@ -130,7 +130,8 @@ test("structured Payment Sheet calculates row and grand totals and sends to the 
  assert.ok(palette.includes("IRPA-PAYMENT-SHEET-DECLARATION-1.0"));
  assert.ok(palette.includes("paymentSheetDeclaration,signers"));
  assert.ok(palette.includes("actorUid:current.uid"));
- assert.ok(palette.includes('disabled={busy||!totalsSafe||!declarationAccepted||!declarationAcceptedAt||!emailPattern.test(authoriserEmail.trim().toLowerCase())||(dataMode==="ACTUAL"&&!actualConfirmed)}'));
+ assert.ok(palette.includes('disabled={busy||!totalsSafe||!declarationAccepted||!declarationAcceptedAt||(dataMode==="ACTUAL"&&!actualConfirmed)}'),"initial payee dispatch must not depend on a post-sign authoriser selection");
+ assert.doesNotMatch(palette,/authoriserEmail/,"authoriser selection is deliberately deferred until signed payee records return");
 });
 
 test("both signature palettes are gated by the declaration before either can open",()=>{
