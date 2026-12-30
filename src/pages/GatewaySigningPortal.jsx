@@ -3,7 +3,7 @@ import*as pdfjsLib from"pdfjs-dist";
 import pdfWorker from"pdfjs-dist/build/pdf.worker.min.mjs?url";
 import SignatureFieldConfirmationPad from"../components/SignatureFieldConfirmationPad";
 import{renderPdfPageToCanvas,describePdfPageError}from"../utils/pdfPageRendering.mjs";
-import{signatureFieldCss}from"../utils/signatureFieldCoordinates.mjs";
+import{signatureFieldCss,signatureFieldToPercent}from"../utils/signatureFieldCoordinates.mjs";
 pdfjsLib.GlobalWorkerOptions.workerSrc=pdfWorker;
 import{getMySignatureProfile,syncGatewaySigningMirror}from"../firebase/signaturePlatform";
 import{fetchGatewaySigningResource,submitGatewaySignature,verifyGatewaySignedPdf}from"../firebase/signatureStorage";
@@ -169,6 +169,6 @@ export default function GatewaySigningPortal({token}){
     </section>
     {status?.status==="Completed"&&<section className="panel" style={{marginTop:16,background:"#fff",color:"#111827",border:"1px solid #d1d5db"}}><h2>Cryptographic evidence</h2><p>Completed PDF SHA-256: <code>{status.completion?.finalHash||"Unavailable"}</code></p><p>Audit chain: {status.auditChainValid===true?"Verified":"Not verified"}</p>{evidence?.evidence?.map(item=><article className="stat-card" key={item.evidenceId} style={{marginTop:8}}><strong>{item.evidenceId}</strong><p>Envelope: {item.envelopeId}</p><p>Signer UID: {item.signerUid}</p><p>Algorithm: {item.algorithm}</p><p>Document hash: <code>{item.documentHash}</code></p><p>Evidence status: {item.status}</p></article>)}</section>}
     {/* Gateway fields are canonical visible-page fractions; preserve the marker so the server can reject unsupported coordinate versions. */}
-    {signaturePad&&<SignatureFieldConfirmationPad field={signaturePad} savedSignatureUrl={profile?.signatureUrl||""} savedInitialsUrl={profile?.initialsUrl||""} onCancel={()=>setSignaturePad(null)} onConfirm={async value=>{const field=signaturePad;const application={fieldId:field.fieldId,confirmed:true,page:Number(field.page||1),x:Number(field.x??0),y:Number(field.y??0),width:Number(field.width??24),height:Number(field.height??9),coordinateSpace:field.coordinateSpace,value};setApplications(previous=>({...previous,[field.fieldId]:application}));setValues(previous=>({...previous,[field.fieldId]:value}));setSignaturePad(null);setMessage(field.type+" confirmed for page "+application.page+". It will be applied only when you submit this signing action.");}}/>}
+    {signaturePad&&<SignatureFieldConfirmationPad field={signatureFieldToPercent(signaturePad)} savedSignatureUrl={profile?.signatureUrl||""} savedInitialsUrl={profile?.initialsUrl||""} onCancel={()=>setSignaturePad(null)} onConfirm={async value=>{const field=signaturePad;const application={fieldId:field.fieldId,confirmed:true,page:Number(field.page||1),x:Number(field.x??0),y:Number(field.y??0),width:Number(field.width??24),height:Number(field.height??9),coordinateSpace:field.coordinateSpace,value};setApplications(previous=>({...previous,[field.fieldId]:application}));setValues(previous=>({...previous,[field.fieldId]:value}));setSignaturePad(null);setMessage(field.type+" confirmed for page "+application.page+". It will be applied only when you submit this signing action.");}}/>}
   </main>;
 }
