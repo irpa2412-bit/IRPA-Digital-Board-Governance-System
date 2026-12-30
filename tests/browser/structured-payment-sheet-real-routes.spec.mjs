@@ -320,7 +320,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await expect(page.locator("tbody tr").nth(2).locator("td").nth(1)).toHaveText("Pending");
  await assertPaymentSheetContrast(page,"owner");
  await page.screenshot({path:test.info().outputPath("16-owner-collection-signed-and-pending.png"),fullPage:true});
- await page.goto("/tests/browser/structured-payment-sheet-harness.html?paymentAuthoriserToken="+encodeURIComponent("irpa-payment-authoriser."+authoriserToken));
+ await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=authoriser&paymentAuthoriserToken="+encodeURIComponent("irpa-payment-authoriser."+authoriserToken));
  await expect(page.getByRole("heading",{name:"Authoriser review — confidential Payment Sheet"})).toBeVisible({timeout:20000});
  await expect(page.getByText("Test Beneficiary")).toBeVisible({timeout:20000});
  await expectAllPaymentSheetPagesRendered(page);
