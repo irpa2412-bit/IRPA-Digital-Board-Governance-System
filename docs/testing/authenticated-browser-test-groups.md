@@ -63,8 +63,12 @@ Every case below is release-blocking. Upload, Documents fallback, startup, PWA r
 Only cross-portal presentation/responsiveness checks that do not assert access control, authentication, payment behaviour, upload correctness or signing security are report-only.
 
 - `authenticated-governance-regression.spec.mjs`
-  - authenticated fundraising and governance portal regression at each declared viewport size
-  - all registered portal workspaces retain readability at each declared viewport size
+  - authenticated fundraising and governance portal regression at mobile (390x844)
+  - authenticated fundraising and governance portal regression at tablet (768x1024)
+  - authenticated fundraising and governance portal regression at desktop (1440x900)
+  - all registered portal workspaces retain readability at mobile (390x844)
+  - all registered portal workspaces retain readability at tablet (768x1024)
+  - all registered portal workspaces retain readability at desktop (1440x900)
 - `fundraising-registry-responsive.spec.mjs`
   - fundraising source registry renders and filters at each declared viewport width
 
@@ -77,3 +81,9 @@ The readability/contrast/button-reachability checks on payment, sign-in and auth
 - The payment browser suite must run in both phone (390x844) and laptop (1440x900) projects; both project results are blocking.
 - Report-only failures remain visible in their own Actions job and each failed test creates a GitHub issue assigned to the repository owner with a target fix date seven calendar days after the run.
 - Required-check changes are proposals only. Do not change branch protection, rulesets, or required-check configuration in this PR.
+
+## Proposed required-check treatment (approval only)
+
+- Preserve the existing blocking check name: **Authenticated Cross-Portal Browser Fixture / authenticated-browser**. It continues to run the complete blocking inventory, including all Payment Sheet specs in the phone and laptop Playwright projects.
+- Keep **Cross-Portal Layout Browser Report / Report-only cross-portal layout** visible as a separate Actions result, but do not add it to required checks unless IRPA separately approves.
+- No branch-protection, ruleset, or required-check setting is changed by this PR.
