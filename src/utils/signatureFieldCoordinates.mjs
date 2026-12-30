@@ -34,6 +34,12 @@ export function signatureFieldToPercent(field, options) {
   return { ...percentField, x: canonical.x * 100, y: canonical.y * 100, width: canonical.width * 100, height: canonical.height * 100 };
 }
 
+/** Human-readable placement coordinates for the signing confirmation panel. */
+export function signatureFieldPositionLabel(field, options) {
+  const percent = signatureFieldToPercent(field, options);
+  return `page ${percent.page || 1}, ${percent.x.toFixed(1)}% from left, ${percent.y.toFixed(1)}% from top`;
+}
+
 /** Convert canonical persisted fields to the percentage geometry used by the preparation editor. */
 export function signatureFieldsToPercent(fields, options) {
   return Array.isArray(fields) ? fields.map(field => signatureFieldToPercent(field, options)) : [];
