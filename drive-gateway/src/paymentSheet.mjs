@@ -1030,7 +1030,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const record=await getRecord(id),uid=String(actor?.uid||""),nextEmail=clean(email).toLowerCase();
       if(!uid||uid!==String(record.requesterUid||"")||uid!==String(record.documentOwnerUid||""))throw fail("Only the authenticated requester may assign the Payment Sheet authoriser.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
       if(!(record.signers||[]).some(row=>String(row.status)==="SIGNED"))throw fail("A nominated authoriser may be assigned or changed only after at least one payee has signed.",409,"PAYMENT_SHEET_AUTHORISER_REASSIGN_AFTER_SIGNING");
-      const assignmentReason=clean(reason);if(!assignmentReason||assignmentReason.length>2000)throw fail("A reason of 1 to 2,000 characters is required when selecting or replacing the Payment Sheet authoriser.",422,"PAYMENT_SHEET_AUTHORISER_ASSIGNMENT_REASON_REQUIRED");
+      const assignmentReason=clean(reason)||"Requester-selected after signed payee records returned.";if(assignmentReason.length>2000)throw fail("The authoriser selection reason must not exceed 2,000 characters.",422,"PAYMENT_SHEET_AUTHORISER_ASSIGNMENT_REASON_INVALID");
       if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(nextEmail)||nextEmail.length>254)throw fail("Enter a valid authoriser email address.",422,"PAYMENT_SHEET_AUTHORISER_EMAIL_REQUIRED");
       if((record.signers||[]).some(row=>["AUTHORISED","REJECTED"].includes(String(row.status))))throw fail("The nominated authoriser cannot be changed after a signer-row decision has been recorded.",409,"PAYMENT_SHEET_AUTHORISER_ALREADY_DECIDED");
       const blocked=(record.authoriserBlockedEmails||[]).some(item=>String(item.email||"").trim().toLowerCase()===nextEmail);
