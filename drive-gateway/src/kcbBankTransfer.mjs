@@ -1145,9 +1145,8 @@ export async function handleKcbBankTransferRoute(request, ctx) {
       return json(await withKcbBankLock(ctx, "outstanding-reminders", () => service.dispatchOutstandingReminders({ actor })));
     }
     if (method === "GET" && path === "/api/kcb-bank-transfer/connection/status") {
-      const actor = await requirePaymentUser();
+      await requirePaymentUser();
       const result = service.connectionStatus();
-      if (!(await ctx.resolvePaymentFinanceAuthority?.(actor, "Finance"))) throw fail("Finance office access is required.", 403, "KCB_FINANCE_ACCESS_FORBIDDEN");
       return json({ ok: true, ...result });
     }
     if (method === "POST" && path === "/api/kcb-bank-transfer/connection/test") {
