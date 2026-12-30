@@ -632,6 +632,27 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     if(!bytes)throw fail("Private payment-sheet asset is unavailable.",404,"PAYMENT_SHEET_ASSET_NOT_FOUND");
     return new Uint8Array(bytes);
   };
+  const verifyFinanceArchive=async(record,row)=>{
+    if(!isStructuredPaymentSheet(record)||row?.status!=="AUTHORISED"||row?.authorisation?.decision!=="AUTHORISED"||row?.confirmed!==true||row?.flagged===true)return {eligible:false,ready:false,modified:false};
+    const office=clean(record.designatedFinanceOffice);
+    if(!office)throw fail("The authorised Payment Sheet has no registered Finance destination.",409,"PAYMENT_FINANCE_DESTINATION_MISSING");
+    const archive=row.paymentArchive||{};
+    if(archive.status!=="ARCHIVED"||!archive.storageId||!row.signedStorageId)throw fail("The authorised payee row has no preserved Gateway archive copy.",409,"PAYMENT_FINANCE_ARCHIVE_MISSING");
+    const signedHash=String(row.signedHash||"").toLowerCase();
+    if(!HEX.test(signedHash)||String(archive.hash||"").toLowerCase()!==signedHash)throw fail("The Finance archive hash does not match the signed payee record.",409,"PAYMENT_FINANCE_ARCHIVE_HASH_MISMATCH");
+    const [signedBytes,archiveBytes]=await Promise.all([privateGet(row.signedStorageId),privateGet(archive.storageId)]);
+    const isPdf=bytes=>bytes.length>=5&&String.fromCharCode(...bytes.subarray(0,5))==="%PDF-";
+    if(!isPdf(signedBytes)||!isPdf(archiveBytes)||await sha256Hex(signedBytes)!==signedHash||await sha256Hex(archiveBytes)!==signedHash)throw fail("The signed document or Finance archive copy failed Gateway SHA-256 verification.",409,"PAYMENT_FINANCE_ARCHIVE_INTEGRITY_FAILED");
+    const handoffStatus=row.paymentMethod==="mobile_money"&&row.mobileNumberVerified!==true?"AWAITING_MOBILE_VERIFICATION":"READY_FOR_PAYMENT";
+    const queue="AUTHORISED_PAYMENT_SHEETS";
+    const routedAt=String(archive.routedAt||archive.archivedAt||now().toISOString());
+    const modified=archive.destinationOffice!==office||archive.destinationQueue!==queue||archive.handoffStatus!==handoffStatus||String(archive.sourceHash||"").toLowerCase()!==signedHash||!archive.routedAt;
+    if(modified){
+      row.paymentArchive={...archive,destinationOffice:office,destinationQueue:queue,handoffStatus,sourceHash:signedHash,hash:signedHash,routedAt,...(handoffStatus==="READY_FOR_PAYMENT"?{readyAt:archive.readyAt||routedAt}:{})};
+      await appendAudit(record,{event:"PAYMENT_SHEET_FINANCE_ARCHIVE_ROUTED",actorUid:"GATEWAY_SYSTEM",actorIdentityType:"GATEWAY_SYSTEM",authorisationActorUid:String(row.authorisation.actorUid||row.authorisedByUid||""),signerId:String(row.signerId),at:routedAt,destinationOffice:office,destinationQueue:queue,handoffStatus,signedHash,archiveHash:signedHash});
+    }
+    return {eligible:true,ready:handoffStatus==="READY_FOR_PAYMENT",handoffStatus,modified};
+  };
   const buildCompiledSheet=async(record,{baseStorageId=record.originalStorageId,signerIds=null}={})=>{
     const original=await privateGet(baseStorageId);
     const pdf=await PDFDocument.load(original,{updateMetadata:false});
@@ -1196,8 +1217,13 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       for(const item of prepared){
         const {row,choice,reason,signedBytes}=item;
         if(choice==="AUTHORISED"){
+          const destinationOffice=clean(record.designatedFinanceOffice);
+          if(!destinationOffice)throw fail("The Payment Sheet must identify its registered Finance destination before authorisation.",409,"PAYMENT_FINANCE_DESTINATION_MISSING");
+          const archiveHash=await sha256Hex(signedBytes);
+          if(archiveHash!==String(row.signedHash).toLowerCase())throw fail("The signed payee document changed before Finance archiving.",409,"PAYMENT_FINANCE_ARCHIVE_INTEGRITY_FAILED");
           const archiveStorageId=await privatePut("payment-sheets/"+id+"/archive/"+row.signerId+"/authorised-signed.pdf",new Uint8Array(signedBytes),"application/pdf",null);
-          row.paymentArchive={status:"ARCHIVED",storageId:archiveStorageId,hash:String(row.signedHash).toLowerCase(),archivedAt:at,classification:"L2"};
+          const handoffStatus=row.paymentMethod==="mobile_money"&&row.mobileNumberVerified!==true?"AWAITING_MOBILE_VERIFICATION":"READY_FOR_PAYMENT";
+          row.paymentArchive={status:"ARCHIVED",storageId:archiveStorageId,sourceStorageId:String(row.signedStorageId),hash:archiveHash,sourceHash:archiveHash,archivedAt:at,routedAt:at,classification:"L2",destinationOffice,destinationQueue:"AUTHORISED_PAYMENT_SHEETS",handoffStatus,...(handoffStatus==="READY_FOR_PAYMENT"?{readyAt:at}:{})};
         }
         const evidence={
           decision:choice,
@@ -1209,6 +1235,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           authoriserSignatureStorageId,
           authoriserSignatureHash,
           authoriserSignatureType:"SAVED_PROFILE",
+          signedHash:String(row.signedHash||"").toLowerCase(),
+          archiveHash:choice==="AUTHORISED"?String(row.paymentArchive?.hash||"").toLowerCase():null,
           decidedAt:at,
           reason:choice==="REJECTED"?reason:(reason||null)
         };
@@ -1246,7 +1274,10 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       record.compiledSheetUpdatedAt=at;
       record.compiledAuthorisedSignerIds=record.signers.filter(row=>row.status==="AUTHORISED").map(row=>String(row.signerId));
       record.compiledAuthorisedAt=at;
-      for(const item of prepared)if(item.choice==="AUTHORISED")await appendAudit(record,{event:"PAYMENT_SIGNER_ARCHIVED",actorUid:uid,signerId:item.row.signerId,at,paymentArchive:item.row.paymentArchive});
+      for(const item of prepared)if(item.choice==="AUTHORISED"){
+        await appendAudit(record,{event:"PAYMENT_SIGNER_ARCHIVED",actorUid:uid,signerId:item.row.signerId,at,paymentArchive:item.row.paymentArchive});
+        await appendAudit(record,{event:"PAYMENT_SHEET_FINANCE_ARCHIVE_ROUTED",actorUid:uid,signerId:item.row.signerId,at,destinationOffice:item.row.paymentArchive.destinationOffice,destinationQueue:item.row.paymentArchive.destinationQueue,handoffStatus:item.row.paymentArchive.handoffStatus,signedHash:item.row.paymentArchive.sourceHash,archiveHash:item.row.paymentArchive.hash});
+      }
       for(const event of decisionEvents)await appendAudit(record,event);
       await saveRecord(record);
       if(previousCompiledStorageId&&previousCompiledStorageId!==compiled.storageId){try{await storage.delete?.(previousCompiledStorageId);}catch{/* keep the committed decision when best-effort stale compilation cleanup fails */}}
@@ -1270,7 +1301,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         status:record.status,
         allDecided,
         requesterNotificationStatus,
-        rows:prepared.map(({row})=>({signerId:row.signerId,status:row.status,authorisedAt:row.authorisedAt,rejectionReason:row.rejectionReason}))
+        rows:prepared.map(({row})=>({signerId:row.signerId,status:row.status,authorisedAt:row.authorisedAt,rejectionReason:row.rejectionReason,financeHandoffStatus:row.paymentArchive?.handoffStatus||null,financeDestinationOffice:row.paymentArchive?.destinationOffice||null}))
       };
     },
     async requesterOverview({id,actor}) {
@@ -1702,9 +1733,16 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!clean(details.mobileNumber)||!clean(details.registeredName))throw fail("A mobile number and registered name are required before verification.",409,"MOBILE_PARTICULARS_REQUIRED");
       const row=verifyMobileNumber(existing,{actorUid:actor.uid,numberMatched,registeredNameMatched,now:now()});
       record.signers[index]=row;
-      record.audit.push({event:"MOBILE_NUMBER_MANUALLY_VERIFIED",actorUid:actor.uid,signerId:row.signerId,at:row.mobileVerifiedAt});
+      const verificationEvent={event:"MOBILE_NUMBER_MANUALLY_VERIFIED",actorUid:actor.uid,signerId:row.signerId,at:row.mobileVerifiedAt};
+      await appendAudit(record,verificationEvent);
+      let financeHandoffStatus=row.paymentArchive?.handoffStatus||null;
+      if(row.status==="AUTHORISED"&&row.paymentArchive?.status==="ARCHIVED"&&row.paymentArchive?.destinationQueue==="AUTHORISED_PAYMENT_SHEETS"){
+        record.signers[index].paymentArchive={...row.paymentArchive,handoffStatus:"READY_FOR_PAYMENT",readyAt:row.mobileVerifiedAt};
+        financeHandoffStatus="READY_FOR_PAYMENT";
+        await appendAudit(record,{event:"PAYMENT_SHEET_FINANCE_ARCHIVE_READY",actorUid:actor.uid,signerId:row.signerId,at:row.mobileVerifiedAt,destinationOffice:row.paymentArchive.destinationOffice,destinationQueue:row.paymentArchive.destinationQueue,handoffStatus:financeHandoffStatus,signedHash:row.paymentArchive.sourceHash,archiveHash:row.paymentArchive.hash});
+      }
       await saveRecord(record);
-      return {ok:true,mobileNumberVerified:true,mobileVerifiedByUid:row.mobileVerifiedByUid,mobileVerifiedAt:row.mobileVerifiedAt};
+      return {ok:true,mobileNumberVerified:true,mobileVerifiedByUid:row.mobileVerifiedByUid,mobileVerifiedAt:row.mobileVerifiedAt,financeHandoffStatus};
     },
     async getAudit({id,actor}) {
       const record=await getRecord(id);
@@ -1735,29 +1773,51 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const authorised=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,"Finance")===true;
       if(!authorised)throw fail("Finance payment-sheet inbox access is restricted to active registered Finance personnel.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       const records=await meta.list("paymentSheets");
-      return (Array.isArray(records)?records:[])
-        .filter(record=>record?.documentType==="PAYMENT_SHEET"&&record?.designatedFinanceOffice==="Finance"&&
-          Array.isArray(record.signers)&&record.signers.some(row=>row.status==="AUTHORISED"&&row.confirmed===true&&row.flagged!==true))
-        .slice(0,100)
-        .map(record=>{
-          const rows=record.signers.filter(row=>row.status==="AUTHORISED"&&row.confirmed===true&&row.flagged!==true);
-          return {id:record.id,title:record.title,period:record.period,status:record.status,createdAt:record.createdAt||null,currency:record.currency||"TZS",authorisedRows:rows.length,totalAuthorisedAmount:rows.reduce((sum,row)=>sum+(Number.isFinite(Number(row.amount))?Number(row.amount):0),0)};
+      const tasks=[];
+      for(const record of (Array.isArray(records)?records:[]).filter(item=>item?.documentType==="PAYMENT_SHEET"&&item?.designatedFinanceOffice==="Finance"&&isStructuredPaymentSheet(item)&&Array.isArray(item.signers))) {
+        const authorisedRows=[],readyRows=[];
+        let modified=false,awaitingMobileVerificationRows=0;
+        for(const row of record.signers){
+          if(row.status!=="AUTHORISED"||row.confirmed!==true||row.flagged===true)continue;
+          const verification=await verifyFinanceArchive(record,row);
+          if(!verification.eligible)continue;
+          if(verification.modified)modified=true;
+          authorisedRows.push(row);
+          if(verification.ready)readyRows.push(row);else awaitingMobileVerificationRows++;
+        }
+        if(modified)await saveRecord(record);
+        if(!authorisedRows.length)continue;
+        const total=(rows)=>rows.reduce((sum,row)=>sum+(Number.isFinite(Number(row.amount))?Number(row.amount):0),0);
+        const handoffStatus=readyRows.length&&awaitingMobileVerificationRows?"PARTIALLY_READY":readyRows.length?"READY_FOR_PAYMENT":"AWAITING_MOBILE_VERIFICATION";
+        tasks.push({
+          id:record.id,title:record.title,period:record.period,status:record.status,createdAt:record.createdAt||null,
+          currency:record.currency||"TZS",authorisedRows:authorisedRows.length,readyRows:readyRows.length,
+          awaitingMobileVerificationRows,totalAuthorisedAmount:total(authorisedRows),totalReadyAmount:total(readyRows),
+          financeHandoffStatus,handoffStatus,destinationOffice:"Finance",destinationQueue:"AUTHORISED_PAYMENT_SHEETS"
         });
+      }
+      return tasks.slice(0,100);
     },
     async financePdf({id,actor}) {
       const record=await getRecord(id);
       const financeAuthorized=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
       if(financeAuthorized!==true)throw fail("Finance payment PDF access is restricted to the designated Finance office for this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       const rows=[];
-      for(const row of record.signers) {
-        if((row.authorisation?row.status!=="AUTHORISED":!["SIGNED","PAID"].includes(row.status))||row.confirmed!==true||row.flagged===true||(row.paymentMethod==="mobile_money"&&row.mobileNumberVerified!==true))continue;
+      let modified=false;
+      for(const row of record.signers||[]) {
+        if(isStructuredPaymentSheet(record)){
+          const verification=await verifyFinanceArchive(record,row);
+          if(verification.modified)modified=true;
+          if(!verification.eligible||!verification.ready)continue;
+        }else if((row.authorisation?row.status!=="AUTHORISED":!["SIGNED","PAID"].includes(row.status))||row.confirmed!==true||row.flagged===true||(row.paymentMethod==="mobile_money"&&row.mobileNumberVerified!==true))continue;
         const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):{};
         rows.push({...row,particulars});
       }
+      if(modified)await saveRecord(record);
+      if(isStructuredPaymentSheet(record)&&!rows.length)throw fail("No Gateway-verified Payment Sheet rows are currently ready for Finance payment implementation.",409,"PAYMENT_FINANCE_NO_READY_ROWS");
       const bytes=await createFinancePaymentPdf({record,rows});
-      await appendReadAudit(record,{event:"PAYMENT_FINANCE_PDF_READ",actorOffice:record.designatedFinanceOffice,actorUid:actor?.uid,capacity:"DESIGNATED_FINANCE_OFFICE"});
+      await appendReadAudit(record,{event:"PAYMENT_FINANCE_PDF_READ",actorOffice:record.designatedFinanceOffice,actorUid:actor?.uid,capacity:"DESIGNATED_FINANCE_OFFICE",rowCount:rows.length,financeHandoffStatus:"READY_FOR_PAYMENT"});
       return bytes;
-    }
   });
 }
 
