@@ -299,7 +299,6 @@ test("shared form-output readability repair is explicitly isolated from Meeting 
     "docs/portal-protection/windows/meeting-portal.json",
     "docs/portal-protection/windows/members-and-employees-portal.json",
     "docs/portal-protection/windows/signature-portal.json",
-    "package-lock.json",
     "public/assets/letterhead.svg",
     "scripts/meeting-portal-fixture-isolation-guard.sh",
     "src/App.jsx",

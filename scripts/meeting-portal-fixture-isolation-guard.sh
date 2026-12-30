@@ -105,7 +105,6 @@ const allowed = new Set([
   "functions/meetingEntryPolicy.js",
   "functions/meetingEntryPolicy.test.cjs",
   "functions/meetingGateway.js",
-  "package.json",
   "src/components/MeetingAccessControl.jsx",
   "src/pages/Invitations.jsx",
   "public/administrator.html",
@@ -705,7 +704,7 @@ const communicationMediaOnly = communicationMediaIntegration || communicationMed
     !changed.includes("src/pages/OperationalGatewaysParticipants.jsx") &&
     changed.every(path => allowed.has(path)));
 // Shared shell and form-output readability repairs may pair the shared stylesheet, document-output presentation,
-// exact eight-owner repair-window evidence, dedicated tests, package lock and the fixture guard contract.
+// exact eight-owner repair-window evidence, dedicated tests and the fixture guard contract.
 // The exception excludes portal business logic, meeting UI, auth logic, Gateway routes and deployment configuration.
 const readabilityOnlyFiles = new Set([
   ".github/workflows/authenticated-governance-browser-fixture.yml",
@@ -744,7 +743,6 @@ const readabilityOnlyFiles = new Set([
   "docs/portal-protection/windows/meeting-portal.json",
   "docs/portal-protection/windows/members-and-employees-portal.json",
   "docs/portal-protection/windows/signature-portal.json",
-  "package-lock.json",
   "public/assets/letterhead.svg",
   "scripts/meeting-portal-fixture-isolation-guard.sh",
   "src/documents/IrpaFormOutputActions.jsx",
