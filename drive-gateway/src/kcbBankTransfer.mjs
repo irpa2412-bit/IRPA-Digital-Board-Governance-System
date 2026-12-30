@@ -237,6 +237,130 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
   };
   const save = (collection, id, value) => firestore.update(collection, id, value);
   const get = (collection, id) => firestore.get(collection, id);
+  const nextActionForStatus = status => ({
+    DRAFT: "The preparer must submit the batch for independent checking.",
+    AWAITING_SECOND_APPROVAL: "The assigned checker must independently check or reject the batch.",
+    APPROVED: "A third, distinct transfer initiator must initiate the checked batch.",
+    AWAITING_FINAL_AUTHORIZATION: "A fourth, distinct final authoriser must review and authorise the batch.",
+    SUBMITTED: "Finance must monitor the bank response and reconcile settlement. Submission is not proof of payment.",
+    PROCESSING: "Finance must monitor the bank response and reconcile settlement. Submission is not proof of payment.",
+    UNKNOWN: "Finance must resolve the uncertain result through a controlled status enquiry or reconciliation. Do not automatically retry.",
+    SUBMISSION_REVIEW_REQUIRED: "Finance must resolve the uncertain result through a controlled status enquiry or reconciliation. Do not automatically retry.",
+    PARTIALLY_PAID: "Finance must review the remaining unsettled transfers and reconciliation exceptions.",
+    PAID: "The batch has been verified as settled and reconciled in IRPA-DBGS.",
+    REJECTED: "The batch was rejected. The preparer must review the reason before any replacement batch is prepared.",
+    FAILED: "Finance must review the failed transfer records and follow the controlled correction process.",
+    REVERSED: "Finance must review the bank reversal and reconcile the institutional records."
+  }[String(status || "").toUpperCase()] || "Finance must review the outstanding payment status in the KCB workspace.");
+  const openStatuses = new Set(["DRAFT","AWAITING_SECOND_APPROVAL","APPROVED","AWAITING_FINAL_AUTHORIZATION","SUBMITTED","SUBMISSION_REVIEW_REQUIRED","PROCESSING","UNKNOWN","PARTIALLY_PAID"]);
+  const participantRoleLabels = Object.freeze({
+    preparer: "Prepared by",
+    checker: "Checked by",
+    initiator: "Transfer initiated by",
+    authoriser: "Authorised by",
+    requester: "Payment Sheet requester",
+    sheetAuthoriser: "Payment Sheet authoriser",
+    rejector: "Batch reviewer"
+  });
+  const getBatchParticipants = async batch => {
+    const participants = new Map();
+    const add = (uid, role) => {
+      const value = clean(uid);
+      if (!value || value.length > 256) return;
+      if (!participants.has(value)) participants.set(value, new Set());
+      participants.get(value).add(role);
+    };
+    add(batch.createdByUid, participantRoleLabels.preparer);
+    add(batch.checkedByUid || batch.approvedByUid, participantRoleLabels.checker);
+    add(batch.initiatedByUid, participantRoleLabels.initiator);
+    add(batch.authorisedByUid, participantRoleLabels.authoriser);
+    add(batch.rejectedByUid, participantRoleLabels.rejector);
+    const sheet = await get(COLLECTIONS.sheets, String(batch.paymentSheetId || ""));
+    if (sheet) {
+      for (const uid of [sheet.ownerUid, sheet.requesterUid, sheet.requestedByUid, sheet.createdByUid]) {
+        add(uid, participantRoleLabels.requester);
+      }
+      for (const row of sheet.signers || []) {
+        const decision = row.authorisation || row.authorization || {};
+        add(decision.authorisedByUid || decision.authorizedByUid || decision.decidedByUid || decision.actorUid, participantRoleLabels.sheetAuthoriser);
+      }
+    }
+    return [...participants.entries()].map(([uid, roles]) => ({ uid, roles: [...roles] }));
+  };
+  const notifyBatchParticipants = async (batch, { eventKey, reminder = false } = {}) => {
+    if (!batch || !clean(batch.id) || typeof env.resolvePaymentStaffEmail !== "function" || typeof env.sendPaymentNotice !== "function") {
+      return { sent: 0, failed: 0, skipped: true };
+    }
+    const participants = await getBatchParticipants(batch).catch(() => []);
+    const timestamp = clock().toISOString();
+    const nowMs = new Date(timestamp).getTime();
+    const notificationState = { ...(batch.emailNotificationState || {}) };
+    const reminderState = { ...(batch.outstandingReminderByUid || {}) };
+    let sent = 0, failed = 0;
+    for (const participant of participants) {
+      const uidHash = (await sha256Hex(new TextEncoder().encode(participant.uid))).slice(0, 40);
+      const eventHash = (await sha256Hex(new TextEncoder().encode(String(eventKey || batch.status)))).slice(0, 24);
+      const stateKey = eventHash + "_" + uidHash;
+      if (reminder) {
+        const prior = Date.parse(String(reminderState[uidHash] || ""));
+        if (Number.isFinite(prior) && nowMs - prior < 24 * 60 * 60 * 1000) continue;
+      } else if (notificationState[stateKey]?.sentAt) {
+        continue;
+      }
+      try {
+        const identity = await env.resolvePaymentStaffEmail(participant.uid);
+        const email = clean(identity?.email).toLowerCase();
+        if (identity?.emailVerified !== true || identity?.disabled === true || !email) {
+          throw fail("The participant does not have a current verified IRPA email address.", 409, "PAYMENT_PARTICIPANT_EMAIL_UNVERIFIED");
+        }
+        const status = String(batch.status || "UNKNOWN").toUpperCase();
+        const subject = (reminder ? "Reminder: " : "IRPA payment update: ") + String(batch.reference || batch.id);
+        const text = [
+          "IRPA Digital Board Governance System — Finance payment notification",
+          "",
+          "Dear IRPA officer,",
+          "You are receiving this notice because your recorded role is involved in this payment workflow.",
+          "Payment batch: " + String(batch.reference || batch.id),
+          "Payment Sheet reference: " + String(batch.paymentSheetId || "Not recorded"),
+          "Current status: " + status.replace(/_/g, " "),
+          "Your recorded role(s): " + participant.roles.join(", "),
+          "Batch total: " + String(batch.totalAmount ?? "Not available") + " " + String(batch.currency || ""),
+          "Outstanding action: " + nextActionForStatus(status),
+          "",
+          "Open IRPA-DBGS and navigate to Finance → KCB Bank Transfer & Reconciliation to review the authenticated payment record.",
+          "This notification contains no bank account particulars or signed payment document. Do not reply with banking details.",
+          "A bank submission or acceptance is not proof of settlement. An uncertain result must be checked and reconciled; do not retry it automatically.",
+          "",
+          "IRPA Finance"
+        ].join("\n");
+        const delivery = await env.sendPaymentNotice({ email, subject, text });
+        if (delivery?.accepted !== true) throw fail("The mail provider did not confirm acceptance of the notification.", 502, "PAYMENT_EMAIL_NOT_ACCEPTED");
+        const sentAt = clock().toISOString();
+        if (reminder) reminderState[uidHash] = sentAt;
+        else notificationState[stateKey] = { sentAt, messageId: clean(delivery.messageId || "").slice(0, 160), eventKey: String(eventKey || batch.status) };
+        batch.emailNotificationState = notificationState;
+        batch.outstandingReminderByUid = reminderState;
+        await save(COLLECTIONS.batches, String(batch.id), batch);
+        await appendAudit(batch.id, reminder ? "KCB_OUTSTANDING_PAYMENT_REMINDER_SENT" : "KCB_PAYMENT_EMAIL_NOTIFICATION_SENT", null, {
+          recipientUid: participant.uid, recipientUidHash: uidHash, roles: participant.roles,
+          status, eventKey: String(eventKey || batch.status), messageId: clean(delivery.messageId || "").slice(0, 160) || null
+        });
+        sent++;
+      } catch (error) {
+        failed++;
+        await appendAudit(batch.id, reminder ? "KCB_OUTSTANDING_PAYMENT_REMINDER_FAILED" : "KCB_PAYMENT_EMAIL_NOTIFICATION_FAILED", null, {
+          recipientUid: participant.uid, recipientUidHash: uidHash, roles: participant.roles,
+          status: String(batch.status || "UNKNOWN"), eventKey: String(eventKey || batch.status),
+          reasonCode: String(error?.code || "PAYMENT_EMAIL_DELIVERY_FAILED").slice(0, 80)
+        }).catch(() => {});
+      }
+    }
+    return { sent, failed, skipped: false };
+  };
+  const declarationRecordId = async uid => "KCB-ACCESS-DECL-" + (await sha256Hex(new TextEncoder().encode(
+    String(uid) + "|" + KCB_PAYMENT_ACCESS_DECLARATION_VERSION
+  ))).slice(0, 40).toUpperCase();
+
   const privateGet = async id => {
     const bytes = await storage.get("payment-sheets/", String(id));
     if (!bytes) throw fail("The authorised Payment Sheet archive file is unavailable.", 409, "KCB_SOURCE_ARCHIVE_MISSING");
