@@ -74,10 +74,10 @@ Only cross-portal presentation/responsiveness checks that do not assert access c
 
 The readability/contrast/button-reachability checks on payment, sign-in and authorisation screens are explicitly excluded from this report-only group and remain blocking.
 
-## Execution requirements
+## Inventory totals\n\n- 42 Playwright test declarations across 13 specification files.\n- The two governance layout declarations expand to six viewport executions (mobile, tablet, desktop); the fundraising registry declaration expands to two (mobile, desktop).\n- Total expected executions before retries: 46 — 38 blocking and 8 report-only.\n\n## Execution requirements
 
 - No test is skipped, muted, quarantined, or weakened.
-- Each Playwright test continues to execute as an individual test with its own result, trace/screenshot on failure, and report entry.
+- Each Playwright test continues to execute as an individual test with its own result, trace/screenshot on failure, and report entry. The shared expand-all helper is retained only for the report-only cross-portal layout suite; blocking admin-stamp, upload-production and PWA recovery specs use their own narrowly scoped pane-expansion interactions so a shared helper defect cannot cascade into those blocking cases.
 - The payment browser suite must run in both phone (390x844) and laptop (1440x900) projects; both project results are blocking.
 - Report-only failures remain visible in their own Actions job and each failed test creates a GitHub issue assigned to the repository owner with a target fix date seven calendar days after the run.
 - Required-check changes are proposals only. Do not change branch protection, rulesets, or required-check configuration in this PR.
