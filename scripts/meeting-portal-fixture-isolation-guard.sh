@@ -149,6 +149,7 @@ const allowed = new Set([
   // Explicitly permit the separate authenticated cross-portal mobile navigation race regression.
   "tests/browser/authenticated-governance-regression.spec.mjs",
   ".github/workflows/authenticated-governance-browser-fixture.yml",
+  ".github/workflows/cross-portal-viewport-matrix.yml",
   ".github/workflows/cloudflare-esignature-tests.yml",
   ".github/workflows/document-lifecycle-module-test.yml",
   ".github/workflows/document-translation-workspace-test.yml",
