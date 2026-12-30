@@ -147,6 +147,7 @@ function summaryBatch(batch) {
     totalAmount: batch.totalAmount,
     transferCount: batch.transferCount,
     status: batch.status,
+    recordOrigin: batch.recordOrigin,
     createdAt: batch.createdAt,
     createdByUid: batch.createdByUid,
     approvedByUid: batch.approvedByUid || null,
@@ -522,6 +523,17 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         throw fail("Actual payment batches require the verified ACTUAL data gate and the KCB production environment.", 403, "KCB_ACTUAL_TRANSFER_GATE_CLOSED");
       }
       if (batch.recordOrigin === "TRIAL" && config.environment === "PRODUCTION") throw fail("TRIAL data cannot be submitted to the KCB production environment.", 403, "KCB_TRIAL_TO_PRODUCTION_FORBIDDEN");
+      // Validate every source row before the first external request so a later stale row cannot cause a partial batch.
+      for (const transferId of batch.transferIds || []) {
+        const transfer = await get(COLLECTIONS.transfers, transferId);
+        if (!transfer || transfer.status !== "PREPARED") throw fail("Every approved transfer row must still be PREPARED. No bank request was sent.", 409, "KCB_APPROVED_BATCH_ROWS_CHANGED");
+        const { sheet, row, signedHash, archiveHash } = await currentSheetRow(transfer.paymentSheetId, transfer.signerId);
+        if (signedHash !== transfer.sourceSignedHash || archiveHash !== transfer.sourceArchiveHash ||
+            Number(row.particularsVersion || 0) !== Number(transfer.particularsVersion || 0) ||
+            Number(row.amount) !== Number(transfer.amount) || String(row.currency || sheet.currency || "TZS").toUpperCase() !== transfer.currency) {
+          throw fail("A source payment row changed after the transfer batch was approved. No bank request was sent; reject and rebuild the batch.", 409, "KCB_SOURCE_CHANGED_AFTER_APPROVAL");
+        }
+      }
       const results = [];
       for (const transferId of batch.transferIds || []) {
         const transfer = await get(COLLECTIONS.transfers, transferId);
