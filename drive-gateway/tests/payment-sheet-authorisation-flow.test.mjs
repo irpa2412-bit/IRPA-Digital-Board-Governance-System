@@ -568,6 +568,11 @@ test("Gateway exposes only archive-verified authorised Finance rows after fresh 
  assert.equal(payload.tasks.length,1);
  assert.equal(payload.tasks[0].id,ID);
  assert.equal(payload.tasks[0].readyRows,1);
+ const pdfResponse=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/finance.pdf"),ctx);
+ assert.equal(pdfResponse.status,200);
+ assert.equal(pdfResponse.headers.get("content-type"),"application/pdf");
+ const financePdf=await PDFDocument.load(new Uint8Array(await pdfResponse.arrayBuffer()));
+ assert.ok(financePdf.getPageCount()>0,"Finance receives a generated current authorised payment document");
 });
 
 
