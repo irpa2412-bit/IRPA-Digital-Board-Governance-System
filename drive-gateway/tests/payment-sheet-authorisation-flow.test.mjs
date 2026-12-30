@@ -550,3 +550,11 @@ test("authoriser signed-out page shows the exact login prompt and withholds docu
  assert.ok(page.includes(">Login</button>"));
  assert.ok(page.includes("ACCESS REFUSED: This link belongs to a different assigned authoriser account."));
 });
+
+
+test("authoriser link is unavailable only after every signed row is decided",async()=>{
+ const completed=record({signers:record().signers.map(row=>({...row,status:"AUTHORISED"}))});
+ const {service}=await setup(completed);
+ await assert.rejects(()=>service.authorisationDocument({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority}),error=>error.status===410&&error.code==="PAYMENT_SHEET_AUTHORISER_REQUEST_COMPLETE");
+ await assert.rejects(()=>service.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority}),error=>error.status===410&&error.code==="PAYMENT_SHEET_AUTHORISER_REQUEST_COMPLETE");
+});
