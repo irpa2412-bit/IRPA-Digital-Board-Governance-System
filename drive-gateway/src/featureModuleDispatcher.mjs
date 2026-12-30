@@ -109,7 +109,7 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
     ...(module.name === "payment-sheet" || module.name === "kcb-bank-transfer" ? {verifyFreshEmail: base.verifyFreshEmail} : {}),
     ...(module.name === "payment-sheet" ? {paymentSheetEncryptionKey:base.paymentSheetEncryptionKey,paymentSheetActualDataGate:base.paymentSheetActualDataGate,resolvePaymentFinanceAuthority:base.resolvePaymentFinanceAuthority,resolvePaymentOversightAuthority:base.resolvePaymentOversightAuthority,resolvePaymentSheetRequester:base.resolvePaymentSheetRequester,resolvePaymentSheetAuthoriser:base.resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail:base.resolvePaymentSheetAuthoriserEmail,resolvePaymentSheetAuthoriserUid:base.resolvePaymentSheetAuthoriserUid} : {}),
     ...(module.name === "kcb-bank-transfer" ? {paymentSheetEncryptionKey:base.paymentSheetEncryptionKey,paymentSheetActualDataGate:base.paymentSheetActualDataGate,resolvePaymentFinanceAuthority:base.resolvePaymentFinanceAuthority,kcbBuni:base.kcbBuni,fetch:base.fetch} : {}),
-    ...(module.name === "payment-sheet" ? {paymentSheetProcessor:base.paymentSheetProcessor} : {}),
+    ...(["payment-sheet", "kcb-bank-transfer"].includes(module.name) ? {paymentSheetProcessor:base.paymentSheetProcessor} : {}),
     firestore,
     storage,
     audit: base.audit,
