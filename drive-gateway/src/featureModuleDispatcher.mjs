@@ -37,7 +37,7 @@ const MODULES = [
     prefix: "/api/procurement",
     flag: "PROCUREMENT_MODULE_ENABLED",
     collections: [
-      "employees","members","staffFormWorkflowRequests","procurementVendors","procurementRequests","procurementQuotations","procurementQuotationHashes",
+      "employees","members","staffFormWorkflowRequests","financeBudgets","procurementVendors","procurementRequests","procurementQuotations","procurementQuotationHashes",
       "procurementVendorScores","procurementVendorBlacklist","procurementVendorProbation",
       "workflowActions","systemSettings","financeTransactions","financePaymentTrace","procurementAudit"
     ],
