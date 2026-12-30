@@ -181,6 +181,21 @@ async function main() {
     process.stdout.write("[" + (i + 1) + "/" + suites.length + "] " + r.name + ": " + (r.status === 0 ? "PASS" : "FAIL") + " (" + r.failures.length + " entries)\n");
   }
   const failures = results.flatMap(r => r.failures.map(f => ({ ...f, portal: portal(f), baseline: null })));
+  for (const result of results.filter(item => item.status !== 0)) {
+    process.stdout.write("[FAILURE_REGISTER_DETAIL] " + result.name + "\\n");
+    for (const failure of result.failures) {
+      process.stdout.write(JSON.stringify({
+        file: failure.file || null,
+        line: failure.line || null,
+        test: failure.test,
+        assertion: failure.assertion,
+        expected: failure.expected,
+        actual: failure.actual,
+        evidence: String(failure.evidence || "").slice(0, 1200)
+      }) + "\\n");
+    }
+    if (!result.failures.length) process.stdout.write(String(result.output || "").slice(-2500) + "\\n");
+  }
   const baseSha = process.env.BASE_SHA || "";
   let baseError = "", baseDir = "";
   if (failures.length && baseSha) {
