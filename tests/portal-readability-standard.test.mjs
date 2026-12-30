@@ -223,3 +223,10 @@ test("entire workspace collapse ribbon toggles on pointer and keyboard interacti
   assert.match(css, /\.irpa-workspace-pane-collapse-bar:focus-visible/);
   assert.match(css, /\.irpa-workspace-pane-collapse-bar\s*\{[^}]*scroll-margin-block-start: 190px/s);
 });
+
+
+test("Payment Sheet authorisation status and error text use theme-aware high-contrast tokens", () => {
+  assert.match(css, /section\[data-testid="payment-sheet-authorisation-pane"\] h2\.payment-sheet-authorisation-heading \{[^}]*color: var\(--text, #f4f8f6\) !important/s);
+  assert.match(css, /section\[data-testid="payment-sheet-authorisation-pane"\] :is\(p\[role="status"\], p\[role="alert"\]\) \{[^}]*color: var\(--text, #f4f8f6\) !important/s);
+  assert.doesNotMatch(css, /payment-sheet-authorisation-heading \{[^}]*color: #ffffff !important/s);
+});
