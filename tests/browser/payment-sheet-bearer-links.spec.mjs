@@ -1,3 +1,4 @@
+/* global sessionStorage */
 import {test,expect} from "playwright/test";
 import {createHash} from "node:crypto";
 import {PDFDocument} from "pdf-lib";

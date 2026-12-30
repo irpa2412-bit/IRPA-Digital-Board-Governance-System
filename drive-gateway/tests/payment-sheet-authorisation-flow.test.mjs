@@ -41,7 +41,7 @@ test("legacy per-row authoriser notice resend route is retired",async()=>{
   authenticate:async()=>({uid:"requester-1",email:"requester@example.org",emailVerified:true}),verifyFreshEmail:async user=>user,corsHeaders:()=>({})};
  const url="https://gateway.test/api/payment-sheets/"+ID+"/authoriser/notices/row-1/resend";
  const response=await handlePaymentSheetRoute(new Request(url,{method:"POST",headers:{Authorization:"Bearer requester","content-type":"application/json"},body:"{}"}),ctx);
- assert.equal(response.status,404,"only the explicit requester SEND FOR AUTHORIZATION route can deliver the authoriser link");
+ assert.equal(response,null,"the legacy per-row notice route is no longer registered; only explicit requester SEND FOR AUTHORIZATION can deliver the link");
 });
 
 
