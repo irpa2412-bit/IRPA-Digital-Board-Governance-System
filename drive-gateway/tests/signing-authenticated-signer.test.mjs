@@ -119,9 +119,9 @@ test("signed PDF Date fields use the selected date and retain the server timesta
   assert.match(signingSource,/s\.signedAt=at/);
   assert.match(signingSource,/s\.fieldValues=signedFieldValues/);
   assert.ok(pdfSource.includes("formatSigningTimestampEAT(signer.signedAt)"));
-  assert.match(pdfSource,/const savedFieldValue = signer\\.fieldValues\\?\\.\\[field\\.fieldId\\];/);
-  assert.match(pdfSource,/!savedFieldValue \\|\\| savedFieldValue === "SERVER_TIMESTAMP_PENDING" \\? serverDateTime : savedFieldValue/);
-  assert.match(pdfSource,/\\: savedFieldValue;/,"explicit signer-entered dates remain the selected PDF value");
+  assert.match(pdfSource,/const savedFieldValue = signer\.fieldValues\?\.\[field\.fieldId\];/);
+  assert.match(pdfSource,/!savedFieldValue \|\| savedFieldValue === "SERVER_TIMESTAMP_PENDING" \? serverDateTime : savedFieldValue/);
+  assert.match(pdfSource,/: savedFieldValue;/,"explicit signer-entered dates remain the selected PDF value");
   assert.ok(pdfSource.includes('const value = field.type === "Date"'));
   assert.ok(pdfSource.includes('const value = field.type === "Date"'));
   assert.ok(pdfSource.includes(" EAT"));
