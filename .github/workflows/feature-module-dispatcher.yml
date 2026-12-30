@@ -9,6 +9,8 @@ on:
       - "drive-gateway/src/featureModuleDispatcher.mjs"
       - "drive-gateway/src/word-signing/**"
       - "drive-gateway/src/electronic-stamp/**"
+      - "drive-gateway/src/kcbBankTransfer.mjs"
+      - "drive-gateway/tests/kcb-bank-transfer.test.mjs"
       - "drive-gateway/tests/feature-module-*.test.mjs"
       - ".github/workflows/feature-module-dispatcher.yml"
   pull_request:
@@ -53,6 +55,10 @@ jobs:
         id: dispatcher
         working-directory: drive-gateway
         run: node --test tests/feature-module-dispatcher.test.mjs tests/feature-module-route-table.test.mjs
+      - name: Run KCB bank transfer and reconciliation contracts
+        id: kcb
+        working-directory: drive-gateway
+        run: node --test tests/kcb-bank-transfer.test.mjs
       - name: Commit machine-readable probe result
         if: always()
         env:
@@ -60,17 +66,18 @@ jobs:
         run: |
           set +e
           mkdir -p docs/probe/pr0
-          printf '%s\n' "PDF email-link signing contract: ${{ steps.pdf.outcome }}" "Existing stamp tests: ${{ steps.stamp.outcome }}" "Dispatcher and route-table tests: ${{ steps.dispatcher.outcome }}" > docs/probe/pr0/run.log
+          printf '%s\n' "PDF email-link signing contract: ${{ steps.pdf.outcome }}" "Existing stamp tests: ${{ steps.stamp.outcome }}" "Dispatcher and route-table tests: ${{ steps.dispatcher.outcome }}" "KCB bank transfer and reconciliation tests: ${{ steps.kcb.outcome }}" > docs/probe/pr0/run.log
           node - <<'NODE'
           const fs = require('fs');
           const result = {
             workflow: "feature-module-dispatcher",
             commit: process.env.GITHUB_SHA,
-            failures: ["${{ steps.pdf.outcome }}", "${{ steps.stamp.outcome }}", "${{ steps.dispatcher.outcome }}"].filter(x => x !== "success").length,
+            failures: ["${{ steps.pdf.outcome }}", "${{ steps.stamp.outcome }}", "${{ steps.dispatcher.outcome }}", "${{ steps.kcb.outcome }}"].filter(x => x !== "success").length,
             suites: {
               pdfEmailLinkSigning: "${{ steps.pdf.outcome }}",
               existingStampTests: "${{ steps.stamp.outcome }}",
-              dispatcherAndRouteTable: "${{ steps.dispatcher.outcome }}"
+              dispatcherAndRouteTable: "${{ steps.dispatcher.outcome }}",
+              kcbBankTransferAndReconciliation: "${{ steps.kcb.outcome }}"
             }
           };
           fs.writeFileSync("docs/probe/pr0/result.json", JSON.stringify(result, null, 2) + "\n");
