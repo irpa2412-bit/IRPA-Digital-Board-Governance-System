@@ -250,3 +250,10 @@ test("Payment Sheet semantic text tokens meet WCAG AA on dark, light and blue su
     assert.ok(tokens.includes(`--surface-raised:${background}`) || tokens.includes(`--surface-raised: ${background}`), `Missing theme surface token ${background}`);
   }
 });
+
+
+test("Finance Portfolio inactive register tabs use WCAG AA dark text on pale-green surfaces", () => {
+  assert.ok(contrast("#173b2d", "#e8f4ed") >= 4.5, "Finance tab text must contrast with its pale-green surface");
+  assert.ok(contrast("#173b2d", "#dceee4") >= 4.5, "Finance tab text must contrast with its hover surface");
+  assert.match(css, /\.page\.finance-portal \.unified-control-tabs\s+\.unified-control-tab:not\(\.active\):not\(\[aria-selected="true"\]\)\s*\{[^}]*color: #173b2d !important;[^}]*-webkit-text-fill-color: #173b2d !important;/s);
+});
