@@ -826,19 +826,21 @@ export async function handleKcbBankTransferRoute(request, ctx) {
       const body = await request.json().catch(() => ({}));
       return json(await service.addBankOperator({ actor, body }), 201);
     }
-    const operatorRevoke = path.match(/^\\/api\\/kcb-bank-transfer\\/bank-operations\\/operators\\/([A-Za-z0-9_-]{1,128})\\/revoke$/);
-    if (method === "POST" && operatorRevoke) {
+    const operatorRevokePrefix = "/api/kcb-bank-transfer/bank-operations/operators/";
+    const operatorRevokeUid = path.startsWith(operatorRevokePrefix) && path.endsWith("/revoke") ? path.slice(operatorRevokePrefix.length, -7) : "";
+    if (method === "POST" && /^[A-Za-z0-9_-]{1,128}$/.test(operatorRevokeUid)) {
       const actor = await requireUser();
       await requireExecutiveDirector(actor);
       const body = await request.json().catch(() => ({}));
-      return json(await service.revokeBankOperator({ actor, uid: operatorRevoke[1], reason: body.reason }));
+      return json(await service.revokeBankOperator({ actor, uid: operatorRevokeUid, reason: body.reason }));
     }
-    const signatoryRevoke = path.match(/^\\/api\\/kcb-bank-transfer\\/bank-operations\\/signatories\\/([A-Za-z0-9_-]{8,100})\\/revoke$/);
-    if (method === "POST" && signatoryRevoke) {
+    const signatoryRevokePrefix = "/api/kcb-bank-transfer/bank-operations/signatories/";
+    const signatoryRevokeId = path.startsWith(signatoryRevokePrefix) && path.endsWith("/revoke") ? path.slice(signatoryRevokePrefix.length, -7) : "";
+    if (method === "POST" && /^[A-Za-z0-9_-]{8,100}$/.test(signatoryRevokeId)) {
       const actor = await requireUser();
       await requireExecutiveDirector(actor);
       const body = await request.json().catch(() => ({}));
-      return json(await service.revokeBankSignatory({ actor, id: signatoryRevoke[1], reason: body.reason }));
+      return json(await service.revokeBankSignatory({ actor, id: signatoryRevokeId, reason: body.reason }));
     }
     if (method === "GET" && path === "/api/kcb-bank-transfer/connection/status") {
       const actor = await requireUser();
