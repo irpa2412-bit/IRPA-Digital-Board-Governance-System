@@ -1181,7 +1181,7 @@ table td{color:var(--text)}
   -webkit-text-fill-color: var(--irpa-ia-navy) !important;
   opacity: 1 !important;
 }
-#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content :is(p,li,small,.muted,.hint,.help-text,.field-help,.panel-description,.table-subtext) {
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content :is(p,li,small,.muted,.hint,.help-text,.field-help,.panel-description,.table-subtext):not(:where([data-testid="payment-sheet-authorisation-pane"] *)) {
   color: var(--irpa-ia-muted) !important;
   -webkit-text-fill-color: var(--irpa-ia-muted) !important;
   opacity: 1 !important;
@@ -1251,4 +1251,58 @@ table td{color:var(--text)}
   #root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content :is(input:not([type=checkbox]):not([type=radio]),select,textarea,button) {
     font-size: 15px;
   }
+}
+
+
+/* Payment Sheet authorisation pane: theme-token-only controls and WCAG states.
+   The muted-text rule above explicitly excludes this dark/light raised surface. */
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content [data-testid="payment-sheet-authorisation-pane"] {
+  background: var(--surface-raised) !important;
+  color: var(--text) !important;
+  font-size: 16px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content [data-testid="payment-sheet-authorisation-pane"] :is(p,li,small,strong,em,b,label,legend,.eyebrow,.muted,.hint,.help-text,.field-help,.panel-description,.table-subtext) {
+  color: var(--text) !important;
+  -webkit-text-fill-color: var(--text) !important;
+  opacity: 1 !important;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content [data-testid="payment-sheet-authorisation-pane"] [role="alert"] {
+  color: var(--error) !important;
+  -webkit-text-fill-color: var(--error) !important;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content [data-testid="payment-sheet-authorisation-pane"] :is(input,select,textarea) {
+  min-height: 44px;
+  background: var(--surface-raised) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+  font-size: 16px;
+  box-sizing: border-box;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content [data-testid="payment-sheet-authorisation-pane"] :is(input,textarea)::placeholder {
+  color: var(--placeholder) !important;
+  -webkit-text-fill-color: var(--placeholder) !important;
+  opacity: 1 !important;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content [data-testid="payment-sheet-authorisation-pane"] button {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--text) !important;
+  -webkit-text-fill-color: var(--text) !important;
+  background: var(--surface) !important;
+  border: 1px solid var(--border-strong) !important;
+  opacity: 1;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content [data-testid="payment-sheet-authorisation-pane"] button:disabled {
+  color: var(--text-muted) !important;
+  -webkit-text-fill-color: var(--text-muted) !important;
+  background: var(--surface-raised) !important;
+  border-color: var(--border) !important;
+  cursor: not-allowed;
+}
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content [data-testid="payment-sheet-authorisation-pane"] :is(button,input,select,textarea):focus-visible {
+  outline: 3px solid var(--focus) !important;
+  outline-offset: 2px;
 }
