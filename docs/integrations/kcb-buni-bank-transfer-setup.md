@@ -102,6 +102,17 @@ Template values may use only these server-generated context paths:
 
 KCB's exact endpoint paths, field names, status values and beneficiary validation requirements must be copied from the subscribed Tanzania API specification. Never map an acceptance/queued response to PAID; only map a KCB final-status result to PAID.
 
+## Bank operations access, signatories and mandatory MFA
+
+The ED Administrative Profile exposes a Gateway-backed bank-operations register with two separate record types:
+
+- **Bank signatory proposals** record the person's name, optional registered email / Employee UID, internal bank-account reference, mandate scope and effective dates. New entries are always `PENDING_BANK_VERIFICATION`, with `bankMandateVerified=false` and `operationalAuthority=false`. An ED profile entry is not a bank mandate, does not represent KCB acceptance, and cannot itself authorise a transfer. The bank's own mandate and signatory verification process remains separate.
+- **Bank-system operators** are granted against an existing, verified Firebase UID whose account and activated IRPA identity are checked server-side. An ED grant starts as `PENDING_2FA` with permissions inactive. On the officer's first protected request after a Firebase MFA sign-in, the Gateway activates the feature permission and audits that activation. The ED cannot grant this operator role to their own account. The ED may revoke operator access and signatory proposals.
+
+**Mandatory MFA gate:** Every KCB bank-operation API request requires a verified Firebase ID token carrying Firebase's reserved `firebase.sign_in_second_factor` claim. This proves that the current sign-in completed an enrolled second factor (such as phone or TOTP); merely having an enrolled factor on the account is not enough. If the claim is absent, the Gateway rejects the request with `BANK_OPERATIONS_2FA_REQUIRED`. The same server-side gate applies to the ED, Finance users and assigned bank-system operators. Users must sign out and complete a new Firebase MFA sign-in before retrying. Client-side profile visibility is not treated as authorization.
+
+The bank-operations collections are Gateway-only: `financeBankSignatories` and `financeBankOperators`; changes are recorded in the existing `financeBankTransferAudit` register. No Firestore rules expansion is part of this implementation.
+
 ## Final transfer protection layer
 
 The final bank submission is intentionally separated from batch preparation and independent approval:
