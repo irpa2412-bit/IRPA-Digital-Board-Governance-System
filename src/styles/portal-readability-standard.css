@@ -746,3 +746,47 @@ html body #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-wor
   scroll-margin-block-start: 190px;
   scroll-margin-block-end: 24px;
 }
+
+
+/* Form output actions: consistent contrast and clear labels in every portal theme. */
+html body #root .app-shell .active-portal-content .irpa-form-output-actions > button {
+  min-height: 48px !important;
+  min-width: 148px !important;
+  padding: 11px 16px !important;
+  border: 2px solid #0d432b !important;
+  border-radius: 8px !important;
+  background: #155b3b !important;
+  background-color: #155b3b !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.01em;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+html body #root .app-shell .active-portal-content .irpa-form-output-actions > button:hover:not(:disabled) {
+  background: #0c432b !important;
+  background-color: #0c432b !important;
+  border-color: #082f1e !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html body #root .app-shell .active-portal-content .irpa-form-output-actions > button:focus-visible {
+  outline: 3px solid #e0aa2f !important;
+  outline-offset: 3px !important;
+}
+html body #root .app-shell .active-portal-content .irpa-form-output-actions > button:disabled {
+  background: #e7eee9 !important;
+  background-color: #e7eee9 !important;
+  color: #294c3a !important;
+  -webkit-text-fill-color: #294c3a !important;
+  border-color: #718a80 !important;
+}
+@media (max-width: 600px) {
+  html body #root .app-shell .active-portal-content .irpa-form-output-actions > button {
+    min-width: 0 !important;
+    width: 100%;
+    flex: 1 1 100%;
+  }
+}
