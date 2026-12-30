@@ -98,6 +98,9 @@ export async function getProcurementAuthorizationDeliveries(){
   const result=await gateway("/api/procurement/authorization-deliveries");
   return result.deliveries||[];
 }
+export async function materializeProcurementAuthorization(id){
+  return gateway("/api/procurement/authorization-deliveries/materialize",{method:"POST",body:{id}});
+}
 export async function acknowledgeProcurementAuthorizationDelivery(id){
   return gateway("/api/procurement/authorization-deliveries/ack",{method:"POST",body:{id}});
 }
