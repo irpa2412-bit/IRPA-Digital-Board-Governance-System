@@ -6,6 +6,8 @@ const css = fs.readFileSync(new URL("../src/styles/portal-readability-standard.c
 const tokens = fs.readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
 const bootstrap = fs.readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
 const entry = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+const letterhead = fs.readFileSync(new URL("../public/assets/letterhead.svg", import.meta.url), "utf8");
+const helper = fs.readFileSync(new URL("./browser/helpers/expand-workspace-panes.mjs", import.meta.url), "utf8");
 
 function luminance(hex) {
   const rgb = hex.slice(1).match(/../g).map(v => parseInt(v, 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -196,4 +198,130 @@ test("operational stat, identity, workflow-stage and record-detail cards are not
   for (const selector of [".stat-card", ".identity-card", ".workflow-stage", ".record-details"]) {
     assert.ok(!keepVisible.includes(selector), "Operational card must collapse with its parent: " + selector);
   }
+});
+
+
+test("document output buttons retain readable contrast, touch targets and mobile stacking", () => {
+  const output = fs.readFileSync(new URL("../src/documents/IrpaFormOutputActions.jsx", import.meta.url), "utf8");
+  assert.match(output, /minHeight: 48/);
+  assert.match(output, /background: "#155b3b"/);
+  assert.match(output, /color: "#ffffff"/);
+  assert.match(css, /html body #root \.app-shell \.active-portal-content \.irpa-form-output-actions > button\s*\{[^}]*min-height: 48px !important;[^}]*background: #155b3b !important;[^}]*color: #ffffff !important;/s);
+  assert.match(css, /@media \(max-width: 600px\)[\s\S]*?\.irpa-form-output-actions > button\s*\{[^}]*flex: 1 1 100%/);
+});
+
+test("entire workspace collapse ribbon toggles on pointer and keyboard interaction", () => {
+  for (const fragment of [
+    'bar.dataset.irpaPaneCollapseRibbon = "true"',
+    'bar.setAttribute("role", "group")',
+    'bar.setAttribute("aria-roledescription", "Workspace pane controls")',
+    'bar.setAttribute("tabindex", "0")',
+    'bar.setAttribute("aria-label", "Collapse or expand " + heading.text + " section")',
+    'target?.closest("[data-irpa-pane-collapse-ribbon]")',
+    'const activatePaneRibbon = (ribbon, event) =>',
+    'event.key !== "Enter" && event.key !== " "',
+    'appRoot.addEventListener("keydown", handleKeyDown)',
+    'appRoot.removeEventListener("keydown", handleKeyDown)'
+  ]) assert.ok(entry.includes(fragment), "Missing whole-ribbon interaction marker: " + fragment);
+  assert.match(css, /\.irpa-workspace-pane-collapse-bar:hover/);
+  assert.match(css, /\.irpa-workspace-pane-collapse-bar:focus-visible/);
+  assert.match(css, /\.irpa-workspace-pane-collapse-bar\s*\{[^}]*scroll-margin-block-start: 190px/s);
+});
+
+
+test("Payment Sheet authorisation status and error text use theme-aware high-contrast tokens", () => {
+  assert.match(css, /section\[data-testid="payment-sheet-authorisation-pane"\] h2\.payment-sheet-authorisation-heading \{[^}]*color: var\(--text, #f4f8f6\) !important/s);
+  assert.match(css, /section\[data-testid="payment-sheet-authorisation-pane"\] :is\(p\[role="status"\], p\[role="alert"\]\) \{[^}]*color: var\(--text, #f4f8f6\) !important/s);
+  assert.match(css, /payment-sheet-authorisation-heading \{[^}]*-webkit-text-fill-color: var\(--text, #f4f8f6\) !important/s);
+  assert.match(css, /section\[data-testid="payment-sheet-authorisation-pane"\] :is\(p\[role="status"\], p\[role="alert"\]\) \{[^}]*-webkit-text-fill-color: var\(--text, #f4f8f6\) !important/s);
+  assert.match(css, /section\[data-testid="payment-sheet-authorisation-pane"\] :is\(p\[role="status"\], p\[role="alert"\]\) \{[^}]*font-weight: 600 !important;[^}]*line-height: 1\.5 !important;/s);
+  assert.doesNotMatch(css, /payment-sheet-authorisation-heading \{[^}]*color: #ffffff !important/s);
+  assert.doesNotMatch(css, /data-testid="payment-sheet-authorisation-pane"[^}]*:is\(h1,h2,h3,h4,h5,h6\)/s);
+});
+
+
+test("Payment Sheet semantic text tokens meet WCAG AA on dark, light and blue surfaces", () => {
+  const themePairs = [
+    ["#f4f8f6", "#0e251b"],
+    ["#17372b", "#f4f8f5"],
+    ["#ffffff", "#1672bf"]
+  ];
+  for (const [foreground, background] of themePairs) {
+    assert.ok(contrast(foreground, background) >= 4.5, `${foreground} on ${background} must be at least 4.5:1`);
+    assert.ok(tokens.includes(`--text:${foreground}`) || tokens.includes(`--text: ${foreground}`), `Missing theme text token ${foreground}`);
+    assert.ok(tokens.includes(`--surface-raised:${background}`) || tokens.includes(`--surface-raised: ${background}`), `Missing theme surface token ${background}`);
+  }
+});
+
+
+test("Finance Portfolio inactive register tabs use WCAG AA dark text on pale-green surfaces", () => {
+  assert.ok(contrast("#173b2d", "#e8f4ed") >= 4.5, "Finance tab text must contrast with its pale-green surface");
+  assert.ok(contrast("#173b2d", "#dceee4") >= 4.5, "Finance tab text must contrast with its hover surface");
+  assert.match(css, /\.page\.finance-portal \.unified-control-tabs\s+\.unified-control-tab:not\(\.active\):not\(\[aria-selected="true"\]\)\s*\{[^}]*color: #173b2d !important;[^}]*-webkit-text-fill-color: #173b2d !important;/s);
+});
+
+
+test("Procurement workflow-map buttons retain contrast over their light or navy card surfaces", () => {
+  for (const [foreground, background] of [
+    ["#ffffff", "#13213a"],
+    ["#13213a", "#c89b2c"],
+    ["#13213a", "#e8edf5"],
+    ["#f3d982", "#13213a"],
+    ["#e3e9f4", "#13213a"]
+  ]) assert.ok(contrast(foreground, background) >= 4.5, `${foreground} on ${background} must meet WCAG AA`);
+  assert.match(css, /button\[aria-label\^="Stage "\]\s*\{[^}]*color: #ffffff !important;[^}]*background-color: #13213a !important;/s);
+  assert.match(css, /button\[aria-label\^="Stage "\] > span:nth-of-type\(2\)\s*\{[^}]*color: #f3d982 !important;/s);
+});
+
+test("connected institutional portal shortcuts stay visible and are not collapsed as workflow panes", () => {
+  assert.ok(entry.includes("Connected institutional portals"));
+  assert.ok(helper.includes("Connected institutional portals"));
+  assert.match(entry, /pane\.closest\(NEVER_COLLAPSE_PANE_SELECTOR\)/);
+});
+
+test("shared form-output readability repair is admitted only as the exact eight-owner shared bundle", () => {
+  const guard = fs.readFileSync(new URL("../scripts/meeting-portal-fixture-isolation-guard.sh", import.meta.url), "utf8");
+  const allowlist = guard.match(/const sharedFormOutputReadabilityPaths = new Set\(\[([\s\S]*?)\]\);/)?.[1] || "";
+  for (const path of [
+    "docs/approvals.md",
+    "docs/portal-protection/records/board-members-portal.json",
+    "docs/portal-protection/records/communication-and-media-portal.json",
+    "docs/portal-protection/records/gis-mapping.json",
+    "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+    "docs/portal-protection/records/invitation-portal.json",
+    "docs/portal-protection/records/meeting-portal.json",
+    "docs/portal-protection/records/members-and-employees-portal.json",
+    "docs/portal-protection/records/signature-portal.json",
+    "docs/portal-protection/windows/board-members-portal.json",
+    "docs/portal-protection/windows/communication-and-media-portal.json",
+    "docs/portal-protection/windows/gis-mapping.json",
+    "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
+    "docs/portal-protection/windows/invitation-portal.json",
+    "docs/portal-protection/windows/meeting-portal.json",
+    "docs/portal-protection/windows/members-and-employees-portal.json",
+    "docs/portal-protection/windows/signature-portal.json",
+    "package.json",
+    "package-lock.json",
+    "public/assets/letterhead.svg",
+    "scripts/meeting-portal-fixture-isolation-guard.sh",
+    "src/App.jsx",
+    "src/documents/IrpaFormOutputActions.jsx",
+    "src/documents/irpaFormDocumentOutput.mjs",
+    "src/styles/portal-readability-standard.css",
+    "tests/browser/helpers/expand-workspace-panes.mjs",
+    "tests/irpa-unified-document-form-standard.test.mjs",
+    "tests/portal-readability-standard.test.mjs"
+  ]) assert.ok(allowlist.includes('"' + path + '"'), "missing exact shared bundle path: " + path);
+  assert.match(guard, /sharedFormOutputReadabilityRequired\.every\(path => changed\.includes\(path\)\)/);
+  assert.match(guard, /changed\.every\(path => sharedFormOutputReadabilityPaths\.has\(path\)\)/);
+  assert.match(guard, /!sharedFormOutputReadabilityRepair/);
+  assert.ok(!allowlist.includes('"src/pages/Meetings.jsx"'), "Meeting Portal runtime remains outside the shared bundle");
+  assert.ok(!allowlist.includes('"drive-gateway/src/meetingServices.mjs"'), "Meeting Gateway runtime remains outside the shared bundle");
+  assert.match(guard, /baselinePackage\.overrides\?\.tar === "8\.1\.0"/);
+  assert.match(guard, /currentPackage\.overrides\?\.tar === "8\.2\.3"/);
+  assert.match(guard, /baselineLock\.packages\?\.\["node_modules\/hono"\]\?\.version === "4\.13\.23"/);
+  assert.match(guard, /currentLock\.packages\?\.\["node_modules\/hono"\]\?\.version === "4\.13\.26"/);
+  assert.match(guard, /baselineLock\.packages\?\.\["node_modules\/tar"\]\?\.version === "8\.1\.0"/);
+  assert.match(guard, /currentLock\.packages\?\.\["node_modules\/tar"\]\?\.version === "8\.2\.3"/);
+  assert.match(guard, /packageLockSecurityPatchOnly/);
 });

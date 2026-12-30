@@ -4,15 +4,14 @@ import PdfWorker from "../../src/utils/paymentSheetPdfWorker.mjs?worker&inline";
 import PdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import {PDFDocument,rgb} from "pdf-lib";
 import {createRoot} from "react-dom/client";
-import {createUserWithEmailAndPassword,sendEmailVerification,signInWithEmailAndPassword} from "firebase/auth";
+import {createUserWithEmailAndPassword,sendEmailVerification,signInWithEmailAndPassword,signOut} from "firebase/auth";
 import {auth,firebaseConfig} from "../../src/firebase/config.js";
 import PaymentSheetSigningPage from "../../src/pages/PaymentSheetSigningPage.jsx";
-import PaymentSheetAuthoriserPage from "../../src/pages/PaymentSheetAuthoriserPage.jsx";
+import EmailSigningReadOnlyPage from "../../src/pages/EmailSigningReadOnlyPage.jsx";
 import {copyAllowedPaymentRegions,ensurePaymentPdfJsMapCompatibility} from "../../src/utils/paymentSheetRaster.mjs";
 ensurePaymentPdfJsMapCompatibility();
 pdfjsLib.GlobalWorkerOptions.workerPort=new PdfWorker();
 const params=new URLSearchParams(window.location.search);
-const owner=params.get("mode")==="owner";
 window.__paymentSheetMaskPixelProbe=()=>{
  const source=document.createElement("canvas");source.width=100;source.height=100;
  const src=source.getContext("2d");
@@ -64,9 +63,15 @@ window.__paymentSheetRenderedPdfMaskProbe=async()=>{
 };
 
 const mode=params.get("mode")||"signer";
-const role=owner?"owner":"signer";
-const syntheticEmail=["payment-sheet","browser",role].join("-")+"@example.invalid";
-const syntheticPassword=["IRPA","PaymentSheet",role,"Password","2026"].join("-");
+const owner=mode==="owner";
+const authoriserMode=mode.startsWith("authoriser");
+const forwardedMode=mode==="authoriser-forwarded"||mode==="authoriser-wrong-signed-in";
+const identityRole=authoriserMode?(forwardedMode?"authoriser-forwarded":"authoriser"):owner?"owner":"signer";
+const syntheticEmail=["payment-sheet","browser",identityRole].join("-")+"@example.invalid";
+const syntheticPassword=["IRPA","PaymentSheet",identityRole,"Password","2026"].join("-");
+const sheetId=params.get("sheet")||"PAY-test1234";
+const emailLinkToken=params.get("emailSignToken")||("irpa-payment-authoriser."+sheetId);
+window.__paymentSheetFixtureIdentity={email:syntheticEmail,password:syntheticPassword};
 async function authenticateEmulatorUser(){
  let credential;
  try{credential=await createUserWithEmailAndPassword(auth,syntheticEmail,syntheticPassword);}
@@ -86,7 +91,13 @@ async function authenticateEmulatorUser(){
 }
 if(mode!=="mask-probe"){
  const root=createRoot(document.getElementById("root"));
- if(mode==="authoriser")root.render(<PaymentSheetAuthoriserPage token={"PAY-test1234."+"a".repeat(64)}/>);
- else if(mode==="signer")root.render(<PaymentSheetSigningPage signerToken="PAY-test1234.signer-one.test-token"/>);
- else authenticateEmulatorUser().then(()=>root.render(<PaymentSheetSigningPage ownerSheetId="PAY-test1234"/>)).catch(error=>root.render(<p role="alert">{error?.message||"Synthetic Firebase authentication failed."}</p>));
+ if(authoriserMode){
+  authenticateEmulatorUser().then(async()=>{
+   if(mode==="authoriser-fresh"||mode==="authoriser-forwarded"||mode==="authoriser")await signOut(auth);
+   root.render(<EmailSigningReadOnlyPage token={emailLinkToken}/>);
+  }).catch(error=>root.render(<p role="alert">{error?.message||"Synthetic authoriser authentication failed."}</p>));
+ }else if(mode==="signer-authenticated"){
+  authenticateEmulatorUser().then(()=>root.render(<PaymentSheetSigningPage signerToken={sheetId+".signer-one.test-token"}/>)).catch(error=>root.render(<p role="alert">{error?.message||"Synthetic payee authentication failed."}</p>));
+ }else if(mode==="signer")root.render(<PaymentSheetSigningPage signerToken={sheetId+".signer-one.test-token"}/>);
+ else if(owner)authenticateEmulatorUser().then(()=>root.render(<PaymentSheetSigningPage ownerSheetId={sheetId}/>)).catch(error=>root.render(<p role="alert">{error?.message||"Synthetic Firebase authentication failed."}</p>));
 }

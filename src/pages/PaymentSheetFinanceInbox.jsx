@@ -30,7 +30,7 @@ export default function PaymentSheetFinanceInbox(){
   }catch(e){setError(e?.message||"Finance PDF retrieval failed.");}
   finally{setBusyId("");}
  };
- return <section className="panel" data-payment-sheet-finance-inbox="true" aria-label="Authorised Payment Sheets for Finance">
+ return <section className="panel" data-irpa-no-collapse data-payment-sheet-finance-inbox="true" aria-label="Authorised Payment Sheets for Finance">
   <div className="panel-header"><div><span className="eyebrow">SIGNATURE PORTAL → FINANCE</span><h2>Authorised Payment Sheets</h2><p className="panel-description">Gateway-verified, authorised payee rows routed to the registered Finance office. The PDF is generated from current signed and authorised records.</p></div><button type="button" className="secondary-button" disabled={loading} onClick={load}>{loading?"Refreshing…":"Refresh"}</button></div>
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}

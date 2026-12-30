@@ -602,7 +602,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  </section>:null;
  return <>{moduleEnabled&&environmentDeclared&&<DocumentAuthorizationProgressTracker requests={ownerAuthorizationRequests} loading={ownerAuthorizationBusy} error={ownerAuthorizationError} onRefresh={refreshOwnerAuthorizationRequests}/>}{governanceTasksPanel}{registerPanel}{canIssueDocuments&&<section className="panel" style={{marginBottom:14}}> 
   <span className="eyebrow">IRPA CONTROLLED DOCUMENT FORMS</span>
-  <h3 style={{margin:"5px 0"}}>Issue an IRPA Document</h3>
+  <h3 data-irpa-keep-visible style={{margin:"5px 0"}}>Issue an IRPA Document</h3>
   <p className="panel-description">Create a type-specific institutional record with a transactional sequence and public verification token.</p>
   <form onSubmit={submit}>
    <div className="form-field"><label>Document form</label><select value={type} disabled={busy||Boolean(pendingIssue)} onChange={event=>updateType(event.target.value)}>{availableEntries.map(([key,value])=><option key={key} value={key}>{value.label}</option>)}</select></div>
