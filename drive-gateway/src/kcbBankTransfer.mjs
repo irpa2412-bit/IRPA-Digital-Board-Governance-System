@@ -238,6 +238,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
   const save = (collection, id, value) => firestore.update(collection, id, value);
   const get = (collection, id) => firestore.get(collection, id);
   const nextActionForStatus = status => ({
+    PREPARATION_FAILED: "Finance must review the incomplete preparation record; no bank transfer was submitted.",
     DRAFT: "The preparer must submit the batch for independent checking.",
     AWAITING_SECOND_APPROVAL: "The assigned checker must independently check or reject the batch.",
     APPROVED: "A third, distinct transfer initiator must initiate the checked batch.",
@@ -252,7 +253,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     FAILED: "Finance must review the failed transfer records and follow the controlled correction process.",
     REVERSED: "Finance must review the bank reversal and reconcile the institutional records."
   }[String(status || "").toUpperCase()] || "Finance must review the outstanding payment status in the KCB workspace.");
-  const openStatuses = new Set(["DRAFT","AWAITING_SECOND_APPROVAL","APPROVED","AWAITING_FINAL_AUTHORIZATION","SUBMITTED","SUBMISSION_REVIEW_REQUIRED","PROCESSING","UNKNOWN","PARTIALLY_PAID"]);
+  const openStatuses = new Set(["PREPARATION_FAILED","DRAFT","AWAITING_SECOND_APPROVAL","APPROVED","AWAITING_FINAL_AUTHORIZATION","SUBMITTED","SUBMISSION_REVIEW_REQUIRED","PROCESSING","UNKNOWN","PARTIALLY_PAID","FAILED","REVERSED"]);
   const participantRoleLabels = Object.freeze({
     preparer: "Prepared by",
     checker: "Checked by",
@@ -287,7 +288,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     }
     return [...participants.entries()].map(([uid, roles]) => ({ uid, roles: [...roles] }));
   };
-  const notifyBatchParticipants = async (batch, { eventKey, reminder = false } = {}) => {
+  const notifyBatchParticipants = async (batch, { eventKey, reminder = false, statusOverride = null } = {}) => {
     if (!batch || !clean(batch.id) || typeof env.resolvePaymentStaffEmail !== "function" || typeof env.sendPaymentNotice !== "function") {
       return { sent: 0, failed: 0, skipped: true };
     }
@@ -313,7 +314,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         if (identity?.emailVerified !== true || identity?.disabled === true || !email) {
           throw fail("The participant does not have a current verified IRPA email address.", 409, "PAYMENT_PARTICIPANT_EMAIL_UNVERIFIED");
         }
-        const status = String(batch.status || "UNKNOWN").toUpperCase();
+        const status = String(statusOverride || batch.status || "UNKNOWN").toUpperCase();
         const subject = (reminder ? "Reminder: " : "IRPA payment update: ") + String(batch.reference || batch.id);
         const text = [
           "IRPA Digital Board Governance System — Finance payment notification",
@@ -922,7 +923,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       if (batch) {
         const updatedBatch = await batchStatus(batch);
         await save(COLLECTIONS.batches, batch.id, updatedBatch);
-        if (previousTransferStatus !== mapped) await notifyBatchParticipants(updatedBatch, { eventKey: "TRANSFER_STATUS_" + mapped + "_" + transfer.id });
+        if (previousTransferStatus !== mapped) await notifyBatchParticipants(updatedBatch, { eventKey: "TRANSFER_STATUS_" + mapped + "_" + transfer.id, statusOverride: mapped });
       }
       return summaryTransfer(transfer);
     },
@@ -967,13 +968,6 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         results.push({ rowNumber: row.rowNumber, transferId: transfer.id, status: "RECONCILED", bankReference: row.bankReference });
       }
       const touchedBatchIds = [...new Set(plannedMatches.map(item => String(item.transfer.batchId || "")).filter(Boolean))];
-      for (const batchId of touchedBatchIds) {
-        const currentBatch = await get(COLLECTIONS.batches, batchId);
-        if (!currentBatch) continue;
-        const updatedBatch = await batchStatus(currentBatch);
-        await save(COLLECTIONS.batches, batchId, updatedBatch);
-        await notifyBatchParticipants(updatedBatch, { eventKey: "STATEMENT_RECONCILIATION_" + updatedBatch.status });
-      }
       const summary = {
         statementReference: clean(statementReference).slice(0, 120),
         rows: rows.length, matched: results.filter(item => item.status === "RECONCILED").length,
@@ -982,6 +976,13 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       };
       await firestore.create(COLLECTIONS.reconciliations, statementId, { id: statementId, bank: "KCB Bank Tanzania", recordOrigin: matchedOrigins.values().next().value || "UNMATCHED", summary, results, importedAt: summary.importedAt });
       await appendAudit(statementId, "KCB_BANK_STATEMENT_IMPORTED", actor, summary);
+      for (const batchId of touchedBatchIds) {
+        const currentBatch = await get(COLLECTIONS.batches, batchId);
+        if (!currentBatch) continue;
+        const updatedBatch = await batchStatus(currentBatch);
+        await save(COLLECTIONS.batches, batchId, updatedBatch);
+        await notifyBatchParticipants(updatedBatch, { eventKey: "STATEMENT_RECONCILIATION_" + updatedBatch.status });
+      }
       return { ok: true, idempotent: false, reconciliation: summary, results };
     },
     async listReconciliations({ actor }) {
