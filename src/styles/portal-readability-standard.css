@@ -117,41 +117,27 @@
   -webkit-text-fill-color: #173b2d !important;
 }
 
-/* Procurement workflow-map stage cards: keep inactive white cards dark and active
-   navy cards light, including all child text despite the global button policy. */
-#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card {
+/* Procurement workflow-map buttons retain legible text in the existing light/dark card states.
+   Strong selector coverage is limited to the labeled stage actions, not other portal buttons. */
+#root .app-shell .content-area:not(.dashboard-content-area) .page button[aria-label^="Stage "] {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  background-color: #13213a !important;
+  background-image: none !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page button[aria-label^="Stage "] > span:first-child > span {
   color: #13213a !important;
   -webkit-text-fill-color: #13213a !important;
 }
-#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card :is(.procurement-stage-number, .procurement-stage-status) {
-  color: #13213a !important;
-  -webkit-text-fill-color: #13213a !important;
-}
-#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card .procurement-stage-title {
-  color: #13213a !important;
-  -webkit-text-fill-color: #13213a !important;
-}
-#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card .procurement-stage-action {
-  color: #725400 !important;
-  -webkit-text-fill-color: #725400 !important;
-}
-#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card .procurement-stage-description {
-  color: #46536a !important;
-  -webkit-text-fill-color: #46536a !important;
-}
-#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card-active {
+#root .app-shell .content-area:not(.dashboard-content-area) .page button[aria-label^="Stage "] > strong {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
 }
-#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card-active .procurement-stage-title {
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
-}
-#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card-active .procurement-stage-action {
+#root .app-shell .content-area:not(.dashboard-content-area) .page button[aria-label^="Stage "] > span:nth-of-type(2) {
   color: #f3d982 !important;
   -webkit-text-fill-color: #f3d982 !important;
 }
-#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-stage-card-active .procurement-stage-description {
+#root .app-shell .content-area:not(.dashboard-content-area) .page button[aria-label^="Stage "] > span:nth-of-type(3) {
   color: #e3e9f4 !important;
   -webkit-text-fill-color: #e3e9f4 !important;
 }
