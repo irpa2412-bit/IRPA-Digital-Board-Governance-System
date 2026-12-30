@@ -321,9 +321,9 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await assertPaymentSheetContrast(page,"owner");
  await page.screenshot({path:test.info().outputPath("16-owner-collection-signed-and-pending.png"),fullPage:true});
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?paymentAuthoriserToken="+encodeURIComponent(authoriserToken));
- await expect(page.getByText("Payee One")).toBeVisible({timeout:20000});
+ await expect(page.getByText("Test Beneficiary")).toBeVisible({timeout:20000});
  await expectAllPaymentSheetPagesRendered(page);
- await page.getByLabel("Decision for Payee One").selectOption("AUTHORISED");
+ await page.getByLabel("Decision for Test Beneficiary").selectOption("AUTHORISED");
  const authoriserCanvas=page.getByLabel("Draw authoriser signature"),authoriserBounds=await authoriserCanvas.boundingBox();
  expect(authoriserBounds).toBeTruthy();
  await page.mouse.move(authoriserBounds.x+35,authoriserBounds.y+90);
