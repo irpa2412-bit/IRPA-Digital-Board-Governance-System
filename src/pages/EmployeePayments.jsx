@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useState}from"react";
 import{auth}from"../firebase/config";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import InitiatorFormReview from "../authorization/InitiatorFormReview.jsx";
+import BankOperationsOperatorAccess from "./BankOperationsOperatorAccess.jsx";
 import {SIGNATURE_DECLARATION_OPTIONS,isExternalSignatureDeclaration} from "../authorization/signaturePrerequisiteDeclaration.mjs";
 import {buildExecutableFormCatalog} from "../authorization/formExecutionRegistry.mjs";
 
@@ -158,6 +159,7 @@ export default function EmployeePayments({profile}){
  }
  const updateStage=(index,key,value)=>setStages(old=>old.map((s,i)=>i===index?{...s,[key]:value}:s));
  return <div className="page employee-payments-workflow">
+  <BankOperationsOperatorAccess/>
   <div className="page-header"><div><h1>Staff Application Forms & Authorisation</h1><p>Controlled submission, sequential approval, immutable workflow history and post-authorisation Finance processing.</p></div></div>
   <div className="module-status"><strong>Employee profile</strong><span>{profile?.employeeNumber||"—"} · {profile?.name||profile?.email||"—"} · {profile?.uid||"Identity not verified"}</span></div>
   {message&&<div className="success-message" role="status">{message}</div>}{error&&<div className="error-message" role="alert">{error}</div>}
