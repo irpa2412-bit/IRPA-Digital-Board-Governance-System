@@ -81,6 +81,7 @@ function publicConnectionStatus(config) {
     credentialsConfigured: config.credentialsReady,
     endpointConfigured: Boolean(config.baseUrl && config.tokenUrl),
     transferContractConfigured: config.contractReady,
+    contractError: config.contractError || null,
     productionApprovalConfigured: config.productionAllowed && config.environment === "PRODUCTION",
     oauthReady,
     transferReady,
@@ -227,7 +228,8 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     const tokenUrl = assertKcbUrl(config.tokenUrl, { allowPath: true });
     const baseUrl = assertKcbUrl(config.baseUrl);
     if (tokenUrl.origin !== baseUrl.origin) throw fail("KCB token and API endpoints must use the same approved environment host.", 503, "KCB_BUNI_ENVIRONMENT_MISMATCH");
-    const cacheKey = baseUrl.origin + "|" + tokenUrl.origin + tokenUrl.pathname + "|" + clean(env.KCB_BUNI_CLIENT_ID);
+    const secretFingerprint = await sha256Hex(new TextEncoder().encode(String(env.KCB_BUNI_CLIENT_SECRET || "")));
+    const cacheKey = baseUrl.origin + "|" + tokenUrl.origin + tokenUrl.pathname + "|" + clean(env.KCB_BUNI_CLIENT_ID) + "|" + secretFingerprint;
     if (oauthTokenCache && oauthTokenCache.key === cacheKey && Date.now() < oauthTokenCache.expiresAt) {
       return { accessToken: oauthTokenCache.accessToken, expiresIn: Math.max(0, Math.floor((oauthTokenCache.expiresAt - Date.now()) / 1000)) };
     }
@@ -289,14 +291,25 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     else if (batch.failedCount === transfers.length) batch.status = "FAILED";
     return batch;
   };
-  const callKcb = async (path, payload) => {
+  const callKcb = async (operation, payload) => {
     const token = await getToken();
     const base = assertKcbUrl(config.baseUrl);
-    const response = await fetchImpl(new URL(path, base.origin).toString(), {
-      method: "POST",
-      headers: { Authorization: "Bearer " + token.accessToken, "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(payload)
-    });
+    const method = String(operation?.method || "POST").toUpperCase();
+    if (!["GET", "POST"].includes(method)) throw fail("KCB API operation method must be GET or POST as published in the subscribed specification.", 503, "KCB_BUNI_MAPPING_INVALID");
+    const target = new URL(operation.path, base.origin);
+    const headers = { Authorization: "Bearer " + token.accessToken, Accept: "application/json" };
+    const init = { method, headers };
+    if (method === "GET") {
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw fail("KCB GET request mapping must produce an object.", 503, "KCB_BUNI_MAPPING_INVALID");
+      for (const [key, value] of Object.entries(payload)) {
+        if (value === undefined || value === null || typeof value === "object") throw fail("KCB GET request mapping values must be scalar.", 503, "KCB_BUNI_MAPPING_INVALID");
+        target.searchParams.set(key, String(value));
+      }
+    } else {
+      headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(payload);
+    }
+    const response = await fetchImpl(target.toString(), init);
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw fail("KCB BUNI transfer service returned HTTP " + response.status + ". No automatic retry was attempted.", 502, "KCB_BUNI_API_FAILURE");
     return result;
@@ -476,6 +489,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         throw fail("Only the independent batch approver may submit this approved batch to the KCB connection.", 403, "KCB_BATCH_SUBMITTER_FORBIDDEN");
       }
       if (!config.contractReady) throw fail("KCB has not yet supplied the subscribed Tanzania Funds Transfer API contract. The batch remains approved and no bank request was sent.", 503, "KCB_BUNI_TRANSFER_CONTRACT_REQUIRED");
+      if (!publicConnectionStatus(config).oauthReady) throw fail("KCB BUNI OAuth credentials and endpoints are not ready. No bank request was sent.", 503, "KCB_BUNI_OAUTH_NOT_CONFIGURED");
       if (!config.productionAllowed) throw fail("KCB production activation has not been explicitly approved.", 403, "KCB_PRODUCTION_NOT_APPROVED");
       if (batch.recordOrigin === "ACTUAL" && (config.environment !== "PRODUCTION" || typeof env.paymentSheetActualDataGate !== "function" || await env.paymentSheetActualDataGate() !== true)) {
         throw fail("Actual payment batches require the verified ACTUAL data gate and the KCB production environment.", 403, "KCB_ACTUAL_TRANSFER_GATE_CLOSED");
@@ -502,10 +516,11 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         transfer.status = "SUBMITTING"; transfer.submittedByUid = String(actor.uid); transfer.submittingAt = clock().toISOString();
         await save(COLLECTIONS.transfers, transfer.id, transfer);
         try {
-          const response = await callKcb(config.contract.transfer.path, payload);
+          const response = await callKcb(config.contract.transfer, payload);
           const remoteReference = pathValue(response, config.contract.response.transferReferencePath);
+          if (remoteReference == null || !clean(remoteReference)) throw fail("KCB accepted a transfer request without returning the configured provider reference. The result is uncertain and must be checked by transaction query.", 502, "KCB_BUNI_PROVIDER_REFERENCE_MISSING");
           transfer.status = "PROCESSING";
-          transfer.bankReference = remoteReference == null ? null : String(remoteReference).slice(0, 160);
+          transfer.bankReference = String(remoteReference).slice(0, 160);
           transfer.bankAcceptedAt = clock().toISOString();
           transfer.providerResponseCode = String(pathValue(response, config.contract.response.transferStatusPath) || "ACCEPTED").slice(0, 80);
           await save(COLLECTIONS.transfers, transfer.id, transfer);
@@ -540,7 +555,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         beneficiary: { accountNumber: beneficiary.accountNumber, accountName: beneficiary.accountName, bankName: beneficiary.bankName }
       };
       const payload = renderTemplate(config.contract.status.requestTemplate, context);
-      const response = await callKcb(config.contract.status.path, payload);
+      const response = await callKcb(config.contract.status, payload);
       const statusValue = pathValue(response, config.contract.response.statusPath);
       const mapped = mappedStatus(statusValue, config.contract.response.statusMap);
       transfer.status = mapped;
