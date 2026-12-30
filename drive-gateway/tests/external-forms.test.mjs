@@ -55,6 +55,8 @@ test("signer page embeds the delivery token and provides mobile signature contro
   assert.match(html, /Undo/);
   assert.match(html, /Clear/);
   assert.match(html, /Submit signature/);
+  assert.match(html, /src="https:\/\/irpa-digital-board-governance-frontend\.irpa-governance\.workers\.dev\/irpa-logo\.svg"/);
+  assert.match(html, /alt="IRPA official emblem"/);
 });
 
 test("external form router is independently disabled by default", async () => {
