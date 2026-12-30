@@ -94,11 +94,12 @@ export function createFinancialApprovalRouter(deps) {
 
     if(isProcurementApproverList){const candidates=await resolveApprovers({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",requesterId:"",deps:resolverDeps,env});return json({ok:true,ruleVersion:APPROVER_RULE_VERSION,approvers:candidates},200,headers);}
     if(isProcurementTasks){
-      const docs=await getFirestoreDocumentsByField(env,"procurementRequests","status","Pending Authorization",token,500);
+      const docs=[...(await getFirestoreDocumentsByField(env,"procurementRequests","status","Pending Procurement Authorization",token,500)),
+        ...(await getFirestoreDocumentsByField(env,"procurementRequests","status","Pending Authorization",token,500))];
       const tasks=[];
       for(const raw of docs){const record=firestoreDocumentToPlain(raw)||{},id=String(raw?.name||"").split("/").pop()||String(record.id||"");if(!id)continue;
         const candidates=await resolveApprovers({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",requesterId:clean(record.requestedByUid||record.initiatorUid),deps:resolverDeps,env,context:{initiatorUid:clean(record.requestedByUid||record.initiatorUid),financeApproverUids:[record.financeApproverUid].filter(Boolean)}});
-        if(candidates.some(x=>x.uid===uid))tasks.push({...record,id,workerApprovalTask:true,docType:"PURCHASE_ORDER",collection:"procurementRequests"});
+        if(candidates.some(x=>x.uid===uid))tasks.push({...record,id,workerApprovalTask:true,docType:"PURCHASE_ORDER",approvalStage:record.status==="Pending Procurement Authorization"?"PROCUREMENT":"PURCHASE_ORDER",collection:"procurementRequests"});
       }
       return json({ok:true,tasks},200,headers);
     }
@@ -189,13 +190,55 @@ export function createFinancialApprovalRouter(deps) {
       if(!raw)return json({ok:false,error:"Procurement request not found."},404,headers);
       const record=firestoreDocumentToPlain(raw)||{};
       if(isProcurementApproval) {
-        if(String(record.status)!=="Pending Authorization")return json({ok:false,error:"Purchase Order authorisation is not open.",code:"PO_APPROVAL_STAGE_CLOSED"},409,headers);
+        const isPrAuthorization=String(record.status)==="Pending Procurement Authorization";
+        if(!isPrAuthorization&&String(record.status)!=="Pending Authorization")return json({ok:false,error:"Procurement or Purchase Order authorisation is not open.",code:"PO_APPROVAL_STAGE_CLOSED"},409,headers);
         const initiatorUid=clean(record.requestedByUid||record.initiatorUid);
         if(record.initiatorGrantId&&initiatorUid){const live=await canInitiate({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",employeeId:initiatorUid,deps:resolverDeps,env});if(!live.allowed){await patch(env,token,"procurementRequests/"+recordId,{reassignmentRequired:true,initiatorEligibilityStatus:"REASSIGNMENT_REQUIRED",initiatorEligibilityCheckedAt:new Date().toISOString()});return json({ok:false,error:"The original initiator is no longer eligible. The request is flagged for reassignment; it has not been deleted.",code:"INITIATOR_REASSIGNMENT_REQUIRED"},409,headers);}}
         const financeApproverUids=[record.financeApproverUid,...(Array.isArray(record.financeApproverUids)?record.financeApproverUids:[])].filter(Boolean);
         const eligible=await assertApproverEligible({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",requesterId:initiatorUid,approverId:uid,deps:resolverDeps,env,context:{initiatorUid,financeApproverUids}});
         const now=new Date().toISOString();
-        await patch(env,token,"procurementRequests/"+recordId,{status:"PO Generation",approverUid:uid,authorizedByUid:uid,authorizedByName:clean(claims.name||claims.email),authorizedAt:now,authorizationStatus:"Approved",poApproverGrantId:eligible.delegationId||null,poApproverAuthorityRole:eligible.authorityRole||"Executive Director",poApproverDelegated:!!eligible.delegated,poApproverEdUid:eligible.edUid||null,poApproverRuleVersion:APPROVER_RULE_VERSION,poApproverDocType:"PURCHASE_ORDER",initiatorUid,updatedAt:now});
+        if(isPrAuthorization) {
+          if(record.prNumber) return json({ok:true,status:"Quotations Required",prNumber:record.prNumber,idempotent:true},200,headers);
+          const begin=await fetchFn("https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT_ID+"/databases/(default)/documents:beginTransaction",{
+            method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({options:{readWrite:{}}})
+          });
+          if(!begin.ok) throw Object.assign(new Error("Unable to begin the Purchase Requisition numbering transaction."),{status:503,code:"PR_COUNTER_BEGIN_FAILED"});
+          const {transaction}=await begin.json();
+          const counterPath="projects/"+env.FIREBASE_PROJECT_ID+"/databases/(default)/documents/systemSettings/procurementCounters";
+          const read=await fetchFn("https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT_ID+"/databases/(default)/documents:batchGet",{
+            method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({documents:[counterPath],transaction})
+          });
+          if(!read.ok) throw Object.assign(new Error("Unable to read the Purchase Requisition sequence."),{status:503,code:"PR_COUNTER_READ_FAILED"});
+          const rows=await read.json(),found=rows.find(x=>x.found)?.found;
+          const next=Number(found?.fields?.prNumber?.integerValue||0)+1;
+          if(!Number.isSafeInteger(next)||next<1) throw Object.assign(new Error("Invalid Purchase Requisition sequence."),{status:503,code:"PR_COUNTER_INVALID"});
+          const prNumber="IRPA-PR-"+new Date().getFullYear()+"-"+String(next).padStart(5,"0");
+          const patchFields={
+            prNumber:{stringValue:prNumber},prGeneratedAt:{timestampValue:now},prGeneratedByUid:{stringValue:uid},
+            status:{stringValue:"Quotations Required"},authorizationStage:{stringValue:"QUOTATIONS"},
+            procurementAuthorizationStatus:{stringValue:"Approved"},procurementAuthorizedByUid:{stringValue:uid},
+            procurementAuthorizedByName:{stringValue:clean(claims.name||claims.email)},procurementAuthorizedAt:{timestampValue:now},
+            approverUid:{stringValue:uid},authorizedByUid:{stringValue:uid},
+            authorizedByName:{stringValue:clean(claims.name||claims.email)},authorizedAt:{timestampValue:now},
+            authorizationStatus:{stringValue:"Approved"},poApproverGrantId:eligible.delegationId?{stringValue:eligible.delegationId}:{nullValue:null},
+            poApproverAuthorityRole:{stringValue:eligible.authorityRole||"Executive Director"},
+            poApproverDelegated:{booleanValue:!!eligible.delegated},poApproverEdUid:eligible.edUid?{stringValue:eligible.edUid}:{nullValue:null},
+            poApproverRuleVersion:{stringValue:APPROVER_RULE_VERSION},poApproverDocType:{stringValue:"PURCHASE_ORDER"},
+            initiatorUid:{stringValue:initiatorUid},updatedAt:{timestampValue:now}
+          };
+          const counterFields={prNumber:{integerValue:String(next)},updatedAt:{timestampValue:now}};
+          const writes=[
+            {update:{name:counterPath,fields:counterFields},updateMask:{fieldPaths:["prNumber","updatedAt"]},currentDocument:found?{updateTime:found.updateTime}:{exists:false}},
+            {update:{name:"projects/"+env.FIREBASE_PROJECT_ID+"/databases/(default)/documents/procurementRequests/"+recordId,fields:patchFields},currentDocument:{updateTime:raw.updateTime}}
+          ];
+          const committed=await fetchFn("https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT_ID+"/databases/(default)/documents:commit",{
+            method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({transaction,writes})
+          });
+          if(!committed.ok) throw Object.assign(new Error("Atomic PR generation failed; refresh and retry the authorization."),{status:409,code:"PR_GENERATION_CONFLICT"});
+          const auditId=await audit(env,token,{actorUid:uid,action:"PROCUREMENT_AUTHORIZED_PR_GENERATED",collection:"procurementRequests",recordId,initiatorUid,docType:"PURCHASE_REQUISITION",grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,approverUid:uid,authorityRole:eligible.authorityRole,delegated:eligible.delegated,edUid:eligible.edUid||null,delegationId:eligible.delegationId||null,details:{prNumber,requestNumber:record.requestNumber||null,initiatorUid,approverUid:uid,authorizationStage:"PROCUREMENT"}});
+          return json({ok:true,status:"Quotations Required",prNumber,approverUid:uid,initiatorUid,grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,auditId},200,headers);
+        }
+        await patch(env,token,"procurementRequests/"+recordId,{status:"PO Generation",authorizationStage:"PURCHASE_ORDER",approverUid:uid,authorizedByUid:uid,authorizedByName:clean(claims.name||claims.email),authorizedAt:now,authorizationStatus:"Approved",poApproverGrantId:eligible.delegationId||null,poApproverAuthorityRole:eligible.authorityRole||"Executive Director",poApproverDelegated:!!eligible.delegated,poApproverEdUid:eligible.edUid||null,poApproverRuleVersion:APPROVER_RULE_VERSION,poApproverDocType:"PURCHASE_ORDER",initiatorUid,updatedAt:now});
         const auditId=await audit(env,token,{actorUid:uid,action:"PROCUREMENT_PO_AUTHORIZED",collection:"procurementRequests",recordId,initiatorUid,docType:"PURCHASE_ORDER",grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,approverUid:uid,authorityRole:eligible.authorityRole,delegated:eligible.delegated,edUid:eligible.edUid||null,delegationId:eligible.delegationId||null,details:{initiatorUid,approverUid:uid,authorityRole:eligible.authorityRole,delegated:eligible.delegated,edUid:eligible.edUid||null,delegationId:eligible.delegationId||null}});
         return json({ok:true,status:"PO Generation",approverUid:uid,initiatorUid,grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,auditId},200,headers);
       }
