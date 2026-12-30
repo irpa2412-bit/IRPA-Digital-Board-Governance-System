@@ -194,6 +194,30 @@ test("reconciliation marks PAID only on an exact settled debit match", async () 
   assert.equal((await service.listReconciliations({ actor: { uid: "finance-checker", email: "checker@example.org", emailVerified: true } })).length, 1);
 });
 
+test("production OAuth and transfer testing remain blocked until explicit approval is set", async () => {
+  const { service } = await makeService({
+    config: {
+      KCB_BUNI_ENVIRONMENT: "PRODUCTION",
+      KCB_BUNI_BASE_URL: "https://buni.kcbgroup.com",
+      KCB_BUNI_TOKEN_URL: "https://buni.kcbgroup.com/token",
+      KCB_BUNI_CLIENT_ID: "production-client",
+      KCB_BUNI_CLIENT_SECRET: "production-secret",
+      KCB_BUNI_PRODUCTION_APPROVED: "false"
+    },
+    fetchImpl: async () => {
+      throw new Error("Production OAuth must not be called without explicit approval.");
+    }
+  });
+  const status = service.connectionStatus();
+  assert.equal(status.oauthReady, false);
+  assert.equal(status.transferReady, false);
+  assert.equal(status.productionApprovalConfigured, false);
+  await assert.rejects(
+    () => service.testConnection({ actor: { uid: "finance-checker", email: "checker@example.org", emailVerified: true } }),
+    error => error.code === "KCB_PRODUCTION_NOT_APPROVED"
+  );
+});
+
 test("KCB connection rejects non-KCB endpoint hosts", async () => {
   const { service } = await makeService({
     config: {
