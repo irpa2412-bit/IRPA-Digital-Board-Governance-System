@@ -86,7 +86,30 @@ export function createFinancialApprovalRouter(deps) {
       }
       const activeRoles=[...new Set(registerRecords.flatMap(item=>item.roles))];
       const supervisoryRoles=activeRoles.filter(supervisoryFinanceRole);
-      if(supervisoryRoles.length)return json({ok:true,allowed:true,financeStaff:false,readOnly:true,roles:supervisoryRoles,registerSources:[...new Set(registerRecords.filter(item=>item.roles.some(supervisoryFinanceRole)).map(item=>item.collection))]},200,headers);
+      let executiveDirectorHolder = false;
+      if (typeof deps.verifyGatewaySigningAuthority === "function" && clean(claims?.email) && clean(claims?.token)) {
+        try {
+          const authority = await deps.verifyGatewaySigningAuthority(env,{
+            uid,email:clean(claims.email).toLowerCase(),token:claims.token
+          },"Executive Director");
+          executiveDirectorHolder = authority?.verified === true &&
+            authority?.current === true &&
+            authority?.authorityRole === "Executive Director" &&
+            authority?.authorityCapacity === "holder" &&
+            Boolean(clean(authority?.authoritySourceRecordId));
+        } catch (error) {
+          if (![401,403].includes(Number(error?.status))) {
+            return json({ok:false,allowed:false,financeStaff:false,error:"The current Executive Director office-holder authority could not be verified.",code:"ED_AUTHORITY_VERIFICATION_UNAVAILABLE"},503,headers);
+          }
+        }
+      }
+      if (executiveDirectorHolder) {
+        return json({
+          ok:true,allowed:true,financeStaff:false,readOnly:true,executiveDirectorHolder:true,
+          roles:["Executive Director"],registerSources:[...new Set(registerRecords.filter(item=>item.roles.includes("Executive Director")).map(item=>item.collection))]
+        },200,headers);
+      }
+      if(supervisoryRoles.length)return json({ok:true,allowed:true,financeStaff:false,readOnly:true,executiveDirectorHolder:false,roles:supervisoryRoles,registerSources:[...new Set(registerRecords.filter(item=>item.roles.some(supervisoryFinanceRole)).map(item=>item.collection))]},200,headers);
       const financeRoles=activeRoles.filter(financeStaffRole);
       if(financeRoles.length)return json({ok:true,allowed:true,financeStaff:true,readOnly:false,roles:financeRoles,registerSources:[...new Set(registerRecords.filter(item=>item.roles.some(financeStaffRole)).map(item=>item.collection))]},200,headers);
       return json({ok:false,allowed:false,financeStaff:false,error:"An active Finance role in the Employee Register or Member Register is required for Finance Portfolio access.",code:"FINANCE_REGISTER_ROLE_REQUIRED"},403,headers);
