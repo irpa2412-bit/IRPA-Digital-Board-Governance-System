@@ -5262,7 +5262,9 @@ async function authenticateFirebaseRequest(request, env, options = {}) {
       name: payload.name || "",
       phoneNumber: payload.phone_number || "",
       emailDeliveryService: payload.irpaEmailDeliveryService === true,
-      emailVerified: payload.email_verified === true
+      emailVerified: payload.email_verified === true,
+      signInSecondFactor: String(payload.firebase?.sign_in_second_factor || ""),
+      signInProvider: String(payload.firebase?.sign_in_provider || "")
     }
   };
   if (options.skipActivation !== true) await assertActivatedPortalUser(claims, env);
