@@ -39,7 +39,7 @@ const MODULES = [
     collections: [
       "procurementVendors","procurementRequests","procurementQuotations","procurementQuotationHashes",
       "procurementVendorScores","procurementVendorBlacklist","procurementVendorProbation",
-      "workflowActions","systemSettings","financeTransactions","financePaymentTrace"
+      "workflowActions","systemSettings","financeTransactions","financePaymentTrace","procurementAudit"
     ],
     readStoragePaths: [],
     writeStoragePaths: [],
