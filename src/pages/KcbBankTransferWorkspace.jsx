@@ -5,7 +5,7 @@ import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 function money(value,currency){return Number(value||0).toLocaleString("en-TZ",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+String(currency||"TZS")}
 function statusLabel(value){return String(value||"UNKNOWN").replace(/_/g," ")}
 export default function KcbBankTransferWorkspace(){
- const[connection,setConnection]=useState(null),[batches,setBatches]=useState([]),[transfers,setTransfers]=useState({}),[reconciliations,setReconciliations]=useState([]);
+ const[connection,setConnection]=useState(null),[eligibleSheets,setEligibleSheets]=useState([]),[batches,setBatches]=useState([]),[transfers,setTransfers]=useState({}),[reconciliations,setReconciliations]=useState([]);
  const[paymentSheetId,setPaymentSheetId]=useState(""),[statementReference,setStatementReference]=useState(""),[csvText,setCsvText]=useState("");
  const[loading,setLoading]=useState(true),[busy,setBusy]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState("");
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
@@ -20,12 +20,13 @@ export default function KcbBankTransferWorkspace(){
  const load=useCallback(async({silent=false}={})=>{
   if(!silent)setLoading(true);setError("");
   try{
-   const[status,batchResult,reconciliationResult]=await Promise.all([
+   const[status,sheetResult,batchResult,reconciliationResult]=await Promise.all([
     request("/api/kcb-bank-transfer/connection/status"),
+    request("/api/kcb-bank-transfer/eligible-payment-sheets"),
     request("/api/kcb-bank-transfer/batches"),
     request("/api/kcb-bank-transfer/reconciliations")
    ]);
-   setConnection(status);setBatches(batchResult.batches||[]);setReconciliations(reconciliationResult.reconciliations||[]);
+   setConnection(status);setEligibleSheets(sheetResult.sheets||[]);setBatches(batchResult.batches||[]);setReconciliations(reconciliationResult.reconciliations||[]);
   }catch(e){setError(e?.message||"Unable to load KCB Bank Transfer workspace.");}
   finally{if(!silent)setLoading(false);}
  },[request]);
@@ -63,10 +64,12 @@ export default function KcbBankTransferWorkspace(){
    <button type="button" className="secondary-button" disabled={busy==="connection"||!connection?.oauthReady} onClick={testConnection}>{busy==="connection"?"Testing…":"Test KCB connection"}</button>
   </div>
   <div className="form-grid">
-   <label className="form-field"><span className="finance-field-label">Authorised Payment Sheet ID</span><input value={paymentSheetId} onChange={e=>setPaymentSheetId(e.target.value)} placeholder="Enter the Finance archive Payment Sheet ID"/></label>
+   <label className="form-field"><span className="finance-field-label">Finance archive — eligible authorised Payment Sheets</span><select value={paymentSheetId} onChange={e=>setPaymentSheetId(e.target.value)}><option value="">Select an eligible Finance handoff</option>{eligibleSheets.filter(sheet=>sheet.eligibleRows>0).map(sheet=><option key={sheet.id} value={sheet.id}>{sheet.title} · {sheet.period} · {sheet.eligibleRows} bank rows · {money(sheet.totalAmount,sheet.currency)} · {sheet.recordOrigin}</option>)}</select></label>
    <div className="form-field"><span className="finance-field-label">Prepare transfer batch</span><button type="button" disabled={busy==="prepare"||!paymentSheetId.trim()} onClick={prepareBatch}>{busy==="prepare"?"Preparing…":"Prepare KCB bank-transfer batch"}</button></div>
   </div>
-  <p className="panel-description">Only authorised, confirmed, unflagged bank-account rows with intact signed and archive hashes are eligible. Payee account numbers are retained encrypted and never shown in this batch list.</p>
+  <p className="panel-description">The selector reads the live Finance handoff destination from Gateway and lists only Payment Sheets with eligible bank-account rows. Blocked rows are counted separately for review. Only authorised, confirmed, unflagged rows with intact signed and archive hashes are eligible. Payee account numbers are retained encrypted and never shown in this queue.</p>
+  {eligibleSheets.some(sheet=>sheet.blockedRows>0)&&<div className="auth-message" role="status" style={{marginBottom:12}}>Some authorised bank-account rows are excluded from batch preparation because their source archive, particulars or integrity checks need review. {eligibleSheets.reduce((sum,sheet)=>sum+Number(sheet.blockedRows||0),0)} blocked rows across {eligibleSheets.filter(sheet=>sheet.blockedRows>0).length} Payment Sheet(s).</div>}
+  {!eligibleSheets.length&&<p className="table-subtext">No eligible bank-account Payment Sheets are currently visible in the Finance handoff queue.</p>}
   <div className="table-wrapper"><table><thead><tr><th>Batch reference</th><th>Payment Sheet</th><th>Transfers</th><th>Total</th><th>State</th><th>Approval</th><th>Actions</th></tr></thead><tbody>
    {loading?<tr><td colSpan="7">Loading transfer batches…</td></tr>:batches.length?batches.map(batch=><tr key={batch.id}>
     <td><strong>{batch.reference}</strong><div className="table-subtext">{batch.id}</div></td><td>{batch.paymentSheetId}</td><td>{batch.transferCount}</td><td>{money(batch.totalAmount,batch.currency)}</td><td><span className="status-badge">{statusLabel(batch.status)}</span></td><td>{batch.approvedByUid?"Second-person approved":"—"}</td>
