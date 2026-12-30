@@ -33,7 +33,7 @@ test("unfilled signature placeholders remain transparent overlays and are not dr
 test("tapping an assigned signature field opens Draw, Type and saved-signature choices; Confirm applies it", () => {
   assert.match(platform, /const activate=\(f\)=>\{[\s\S]{0,500}?setInkField\(f\);return;\}/);
   assert.match(platform, /data-signature-field-id=\{f\.fieldId\} onClick=\{\(\)=>activate\(f\)\}/);
-  assert.match(gatewayPortal, /if\\(isSignature\\)return <button[\\s\\S]*?onClick=\\{\\(\\)=>setSignaturePad\\(field\\)\\}/);
+  assert.match(gatewayPortal, /if\(isSignature\)return <button[\s\S]*?onClick=\{\(\)=>setSignaturePad\(field\)\}/);
   for (const label of ["Draw", "Type", "Use my saved signature", "Confirm"]) assert.ok(pad.includes(label), label);
   assert.match(pad, /await onConfirm\(specimen\.dataUrl,field\)/);
   assert.match(gatewayPortal, /confirmed:true,page:Number\(field\.page\|\|1\)/);
@@ -125,14 +125,14 @@ test("registered IRPA signers receive email-link invitations and retain their sa
   assert.doesNotMatch(storage, /uid:String\(recipient\.uid\)/);
   assert.match(gatewayPortal, /getMySignatureProfile\(\)/);
   assert.match(gatewayPortal, /savedSignatureUrl=\{profile\?\.signatureUrl\|\|""\}/);
-  assert.match(gatewayPortal, /if\\(isSignature\\)return <button[\\s\\S]*?onClick=\\{\\(\\)=>setSignaturePad\\(field\\)\\}/);
+  assert.match(gatewayPortal, /if\(isSignature\)return <button[\s\S]*?onClick=\{\(\)=>setSignaturePad\(field\)\}/);
 });
 
 test("Gateway assigned Date fields are Gateway stamped and explicit email-link dates remain supported", () => {
-  assert.match(gatewayPortal, /nextValues\\[field\\.fieldId\\]="SERVER_TIMESTAMP_PENDING"/);
+  assert.match(gatewayPortal, /nextValues\[field\.fieldId\]="SERVER_TIMESTAMP_PENDING"/);
   assert.match(gatewayPortal, /Gateway date & time on submission/);
-  assert.match(gatewayPortal, /The Gateway will insert the authenticated signing date and time \\(EAT\\) when you submit/);
+  assert.match(gatewayPortal, /The Gateway will insert the authenticated signing date and time \(EAT\) when you submit/);
   assert.doesNotMatch(gatewayPortal, /type="date"/,"Gateway-assigned dates cannot be manually changed");
-  assert.match(worker, /if\\(f\\.type==="Date"&&value!=="SERVER_TIMESTAMP_PENDING"\\)/);
-  assert.match(pdf, /savedFieldValue === "SERVER_TIMESTAMP_PENDING" \\? serverDateTime : savedFieldValue/);
+  assert.match(worker, /if\(f\.type==="Date"&&value!=="SERVER_TIMESTAMP_PENDING"\)/);
+  assert.match(pdf, /savedFieldValue === "SERVER_TIMESTAMP_PENDING" \? serverDateTime : savedFieldValue/);
 });
