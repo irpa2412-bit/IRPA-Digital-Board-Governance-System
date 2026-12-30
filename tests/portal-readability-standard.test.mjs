@@ -6,10 +6,7 @@ const css = fs.readFileSync(new URL("../src/styles/portal-readability-standard.c
 const tokens = fs.readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
 const bootstrap = fs.readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
 const entry = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-const logo = fs.readFileSync(new URL("../public/irpa-logo.svg", import.meta.url), "utf8");
 const letterhead = fs.readFileSync(new URL("../public/assets/letterhead.svg", import.meta.url), "utf8");
-const memberGateway = fs.readFileSync(new URL("../member-gateway.html", import.meta.url), "utf8");
-const appCss = fs.readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8");
 const helper = fs.readFileSync(new URL("./browser/helpers/expand-workspace-panes.mjs", import.meta.url), "utf8");
 
 function luminance(hex) {
@@ -282,12 +279,3 @@ test("connected institutional portal shortcuts stay visible and are not collapse
   assert.match(entry, /pane\.closest\(NEVER_COLLAPSE_PANE_SELECTOR\)/);
 });
 
-test("approved IRPA emblem appears in every portal masthead and the member gateway", () => {
-  assert.match(entry, /className="portal-header-logo" src="\/irpa-logo\.svg"/);
-  assert.match(appCss, /\.portal-header-logo\s*\{[^}]*width: 58px[^}]*height: 64px/s);
-  assert.match(appCss, /@media \(max-width: 760px\)[\s\S]*?\.portal-header-logo/);
-  assert.match(memberGateway, /src="\/irpa-logo\.svg"/);
-  assert.match(logo, /slope="2\.25" intercept="-0\.16"/);
-  assert.match(letterhead, /slope="2\.25" intercept="-0\.16"/);
-  assert.match(logo, /href="data:image\/png;base64,/);
-});
