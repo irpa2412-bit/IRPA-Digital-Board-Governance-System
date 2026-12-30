@@ -71,7 +71,7 @@ async function signInAsExecutiveDirector(page) {
   await expect(page.getByRole("heading", { name: "Executive Director electronic stamp", exact: true })).toBeVisible({ timeout: 45000 });
   // Resolve the portal's required environment modal before any stamp or directory interaction.
   await confirmPersonnelTrialGate(page);
-  await expandStampWorkspace(page);
+  await expandStampAndDirectoryWorkspaces(page);
 }
 
 async function confirmPersonnelTrialGate(page) {
