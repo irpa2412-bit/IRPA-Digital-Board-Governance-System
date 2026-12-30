@@ -480,6 +480,113 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
 
   return Object.freeze({
     connectionStatus() { return publicConnectionStatus(config); },
+    async getPaymentAccessDeclaration({ actor }) {
+      await requireFinance(actor);
+      const id = await declarationRecordId(actor.uid);
+      const record = await get(COLLECTIONS.audit, id);
+      const email = clean(actor.email).toLowerCase();
+      return {
+        required: true,
+        version: KCB_PAYMENT_ACCESS_DECLARATION_VERSION,
+        declarationText: KCB_PAYMENT_ACCESS_DECLARATION_TEXT,
+        acknowledged: record?.status === "ACKNOWLEDGED" &&
+          record?.declarationVersion === KCB_PAYMENT_ACCESS_DECLARATION_VERSION &&
+          clean(record?.email).toLowerCase() === email,
+        acknowledgedAt: record?.acknowledgedAt || null,
+        email
+      };
+    },
+    async acknowledgePaymentAccessDeclaration({ actor, version, accepted }) {
+      await requireFinance(actor);
+      if (accepted !== true) throw fail("Acknowledge the payment operations declaration before proceeding.", 422, "KCB_PAYMENT_DECLARATION_ACKNOWLEDGEMENT_REQUIRED");
+      if (String(version || "") !== KCB_PAYMENT_ACCESS_DECLARATION_VERSION) throw fail("The payment operations declaration changed. Reload the current declaration and review it again.", 409, "KCB_PAYMENT_DECLARATION_VERSION_MISMATCH");
+      const id = await declarationRecordId(actor.uid);
+      const existing = await get(COLLECTIONS.audit, id);
+      const email = clean(actor.email).toLowerCase();
+      if (existing?.status === "ACKNOWLEDGED" && existing?.declarationVersion === KCB_PAYMENT_ACCESS_DECLARATION_VERSION && clean(existing?.email).toLowerCase() === email) {
+        return { ok: true, acknowledged: true, idempotent: true, version: KCB_PAYMENT_ACCESS_DECLARATION_VERSION, acknowledgedAt: existing.acknowledgedAt };
+      }
+      if (typeof env.resolvePaymentStaffEmail !== "function" || typeof env.sendPaymentNotice !== "function") {
+        throw fail("The verified institutional email delivery service is unavailable. Payment access remains blocked.", 503, "KCB_PAYMENT_DECLARATION_EMAIL_UNAVAILABLE");
+      }
+      const identity = await env.resolvePaymentStaffEmail(String(actor.uid));
+      const verifiedEmail = clean(identity?.email).toLowerCase();
+      if (identity?.emailVerified !== true || identity?.disabled === true || !verifiedEmail || verifiedEmail !== email) {
+        throw fail("A current verified email address matching this authenticated IRPA account is required for the declaration copy.", 403, "KCB_PAYMENT_DECLARATION_EMAIL_UNVERIFIED");
+      }
+      const declarationHash = await sha256Hex(new TextEncoder().encode(KCB_PAYMENT_ACCESS_DECLARATION_TEXT));
+      const text = [
+        "IRPA Digital Board Governance System",
+        "Payment Operations Access Declaration — " + KCB_PAYMENT_ACCESS_DECLARATION_VERSION,
+        "",
+        "Dear IRPA officer,",
+        "This is a copy of the payment operations declaration you acknowledged at the authenticated, two-factor-protected access gate.",
+        "",
+        KCB_PAYMENT_ACCESS_DECLARATION_TEXT,
+        "",
+        "Acknowledging this email copy is not an approval of a payment, transfer batch or bank instruction. Your acknowledgement was recorded in the IRPA-DBGS audit trail only after this email was accepted for delivery.",
+        "",
+        "Authenticated officer: " + String(actor.uid),
+        "Declaration version: " + KCB_PAYMENT_ACCESS_DECLARATION_VERSION,
+        "Declaration text SHA-256: " + declarationHash,
+        "",
+        "IRPA Finance"
+      ].join("\n");
+      let delivery;
+      try {
+        delivery = await env.sendPaymentNotice({
+          email, subject: "IRPA Payment Operations — your access declaration copy", text
+        });
+      } catch (error) {
+        await appendAudit("KCB-PAYMENT-ACCESS-DECLARATION", "KCB_PAYMENT_ACCESS_DECLARATION_EMAIL_FAILED", actor, {
+          declarationVersion: KCB_PAYMENT_ACCESS_DECLARATION_VERSION,
+          recipientUid: String(actor.uid), reasonCode: String(error?.code || "DECLARATION_EMAIL_FAILED").slice(0, 80)
+        }).catch(() => {});
+        throw fail("The declaration email could not be accepted. Payment access remains blocked; retry the declaration after resolving email delivery.", 503, "KCB_PAYMENT_DECLARATION_EMAIL_FAILED");
+      }
+      if (delivery?.accepted !== true) {
+        await appendAudit("KCB-PAYMENT-ACCESS-DECLARATION", "KCB_PAYMENT_ACCESS_DECLARATION_EMAIL_FAILED", actor, {
+          declarationVersion: KCB_PAYMENT_ACCESS_DECLARATION_VERSION,
+          recipientUid: String(actor.uid), reasonCode: "PAYMENT_EMAIL_NOT_ACCEPTED"
+        }).catch(() => {});
+        throw fail("The declaration email was not accepted for delivery. Payment access remains blocked.", 503, "KCB_PAYMENT_DECLARATION_EMAIL_FAILED");
+      }
+      const acknowledgedAt = clock().toISOString();
+      const record = {
+        id, recordId: "KCB-PAYMENT-ACCESS-DECLARATION", event: "KCB_PAYMENT_ACCESS_DECLARATION_ACKNOWLEDGED",
+        actorUid: String(actor.uid), at: acknowledgedAt, status: "ACKNOWLEDGED",
+        declarationVersion: KCB_PAYMENT_ACCESS_DECLARATION_VERSION, declarationTextHash: declarationHash,
+        email, emailMessageId: clean(delivery.messageId || "").slice(0, 160), emailSubmittedAt: acknowledgedAt,
+        acknowledgedAt
+      };
+      try {
+        if (existing) await save(COLLECTIONS.audit, id, record);
+        else await firestore.create(COLLECTIONS.audit, id, record);
+      } catch (error) {
+        const raced = await get(COLLECTIONS.audit, id);
+        if (raced?.status !== "ACKNOWLEDGED" || raced?.declarationVersion !== KCB_PAYMENT_ACCESS_DECLARATION_VERSION || clean(raced?.email).toLowerCase() !== email) {
+          throw fail("The declaration email was accepted but the acknowledgement could not be recorded. Payment access remains blocked until the audit record is saved.", 503, "KCB_PAYMENT_DECLARATION_AUDIT_FAILED");
+        }
+      }
+      return { ok: true, acknowledged: true, idempotent: false, version: KCB_PAYMENT_ACCESS_DECLARATION_VERSION, acknowledgedAt };
+    },
+    async dispatchOutstandingReminders({ actor }) {
+      await requireFinance(actor);
+      const batches = await firestore.list(COLLECTIONS.batches, "bank", "KCB Bank Tanzania", 100);
+      let sent = 0, failed = 0, examined = 0;
+      for (const batch of batches.slice(-100)) {
+        if (!openStatuses.has(String(batch.status || "").toUpperCase())) continue;
+        examined++;
+        const result = await notifyBatchParticipants(batch, { reminder: true, eventKey: "OUTSTANDING_" + String(batch.status || "UNKNOWN") });
+        sent += result.sent || 0;
+        failed += result.failed || 0;
+      }
+      await appendAudit("KCB-OUTSTANDING-REMINDERS", "KCB_OUTSTANDING_PAYMENT_REMINDERS_DISPATCHED", actor, {
+        batchesExamined: examined, emailsAccepted: sent, emailFailures: failed
+      });
+      return { ok: true, batchesExamined: examined, emailsAccepted: sent, emailFailures: failed, reminderIntervalHours: 24 };
+    },
+
     async eligibleSheets({ actor }) {
       await requireFinance(actor);
       const sheets = await firestore.list(COLLECTIONS.sheets, undefined, undefined, 100);
@@ -594,6 +701,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         throw fail("The KCB batch could not be fully prepared. No bank transfer was submitted; review the incomplete batch before continuing.", 503, "KCB_BATCH_PREPARATION_FAILED");
       }
       await appendAudit(batchId, "KCB_TRANSFER_BATCH_PREPARED", actor, { transferCount: batch.transferCount, totalAmount: batch.totalAmount, currency: batch.currency, paymentSheetId: id });
+      await notifyBatchParticipants(batch, { eventKey: "BATCH_PREPARED" });
       return { ok: true, batch: summaryBatch(batch), transfers: attached.map(summaryTransfer) };
     },
     async listBatches({ actor }) {
@@ -625,6 +733,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       batch.submittedForApprovalAt = clock().toISOString();
       await save(COLLECTIONS.batches, batchId, batch);
       await appendAudit(batchId, "KCB_TRANSFER_BATCH_SUBMITTED_FOR_APPROVAL", actor, { transferCount: batch.transferCount, totalAmount: batch.totalAmount });
+      await notifyBatchParticipants(batch, { eventKey: "AWAITING_SECOND_APPROVAL" });
       return { ok: true, batch: summaryBatch(batch) };
     },
     async approveBatch({ actor, batchId, decision, reason = "" }) {
@@ -653,6 +762,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       batch.approvalReason = clean(reason).slice(0, 500);
       await save(COLLECTIONS.batches, batchId, batch);
       await appendAudit(batchId, decision === "APPROVE" ? "KCB_TRANSFER_BATCH_APPROVED" : "KCB_TRANSFER_BATCH_REJECTED", actor, { makerUid: batch.createdByUid, reason: batch.approvalReason });
+      await notifyBatchParticipants(batch, { eventKey: "CHECK_" + decision });
       return { ok: true, batch: summaryBatch(batch) };
     },
     async initiateBatch({ actor, batchId }) {
@@ -683,6 +793,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         preparedByUid: batch.createdByUid, checkedByUid: batch.checkedByUid || batch.approvedByUid,
         initiatedByUid: uid, transferCount: batch.transferCount, totalAmount: batch.totalAmount, currency: batch.currency
       });
+      await notifyBatchParticipants(batch, { eventKey: "AWAITING_FINAL_AUTHORIZATION" });
       return { ok: true, batch: summaryBatch(batch) };
     },
     async submitBatch({ actor, batchId, confirmationPhrase }) {
@@ -779,6 +890,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       else refreshed.status = "SUBMITTED";
       await save(COLLECTIONS.batches, batchId, refreshed);
       await appendAudit(batchId, "KCB_TRANSFER_BATCH_SUBMISSION_FINISHED", actor, { submittedCount: results.filter(row => row.status === "PROCESSING").length, unknownCount: results.filter(row => row.status === "UNKNOWN").length });
+      await notifyBatchParticipants(refreshed, { eventKey: "BANK_SUBMISSION_" + refreshed.status });
       return { ok: true, batch: summaryBatch(refreshed), transfers: results };
     },
     async refreshTransferStatus({ actor, transferId }) {
@@ -797,6 +909,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       const response = await callKcb(config.contract.status, payload);
       const statusValue = pathValue(response, config.contract.response.statusPath);
       const mapped = mappedStatus(statusValue, config.contract.response.statusMap);
+      const previousTransferStatus = String(transfer.status || "UNKNOWN");
       transfer.status = mapped;
       transfer.providerStatus = String(statusValue || "UNKNOWN").slice(0, 80);
       transfer.statusCheckedAt = clock().toISOString();
@@ -806,7 +919,11 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       await save(COLLECTIONS.transfers, transferId, transfer);
       await appendAudit(transfer.batchId, "KCB_TRANSFER_STATUS_REFRESHED", actor, { transferId, status: mapped, bankReference: transfer.bankReference || null });
       const batch = await get(COLLECTIONS.batches, transfer.batchId);
-      if (batch) await save(COLLECTIONS.batches, batch.id, await batchStatus(batch));
+      if (batch) {
+        const updatedBatch = await batchStatus(batch);
+        await save(COLLECTIONS.batches, batch.id, updatedBatch);
+        if (previousTransferStatus !== mapped) await notifyBatchParticipants(updatedBatch, { eventKey: "TRANSFER_STATUS_" + mapped + "_" + transfer.id });
+      }
       return summaryTransfer(transfer);
     },
     async importStatementCsv({ actor, csvText, statementReference = "" }) {
@@ -848,6 +965,14 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         transfer.reconciledByUid = String(actor.uid);
         await save(COLLECTIONS.transfers, transfer.id, transfer);
         results.push({ rowNumber: row.rowNumber, transferId: transfer.id, status: "RECONCILED", bankReference: row.bankReference });
+      }
+      const touchedBatchIds = [...new Set(plannedMatches.map(item => String(item.transfer.batchId || "")).filter(Boolean))];
+      for (const batchId of touchedBatchIds) {
+        const currentBatch = await get(COLLECTIONS.batches, batchId);
+        if (!currentBatch) continue;
+        const updatedBatch = await batchStatus(currentBatch);
+        await save(COLLECTIONS.batches, batchId, updatedBatch);
+        await notifyBatchParticipants(updatedBatch, { eventKey: "STATEMENT_RECONCILIATION_" + updatedBatch.status });
       }
       const summary = {
         statementReference: clean(statementReference).slice(0, 120),
