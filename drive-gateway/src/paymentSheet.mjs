@@ -1793,7 +1793,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           id:record.id,title:record.title,period:record.period,status:record.status,createdAt:record.createdAt||null,
           currency:record.currency||"TZS",authorisedRows:authorisedRows.length,readyRows:readyRows.length,
           awaitingMobileVerificationRows,totalAuthorisedAmount:total(authorisedRows),totalReadyAmount:total(readyRows),
-          financeHandoffStatus,handoffStatus,destinationOffice:"Finance",destinationQueue:"AUTHORISED_PAYMENT_SHEETS"
+          financeHandoffStatus:handoffStatus,handoffStatus,destinationOffice:"Finance",destinationQueue:"AUTHORISED_PAYMENT_SHEETS"
         });
       }
       return tasks.slice(0,100);
@@ -1818,6 +1818,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const bytes=await createFinancePaymentPdf({record,rows});
       await appendReadAudit(record,{event:"PAYMENT_FINANCE_PDF_READ",actorOffice:record.designatedFinanceOffice,actorUid:actor?.uid,capacity:"DESIGNATED_FINANCE_OFFICE",rowCount:rows.length,financeHandoffStatus:"READY_FOR_PAYMENT"});
       return bytes;
+    }
   });
 }
 
