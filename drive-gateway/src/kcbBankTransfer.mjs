@@ -514,6 +514,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       const existing = await get(COLLECTIONS.reconciliations, statementId);
       if (existing) return { ok: true, idempotent: true, reconciliation: existing.summary };
       const results = [];
+      const plannedMatches = [];
       const seenBankReferences = new Set();
       const matchedOrigins = new Set();
       for (const row of rows) {
@@ -527,6 +528,10 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
           continue;
         }
         matchedOrigins.add(String(transfer.recordOrigin || "TRIAL"));
+        plannedMatches.push({ row, transfer });
+      }
+      if (matchedOrigins.size > 1) throw fail("One statement import cannot mix TRIAL and ACTUAL transfer records. Separate the statement files before reconciliation.", 409, "KCB_STATEMENT_ENVIRONMENT_MIXED");
+      for (const { row, transfer } of plannedMatches) {
         transfer.status = "PAID";
         transfer.bankReference = row.bankReference;
         transfer.completedAt = row.transactionDate || clock().toISOString();
@@ -536,7 +541,6 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         await save(COLLECTIONS.transfers, transfer.id, transfer);
         results.push({ rowNumber: row.rowNumber, transferId: transfer.id, status: "RECONCILED", bankReference: row.bankReference });
       }
-      if (matchedOrigins.size > 1) throw fail("One statement import cannot mix TRIAL and ACTUAL transfer records. Separate the statement files before reconciliation.", 409, "KCB_STATEMENT_ENVIRONMENT_MIXED");
       const summary = {
         statementReference: clean(statementReference).slice(0, 120),
         rows: rows.length, matched: results.filter(item => item.status === "RECONCILED").length,
