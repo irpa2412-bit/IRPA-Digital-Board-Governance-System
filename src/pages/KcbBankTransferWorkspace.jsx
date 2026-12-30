@@ -1,4 +1,4 @@
-import React,{useCallback,useEffect,useState}from"react";
+import React,{useCallback,useEffect,useRef,useState}from"react";
 import{auth}from"../firebase/config";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 
@@ -6,6 +6,8 @@ function money(value,currency){return Number(value||0).toLocaleString("en-TZ",{m
 function statusLabel(value){return String(value||"UNKNOWN").replace(/_/g," ")}
 export default function KcbBankTransferWorkspace(){
  const[connection,setConnection]=useState(null),[eligibleSheets,setEligibleSheets]=useState([]),[batches,setBatches]=useState([]),[transfers,setTransfers]=useState({}),[reconciliations,setReconciliations]=useState([]);
+ const[accessDeclaration,setAccessDeclaration]=useState(null),[declarationAccepted,setDeclarationAccepted]=useState(false);
+ const reminderDispatchStarted=useRef(false);
  const[paymentSheetId,setPaymentSheetId]=useState(""),[statementReference,setStatementReference]=useState(""),[csvText,setCsvText]=useState("");
  const[confirmingBatch,setConfirmingBatch]=useState(null),[confirmationPhrase,setConfirmationPhrase]=useState("");
  const[loading,setLoading]=useState(true),[busy,setBusy]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState("");
@@ -21,6 +23,12 @@ export default function KcbBankTransferWorkspace(){
  const load=useCallback(async({silent=false}={})=>{
   if(!silent)setLoading(true);setError("");
   try{
+   const gate=await request("/api/kcb-bank-transfer/access-declaration");
+   setAccessDeclaration(gate);
+   if(gate.acknowledged!==true){
+    setConnection(null);setEligibleSheets([]);setBatches([]);setTransfers({});setReconciliations([]);
+    return;
+   }
    const[status,sheetResult,batchResult,reconciliationResult]=await Promise.all([
     request("/api/kcb-bank-transfer/connection/status"),
     request("/api/kcb-bank-transfer/eligible-payment-sheets"),
@@ -28,10 +36,25 @@ export default function KcbBankTransferWorkspace(){
     request("/api/kcb-bank-transfer/reconciliations")
    ]);
    setConnection(status);setEligibleSheets(sheetResult.sheets||[]);setBatches(batchResult.batches||[]);setReconciliations(reconciliationResult.reconciliations||[]);
+   if(!reminderDispatchStarted.current){
+    reminderDispatchStarted.current=true;
+    request("/api/kcb-bank-transfer/reminders/dispatch",{method:"POST",body:{}}).catch(()=>{});
+   }
   }catch(e){setError(e?.message||"Unable to load KCB Bank Transfer workspace.");}
   finally{if(!silent)setLoading(false);}
  },[request]);
  useEffect(()=>{void load();},[load]);
+ const acknowledgeDeclaration=async()=>{
+  setBusy("declaration");setError("");setMessage("");
+  try{
+   const result=await request("/api/kcb-bank-transfer/access-declaration",{method:"POST",body:{version:accessDeclaration?.version,accepted:true}});
+   setAccessDeclaration(current=>({...current,...result,acknowledged:true}));
+   setDeclarationAccepted(false);
+   setMessage("Declaration acknowledged. A copy was accepted for delivery to your verified IRPA email. Payment actions remain subject to Finance authority and four-person controls.");
+   await load({silent:true});
+  }catch(e){setError(e?.message||"The declaration could not be recorded. Payment access remains blocked.");}
+  finally{setBusy("");}
+ };
  const withBusy=async(id,operation,success)=>{
   setBusy(id);setError("");setMessage("");
   try{const result=await operation();setMessage(success);await load({silent:true});return result;}
@@ -63,6 +86,19 @@ export default function KcbBankTransferWorkspace(){
   <div className="panel-header"><div><span className="eyebrow">FINANCE → KCB BANK</span><h2>KCB Bank Transfer & Reconciliation</h2><p className="panel-description">Prepare bank-transfer batches from Gateway-verified authorised Payment Sheet rows. Independent approval and a separate typed final confirmation are required before any KCB submission.</p></div><button type="button" className="secondary-button" disabled={loading} onClick={()=>load()}>{loading?"Refreshing…":"Refresh"}</button></div>
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
+  {accessDeclaration?.acknowledged!==true ? <div className="auth-message" role="group" aria-label="Mandatory payment operations declaration" style={{marginTop:14,padding:18,border:"2px solid #b45309"}}>
+   <h3>Payment Operations Authentication Declaration</h3>
+   <p>This declaration is mandatory for Finance payment operations. Your authenticated account must have completed two-factor sign-in. A copy will be sent to your verified IRPA email address before acknowledgement is recorded.</p>
+   <p><strong>Verified email:</strong> {accessDeclaration?.email||auth.currentUser?.email||"Unavailable"}</p>
+   {accessDeclaration?.declarationText?<div style={{whiteSpace:"pre-line",lineHeight:1.65,margin:"12px 0"}}>{accessDeclaration.declarationText}</div>:<p>{loading?"Loading the current declaration…":"The current declaration could not be loaded. Refresh after checking your authenticated Finance session."}</p>}
+   {accessDeclaration?.version&&<p className="table-subtext">Declaration version: {accessDeclaration.version}</p>}
+   <label className="form-field" style={{display:"flex",alignItems:"flex-start",gap:10,marginTop:12}}>
+    <input type="checkbox" checked={declarationAccepted} onChange={e=>setDeclarationAccepted(e.target.checked)} disabled={!accessDeclaration?.version||loading||Boolean(busy)} />
+    <span>I have read and acknowledge this payment operations declaration. I understand it applies to my payment duties and that my acknowledgement is recorded in the IRPA audit trail.</span>
+   </label>
+   <div className="form-actions"><button type="button" disabled={!declarationAccepted||!accessDeclaration?.version||loading||busy==="declaration"} onClick={acknowledgeDeclaration}>{busy==="declaration"?"Sending declaration copy…":"Acknowledge and email me a copy"}</button></div>
+   <p className="table-subtext">The declaration email is informational and does not grant payment authority. Payment actions remain restricted to the authenticated officer’s active Finance authority and the independent four-person transfer workflow.</p>
+  </div> : <>
   <div className="dashboard-grid">
    <div className="stat-card"><span>Bank</span><strong>KCB Tanzania</strong><small>KCB BUNI business integration</small></div>
    <div className="stat-card"><span>Connection state</span><strong>{connection?statusLabel(connection.state):"Loading"}</strong><small>{connection?.environment||"Environment not configured"}</small></div>
@@ -118,5 +154,6 @@ export default function KcbBankTransferWorkspace(){
   </div>
   <div style={{marginTop:16}}><h3>Reconciliation history</h3><div className="table-wrapper"><table><thead><tr><th>Statement</th><th>Imported</th><th>Rows</th><th>Matched</th><th>Exceptions</th></tr></thead><tbody>{reconciliations.length?reconciliations.map(row=><tr key={row.id}><td>{row.statementReference||row.id}</td><td>{row.importedAt||"—"}</td><td>{row.rows}</td><td>{row.matched}</td><td>{row.exceptions}</td></tr>):<tr><td colSpan="5">No bank statements have been reconciled.</td></tr>}</tbody></table></div></div>
   <p className="panel-description" style={{marginTop:14}}>The workflow does not schedule recurring transfers, retry uncertain bank submissions, bypass KCB signatory controls, or mark an instruction paid on submission. Production release remains disabled until KCB issues IRPA’s production subscription and credentials.</p>
+  </>}
  </section>;
 }
