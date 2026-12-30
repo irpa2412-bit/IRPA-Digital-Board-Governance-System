@@ -200,14 +200,27 @@ export async function expandAllWorkspacePanes(page) {
           }
         });
 
-        // The shell's .main-area is included in scrollableAncestors when it
-        // owns scrolling. Do not call scrollIntoView afterwards: that would
-        // scroll the window and move the shell scrollport away from the
-        // viewport region just aligned above.
-        const mainArea = document.querySelector("#root .app-shell .main-area");
-        const mainAreaOwnsScroll = Boolean(mainArea && scrollableAncestors.some(item => item.element === mainArea));
-        if (!mainAreaOwnsScroll) {
-          element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+        // The document element can be the page scroll root even when its
+        // computed overflow is "visible". Include it whenever the document
+        // has a real scroll range so the same measured ancestor pass handles
+        // both nested and document scrolling.
+        const scrollRoot = document.scrollingElement;
+        if (scrollRoot && scrollRoot.scrollHeight > scrollRoot.clientHeight + 1
+          && !scrollableAncestors.some(item => item.element === scrollRoot)) {
+          scrollableAncestors.push({
+            element: scrollRoot,
+            scrollsX: scrollRoot.scrollWidth > scrollRoot.clientWidth + 1,
+            scrollsY: scrollRoot.scrollHeight > scrollRoot.clientHeight + 1
+          });
+        }
+
+        // Do not invoke native scrollIntoView when any vertical scrollport
+        // owns scrolling. It may then scroll the window after the nested
+        // scrollport was aligned, moving that scrollport beneath the shell's
+        // sticky chrome. The actual viewport assertion remains mandatory.
+        const hasVerticalScrollport = scrollableAncestors.some(item => item.scrollsY);
+        if (!hasVerticalScrollport) {
+          element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
         }
       });
 

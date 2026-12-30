@@ -278,11 +278,11 @@
   opacity: 1 !important;
 }
 
-/* The Payment Sheet authorisation inbox uses a dark inherited surface and is
-   rendered beside (not inside) the Signature Platform's .panel wrappers.
-   Keep its status/error copy readable without changing other portal panels. */
-.signature-portal-scope [data-testid="payment-sheet-authorisation-pane"] :is(p, [role="status"], [role="alert"]) {
-  color: #d9e8df !important;
-  -webkit-text-fill-color: #d9e8df !important;
+/* The Payment Sheet authorisation region is rendered by its own page
+   component, outside the Signature Platform root. Scope the contrast repair
+   to that named region's status/error copy only. */
+[aria-label="Payment Sheet authorisation pane"] :is(p, [role="status"], [role="alert"]) {
+  color: #f4f8f6 !important;
+  -webkit-text-fill-color: #f4f8f6 !important;
   opacity: 1 !important;
 }
