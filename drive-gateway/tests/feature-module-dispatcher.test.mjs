@@ -17,10 +17,11 @@ const baseContext = () => ({
     delete: async (path, id) => ({ deleted: true, path, id })
   },
   audit: { write: async () => ({ ok: true }) },
-  mailer: { sendInvitation: async () => ({ ok: true }), sendPaymentSheetLink: async () => ({ accepted: true }) },
+  mailer: { sendInvitation: async () => ({ ok: true }), sendPaymentSheetLink: async () => ({ accepted: true }), sendPaymentNotice: async () => ({ accepted: true }) },
   verifyFreshEmail: async user => user,
   paymentSheetEncryptionKey: "payment-test-key",
   resolvePaymentFinanceAuthority: async user => user?.uid === "finance-user",
+  resolvePaymentStaffEmail: async uid => ({ email: String(uid) + "@example.org", emailVerified: true, disabled: false }),
   resolvePaymentOversightAuthority: async user => user?.uid === "dio-user" ? "Director Internal Oversight" : user?.uid === "ed-user" ? "Executive Director" : null,
   resolvePaymentSheetRequester: async user => user?.uid === "it-specialist-user" ? {active:true,role:"IT Specialist",sourceCollection:"employees"} : user?.uid ? {active:true,role:"Member",sourceCollection:"members"} : {active:false,role:null,sourceCollection:null},
   resolvePaymentSheetAuthoriser: async user => user?.uid === "ed-user" ? { uid: "ed-user", authorityRole: "Executive Director" } : null,
@@ -111,6 +112,22 @@ test("feature-module route registration contains only the three declared isolate
   assert.deepEqual(featureModuleRoutePrefixes(), ["/api/word-signing", "/api/payment-sheets", "/api/kcb-bank-transfer", "/api/electronic-stamp"]);
 });
 
+
+test("KCB module receives only its declared verified staff email and payment notice capabilities", async () => {
+  const kcb = createRestrictedFeatureModuleContext("kcb-bank-transfer", baseContext());
+  const payment = createRestrictedFeatureModuleContext("payment-sheet", baseContext());
+  const word = createRestrictedFeatureModuleContext("word-signing", baseContext());
+  assert.equal(typeof kcb.resolvePaymentStaffEmail, "function");
+  assert.deepEqual(await kcb.resolvePaymentStaffEmail("finance-user"), {
+    email: "finance-user@example.org", emailVerified: true, disabled: false
+  });
+  assert.equal(typeof kcb.mailer.sendPaymentNotice, "function");
+  assert.equal("resolvePaymentStaffEmail" in payment, false);
+  assert.equal("resolvePaymentStaffEmail" in word, false);
+  assert.equal("sendPaymentNotice" in word.mailer, false);
+  await assert.rejects(() => kcb.firestore.get("members", "uid-1"), error => error.code === "FEATURE_MODULE_COLLECTION_FORBIDDEN");
+  assert.deepEqual(await kcb.firestore.get("paymentSheets", "sheet-1"), { collection: "paymentSheets", id: "sheet-1" });
+});
 
 test("payment-sheet receives only payment-specific verification, encryption and Finance capabilities",async()=>{
  const payment=createRestrictedFeatureModuleContext("payment-sheet",baseContext());
