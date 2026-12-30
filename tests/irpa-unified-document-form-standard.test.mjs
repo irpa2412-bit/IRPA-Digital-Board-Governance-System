@@ -181,6 +181,7 @@ test("form document output omits unpopulated optional fields and keeps the three
   assert.match(output, /return entries\.filter\(field => hasFormValue\(field\.value\)\)/);
   assert.match(output, /canvas\.width = 3176/);
   assert.match(output, /canvas\.height = 4492/);
+  assert.match(letterheadSvg, /x="48" y="20" width="145" height="158"/);
   assert.match(outputActions, /minHeight: 48/);
   assert.match(outputActions, /fontSize: 14/);
   assert.match(readabilityCss, /\.irpa-form-output-actions > button \{[\s\S]*?background: #155b3b !important/);
