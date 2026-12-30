@@ -203,10 +203,10 @@ test("operational stat, identity, workflow-stage and record-detail cards are not
 
 test("document output buttons retain readable contrast, touch targets and mobile stacking", () => {
   const output = fs.readFileSync(new URL("../src/documents/IrpaFormOutputActions.jsx", import.meta.url), "utf8");
-  assert.match(output, /minHeight: 44/);
+  assert.match(output, /minHeight: 48/);
   assert.match(output, /background: "#155b3b"/);
   assert.match(output, /color: "#ffffff"/);
-  assert.match(css, /\.irpa-form-output-actions > button\s*\{[^}]*min-height: 44px !important;[^}]*background: #155b3b !important;[^}]*color: #ffffff !important;/s);
+  assert.match(css, /html body #root \.app-shell \.active-portal-content \.irpa-form-output-actions > button\s*\{[^}]*min-height: 48px !important;[^}]*background: #155b3b !important;[^}]*color: #ffffff !important;/s);
   assert.match(css, /@media \(max-width: 600px\)[\s\S]*?\.irpa-form-output-actions > button\s*\{[^}]*flex: 1 1 100%/);
 });
 
