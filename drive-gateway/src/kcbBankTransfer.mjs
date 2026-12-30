@@ -595,6 +595,34 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
   });
 }
 
+const localKcbLocks = new Map();
+async function withKcbBankLock(ctx, key, operation) {
+  const lockKey = "kcb-bank-transfer:" + String(key || "global");
+  const namespace = ctx.paymentSheetProcessor;
+  if (namespace?.idFromName) {
+    const stub = namespace.get(namespace.idFromName(lockKey));
+    const acquired = await stub.fetch(new Request("https://payment-sheet-processor/lock", { method: "POST" }));
+    const result = await acquired.json().catch(() => ({}));
+    if (!acquired.ok || result.ok !== true || !result.token) {
+      throw fail(String(result.error || "A concurrent bank-transfer operation is in progress."), acquired.status || 409, String(result.code || "KCB_TRANSFER_CONCURRENT_UPDATE"));
+    }
+    try { return await operation(); }
+    finally {
+      await stub.fetch(new Request("https://payment-sheet-processor/unlock", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: result.token })
+      })).catch(() => {});
+    }
+  }
+  const previous = localKcbLocks.get(lockKey) || Promise.resolve();
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const tail = previous.then(() => gate);
+  localKcbLocks.set(lockKey, tail);
+  await previous;
+  try { return await operation(); }
+  finally { release(); if (localKcbLocks.get(lockKey) === tail) localKcbLocks.delete(lockKey); }
+}
+
 export async function handleKcbBankTransferRoute(request, ctx) {
   const url = new URL(request.url), path = url.pathname, method = request.method;
   const headers = ctx.corsHeaders?.(request) || {};
@@ -635,28 +663,29 @@ export async function handleKcbBankTransferRoute(request, ctx) {
     if (method === "POST" && path === "/api/kcb-bank-transfer/batches") {
       const actor = await requireUser();
       const body = await request.json().catch(() => ({}));
-      return json(await service.prepareBatch({ actor, paymentSheetId: body.paymentSheetId }), 201);
+      return json(await withKcbBankLock(ctx, "sheet:" + String(body.paymentSheetId || ""), () => service.prepareBatch({ actor, paymentSheetId: body.paymentSheetId })), 201);
     }
     const batchAction = path.match(/^\/api\/kcb-bank-transfer\/batches\/([A-Za-z0-9_-]{8,100})\/(submit-for-approval|approve|submit|transfers)$/);
     if (batchAction) {
       const actor = await requireUser(), batchId = batchAction[1], action = batchAction[2];
       if (method === "GET" && action === "transfers") return json({ ok: true, transfers: await service.listTransfers({ actor, batchId }) });
       if (method !== "POST") throw fail("Method not allowed.", 405, "METHOD_NOT_ALLOWED");
-      if (action === "submit-for-approval") return json(await service.submitForApproval({ actor, batchId }));
+      if (action === "submit-for-approval") return json(await withKcbBankLock(ctx, batchId, () => service.submitForApproval({ actor, batchId })));
       const body = await request.json().catch(() => ({}));
-      if (action === "approve") return json(await service.approveBatch({ actor, batchId, decision: body.decision, reason: body.reason }));
-      if (action === "submit") return json(await service.submitBatch({ actor, batchId }));
+      if (action === "approve") return json(await withKcbBankLock(ctx, batchId, () => service.approveBatch({ actor, batchId, decision: body.decision, reason: body.reason })));
+      if (action === "submit") return json(await withKcbBankLock(ctx, batchId, () => service.submitBatch({ actor, batchId })));
     }
     const statusMatch = path.match(/^\/api\/kcb-bank-transfer\/transfers\/([A-Za-z0-9_-]{8,100})\/status$/);
     if (method === "POST" && statusMatch) {
       const actor = await requireUser();
-      return json({ ok: true, transfer: await service.refreshTransferStatus({ actor, transferId: statusMatch[1] }) });
+      return json({ ok: true, transfer: await withKcbBankLock(ctx, statusMatch[1], () => service.refreshTransferStatus({ actor, transferId: statusMatch[1] })) });
     }
     if (method === "POST" && path === "/api/kcb-bank-transfer/reconciliation/import-csv") {
       const actor = await requireUser();
       const body = await request.json().catch(() => ({}));
       if (typeof body.csvText !== "string" || body.csvText.length > 2_000_000) throw fail("Supply a CSV statement up to 2 MB.", 413, "KCB_STATEMENT_TOO_LARGE");
-      return json(await service.importStatementCsv({ actor, csvText: body.csvText, statementReference: body.statementReference || "" }), 201);
+      const lockKey = "statement:" + await sha256Hex(new TextEncoder().encode(String(body.statementReference || "") + "|" + body.csvText));
+      return json(await withKcbBankLock(ctx, lockKey, () => service.importStatementCsv({ actor, csvText: body.csvText, statementReference: body.statementReference || "" })), 201);
     }
     if (method === "GET" && path === "/api/kcb-bank-transfer/reconciliations") {
       const actor = await requireUser();
