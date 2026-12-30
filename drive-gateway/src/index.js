@@ -5852,7 +5852,7 @@ function corsHeaders(request) {
     "Access-Control-Allow-Origin": allowed ? origin : "https://irpa.or.tz",
     "Access-Control-Allow-Headers": "Authorization, Content-Type, X-IRPA-Invitation-Version, x-signing-token, x-irpa-stamp-ink-mode, x-irpa-stamp-ink-color, x-irpa-access-session, X-Payment-Session",
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-    "Access-Control-Expose-Headers": "x-irpa-stamp-enabled, x-irpa-stamp-sha256",
+    "Access-Control-Expose-Headers": "x-irpa-stamp-enabled, x-irpa-stamp-sha256, x-document-sha256",
     "Vary": "Origin"
   };
 }
