@@ -98,17 +98,16 @@ guardTest("readability-only PRs are narrowly allowlisted without permitting unre
 });
 
 guardTest("shared form-output readability exception includes its exact browser-workflow and guard-test companions", () => {
-  const match = guard.match(/const sharedFormOutputReadabilityPaths = new Set\\(\\[([\\s\\S]*?)\\]\\);/);
+  const match = guard.match(/const sharedFormOutputReadabilityPaths = new Set\(\[([\s\S]*?)\]\);/);
   assert.ok(match, "shared form-output readability path set must exist");
   for (const path of [
     ".github/workflows/authenticated-governance-browser-fixture.yml",
     ".github/workflows/cross-portal-viewport-matrix.yml",
     "tests/meeting-isolation-guard.test.mjs"
-  ]) assert.ok(match[1].includes(`"${path}"`), `missing exact paired path: ${path}`);
-  assert.match(guard, /changed\\.every\\(path => sharedFormOutputReadabilityPaths\\.has\\(path\\)\\)/);
-  assert.match(guard, /sharedFormOutputReadabilityRepair && sharedFormOutputReadabilityPaths\\.has\\(path\\)/);
+  ]) assert.ok(match[1].includes(\`"\${path}"\`), \`missing exact paired path: \${path}\`);
+  assert.match(guard, /changed\.every\(path => sharedFormOutputReadabilityPaths\.has\(path\)\)/);
+  assert.match(guard, /sharedFormOutputReadabilityRepair && sharedFormOutputReadabilityPaths\.has\(path\)/);
 });
-
 guardTest("controlled-document trial upload permission fix must remain paired with Firestore rule regression tests", () => {
   assert.match(guard, /const controlledDocumentTrialUploadFix = changed\.includes\("firestore\.rules"\)/);
   assert.match(guard, /changed\.includes\("tests\/firestore\.rules\.test\.cjs"\)/);
