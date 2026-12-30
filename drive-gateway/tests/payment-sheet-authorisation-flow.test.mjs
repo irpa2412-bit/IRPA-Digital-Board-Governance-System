@@ -12,9 +12,12 @@ test("authoriser selection does not send; only the explicit requester send actio
  await service.assignAuthoriser({id:ID,actor:{uid:"requester-1"},email:"ed@example.org",reason:"Select the current ED",authoriserResolution:resolution,sendLink:async()=>{sends++;return{accepted:true};},appUrl:"https://irpa.example.org"});
  assert.equal(sends,0);assert.equal((await meta.get("paymentSheets",ID)).authoriserLinkDeliveryStatus,"NOT_SENT");
  const sent=await service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},authoriserResolution:resolution,sendLink:async message=>{sends++;assert.equal(message.email,"ed@example.org");return{accepted:true};},appUrl:"https://irpa.example.org"});
- assert.equal(sends,1);assert.equal(sent.authoriserLinkDeliveryStatus,"SENT");
- await assert.rejects(()=>service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},authoriserResolution:resolution,sendLink:async()=>{sends++;return{accepted:true};},appUrl:"https://irpa.example.org"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_ALREADY_SENT");
- assert.equal(sends,1,"a second request cannot duplicate the authoriser email unless the requester revokes and reassigns first");
+ assert.equal(sends,1);assert.equal(sent.authoriserLinkDeliveryStatus,"SENT");assert.equal(sent.resend,false);
+ const resent=await service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},authoriserResolution:resolution,sendLink:async message=>{sends++;assert.equal(message.email,"ed@example.org");assert.match(message.link,/emailSignToken=irpa-payment-authoriser\\./);return{accepted:true};},appUrl:"https://irpa.example.org"});
+ assert.equal(sends,2,"the requester may resend the existing authoriser link while the decision is pending");
+ assert.equal(resent.resend,true);assert.equal(resent.sendAttempt,2);
+ const saved=await meta.get("paymentSheets",ID);assert.equal(saved.authoriserLinkDeliveryStatus,"SENT");assert.equal(saved.authoriserLinkSendAttempts,2);
+ assert.ok(saved.audit.some(item=>item.event==="PAYMENT_SHEET_AUTHORISATION_EMAIL_RESENT"));
 });
 test("authoriser receives complete signed payment documents and payment particulars after declaration",async()=>{
  const {service}=await setup(),result=await service.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority});

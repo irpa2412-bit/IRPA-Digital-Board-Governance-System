@@ -1071,20 +1071,30 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const pending=(record.signers||[]).filter(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true&&row.signedStorageId);
       if(!pending.length)throw fail("At least one complete signed payee row is required before sending for authorisation.",409,"PAYMENT_SHEET_SIGNED_ROWS_REQUIRED");
       if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid||!record.authoriserEmail)throw fail("Select a current ED or ED delegate before sending for authorisation.",409,"PAYMENT_SHEET_AUTHORISER_NOT_SELECTED");
-      if(record.authoriserLinkDeliveryStatus==="SENT")throw fail("This authoriser link has already been sent. Revoke the current assignment before sending again.",409,"PAYMENT_SHEET_AUTHORISER_ALREADY_SENT");
+      const resend=record.authoriserLinkDeliveryStatus==="SENT";
       if(String(record.authoriserUid)===uid)throw fail("The requester cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
       const current=authoriserResolution?.authorised===true&&String(authoriserResolution.uid||"")===String(record.authoriserUid)&&String(authoriserResolution.email||"").trim().toLowerCase()===String(record.authoriserEmail||"").trim().toLowerCase();
       if(!current){await clearAuthoriserAssignment(record,{reasonCode:String(authoriserResolution?.reasonCode||"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"),actorUid:uid});await saveRecord(record);throw fail("The selected authoriser is no longer the current ED or an active ED delegate. Select a currently delegated authoriser.",409,"PAYMENT_SHEET_AUTHORISER_ASSIGNMENT_STALE");}
       const base=String(appUrl||"").replace(/\/$/,"");
       if(typeof sendLink!=="function"||!/^https:\/\//i.test(base))throw fail("Authoriser delivery is unavailable; the selected authoriser remains unsent.",503,"PAYMENT_SHEET_AUTHORISER_DELIVERY_UNAVAILABLE");
       const link=base+"/?emailSignToken="+encodeURIComponent("irpa-payment-authoriser."+id);
-      const sent=await sendLink({email:record.authoriserEmail,link,kind:"authoriser"});
-      if(sent?.accepted!==true)throw fail("The authoriser delivery service did not accept the request.",503,"PAYMENT_SHEET_AUTHORISER_DELIVERY_FAILED");
-      const at=now().toISOString();record.authoriserLinkDeliveryStatus="SENT";record.authoriserLinkSentAt=at;record.authoriserLinkFailureCode=null;
+      const at=now().toISOString();
+      try{
+       const sent=await sendLink({email:record.authoriserEmail,link,kind:"authoriser"});
+       if(sent?.accepted!==true)throw new Error("The authoriser delivery service did not accept the request.");
+      }catch(error){
+       const code=String(error?.code||"PAYMENT_SHEET_AUTHORISER_DELIVERY_FAILED");
+       record.authoriserLinkDeliveryStatus=resend?"SENT":"FAILED";record.authoriserLinkFailureCode=code;record.authoriserLinkLastAttemptAt=at;
+       await appendAudit(record,{event:resend?"PAYMENT_SHEET_AUTHORISATION_EMAIL_RESEND_FAILED":"PAYMENT_SHEET_AUTHORISATION_EMAIL_SEND_FAILED",actorUid:uid,authoriserUid:String(record.authoriserUid),authoriserEmail:String(record.authoriserEmail),at,code,previousLinkPreserved:resend});
+       await saveRecord(record);
+       throw fail(resend?"The reminder email failed; the previously sent authoriser link remains active. Retry the email.":"The authoriser email was not accepted. The assignment remains selected and unsent; retry when delivery is available.",503,"PAYMENT_SHEET_AUTHORISER_DELIVERY_FAILED");
+      }
+      record.authoriserLinkDeliveryStatus="SENT";record.authoriserLinkSentAt=at;record.authoriserLinkLastAttemptAt=at;record.authoriserLinkFailureCode=null;
+      record.authoriserLinkSendAttempts=Number(record.authoriserLinkSendAttempts||0)+1;
       for(const row of pending){const attempts=Number(row.authoriserNotice?.attempts||0)+1;row.authoriserNotice={status:"SENT",attempts,lastAttemptAt:at,sentAt:at,authoriserUid:String(record.authoriserUid),authoriserEmail:String(record.authoriserEmail),lastErrorCode:null};}
-      await appendAudit(record,{event:"PAYMENT_SHEET_SENT_FOR_AUTHORIZATION",actorUid:uid,authoriserUid:String(record.authoriserUid),authoriserEmail:String(record.authoriserEmail),at,signerIds:pending.map(row=>String(row.signerId))});
+      await appendAudit(record,{event:resend?"PAYMENT_SHEET_AUTHORISATION_EMAIL_RESENT":"PAYMENT_SHEET_SENT_FOR_AUTHORIZATION",actorUid:uid,authoriserUid:String(record.authoriserUid),authoriserEmail:String(record.authoriserEmail),at,signerIds:pending.map(row=>String(row.signerId)),sendAttempt:record.authoriserLinkSendAttempts});
       await saveRecord(record);
-      return {ok:true,id:record.id,authoriserStatus:"ASSIGNED",authoriserLinkDeliveryStatus:"SENT",sentAt:at};
+      return {ok:true,id:record.id,authoriserStatus:"ASSIGNED",authoriserLinkDeliveryStatus:"SENT",sentAt:at,resend,sendAttempt:record.authoriserLinkSendAttempts};
     },
     async acceptAuthoriserAccessDeclaration({id,actor,authority,declaration}) {
        const record=await getRecord(id),uid=assertCurrentAuthoriser(record,actor,authority);
