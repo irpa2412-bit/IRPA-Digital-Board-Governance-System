@@ -1,11 +1,12 @@
-import React,{useEffect,useRef,useState} from "react";
+import React,{useEffect,useState} from "react";
 import {onAuthStateChanged} from "firebase/auth";
 import {auth} from "../firebase/config";
 import {
- loginWithEmail,logout,beginPasswordResetMobileVerification,
+ loginWithEmail,loginWithGoogle,logout,beginPasswordResetMobileVerification,
  verifyPasswordResetMobileOtp,sendPasswordReset
 } from "../firebase/auth";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
+import {getMySignatureProfile} from "../firebase/signaturePlatform";
 
 const panel={width:"calc(100% - 24px)",maxWidth:980,boxSizing:"border-box",margin:"12px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
@@ -17,14 +18,14 @@ const terminalStatuses=new Set(["AUTHORISED","REJECTED","PARTIALLY_AUTHORISED"])
 export default function PaymentSheetAuthoriserPage({sheetId=""}){
  sheetId=String(sheetId||"").trim();
  const validSheetId=/^[A-Za-z0-9_-]{8,80}$/.test(sheetId);
- const [authReady,setAuthReady]=useState(false),[user,setUser]=useState(null);
+ const [authReady,setAuthReady]=useState(false),[user,setUser]=useState(null),[showLogin,setShowLogin]=useState(false);
  const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[authBusy,setAuthBusy]=useState(false),[authError,setAuthError]=useState("");
  const [recoveryStep,setRecoveryStep]=useState("idle"),[recoveryConfirmation,setRecoveryConfirmation]=useState(null),[recoveryCode,setRecoveryCode]=useState(""),[maskedPhone,setMaskedPhone]=useState("");
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [sheet,setSheet]=useState(null),[rows,setRows]=useState([]),[pdfUrl,setPdfUrl]=useState("");
+ const [signatureProfile,setSignatureProfile]=useState(null),[signatureProfileError,setSignatureProfileError]=useState("");
  const [declarationRequired,setDeclarationRequired]=useState(false);
- const [decision,setDecision]=useState(""),[reason,setReason]=useState(""),[complete,setComplete]=useState(false),[reloadCount,setReloadCount]=useState(0),[signatureDrawn,setSignatureDrawn]=useState(false);
- const canvasRef=useRef(null),drawingRef=useRef(false),inkRef=useRef(false);
+ const [decision,setDecision]=useState(""),[reason,setReason]=useState(""),[complete,setComplete]=useState(false),[reloadCount,setReloadCount]=useState(0);
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
 
  useEffect(()=>{
@@ -38,6 +39,14 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
   let cancelled=false;
   const run=async()=>{
    setLoading(true);setError("");setNotice("");
+   setSignatureProfile(null);setSignatureProfileError("Verifying the saved Signature Profile for this signed-in account…");
+   void getMySignatureProfile().then(ownProfile=>{
+    const profileSignature=String(ownProfile?.signatureUrl||"");
+    const profileValid=Boolean(ownProfile&&ownProfile.uid===user.uid&&String(ownProfile.email||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(ownProfile.status||"").toLowerCase()==="active"&&profileSignature.startsWith("data:image/png;base64,")&&profileSignature.length>40&&/^[a-f0-9]{64}$/i.test(String(ownProfile.signatureSha256||"")));
+    if(!cancelled){setSignatureProfile(profileValid?ownProfile:null);setSignatureProfileError(profileValid?"":"An active saved Signature Profile owned by this signed-in UID is required to authorise. You can still review the declaration and document.");}
+   }).catch(()=>{
+    if(!cancelled){setSignatureProfile(null);setSignatureProfileError("The saved Signature Profile could not be verified. You can still review the declaration and document; authorisation remains unavailable until the profile is verified.");}
+   });
    const authenticatedFetch=async(path,options={})=>{
     const current=auth.currentUser;
     if(!current?.uid)throw new Error("Sign in with the assigned IRPA account before opening this Payment Sheet.");
@@ -51,7 +60,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
      if(!cancelled){setDeclarationRequired(true);setSheet(null);setRows([]);setComplete(false);}
      return;
     }
-    if(!opened.ok||openedData.ok!==true)throw new Error(openedData.error||"The signed-in account is not the selected current authoriser for this Payment Sheet.");
+    if(!opened.ok||openedData.ok!==true){const code=String(openedData.code||"");if(code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH"||code==="PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN")throw new Error("ACCESS REFUSED: This link belongs to a different assigned authoriser account. Sign in with the currently delegated IRPA account. This link remains available.");if(code==="PAYMENT_SHEET_AUTHORISER_REQUIRED"||code==="PAYMENT_SHEET_ED_DELEGATION_REQUIRED")throw new Error("ACCESS REFUSED: This account does not currently have delegated Payment Sheet authorisation. The link remains available if the current delegation is restored or the requester assigns you.");throw new Error(openedData.error||"ACCESS REFUSED: This account cannot open this Payment Sheet.");}
     const task=openedData.task||{};
     if(cancelled)return;
     setDeclarationRequired(false);setSheet(task);setRows(Array.isArray(task.rows)?task.rows:[]);
@@ -65,7 +74,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
     const blob=new Blob([pdfBytes],{type:"application/pdf"}),objectUrl=URL.createObjectURL(blob);
     if(cancelled){URL.revokeObjectURL(objectUrl);return;}
     setPdfUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return objectUrl;});
-   }catch(e){if(!cancelled)setError(e?.message||"The authoriser document could not be opened.");}
+   }catch(e){if(!cancelled){setSignatureProfile(null);setSignatureProfileError(e?.message||"The authoriser document could not be opened.");setError(e?.message||"The authoriser document could not be opened.");}}
    finally{if(!cancelled)setLoading(false);}
   };
   void run();
@@ -106,37 +115,18 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
   finally{setBusy(false);}
  };
  const refresh=()=>{setReloadCount(value=>value+1);};
- const point=event=>{
-  const canvas=canvasRef.current,rect=canvas.getBoundingClientRect();
-  return{x:(event.clientX-rect.left)*canvas.width/rect.width,y:(event.clientY-rect.top)*canvas.height/rect.height};
- };
- const pointerDown=event=>{
-  const canvas=canvasRef.current;if(!canvas||complete)return;
-  drawingRef.current=true;canvas.setPointerCapture?.(event.pointerId);
-  const p=point(event),context=canvas.getContext("2d");context.beginPath();context.moveTo(p.x,p.y);context.lineWidth=3;context.lineCap="round";context.lineJoin="round";context.strokeStyle="#111827";
- };
- const pointerMove=event=>{
-  if(!drawingRef.current)return;
-  const p=point(event),context=canvasRef.current?.getContext("2d");if(!context)return;
-  context.lineTo(p.x,p.y);context.stroke();inkRef.current=true;setSignatureDrawn(true);
- };
- const pointerUp=()=>{drawingRef.current=false;};
- const clearSignature=()=>{
-  const canvas=canvasRef.current;if(canvas)canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);
-  inkRef.current=false;setSignatureDrawn(false);
- };
  const submitDecision=async()=>{
   const row=rows[0];
   if(!row||!["AUTHORISED","REJECTED"].includes(decision)){setError("Choose one decision for the next signed payee row.");return;}
   if(decision==="REJECTED"&&!reason.trim()){setError("Enter a reason before rejecting this payee row.");return;}
-  if(!inkRef.current){setError("Draw your signature before submitting this decision.");return;}
+  if(!signatureProfile||signatureProfile.uid!==auth.currentUser?.uid||String(signatureProfile.status||"").toLowerCase()!=="active"||!signatureProfile.signatureUrl){setError("The active Signature Profile owned by your signed-in UID is required.");return;}
   setBusy(true);setError("");setNotice("");
   try{
    const current=auth.currentUser;if(!current?.uid)throw new Error("Your authenticated authoriser session is required.");
    const idToken=await current.getIdToken(true);
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authorisation",{
     method:"POST",headers:{"Authorization":"Bearer "+idToken,"content-type":"application/json","Accept":"application/json"},
-    body:JSON.stringify({decisions:[{signerId:row.signerId,decision,reason:reason.trim()}],signature:{type:"drawn",value:canvasRef.current.toDataURL("image/png")}}),
+    body:JSON.stringify({decisions:[{signerId:row.signerId,decision,reason:reason.trim()}]}),
     credentials:"omit",cache:"no-store"
    });
    const data=await response.json().catch(()=>({}));
@@ -151,8 +141,10 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
  if(!validSheetId)return <main style={panel} role="alert">This authoriser invitation is invalid. Ask the requester to resend the confidential Payment Sheet email.</main>;
  if(!authReady)return <main style={panel}><p role="status">Checking your IRPA sign-in…</p></main>;
  if(!user)return <main style={panel}>
-  <h2>Sign in and continue to review the confidential Payment Sheet</h2>
-  <p>The email link identifies this document only. It does not open the document or authorise a payment. Sign in with the IRPA account currently assigned as the Executive Director or active ED delegate.</p>
+  <h2>Sign in and continue</h2>
+  <p>PLEASE LOGIN TO IRPA-DBGS BEFORE OPENING THIS LINK</p>
+  {!showLogin&&<button type="button" style={button} onClick={()=>setShowLogin(true)}>Login</button>}
+  {showLogin&&<>
   {authError&&<p role="alert">{authError}</p>}
   {recoveryStep==="idle"&&<form onSubmit={signIn}>
    <label htmlFor="payment-authoriser-email">IRPA registered email</label>
@@ -160,6 +152,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
    <label htmlFor="payment-authoriser-password">Password</label>
    <input id="payment-authoriser-password" type="password" autoComplete="current-password" value={password} onChange={event=>setPassword(event.target.value)} required style={input}/>
    <button type="submit" style={{...button,marginTop:12}} disabled={authBusy}>{authBusy?"Signing in…":"Sign in"}</button>
+   <button type="button" style={{...button,marginTop:8,background:"var(--surface-raised)",color:"var(--text)",border:"1px solid var(--border)"}} disabled={authBusy} onClick={async()=>{setAuthBusy(true);setAuthError("");try{await loginWithGoogle();}catch(e){setAuthError(e?.message||"Google sign-in failed.");}finally{setAuthBusy(false);}}}>Continue with Google</button>
    <button type="button" style={{...button,background:"#4b5563",marginTop:12,marginLeft:8}} disabled={authBusy||!email.trim()} onClick={beginRecovery}>First-time setup / Forgot password</button>
   </form>}
   {recoveryStep==="otp"&&<section>
@@ -169,6 +162,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
   </section>}
   {recoveryStep==="sent"&&<p role="status">Password setup/reset email sent. Complete it, return to this same invitation link, and sign in to continue with this Payment Sheet.</p>}
   <div id="password-reset-recaptcha"/>
+  </>}
  </main>;
 
  return <main style={panel} data-payment-sheet-authoriser-page="true">
@@ -176,6 +170,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
   <p>Signed in as <strong>{user.email||user.uid}</strong>. The Gateway rechecks your current ED/delegation authority before every document read and decision.</p>
   {error&&<p role="alert" style={{color:"var(--error,var(--text))"}}>{error}</p>}
   {notice&&<p role="status">{notice}</p>}
+  {signatureProfileError&&<p role="status">{signatureProfileError}</p>}
   {declarationRequired&&<section style={{border:"1px solid var(--border)",borderRadius:8,padding:12}}>
    <h3>Confidential access declaration</h3>
    <p>{ACCESS_DECLARATION_TEXT}</p>
@@ -197,13 +192,10 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
      <option value="">Choose decision</option><option value="AUTHORISED">Authorise</option><option value="REJECTED">Reject</option>
     </select>
     {decision==="REJECTED"&&<><label htmlFor="payment-row-reason">Reason for rejection</label><textarea id="payment-row-reason" value={reason} onChange={event=>setReason(event.target.value)} rows={3} style={input} disabled={busy}/></>}
-    <h3>Draw your signature</h3>
-    <p>Your signature is required for this individual row. A saved profile signature is not loaded or applied.</p>
-    <canvas ref={canvasRef} width={900} height={240} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onPointerLeave={pointerUp} aria-label="Draw authoriser signature" style={{display:"block",width:"100%",height:160,border:"1px solid var(--border)",borderRadius:6,background:"#fff",touchAction:"none"}}/>
-    <button type="button" style={{...button,background:"#4b5563",marginTop:8}} onClick={clearSignature} disabled={busy}>Clear signature</button>
-    <button type="button" style={{...button,marginTop:8,marginLeft:8}} onClick={submitDecision} disabled={busy||!decision||!signatureDrawn}>{busy?"Recording decision…":"Sign and submit this row"}</button>
+    <p>Signature Profile: <strong>{signatureProfile?.displayName||user.displayName||user.email}</strong>. The Gateway will retrieve the active specimen only from this signed-in UID’s profile and verify its hash before applying it.</p>
+    <button type="button" style={{...button,marginTop:8}} onClick={submitDecision} disabled={busy||!decision||!signatureProfile}>{busy?"Recording…":decision==="REJECTED"?"CONFIRM MY SIGNATURE AND REJECT":"CONFIRM MY SIGNATURE AND AUTHORIZE"}</button>
    </section>}
   </section>}
-  <button type="button" style={{...button,background:"#4b5563",marginTop:14}} onClick={()=>logout()} disabled={busy}>Sign out</button>
+  <button type="button" style={{...button,background:"var(--surface-raised)",color:"var(--text)",border:"1px solid var(--border)",marginTop:14}} onClick={()=>logout()} disabled={busy}>Sign out</button>
  </main>;
 }
