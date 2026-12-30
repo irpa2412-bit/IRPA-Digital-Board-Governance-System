@@ -137,6 +137,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
  if(!validSheetId)return <main style={panel} role="alert">This authoriser invitation is invalid. Ask the requester to resend the confidential Payment Sheet email.</main>;
  if(!authReady)return <main style={panel}><p role="status">Checking your IRPA sign-in…</p></main>;
  if(!user)return <main style={panel}>
+  <h2>Sign in and continue</h2>
   <p>PLEASE LOGIN TO IRPA-DBGS BEFORE OPENING THIS LINK</p>
   {!showLogin&&<button type="button" style={button} onClick={()=>setShowLogin(true)}>Login</button>}
   {showLogin&&<>
