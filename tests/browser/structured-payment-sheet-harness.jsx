@@ -27,7 +27,7 @@ async function authenticateEmulatorUser(){
  await credential.user.reload();
  if(credential.user.emailVerified!==true)throw new Error("Synthetic test account is not email-verified in the emulator.");
  // Reauthenticate after verification so the Gateway receives a fresh auth_time claim.
- credential=await signInWithEmailAndPassword(auth,syntheticEmail,syntheticPassword);
+ credential=await signInWithEmailAndPassword(auth,account.email,account.password);
  await credential.user.getIdToken(true);
  return credential.user;
 }
