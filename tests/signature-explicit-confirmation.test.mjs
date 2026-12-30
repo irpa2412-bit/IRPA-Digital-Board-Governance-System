@@ -134,3 +134,9 @@ test("Gateway assigned Date fields provide an explicit calendar picker", () => {
   assert.match(pdf, /signer\.fieldValues\?\.\[field\.fieldId\] \|\| serverDateTime/);
   assert.doesNotMatch(gatewayPortal, /SERVER_TIMESTAMP_PENDING/);
 });
+
+
+test("shared Signature Platform renders Gateway-generated Date fields without exposing the internal sentinel", () => {
+  assert.match(platform, /value==="SERVER_TIMESTAMP_PENDING"\?"GATEWAY DATE & TIME ON SUBMISSION":value\|\|"CLICK TO INSERT DATE"/);
+  assert.match(platform, /setValue\(f,"SERVER_TIMESTAMP_PENDING"\)/);
+});
