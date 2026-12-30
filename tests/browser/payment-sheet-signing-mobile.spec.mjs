@@ -127,7 +127,7 @@ test("delegated authoriser invitation requires Firebase sign-in and reviews the 
   expect(route.request().headers().authorization).toMatch(/^Bearer\s+\S+/i);
   opened++;
   if(!declarationAccepted)return route.fulfill({status:428,contentType:"application/json",headers:corsHeaders,body:JSON.stringify({ok:false,code:"PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED"})});
-  return route.fulfill({status:200,contentType:"application/json",headers:corsHeaders,body:JSON.stringify({ok:true,task:{id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"IN_PROGRESS",rows:[{signerId:"signer-one",signerName:"Signer One",amount:125000,currency:"TZS",signedAt:"2026-12-28T10:00:00Z"}]}})});
+  return route.fulfill({status:200,contentType:"application/json",headers:corsHeaders,body:JSON.stringify({ok:true,task:{id:"PAY-test1234",title:"Field payments",period:"December 2026",status:decided?"AUTHORISED":"IN_PROGRESS",rows:decided?[]:[{signerId:"signer-one",signerName:"Signer One",amount:125000,currency:"TZS",signedAt:"2026-12-28T10:00:00Z"}]}})});
  });
  await page.route(gateway+"/authoriser/access-declaration",async route=>{
   if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers:corsHeaders});
