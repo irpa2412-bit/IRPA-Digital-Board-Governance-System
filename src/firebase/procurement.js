@@ -101,6 +101,9 @@ export async function getProcurementAuthorizationDeliveries(){
 export async function acknowledgeProcurementAuthorizationDelivery(id){
   return gateway("/api/procurement/authorization-deliveries/ack",{method:"POST",body:{id}});
 }
+export async function migrateProcurementVendorIdentifiers(){
+  return gateway("/api/procurement/vendors/migrate-identifiers",{method:"POST",body:{}});
+}
 export async function createProcurementVendor(data){
   const result=await gateway("/api/procurement/vendors",{method:"POST",body:data});
   return result.id;
@@ -175,6 +178,9 @@ export async function getVendorPerformanceScores(vendorId){
 }
 export async function reinstateProcurementVendor(vendorId,reason){
   return gateway("/api/procurement/vendors/reinstate",{method:"POST",body:{vendorId,reason}});
+}
+export async function completeProcurementVendorProbation(vendorId,reason){
+  return gateway("/api/procurement/vendors/complete-probation",{method:"POST",body:{vendorId,reason}});
 }
 // Blacklist and probation changes are now explicit, auditable Gateway decisions.
 // Calendar expiry alone must never reinstate or reclassify a vendor.
