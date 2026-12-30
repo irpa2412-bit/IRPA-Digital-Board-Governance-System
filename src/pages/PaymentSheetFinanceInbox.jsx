@@ -1,5 +1,6 @@
 import React,{useCallback,useEffect,useState} from "react";
 import {auth} from "../firebase/config";
+import {onAuthStateChanged} from "firebase/auth";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 
 function money(value,currency){
@@ -19,23 +20,30 @@ export default function PaymentSheetFinanceInbox(){
   if(!silent)setLoading(true);
   setError("");
   try{
-   const user=auth.currentUser;if(!user){setTasks([]);return;}
+   const user=auth.currentUser;if(!user)throw new Error("Firebase sign-in is not ready. Wait for your IRPA account session to load, then refresh.");
    if(!gateway)throw new Error("The secure Payment Sheet Gateway is unavailable.");
-   const response=await fetch(gateway+"/api/payment-sheets/finance-tasks",{headers:{Authorization:"Bearer "+await user.getIdToken(true),Accept:"application/json"},credentials:"omit",cache:"no-store"});
+   const request=async token=>fetch(gateway+"/api/payment-sheets/finance-tasks",{headers:{Authorization:"Bearer "+token,Accept:"application/json"},credentials:"omit",cache:"no-store"});
+   let response=await request(await user.getIdToken());
+   if(response.status===401)response=await request(await user.getIdToken(true));
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"Finance Payment Sheet inbox is unavailable.");
    setTasks(Array.isArray(data.tasks)?data.tasks:[]);
-  }catch(e){setError(e?.message||"Unable to load authorised Payment Sheets.");}
+  }catch(e){setError(e?.code==="auth/network-request-failed"?"Firebase could not reach the Authentication service to restore or refresh this session. Check the device connection, allow access to identitytoolkit.googleapis.com and securetoken.googleapis.com, then retry. The Finance assignment list has not been verified.":e?.message||"Unable to load authorised Payment Sheets.");}
   finally{if(!silent)setLoading(false);}
  },[gateway]);
  useEffect(()=>{
-  let active=true;
-  const refresh=()=>{if(active&&document.visibilityState==="visible")void load({silent:true});};
-  void load();
+  let active=true,authenticated=false;
+  const refresh=()=>{if(active&&authenticated&&document.visibilityState==="visible")void load({silent:true});};
+  const unsubscribe=onAuthStateChanged(auth,user=>{
+   if(!active)return;
+   authenticated=Boolean(user);
+   if(user)void load();
+   else{setTasks([]);setLoading(false);setError("Sign in to the IRPA account authorised for Finance. The inbox has not been checked, so an empty list must not be treated as confirmation that no payments are assigned.");}
+  },error=>{if(active){setTasks([]);setLoading(false);setError(error?.message||"Firebase could not restore the signed-in account. Check the network and sign in again.");}});
   const timer=window.setInterval(refresh,15000);
   window.addEventListener("focus",refresh);
   document.addEventListener("visibilitychange",refresh);
-  return()=>{active=false;window.clearInterval(timer);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);};
+  return()=>{active=false;unsubscribe();window.clearInterval(timer);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);};
  },[load]);
  const download=async id=>{
   setBusyId(id);setError("");setMessage("");
@@ -55,7 +63,7 @@ export default function PaymentSheetFinanceInbox(){
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
   <div className="table-wrapper"><table><thead><tr><th>Payment Sheet</th><th>Period</th><th>Authorised / ready rows</th><th>Authorised amount</th><th>Ready amount</th><th>Finance handoff</th><th>Document</th></tr></thead><tbody>
-   {loading?<tr><td colSpan="7">Loading Finance Payment Sheets…</td></tr>:tasks.length?tasks.map(task=><tr key={task.id}><td><strong>{task.title||"Payment Sheet"}</strong><div className="table-subtext">{task.id}</div><span className="status-badge">{task.status}</span></td><td>{task.period||"—"}</td><td><strong>{Number(task.readyRows||0)} / {Number(task.authorisedRows||0)}</strong><div className="table-subtext">{Number(task.awaitingMobileVerificationRows||0)} awaiting mobile verification</div></td><td>{money(task.totalAuthorisedAmount,task.currency)}</td><td>{money(task.totalReadyAmount,task.currency)}</td><td><span className="status-badge">{handoffLabel(task.financeHandoffStatus||task.handoffStatus)}</span><div className="table-subtext">{task.destinationOffice||"Finance"} · {task.destinationQueue||"AUTHORISED_PAYMENT_SHEETS"}</div></td><td><button type="button" className="secondary-button" disabled={Boolean(busyId)||Number(task.readyRows||0)===0} onClick={()=>download(task.id)}>{busyId===task.id?"Preparing PDF…":Number(task.readyRows||0)===0?"Awaiting verification":"Download authorised PDF"}</button></td></tr>):<tr><td colSpan="7">No authorised Payment Sheets are currently assigned to the Finance office.</td></tr>}
+   {loading?<tr><td colSpan="7">Loading Finance Payment Sheets…</td></tr>:error&&!tasks.length?<tr><td colSpan="7">Inbox unavailable — resolve the authentication or Gateway error above before treating this register as empty.</td></tr>:tasks.length?tasks.map(task=><tr key={task.id}><td><strong>{task.title||"Payment Sheet"}</strong><div className="table-subtext">{task.id}</div><span className="status-badge">{task.status}</span></td><td>{task.period||"—"}</td><td><strong>{Number(task.readyRows||0)} / {Number(task.authorisedRows||0)}</strong><div className="table-subtext">{Number(task.awaitingMobileVerificationRows||0)} awaiting mobile verification</div></td><td>{money(task.totalAuthorisedAmount,task.currency)}</td><td>{money(task.totalReadyAmount,task.currency)}</td><td><span className="status-badge">{handoffLabel(task.financeHandoffStatus||task.handoffStatus)}</span><div className="table-subtext">{task.destinationOffice||"Finance"} · {task.destinationQueue||"AUTHORISED_PAYMENT_SHEETS"}</div></td><td><button type="button" className="secondary-button" disabled={Boolean(busyId)||Number(task.readyRows||0)===0} onClick={()=>download(task.id)}>{busyId===task.id?"Preparing PDF…":Number(task.readyRows||0)===0?"Awaiting verification":"Download authorised PDF"}</button></td></tr>):<tr><td colSpan="7">No authorised Payment Sheets are currently assigned to the Finance office.</td></tr>}
   </tbody></table></div>
  </section>;
 }
