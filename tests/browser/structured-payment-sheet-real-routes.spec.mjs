@@ -332,7 +332,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.mouse.move(authoriserBounds.x+180,authoriserBounds.y+100,{steps:8});
  await page.mouse.move(authoriserBounds.x+250,authoriserBounds.y+60,{steps:8});
  await page.mouse.up();
- await page.getByRole("button",{name:"Submit authorisation decisions"}).click();
+ await page.getByRole("button",{name:"Sign and submit this row",exact:true}).click();
  await expect(page.getByText("Decisions recorded. Refresh signed payee rows to review any later signatures.")).toBeVisible({timeout:20000});
  const deliveryEmailsResponse=await request.get("http://127.0.0.1:4176/__test/emails");
  const deliveryEmails=(await deliveryEmailsResponse.json()).emails;
