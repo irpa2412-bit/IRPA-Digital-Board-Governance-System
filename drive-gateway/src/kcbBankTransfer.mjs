@@ -208,10 +208,12 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
   const financeIdentity = actor => typeof actor?.uid === "string" && actor.uid &&
     typeof actor?.email === "string" && actor.email &&
     typeof actor?.emailVerified === "boolean" && actor.emailVerified;
+  const financeOffice = async actor => financeIdentity(actor) &&
+    typeof env.resolvePaymentFinanceAuthority === "function" &&
+    await env.resolvePaymentFinanceAuthority(actor, "Finance") === true;
   const finance = async actor => {
     if (!financeIdentity(actor)) return false;
-    if (typeof env.resolvePaymentFinanceAuthority === "function" &&
-        await env.resolvePaymentFinanceAuthority(actor, "Finance") === true) return true;
+    if (await financeOffice(actor)) return true;
     const operator = await firestore.get(COLLECTIONS.operators, String(actor.uid));
     if (!operator || String(operator.email || "").toLowerCase() !== String(actor.email).toLowerCase()) return false;
     if (operator.status === "PENDING_2FA" && String(actor.firebaseClaims?.signInSecondFactor || "").trim()) {
@@ -683,6 +685,10 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       const rows = await firestore.list(COLLECTIONS.reconciliations, "bank", "KCB Bank Tanzania", 100);
       return rows.slice(-100).reverse().map(item => ({ id: item.id, ...(item.summary || {}) }));
     },
+    async bankOperationsAccess({ actor }) {
+      await requireFinance(actor);
+      return { allowed: true, accessType: await financeOffice(actor) ? "FINANCE" : "BANK_SYSTEM_OPERATOR" };
+    },
     async listBankOperations({ actor }) {
       const [signatories, operators] = await Promise.all([
         firestore.list(COLLECTIONS.signatories, "bank", "KCB Bank Tanzania", 100),
@@ -809,6 +815,10 @@ export async function handleKcbBankTransferRoute(request, ctx) {
     fetchImpl: ctx.fetch || globalThis.fetch, now: ctx.clock || (() => new Date())
   });
   try {
+    if (method === "GET" && path === "/api/kcb-bank-transfer/bank-operations/my-access") {
+      const actor = await requireUser();
+      return json({ ok: true, ...(await service.bankOperationsAccess({ actor })) });
+    }
     if (method === "GET" && path === "/api/kcb-bank-transfer/bank-operations/roster") {
       const actor = await requireUser();
       await requireExecutiveDirector(actor);
@@ -845,7 +855,7 @@ export async function handleKcbBankTransferRoute(request, ctx) {
     if (method === "GET" && path === "/api/kcb-bank-transfer/connection/status") {
       const actor = await requireUser();
       const result = service.connectionStatus();
-      if (!(await ctx.resolvePaymentFinanceAuthority?.(actor, "Finance"))) throw fail("Finance office access is required.", 403, "KCB_FINANCE_ACCESS_FORBIDDEN");
+      await service.bankOperationsAccess({ actor });
       return json({ ok: true, ...result });
     }
     if (method === "POST" && path === "/api/kcb-bank-transfer/connection/test") {
