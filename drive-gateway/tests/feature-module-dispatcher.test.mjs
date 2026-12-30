@@ -200,7 +200,7 @@ test("KCB Bank Transfer is isolated and OFF by default", async () => {
 
 test("KCB Bank Transfer receives only its declared collections and read-only payment-sheet archive access", async () => {
   const context = createRestrictedFeatureModuleContext("kcb-bank-transfer", baseContext());
-  assert.equal(typeof context.verifyFreshEmail, "undefined");
+  assert.equal(typeof context.verifyFreshEmail, "function");
   await assert.rejects(() => context.firestore.get("employees", "employee-1"), error => error.code === "FEATURE_MODULE_COLLECTION_FORBIDDEN");
   assert.equal((await context.firestore.get("paymentSheets", "sheet-1")).collection, "paymentSheets");
   assert.equal((await context.firestore.get("financeBankTransfers", "transfer-1")).collection, "financeBankTransfers");
