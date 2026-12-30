@@ -268,3 +268,12 @@
   -webkit-text-fill-color: #b9cdc4 !important;
   opacity: 1 !important;
 }
+
+/* Fallback/error copy can render outside a .panel wrapper. Keep all ordinary
+   Signature Platform paragraphs readable on the portal's dark surface while
+   preserving the dedicated light declaration and type-selection cards. */
+:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) p:not(.signature-type-selection p):not(.signature-confidential-payment-workspace p) {
+  color: #b9cdc4 !important;
+  -webkit-text-fill-color: #b9cdc4 !important;
+  opacity: 1 !important;
+}

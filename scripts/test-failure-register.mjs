@@ -176,8 +176,18 @@ async function main() {
   if (!suites.length) throw new Error("No test, lint or check suites discovered.");
   install(ROOT, suites);
   const results = [];
+  // Some CI workflows already execute a browser suite in a dedicated step.
+  // Re-running that suite here can collide with its still-live emulator
+  // webServer. Record its actual prior step outcome instead of starting a
+  // second emulator in the same job.
+  const prepassedSuites = new Set(String(process.env.FAILURE_REGISTER_PREPASSED || "")
+    .split(",").map(value => value.trim()).filter(Boolean));
   for (let i = 0; i < suites.length; i++) {
-    const r = runSuite(ROOT, suites[i]); results.push(r);
+    const suite = suites[i];
+    const r = prepassedSuites.has(suite.name)
+      ? { name: suite.name, kind: suite.kind, status: 0, seconds: 0, failures: [], output: "PASS recorded from the dedicated workflow step; not re-run by the consolidated register." }
+      : runSuite(ROOT, suite);
+    results.push(r);
     process.stdout.write("[" + (i + 1) + "/" + suites.length + "] " + r.name + ": " + (r.status === 0 ? "PASS" : "FAIL") + " (" + r.failures.length + " entries)\n");
   }
   const failures = results.flatMap(r => r.failures.map(f => ({ ...f, portal: portal(f), baseline: null })));

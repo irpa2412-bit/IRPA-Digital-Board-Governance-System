@@ -98,6 +98,7 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Payment browser tests
+        id: payment-browser-tests
         run: npm run test:payment-sheet-mobile-browser
       - name: Upload browser screenshots and traces
         if: always()
@@ -115,4 +116,5 @@ jobs:
         env:
           BASE_SHA: 01bfa9a4c3d534a6bcd7a4f32db49541a03dcbd0
           REGISTER_HEAD_SHA: ${{ github.sha }}
+          FAILURE_REGISTER_PREPASSED: ${{ steps.payment-browser-tests.outcome == 'success' && 'test:payment-sheet-mobile-browser' || '' }}
         run: node scripts/test-failure-register.mjs
