@@ -14,7 +14,6 @@ import{uploadBytes,ref,storage}from"../firebase/signatureStorage";
 import StaffFormWorkflowSettings from "./StaffFormWorkflowSettings";
 import PcuExecutiveAuthorizationExtension from "./PcuExecutiveAuthorizationExtension";
 import BankOperationsAdminPanel from "./BankOperationsAdminPanel.jsx";
-import BankOperationsOperatorAccess from "./BankOperationsOperatorAccess.jsx";
 import{provisionAdministrativePersonnelArchive,downloadAdministrativePersonnelDocument}from"../firebase/personnelArchiveStorage";
 import{runPersonnelArchiveStage}from"./personnelArchiveTimeout.mjs";
 import{DEFAULT_STAMP_INK,recolorStampPixels}from"../../shared/stampInk.mjs";
@@ -398,7 +397,6 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
   {isExecutive&&approverAuthorisationVerified&&<StaffFormWorkflowSettings/>}
   {isExecutive&&stampSessionVerified&&<PcuExecutiveAuthorizationExtension user={user||auth.currentUser} isExecutive={isExecutive} verified={stampSessionVerified}/>}
   {isExecutive&&stampSessionVerified&&<BankOperationsAdminPanel/>}
-  <BankOperationsOperatorAccess/>
   {isExecutive&&stampSessionVerified&&approverAuthorisationVerified&&<section className="panel" aria-labelledby="approver-authorisation-heading" style={{minWidth:0,overflowWrap:"anywhere"}}>
    <div className="panel-header"><div><h2 id="approver-authorisation-heading">Approver Authorisation</h2><span>Executive Director-controlled delegations sourced from the Employee Register. Eligibility is rechecked by the Gateway on every request.</span></div></div>
    <h3>Delegation powers catalogue</h3>
