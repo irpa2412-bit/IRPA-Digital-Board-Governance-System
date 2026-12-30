@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createPaymentSheetService,sha256Hex,createFinancePaymentPdf,PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT} from "../src/paymentSheet.mjs";
+import {createPaymentSheetService,sha256Hex,createFinancePaymentPdf,encryptPaymentParticulars,PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT} from "../src/paymentSheet.mjs";
 import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 import {PDFDocument} from "pdf-lib";
@@ -64,7 +64,7 @@ const authority={uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_
 function record(overrides={}){
  return {
   id:ID,documentType:"PAYMENT_SHEET",requesterUid:"requester-1",documentOwnerUid:"requester-1",authoriserEmail:"ed@example.org",authoriserStatus:"ASSIGNED",authoriserUid:"ed-1",authoriserAccessDeclaration:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT,actorUid:"ed-1",acceptedAt:"2026-12-27T08:30:00.000Z"},
-  title:"Field activity allowance",period:"December 2026",status:"IN_PROGRESS",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0"},audit:[],
+  title:"Field activity allowance",period:"December 2026",status:"IN_PROGRESS",designatedFinanceOffice:"Finance",confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0"},audit:[],
   signers:[
    {signerId:"row-1",signerName:"Signer One",email:"one@example.org",status:"SIGNED",confirmed:true,flagged:false,signedStorageId:"signed-one",signedHash:HASH,signedAt:"2026-12-27T08:00:00.000Z"},
    {signerId:"row-2",signerName:"Signer Two",email:"two@example.org",status:"SIGNED",confirmed:true,flagged:false,signedStorageId:"signed-two",signedHash:"b".repeat(64),signedAt:"2026-12-27T08:05:00.000Z"}
@@ -101,7 +101,7 @@ async function setup(data=record(),options={}){
   row.signatureStorageId=signature.id;
  }
  await meta.create("paymentSheets",ID,data);
- const service=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async()=>true,now:()=>new Date("2026-12-27T09:00:00.000Z")});
+ const service=createPaymentSheetService({meta,storage,env:options.env||{},resolvePaymentFinanceAuthority:async()=>true,now:()=>new Date("2026-12-27T09:00:00.000Z")});
  return {meta,storage,service};
 
 }
@@ -481,21 +481,66 @@ test("Executive Director and DIO aliases cannot use the legacy PDF preparation e
 });
 
 
-test("Finance inbox lists only sheets with authorised confirmed rows and reveals no payee particulars",async()=>{
- const {service}=await setup(record({
-  designatedFinanceOffice:"Finance",
+test("Finance inbox tracks only Gateway-authorised archived rows and does not reveal payee particulars",async()=>{
+ const {meta,service}=await setup(record({
   signers:[
-   {signerId:"row-1",signerName:"Authorised Signer",status:"AUTHORISED",confirmed:true,flagged:false,amount:100000,currency:"TZS"},
-   {signerId:"row-2",signerName:"Pending Signer",status:"SIGNED",confirmed:true,flagged:false,amount:200000,currency:"TZS"}
+   {signerId:"row-1",signerName:"Authorised Signer",email:"one@example.org",status:"SIGNED",confirmed:true,flagged:false,amount:100000,currency:"TZS",paymentMethod:"bank_account",signedStorageId:"signed-one",signedHash:HASH},
+   {signerId:"row-2",signerName:"Pending Signer",email:"two@example.org",status:"SIGNED",confirmed:true,flagged:false,amount:200000,currency:"TZS",paymentMethod:"bank_account",signedStorageId:"signed-two",signedHash:"b".repeat(64)}
   ]
  }));
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
  const tasks=await service.financeTasks({actor:{uid:"finance-1"}});
  assert.equal(tasks.length,1);
  assert.equal(tasks[0].id,ID);
  assert.equal(tasks[0].authorisedRows,1);
+ assert.equal(tasks[0].readyRows,1);
+ assert.equal(tasks[0].awaitingMobileVerificationRows,0);
  assert.equal(tasks[0].totalAuthorisedAmount,100000);
+ assert.equal(tasks[0].totalReadyAmount,100000);
+ assert.equal(tasks[0].financeHandoffStatus,"READY_FOR_PAYMENT");
+ assert.equal(tasks[0].destinationOffice,"Finance");
+ assert.equal(tasks[0].destinationQueue,"AUTHORISED_PAYMENT_SHEETS");
  assert.equal(Object.hasOwn(tasks[0],"signers"),false);
  assert.equal(Object.hasOwn(tasks[0],"requesterEmail"),false);
+ const stored=await meta.get("paymentSheets",ID);
+ assert.equal(stored.signers[0].paymentArchive.destinationOffice,"Finance");
+ assert.equal(stored.signers[0].paymentArchive.destinationQueue,"AUTHORISED_PAYMENT_SHEETS");
+ assert.equal(stored.audit.some(event=>event.event==="PAYMENT_SHEET_FINANCE_ARCHIVE_ROUTED"&&event.signerId==="row-1"),true);
+});
+
+test("authorised mobile-money row is tracked but held until requester verifies name and number",async()=>{
+ const encryptionSecret=Buffer.alloc(32,11).toString("base64url");
+ const {meta,service}=await setup(record({
+  signers:[{signerId:"row-1",signerName:"Mobile Payee",email:"one@example.org",status:"SIGNED",confirmed:true,flagged:false,amount:75000,currency:"TZS",paymentMethod:"mobile_money",mobileNumberVerified:false,signedStorageId:"signed-one",signedHash:HASH}]
+ }),{env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:encryptionSecret}});
+ const stored=await meta.get("paymentSheets",ID);
+ stored.signers[0].particularsCiphertext=await encryptPaymentParticulars({paymentMethod:"mobile_money",provider:"Synthetic Mobile",mobileNumber:"255700000001",registeredName:"Mobile Payee"},{secret:encryptionSecret,envelopeId:ID,signerId:"row-1"});
+ await meta.update("paymentSheets",ID,stored);
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ let tasks=await service.financeTasks({actor:{uid:"finance-1"}});
+ assert.equal(tasks[0].authorisedRows,1);
+ assert.equal(tasks[0].readyRows,0);
+ assert.equal(tasks[0].awaitingMobileVerificationRows,1);
+ assert.equal(tasks[0].financeHandoffStatus,"AWAITING_MOBILE_VERIFICATION");
+ await assert.rejects(()=>service.financePdf({id:ID,actor:{uid:"finance-1"}}),error=>error.code==="PAYMENT_FINANCE_NO_READY_ROWS");
+ const verified=await service.verifyMobile({id:ID,signerId:"row-1",actor:{uid:"requester-1"},numberMatched:true,registeredNameMatched:true});
+ assert.equal(verified.financeHandoffStatus,"READY_FOR_PAYMENT");
+ tasks=await service.financeTasks({actor:{uid:"finance-1"}});
+ assert.equal(tasks[0].readyRows,1);
+ assert.equal(tasks[0].financeHandoffStatus,"READY_FOR_PAYMENT");
+ const pdf=await service.financePdf({id:ID,actor:{uid:"finance-1"}});
+ assert.ok(pdf instanceof Uint8Array&&pdf.length>5);
+});
+
+test("Finance archive tampering is rejected before the row is listed or a PDF is generated",async()=>{
+ const {meta,storage,service}=await setup(record({
+  signers:[{signerId:"row-1",signerName:"Authorised Signer",email:"one@example.org",status:"SIGNED",confirmed:true,flagged:false,amount:100000,currency:"TZS",paymentMethod:"bank_account",signedStorageId:"signed-one",signedHash:HASH}]
+ }));
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ const stored=await meta.get("paymentSheets",ID),archiveId=stored.signers[0].paymentArchive.storageId;
+ storage.objs.get(archiveId).bytes=new TextEncoder().encode("%PDF-1.4\nTAMPERED\n%%EOF");
+ await assert.rejects(()=>service.financeTasks({actor:{uid:"finance-1"}}),error=>error.code==="PAYMENT_FINANCE_ARCHIVE_INTEGRITY_FAILED");
+ await assert.rejects(()=>service.financePdf({id:ID,actor:{uid:"finance-1"}}),error=>error.code==="PAYMENT_FINANCE_ARCHIVE_INTEGRITY_FAILED");
 });
 
 test("Finance inbox rejects an actor who is not in the designated Finance office",async()=>{
@@ -504,13 +549,13 @@ test("Finance inbox rejects an actor who is not in the designated Finance office
  await assert.rejects(()=>service.financeTasks({actor:{uid:"unassigned-user"}}),error=>error.code==="PAYMENT_FINANCE_ACCESS_FORBIDDEN");
 });
 
-test("Gateway exposes the authorised Finance inbox only after fresh identity verification",async()=>{
- const {meta,storage}=await setup(record({
-  designatedFinanceOffice:"Finance",
-  signers:[{signerId:"row-1",signerName:"Authorised Signer",status:"AUTHORISED",confirmed:true,flagged:false,amount:100000,currency:"TZS"}]
+test("Gateway exposes only archive-verified authorised Finance rows after fresh identity verification",async()=>{
+ const {meta,storage,service}=await setup(record({
+  signers:[{signerId:"row-1",signerName:"Authorised Signer",email:"one@example.org",status:"SIGNED",confirmed:true,flagged:false,amount:100000,currency:"TZS",paymentMethod:"bank_account",signedStorageId:"signed-one",signedHash:HASH}]
  }));
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
  const ctx={
-  firestore:meta,storage,
+  firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   authenticate:async()=>({uid:"finance-1",email:"finance@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
   resolvePaymentFinanceAuthority:async()=>true,
@@ -522,6 +567,7 @@ test("Gateway exposes the authorised Finance inbox only after fresh identity ver
  assert.equal(payload.ok,true);
  assert.equal(payload.tasks.length,1);
  assert.equal(payload.tasks[0].id,ID);
+ assert.equal(payload.tasks[0].readyRows,1);
 });
 
 
