@@ -92,10 +92,16 @@ async function authenticateEmulatorUser(){
 if(mode!=="mask-probe"){
  const root=createRoot(document.getElementById("root"));
  if(authoriserMode){
-  authenticateEmulatorUser().then(async()=>{
-   if(mode==="authoriser-fresh"||mode==="authoriser-forwarded"||mode==="authoriser")await signOut(auth);
+  const initialSignoutKey="irpa-payment-sheet-authoriser-initial-signout:"+mode;
+  if(sessionStorage.getItem(initialSignoutKey)==="1"){
    root.render(<EmailSigningReadOnlyPage token={emailLinkToken}/>);
-  }).catch(error=>root.render(<p role="alert">{error?.message||"Synthetic authoriser authentication failed."}</p>));
+  }else{
+   authenticateEmulatorUser().then(async()=>{
+    await signOut(auth);
+    sessionStorage.setItem(initialSignoutKey,"1");
+    root.render(<EmailSigningReadOnlyPage token={emailLinkToken}/>);
+   }).catch(error=>root.render(<p role="alert">{error?.message||"Synthetic authoriser authentication failed."}</p>));
+  }
  }else if(mode==="signer-authenticated"){
   authenticateEmulatorUser().then(()=>root.render(<PaymentSheetSigningPage signerToken={sheetId+".signer-one.test-token"}/>)).catch(error=>root.render(<p role="alert">{error?.message||"Synthetic payee authentication failed."}</p>));
  }else if(mode==="signer")root.render(<PaymentSheetSigningPage signerToken={sheetId+".signer-one.test-token"}/>);
