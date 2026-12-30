@@ -204,7 +204,7 @@ async function materializeApprovedAuthorization(ctx,actor,authorizationId) {
   const authorization=await ctx.firestore.get(COLLECTIONS.workflow,id);
   if(!authorization||authorization.workflowType!=="Authorization"||authorization.module!=="Authorization & Approvals"||
     authorization.status!=="Approved"||authorization.destinationPortal!=="Procurement Portal"||
-    !["Procurement Authorization","Procurement Request","RFQ / Supplier Sourcing"].includes(authorization.requestCategory))
+    !["Procurement Authorization","Procurement Request"].includes(authorization.requestCategory))
     throw fail("Only an approved Procurement Authorization / Request / RFQ workflow can generate a PR.",409,"PROCUREMENT_AUTHORIZATION_NOT_APPROVED");
   const decision=authorization.decisionRecord||{},approvedByUid=clean(decision.approverUid||authorization.approverUid);
   if(!isTeam(actor)&&approvedByUid!==actor.uid) throw fail("Only the approving officer or Procurement Team may materialize this approved authorization.",403,"PROCUREMENT_AUTHORIZATION_RECEIPT_FORBIDDEN");
@@ -363,7 +363,7 @@ export async function handleProcurementRoute(request,ctx) {
     if(method==="GET" && path==="/api/procurement/authorization-deliveries") {
       requireTeam(actor);
       const rows=await ctx.firestore.list(COLLECTIONS.workflow,"destinationPortal","Procurement Portal",100);
-      const accepted=["Procurement Authorization","Procurement Request","RFQ / Supplier Sourcing","Purchase Order Authorization","Contract / Agreement"];
+      const accepted=["Procurement Authorization","Procurement Request","Purchase Order Authorization","Contract / Agreement"];
       const deliveries=rows.filter(row=>row.workflowType==="Authorization" && row.status==="Approved" && accepted.includes(row.requestCategory))
         .sort((a,b)=>String(b.approvedAt||"").localeCompare(String(a.approvedAt||"")));
       return json({ok:true,deliveries},200,headers);
