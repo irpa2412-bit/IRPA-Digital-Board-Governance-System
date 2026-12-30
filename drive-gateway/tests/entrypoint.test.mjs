@@ -54,6 +54,16 @@ test("CORS preflight from production web app allows signing token header", async
   assert.match((r.headers.get("access-control-allow-headers") || "").toLowerCase(), /x-signing-token/);
 });
 
+test("CORS exposes the Payment Sheet PDF integrity header to the authenticated requester browser", async () => {
+  const r = await call("/api/payment-sheets/PAY-test1234/source.pdf", {
+    method:"OPTIONS",
+    env:{ESIGN_MODULE_ENABLED:"true", DRIVE_MOCK:"true"},
+    headers:{Origin:"https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev"}
+  });
+  assert.equal(r.status, 204);
+  assert.match((r.headers.get("access-control-expose-headers") || "").toLowerCase(), /x-document-sha256/);
+});
+
 test("regression: /health remains available", async () => {
   const r = await call("/health", {env:{ESIGN_MODULE_ENABLED:"false", DRIVE_MOCK:"true"}});
   assert.equal(r.status, 200);
