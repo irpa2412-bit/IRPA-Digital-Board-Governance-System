@@ -259,23 +259,16 @@ test("Finance Portfolio inactive register tabs use WCAG AA dark text on pale-gre
 });
 
 
-test("Procurement workflow-map cards use explicit WCAG AA colours in both states", () => {
+test("Procurement workflow-map buttons retain contrast over their light or navy card surfaces", () => {
   for (const [foreground, background] of [
-    ["#13213a", "#ffffff"],
-    ["#725400", "#ffffff"],
-    ["#46536a", "#ffffff"],
     ["#ffffff", "#13213a"],
+    ["#13213a", "#c89b2c"],
+    ["#13213a", "#e8edf5"],
     ["#f3d982", "#13213a"],
     ["#e3e9f4", "#13213a"]
   ]) assert.ok(contrast(foreground, background) >= 4.5, `${foreground} on ${background} must meet WCAG AA`);
-  for (const fragment of [
-    "procurement-stage-card",
-    "procurement-stage-card-active",
-    ".procurement-stage-title",
-    ".procurement-stage-action",
-    ".procurement-stage-description"
-  ]) assert.ok(css.includes(fragment), "Missing Procurement card contrast marker: " + fragment);
-  assert.match(css, /\.procurement-stage-card-active \.procurement-stage-title\s*\{[^}]*color: #ffffff !important;/s);
+  assert.match(css, /button\[aria-label\^="Stage "\]\s*\{[^}]*background-color: #13213a !important;[^}]*color: #ffffff !important;/s);
+  assert.match(css, /button\[aria-label\^="Stage "\] > span:nth-of-type\(2\)\s*\{[^}]*color: #f3d982 !important;/s);
 });
 
 test("connected institutional portal shortcuts stay visible and are not collapsed as workflow panes", () => {
