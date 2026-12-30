@@ -523,10 +523,11 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
   return Object.freeze({
     connectionStatus() { return publicConnectionStatus(config); },
     async getPaymentAccessDeclaration({ actor }) {
-      await requireFinance(actor);
+      const access = await requirePaymentAccess(actor);
       const id = await declarationRecordId(actor.uid);
       const record = await get(COLLECTIONS.audit, id);
       const email = clean(actor.email).toLowerCase();
+      const isExecutiveDirector = access.accessRole === "EXECUTIVE_DIRECTOR";
       return {
         required: true,
         version: KCB_PAYMENT_ACCESS_DECLARATION_VERSION,
@@ -535,11 +536,21 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
           record?.declarationVersion === KCB_PAYMENT_ACCESS_DECLARATION_VERSION &&
           clean(record?.email).toLowerCase() === email,
         acknowledgedAt: record?.acknowledgedAt || null,
-        email
+        email,
+        accessRole: access.accessRole,
+        permissions: {
+          viewBatches: true,
+          viewTransferRows: true,
+          finalAuthorise: isExecutiveDirector,
+          prepareBatches: !isExecutiveDirector,
+          checkBatches: !isExecutiveDirector,
+          initiateTransfers: !isExecutiveDirector,
+          importReconciliation: !isExecutiveDirector
+        }
       };
     },
     async acknowledgePaymentAccessDeclaration({ actor, version, accepted }) {
-      await requireFinance(actor);
+      await requirePaymentAccess(actor);
       if (accepted !== true) throw fail("Acknowledge the payment operations declaration before proceeding.", 422, "KCB_PAYMENT_DECLARATION_ACKNOWLEDGEMENT_REQUIRED");
       if (String(version || "") !== KCB_PAYMENT_ACCESS_DECLARATION_VERSION) throw fail("The payment operations declaration changed. Reload the current declaration and review it again.", 409, "KCB_PAYMENT_DECLARATION_VERSION_MISMATCH");
       const id = await declarationRecordId(actor.uid);
@@ -738,7 +749,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       return { ok: true, batch: summaryBatch(batch), transfers: attached.map(summaryTransfer) };
     },
     async listBatches({ actor }) {
-      await requireFinance(actor);
+      await requirePaymentAccess(actor);
       const batches = await firestore.list(COLLECTIONS.batches, "bank", "KCB Bank Tanzania", 100);
       const output = [];
       for (const batch of batches.slice(-100).reverse()) {
@@ -748,7 +759,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       return output;
     },
     async listTransfers({ actor, batchId }) {
-      await requireFinance(actor);
+      await requirePaymentAccess(actor);
       const batch = await get(COLLECTIONS.batches, batchId);
       if (!batch) throw fail("KCB transfer batch was not found.", 404, "KCB_BATCH_NOT_FOUND");
       const records = await Promise.all((batch.transferIds || []).map(id => get(COLLECTIONS.transfers, id)));
@@ -830,7 +841,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       return { ok: true, batch: summaryBatch(batch) };
     },
     async submitBatch({ actor, batchId, confirmationPhrase }) {
-      await requireFinance(actor);
+      const executiveDirector = await requireExecutiveDirectorHolder(actor);
       const batch = await get(COLLECTIONS.batches, batchId);
       if (!batch) throw fail("KCB transfer batch was not found.", 404, "KCB_BATCH_NOT_FOUND");
       if (batch.status !== "AWAITING_FINAL_AUTHORIZATION") {
@@ -838,7 +849,11 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       }
       const priorActors = [batch.createdByUid, batch.checkedByUid || batch.approvedByUid, batch.initiatedByUid].map(String);
       if (!batch.initiatedByUid || priorActors.includes(String(actor.uid))) {
-        throw fail("The final authoriser must be a fourth, distinct officer, separate from the preparer, checker and transfer initiator.", 403, "KCB_TRANSFER_AUTHORISER_NOT_INDEPENDENT");
+        throw fail("The Executive Director vote-holder must be a fourth, distinct person, separate from the preparer, checker and transfer initiator.", 403, "KCB_ED_VOTE_HOLDER_NOT_INDEPENDENT");
+      }
+      if (executiveDirector.authorityDelegationVerified === true ||
+          String(executiveDirector.authorityCapacity || "").toLowerCase() !== "holder") {
+        throw fail("An ED delegate or alternate cannot cast the reserved Executive Director payment vote.", 403, "KCB_ED_DELEGATE_CANNOT_CAST_FINAL_VOTE");
       }
       const requiredPhrase = "SEND " + String(batch.reference) + " " + String(batch.totalAmount) + " " + String(batch.currency);
       if (clean(confirmationPhrase) !== requiredPhrase) {
@@ -867,10 +882,20 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       }
       batch.authorisedByUid = String(actor.uid);
       batch.authorisedAt = clock().toISOString();
+      batch.authoriserRole = "Executive Director";
+      batch.authoriserCapacity = "HOLDER";
+      batch.authoritySourceCollection = executiveDirector.authoritySourceCollection || null;
+      batch.authoritySourceRecordId = executiveDirector.authoritySourceRecordId;
+      batch.authorityVerificationMethod = executiveDirector.verificationMethod || "Gateway current Executive Director office-holder verification";
+      batch.edFinalVote = true;
       await save(COLLECTIONS.batches, batchId, batch);
-      await appendAudit(batchId, "KCB_TRANSFER_BATCH_FINALLY_AUTHORISED", actor, {
+      await appendAudit(batchId, "KCB_TRANSFER_BATCH_ED_FINAL_VOTE_RECORDED", actor, {
         preparedByUid: batch.createdByUid, checkedByUid: batch.checkedByUid || batch.approvedByUid,
         initiatedByUid: batch.initiatedByUid, authorisedByUid: batch.authorisedByUid,
+        authoriserRole: batch.authoriserRole, authoriserCapacity: batch.authoriserCapacity,
+        authoritySourceCollection: batch.authoritySourceCollection,
+        authoritySourceRecordId: batch.authoritySourceRecordId,
+        authorityVerificationMethod: batch.authorityVerificationMethod,
         transferCount: batch.transferCount, totalAmount: batch.totalAmount, currency: batch.currency
       });
       const results = [];
@@ -896,6 +921,11 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         transfer.checkedByUid = String(batch.checkedByUid || batch.approvedByUid);
         transfer.initiatedByUid = String(batch.initiatedByUid);
         transfer.authorisedByUid = String(actor.uid);
+        transfer.authoriserRole = "Executive Director";
+        transfer.authoriserCapacity = "HOLDER";
+        transfer.authoritySourceCollection = executiveDirector.authoritySourceCollection || null;
+        transfer.authoritySourceRecordId = executiveDirector.authoritySourceRecordId;
+        transfer.edFinalVote = true;
         transfer.submittedByUid = String(actor.uid); transfer.submittingAt = clock().toISOString();
         await save(COLLECTIONS.transfers, transfer.id, transfer);
         try {
@@ -1018,7 +1048,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       return { ok: true, idempotent: false, reconciliation: summary, results };
     },
     async listReconciliations({ actor }) {
-      await requireFinance(actor);
+      await requirePaymentAccess(actor);
       const rows = await firestore.list(COLLECTIONS.reconciliations, "bank", "KCB Bank Tanzania", 100);
       return rows.slice(-100).reverse().map(item => ({ id: item.id, ...(item.summary || {}) }));
     }
