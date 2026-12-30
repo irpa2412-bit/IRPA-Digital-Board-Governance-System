@@ -278,7 +278,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     add(batch.rejectedByUid, participantRoleLabels.rejector);
     const sheet = await get(COLLECTIONS.sheets, String(batch.paymentSheetId || "")).catch(() => null);
     if (sheet) {
-      for (const uid of [sheet.ownerUid, sheet.requesterUid, sheet.requestedByUid, sheet.createdByUid]) {
+      for (const uid of [sheet.requesterUid, sheet.documentOwnerUid, sheet.authoriserUid, sheet.ownerUid, sheet.requestedByUid, sheet.createdByUid]) {
         add(uid, participantRoleLabels.requester);
       }
       for (const row of sheet.signers || []) {
