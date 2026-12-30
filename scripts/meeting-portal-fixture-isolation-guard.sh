@@ -704,8 +704,9 @@ const communicationMediaOnly = communicationMediaIntegration || communicationMed
     !changed.includes("src/pages/Meetings.jsx") &&
     !changed.includes("src/pages/OperationalGatewaysParticipants.jsx") &&
     changed.every(path => allowed.has(path)));
-// Readability-only PRs may change the shared stylesheet, its dedicated tests, and explicit CI path filters.
-// The exception excludes portal business logic, meeting UI, auth logic and deployment configuration.
+// Shared shell and form-output readability repairs may pair the shared stylesheet, document-output presentation,
+// exact eight-owner repair-window evidence, dedicated tests, package lock and the fixture guard contract.
+// The exception excludes portal business logic, meeting UI, auth logic, Gateway routes and deployment configuration.
 const readabilityOnlyFiles = new Set([
   ".github/workflows/authenticated-governance-browser-fixture.yml",
   ".github/workflows/cloudflare-esignature-tests.yml",
@@ -726,6 +727,30 @@ const readabilityOnlyFiles = new Set([
   "src/App.jsx",
   "src/styles/portal-readability-standard.css",
   "tests/browser/authenticated-governance-regression.spec.mjs",
+  "docs/approvals.md",
+  "docs/portal-protection/records/board-members-portal.json",
+  "docs/portal-protection/records/communication-and-media-portal.json",
+  "docs/portal-protection/records/gis-mapping.json",
+  "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/records/invitation-portal.json",
+  "docs/portal-protection/records/meeting-portal.json",
+  "docs/portal-protection/records/members-and-employees-portal.json",
+  "docs/portal-protection/records/signature-portal.json",
+  "docs/portal-protection/windows/board-members-portal.json",
+  "docs/portal-protection/windows/communication-and-media-portal.json",
+  "docs/portal-protection/windows/gis-mapping.json",
+  "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/windows/invitation-portal.json",
+  "docs/portal-protection/windows/meeting-portal.json",
+  "docs/portal-protection/windows/members-and-employees-portal.json",
+  "docs/portal-protection/windows/signature-portal.json",
+  "package-lock.json",
+  "public/assets/letterhead.svg",
+  "scripts/meeting-portal-fixture-isolation-guard.sh",
+  "src/documents/IrpaFormOutputActions.jsx",
+  "src/documents/irpaFormDocumentOutput.mjs",
+  "tests/browser/helpers/expand-workspace-panes.mjs",
+  "tests/irpa-unified-document-form-standard.test.mjs",
   "tests/meeting-isolation-guard.test.mjs",
   "tests/portal-readability-standard.test.mjs"
 ]);

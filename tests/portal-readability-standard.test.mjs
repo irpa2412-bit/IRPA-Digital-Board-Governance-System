@@ -279,3 +279,43 @@ test("connected institutional portal shortcuts stay visible and are not collapse
   assert.match(entry, /pane\.closest\(NEVER_COLLAPSE_PANE_SELECTOR\)/);
 });
 
+test("shared form-output readability repair is explicitly isolated from Meeting Portal runtime changes", () => {
+  const guard = fs.readFileSync(new URL("../scripts/meeting-portal-fixture-isolation-guard.sh", import.meta.url), "utf8");
+  const exactSharedPaths = [
+    "docs/approvals.md",
+    "docs/portal-protection/records/board-members-portal.json",
+    "docs/portal-protection/records/communication-and-media-portal.json",
+    "docs/portal-protection/records/gis-mapping.json",
+    "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+    "docs/portal-protection/records/invitation-portal.json",
+    "docs/portal-protection/records/meeting-portal.json",
+    "docs/portal-protection/records/members-and-employees-portal.json",
+    "docs/portal-protection/records/signature-portal.json",
+    "docs/portal-protection/windows/board-members-portal.json",
+    "docs/portal-protection/windows/communication-and-media-portal.json",
+    "docs/portal-protection/windows/gis-mapping.json",
+    "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
+    "docs/portal-protection/windows/invitation-portal.json",
+    "docs/portal-protection/windows/meeting-portal.json",
+    "docs/portal-protection/windows/members-and-employees-portal.json",
+    "docs/portal-protection/windows/signature-portal.json",
+    "package-lock.json",
+    "public/assets/letterhead.svg",
+    "scripts/meeting-portal-fixture-isolation-guard.sh",
+    "src/App.jsx",
+    "src/documents/IrpaFormOutputActions.jsx",
+    "src/documents/irpaFormDocumentOutput.mjs",
+    "src/styles/portal-readability-standard.css",
+    "tests/browser/helpers/expand-workspace-panes.mjs",
+    "tests/irpa-unified-document-form-standard.test.mjs",
+    "tests/portal-readability-standard.test.mjs"
+  ];
+  assert.match(guard, /const readabilityOnlyFiles = new Set\\(\\[/);
+  for (const path of exactSharedPaths) {
+    assert.ok(guard.includes(`"${path}"`), `missing exact shared readability allowlist path: ${path}`);
+  }
+  assert.match(guard, /changed\\.every\\(path => readabilityOnlyFiles\\.has\\(path\\)\\)/);
+  assert.match(guard, /!readabilityOnlyChange/);
+  assert.ok(!guard.includes('"src/pages/Meetings.jsx"'), "Meeting Portal runtime remains outside this shared repair exception");
+  assert.ok(!guard.includes('"drive-gateway/src/meetingServices.mjs"'), "Meeting Gateway runtime remains outside this shared repair exception");
+});
