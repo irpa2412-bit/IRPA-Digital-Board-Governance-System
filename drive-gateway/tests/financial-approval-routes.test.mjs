@@ -103,7 +103,7 @@ test("Executive Director can decide Finance management items without a delegatio
 });
 
 test("Executive Director can decide Procurement management items despite delegated-stage conflicts",async()=>{
- const h=harness({actor:"ed",employees:[employee("ed","Executive Director")],record:{status:"Pending Authorization",requestedByUid:"requester",financeApproverUid:"ed"}});
+ const h=harness({actor:"ed",employees:[employee("ed","Executive Director")],record:poReadyRecord({status:"Pending Authorization",requestedByUid:"requester",financeApproverUid:"ed"}),documents:poDocuments});
  const response=await h.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
  const result=await response.json();assert.equal(response.status,200);assert.equal(result.approverUid,"ed");
 });
@@ -263,7 +263,7 @@ test("Purchase Order approval accepts ED or a valid ED delegate and audits the e
  const edHarness=harness({actor:"ed",employees:[employee("ed","Executive Director")],record:poReadyRecord({status:"Pending Authorization",requestedByUid:"initiator"}),documents:poDocuments});
  const edResponse=await edHarness.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
  const edResult=await edResponse.json();assert.equal(edResponse.status,200);assert.equal(edResult.approverUid,"ed");
- const delegateHarness=harness({actor:"delegate",employees:[employee("ed","Executive Director"),employee("delegate","Finance Officer")],grants:[grant],record:{status:"Pending Authorization",requestedByUid:"initiator"}});
+ const delegateHarness=harness({actor:"delegate",employees:[employee("ed","Executive Director"),employee("delegate","Finance Officer")],grants:[grant],record:poReadyRecord({status:"Pending Authorization",requestedByUid:"initiator"}),documents:poDocuments});
  const delegateResponse=await delegateHarness.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
  const delegateResult=await delegateResponse.json();assert.equal(delegateResponse.status,200);assert.equal(delegateResult.grantId,"po-delegation");
  const update=delegateHarness.writes.find(x=>x.path==="procurementRequests/record");
