@@ -767,6 +767,7 @@ export async function handleKcbBankTransferRoute(request, ctx) {
   const requireUser = async () => {
     const user = await ctx.authenticate(request);
     if (!user?.uid || !user?.email || user.emailVerified !== true) throw fail("A signed-in, verified IRPA account is required.", 401, "AUTH_REQUIRED");
+    if (!String(user.firebaseClaims?.signInSecondFactor || "").trim()) throw fail("Every KCB bank-operation user must complete Firebase two-factor sign-in. Sign out and sign in again using an enrolled second factor.", 403, "KCB_BANK_OPERATIONS_2FA_REQUIRED");
     if (typeof ctx.verifyFreshEmail !== "function") throw fail("Fresh email verification is unavailable.", 503, "FRESH_EMAIL_VERIFICATION_UNAVAILABLE");
     return ctx.verifyFreshEmail(user);
   };
