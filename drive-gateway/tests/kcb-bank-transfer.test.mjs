@@ -250,3 +250,59 @@ test("KCB connection rejects non-KCB endpoint hosts", async () => {
     error => error.code === "KCB_BUNI_OAUTH_NOT_CONFIGURED"
   );
 });
+
+test("KCB bank operations fail closed unless the Firebase ID token proves a completed second factor", async () => {
+  const { store } = await makeService();
+  const context = {
+    authenticate: async () => ({ uid: "finance-user", email: "finance@example.org", emailVerified: true, firebaseClaims: {} }),
+    verifyFreshEmail: async user => user,
+    firestore: store.firestore, storage: store.storage,
+    resolvePaymentFinanceAuthority: async () => true
+  };
+  const response = await handleKcbBankTransferRoute(
+    new Request("https://gateway.example/api/kcb-bank-transfer/connection/status"),
+    context
+  );
+  assert.equal(response.status, 403);
+  const body = await response.json();
+  assert.equal(body.code, "BANK_OPERATIONS_2FA_REQUIRED");
+});
+
+test("ED bank operations register creates pending signatories and MFA-gated operator grants", async () => {
+  const { store } = await makeService();
+  const actor = {
+    uid: "executive-director", email: "ed@example.org", emailVerified: true,
+    firebaseClaims: { signInSecondFactor: "totp" },
+    verifyExecutiveDirector: async () => ({ verified: true, authorityRole: "Executive Director" })
+  };
+  const context = {
+    authenticate: async () => actor,
+    verifyFreshEmail: async user => user,
+    verifyBankOperatorIdentity: async uid => ({ uid, email: "officer@example.org", displayName: "IRPA Officer" }),
+    firestore: store.firestore, storage: store.storage,
+    resolvePaymentFinanceAuthority: async () => false
+  };
+  const signatoryResponse = await handleKcbBankTransferRoute(
+    new Request("https://gateway.example/api/kcb-bank-transfer/bank-operations/signatories", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ fullName: "Test Signatory", mandateDescription: "Joint signing mandate", effectiveFrom: "2026-12-31" })
+    }), context
+  );
+  assert.equal(signatoryResponse.status, 201);
+  const signatory = (await signatoryResponse.json()).signatory;
+  assert.equal(signatory.status, "PENDING_BANK_VERIFICATION");
+  assert.equal(signatory.bankMandateVerified, false);
+  assert.equal(signatory.operationalAuthority, false);
+
+  const operatorResponse = await handleKcbBankTransferRoute(
+    new Request("https://gateway.example/api/kcb-bank-transfer/bank-operations/operators", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ uid: "officer-uid-0001" })
+    }), context
+  );
+  assert.equal(operatorResponse.status, 201);
+  const operator = (await operatorResponse.json()).operator;
+  assert.equal(operator.status, "PENDING_2FA");
+  assert.equal(operator.permissionsActivated, false);
+  assert.deepEqual(operator.capabilities, ["BANK_OPERATIONS"]);
+});
