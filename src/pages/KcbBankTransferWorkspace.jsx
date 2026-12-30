@@ -1,0 +1,91 @@
+import React,{useCallback,useEffect,useState}from"react";
+import{auth}from"../firebase/config";
+import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
+
+function money(value,currency){return Number(value||0).toLocaleString("en-TZ",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+String(currency||"TZS")}
+function statusLabel(value){return String(value||"UNKNOWN").replace(/_/g," ")}
+export default function KcbBankTransferWorkspace(){
+ const[connection,setConnection]=useState(null),[batches,setBatches]=useState([]),[transfers,setTransfers]=useState({}),[reconciliations,setReconciliations]=useState([]);
+ const[paymentSheetId,setPaymentSheetId]=useState(""),[statementReference,setStatementReference]=useState(""),[csvText,setCsvText]=useState("");
+ const[loading,setLoading]=useState(true),[busy,setBusy]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState("");
+ const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
+ const request=useCallback(async(path,{method="GET",body}={})=>{
+  const user=auth.currentUser;if(!user)throw new Error("Sign in again with your registered IRPA account.");
+  if(!gateway)throw new Error("The secure Gateway is unavailable.");
+  const response=await fetch(gateway+path,{method,headers:{Authorization:"Bearer "+await user.getIdToken(true),Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined,credentials:"omit",cache:"no-store"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||data.ok!==true)throw new Error(data.error||"KCB Bank Transfer request failed.");
+  return data;
+ },[gateway]);
+ const load=useCallback(async({silent=false}={})=>{
+  if(!silent)setLoading(true);setError("");
+  try{
+   const[status,batchResult,reconciliationResult]=await Promise.all([
+    request("/api/kcb-bank-transfer/connection/status"),
+    request("/api/kcb-bank-transfer/batches"),
+    request("/api/kcb-bank-transfer/reconciliations")
+   ]);
+   setConnection(status);setBatches(batchResult.batches||[]);setReconciliations(reconciliationResult.reconciliations||[]);
+  }catch(e){setError(e?.message||"Unable to load KCB Bank Transfer workspace.");}
+  finally{if(!silent)setLoading(false);}
+ },[request]);
+ useEffect(()=>{void load();},[load]);
+ const withBusy=async(id,operation,success)=>{
+  setBusy(id);setError("");setMessage("");
+  try{const result=await operation();setMessage(success);await load({silent:true});return result;}
+  catch(e){setError(e?.message||"KCB Bank Transfer action failed.");}
+  finally{setBusy("");}
+ };
+ const testConnection=()=>withBusy("connection",()=>request("/api/kcb-bank-transfer/connection/test",{method:"POST",body:{}}),"KCB BUNI OAuth connection test passed. No funds were transferred.");
+ const prepareBatch=()=>withBusy("prepare",()=>request("/api/kcb-bank-transfer/batches",{method:"POST",body:{paymentSheetId:paymentSheetId.trim()}}),"KCB transfer batch prepared from current authorised Finance records.");
+ const loadTransfers=async batchId=>{
+  await withBusy("transfers:"+batchId,async()=>{const result=await request("/api/kcb-bank-transfer/batches/"+encodeURIComponent(batchId)+"/transfers");setTransfers(current=>({...current,[batchId]:result.transfers||[]}));return result;},"Transfer rows refreshed.");
+ };
+ const action=(batchId,actionName,body,success)=>withBusy(actionName+":"+batchId,()=>request("/api/kcb-bank-transfer/batches/"+encodeURIComponent(batchId)+"/"+actionName,{method:"POST",body:body||{}}),success);
+ const importStatement=()=>withBusy("statement",()=>request("/api/kcb-bank-transfer/reconciliation/import-csv",{method:"POST",body:{csvText,statementReference}}),"Bank statement imported. Review matched transfers and exceptions below.");
+ const refreshTransfer=transferId=>withBusy("status:"+transferId,()=>request("/api/kcb-bank-transfer/transfers/"+encodeURIComponent(transferId)+"/status",{method:"POST",body:{}}),"KCB transfer status refreshed.");
+ return <section className="panel" data-irpa-no-collapse data-kcb-bank-transfer="true" aria-label="KCB Bank Transfer and Reconciliation">
+  <div className="panel-header"><div><span className="eyebrow">FINANCE → KCB BANK</span><h2>KCB Bank Transfer & Reconciliation</h2><p className="panel-description">Prepare bank-transfer batches from Gateway-verified authorised Payment Sheet rows, require independent Finance approval, submit through KCB BUNI, and reconcile bank confirmations against the Finance transfer register.</p></div><button type="button" className="secondary-button" disabled={loading} onClick={()=>load()}>{loading?"Refreshing…":"Refresh"}</button></div>
+  {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
+  {message&&<div className="success-message action-feedback" role="status">{message}</div>}
+  <div className="dashboard-grid">
+   <div className="stat-card"><span>Bank</span><strong>KCB Tanzania</strong><small>KCB BUNI business integration</small></div>
+   <div className="stat-card"><span>Connection state</span><strong>{connection?statusLabel(connection.state):"Loading"}</strong><small>{connection?.environment||"Environment not configured"}</small></div>
+   <div className="stat-card"><span>OAuth credentials</span><strong>{connection?.credentialsConfigured?"Configured":"Not configured"}</strong><small>Secret values are never displayed</small></div>
+   <div className="stat-card"><span>Transfer contract</span><strong>{connection?.transferContractConfigured?"Configured":"Awaiting KCB API mapping"}</strong><small>Subscribed Tanzania funds-transfer API</small></div>
+  </div>
+  <div className="auth-message" style={{marginBottom:14}}>
+   <strong>Connection readiness:</strong> {connection?.state==="READY_FOR_CONNECTION_TEST"?"KCB BUNI connection test is available.": "The bank connection remains disabled until the KCB-issued endpoint, OAuth credentials and official transfer/status API mapping are configured."}
+   {connection?.missing?.length>0&&<div className="table-subtext" style={{marginTop:6}}>Required server configuration: {connection.missing.join(" · ")}</div>}
+   <div className="table-subtext" style={{marginTop:6}}>OAuth test validates connectivity only. A successful API submission is not proof of payment; PAID requires a verified KCB status enquiry or matched bank statement.</div>
+  </div>
+  <div className="form-actions" style={{marginBottom:18}}>
+   <button type="button" className="secondary-button" disabled={busy==="connection"||!connection?.oauthReady} onClick={testConnection}>{busy==="connection"?"Testing…":"Test KCB connection"}</button>
+  </div>
+  <div className="form-grid">
+   <label className="form-field"><span className="finance-field-label">Authorised Payment Sheet ID</span><input value={paymentSheetId} onChange={e=>setPaymentSheetId(e.target.value)} placeholder="Enter the Finance archive Payment Sheet ID"/></label>
+   <div className="form-field"><span className="finance-field-label">Prepare transfer batch</span><button type="button" disabled={busy==="prepare"||!paymentSheetId.trim()} onClick={prepareBatch}>{busy==="prepare"?"Preparing…":"Prepare KCB bank-transfer batch"}</button></div>
+  </div>
+  <p className="panel-description">Only authorised, confirmed, unflagged bank-account rows with intact signed and archive hashes are eligible. Payee account numbers are retained encrypted and never shown in this batch list.</p>
+  <div className="table-wrapper"><table><thead><tr><th>Batch reference</th><th>Payment Sheet</th><th>Transfers</th><th>Total</th><th>State</th><th>Approval</th><th>Actions</th></tr></thead><tbody>
+   {loading?<tr><td colSpan="7">Loading transfer batches…</td></tr>:batches.length?batches.map(batch=><tr key={batch.id}>
+    <td><strong>{batch.reference}</strong><div className="table-subtext">{batch.id}</div></td><td>{batch.paymentSheetId}</td><td>{batch.transferCount}</td><td>{money(batch.totalAmount,batch.currency)}</td><td><span className="status-badge">{statusLabel(batch.status)}</span></td><td>{batch.approvedByUid?"Second-person approved":"—"}</td>
+    <td><div className="form-actions">
+     <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={()=>loadTransfers(batch.id)}>View rows</button>
+     {batch.status==="DRAFT"&&<button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={()=>action(batch.id,"submit-for-approval",{},"Batch submitted for independent Finance approval.")}>Submit for approval</button>}
+     {batch.status==="AWAITING_SECOND_APPROVAL"&&<><button type="button" disabled={Boolean(busy)} onClick={()=>action(batch.id,"approve",{decision:"APPROVE"},"Batch independently approved.")}>Approve</button><button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={()=>action(batch.id,"approve",{decision:"REJECT"},"Batch rejected.")}>Reject</button></>}
+     {batch.status==="APPROVED"&&<button type="button" disabled={Boolean(busy)||!connection?.transferReady} onClick={()=>action(batch.id,"submit",{},"Batch submitted to KCB BUNI. Individual transfers remain pending until bank confirmation.")}>Submit to KCB</button>}
+    </div></td>
+   </tr>):<tr><td colSpan="7">No KCB bank-transfer batches have been prepared.</td></tr>}
+  </tbody></table></div>
+  {Object.entries(transfers).map(([batchId,rows])=><div key={batchId} style={{marginTop:14}}><h3>Transfer rows — {batchId}</h3><div className="table-wrapper"><table><thead><tr><th>Payee</th><th>Amount</th><th>Transfer state</th><th>Bank reference</th><th>Reconciliation</th><th>Action</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td>{row.payee}</td><td>{money(row.amount,row.currency)}</td><td><span className="status-badge">{statusLabel(row.status)}</span></td><td>{row.bankReference||"Not yet returned"}</td><td>{statusLabel(row.reconciliationStatus)}</td><td><button type="button" className="secondary-button" disabled={Boolean(busy)||!["PROCESSING","UNKNOWN"].includes(row.status)} onClick={()=>refreshTransfer(row.id)}>Check KCB status</button></td></tr>)}</tbody></table></div></div>)}
+  <div style={{marginTop:20}}><h3>Bank statement reconciliation</h3><p className="panel-description">Import the KCB statement using the canonical columns shown below. Only exact settled debit matches by IRPA transfer reference, amount and currency are marked PAID; all other rows are exceptions for Finance review.</p>
+   <p className="table-subtext">irpaReference,bankReference,amount,currency,direction,status,transactionDate</p>
+   <label className="form-field"><span className="finance-field-label">Statement reference</span><input value={statementReference} onChange={e=>setStatementReference(e.target.value)} placeholder="KCB statement or settlement reference"/></label>
+   <label className="form-field"><span className="finance-field-label">KCB statement CSV</span><textarea value={csvText} onChange={e=>setCsvText(e.target.value)} rows={6} placeholder={"irpaReference,bankReference,amount,currency,direction,status,transactionDate\nIRPA-...,KCB-...,25000,TZS,DEBIT,SETTLED,2026-12-31T10:00:00Z"}/></label>
+   <div className="form-actions"><button type="button" disabled={Boolean(busy)||!csvText.trim()} onClick={importStatement}>{busy==="statement"?"Importing…":"Import and reconcile statement"}</button></div>
+  </div>
+  <div style={{marginTop:16}}><h3>Reconciliation history</h3><div className="table-wrapper"><table><thead><tr><th>Statement</th><th>Imported</th><th>Rows</th><th>Matched</th><th>Exceptions</th></tr></thead><tbody>{reconciliations.length?reconciliations.map(row=><tr key={row.id}><td>{row.statementReference||row.id}</td><td>{row.importedAt||"—"}</td><td>{row.rows}</td><td>{row.matched}</td><td>{row.exceptions}</td></tr>):<tr><td colSpan="5">No bank statements have been reconciled.</td></tr>}</tbody></table></div></div>
+  <p className="panel-description" style={{marginTop:14}}>The workflow does not schedule recurring transfers, retry uncertain bank submissions, bypass KCB signatory controls, or mark an instruction paid on submission. Production release remains disabled until KCB issues IRPA’s production subscription and credentials.</p>
+ </section>;
+}
