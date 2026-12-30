@@ -17,7 +17,7 @@ function contrastRatio(foreground,background){
 }
 
 test("declaration gates NORMAL and PAYMENT SHEET signing choices and their palettes",async({page})=>{
- await page.setViewportSize({width:390,height:844});
+ await page.setViewportSize(test.info().project.name==="laptop-1440x900"?{width:1440,height:900}:{width:390,height:844});
  await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:true,requesterRole:"IT Specialist"})}));
  await page.goto("/tests/browser/signature-type-palette-harness.html?signerOnly=false");
  const gate=page.getByTestId("signature-type-gate");
@@ -41,7 +41,7 @@ test("declaration gates NORMAL and PAYMENT SHEET signing choices and their palet
   scrollWidth:el.scrollWidth,
   clientWidth:el.clientWidth
  }));
- expect(mobileLayout.columns.trim().split(/\s+/)).toHaveLength(1);
+ expect(mobileLayout.columns.trim().split(/\s+/)).toHaveLength(test.info().project.name==="laptop-1440x900"?2:1);
  expect(mobileLayout.scrollWidth).toBeLessThanOrEqual(mobileLayout.clientWidth+1);
 
  const normalVisual=await normalChoice.locator(".signature-type-choice__card").evaluate(el=>({
@@ -82,7 +82,7 @@ test("declaration gates NORMAL and PAYMENT SHEET signing choices and their palet
 });
 
 test("an IT Specialist with an active Employee Register role can see and open the Payment Sheet palette",async({page})=>{
- await page.setViewportSize({width:390,height:844});
+
  await page.route("**/api/payment-sheets/palette-access",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:true,requesterRole:"IT Specialist"})}));
  await page.goto("/tests/browser/signature-type-palette-harness.html");
  await page.getByTestId("signature-type-declaration").locator("input").check();
