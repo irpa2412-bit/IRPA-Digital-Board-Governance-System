@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolvePaymentEmailSigningRoute } from "../src/utils/paymentSheetEmailRoute.mjs";
-import { resolvePaymentSheetRoute } from "../src/utils/signature/paymentSheetRoute.mjs";
+import { resolvePaymentSheetRoute, buildPaymentRequesterRouteUrl } from "../src/utils/signature/paymentSheetRoute.mjs";
 
 test("ordinary Signature Portal navigation keeps the existing workspace",()=>{
  assert.equal(resolvePaymentSheetRoute("?portal=Signature%20Platform"),null);
@@ -121,4 +121,19 @@ test("payee links remain login-free and authoriser links open through authentica
  assert.match(authoriser,/authoriser\/access-declaration/);
  assert.ok(inbox.includes('sheetId?gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser/open"'));
  assert.ok(payee.includes("Authorization:\"Bearer \"+idToken"),"the requester/owner collection still requires Firebase authentication");
+});
+
+test("payer confirmation provides a working handoff to the authenticated requester authorisation route",()=>{
+ const sheetId="sheet_12345678";
+ const url=buildPaymentRequesterRouteUrl(sheetId);
+ const parsed=new URL(url,"https://irpa.invalid");
+ assert.equal(parsed.searchParams.get("portal"),"Signature Platform");
+ assert.deepEqual(resolvePaymentSheetRoute(parsed.search),{mode:"requester",sheetId});
+ assert.throws(()=>buildPaymentRequesterRouteUrl("invalid"));
+ const payer=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
+ const portal=readFileSync(new URL("../src/pages/SignaturePlatformWithUpload.jsx",import.meta.url),"utf8");
+ assert.match(payer,/OPEN REQUESTER AUTHORISATION WORKFLOW/);
+ assert.match(payer,/buildPaymentRequesterRouteUrl\(ownerSheetId\)/);
+ assert.ok(portal.includes('route?.mode==="requester"'));
+ assert.ok(portal.includes('<PaymentSheetRequesterPage sheetId={route.sheetId}/>'));
 });

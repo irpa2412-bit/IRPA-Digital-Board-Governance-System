@@ -15,6 +15,15 @@ export function resolvePaymentSheetRoute(search="") {
  return null;
 }
 
+export function buildPaymentRequesterRouteUrl(sheetId="") {
+ const id=String(sheetId||"").trim();
+ if(!/^[A-Za-z0-9_-]{8,80}$/.test(id))throw new Error("A valid Payment Sheet ID is required to open the requester workflow.");
+ const params=new URLSearchParams();
+ params.set("portal","Signature Platform");
+ params.set("paymentRequesterSheet",id);
+ return "/?"+params.toString();
+}
+
 export function resolvePaymentEmailSigningRoute(token="") {
  const value=String(token||"").trim();
  const ownerPrefix="irpa-payment-owner.";
