@@ -260,10 +260,10 @@
   }
 }
 
-/* Generic Signature Platform panels retain the app's dark-green surface.
-   Use the matching light muted token for explanatory paragraphs on that
-   surface; the declaration and payment palette cards keep their own colors. */
-.signature-portal-scope .panel:not(.signature-type-selection):not(.signature-confidential-payment-workspace) p {
+/* Only dark-green Signature Platform panels use the light muted paragraph
+   token. ControlledDocumentUpload owns a white panel surface, so exclude it
+   at the source instead of trying to override the inherited paragraph color. */
+.signature-portal-scope .panel:not(.signature-type-selection):not(.signature-confidential-payment-workspace):not(.controlled-document-upload-panel) p {
   color: #b9cdc4 !important;
   -webkit-text-fill-color: #b9cdc4 !important;
   opacity: 1 !important;
@@ -278,11 +278,3 @@
   opacity: 1 !important;
 }
 
-/* The controlled upload panel is a light surface even when the surrounding
-   Signature Platform uses the dark-green theme. Keep its explanatory copy
-   dark enough to satisfy WCAG AA on white. */
-.signature-portal-scope .controlled-document-upload-panel .panel-description {
-  color: #435b4f !important;
-  -webkit-text-fill-color: #435b4f !important;
-  opacity: 1 !important;
-}
