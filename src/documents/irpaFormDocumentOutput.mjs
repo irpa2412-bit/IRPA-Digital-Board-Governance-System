@@ -68,8 +68,8 @@ async function loadLetterheadPng() {
     image.src = objectUrl;
     await image.decode();
     const canvas = document.createElement("canvas");
-    canvas.width = 1588;
-    canvas.height = 2246;
+    canvas.width = 3176;
+    canvas.height = 4492;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Canvas is unavailable for IRPA letterhead rendering.");
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
@@ -273,7 +273,8 @@ export async function buildIrpaFormWorkbook({
     ...(status ? [["Status", status]] : []),
     ["PARTICULARS", "DETAILS"],
   ];
-  const includeAmountWords = /invoice|voucher|imprest|payment|expense claim/i.test(String(title || ""));\n  const amountFieldIndex = includeAmountWords ? entries.findIndex(field => /^(amount|estimated amount)$/i.test(field.label)) : -1;
+  const includeAmountWords = /invoice|voucher|imprest|payment|expense claim/i.test(String(title || ""));
+  const amountFieldIndex = includeAmountWords ? entries.findIndex(field => /^(amount|estimated amount)$/i.test(field.label)) : -1;
   const dateFieldIndex = entries.findIndex(field => /^date$/i.test(field.label) || /^date$/i.test(field.name));
   const amountField = amountFieldIndex >= 0 ? entries[amountFieldIndex] : null;
   const currencyField = entries.find(field => /^currency$/i.test(field.label));
@@ -416,7 +417,8 @@ export async function buildIrpaFormPdf({
   };
 
   newPage();
-  const amountFieldIndex = entries.findIndex(field => /^(amount|estimated amount)$/i.test(field.label));
+  const includeAmountWords = /invoice|voucher|imprest|payment|expense claim/i.test(String(title || ""));
+  const amountFieldIndex = includeAmountWords ? entries.findIndex(field => /^(amount|estimated amount)$/i.test(field.label)) : -1;
   const dateFieldIndex = entries.findIndex(field => /^date$/i.test(field.label) || /^date$/i.test(field.name));
   const amountField = amountFieldIndex >= 0 ? entries[amountFieldIndex] : null;
   const currencyField = entries.find(field => /^currency$/i.test(field.label));
