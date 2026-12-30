@@ -1,3 +1,4 @@
+/* global IntersectionObserver */
 import { expect } from "@playwright/test";
 
 const PANE_SELECTOR = ".panel, .module-panel, .welcome-panel";
