@@ -247,6 +247,70 @@ async function materializeApprovedAuthorization(ctx,actor,authorizationId) {
   return {request:record,idempotent:false};
 }
 
+async function sendProcurementFinanceHandoff(ctx,actor,id) {
+  const record=await getRequest(ctx,id);
+  if(record.status==="Sent to Finance"&&record.financeTransactionId)
+    return {financeTransactionId:record.financeTransactionId,financeArchiveUidLink:record.financeArchiveUidLink||null,idempotent:true};
+  requireStatus(record,"Finance Handoff");
+  if(!record.prNumber||!record.poNumber||!record.authorizedByUid||!record.authorizedAt||!record.selectedQuotationNumber)
+    throw fail("Finance handoff requires the generated PR, selected evaluated quotation, generated PO and independent PO authorization.");
+  const vendor=record.vendorId?await getVendor(ctx,record.vendorId):null;
+  if(!vendor) throw fail("Finance handoff is missing the selected registered supplier.");
+  vendorEligible(vendor);
+  const required=Number(record.quotationRequiredCount||methodConfig(record.procurementMethod).default);
+  if(record.quotations.length!==required) throw fail("Finance handoff requires all "+required+" registered quotations/tender documents.");
+  if(!record.deliveryNote?.fileId||record.deliveryNote.verificationStatus!=="Approved") throw fail("Finance handoff requires an approved delivery note.");
+  if(!record.invoice?.fileId||record.invoice.verificationStatus!=="Approved") throw fail("Finance handoff requires an approved invoice.");
+  if(!record.originatingFafId||!record.budgetLineUid) throw fail("Finance handoff requires the linked approved FAF and canonical Budget Line UID.");
+  const transactionId="PROC-"+id,now=stamp(ctx),existingTransaction=await ctx.firestore.get(COLLECTIONS.financeTransactions,transactionId);
+  if(existingTransaction&&existingTransaction.procurementRequestId!==id) throw fail("Finance transaction reference collision detected.",409,"FINANCE_REFERENCE_COLLISION");
+  const evidence=[
+    ...record.quotations.map((q,i)=>({key:"quotation-"+(i+1),fileId:q.fileId,fileName:q.fileName,fileHash:q.fileHash,vendorUid:q.vendorUid,vendorNumber:q.vendorNumber,vendorName:q.vendorName})),
+    {key:"delivery-note",fileId:record.deliveryNote.fileId,fileName:record.deliveryNote.fileName},
+    {key:"invoice",fileId:record.invoice.fileId,fileName:record.invoice.fileName}
+  ];
+  const financeArchiveUidLink=record.procurementArchiveUidLink||record.deliveryNote.archiveUidLink||null;
+  const transaction={
+    title:"Procurement Payment — "+record.title,reference:record.poNumber,amount:Number(record.estimatedAmount||0),currency:record.currency||"TZS",
+    date:now.slice(0,10),description:"Procurement payment request. Evidence package: "+record.requestNumber+"; PR "+record.prNumber+"; PO "+record.poNumber+".",
+    payee:record.vendorName,transactionType:"Procurement Payment",costCentre:record.department,procurementRequestId:id,
+    procurementInitiatorUid:record.poInitiatorUid||record.requestedByUid,poInitiatorUid:record.poInitiatorUid||null,
+    poInitiatorGrantId:record.poInitiatorGrantId||null,poInitiatorRuleVersion:record.poInitiatorRuleVersion||null,
+    poStageApproverUids:[record.authorizedByUid||record.approverUid].filter(Boolean),
+    procurementRequestNumber:record.requestNumber,procurementPrNumber:record.prNumber,procurementPoNumber:record.poNumber,
+    procurementEvidence:{quotations:record.quotations,deliveryNote:record.deliveryNote,invoice:record.invoice},
+    financeArchiveUidLink,financeEvidence:evidence,sourceModule:"Procurement",
+    budgetLineUid:record.budgetLineUid,originatingFafId:record.originatingFafId,
+    originatingFafReference:record.originatingFafReference||null,originatingAuthorizationId:record.originatingAuthorizationId||null,
+    status:"Pending Approval",workflowStage:"Payment Processing",createdByUid:actor.uid,
+    createdAt:existingTransaction?.createdAt||now,updatedAt:now,recordOrigin:"PRODUCTION"
+  };
+  if(!existingTransaction) await ctx.firestore.create(COLLECTIONS.financeTransactions,transactionId,transaction);
+  const traceId="FIN-TRACE-Procurement-"+id,existingTrace=await ctx.firestore.get(COLLECTIONS.financeTrace,traceId);
+  const trace={
+    traceReference:"IRPA-TRACE-"+(record.requestNumber||id),sourceModule:"Procurement",sourceRecordId:id,
+    sourceReference:record.requestNumber||id,procurementRequestId:id,procurementRequestNumber:record.requestNumber||null,
+    procurementPrNumber:record.prNumber||null,procurementPoNumber:record.poNumber||null,payee:transaction.payee,
+    amount:Number(record.estimatedAmount||0),authorizationStatus:"Authorized",
+    authorizationReference:record.originatingAuthorizationReference||record.requestNumber||null,
+    authorizedByUid:record.authorizedByUid||record.centralAuthorizationApprovedByUid||record.approverUid||null,
+    authorizedByName:record.authorizedByName||record.centralAuthorizationApprovedByName||null,
+    authorizedByRole:record.authorizedByRole||null,authorizedAt:record.authorizedAt||record.centralAuthorizationApprovedAt||null,
+    handoffStatus:"Handoff Received",paymentStatus:"Pending Authorization",workflowStage:"Payment Processing",
+    financeTransactionId:transactionId,financeArchiveUidLink,evidenceCount:evidence.length,
+    originatingFafId:record.originatingFafId,budgetLineUid:record.budgetLineUid,
+    handedOffByUid:actor.uid,handedOffAt:now,createdAt:existingTrace?.createdAt||now,updatedAt:now
+  };
+  if(existingTrace) await ctx.firestore.update(COLLECTIONS.financeTrace,traceId,trace);
+  else await ctx.firestore.create(COLLECTIONS.financeTrace,traceId,trace);
+  await ctx.firestore.update(COLLECTIONS.requests,id,{
+    status:"Sent to Finance",financeTransactionId:transactionId,financeStatus:"Pending Approval",
+    financeArchiveUidLink,financeEvidence:evidence,sentToFinanceByUid:actor.uid,sentToFinanceAt:now,updatedAt:now
+  });
+  await audit(ctx,actor,"PROCUREMENT_SENT_TO_FINANCE",COLLECTIONS.requests,id,{financeTransactionId:transactionId,financeArchiveUidLink,evidenceCount:evidence.length,traceId});
+  return {financeTransactionId:transactionId,financeArchiveUidLink,evidenceCount:evidence.length,idempotent:false};
+}
+
 async function enrichRecords(ctx,requests) {
   return Promise.all(requests.map(async record => {
     const quotes=await ctx.firestore.list(COLLECTIONS.quotations,"requestId",record.id,20).catch(()=>[]);
@@ -626,6 +690,14 @@ export async function handleProcurementRoute(request,ctx) {
       const evidence={...record[type],verificationStatus:decision,verificationNotes:notes,verifiedByUid:actor.uid,verifiedByName:actor.displayName,verifiedAt:stamp(ctx)};
       await ctx.firestore.update(COLLECTIONS.requests,id,{[type]:evidence,status:next,updatedAt:stamp(ctx)});
       await audit(ctx,actor,"PROCUREMENT_"+type.toUpperCase()+"_VERIFIED",COLLECTIONS.requests,id,{decision,nextStatus:next,notes});
+      if(type==="invoice"&&decision==="Approved") {
+        try {
+          const handoff=await sendProcurementFinanceHandoff(ctx,actor,id);
+          return json({ok:true,status:"Sent to Finance",financeHandoff:"COMPLETED",...handoff},200,headers);
+        } catch(error) {
+          return json({ok:true,status:"Finance Handoff",financeHandoff:"BLOCKED",handoffError:error?.message||"Finance handoff is waiting for an outstanding control."},200,headers);
+        }
+      }
       return json({ok:true,status:next},200,headers);
     }
 
@@ -633,68 +705,8 @@ export async function handleProcurementRoute(request,ctx) {
       requireTeam(actor);
       const id=safeId(body?.requestId);
       if(!id) throw fail("A procurement request ID is required.");
-      const record=await getRequest(ctx,id);
-      if(record.status==="Sent to Finance" && record.financeTransactionId) return json({ok:true,id:record.financeTransactionId,idempotent:true},200,headers);
-      requireStatus(record,"Finance Handoff");
-      if(!record.prNumber||!record.poNumber||!record.authorizedByUid||!record.authorizedAt||!record.selectedQuotationNumber)
-        throw fail("Finance handoff requires the registered PR, selected evaluated quotation, generated PO and independent PO authorization.");
-      const selectedVendor=record.vendorId?await getVendor(ctx,record.vendorId):null;
-      if(!selectedVendor) throw fail("Finance handoff is missing the selected registered supplier.");
-      vendorEligible(selectedVendor);
-      const required=Number(record.quotationRequiredCount||methodConfig(record.procurementMethod).default);
-      if(record.quotations.length!==required) throw fail("Finance handoff requires all "+required+" registered quotations/tender documents.");
-      if(!record.deliveryNote?.fileId||record.deliveryNote.verificationStatus!=="Approved") throw fail("Finance handoff requires an approved delivery note.");
-      if(!record.invoice?.fileId||record.invoice.verificationStatus!=="Approved") throw fail("Finance handoff requires an approved invoice.");
-      const transactionId="PROC-"+id;
-      const now=stamp(ctx);
-      const existingTransaction=await ctx.firestore.get(COLLECTIONS.financeTransactions,transactionId);
-      if(existingTransaction && existingTransaction.procurementRequestId!==id)
-        throw fail("Finance transaction reference collision detected.",409,"FINANCE_REFERENCE_COLLISION");
-      const evidence=[
-        ...record.quotations.map((q,i)=>({key:"quotation-"+(i+1),fileId:q.fileId,fileName:q.fileName,fileHash:q.fileHash,vendorUid:q.vendorUid,vendorNumber:q.vendorNumber,vendorName:q.vendorName})),
-        {key:"delivery-note",fileId:record.deliveryNote.fileId,fileName:record.deliveryNote.fileName},
-        {key:"invoice",fileId:record.invoice.fileId,fileName:record.invoice.fileName}
-      ];
-      const financeArchiveUidLink=record.procurementArchiveUidLink||record.deliveryNote.archiveUidLink||null;
-      const transaction={
-        title:"Procurement Payment — "+record.title,reference:record.poNumber,amount:Number(record.estimatedAmount||0),
-        date:now.slice(0,10),description:"Procurement payment request. Evidence package: "+record.requestNumber+"; PR "+record.prNumber+"; PO "+record.poNumber+".",
-        payee:record.vendorName||record.quotations.find(q=>q.quotationNumber===Number(record.selectedQuotationNumber))?.vendorName||"Supplier selected in procurement evaluation",
-        transactionType:"Procurement Payment",costCentre:record.department,procurementRequestId:id,
-        procurementInitiatorUid:record.poInitiatorUid||record.requestedByUid,poInitiatorUid:record.poInitiatorUid||null,
-        poInitiatorGrantId:record.poInitiatorGrantId||null,poInitiatorRuleVersion:record.poInitiatorRuleVersion||null,
-        poStageApproverUids:[record.authorizedByUid||record.approverUid].filter(Boolean),
-        procurementRequestNumber:record.requestNumber,procurementPrNumber:record.prNumber,procurementPoNumber:record.poNumber,
-        procurementEvidence:{quotations:record.quotations,deliveryNote:record.deliveryNote,invoice:record.invoice},
-        financeArchiveUidLink,financeEvidence:evidence,sourceModule:"Procurement",
-        budgetLineUid:record.budgetLineUid||null,originatingFafId:record.originatingFafId||null,
-        originatingAuthorizationId:record.originatingAuthorizationId||null,
-        status:"Pending Approval",workflowStage:"Payment Processing",createdByUid:actor.uid,
-        createdAt:existingTransaction?.createdAt||now,updatedAt:now,recordOrigin:"PRODUCTION"
-      };
-      if(!existingTransaction) await ctx.firestore.create(COLLECTIONS.financeTransactions,transactionId,transaction);
-      const traceId="FIN-TRACE-Procurement-"+id;
-      const existingTrace=await ctx.firestore.get(COLLECTIONS.financeTrace,traceId);
-      const trace={
-        traceReference:"IRPA-TRACE-"+(record.requestNumber||id),sourceModule:"Procurement",sourceRecordId:id,
-        sourceReference:record.requestNumber||id,procurementRequestId:id,procurementRequestNumber:record.requestNumber||null,
-        procurementPrNumber:record.prNumber||null,procurementPoNumber:record.poNumber||null,payee:transaction.payee,
-        amount:Number(record.estimatedAmount||0),authorizationStatus:"Authorized",
-        authorizationReference:record.approvalReference||record.requestNumber||null,
-        authorizedByUid:record.authorizedByUid||record.approverUid||null,authorizedByName:record.authorizedByName||null,
-        authorizedByRole:record.authorizedByRole||null,authorizedAt:record.authorizedAt||null,
-        handoffStatus:"Handoff Received",paymentStatus:"Pending Authorization",workflowStage:"Payment Processing",
-        financeTransactionId:transactionId,financeArchiveUidLink,evidenceCount:evidence.length,
-        handedOffByUid:actor.uid,handedOffAt:now,createdAt:existingTrace?.createdAt||now,updatedAt:now
-      };
-      if(existingTrace) await ctx.firestore.update(COLLECTIONS.financeTrace,traceId,trace);
-      else await ctx.firestore.create(COLLECTIONS.financeTrace,traceId,trace);
-      await ctx.firestore.update(COLLECTIONS.requests,id,{
-        status:"Sent to Finance",financeTransactionId:transactionId,financeStatus:"Pending Payment",
-        financeArchiveUidLink,financeEvidence:evidence,sentToFinanceByUid:actor.uid,sentToFinanceAt:now,updatedAt:now
-      });
-      await audit(ctx,actor,"PROCUREMENT_SENT_TO_FINANCE",COLLECTIONS.requests,id,{financeTransactionId:transactionId,financeArchiveUidLink,evidenceCount:evidence.length,traceId});
-      return json({ok:true,id:transactionId,financeArchiveUidLink,evidenceCount:evidence.length},201,headers);
+      const handoff=await sendProcurementFinanceHandoff(ctx,actor,id);
+      return json({ok:true,...handoff},handoff.idempotent?200:201,headers);
     }
 
     if(method==="POST" && path==="/api/procurement/requests/pr/register") {
