@@ -178,12 +178,12 @@ test("controlled-document destination portals remain aligned with the approved V
 
 
 test("form document output omits unpopulated optional fields and keeps the three output actions readable", () => {
-  assert.match(output, /return entries\\.filter\\(field => hasFormValue\\(field\\.value\\)\\)/);
-  assert.match(output, /canvas\\.width = 3176/);
-  assert.match(output, /canvas\\.height = 4492/);
+  assert.match(output, /return entries\.filter\(field => hasFormValue\(field\.value\)\)/);
+  assert.match(output, /canvas\.width = 3176/);
+  assert.match(output, /canvas\.height = 4492/);
   assert.match(outputActions, /minHeight: 48/);
   assert.match(outputActions, /fontSize: 14/);
-  assert.match(readabilityCss, /\\.irpa-form-output-actions > button \\{[\\s\\S]*?background: #155b3b !important/);
-  assert.match(readabilityCss, /\\.irpa-form-output-actions > button:focus-visible/);
+  assert.match(readabilityCss, /\.irpa-form-output-actions > button \{[\s\S]*?background: #155b3b !important/);
+  assert.match(readabilityCss, /\.irpa-form-output-actions > button:focus-visible/);
   assert.match(readabilityCss, /@media \\(max-width: 600px\\)[\\s\\S]*?\\.irpa-form-output-actions > button/);
 });
