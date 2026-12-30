@@ -26,6 +26,9 @@ async function authenticateEmulatorUser(){
  if(!update.ok)throw new Error((await update.json().catch(()=>({}))).error||"Firebase Auth emulator could not verify the synthetic test account.");
  await credential.user.reload();
  if(credential.user.emailVerified!==true)throw new Error("Synthetic test account is not email-verified in the emulator.");
+ // Reauthenticate after verification so the Gateway receives a fresh auth_time claim.
+ credential=await signInWithEmailAndPassword(auth,syntheticEmail,syntheticPassword);
+ await credential.user.getIdToken(true);
  return credential.user;
 }
 const root=createRoot(document.getElementById("root"));
