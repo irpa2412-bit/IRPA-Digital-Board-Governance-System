@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createKcbBankTransferService, handleKcbBankTransferRoute } from "../src/kcbBankTransfer.mjs";
+import { createKcbBankTransferService, handleKcbBankTransferRoute, runKcbPaymentReminderSchedule } from "../src/kcbBankTransfer.mjs";
 import { encryptPaymentParticulars, sha256Hex } from "../src/paymentSheet.mjs";
 
 const ID = "PAYMENTSHEET-TEST-01";
@@ -273,6 +273,43 @@ test("all assigned payment officers receive stage notices and outstanding remind
   const nextDay = await service.dispatchOutstandingReminders({ actor: { uid: "finance-reviewer", email: "reviewer@example.org", emailVerified: true } });
   assert.equal(nextDay.emailsAccepted, 3);
   assert.equal(sentEmails.length, 10);
+});
+
+test("scheduled KCB reminder runner emails outstanding participants through the restricted module context", async () => {
+  let instant = new Date("2026-12-31T10:00:00.000Z");
+  const { service, store, sentEmails } = await makeService({ now: () => instant });
+  const maker = { uid: "finance-maker", email: "maker@example.org", emailVerified: true };
+  const checker = { uid: "finance-checker", email: "checker@example.org", emailVerified: true };
+  const prepared = await service.prepareBatch({ actor: maker, paymentSheetId: ID });
+  await service.submitForApproval({ actor: maker, batchId: prepared.batch.id });
+  await service.approveBatch({ actor: checker, batchId: prepared.batch.id, decision: "APPROVE" });
+  assert.equal(sentEmails.length, 4);
+  instant = new Date("2027-01-01T11:00:00.000Z");
+  const scheduled = await runKcbPaymentReminderSchedule({
+    firestore: store.firestore,
+    storage: store.storage,
+    audit: { write: async () => ({ ok: true }) },
+    kcbBuni: {},
+    paymentSheetEncryptionKey: SECRET,
+    resolvePaymentFinanceAuthority: async () => false,
+    resolvePaymentStaffEmail: async uid => ({
+      email: String(uid).replace(/^finance-/, "") + "@example.org",
+      emailVerified: true,
+      disabled: false
+    }),
+    mailer: { sendPaymentNotice: async message => {
+      sentEmails.push(structuredClone(message));
+      return { accepted: true, messageId: "scheduled-trial-" + sentEmails.length };
+    }},
+    clock: () => instant
+  });
+  assert.equal(scheduled.batchesExamined, 1);
+  assert.equal(scheduled.emailsAccepted, 2);
+  assert.equal(scheduled.emailFailures, 0);
+  assert.equal(sentEmails.length, 6);
+  const auditRows = await store.firestore.list("financeBankTransferAudit");
+  assert.ok(auditRows.some(row => row.event === "KCB_OUTSTANDING_PAYMENT_REMINDERS_DISPATCHED" &&
+    row.actorUid === "GATEWAY_SCHEDULER" && row.dispatchSource === "SCHEDULED_WORKER"));
 });
 
 test("reconciliation marks PAID only on an exact settled debit match", async () => {
