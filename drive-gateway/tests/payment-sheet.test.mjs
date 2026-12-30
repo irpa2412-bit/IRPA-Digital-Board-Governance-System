@@ -564,7 +564,7 @@ test("payment-sheet dispatch continues for payees when no current authoriser is 
 });
 
 
-test("failed payment-sheet invitations can be retried without resending accepted signer or authoriser links",async()=>{
+test("failed payment-sheet invitations can be retried without sending authoriser links",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret},now:()=>new Date("2026-12-26T09:00:00Z")});
  const input=preparedManifest(),source=await sourcePdf(1),pages=preparedPngPages(input,1);
  const prepared=await service.prepareFromRequesterPngPages({input,sourceBytes:source,requester:{uid:"owner-1"},preparedPages:pages});
@@ -582,8 +582,8 @@ test("failed payment-sheet invitations can be retried without resending accepted
  assert.equal(second.status,"INVITATIONS_SENT");
  assert.deepEqual(second.signers.map(item=>item.status),["SENT","ALREADY_SENT"]);
  assert.equal(second.ownerCollectionLinkStatus,"SENT");
- assert.equal(attempts.length,6,"initial dispatch sends two payee links, one owner link and one identifier-only authoriser link; retry sends only the failed payee and owner links");
- assert.equal(attempts.filter(item=>item.startsWith("authoriser:")).length,1,"the identifier-only authoriser sign-in link is delivered once and not resent on retry");
+ assert.equal(attempts.length,5,"initial dispatch sends two payee links and one owner link; retry sends only the failed payee and owner links");
+ assert.equal(attempts.filter(item=>item.startsWith("authoriser:")).length,0,"authoriser delivery is deferred until the requester explicitly sends for authorisation");
  assert.equal(attempts.filter(item=>item==="signer:two@example.org").length,1);
  assert.equal(attempts.filter(item=>item==="signer:one@example.org").length,2);
  assert.equal(attempts.filter(item=>item==="owner:owner@example.org").length,2);

@@ -1,4 +1,4 @@
-import { createPaymentSheetService, PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION } from "./paymentSheet.mjs";
+import { createPaymentSheetService, PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION, sha256Hex } from "./paymentSheet.mjs";
 
 const MAX_UPLOAD_BYTES=30*1024*1024;
 const MAX_SOURCE_BYTES=10*1024*1024;
@@ -68,9 +68,10 @@ export async function handlePaymentSheetRoute(request,ctx){
  const authorisationMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authorisation$/);
  const authoriserOpenMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/open$/);
  const authoriserDocumentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/document\.pdf$/);
- const authoriserNoticeResendMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/notices\/([A-Za-z0-9_-]{1,100})\/resend$/);
  const authoriserDeclarationMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/access-declaration$/);
  const authoriserAssignmentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser$/);
+ const authoriserSendMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/send$/);
+ const authoriserRevokeMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/revoke$/);
  const sendMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/send$/);
  const legacyCopyMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signer-copy\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const openMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/open$/);
@@ -155,14 +156,21 @@ export async function handlePaymentSheetRoute(request,ctx){
     const result=await service.acceptAuthoriserAccessDeclaration({id:authoriserDeclarationMatch[1],actor:user,authority,declaration:body});
     return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
    }
-   if(method==="POST"&&authoriserNoticeResendMatch){
+   if(method==="POST"&&authoriserRevokeMatch){
+    const user=await requireFreshUser(ctx,request);
+    const result=await withPaymentSheetLock(ctx,authoriserRevokeMatch[1],()=>service.revokeAuthoriserAssignment({id:authoriserRevokeMatch[1],actor:user}));
+    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+   }
+   if(method==="POST"&&authoriserSendMatch){
     const user=await requireFreshUser(ctx,request);
     if(typeof ctx.resolvePaymentSheetAuthoriserEmail!=="function")throw fail("The Employee Register and ED delegation resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
-    const assigned=await ctx.firestore.get("paymentSheets",authoriserNoticeResendMatch[1]);
-    if(!assigned)throw fail("Payment Sheet not found.",404,"PAYMENT_SHEET_NOT_FOUND");
-    const authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(String(assigned.authoriserEmail||""));
     const sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
-    const result=await withPaymentSheetLock(ctx,authoriserNoticeResendMatch[1],()=>service.retryAuthoriserNotice({id:authoriserNoticeResendMatch[1],signerId:authoriserNoticeResendMatch[2],actor:user,authoriserResolution,sendLink,appUrl:ctx.appUrl}));
+    const result=await withPaymentSheetLock(ctx,authoriserSendMatch[1],async()=>{
+      const assigned=await ctx.firestore.get("paymentSheets",authoriserSendMatch[1]);
+      if(!assigned)throw fail("Payment Sheet not found.",404,"PAYMENT_SHEET_NOT_FOUND");
+      const authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(String(assigned.authoriserEmail||""));
+      return service.sendAuthoriserForAuthorization({id:authoriserSendMatch[1],actor:user,authoriserResolution,sendLink,appUrl:ctx.appUrl});
+    });
     return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
    }
    if(method==="POST"&&authoriserAssignmentMatch){
@@ -171,8 +179,7 @@ export async function handlePaymentSheetRoute(request,ctx){
    if(typeof ctx.resolvePaymentSheetAuthoriserEmail!=="function")throw fail("The Employee Register and ED delegation resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
    const authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(body.email);
    if(authoriserResolution?.authorised===true&&String(authoriserResolution.uid||"")===String(user.uid||""))throw fail("The requester cannot authorise their own Payment Sheet. Choose another current ED-authorised person.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
-   const sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
-   const result=await withPaymentSheetLock(ctx,authoriserAssignmentMatch[1],()=>service.assignAuthoriser({id:authoriserAssignmentMatch[1],actor:user,email:body.email,authoriserResolution,sendLink,appUrl:ctx.appUrl}));
+   const result=await withPaymentSheetLock(ctx,authoriserAssignmentMatch[1],()=>service.assignAuthoriser({id:authoriserAssignmentMatch[1],actor:user,email:body.email,reason:body.reason,authoriserResolution}));
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="GET"&&path==="/api/payment-sheets/palette-access"){
@@ -185,12 +192,7 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);
    const requester=await requireRegisteredRequester(ctx,user);
    let body;try{body=await request.json();}catch{throw fail("Structured payment-sheet entries are invalid.");}
-   let authoriserResolution={authorised:false,reasonCode:"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE"};
-   if(typeof ctx.resolvePaymentSheetAuthoriserEmail==="function"){
-    try{authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(body.authoriserEmail)||authoriserResolution;}
-    catch(error){authoriserResolution={authorised:false,reasonCode:String(error?.code||"PAYMENT_SHEET_AUTHORISER_AUTHORITY_UNAVAILABLE")};}
-   }
-   const result=await service.createStructured({input:body,requester,authoriserResolution});
+   const result=await service.createStructured({input:body,requester});
    return json(result,201,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&preparePath){
@@ -329,7 +331,13 @@ export async function handlePaymentSheetRoute(request,ctx){
      const record=await ctx.firestore.get("paymentSheets",authorisationMatch[1]);
      if(record?.documentType!=="PAYMENT_SHEET"||record.authoriserStatus!=="ASSIGNED"||String(record.authoriserUid||"")!==String(user.uid||"")||String(record.authoriserEmail||"").trim().toLowerCase()!==String(user.email||"").trim().toLowerCase())throw fail("The signed-in UID is not the selected authoriser for this Payment Sheet.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
      if(String(record.requesterUid||"")===String(user.uid||"")||String(record.documentOwnerUid||"")===String(user.uid||""))throw fail("The requester/document owner cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
-     return service.authoriseRows({id:authorisationMatch[1],actor:user,authority,decisions:body.decisions,signature:body.signature,appUrl:ctx.appUrl});
+     const profile=await ctx.firestore.get("signatureProfiles",String(user.uid));
+     if(!profile||String(profile.uid||"")!==String(user.uid)||String(profile.email||"").trim().toLowerCase()!==String(user.email||"").trim().toLowerCase()||String(profile.status||"").toLowerCase()!=="active")throw fail("An active Signature Profile owned by the signed-in authoriser UID is required.",403,"PAYMENT_SHEET_SIGNATURE_PROFILE_REQUIRED");
+     const signatureUrl=String(profile.signatureUrl||"");
+     if(!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(signatureUrl)||!/^[a-f0-9]{64}$/i.test(String(profile.signatureSha256||"")))throw fail("The signed-in authoriser’s saved Signature Profile specimen is invalid.",403,"PAYMENT_SHEET_SIGNATURE_PROFILE_INVALID");
+     const signatureBytes=Uint8Array.from(atob(signatureUrl.slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
+     if(await sha256Hex(signatureBytes)!==String(profile.signatureSha256).toLowerCase())throw fail("The signed-in authoriser’s saved Signature Profile hash does not match.",403,"PAYMENT_SHEET_SIGNATURE_PROFILE_HASH_MISMATCH");
+     return service.authoriseRows({id:authorisationMatch[1],actor:user,authority,decisions:body.decisions,signature:{type:"drawn",value:signatureUrl},signatureProfileUid:String(profile.uid),appUrl:ctx.appUrl});
     });
     return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
    }
@@ -363,8 +371,7 @@ export async function handlePaymentSheetRoute(request,ctx){
   if(method==="POST"&&signMatch){
    let body;try{body=await request.json();}catch{throw fail("Payment-sheet signature payload is invalid.");}
    const sendOwnerNotice=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
-   const sendAuthoriserNotice=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
-   const result=await withPaymentSheetLock(ctx,signMatch[1],()=>service.signPaymentRow({id:signMatch[1],signerId:signMatch[2],sessionToken:String(body.sessionToken||request.headers.get("X-Payment-Session")||""),signature:body.signature,consent:body.consent,confirmParticulars:body.confirmParticulars===true,particularsVersion:body.particularsVersion,sendOwnerNotice,sendAuthoriserNotice,resolveAuthoriserUid:ctx.resolvePaymentSheetAuthoriserUid,appUrl:ctx.appUrl}));
+   const result=await withPaymentSheetLock(ctx,signMatch[1],()=>service.signPaymentRow({id:signMatch[1],signerId:signMatch[2],sessionToken:String(body.sessionToken||request.headers.get("X-Payment-Session")||""),signature:body.signature,consent:body.consent,confirmParticulars:body.confirmParticulars===true,particularsVersion:body.particularsVersion,sendOwnerNotice,appUrl:ctx.appUrl}));
    return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="GET"&&collectionMatch){
