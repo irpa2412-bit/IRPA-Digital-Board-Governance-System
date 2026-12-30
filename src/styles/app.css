@@ -11140,6 +11140,7 @@ html, body, #root { min-width:0; max-width:100%; }
   align-items: center;
   gap: 13px;
   min-width: 0;
+  order: 0;
 }
 #root .app-shell .main-area > header.topbar .portal-header-logo {
   display: block;
