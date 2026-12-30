@@ -309,6 +309,9 @@ export async function expandAllWorkspacePanes(page) {
     if (!fullyInViewport) {
       throw new Error("The pane EXPAND control could not be brought fully into the viewport: " + JSON.stringify(viewportDiagnostic));
     }
+    // Re-resolve the locator after app scroll/layout effects, then use
+    // Playwright's native scroll on the current control before asserting.
+    await toggle.scrollIntoViewIfNeeded();
     await expect(toggle, "the pane EXPAND control must be inside the viewport").toBeInViewport();
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");

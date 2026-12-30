@@ -9,6 +9,7 @@ import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmat
 const panel={width:"calc(100% - 24px)",maxWidth:1100,boxSizing:"border-box",margin:"14px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
 const input={width:"100%",boxSizing:"border-box",padding:9,border:"1px solid var(--border)",borderRadius:7,background:"var(--surface)",color:"var(--text)"};
+const statusText={color:"#f4f8f6",WebkitTextFillColor:"#f4f8f6",opacity:1};
 
 export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
  const [available,setAvailable]=useState(false),[authority,setAuthority]=useState(null),[tasks,setTasks]=useState([]),[availabilityReason,setAvailabilityReason]=useState("Sign in to check whether you have Payment Sheet authorisation tasks.");
@@ -102,16 +103,16 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
    </div>
    <button type="button" style={button} onClick={()=>void refresh()} disabled={loading||Boolean(busyId)}>Refresh</button>
   </div>
-  {loading&&<p role="status">Checking pending authorisations…</p>}
-  {error&&<p role="alert">{error}</p>}
-  {signatureProfileError&&<p role="alert">{signatureProfileError}</p>}
-  {message&&<p role="status">{message}</p>}
-  {!loading&&!available&&<p role="status" data-testid="payment-sheet-authorisation-empty-reason">{availabilityReason}</p>}
-  {!loading&&available&&tasks.length===0&&<p role="status" data-testid="payment-sheet-authorisation-empty-reason">No signed signer rows are currently awaiting your decision. This authorisation pane remains open; refresh to check again.</p>}
+  {loading&&<p role="status" style={statusText}>Checking pending authorisations…</p>}
+  {error&&<p role="alert" style={statusText}>{error}</p>}
+  {signatureProfileError&&<p role="alert" style={statusText}>{signatureProfileError}</p>}
+  {message&&<p role="status" style={statusText}>{message}</p>}
+  {!loading&&!available&&<p role="status" style={statusText} data-testid="payment-sheet-authorisation-empty-reason">{availabilityReason}</p>}
+  {!loading&&available&&tasks.length===0&&<p role="status" style={statusText} data-testid="payment-sheet-authorisation-empty-reason">No signed signer rows are currently awaiting your decision. This authorisation pane remains open; refresh to check again.</p>}
   {tasks.map(task=><article key={task.id} style={{marginTop:14,padding:12,border:"1px solid var(--border)",borderRadius:9,background:"var(--surface)"}}>
    <h3 style={{margin:"0 0 4px"}}>{task.title}</h3>
    <p style={{margin:"0 0 10px",opacity:.78}}>{task.period} · Reference {task.id} · {task.status}</p>
-   {documentUrls[task.id]?<iframe title={"Complete signed Payment Sheet "+task.id} src={documentUrls[task.id]} style={{width:"100%",height:"min(70vh,760px)",border:"1px solid var(--border)",borderRadius:8,background:"#fff"}}/>:<p role="status">{documentErrors[task.id]||"Loading the complete signed Payment Sheet for review…"}</p>}
+   {documentUrls[task.id]?<iframe title={"Complete signed Payment Sheet "+task.id} src={documentUrls[task.id]} style={{width:"100%",height:"min(70vh,760px)",border:"1px solid var(--border)",borderRadius:8,background:"#fff"}}/>:<p role="status" style={statusText}>{documentErrors[task.id]||"Loading the complete signed Payment Sheet for review…"}</p>}
    <div style={{display:"grid",gap:10}}>
     {task.rows.map(row=>{
      const value=decisions[task.id]?.[row.signerId]||{decision:"",reason:""};
