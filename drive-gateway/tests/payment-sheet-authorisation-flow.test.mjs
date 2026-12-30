@@ -13,11 +13,16 @@ test("authoriser selection does not send; only the explicit requester send actio
  assert.equal(sends,0);assert.equal((await meta.get("paymentSheets",ID)).authoriserLinkDeliveryStatus,"NOT_SENT");
  const sent=await service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},authoriserResolution:resolution,sendLink:async message=>{sends++;assert.equal(message.email,"ed@example.org");return{accepted:true};},appUrl:"https://irpa.example.org"});
  assert.equal(sends,1);assert.equal(sent.authoriserLinkDeliveryStatus,"SENT");assert.equal(sent.resend,false);
- const resent=await service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},authoriserResolution:resolution,sendLink:async message=>{sends++;assert.equal(message.email,"ed@example.org");assert.match(message.link,/emailSignToken=irpa-payment-authoriser\\./);return{accepted:true};},appUrl:"https://irpa.example.org"});
+ const resent=await service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},authoriserResolution:resolution,sendLink:async message=>{sends++;assert.equal(message.email,"ed@example.org");assert.ok(message.link.includes("emailSignToken=irpa-payment-authoriser."));return{accepted:true};},appUrl:"https://irpa.example.org"});
  assert.equal(sends,2,"the requester may resend the existing authoriser link while the decision is pending");
  assert.equal(resent.resend,true);assert.equal(resent.sendAttempt,2);
  const saved=await meta.get("paymentSheets",ID);assert.equal(saved.authoriserLinkDeliveryStatus,"SENT");assert.equal(saved.authoriserLinkSendAttempts,2);
  assert.ok(saved.audit.some(item=>item.event==="PAYMENT_SHEET_AUTHORISATION_EMAIL_RESENT"));
+ await assert.rejects(()=>service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},authoriserResolution:resolution,sendLink:async()=>{throw Object.assign(new Error("SMTP unavailable"),{code:"SMTP_TEMPORARY_FAILURE"});},appUrl:"https://irpa.example.org"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_DELIVERY_FAILED");
+ const afterFailedResend=await meta.get("paymentSheets",ID);
+ assert.equal(afterFailedResend.authoriserLinkDeliveryStatus,"SENT","a failed reminder must not invalidate the previously delivered authoriser link");
+ assert.equal(afterFailedResend.authoriserLinkFailureCode,"SMTP_TEMPORARY_FAILURE");
+ assert.ok(afterFailedResend.audit.some(item=>item.event==="PAYMENT_SHEET_AUTHORISATION_EMAIL_RESEND_FAILED"));
 });
 test("authoriser receives complete signed payment documents and payment particulars after declaration",async()=>{
  const {service}=await setup(),result=await service.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority});
