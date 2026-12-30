@@ -966,7 +966,7 @@ function syncPaneControlState(pane, heading) {
   if (!bar || !title || !button) return;
   const collapsed = pane.classList.contains(COLLAPSED_CLASS);
   title.textContent = heading.text;
-  bar.setAttribute("aria-label", "Toggle " + heading.text + " pane");
+  bar.setAttribute("aria-label", "Collapse or expand " + heading.text + " section");
   title.setAttribute("aria-level", heading.level);
   title.setAttribute("aria-hidden", String(!collapsed));
   button.textContent = collapsed ? "EXPAND" : "COLLAPSE";
@@ -991,6 +991,7 @@ function ensurePaneControl(pane, nextId) {
     bar.className = BAR_CLASS;
     bar.dataset.irpaPaneCollapseRibbon = "true";
     bar.setAttribute("role", "group");
+    bar.setAttribute("aria-roledescription", "Workspace pane controls");
     bar.setAttribute("tabindex", "0");
     const title = document.createElement("span");
     title.className = TITLE_CLASS;
