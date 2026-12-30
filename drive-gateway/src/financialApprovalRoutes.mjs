@@ -218,11 +218,14 @@ export function createFinancialApprovalRouter(deps) {
       if(isProcurementApproval) {
         const isPrAuthorization=String(record.status)==="Pending Procurement Authorization";
         if(!isPrAuthorization&&String(record.status)!=="Pending Authorization")return json({ok:false,error:"Procurement or Purchase Order authorisation is not open.",code:"PO_APPROVAL_STAGE_CLOSED"},409,headers);
-        if(!isPrAuthorization) await assertSelectedProcurementVendor(record,env,token);
         const initiatorUid=clean(record.requestedByUid||record.initiatorUid);
         if(record.initiatorGrantId&&initiatorUid){const live=await canInitiate({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",employeeId:initiatorUid,deps:resolverDeps,env});if(!live.allowed){await patch(env,token,"procurementRequests/"+recordId,{reassignmentRequired:true,initiatorEligibilityStatus:"REASSIGNMENT_REQUIRED",initiatorEligibilityCheckedAt:new Date().toISOString()});return json({ok:false,error:"The original initiator is no longer eligible. The request is flagged for reassignment; it has not been deleted.",code:"INITIATOR_REASSIGNMENT_REQUIRED"},409,headers);}}
         const financeApproverUids=[record.financeApproverUid,...(Array.isArray(record.financeApproverUids)?record.financeApproverUids:[])].filter(Boolean);
         const eligible=await assertApproverEligible({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",requesterId:initiatorUid,approverId:uid,deps:resolverDeps,env,context:{initiatorUid,financeApproverUids}});
+        // Resolve the registered supplier and selected quotation only after authority
+        // checks, so unauthorised callers receive the correct denial without learning
+        // whether a PO's vendor/quotation selection exists.
+        if(!isPrAuthorization) await assertSelectedProcurementVendor(record,env,token);
         const now=new Date().toISOString();
         if(isPrAuthorization) {
           if(record.prNumber) return json({ok:true,status:"Quotations Required",prNumber:record.prNumber,idempotent:true},200,headers);
@@ -270,8 +273,8 @@ export function createFinancialApprovalRouter(deps) {
         return json({ok:true,status:"PO Generation",approverUid:uid,initiatorUid,grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,auditId},200,headers);
       }
       if(String(record.status)!=="PO Generation")return json({ok:false,error:"Purchase Order generation is not open.",code:"PO_INITIATION_STAGE_CLOSED"},409,headers);
-      await assertSelectedProcurementVendor(record,env,token);
       const initiator=await assertInitiatorEligible({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",employeeId:uid,deps:resolverDeps,env});
+      await assertSelectedProcurementVendor(record,env,token);
       const response=await fetchFn("https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT_ID+"/databases/(default)/documents:beginTransaction",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({options:{readWrite:{}}})});
       if(!response.ok)throw new Error("Unable to begin the Purchase Order number transaction.");
       const {transaction}=await response.json();
