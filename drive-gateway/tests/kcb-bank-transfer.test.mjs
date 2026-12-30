@@ -13,7 +13,7 @@ function memoryStore() {
   const firestore = {
     async get(collection, id) { return structuredClone(records.get(key(collection, id)) || null); },
     async list(collection, field, value, limit = 100) {
-      return [...records.entries()].filter(([k, row]) => k.startsWith(collection + "/") && row[field] === value)
+      return [...records.entries()].filter(([k, row]) => k.startsWith(collection + "/") && (field === undefined || field === null || String(field) === "" || row[field] === value))
         .map(([, row]) => structuredClone(row)).slice(0, limit);
     },
     async create(collection, id, fields) {
@@ -97,6 +97,21 @@ test("KCB OAuth connection test uses the documented client-credentials flow and 
   assert.equal(called.init.body, "grant_type=client_credentials");
   assert.match(called.init.headers.Authorization, /^Basic /);
   assert.equal(called.init.headers.Authorization.includes("sandbox-secret"), false);
+});
+
+test("authorised Payment Sheets appear in the Finance handoff destination without disclosing bank details", async () => {
+  const { service } = await makeService();
+  const sheets = await service.eligibleSheets({
+    actor: { uid: "finance-reviewer", email: "reviewer@example.org", emailVerified: true }
+  });
+  assert.equal(sheets.length, 1);
+  assert.equal(sheets[0].id, ID);
+  assert.equal(sheets[0].eligibleRows, 1);
+  assert.equal(sheets[0].blockedRows, 0);
+  assert.equal(sheets[0].destinationOffice, "Finance");
+  assert.equal(sheets[0].destinationQueue, "AUTHORISED_PAYMENT_SHEETS");
+  assert.equal(sheets[0].status, "READY_FOR_TRANSFER_BATCH");
+  assert.equal(JSON.stringify(sheets).includes("000123456789"), false);
 });
 
 test("prepares encrypted transfer instructions and enforces independent Finance batch approval", async () => {
