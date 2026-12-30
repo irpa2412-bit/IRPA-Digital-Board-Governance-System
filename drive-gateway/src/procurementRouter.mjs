@@ -206,6 +206,28 @@ export async function handleProcurementRoute(request,ctx) {
       return json({ok:true,scores:rows},200,headers);
     }
 
+    if(method==="POST" && path==="/api/procurement/vendors/migrate-identifiers") {
+      requireTeam(actor);
+      const existing=await ctx.firestore.list(COLLECTIONS.vendors,undefined,undefined,100);
+      const migrated=[];
+      for(const vendor of existing) {
+        const patch={};
+        const vendorUid=clean(vendor.vendorUid)||("IRPA-VUID-"+String(vendor.id).toUpperCase().replace(/[^A-Z0-9]/g,""));
+        const vendorNumber=clean(vendor.vendorNumber||vendor.vendorRegistrationNumber) ||
+          await ctx.firestore.nextNumber("vendorRegistrationNumber","IRPA-VSP");
+        if(!vendor.vendorUid) patch.vendorUid=vendorUid;
+        if(!vendor.vendorNumber) patch.vendorNumber=vendorNumber;
+        if(!vendor.vendorRegistrationNumber) patch.vendorRegistrationNumber=vendorNumber;
+        if(Object.keys(patch).length) {
+          patch.updatedAt=stamp(ctx);
+          await ctx.firestore.update(COLLECTIONS.vendors,vendor.id,patch);
+          await audit(ctx,actor,"PROCUREMENT_VENDOR_IDENTIFIERS_MIGRATED",COLLECTIONS.vendors,vendor.id,{vendorUid:patch.vendorUid||vendor.vendorUid,vendorNumber:patch.vendorNumber||vendor.vendorNumber||vendor.vendorRegistrationNumber});
+          migrated.push({id:vendor.id,vendorUid:patch.vendorUid||vendor.vendorUid,vendorNumber:patch.vendorNumber||vendor.vendorNumber||vendor.vendorRegistrationNumber});
+        }
+      }
+      return json({ok:true,migratedCount:migrated.length,migrated},200,headers);
+    }
+
     if(method==="POST" && path==="/api/procurement/vendors") {
       const name=clean(body?.name);
       if(!name) throw fail("Vendor / service provider name is required.");
@@ -312,6 +334,32 @@ export async function handleProcurementRoute(request,ctx) {
       else await ctx.firestore.create(COLLECTIONS.probation,probationId,probationRecord);
       await audit(ctx,actor,"PROCUREMENT_VENDOR_REINSTATED_TO_PROBATION",COLLECTIONS.vendors,vendorId,{reason,probationEndsAt:ends});
       return json({ok:true,status:"Probation",probationEndsAt:ends},200,headers);
+    }
+
+    if(method==="POST" && path==="/api/procurement/vendors/complete-probation") {
+      requireTeam(actor); requireProcurementManager(actor);
+      const vendorId=safeId(body?.vendorId),reason=clean(body?.reason);
+      if(!vendorId||reason.length<12) throw fail("A vendor and a documented probation completion recommendation are required.");
+      const vendor=await getVendor(ctx,vendorId);
+      if(vendorClass(vendor)!=="Probation") throw fail("Only a vendor currently on probation can complete probation.",409,"VENDOR_NOT_ON_PROBATION");
+      const started=asDate(vendor.probationStartedAt),nowDate=new Date(stamp(ctx));
+      if(!started||nowDate<monthAfter(started,PROBATION_MONTHS)) throw fail("The three-month probation period has not elapsed.",409,"VENDOR_PROBATION_PERIOD_ACTIVE");
+      const scores=await ctx.firestore.list(COLLECTIONS.scores,"vendorId",vendorId,30);
+      const qualifies=scores.some(score=>Number(score.totalScore)>=BLACKLIST_THRESHOLD && asDate(score.scoredAt||score.createdAt) && asDate(score.scoredAt||score.createdAt)>=started);
+      if(!qualifies) throw fail("Probation completion requires a recorded post-reinstatement annual score of at least 6/10.",409,"VENDOR_PROBATION_SCORE_REQUIRED");
+      const now=stamp(ctx);
+      await ctx.firestore.update(COLLECTIONS.vendors,vendorId,{
+        status:"Approved",performanceStatus:"Active",probationCompletedAt:now,
+        probationCompletedByUid:actor.uid,probationCompletedByName:actor.displayName,
+        probationCompletionReason:reason,updatedAt:now
+      });
+      const probationId=vendorId+"_"+started.getFullYear();
+      const probation=await ctx.firestore.get(COLLECTIONS.probation,probationId);
+      if(probation) await ctx.firestore.update(COLLECTIONS.probation,probationId,{
+        status:"Completed",completedAt:now,completedByUid:actor.uid,completionReason:reason,updatedAt:now
+      });
+      await audit(ctx,actor,"PROCUREMENT_VENDOR_PROBATION_COMPLETED",COLLECTIONS.vendors,vendorId,{reason,completedAt:now});
+      return json({ok:true,status:"Active",completedAt:now},200,headers);
     }
 
     if(method==="POST" && path==="/api/procurement/requests") {
