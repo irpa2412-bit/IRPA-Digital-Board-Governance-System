@@ -198,6 +198,12 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   });
   assert.equal(signed.status,200);
   assert.equal((await signed.json()).status,"SIGNED");
+  const requesterNotice=mail.filter(item=>item.kind==="requester-notice"&&item.email==="requester@example.org").at(-1);
+  assert.ok(requesterNotice,"payee signing notifies the requester");
+  const requesterUrl=new URL(requesterNotice.link);
+  assert.equal(requesterUrl.searchParams.get("portal"),"Signature Platform");
+  assert.equal(requesterUrl.searchParams.get("paymentRequesterSheet"),sheetId,"the signed row returns to the requester register, not the payee or owner page");
+  assert.equal(requesterUrl.searchParams.has("emailSignToken"),false,"requester navigation is a portal route, never a bearer credential");
   return row.signerId;
  };
  delegationActive=false;
@@ -267,6 +273,12 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   delegationActive=true;
   const firstDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"delegate-uid",body:{decisions:[{signerId:firstId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}});
   assert.equal(firstDecision.status,200);
+  const requesterDecisionNotice=mail.filter(item=>item.kind==="requester-authorisation-notice"&&item.email==="requester@example.org").at(-1);
+  assert.ok(requesterDecisionNotice,"authoriser decision notifies the requester");
+  const requesterDecisionUrl=new URL(requesterDecisionNotice.link);
+  assert.equal(requesterDecisionUrl.searchParams.get("portal"),"Signature Platform");
+  assert.equal(requesterDecisionUrl.searchParams.get("paymentRequesterSheet"),sheetId);
+  assert.equal(requesterDecisionUrl.searchParams.has("emailSignToken"),false);
   current=await meta.get("paymentSheets",sheetId);
   assert.deepEqual(current.signers.map(row=>row.status),["AUTHORISED","SENT"]);
   assert.equal(current.status,"IN_PROGRESS","a later SENT row must not erase the earlier AUTHORISED decision");
