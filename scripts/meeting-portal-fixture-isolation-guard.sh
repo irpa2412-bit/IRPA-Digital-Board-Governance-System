@@ -644,6 +644,57 @@ const financeApprovalPathwayIntegration =
   financeApprovalPathwayRequired.every(path => changed.includes(path)) &&
   changed.length === financeApprovalPathwayIntegrationPaths.size &&
   changed.every(path => financeApprovalPathwayIntegrationPaths.has(path));
+const sharedFormOutputReadabilityPaths = new Set([
+  "docs/approvals.md",
+  "docs/portal-protection/records/board-members-portal.json",
+  "docs/portal-protection/records/communication-and-media-portal.json",
+  "docs/portal-protection/records/gis-mapping.json",
+  "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/records/invitation-portal.json",
+  "docs/portal-protection/records/meeting-portal.json",
+  "docs/portal-protection/records/members-and-employees-portal.json",
+  "docs/portal-protection/records/signature-portal.json",
+  "docs/portal-protection/windows/board-members-portal.json",
+  "docs/portal-protection/windows/communication-and-media-portal.json",
+  "docs/portal-protection/windows/gis-mapping.json",
+  "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/windows/invitation-portal.json",
+  "docs/portal-protection/windows/meeting-portal.json",
+  "docs/portal-protection/windows/members-and-employees-portal.json",
+  "docs/portal-protection/windows/signature-portal.json",
+  "package.json",
+  "package-lock.json",
+  "public/assets/letterhead.svg",
+  "scripts/meeting-portal-fixture-isolation-guard.sh",
+  "src/App.jsx",
+  "src/documents/IrpaFormOutputActions.jsx",
+  "src/documents/irpaFormDocumentOutput.mjs",
+  "src/styles/portal-readability-standard.css",
+  "tests/browser/helpers/expand-workspace-panes.mjs",
+  "tests/irpa-unified-document-form-standard.test.mjs",
+  "tests/portal-readability-standard.test.mjs"
+]);
+const sharedFormOutputReadabilityRequired = [
+  "docs/approvals.md",
+  "package.json",
+  "package-lock.json",
+  "public/assets/letterhead.svg",
+  "src/App.jsx",
+  "src/documents/IrpaFormOutputActions.jsx",
+  "src/documents/irpaFormDocumentOutput.mjs",
+  "src/styles/portal-readability-standard.css",
+  "tests/irpa-unified-document-form-standard.test.mjs",
+  "tests/portal-readability-standard.test.mjs"
+];
+const sharedFormOutputReadabilityRepair =
+  sharedFormOutputReadabilityRequired.every(path => changed.includes(path)) &&
+  changed.every(path => sharedFormOutputReadabilityPaths.has(path)) &&
+  changed.includes("package.json") && packageJsonReadabilityOnly &&
+  changed.includes("package-lock.json") && packageLockSecurityPatchOnly &&
+  !changed.some(path => path.startsWith("src/pages/Meetings") ||
+    path.startsWith("src/pages/MeetingRoom") || path.startsWith("src/meeting/") ||
+    path.startsWith("drive-gateway/src/meeting"));
+
 const unexpected = changed.filter(path =>
   !allowed.has(path) && !(sharedShellAuthorityGateRepair && sharedShellAuthorityGateRepairFiles.has(path)) && !(crossPortalRelationshipSupportIntegration && relationshipSupportPaths.has(path)) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&
   !(communicationMediaIntegration && communicationMediaPaths.has(path)) &&
@@ -771,56 +822,6 @@ if (changed.includes("package-lock.json")) {
 const readabilityOnlyChange = changed.includes("src/styles/portal-readability-standard.css") &&
   changed.every(path => readabilityOnlyFiles.has(path)) && packageJsonReadabilityOnly;
 
-const sharedFormOutputReadabilityPaths = new Set([
-  "docs/approvals.md",
-  "docs/portal-protection/records/board-members-portal.json",
-  "docs/portal-protection/records/communication-and-media-portal.json",
-  "docs/portal-protection/records/gis-mapping.json",
-  "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
-  "docs/portal-protection/records/invitation-portal.json",
-  "docs/portal-protection/records/meeting-portal.json",
-  "docs/portal-protection/records/members-and-employees-portal.json",
-  "docs/portal-protection/records/signature-portal.json",
-  "docs/portal-protection/windows/board-members-portal.json",
-  "docs/portal-protection/windows/communication-and-media-portal.json",
-  "docs/portal-protection/windows/gis-mapping.json",
-  "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
-  "docs/portal-protection/windows/invitation-portal.json",
-  "docs/portal-protection/windows/meeting-portal.json",
-  "docs/portal-protection/windows/members-and-employees-portal.json",
-  "docs/portal-protection/windows/signature-portal.json",
-  "package.json",
-  "package-lock.json",
-  "public/assets/letterhead.svg",
-  "scripts/meeting-portal-fixture-isolation-guard.sh",
-  "src/App.jsx",
-  "src/documents/IrpaFormOutputActions.jsx",
-  "src/documents/irpaFormDocumentOutput.mjs",
-  "src/styles/portal-readability-standard.css",
-  "tests/browser/helpers/expand-workspace-panes.mjs",
-  "tests/irpa-unified-document-form-standard.test.mjs",
-  "tests/portal-readability-standard.test.mjs"
-]);
-const sharedFormOutputReadabilityRequired = [
-  "docs/approvals.md",
-  "package.json",
-  "package-lock.json",
-  "public/assets/letterhead.svg",
-  "src/App.jsx",
-  "src/documents/IrpaFormOutputActions.jsx",
-  "src/documents/irpaFormDocumentOutput.mjs",
-  "src/styles/portal-readability-standard.css",
-  "tests/irpa-unified-document-form-standard.test.mjs",
-  "tests/portal-readability-standard.test.mjs"
-];
-const sharedFormOutputReadabilityRepair =
-  sharedFormOutputReadabilityRequired.every(path => changed.includes(path)) &&
-  changed.every(path => sharedFormOutputReadabilityPaths.has(path)) &&
-  changed.includes("package.json") && packageJsonReadabilityOnly &&
-  changed.includes("package-lock.json") && packageLockSecurityPatchOnly &&
-  !changed.some(path => path.startsWith("src/pages/Meetings") ||
-    path.startsWith("src/pages/MeetingRoom") || path.startsWith("src/meeting/") ||
-    path.startsWith("drive-gateway/src/meeting"));
 // A manual dispatch on an already-merged ref is a regression rerun, not a PR diff.
 // Keep the changed-path isolation guard, but require a source/test delta only for event diffs.
 const meetingTrialDeletionFiles = new Set([
