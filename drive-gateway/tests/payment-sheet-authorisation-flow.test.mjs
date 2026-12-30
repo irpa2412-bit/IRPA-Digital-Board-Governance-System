@@ -558,3 +558,14 @@ test("authoriser link is unavailable only after every signed row is decided",asy
  await assert.rejects(()=>service.authorisationDocument({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority}),error=>error.status===410&&error.code==="PAYMENT_SHEET_AUTHORISER_REQUEST_COMPLETE");
  await assert.rejects(()=>service.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority}),error=>error.status===410&&error.code==="PAYMENT_SHEET_AUTHORISER_REQUEST_COMPLETE");
 });
+
+
+test("requester can revoke an active authoriser link while signed rows remain pending",async()=>{
+ const {meta,service}=await setup();
+ const revoked=await service.revokeAuthoriserAssignment({id:ID,actor:{uid:"requester-1"}});
+ assert.equal(revoked.revoked,true);
+ const stored=await meta.get("paymentSheets",ID);
+ assert.equal(stored.authoriserUid,null);
+ assert.equal(stored.authoriserTokenStatus,"revoked");
+ assert.ok(stored.audit.some(event=>event.event==="PAYMENT_SHEET_AUTHORISER_LINK_REVOKED_BY_REQUESTER"));
+});

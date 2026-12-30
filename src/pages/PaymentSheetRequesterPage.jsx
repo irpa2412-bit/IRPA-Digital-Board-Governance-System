@@ -45,6 +45,16 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
   }catch(e){setError(e?.message||"The authoriser assignment failed.");}
   finally{setAuthoriserBusy(false);}
  };
+ const revokeAuthoriser=async()=>{
+  setError("");setAuthoriserMessage("");setAuthoriserBusy(true);
+  try{
+   const current=auth.currentUser;if(!current)throw new Error("Sign in as the payment-sheet requester.");
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser/revoke",{method:"POST",headers:{Authorization:"Bearer "+await current.getIdToken(true),Accept:"application/json"},credentials:"omit",cache:"no-store"});
+   const data=await response.json().catch(()=>({}));if(!response.ok||data.ok!==true)throw new Error(data.error||"The authoriser link could not be revoked.");
+   setAuthoriserMessage("The authoriser link was revoked. Select a currently delegated authoriser when ready.");await refresh();
+  }catch(e){setError(e?.message||"The authoriser link could not be revoked.");}
+  finally{setAuthoriserBusy(false);}
+ };
  const sendForAuthorization=async()=>{
   setError("");setAuthoriserMessage("");setAuthoriserBusy(true);
   try{
@@ -100,6 +110,7 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
     <p>Selected authoriser: <strong>{record.authoriserEmail}</strong></p>
     <button type="button" style={button} disabled={authoriserBusy} onClick={sendForAuthorization}>{authoriserBusy?"Sending…":"SEND FOR AUTHORIZATION"}</button>
    </section>}
+   {record.authoriserStatus==="ASSIGNED"&&(record.rows||[]).some(row=>row.status==="SIGNED")&&<button type="button" style={{...button,background:"#8a3030",margin:"8px 0"}} disabled={authoriserBusy} onClick={revokeAuthoriser}>{authoriserBusy?"Revoking…":"REVOKE AUTHORIZER LINK"}</button>}
    {record.authoriserLinkDeliveryStatus==="SENT"&&<section aria-label="Pending authorisation request" style={{margin:"12px 0",padding:12,border:"1px solid var(--border)",borderRadius:8}}><p role="status">Authorization request pending with {record.authoriserEmail}.</p>{(record.rows||[]).some(row=>row.status==="SIGNED")&&<button type="button" style={button} disabled={authoriserBusy} onClick={sendForAuthorization}>{authoriserBusy?"Resending…":"RESEND AUTHORIZATION EMAIL"}</button>}</section>}
    {!record.canReassignAuthoriser&&record.authoriserStatus!=="ASSIGNED"&&<p role="status">Payee signatures are pending. If no authorised officer matches the nominated email, this sheet returns here for reassignment after a payee signs.</p>}
    <div style={{display:"flex",gap:8,flexWrap:"wrap",margin:"10px 0"}}><button type="button" style={button} onClick={()=>downloadFullSheet("source")}>Download full source sheet</button><button type="button" style={button} onClick={()=>downloadFullSheet("compiled")}>Download compiled sheet</button></div>
