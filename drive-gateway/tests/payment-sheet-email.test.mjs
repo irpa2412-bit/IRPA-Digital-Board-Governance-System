@@ -10,9 +10,10 @@ test("Payment Sheet mailer defines and sends the plain-text link body",()=>{
   assert.ok(smtpCall>declaration,"the defined plain-text body must be passed to SMTP");
 });
 
-test("payee invitation keeps its payee-signature subject and route contract",()=>{
-  const source=readFileSync(new URL("../src/index.js",import.meta.url),"utf8");
-  assert.match(source,/kind==="signer"\?"Payment details — payee signature requested"/);
-  assert.match(source,/irpa-payment-signer\./);
-  assert.match(source,/sendPaymentSheetLink/);
+test("payee invitation keeps its payee-signature subject and signer route contract",()=>{
+  const mailer=readFileSync(new URL("../src/index.js",import.meta.url),"utf8");
+  const dispatch=readFileSync(new URL("../src/paymentSheet.mjs",import.meta.url),"utf8");
+  assert.match(mailer,/kind==="signer"\?"Payment details — payee signature requested"/);
+  assert.match(dispatch,/irpa-payment-signer\./);
+  assert.match(dispatch,/sendLink\(\{email:row\.email,link,kind:"signer"\}\)/);
 });
