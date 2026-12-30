@@ -542,6 +542,9 @@ export function createFinancePaymentPdf({record,rows}) {
     row("Prepared date",record.createdAt?new Date(record.createdAt).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam"}):"—");
     row("Currency",record.currency||"TZS");
     row("Authorised payee rows",String(eligible.length));
+    row("Finance destination office",record.designatedFinanceOffice||"Finance");
+    row("Finance archive queue","AUTHORISED_PAYMENT_SHEETS");
+    row("Finance handoff status","READY_FOR_PAYMENT",{strong:true});
     const authorisedTotal=eligible.reduce((sum,item)=>sum+(Number.isFinite(Number(item.amount))?Number(item.amount):0),0);
     row("Total authorised amount",authorisedTotal.toFixed(2)+" "+String(record.currency||"TZS"),{strong:true});
     section("Authorised payment particulars");
@@ -568,6 +571,13 @@ export function createFinancePaymentPdf({record,rows}) {
       section("Payee "+(index+1)+" — receiving particulars");
       row("Payee / beneficiary",item.signerName||"Registered payee");
       row("Payment method",item.paymentMethod==="mobile_money"?"Mobile money":"Bank transfer");
+      row("Finance archive status",item.paymentArchive?.status||"ARCHIVED");
+      row("Finance archive destination",item.paymentArchive?.destinationOffice||record.designatedFinanceOffice||"Finance");
+      row("Finance archive queue",item.paymentArchive?.destinationQueue||"AUTHORISED_PAYMENT_SHEETS");
+      row("Finance handoff status",item.paymentArchive?.handoffStatus||"READY_FOR_PAYMENT");
+      row("Signed PDF SHA-256",item.signedHash||"Not recorded");
+      row("Archived PDF SHA-256",item.paymentArchive?.hash||item.signedHash||"Not recorded");
+      row("Archive routing date (EAT)",item.paymentArchive?.routedAt||item.paymentArchive?.archivedAt||"Timestamp recorded");
       if(item.paymentMethod==="bank_account"){
         row("Bank",particulars.bankName||"—");
         row("Account name",particulars.accountName||"—");
