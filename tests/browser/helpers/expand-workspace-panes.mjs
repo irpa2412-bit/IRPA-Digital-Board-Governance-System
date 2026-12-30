@@ -214,13 +214,27 @@ export async function expandAllWorkspacePanes(page) {
           });
         }
 
-        // Do not invoke native scrollIntoView when any vertical scrollport
-        // owns scrolling. It may then scroll the window after the nested
-        // scrollport was aligned, moving that scrollport beneath the shell's
-        // sticky chrome. The actual viewport assertion remains mandatory.
-        const hasVerticalScrollport = scrollableAncestors.some(item => item.scrollsY);
-        if (!hasVerticalScrollport) {
-          element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+        // After correcting nested scrollports, adjust the outer page only
+        // when the control is still outside the actual viewport. This avoids
+        // a second blind scrollIntoView pass while still bringing controls
+        // below or above the fold into view on the document scroll root.
+        const afterAncestorScroll = element.getBoundingClientRect();
+        let nextWindowTop = window.scrollY;
+        let nextWindowLeft = window.scrollX;
+        if (afterAncestorScroll.top < 8) nextWindowTop += afterAncestorScroll.top - 8;
+        else if (afterAncestorScroll.bottom > window.innerHeight - 8) {
+          nextWindowTop += afterAncestorScroll.bottom - window.innerHeight + 8;
+        }
+        if (afterAncestorScroll.left < 8) nextWindowLeft += afterAncestorScroll.left - 8;
+        else if (afterAncestorScroll.right > window.innerWidth - 8) {
+          nextWindowLeft += afterAncestorScroll.right - window.innerWidth + 8;
+        }
+        if (nextWindowTop !== window.scrollY || nextWindowLeft !== window.scrollX) {
+          window.scrollTo({
+            top: Math.max(0, nextWindowTop),
+            left: Math.max(0, nextWindowLeft),
+            behavior: "instant"
+          });
         }
       });
 
@@ -251,7 +265,15 @@ export async function expandAllWorkspacePanes(page) {
       const mainRect = mainArea?.getBoundingClientRect();
       return {
         button: { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left, width: rect.width, height: rect.height },
-        viewport: { width: window.innerWidth, height: window.innerHeight, scrollY: window.scrollY },
+        viewport: { width: window.innerWidth, height: window.innerHeight, scrollX: window.scrollX, scrollY: window.scrollY },
+        scrollRoot: document.scrollingElement ? {
+          tag: document.scrollingElement.tagName,
+          scrollTop: document.scrollingElement.scrollTop,
+          clientHeight: document.scrollingElement.clientHeight,
+          scrollHeight: document.scrollingElement.scrollHeight,
+          overflowX: getComputedStyle(document.scrollingElement).overflowX,
+          overflowY: getComputedStyle(document.scrollingElement).overflowY
+        } : null,
         mainArea: mainRect ? { top: mainRect.top, bottom: mainRect.bottom, scrollTop: mainArea.scrollTop, clientHeight: mainArea.clientHeight, scrollHeight: mainArea.scrollHeight } : null,
         intersection: await new Promise(resolve => {
           const observer = new IntersectionObserver(entries => {
