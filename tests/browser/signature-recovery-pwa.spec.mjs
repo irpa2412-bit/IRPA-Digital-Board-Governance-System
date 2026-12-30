@@ -1,7 +1,17 @@
 import { test, expect } from "@playwright/test";
 import { mockLoginContext } from "./helpers/mock-access-authority-session.mjs";
-import { expandAllWorkspacePanes } from "./helpers/expand-workspace-panes.mjs";
 
+
+async function expandRecoveryWorkspace(page) {
+  const heading = page.getByRole("heading", { name: /Signature Recovery Assessment/ });
+  const pane = heading.locator("xpath=ancestor-or-self::*[@data-irpa-pane-enhanced='true'][1]");
+  const toggle = pane.locator(".irpa-workspace-pane-collapse-bar > [data-irpa-pane-collapse-toggle]");
+  if (await toggle.count()) {
+    await expect(toggle).toBeVisible();
+    if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  }
+}
 
 test.use({ serviceWorkers: "allow" });
 
@@ -47,7 +57,7 @@ test("Signature Recovery refresh makes two fresh authenticated requests on a mob
   await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
   await page.getByRole("button", { name: "Sign In Securely" }).click();
   await expect(page.getByRole("heading", { name: /Signature Recovery Assessment/ })).toBeVisible({ timeout: 45000 });
-  await expandAllWorkspacePanes(page);
+  await expandRecoveryWorkspace(page);
   await expect(page.getByText("Read-only refresh fixture")).toBeVisible({ timeout: 20000 });
   const pwaState = await page.evaluate(async () => {
     const manifestLink = document.querySelector('link[rel="manifest"]');
