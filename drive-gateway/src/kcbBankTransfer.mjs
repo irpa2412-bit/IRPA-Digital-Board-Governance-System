@@ -957,7 +957,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       return { ok: true, batch: summaryBatch(refreshed), transfers: results };
     },
     async refreshTransferStatus({ actor, transferId }) {
-      await requireFinance(actor);
+      await requirePaymentAccess(actor);
       const transfer = await get(COLLECTIONS.transfers, transferId);
       if (!transfer) throw fail("KCB transfer was not found.", 404, "KCB_TRANSFER_NOT_FOUND");
       if (!config.contractReady) throw fail("The KCB transfer status API contract is not configured.", 503, "KCB_BUNI_TRANSFER_CONTRACT_REQUIRED");
