@@ -223,13 +223,37 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
   const config = readConfig(env);
   const secret = () => String(env.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY || "");
   const clock = () => new Date(now());
-  const finance = async actor => typeof actor?.uid === "string" && actor.uid &&
-    typeof actor?.email === "string" && actor.email &&
-    typeof actor?.emailVerified === "boolean" && actor.emailVerified &&
+  const validAuthenticatedActor = actor => typeof actor?.uid === "string" && Boolean(actor.uid) &&
+    typeof actor?.email === "string" && Boolean(actor.email) &&
+    actor?.emailVerified === true;
+  const executiveDirectorHolder = async actor => {
+    if (!validAuthenticatedActor(actor) || typeof env.resolvePaymentExecutiveDirectorAuthority !== "function") return null;
+    const authority = await env.resolvePaymentExecutiveDirectorAuthority(actor);
+    if (authority?.verified !== true || authority?.current !== true ||
+        String(authority?.authorityRole || "").trim() !== "Executive Director" ||
+        String(authority?.authorityCapacity || "").toLowerCase() !== "holder" ||
+        !clean(authority?.authoritySourceRecordId)) return null;
+    return authority;
+  };
+  const finance = async actor => validAuthenticatedActor(actor) &&
     typeof env.resolvePaymentFinanceAuthority === "function" &&
     await env.resolvePaymentFinanceAuthority(actor, "Finance") === true;
   const requireFinance = async actor => {
-    if (!(await finance(actor))) throw fail("This action is restricted to an active, authenticated IRPA Finance office user.", 403, "KCB_FINANCE_ACCESS_FORBIDDEN");
+    if (await executiveDirectorHolder(actor)) {
+      throw fail("The Executive Director is reserved as the final payment vote-holder and cannot prepare, check or initiate a transfer batch.", 403, "KCB_EXECUTIVE_DIRECTOR_RESERVED_VOTE_HOLDER");
+    }
+    if (!(await finance(actor))) throw fail("This action is restricted to an active, authenticated IRPA Finance officer who is not the Executive Director vote-holder.", 403, "KCB_FINANCE_ACCESS_FORBIDDEN");
+  };
+  const requireExecutiveDirectorHolder = async actor => {
+    const authority = await executiveDirectorHolder(actor);
+    if (!authority) throw fail("Only the current Executive Director office-holder, verified against the active institutional appointment, may cast the final payment vote.", 403, "KCB_EXECUTIVE_DIRECTOR_VOTE_REQUIRED");
+    return authority;
+  };
+  const requirePaymentAccess = async actor => {
+    const authority = await executiveDirectorHolder(actor);
+    if (authority) return { accessRole: "EXECUTIVE_DIRECTOR", authority };
+    if (await finance(actor)) return { accessRole: "FINANCE", authority: null };
+    throw fail("This action requires an active Finance office assignment or the current Executive Director office-holder identity.", 403, "KCB_PAYMENT_ACCESS_FORBIDDEN");
   };
   const appendAudit = async (recordId, event, actor, details = {}) => {
     const item = { id: crypto.randomUUID(), recordId, event, actorUid: String(actor?.uid || ""), at: clock().toISOString(), ...details };
