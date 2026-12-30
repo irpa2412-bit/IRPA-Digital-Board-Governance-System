@@ -229,13 +229,11 @@ export async function expandAllWorkspacePanes(page) {
         }
       });
 
-      // The explicit ancestor-scroll pass above is authoritative. Playwright's
-      // secondary scrollIntoViewIfNeeded can re-align a nested scrollport behind
-      // the fixed application chrome, so do not undo that measured position.
-      // Ask Playwright to reveal the control through the actual clipping
-      // ancestors as well as the app shell scrollport. Keep the real viewport
-      // assertion below; this is scrolling only, never a visibility bypass.
-      await toggle.scrollIntoViewIfNeeded();
+      // The explicit ancestor-scroll pass above is authoritative. Do not
+      // invoke Playwright's secondary scrollIntoViewIfNeeded here: it can
+      // re-align a nested scrollport behind fixed application chrome after the
+      // measured ancestor positions have been corrected. The real viewport
+      // and visibility assertions below remain mandatory.
       await toggle.evaluate(element => new Promise(resolve => {
         window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
       }));
