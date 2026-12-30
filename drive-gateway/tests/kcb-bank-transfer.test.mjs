@@ -270,13 +270,13 @@ test("KCB bank operations fail closed unless the Firebase ID token proves a comp
 
 test("ED bank operations register creates pending signatories and MFA-gated operator grants", async () => {
   const { store } = await makeService();
-  const actor = {
+  let currentActor = {
     uid: "executive-director", email: "ed@example.org", emailVerified: true,
     firebaseClaims: { signInSecondFactor: "totp" },
     verifyExecutiveDirector: async () => ({ verified: true, authorityRole: "Executive Director" })
   };
   const context = {
-    authenticate: async () => actor,
+    authenticate: async () => currentActor,
     verifyFreshEmail: async user => user,
     verifyBankOperatorIdentity: async uid => ({ uid, email: "officer@example.org", displayName: "IRPA Officer" }),
     firestore: store.firestore, storage: store.storage,
@@ -305,4 +305,16 @@ test("ED bank operations register creates pending signatories and MFA-gated oper
   assert.equal(operator.status, "PENDING_2FA");
   assert.equal(operator.permissionsActivated, false);
   assert.deepEqual(operator.capabilities, ["BANK_OPERATIONS"]);
+
+  currentActor = {
+    uid: "officer-uid-0001", email: "officer@example.org", emailVerified: true,
+    firebaseClaims: { signInSecondFactor: "totp" }
+  };
+  const accessResponse = await handleKcbBankTransferRoute(
+    new Request("https://gateway.example/api/kcb-bank-transfer/eligible-payment-sheets"), context
+  );
+  assert.equal(accessResponse.status, 200);
+  const activated = await store.firestore.get("financeBankOperators", "officer-uid-0001");
+  assert.equal(activated.status, "ACTIVE");
+  assert.equal(activated.permissionsActivated, true);
 });
