@@ -116,3 +116,18 @@ test("payee links remain login-free and authoriser links open through authentica
  assert.ok(inbox.includes('sheetId?gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser/open"'));
  assert.ok(payee.includes("Authorization:\"Bearer \"+idToken"),"the requester/owner collection still requires Firebase authentication");
 });
+
+
+test("Payment Sheet action controls use semantic theme tokens and replacement authoriser reason is collected",()=>{
+ const paths=["../src/pages/PaymentSheetSigningPage.jsx","../src/pages/PaymentSheetRequesterPage.jsx","../src/pages/PaymentSheetAuthoriserPage.jsx","../src/pages/PaymentSheetAuthorisationInbox.jsx"];
+ for(const path of paths){
+  const source=readFileSync(new URL(path,import.meta.url),"utf8");
+  assert.ok(source.includes('background:"var(--focus)"'),path+" uses the active focus token for primary action controls");
+  assert.ok(source.includes('color:"var(--surface)"'),path+" pairs action text with the active surface token");
+  assert.doesNotMatch(source,/#174a78|#4b5563/,"hard-coded button palette must not return");
+ }
+ const requester=readFileSync(new URL("../src/pages/PaymentSheetRequesterPage.jsx",import.meta.url),"utf8");
+ const owner=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
+ assert.match(requester,/Replacement Payment Sheet authoriser reason/);
+ assert.match(owner,/Owner link authoriser assignment reason/);
+});

@@ -186,7 +186,14 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   const token=tokenParts.join(".");
   const opened=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/open",{method:"POST",body:{token}});
   assert.equal(opened.status,200);
-  const openedData=await opened.json();
+  let openedData=await opened.json();
+  current=await meta.get("paymentSheets",sheetId);
+  assert.equal(current.signers[index].emailLinkStatus,"opened","opening the invitation does not consume it");
+  const failedSubmit=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/sign",{method:"POST",user:null,body:{sessionToken:openedData.signer.sessionToken,signature:{type:"typed",value:"Retry Signer"},consent:false,confirmParticulars:true,particularsVersion:0}});
+  assert.equal(failedSubmit.status,400,"a failed submission does not complete or consume the payee invitation");
+  const reopened=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/open",{method:"POST",body:{token}});
+  assert.equal(reopened.status,200,"the original seven-day invitation remains usable after a failed submit");
+  openedData=await reopened.json();
   const particulars=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/particulars",{
    method:"POST",sessionToken:openedData.signer.sessionToken,body:{particulars:{paymentMethod:"bank_account",bankName:"Example Bank",accountName:"Verified Account Holder",accountNumber:"1234567890"}}
   });
@@ -197,6 +204,8 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   });
   assert.equal(signed.status,200);
   assert.equal((await signed.json()).status,"SIGNED");
+  current=await meta.get("paymentSheets",sheetId);
+  assert.equal(current.signers[index].emailLinkStatus,"used","only a successful signed submission consumes the invitation");
   return row.signerId;
  };
  delegationActive=false;
@@ -211,7 +220,10 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const requesterRegister=await call("/api/payment-sheets/"+sheetId+"/manage");
  assert.equal(requesterRegister.status,200);
  assert.equal((await requesterRegister.json()).canReassignAuthoriser,true,"the requester can nominate a replacement after delegation expiry without re-signing the payee row");
- const rejectedNomination=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"unknown@example.org"}});
+ const missingAssignmentReason=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"unknown@example.org"}});
+ assert.equal(missingAssignmentReason.status,422,"a requester must provide a reason when assigning a replacement authoriser");
+ assert.equal((await missingAssignmentReason.json()).code,"PAYMENT_SHEET_AUTHORISER_ASSIGNMENT_REASON_REQUIRED");
+ const rejectedNomination=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"unknown@example.org",reason:"The previously nominated address did not resolve to a current authorised ED or delegate."}});
  assert.equal(rejectedNomination.status,200,"an undelegated replacement is recorded while payee signing remains complete");
  assert.equal((await rejectedNomination.json()).authoriserStatus,"NOT_FOUND");
  current=await meta.get("paymentSheets",sheetId);
@@ -226,14 +238,14 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(blockedReentry.status,409,"the server blocks re-entry of the rejected authoriser email for this sheet");
  assert.equal((await blockedReentry.json()).code,"PAYMENT_SHEET_AUTHORISER_EMAIL_BLOCKED");
  delegationActive=true;
- const replacement=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"delegate@example.org"}});
+ const replacement=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"delegate@example.org",reason:"The previous nominated address was not registered as a current authorised officer."}});
  assert.equal(replacement.status,200,"the requester can assign a new delegated authoriser without payees signing again");
  assert.equal((await replacement.json()).authoriserStatus,"ASSIGNED");
  current=await meta.get("paymentSheets",sheetId);
  assert.equal(current.authoriserUid,"delegate-uid");
  assert.deepEqual(current.signers.map(row=>row.status),["SIGNED","SENT"],"replacement does not reset payee signatures");
  assert.equal(current.authoriserEmail,"delegate@example.org");
- const assigned=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"delegate@example.org"}});
+ const assigned=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"delegate@example.org",reason:"Confirming the current ED delegate assignment for the signed Payment Sheet."}});
  assert.equal(assigned.status,200);
  assert.equal((await assigned.json()).authoriserAssigned,true);
  current=await meta.get("paymentSheets",sheetId);
@@ -269,6 +281,11 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   assert.equal(firstDecision.status,200);
   current=await meta.get("paymentSheets",sheetId);
   assert.deepEqual(current.signers.map(row=>row.status),["AUTHORISED","SENT"]);
+  assert.equal(current.signers[0].paymentArchive.status,"ARCHIVED","an authorised signed row is copied to the payment-specific archive");
+  assert.equal(current.signers[0].paymentArchive.hash,current.signers[0].signedHash,"the archive entry preserves the verified signed-document hash");
+  const archivedBytes=await storage.get(current.signers[0].paymentArchive.storageId);
+  assert.equal(sha256Hex(archivedBytes),current.signers[0].signedHash,"the archived PDF is byte-identical to the verified signed record");
+  assert.equal(current.implementerHandoff.status,"BLOCKED_RECIPIENT_UNRESOLVED","no Implementer recipient is inferred or hard-coded");
   assert.equal(current.status,"IN_PROGRESS","a later SENT row must not erase the earlier AUTHORISED decision");
   const afterFirstCompiled=await call("/api/payment-sheets/"+sheetId+"/compiled.pdf");
   assert.equal(afterFirstCompiled.status,200);
@@ -315,6 +332,8 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.deepEqual(current.signers.map(row=>row.status),["AUTHORISED","REJECTED"]);
  assert.equal(current.status,"PARTIALLY_AUTHORISED");
  assert.equal(current.signers[1].rejectionReason,"Supporting particulars need correction.");
+ assert.equal(current.signers[1].returnedToRequesterAt!==undefined,true,"rejected rows are explicitly returned to the requester");
+ assert.equal(current.requesterReturnStatus,"SENT","the requester receives the rejection return notice");
  assert.ok(current.audit.some(event=>event.event==="PAYMENT_SIGNER_AUTHORISED"&&event.signerId===firstId));
  assert.ok(current.audit.some(event=>event.event==="PAYMENT_SIGNER_REJECTED"&&event.signerId===secondId));
  const finalCompiled=await call("/api/payment-sheets/"+sheetId+"/compiled.pdf");

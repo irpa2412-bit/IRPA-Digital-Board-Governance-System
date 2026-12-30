@@ -8,7 +8,7 @@ import {
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 
 const panel={width:"calc(100% - 24px)",maxWidth:980,boxSizing:"border-box",margin:"12px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
-const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
+const button={padding:"10px 14px",border:"1px solid var(--border)",borderRadius:7,background:"var(--focus)",color:"var(--surface)",fontWeight:700,cursor:"pointer"};
 const input={width:"100%",boxSizing:"border-box",padding:10,border:"1px solid var(--border)",borderRadius:6,background:"var(--surface)",color:"var(--text)"};
 const ACCESS_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-AUTHORISER-ACCESS-1.0";
 const ACCESS_DECLARATION_TEXT="I confirm that I am entering the Payment Sheet authorisation category as the selected Executive Director or current ED delegate. I understand that the Gateway verifies my signed-in identity and current authority before opening this confidential document or accepting a decision.";
@@ -160,7 +160,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
    <label htmlFor="payment-authoriser-password">Password</label>
    <input id="payment-authoriser-password" type="password" autoComplete="current-password" value={password} onChange={event=>setPassword(event.target.value)} required style={input}/>
    <button type="submit" style={{...button,marginTop:12}} disabled={authBusy}>{authBusy?"Signing in…":"Sign in"}</button>
-   <button type="button" style={{...button,background:"#4b5563",marginTop:12,marginLeft:8}} disabled={authBusy||!email.trim()} onClick={beginRecovery}>First-time setup / Forgot password</button>
+   <button type="button" style={{...button,background:"var(--surface-raised)",color:"var(--text)",border:"1px solid var(--border)",marginTop:12,marginLeft:8}} disabled={authBusy||!email.trim()} onClick={beginRecovery}>First-time setup / Forgot password</button>
   </form>}
   {recoveryStep==="otp"&&<section>
    <p>A mobile verification code was sent to {maskedPhone||"the registered mobile number"}. Enter it to continue with password setup or recovery.</p>
@@ -188,7 +188,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
     <h3 style={{padding:"10px 12px",margin:0}}>Complete signed document</h3>
     {pdfUrl?<iframe title="Complete signed confidential Payment Sheet" src={pdfUrl} style={{display:"block",width:"100%",height:"min(72vh,760px)",border:0,background:"#fff"}}/>:<p style={{padding:12}}>The signed PDF is loading.</p>}
    </section>
-   <button type="button" style={{...button,background:"#4b5563"}} onClick={refresh} disabled={busy||loading}>Refresh signed rows and document</button>
+   <button type="button" style={{...button,background:"var(--surface-raised)",color:"var(--text)",border:"1px solid var(--border)"}} onClick={refresh} disabled={busy||loading}>Refresh signed rows and document</button>
    {complete?<p role="status">All payee rows have been decided. This document remains available for your authenticated review.</p>:rows.length===0?<p role="status">No signed payee rows are currently pending. This same document remains open; refresh after another payee signs.</p>:<section style={{marginTop:16,border:"1px solid var(--border)",borderRadius:8,padding:12}}>
     <h3>Next signed payee row — one decision at a time</h3>
     <p><strong>{rows[0].signerName||"Payee"}</strong> · {rows[0].amount} {rows[0].currency||""} · Signed: {rows[0].signedAt||"—"}</p>
@@ -200,10 +200,10 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
     <h3>Draw your signature</h3>
     <p>Your signature is required for this individual row. A saved profile signature is not loaded or applied.</p>
     <canvas ref={canvasRef} width={900} height={240} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onPointerLeave={pointerUp} aria-label="Draw authoriser signature" style={{display:"block",width:"100%",height:160,border:"1px solid var(--border)",borderRadius:6,background:"#fff",touchAction:"none"}}/>
-    <button type="button" style={{...button,background:"#4b5563",marginTop:8}} onClick={clearSignature} disabled={busy}>Clear signature</button>
+    <button type="button" style={{...button,background:"var(--surface-raised)",color:"var(--text)",border:"1px solid var(--border)",marginTop:8}} onClick={clearSignature} disabled={busy}>Clear signature</button>
     <button type="button" style={{...button,marginTop:8,marginLeft:8}} onClick={submitDecision} disabled={busy||!decision||!signatureDrawn}>{busy?"Recording decision…":"Sign and submit this row"}</button>
    </section>}
   </section>}
-  <button type="button" style={{...button,background:"#4b5563",marginTop:14}} onClick={()=>logout()} disabled={busy}>Sign out</button>
+  <button type="button" style={{...button,background:"var(--surface-raised)",color:"var(--text)",border:"1px solid var(--border)",marginTop:14}} onClick={()=>logout()} disabled={busy}>Sign out</button>
  </main>;
 }

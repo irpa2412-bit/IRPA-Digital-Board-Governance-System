@@ -7,7 +7,7 @@ import {db} from "../firebase/config";
 import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmationPad.jsx";
 
 const panel={width:"calc(100% - 24px)",maxWidth:1100,boxSizing:"border-box",margin:"14px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
-const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
+const button={padding:"10px 14px",border:"1px solid var(--border)",borderRadius:7,background:"var(--focus)",color:"var(--surface)",fontWeight:700,cursor:"pointer"};
 const input={width:"100%",boxSizing:"border-box",padding:9,border:"1px solid var(--border)",borderRadius:7,background:"var(--surface)",color:"var(--text)"};
 
 export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
