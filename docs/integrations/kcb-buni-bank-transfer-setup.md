@@ -102,6 +102,19 @@ Template values may use only these server-generated context paths:
 
 KCB's exact endpoint paths, field names, status values and beneficiary validation requirements must be copied from the subscribed Tanzania API specification. Never map an acceptance/queued response to PAID; only map a KCB final-status result to PAID.
 
+## Mandatory four-person bank transfer control
+
+Every bank-transfer batch must record four separate, authenticated officers. One person cannot occupy more than one stage on the same batch:
+
+1. **Prepared by** — the Finance officer who creates the batch from current Gateway-verified authorised Payment Sheet rows.
+2. **Checked by** — an independent Finance checker who reviews the payee, amount, currency, source authorisation, source signed/archive hashes and encrypted beneficiary particulars. The preparer cannot check their own batch.
+3. **Transfer initiated by** — a third Finance officer who initiates the checked batch for final authorisation. This stage records the initiation and does not send a request to the bank.
+4. **Authorised by** — a fourth Finance officer who independently reviews the batch, types the exact final confirmation phrase, and authorises release. The final authoriser must differ from the preparer, checker and initiator. Only after this decision does the Gateway make the configured KCB submission request.
+
+The Gateway enforces each stage server-side, not only in the interface. It records each officer UID and timestamp on the batch and writes separate audit events. The batch role register exposes the four roles distinctly. The approved transfer snapshot is revalidated at initiation and final authorisation; any changed row, amount, currency, source hash or beneficiary ciphertext blocks progression.
+
+This is an IRPA four-person control and does not replace KCB's own mandate, signing rules or any bank-side authorisation step required by the subscribed KCB product. A KCB request response is not proof of settlement; reconciliation remains separate. Existing UNKNOWN-state handling and no-automatic-retry behaviour remain in force.
+
 ## Final transfer protection layer
 
 The final bank submission is intentionally separated from batch preparation and independent approval:
