@@ -97,7 +97,7 @@ if(mode!=="mask-probe"){
    root.render(<EmailSigningReadOnlyPage token={emailLinkToken}/>);
   }else{
    authenticateEmulatorUser().then(async()=>{
-    await signOut(auth);
+    if(mode!=="authoriser-signed-in")await signOut(auth);
     sessionStorage.setItem(initialSignoutKey,"1");
     root.render(<EmailSigningReadOnlyPage token={emailLinkToken}/>);
    }).catch(error=>root.render(<p role="alert">{error?.message||"Synthetic authoriser authentication failed."}</p>));
