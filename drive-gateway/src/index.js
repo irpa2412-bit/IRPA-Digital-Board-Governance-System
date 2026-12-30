@@ -1350,18 +1350,20 @@ async function createFeatureModuleContext(moduleName, env) {
         if(!recipient||parsed.protocol!=="https:"||parsed.origin!==expectedOrigin||/[\r\n]/.test(link))throw new Error("Payment-sheet email recipient or secure link is invalid.");
         const kind=String(message?.kind||"");
         const isRequesterReturn=kind==="requester-notice"||kind==="requester-authorisation-notice";
+        const isAuthoriser=kind==="authoriser";
         const introduction=kind==="owner"
           ?"You are receiving this link as the requester and payer. It is a confirmation step before the intended payment to the payee's account. Open the payment sheet to review the payment record and confirm the payee's receiving particulars before proceeding. This link does not approve or execute a bank or mobile-money transfer."
           :kind==="signer"
             ?"You are receiving this link as the payee. Review your assigned payment details, enter your own receiving particulars and sign. The requester has selected the payment method; you cannot change it from this link. Signing records confirmation only and does not execute a transfer."
-            :kind==="requester-notice"
-              ?"A payee has signed and confirmed their payment particulars. The Payment Sheet has returned to your authenticated requester register. Open the register to review the signed row and select a currently authorised Executive Director or active ED delegate. This link opens the requester workflow only; it does not authorise a row or execute a payment."
-              :kind==="requester-authorisation-notice"
-                ?"A Payment Sheet authorisation decision has been recorded. Open your authenticated requester register to review the decision and the current status of each payee row. This link does not authorise another row or execute a payment."
-                :"A payment-sheet signing update is available. Open the secure IRPA link to review it.";
-        const html='<p>'+escapeMailHtml(introduction)+'</p><p><a href="'+escapeMailHtml(link)+'">Open the secure payment-sheet link</a></p>';
-        const subject=kind==="signer"?"Payment details — payee signature requested":kind==="owner"?"Payment confirmation — requester action required":isRequesterReturn?"Payment Sheet returned to requester — action required":"Payment sheet signature update";
-        const text=introduction+"\n\nOpen the secure payment-sheet link: "+link;
+            :isAuthoriser
+              ?"You have been selected as the Payment Sheet authoriser. Open the dedicated authorisation page, sign in with your own IRPA-DBGS account, review the complete signed Payment Sheet and its confidential declaration, then confirm your saved Signature Profile signature for one payee row at a time. The invitation link identifies the document only; it does not grant access or authorisation."
+              :kind==="requester-notice"
+                ?"A payee has signed and confirmed their payment particulars. The Payment Sheet has returned to your authenticated requester register. Open the register to review the signed row and select a currently authorised Executive Director or active ED delegate. This link opens the requester workflow only; it does not authorise a row or execute a payment."
+                :kind==="requester-authorisation-notice"
+                  ?"A Payment Sheet authorisation decision has been recorded. Open your authenticated requester register to review the decision and the current status of each payee row. This link does not authorise another row or execute a payment."
+                  :"A payment-sheet signing update is available. Open the secure IRPA link to review it.";
+        const html='<p>'+escapeMailHtml(introduction)+'</p><p><a href="'+escapeMailHtml(link)+'">'+(isAuthoriser?"Open the Payment Sheet authorisation page":"Open the secure payment-sheet link")+'</a></p>';
+        const subject=kind==="signer"?"Payment details — payee signature requested":kind==="owner"?"Payment confirmation — requester action required":isAuthoriser?"Payment Sheet authorisation — your signature required":isRequesterReturn?"Payment Sheet returned to requester — action required":"Payment sheet signature update";
         const result=await smtpSend(env,{to:recipient,subject,text,html,fromName:"IRPA Digital Signing"});
         return {accepted:true,result:String(result||"").slice(0,120)};
       }} : {})    }),
