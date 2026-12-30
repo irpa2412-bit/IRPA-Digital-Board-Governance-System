@@ -325,8 +325,13 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await expect(page.getByText("Test Beneficiary")).toBeVisible({timeout:20000});
  await expectAllPaymentSheetPagesRendered(page);
  await page.getByLabel("Decision").selectOption("AUTHORISED");
- const authoriserCanvas=page.getByLabel("Draw authoriser signature"),authoriserBounds=await authoriserCanvas.boundingBox();
+ const authoriserCanvas=page.getByLabel("Draw authoriser signature");
+ await authoriserCanvas.scrollIntoViewIfNeeded();
+ const authoriserBounds=await authoriserCanvas.boundingBox();
  expect(authoriserBounds).toBeTruthy();
+ const authoriserViewport=page.viewportSize();
+ expect(authoriserBounds.y).toBeGreaterThanOrEqual(0);
+ expect(authoriserBounds.y+authoriserBounds.height).toBeLessThanOrEqual(authoriserViewport.height);
  await page.mouse.move(authoriserBounds.x+35,authoriserBounds.y+90);
  await page.mouse.down();
  await page.mouse.move(authoriserBounds.x+110,authoriserBounds.y+65,{steps:8});
