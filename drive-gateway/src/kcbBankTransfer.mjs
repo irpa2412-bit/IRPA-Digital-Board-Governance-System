@@ -1036,36 +1036,58 @@ export async function handleKcbBankTransferRoute(request, ctx) {
     firestore: ctx.firestore, storage: ctx.storage, audit: ctx.audit,
     env: { ...ctx.kcbBuni, resolvePaymentFinanceAuthority: ctx.resolvePaymentFinanceAuthority,
       paymentSheetActualDataGate: ctx.paymentSheetActualDataGate,
-      IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY: ctx.paymentSheetEncryptionKey },
+      IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY: ctx.paymentSheetEncryptionKey,
+      resolvePaymentStaffEmail: ctx.resolvePaymentStaffEmail, sendPaymentNotice: ctx.mailer?.sendPaymentNotice },
     fetchImpl: ctx.fetch || globalThis.fetch, now: ctx.clock || (() => new Date())
   });
+  const requirePaymentUser = async () => {
+    const actor = await requireUser();
+    const declaration = await service.getPaymentAccessDeclaration({ actor });
+    if (!declaration.acknowledged) throw fail("Acknowledge the current payment operations declaration and receive its copy at your verified IRPA email before using payment operations.", 428, "KCB_PAYMENT_DECLARATION_REQUIRED");
+    return actor;
+  };
   try {
-    if (method === "GET" && path === "/api/kcb-bank-transfer/connection/status") {
+    if (method === "GET" && path === "/api/kcb-bank-transfer/access-declaration") {
       const actor = await requireUser();
+      return json(await service.getPaymentAccessDeclaration({ actor }));
+    }
+    if (method === "POST" && path === "/api/kcb-bank-transfer/access-declaration") {
+      const actor = await requireUser();
+      const body = await request.json().catch(() => ({}));
+      return json(await withKcbBankLock(ctx, "access-declaration:" + actor.uid, () => service.acknowledgePaymentAccessDeclaration({
+        actor, version: body.version, accepted: body.accepted
+      })));
+    }
+    if (method === "POST" && path === "/api/kcb-bank-transfer/reminders/dispatch") {
+      const actor = await requirePaymentUser();
+      return json(await withKcbBankLock(ctx, "outstanding-reminders", () => service.dispatchOutstandingReminders({ actor })));
+    }
+    if (method === "GET" && path === "/api/kcb-bank-transfer/connection/status") {
+      const actor = await requirePaymentUser();
       const result = service.connectionStatus();
       if (!(await ctx.resolvePaymentFinanceAuthority?.(actor, "Finance"))) throw fail("Finance office access is required.", 403, "KCB_FINANCE_ACCESS_FORBIDDEN");
       return json({ ok: true, ...result });
     }
     if (method === "POST" && path === "/api/kcb-bank-transfer/connection/test") {
-      const actor = await requireUser();
+      const actor = await requirePaymentUser();
       return json(await service.testConnection({ actor }));
     }
     if (method === "GET" && path === "/api/kcb-bank-transfer/eligible-payment-sheets") {
-      const actor = await requireUser();
+      const actor = await requirePaymentUser();
       return json({ ok: true, sheets: await service.eligibleSheets({ actor }) });
     }
     if (method === "GET" && path === "/api/kcb-bank-transfer/batches") {
-      const actor = await requireUser();
+      const actor = await requirePaymentUser();
       return json({ ok: true, batches: await service.listBatches({ actor }) });
     }
     if (method === "POST" && path === "/api/kcb-bank-transfer/batches") {
-      const actor = await requireUser();
+      const actor = await requirePaymentUser();
       const body = await request.json().catch(() => ({}));
       return json(await withKcbBankLock(ctx, "sheet:" + String(body.paymentSheetId || ""), () => service.prepareBatch({ actor, paymentSheetId: body.paymentSheetId })), 201);
     }
     const batchAction = path.match(/^\/api\/kcb-bank-transfer\/batches\/([A-Za-z0-9_-]{8,100})\/(submit-for-approval|approve|initiate|submit|transfers)$/);
     if (batchAction) {
-      const actor = await requireUser(), batchId = batchAction[1], action = batchAction[2];
+      const actor = await requirePaymentUser(), batchId = batchAction[1], action = batchAction[2];
       if (method === "GET" && action === "transfers") return json({ ok: true, transfers: await service.listTransfers({ actor, batchId }) });
       if (method !== "POST") throw fail("Method not allowed.", 405, "METHOD_NOT_ALLOWED");
       if (action === "submit-for-approval") return json(await withKcbBankLock(ctx, batchId, () => service.submitForApproval({ actor, batchId })));
@@ -1076,18 +1098,18 @@ export async function handleKcbBankTransferRoute(request, ctx) {
     }
     const statusMatch = path.match(/^\/api\/kcb-bank-transfer\/transfers\/([A-Za-z0-9_-]{8,100})\/status$/);
     if (method === "POST" && statusMatch) {
-      const actor = await requireUser();
+      const actor = await requirePaymentUser();
       return json({ ok: true, transfer: await withKcbBankLock(ctx, statusMatch[1], () => service.refreshTransferStatus({ actor, transferId: statusMatch[1] })) });
     }
     if (method === "POST" && path === "/api/kcb-bank-transfer/reconciliation/import-csv") {
-      const actor = await requireUser();
+      const actor = await requirePaymentUser();
       const body = await request.json().catch(() => ({}));
       if (typeof body.csvText !== "string" || body.csvText.length > 2_000_000) throw fail("Supply a CSV statement up to 2 MB.", 413, "KCB_STATEMENT_TOO_LARGE");
       const lockKey = "statement:" + await sha256Hex(new TextEncoder().encode(String(body.statementReference || "") + "|" + body.csvText));
       return json(await withKcbBankLock(ctx, lockKey, () => service.importStatementCsv({ actor, csvText: body.csvText, statementReference: body.statementReference || "" })), 201);
     }
     if (method === "GET" && path === "/api/kcb-bank-transfer/reconciliations") {
-      const actor = await requireUser();
+      const actor = await requirePaymentUser();
       return json({ ok: true, reconciliations: await service.listReconciliations({ actor }) });
     }
     return json({ ok: false, error: "KCB Bank Transfer route not found.", code: "NOT_FOUND" }, 404);
