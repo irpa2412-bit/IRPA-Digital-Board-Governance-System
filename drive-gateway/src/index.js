@@ -1236,7 +1236,7 @@ async function createFeatureModuleContext(moduleName, env) {
         verifyExecutiveDirector: async () => verifyExecutiveDirector(user)
       });
     },
-    ...(moduleName === "payment-sheet" ? {
+    ...(["payment-sheet", "kcb-bank-transfer"].includes(moduleName) ? {
       paymentSheetProcessor: env.PAYMENT_SHEET_PROCESSOR
     } : {}),
     paymentSheetEncryptionKey: String(env.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||""),
