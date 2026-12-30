@@ -18,7 +18,7 @@ const isStructuredPaymentSheet=record=>record?.documentType==="PAYMENT_SHEET"&&(
   record?.confidentialityDeclaration?.accepted===true&&record?.confidentialityDeclaration?.version===LEGACY_STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION
 );
 function buildRequesterRegisterLink(appUrl,id){
-  const base=String(appUrl||"").replace(/\\/$/,"");
+  const base=String(appUrl||"").replace(/\/$/,"");
   return base+"/?portal=Signature%20Platform&paymentRequesterSheet="+encodeURIComponent(String(id||""));
 }
 const updateStructuredPaymentSheetStatus=record=>{
