@@ -1,4 +1,4 @@
-import { decryptPaymentParticulars, sha256Hex } from "./paymentSheet.mjs";
+import { decryptPaymentParticulars, encryptPaymentParticulars, sha256Hex } from "./paymentSheet.mjs";
 
 const COLLECTIONS = Object.freeze({
   sheets: "paymentSheets",
@@ -212,7 +212,6 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
   const appendAudit = async (recordId, event, actor, details = {}) => {
     const item = { id: crypto.randomUUID(), recordId, event, actorUid: String(actor?.uid || ""), at: clock().toISOString(), ...details };
     await firestore.create(COLLECTIONS.audit, item.id, item);
-    await audit?.write?.(item.id, item);
   };
   const save = (collection, id, value) => firestore.update(collection, id, value);
   const get = (collection, id) => firestore.get(collection, id);
@@ -325,11 +324,11 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
           particularsVersion: row.particularsVersion, amount, currency
         });
         const prior = await firestore.list(COLLECTIONS.transfers, "idempotencyKey", idempotencyKey, 2);
-        if (prior.some(item => !["CANCELLED", "FAILED"].includes(item.status))) continue;
+        if (prior.length) continue;
         const transferId = "KCBT-" + idempotencyKey.slice(5, 37);
-        const beneficiaryCiphertext = await import("./paymentSheet.mjs").then(module => module.encryptPaymentParticulars(verified.particulars, {
+        const beneficiaryCiphertext = await encryptPaymentParticulars(verified.particulars, {
           secret: secret(), envelopeId: transferId, signerId: String(row.signerId)
-        }));
+        });
         const transfer = {
           id: transferId, batchId: "", paymentSheetId: id, signerId: String(row.signerId),
           payee: String(row.signerName || verified.particulars.accountName || "Payee").slice(0, 120),
@@ -368,7 +367,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     },
     async listBatches({ actor }) {
       await requireFinance(actor);
-      const batches = await firestore.list(COLLECTIONS.batches, "createdAt", undefined, 100);
+      const batches = await firestore.list(COLLECTIONS.batches, "bank", "KCB Bank Tanzania", 100);
       const output = [];
       for (const batch of batches.slice(-100).reverse()) {
         const updated = await batchStatus({ ...batch });
@@ -509,13 +508,19 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       const existing = await get(COLLECTIONS.reconciliations, statementId);
       if (existing) return { ok: true, idempotent: true, reconciliation: existing.summary };
       const results = [];
+      const seenBankReferences = new Set();
+      const matchedOrigins = new Set();
       for (const row of rows) {
         const candidate = await firestore.list(COLLECTIONS.transfers, "idempotencyKey", row.irpaReference, 10);
-        const transfer = candidate.find(item => item.amount === row.amount && item.currency === row.currency);
-        if (row.direction !== "DEBIT" || row.status !== "SETTLED" || !transfer || transfer.reconciliationStatus === "RECONCILED") {
-          results.push({ rowNumber: row.rowNumber, status: "EXCEPTION", reason: !transfer ? "NO_EXACT_TRANSFER_MATCH" : row.direction !== "DEBIT" ? "NOT_A_DEBIT" : row.status !== "SETTLED" ? "NOT_SETTLED" : "ALREADY_RECONCILED" });
+        const exact = candidate.filter(item => item.amount === row.amount && item.currency === row.currency);
+        const transfer = exact.length === 1 ? exact[0] : null;
+        const duplicateBankReference = seenBankReferences.has(row.bankReference);
+        seenBankReferences.add(row.bankReference);
+        if (row.direction !== "DEBIT" || row.status !== "SETTLED" || !transfer || transfer.reconciliationStatus === "RECONCILED" || duplicateBankReference) {
+          results.push({ rowNumber: row.rowNumber, status: "EXCEPTION", reason: duplicateBankReference ? "DUPLICATE_BANK_REFERENCE" : exact.length > 1 ? "AMBIGUOUS_TRANSFER_MATCH" : !transfer ? "NO_EXACT_TRANSFER_MATCH" : row.direction !== "DEBIT" ? "NOT_A_DEBIT" : row.status !== "SETTLED" ? "NOT_SETTLED" : "ALREADY_RECONCILED" });
           continue;
         }
+        matchedOrigins.add(String(transfer.recordOrigin || "TRIAL"));
         transfer.status = "PAID";
         transfer.bankReference = row.bankReference;
         transfer.completedAt = row.transactionDate || clock().toISOString();
@@ -525,19 +530,20 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         await save(COLLECTIONS.transfers, transfer.id, transfer);
         results.push({ rowNumber: row.rowNumber, transferId: transfer.id, status: "RECONCILED", bankReference: row.bankReference });
       }
+      if (matchedOrigins.size > 1) throw fail("One statement import cannot mix TRIAL and ACTUAL transfer records. Separate the statement files before reconciliation.", 409, "KCB_STATEMENT_ENVIRONMENT_MIXED");
       const summary = {
         statementReference: clean(statementReference).slice(0, 120),
         rows: rows.length, matched: results.filter(item => item.status === "RECONCILED").length,
         exceptions: results.filter(item => item.status === "EXCEPTION").length,
         importedByUid: String(actor.uid), importedAt: clock().toISOString()
       };
-      await firestore.create(COLLECTIONS.reconciliations, statementId, { id: statementId, recordOrigin: "TRIAL", summary, results });
+      await firestore.create(COLLECTIONS.reconciliations, statementId, { id: statementId, bank: "KCB Bank Tanzania", recordOrigin: matchedOrigins.values().next().value || "TRIAL", summary, results, importedAt: summary.importedAt });
       await appendAudit(statementId, "KCB_BANK_STATEMENT_IMPORTED", actor, summary);
       return { ok: true, idempotent: false, reconciliation: summary, results };
     },
     async listReconciliations({ actor }) {
       await requireFinance(actor);
-      const rows = await firestore.list(COLLECTIONS.reconciliations, "importedAt", undefined, 100);
+      const rows = await firestore.list(COLLECTIONS.reconciliations, "bank", "KCB Bank Tanzania", 100);
       return rows.slice(-100).reverse().map(item => ({ id: item.id, ...(item.summary || {}) }));
     }
   });
