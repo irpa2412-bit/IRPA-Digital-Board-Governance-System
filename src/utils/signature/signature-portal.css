@@ -259,3 +259,12 @@
     font-size: 21px !important;
   }
 }
+
+/* Generic Signature Platform panels retain the app's dark-green surface.
+   Use the matching light muted token for explanatory paragraphs on that
+   surface; the declaration and payment palette cards keep their own colors. */
+.signature-portal-scope .panel:not(.signature-type-selection):not(.signature-confidential-payment-workspace) p {
+  color: #b9cdc4 !important;
+  -webkit-text-fill-color: #b9cdc4 !important;
+  opacity: 1 !important;
+}
