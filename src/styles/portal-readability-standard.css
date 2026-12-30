@@ -108,6 +108,15 @@
   background-color: #f4f8f5;
   border-color: #718a80;
 }
+
+/* Finance Portfolio inactive register tabs sit on pale-green surfaces.
+   Use dark text there; the active blue tab retains its separate white-text rule. */
+#root .app-shell .content-area:not(.dashboard-content-area) .page.finance-portal .unified-control-tabs
+  .unified-control-tab:not(.active):not([aria-selected="true"]) {
+  color: #173b2d !important;
+  -webkit-text-fill-color: #173b2d !important;
+}
+
 #root .app-shell .content-area:not(.dashboard-content-area) .page :where(a, .text-button) {
   color: var(--irpa-readable-action);
   -webkit-text-fill-color: var(--irpa-readable-action);
