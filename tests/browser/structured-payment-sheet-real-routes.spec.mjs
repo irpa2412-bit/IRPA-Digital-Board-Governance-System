@@ -338,10 +338,13 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.mouse.move(authoriserBounds.x+180,authoriserBounds.y+100,{steps:8});
  await page.mouse.move(authoriserBounds.x+250,authoriserBounds.y+60,{steps:8});
  await page.mouse.up();
+ const authorisationResponsePromise=page.waitForResponse(response=>response.request().method()==="POST"&&/\/api\/payment-sheets\/[^/]+\/authorisation$/.test(new URL(response.url()).pathname),{timeout:20000});
  await page.getByRole("button",{name:"Sign and submit this row",exact:true}).click();
- const authoriserAlerts=await page.getByRole("alert").allTextContents();
- if(authoriserAlerts.length)throw new Error("Real-route authoriser decision was rejected: "+authoriserAlerts.join(" | "));
- await expect(page.getByText("Decision recorded and signed. The next signed payee row will appear in this same document.")).toBeVisible({timeout:20000});
+ const authorisationResponse=await authorisationResponsePromise;
+ const authorisationBody=await authorisationResponse.json().catch(()=>({}));
+ expect(authorisationResponse.ok(),`Gateway authorisation rejected (HTTP ${authorisationResponse.status()}): ${JSON.stringify(authorisationBody)}`).toBe(true);
+ expect(authorisationBody.ok,`Gateway authorisation response did not confirm success: ${JSON.stringify(authorisationBody)}`).toBe(true);
+ await expect(page.getByRole("status").filter({hasText:/Decision recorded and signed|All signed payee rows have a recorded decision/})).toBeVisible({timeout:20000});
  const deliveryEmailsResponse=await request.get("http://127.0.0.1:4176/__test/emails");
  const deliveryEmails=(await deliveryEmailsResponse.json()).emails;
  expect(deliveryEmails.some(item=>item.kind==="requester-authorisation-notice"&&item.email===senderEmail)).toBe(true);
