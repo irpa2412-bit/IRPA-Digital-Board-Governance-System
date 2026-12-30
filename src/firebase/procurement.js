@@ -165,7 +165,7 @@ export async function uploadProcurementEvidence(id,type,file){
 }
 export async function verifyProcurementEvidence(id,type,decision,notes=""){
   const result=await gateway("/api/procurement/requests/evidence/verify",{method:"POST",body:{requestId:id,type,decision,notes}});
-  return result.status;
+  return result;
 }
 export async function sendProcurementToFinance(id){
   const result=await gateway("/api/procurement/requests/finance-handoff",{method:"POST",body:{requestId:id}});
