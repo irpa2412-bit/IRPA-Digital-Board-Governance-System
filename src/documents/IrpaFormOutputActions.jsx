@@ -43,15 +43,15 @@ export default function IrpaFormOutputActions({
   }
 
   const buttonStyle = {
-    minHeight: 36,
+    minHeight: 48,
     padding: compact ? "7px 10px" : "8px 12px",
-    border: "1px solid #24533f",
-    borderRadius: 4,
-    background: "#fff",
-    color: "#17372b",
+    border: "2px solid #174b34",
+    borderRadius: 7,
+    background: "#155b3b",
+    color: "#ffffff",
     font: "inherit",
-    fontSize: 12,
-    fontWeight: 650,
+    fontSize: 14,
+    fontWeight: 750,
     cursor: busy ? "wait" : "pointer"
   };
 

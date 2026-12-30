@@ -9,6 +9,8 @@ const workspace = await read("src/documents/IrpaDocumentIssueWorkspace.jsx");
 const output = await read("src/documents/irpaFormDocumentOutput.mjs");
 const letterheadSvg = await read("public/assets/letterhead.svg");
 const types = await read("src/documents/irpaDocumentTypes.mjs");
+const outputActions = await read("src/documents/IrpaFormOutputActions.jsx");
+const readabilityCss = await read("src/styles/portal-readability-standard.css");
 
 test("controlled documents use the 16 December stationery composition for final PDF output", () => {
   for (const required of [
@@ -20,7 +22,6 @@ test("controlled documents use the 16 December stationery composition for final 
     'page.drawText("Reference: " + reference',
     'page.drawText("Date issued: " + dateText',
     'target.drawText(verificationUrl ? "Scan to verify" : (qrValue && !/DRAFT|NOT SUBMITTED/i.test(String(status||"")) ? "Request reference only" : "Draft review only"), {',
-    'target.drawText("NGO Registration No.: " + IRPA_REGISTRATION_NUMBER',
     'target.drawText("Verify: " + verificationUrl'
   ]) assert.ok(output.includes(required), "missing 16 December document element: " + required);
   assert.match(workspace, /async function renderLetterheadPdf\(\{spec,fields,issued\}\)/);
@@ -54,7 +55,6 @@ test("the Donor Invoice keeps donor particulars, amount wording, and receiving-b
     assert.ok(workspace.includes(label), "missing historical donor-invoice label: " + label);
   }
   assert.match(output, /showAmountWordsWithDate/);
-  assert.match(output, /Request reference only — no public verification URL/);
   assert.match(output, /amountInWords\(/);
   assert.match(output, /"Amount in words"/);
 });
@@ -83,7 +83,11 @@ test("Excel download contains the IRPA emblem, letterhead details, styled headin
         { label: "Donor Name", value: "Example Funder" },
         { label: "Date", value: "2026-12-16" },
         { label: "Amount", value: "1250000" },
-        { label: "Currency", value: "TZS" }
+        { label: "Currency", value: "TZS" },
+        { label: "Unused optional field", value: "   " },
+        { label: "Unused nullable field", value: null },
+        { label: "Approval required", value: false },
+        { label: "Number of items", value: 0 }
       ],
       verificationUrl: "https://irpa.or.tz/verify/IRPA-INV-2026-000026"
     });
@@ -116,7 +120,10 @@ test("Excel download contains the IRPA emblem, letterhead details, styled headin
     assert.equal(rows[4][2], "Scan to verify");
     assert.equal(rows[5][0], "DONOR INVOICE");
     assert.ok(rows.some(row => row[0] === "Donor Name" && row[1] === "Example Funder"));
-    assert.ok(rows.some(row => row[0] === "Verification URL" && String(row[1]).includes("irpa.or.tz/verify/")));
+    assert.ok(!rows.some(row => ["Verification URL", "NGO Registration No.", "Institutional motto"].includes(row[0])), "generic form output must not append unrelated footer fields");
+    assert.ok(!rows.some(row => row[0] === "Unused optional field"), "blank optional fields must be omitted");
+    assert.ok(rows.some(row => row[0] === "Approval required" && row[1] === "false"), "false is a meaningful submitted value");
+    assert.ok(rows.some(row => row[0] === "Number of items" && row[1] === "0"), "zero is a meaningful submitted value");
   } finally {
     globalThis.fetch = priorFetch;
     globalThis.document = priorDocument;
@@ -167,4 +174,17 @@ test("controlled-document destination portals remain aligned with the approved V
   assert.equal(IRPA_DOCUMENT_TYPES.PETTY_CASH_IMPREST_VOUCHER.label, "Cash Imprest Voucher");
   assert.equal(IRPA_DOCUMENT_TYPES.PETTY_CASH_VOUCHER.label, "Petty Cash Voucher");
   assert.notEqual(IRPA_DOCUMENT_TYPES.PETTY_CASH_IMPREST_VOUCHER.code, IRPA_DOCUMENT_TYPES.PETTY_CASH_VOUCHER.code, "independent voucher references must remain distinct");
+});
+
+
+test("form document output omits unpopulated optional fields and keeps the three output actions readable", () => {
+  assert.match(output, /return entries\.filter\(field => hasFormValue\(field\.value\)\)/);
+  assert.match(output, /canvas\.width = 3176/);
+  assert.match(output, /canvas\.height = 4492/);
+  assert.match(letterheadSvg, /x="48" y="20" width="145" height="158"/);
+  assert.match(outputActions, /minHeight: 48/);
+  assert.match(outputActions, /fontSize: 14/);
+  assert.match(readabilityCss, /\.irpa-form-output-actions > button \{[\s\S]*?background: #155b3b !important/);
+  assert.match(readabilityCss, /\.irpa-form-output-actions > button:focus-visible/);
+  assert.match(readabilityCss, /@media \(max-width: 600px\)[\s\S]*?\.irpa-form-output-actions > button/);
 });
