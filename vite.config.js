@@ -71,7 +71,7 @@ export default defineConfig(({ mode }) => {
           if (path === "/api/payment-sheets/palette-access") {
             return send(403, { ok: false, allowed: false, error: "An active IRPA Member or Employee register identity is required to initiate a Payment Sheet.", code: "PAYMENT_SHEET_PALETTE_ACCESS_REQUIRED" });
           }
-          if (path === "/api/payment-sheets/authorisation-tasks" || /^\\/api\\/payment-sheets\\/[^/]+\\/authoriser\\/open$/.test(path)) {
+          if (path === "/api/payment-sheets/authorisation-tasks" || (path.startsWith("/api/payment-sheets/") && path.endsWith("/authoriser/open"))) {
             return send(403, { ok: false, error: "No authorisation items are assigned to this account: only the current Executive Director or an active ED delegate can decide signed Payment Sheet rows.", code: "PAYMENT_SHEET_AUTHORITY_REQUIRED" });
           }
           if (path !== "/api/finance/portfolio/access") {

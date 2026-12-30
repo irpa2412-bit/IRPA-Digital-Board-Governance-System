@@ -250,7 +250,7 @@ export async function expandAllWorkspacePanes(page) {
       if (fullyInViewport) break;
       await page.waitForTimeout(80);
     }
-    const viewportDiagnostic = await toggle.evaluate((element) => {
+    const viewportDiagnostic = await toggle.evaluate(async (element) => {
       const rect = element.getBoundingClientRect();
       const mainArea = document.querySelector("#root .app-shell .main-area");
       const mainRect = mainArea?.getBoundingClientRect();
