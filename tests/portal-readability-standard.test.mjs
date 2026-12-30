@@ -268,7 +268,7 @@ test("Procurement workflow-map buttons retain contrast over their light or navy 
     ["#f3d982", "#13213a"],
     ["#e3e9f4", "#13213a"]
   ]) assert.ok(contrast(foreground, background) >= 4.5, `${foreground} on ${background} must meet WCAG AA`);
-  assert.match(css, /button\[aria-label\^="Stage "\]\s*\{[^}]*background-color: #13213a !important;[^}]*color: #ffffff !important;/s);
+  assert.match(css, /button\[aria-label\^="Stage "\]\s*\{[^}]*color: #ffffff !important;[^}]*background-color: #13213a !important;/s);
   assert.match(css, /button\[aria-label\^="Stage "\] > span:nth-of-type\(2\)\s*\{[^}]*color: #f3d982 !important;/s);
 });
 
