@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createKcbBankTransferService } from "../src/kcbBankTransfer.mjs";
+import { createKcbBankTransferService, handleKcbBankTransferRoute } from "../src/kcbBankTransfer.mjs";
 import { encryptPaymentParticulars, sha256Hex } from "../src/paymentSheet.mjs";
 
 const ID = "PAYMENTSHEET-TEST-01";
@@ -72,6 +72,30 @@ test("KCB connection status never exposes credentials and stays disconnected wit
   assert.equal(status.credentialsConfigured, false);
   assert.equal(JSON.stringify(status).includes(SECRET), false);
   assert.equal(JSON.stringify(status).includes("000123456789"), false);
+});
+
+test("Finance can reach the Gateway-verified authorised Payment Sheet handoff through the KCB route", async () => {
+  const { store } = await makeService();
+  const request = new Request("https://gateway.test/api/kcb-bank-transfer/eligible-payment-sheets", { method: "GET" });
+  const ctx = {
+    authenticate: async () => ({ uid: "finance-route-user", email: "finance@example.org", emailVerified: true }),
+    verifyFreshEmail: async user => user,
+    resolvePaymentFinanceAuthority: async actor => actor?.uid === "finance-route-user",
+    paymentSheetEncryptionKey: SECRET,
+    kcbBuni: {},
+    firestore: store.firestore,
+    storage: store.storage,
+    audit: { write: async () => ({ ok: true }) },
+    corsHeaders: () => ({})
+  };
+  const response = await handleKcbBankTransferRoute(request, ctx);
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.ok, true);
+  assert.equal(data.sheets.length, 1);
+  assert.equal(data.sheets[0].id, ID);
+  assert.equal(data.sheets[0].eligibleRows, 1);
+  assert.equal(JSON.stringify(data).includes("000123456789"), false);
 });
 
 test("KCB OAuth connection test uses the documented client-credentials flow and approved host", async () => {
