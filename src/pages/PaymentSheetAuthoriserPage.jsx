@@ -39,11 +39,14 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
   let cancelled=false;
   const run=async()=>{
    setLoading(true);setError("");setNotice("");
-   let ownProfile=null;
-   try{ownProfile=await getMySignatureProfile();}catch{ownProfile=null;}
-   const profileSignature=String(ownProfile?.signatureUrl||"");
-   const profileValid=Boolean(ownProfile&&ownProfile.uid===user.uid&&String(ownProfile.email||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(ownProfile.status||"").toLowerCase()==="active"&&profileSignature.startsWith("data:image/png;base64,")&&profileSignature.length>40&&/^[a-f0-9]{64}$/i.test(String(ownProfile.signatureSha256||"")));
-   if(!cancelled){setSignatureProfile(profileValid?ownProfile:null);setSignatureProfileError(profileValid?"":"An active saved Signature Profile owned by this signed-in UID is required to authorise. You can still review the declaration and document.");}
+   setSignatureProfile(null);setSignatureProfileError("Verifying the saved Signature Profile for this signed-in account…");
+   void getMySignatureProfile().then(ownProfile=>{
+    const profileSignature=String(ownProfile?.signatureUrl||"");
+    const profileValid=Boolean(ownProfile&&ownProfile.uid===user.uid&&String(ownProfile.email||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(ownProfile.status||"").toLowerCase()==="active"&&profileSignature.startsWith("data:image/png;base64,")&&profileSignature.length>40&&/^[a-f0-9]{64}$/i.test(String(ownProfile.signatureSha256||"")));
+    if(!cancelled){setSignatureProfile(profileValid?ownProfile:null);setSignatureProfileError(profileValid?"":"An active saved Signature Profile owned by this signed-in UID is required to authorise. You can still review the declaration and document.");}
+   }).catch(()=>{
+    if(!cancelled){setSignatureProfile(null);setSignatureProfileError("The saved Signature Profile could not be verified. You can still review the declaration and document; authorisation remains unavailable until the profile is verified.");}
+   });
    const authenticatedFetch=async(path,options={})=>{
     const current=auth.currentUser;
     if(!current?.uid)throw new Error("Sign in with the assigned IRPA account before opening this Payment Sheet.");
@@ -167,7 +170,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
   <p>Signed in as <strong>{user.email||user.uid}</strong>. The Gateway rechecks your current ED/delegation authority before every document read and decision.</p>
   {error&&<p role="alert" style={{color:"var(--error,var(--text))"}}>{error}</p>}
   {notice&&<p role="status">{notice}</p>}
-  {signatureProfileError&&<p role="alert">{signatureProfileError}</p>}
+  {signatureProfileError&&<p role="status">{signatureProfileError}</p>}
   {declarationRequired&&<section style={{border:"1px solid var(--border)",borderRadius:8,padding:12}}>
    <h3>Confidential access declaration</h3>
    <p>{ACCESS_DECLARATION_TEXT}</p>
