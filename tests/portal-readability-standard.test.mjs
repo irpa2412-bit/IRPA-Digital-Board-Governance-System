@@ -257,3 +257,29 @@ test("Finance Portfolio inactive register tabs use WCAG AA dark text on pale-gre
   assert.ok(contrast("#173b2d", "#dceee4") >= 4.5, "Finance tab text must contrast with its hover surface");
   assert.match(css, /\.page\.finance-portal \.unified-control-tabs\s+\.unified-control-tab:not\(\.active\):not\(\[aria-selected="true"\]\)\s*\{[^}]*color: #173b2d !important;[^}]*-webkit-text-fill-color: #173b2d !important;/s);
 });
+
+
+test("Procurement workflow-map cards use explicit WCAG AA colours in both states", () => {
+  for (const [foreground, background] of [
+    ["#13213a", "#ffffff"],
+    ["#725400", "#ffffff"],
+    ["#46536a", "#ffffff"],
+    ["#ffffff", "#13213a"],
+    ["#f3d982", "#13213a"],
+    ["#e3e9f4", "#13213a"]
+  ]) assert.ok(contrast(foreground, background) >= 4.5, `${foreground} on ${background} must meet WCAG AA`);
+  for (const fragment of [
+    "procurement-stage-card",
+    "procurement-stage-card-active",
+    ".procurement-stage-title",
+    ".procurement-stage-action",
+    ".procurement-stage-description"
+  ]) assert.ok(css.includes(fragment), "Missing Procurement card contrast marker: " + fragment);
+  assert.match(css, /\.procurement-stage-card-active \.procurement-stage-title\s*\{[^}]*color: #ffffff !important;/s);
+});
+
+test("connected institutional portal shortcuts stay visible and are not collapsed as workflow panes", () => {
+  assert.ok(entry.includes('section[aria-label="Connected institutional portals"]'));
+  assert.ok(helper.includes('section[aria-label="Connected institutional portals"]'));
+  assert.match(entry, /pane\.closest\(NEVER_COLLAPSE_PANE_SELECTOR\)/);
+});
