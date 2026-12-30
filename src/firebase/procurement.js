@@ -133,9 +133,9 @@ export async function registerProcurementPR(id){
   const result=await gateway("/api/procurement/requests/pr/register",{method:"POST",body:{requestId:id}});
   return result.prNumber;
 }
-export async function reviewProcurementRequest(id,decision,type="request"){
+export async function reviewProcurementRequest(id,decision,type="request",selectedQuotationNumber=null){
   if(type==="vendor") return gateway("/api/procurement/vendors/review",{method:"POST",body:{vendorId:id,decision}});
-  return gateway("/api/procurement/requests/review",{method:"POST",body:{requestId:id,decision}});
+  return gateway("/api/procurement/requests/review",{method:"POST",body:{requestId:id,decision,selectedQuotationNumber}});
 }
 export async function authorizeProcurementRequest(id,approverUid){
   const user=auth.currentUser;
