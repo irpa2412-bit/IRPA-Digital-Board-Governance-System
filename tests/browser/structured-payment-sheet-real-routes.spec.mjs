@@ -342,6 +342,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.getByRole("button",{name:"Sign and submit this row",exact:true}).click();
  const authorisationResponse=await authorisationResponsePromise;
  const authorisationBody=await authorisationResponse.json().catch(()=>({}));
+ console.log("[PAYMENT_SHEET_AUTHORISER_GATEWAY_RESULT]",JSON.stringify({httpStatus:authorisationResponse.status(),ok:authorisationBody.ok,code:authorisationBody.code,allDecided:authorisationBody.allDecided,requesterNotificationStatus:authorisationBody.requesterNotificationStatus}));
  expect(authorisationResponse.ok(),`Gateway authorisation rejected (HTTP ${authorisationResponse.status()}): ${JSON.stringify(authorisationBody)}`).toBe(true);
  expect(authorisationBody.ok,`Gateway authorisation response did not confirm success: ${JSON.stringify(authorisationBody)}`).toBe(true);
  await expect(page.getByRole("status").filter({hasText:/Decision recorded and signed|All signed payee rows have a recorded decision/})).toBeVisible({timeout:20000});
