@@ -586,8 +586,8 @@
  
 /* Keep the confidential authorisation inbox heading legible on the dark portal panel. */
 #root .app-shell .content-area .page .panel h2.payment-sheet-authorisation-heading {
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
+  color: var(--text) !important;
+  -webkit-text-fill-color: var(--text) !important;
 }
 
 
