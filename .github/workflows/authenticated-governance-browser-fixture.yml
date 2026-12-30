@@ -167,7 +167,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx playwright test --config=playwright.payment-sheet.config.mjs --workers=1
+          npx playwright test --config=playwright.payment-sheet.matrix.config.mjs --workers=1
       - name: Run cross-portal viewport matrix when applicable
         if: ${{ github.event_name != 'pull_request' || steps.browser-scope.outputs.cross_portal_matrix == 'true' }}
         shell: bash
@@ -175,7 +175,7 @@ jobs:
           set -euo pipefail
           npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "
             node scripts/seed-authenticated-browser-fixture.cjs &&
-            npx playwright test --config=playwright.authenticated-governance.config.mjs --grep-invert='payment-sheet-signing-mobile|payment-sheet-bearer-links|structured-payment-sheet-real-routes|signature-type-palette-gate|Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs' --workers=1
+            npx playwright test --config=playwright.authenticated-governance.config.mjs --grep-invert='payment-sheet-signing-mobile|payment-sheet-bearer-links|structured-payment-sheet-real-routes|signature-type-palette-gate|Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs|authenticated fundraising and governance portal regression|all registered portal workspaces retain readability|fundraising source registry renders and filters' --workers=1
           "
       - name: Write concise authenticated-browser failure summary
         if: failure()
