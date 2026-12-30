@@ -932,7 +932,9 @@ async function createFeatureModuleContext(moduleName, env) {
         ? new Set(["paymentSheets", "paymentSheets_audit"])
         : moduleName === "kcb-bank-transfer"
           ? new Set(["paymentSheets", "financeBankTransfers", "financeBankTransferBatches", "financeReconciliations", "financeBankTransferAudit"])
-          : new Set();
+          : moduleName === "procurement"
+            ? new Set(["procurementVendors","procurementRequests","procurementQuotations","procurementQuotationHashes","procurementVendorScores","procurementVendorBlacklist","procurementVendorProbation","workflowActions","systemSettings","financeTransactions","financePaymentTrace","procurementAudit"])
+            : new Set();
   const requireCollection = collection => {
     if (!moduleCollections.has(String(collection || ""))) {
       const failure = new Error("Feature module Firestore collection is not declared.");
@@ -1339,6 +1341,52 @@ async function createFeatureModuleContext(moduleName, env) {
         }
         return updateFirestoreDocument(env, name + "/" + safeId, token, featureFirestoreFields(fields), mask || Object.keys(fields || {}));
       },
+      async nextNumber(counter,prefix) {
+        if(moduleName!=="procurement") {
+          const failure=new Error("Atomic number allocation is available only to the Procurement Gateway.");
+          failure.status=403;failure.code="FEATURE_MODULE_COUNTER_FORBIDDEN";throw failure;
+        }
+        const allowedCounters=new Set(["vendorRegistrationNumber","requestNumber","documentReference","prNumber"]);
+        const key=String(counter||"");
+        if(!allowedCounters.has(key)||!/^IRPA-[A-Z]{2,8}$/.test(String(prefix||""))) {
+          const failure=new Error("The requested Procurement number sequence is not allow-listed.");
+          failure.status=403;failure.code="PROCUREMENT_COUNTER_FORBIDDEN";throw failure;
+        }
+        const token=await getAdminToken();
+        const project=encodeURIComponent(String(env.FIREBASE_PROJECT_ID||""));
+        const counterPath="projects/"+env.FIREBASE_PROJECT_ID+"/databases/(default)/documents/systemSettings/procurementCounters";
+        for(let attempt=0;attempt<4;attempt++) {
+          const begin=await fetch("https://firestore.googleapis.com/v1/projects/"+project+"/databases/(default)/documents:beginTransaction",{
+            method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({options:{readWrite:{}}})
+          });
+          if(!begin.ok) throw Object.assign(new Error("Unable to begin the Procurement numbering transaction."),{status:503,code:"PROCUREMENT_COUNTER_BEGIN_FAILED"});
+          const transaction=(await begin.json()).transaction;
+          const read=await fetch("https://firestore.googleapis.com/v1/projects/"+project+"/databases/(default)/documents:batchGet",{
+            method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({documents:[counterPath],transaction})
+          });
+          if(!read.ok) throw Object.assign(new Error("Unable to read the Procurement number sequence."),{status:503,code:"PROCUREMENT_COUNTER_READ_FAILED"});
+          const rows=await read.json();
+          const found=rows.find(row=>row.found)?.found||null;
+          const current=Number(found?.fields?.[key]?.integerValue||0);
+          const next=current+1;
+          if(!Number.isSafeInteger(next)||next<1) throw Object.assign(new Error("The Procurement number sequence is invalid."),{status:503,code:"PROCUREMENT_COUNTER_INVALID"});
+          const now=new Date().toISOString();
+          const write={
+            update:{name:counterPath,fields:{[key]:{integerValue:String(next)},updatedAt:{timestampValue:now}}},
+            updateMask:{fieldPaths:[key,"updatedAt"]},
+            currentDocument:found?{updateTime:found.updateTime}:{exists:false}
+          };
+          const commit=await fetch("https://firestore.googleapis.com/v1/projects/"+project+"/databases/(default)/documents:commit",{
+            method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({transaction,writes:[write]})
+          });
+          if(commit.ok) return String(prefix)+"-"+new Date().getFullYear()+"-"+String(next).padStart(5,"0");
+          const failureBody=await commit.json().catch(()=>({}));
+          const detail=String(failureBody?.error?.status||"");
+          if(attempt<3&&(commit.status===409||detail==="ABORTED"||detail==="FAILED_PRECONDITION")) continue;
+          throw Object.assign(new Error("Atomic Procurement number allocation failed."),{status:503,code:"PROCUREMENT_COUNTER_COMMIT_FAILED"});
+        }
+        throw Object.assign(new Error("Procurement number allocation conflicted repeatedly; retry the action."),{status:409,code:"PROCUREMENT_COUNTER_CONTENTION"});
+      },
       async delete(collection, id) {
         const name = requireCollection(collection);
         if (moduleName !== "payment-sheet" || name !== "paymentSheets") {
@@ -1365,7 +1413,7 @@ async function createFeatureModuleContext(moduleName, env) {
         const safeId = cleanId(id);
         if (!safeId) throw new Error("A valid audit event ID is required.");
         const token = await getAdminToken();
-        const auditCollection = moduleName === "word-signing" ? "wordSigning_audit" : moduleName === "payment-sheet" ? "paymentSheets_audit" : "stampVersions_audit";
+        const auditCollection = moduleName === "word-signing" ? "wordSigning_audit" : moduleName === "payment-sheet" ? "paymentSheets_audit" : moduleName === "procurement" ? "procurementAudit" : "stampVersions_audit";
         return createFeatureFirestoreDocument(env, auditCollection, safeId, token, fields);
       }
     }),
