@@ -1,6 +1,7 @@
 import { handleWordSigningRoute } from "./word-signing/router.mjs";
 import { handleElectronicStampRoute } from "./electronic-stamp/router.mjs";
 import { handlePaymentSheetRoute } from "./paymentSheetRouter.mjs";
+import { handleKcbBankTransferRoute } from "./kcbBankTransfer.mjs";
 
 const MODULES = [
   {
@@ -20,6 +21,15 @@ const MODULES = [
     readStoragePaths: ["payment-sheets/"],
     writeStoragePaths: ["payment-sheets/"],
     handle: handlePaymentSheetRoute
+  },
+  {
+    name: "kcb-bank-transfer",
+    prefix: "/api/kcb-bank-transfer",
+    flag: "KCB_BANK_TRANSFER_MODULE_ENABLED",
+    collections: ["paymentSheets", "financeBankTransfers", "financeBankTransferBatches", "financeReconciliations", "financeBankTransferAudit"],
+    readStoragePaths: ["payment-sheets/"],
+    writeStoragePaths: [],
+    handle: handleKcbBankTransferRoute
   },
   {
     name: "electronic-stamp",
@@ -96,9 +106,10 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
   });
   return Object.freeze({
     authenticate: base.authenticate,
-    ...(module.name === "payment-sheet" ? {verifyFreshEmail: base.verifyFreshEmail} : {}),
+    ...(module.name === "payment-sheet" || module.name === "kcb-bank-transfer" ? {verifyFreshEmail: base.verifyFreshEmail} : {}),
     ...(module.name === "payment-sheet" ? {paymentSheetEncryptionKey:base.paymentSheetEncryptionKey,paymentSheetActualDataGate:base.paymentSheetActualDataGate,resolvePaymentFinanceAuthority:base.resolvePaymentFinanceAuthority,resolvePaymentOversightAuthority:base.resolvePaymentOversightAuthority,resolvePaymentSheetRequester:base.resolvePaymentSheetRequester,resolvePaymentSheetAuthoriser:base.resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail:base.resolvePaymentSheetAuthoriserEmail,resolvePaymentSheetAuthoriserUid:base.resolvePaymentSheetAuthoriserUid} : {}),
-    ...(module.name === "payment-sheet" ? {paymentSheetProcessor:base.paymentSheetProcessor} : {}),
+    ...(module.name === "kcb-bank-transfer" ? {paymentSheetEncryptionKey:base.paymentSheetEncryptionKey,paymentSheetActualDataGate:base.paymentSheetActualDataGate,resolvePaymentFinanceAuthority:base.resolvePaymentFinanceAuthority,kcbBuni:base.kcbBuni,fetch:base.fetch} : {}),
+    ...(["payment-sheet", "kcb-bank-transfer"].includes(module.name) ? {paymentSheetProcessor:base.paymentSheetProcessor} : {}),
     firestore,
     storage,
     audit: base.audit,

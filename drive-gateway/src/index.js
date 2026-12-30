@@ -930,7 +930,9 @@ async function createFeatureModuleContext(moduleName, env) {
       ? new Set(["stampVersions_envelopes", "stampVersions_versions", "stampVersions_audit"])
       : moduleName === "payment-sheet"
         ? new Set(["paymentSheets", "paymentSheets_audit"])
-        : new Set();
+        : moduleName === "kcb-bank-transfer"
+          ? new Set(["paymentSheets", "financeBankTransfers", "financeBankTransferBatches", "financeReconciliations", "financeBankTransferAudit"])
+          : new Set();
   const requireCollection = collection => {
     if (!moduleCollections.has(String(collection || ""))) {
       const failure = new Error("Feature module Firestore collection is not declared.");
@@ -952,7 +954,7 @@ async function createFeatureModuleContext(moduleName, env) {
   const readableStoragePrefixes = moduleName === "electronic-stamp"
     ? ["electronic-stamp/versions/"]
     : moduleName === "word-signing" ? ["word-signing/versions/"]
-    : moduleName === "payment-sheet" ? ["payment-sheets/"] : [];
+    : moduleName === "payment-sheet" || moduleName === "kcb-bank-transfer" ? ["payment-sheets/"] : [];
   const writableStoragePrefix = moduleName === "electronic-stamp" ? "electronic-stamp/versions/"
     : moduleName === "word-signing" ? "word-signing/versions/"
     : moduleName === "payment-sheet" ? "payment-sheets/" : null;
@@ -1234,10 +1236,22 @@ async function createFeatureModuleContext(moduleName, env) {
         verifyExecutiveDirector: async () => verifyExecutiveDirector(user)
       });
     },
-    ...(moduleName === "payment-sheet" ? {
+    ...(["payment-sheet", "kcb-bank-transfer"].includes(moduleName) ? {
       paymentSheetProcessor: env.PAYMENT_SHEET_PROCESSOR
     } : {}),
     paymentSheetEncryptionKey: String(env.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||""),
+    ...(moduleName === "kcb-bank-transfer" ? {
+      kcbBuni: Object.freeze({
+        KCB_BUNI_ENVIRONMENT: String(env.KCB_BUNI_ENVIRONMENT || ""),
+        KCB_BUNI_BASE_URL: String(env.KCB_BUNI_BASE_URL || ""),
+        KCB_BUNI_TOKEN_URL: String(env.KCB_BUNI_TOKEN_URL || ""),
+        KCB_BUNI_CLIENT_ID: String(env.KCB_BUNI_CLIENT_ID || ""),
+        KCB_BUNI_CLIENT_SECRET: String(env.KCB_BUNI_CLIENT_SECRET || ""),
+        KCB_BUNI_TRANSFER_CONTRACT_JSON: String(env.KCB_BUNI_TRANSFER_CONTRACT_JSON || ""),
+        KCB_BUNI_PRODUCTION_APPROVED: String(env.KCB_BUNI_PRODUCTION_APPROVED || "")
+      }),
+      fetch: (...args) => fetch(...args)
+    } : {}),
     paymentSheetActualDataGate: async () => {
       const token = await getFirestoreAdminAccessToken(env);
       const gate = await getFirestoreDocument(env, "systemSettings/actualDataAccess", token);
@@ -1277,7 +1291,31 @@ async function createFeatureModuleContext(moduleName, env) {
       async list(collection, field, value, limit = 100) {
         const name = requireCollection(collection);
         const token = await getAdminToken();
-        const rows = await getFirestoreDocumentsByField(env, name, String(field || ""), value, token, limit);
+        const boundedLimit = Math.min(100, Math.max(1, Number(limit) || 100));
+        let rows;
+        if (field === undefined || field === null || String(field) === "") {
+          const response = await fetch(
+            `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(String(env.FIREBASE_PROJECT_ID || ""))}/databases/(default)/documents:runQuery`,
+            {
+              method: "POST",
+              headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+              body: JSON.stringify({ structuredQuery: {
+                from: [{ collectionId: name }],
+                limit: boundedLimit
+              }})
+            }
+          );
+          if (!response.ok) {
+            const failure = new Error("Unable to list the allow-listed feature-module register.");
+            failure.status = response.status;
+            failure.code = "FEATURE_MODULE_LIST_FAILED";
+            throw failure;
+          }
+          const result = await response.json();
+          rows = result.filter(item => item.document).map(item => item.document);
+        } else {
+          rows = await getFirestoreDocumentsByField(env, name, String(field), value, token, boundedLimit);
+        }
         return rows.map(row => ({ id: String(row.name || "").split("/").pop(), ...(firestoreDocumentToPlain(row) || {}) }));
       },
       async create(collection, id, fields) {

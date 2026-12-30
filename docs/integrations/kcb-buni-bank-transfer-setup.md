@@ -1,0 +1,138 @@
+# IRPA-DBGS — KCB Bank Transfer and Reconciliation Connection
+
+**Status:** implementation branch prepared; Gateway feature flag OFF; no KCB credentials, production connection or deployment configured.
+
+## Target
+
+The connector targets KCB Bank Tanzania through KCB BUNI. The BUNI developer portal exposes a country selector that includes Tanzania. Select **Tanzania** before subscribing to the APIs; do not use a Kenya API product or request schema for this integration.
+
+Official resources:
+
+- BUNI developer portal: https://sandbox.buni.kcbgroup.com/devportal/
+- BUNI API catalogue: https://buni.kcbgroup.com/discover-apis
+- BUNI Getting Started: https://buni.kcbgroup.com/getting-started
+- BUNI FAQs: https://buni.kcbgroup.com/faqs/
+- BUNI support: buni@kcbgroup.com
+
+## Workflow implemented
+
+1. Finance selects a source Payment Sheet from the Signature Portal → Finance archive.
+2. Gateway checks the source row is AUTHORISED, confirmed, unflagged, a bank-account payment and READY_FOR_PAYMENT.
+3. Gateway verifies that the signed source PDF and Finance archive PDF are both valid PDF bytes and have matching SHA-256 hashes.
+4. Gateway decrypts the payee details in memory and stores a separately encrypted beneficiary copy in financeBankTransfers. Account numbers are not returned to the Finance UI or stored in plaintext in the new transfer register.
+5. Finance maker prepares a single-currency batch. The same user cannot approve it.
+6. A different active, verified Finance office user must approve the batch. The approved user is the only Finance user permitted to initiate its KCB submission.
+7. The BUNI adapter submits each transfer using the configured KCB Tanzania API mapping. A successful HTTP submission is recorded as PROCESSING, never PAID.
+8. Finance can query the individual KCB transaction status. Only an explicit configured final-success status from the KCB status API, or an exact settled debit match from a bank statement, can change a transfer to PAID.
+9. Finance can import a statement CSV. Exact matches require IRPA reference, amount, currency, DEBIT direction and SETTLED status. Duplicate, ambiguous, unmatched, non-debit and non-settled rows remain exceptions.
+
+No retry is automated. A timeout or uncertain provider response is recorded as UNKNOWN and must be reconciled by transaction enquiry before a new submission is considered.
+
+## KCB onboarding sequence
+
+1. Register an IRPA developer application in the BUNI sandbox portal.
+2. Select **Tanzania** in the API country selector.
+3. Subscribe the application to the Tanzania **Send Money / Funds Disbursement** product and the relevant transaction-status, transaction-query, statement/reconciliation and account-validation products available to the IRPA application.
+4. Use BUNI's Try Out facility with the Sandbox key type and test data. Retain the KCB-issued request/response examples and API product version.
+5. Obtain written confirmation from KCB that the selected product supports transfers from IRPA's KCB Tanzania operating account to the intended beneficiary banks, including any local bank code, account validation, limits, fees, maker/checker requirements and callback security.
+6. Complete the connector contract mapping below and run the integration tests against KCB sandbox/UAT.
+7. After successful tests, request production access through BUNI support. KCB's published FAQ says a KCB or VOOMA account is required for the business to use the APIs in production.
+8. Production configuration must be entered by the authorised IRPA/Cloudflare owner using the separately issued production values. Do not send client secrets, access tokens, bank login credentials, PINs or account security data through chat or source code.
+
+BUNI's public Getting Started guide documents OAuth client-credentials token creation using HTTP Basic authentication and a form-encoded grant_type=client_credentials request to https://uat.buni.kcbgroup.com/token. Confirm the precise host and credentials issued for the Tanzania product in IRPA's BUNI account before configuration.
+
+## Gateway configuration contract
+
+The module reads the following server-side settings. None are configured by this implementation PR.
+
+| Setting | Purpose |
+|---|---|
+| KCB_BANK_TRANSFER_MODULE_ENABLED | Gateway feature switch; keep false / unset until owner enables after acceptance |
+| KCB_BUNI_ENVIRONMENT | SANDBOX, UAT or PRODUCTION |
+| KCB_BUNI_BASE_URL | Exact HTTPS API host issued for the selected BUNI environment |
+| KCB_BUNI_TOKEN_URL | Exact HTTPS token endpoint issued by KCB; UAT public guide shows /token |
+| KCB_BUNI_CLIENT_ID | KCB-issued client ID; server-side secret/config only |
+| KCB_BUNI_CLIENT_SECRET | KCB-issued client secret; Cloudflare secret only |
+| KCB_BUNI_TRANSFER_CONTRACT_JSON | Non-secret, versioned request/response field mapping taken from the subscribed KCB API specification |
+| KCB_BUNI_PRODUCTION_APPROVED | Must be explicitly set to true only after KCB production approval and owner authorisation |
+| IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY | Existing IRPA payment-particulars encryption key; not created or changed by this work |
+
+The adapter rejects non-HTTPS endpoints and hosts outside the configured KCB BUNI allowlist. It does not accept arbitrary third-party API hosts.
+
+### Transfer contract mapping
+
+KCB's public site exposes the API product catalogue, but the full Tanzania request/response schema is only available after selecting the country and subscribing to the relevant product in the developer portal. The implementation therefore does not invent KCB endpoint paths or field names.
+
+KCB_BUNI_TRANSFER_CONTRACT_JSON uses this version-1 shape:
+
+    {
+      "version": 1,
+      "transfer": {
+        "path": "/<exact Tanzania transfer path from KCB>",
+        "requestTemplate": {
+          "<KCB request field>": "{{transfer.reference}}"
+        }
+      },
+      "status": {
+        "path": "/<exact Tanzania transaction-status path from KCB>",
+        "requestTemplate": {
+          "<KCB request field>": "{{transfer.reference}}"
+        }
+      },
+      "response": {
+        "transferReferencePath": "<dot.path.to.provider.reference>",
+        "transferStatusPath": "<dot.path.to.acceptance.code>",
+        "statusPath": "<dot.path.to.final.transaction.status>",
+        "bankReferencePath": "<dot.path.to.bank.reference>",
+        "statusMap": {
+          "<KCB pending value>": "PROCESSING",
+          "<KCB final successful value>": "PAID",
+          "<KCB rejected value>": "FAILED",
+          "<KCB reversed value>": "REVERSED"
+        }
+      }
+    }
+
+Template values may use only these server-generated context paths:
+
+- batch.reference, batch.id, batch.currency, batch.totalAmount
+- transfer.reference, transfer.id, transfer.amount, transfer.currency, transfer.payee
+- beneficiary.bankName, beneficiary.bankCountry, beneficiary.bankCountryName, beneficiary.bankCode, beneficiary.routingCode, beneficiary.accountName, beneficiary.accountNumber, beneficiary.branch, beneficiary.swiftCode
+- source.paymentSheetId, source.signerId, source.signedHash
+
+KCB's exact endpoint paths, field names, status values and beneficiary validation requirements must be copied from the subscribed Tanzania API specification. Never map an acceptance/queued response to PAID; only map a KCB final-status result to PAID.
+
+## Data and security controls
+
+- New Gateway-only collections: financeBankTransfers, financeBankTransferBatches, financeReconciliations, financeBankTransferAudit.
+- Read-only source access to paymentSheets and private payment-sheets/ archive objects.
+- No new Firestore rules or client-side direct writes.
+- Verified Firebase identity and verified email are required for every Finance action.
+- Finance maker and second-person approver must be different UIDs.
+- Source signed/archive hashes and Payment Sheet particulars version are rechecked before any external submission.
+- TRIAL records may only be submitted to non-production KCB environments. ACTUAL records require the verified IRPA ACTUAL data gate and KCB PRODUCTION environment.
+- Beneficiary data is encrypted at rest in the transfer register and excluded from the UI summary.
+- No automatic batch payment execution, no retry of unknown transactions, and no PAID status from submission response alone.
+- The module and Gateway routes remain OFF by default. This PR does not set secrets, flags, account identifiers, OAuth scopes, KCB subscriptions, or deploy Workers.
+
+## Reconciliation CSV format
+
+Finance may import a KCB statement export converted to this canonical CSV header:
+
+    irpaReference,bankReference,amount,currency,direction,status,transactionDate
+
+Only exact DEBIT + SETTLED matches by IRPA reference, amount and currency are reconciled automatically. All other rows are retained as exceptions for Finance follow-up. The KCB native statement API/format can replace this manual import once its Tanzania subscription schema is supplied.
+
+## Connection acceptance checklist
+
+- [ ] KCB confirms the Tanzania business-transfer product and IRPA account eligibility.
+- [ ] Sandbox/UAT client credentials and exact token/API base URLs are received.
+- [ ] Transfer, status, beneficiary-validation and statement API schemas are obtained.
+- [ ] Official transaction status values and response-reference fields are mapped.
+- [ ] Callback authentication requirements are confirmed before any callback route is added.
+- [ ] Sandbox tests cover accepted, rejected, timeout/unknown, delayed completion, duplicate request, reversed transfer and reconciliation mismatch.
+- [ ] Finance maker/checker and the KCB bank mandate/signatory controls are tested independently.
+- [ ] Production access is issued by KCB and approved by IRPA owner.
+- [ ] Production promotion gate, release checks and separate live verification pass before activation.
+
+**Current limitation:** The software is prepared for connection, but it is not connected to KCB. The Tanzania transfer endpoint contract and KCB-issued credentials remain external onboarding dependencies.

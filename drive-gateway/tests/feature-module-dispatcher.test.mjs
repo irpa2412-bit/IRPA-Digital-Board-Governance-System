@@ -36,7 +36,7 @@ const baseContext = () => ({
 
 test("flag-off modules return 404 before context construction", async () => {
   let constructions = 0;
-  for (const path of ["/api/word-signing", "/api/word-signing/envelopes", "/api/payment-sheets", "/api/payment-sheets/prepare", "/api/electronic-stamp", "/api/electronic-stamp/upload"]) {
+  for (const path of ["/api/word-signing", "/api/word-signing/envelopes", "/api/payment-sheets", "/api/payment-sheets/prepare", "/api/electronic-stamp", "/api/electronic-stamp/upload", "/api/kcb-bank-transfer", "/api/kcb-bank-transfer/connection/status"]) {
     for (const env of [{}, { WORD_SIGNING_MODULE_ENABLED: "false", ELECTRONIC_STAMP_MODULE_ENABLED: "false" }]) {
       const response = await dispatchFeatureModule(request(path), env, undefined, async () => { constructions++; return baseContext(); });
       assert.equal(response.status, 404, path);
@@ -108,7 +108,7 @@ test("module exceptions are scoped and do not intercept existing routes", async 
 });
 
 test("feature-module route registration contains only the three declared isolated prefixes", () => {
-  assert.deepEqual(featureModuleRoutePrefixes(), ["/api/word-signing", "/api/payment-sheets", "/api/electronic-stamp"]);
+  assert.deepEqual(featureModuleRoutePrefixes(), ["/api/word-signing", "/api/payment-sheets", "/api/kcb-bank-transfer", "/api/electronic-stamp"]);
 });
 
 
@@ -183,4 +183,28 @@ test("payment sheet has an independent OFF-by-default feature flag", async () =>
   );
   assert.equal(explicitlyEnabled.status, 200);
   assert.equal(constructions, 1);
+});
+
+
+test("KCB Bank Transfer is isolated and OFF by default", async () => {
+  let constructions = 0;
+  const response = await dispatchFeatureModule(
+    request("/api/kcb-bank-transfer/connection/status"),
+    { PAYMENT_SHEET_MODULE_ENABLED: "true" },
+    undefined,
+    async () => { constructions++; return baseContext(); }
+  );
+  assert.equal(response.status, 404);
+  assert.equal(constructions, 0);
+});
+
+test("KCB Bank Transfer receives only its declared collections and read-only payment-sheet archive access", async () => {
+  const context = createRestrictedFeatureModuleContext("kcb-bank-transfer", baseContext());
+  assert.equal(typeof context.verifyFreshEmail, "function");
+  await assert.rejects(() => context.firestore.get("employees", "employee-1"), error => error.code === "FEATURE_MODULE_COLLECTION_FORBIDDEN");
+  assert.equal((await context.firestore.get("paymentSheets", "sheet-1")).collection, "paymentSheets");
+  assert.equal((await context.firestore.get("financeBankTransfers", "transfer-1")).collection, "financeBankTransfers");
+  assert.deepEqual(await context.storage.get("payment-sheets/", "archive-id"), { path: "payment-sheets/", id: "archive-id" });
+  await assert.rejects(() => context.storage.put({ path: "payment-sheets/new.pdf" }), error => error.code === "FEATURE_MODULE_STORAGE_FORBIDDEN");
+  assert.equal(context.kcbBuni, undefined);
 });
