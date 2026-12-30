@@ -26,7 +26,7 @@ const MODULES = [
     name: "kcb-bank-transfer",
     prefix: "/api/kcb-bank-transfer",
     flag: "KCB_BANK_TRANSFER_MODULE_ENABLED",
-    collections: ["paymentSheets", "financeBankTransfers", "financeBankTransferBatches", "financeReconciliations", "financeBankTransferAudit"],
+    collections: ["paymentSheets", "financeBankTransfers", "financeBankTransferBatches", "financeReconciliations", "financeBankTransferAudit", "financeBankSignatories", "financeBankOperators"],
     readStoragePaths: ["payment-sheets/"],
     writeStoragePaths: [],
     handle: handleKcbBankTransferRoute
@@ -108,7 +108,7 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
     authenticate: base.authenticate,
     ...(module.name === "payment-sheet" || module.name === "kcb-bank-transfer" ? {verifyFreshEmail: base.verifyFreshEmail} : {}),
     ...(module.name === "payment-sheet" ? {paymentSheetEncryptionKey:base.paymentSheetEncryptionKey,paymentSheetActualDataGate:base.paymentSheetActualDataGate,resolvePaymentFinanceAuthority:base.resolvePaymentFinanceAuthority,resolvePaymentOversightAuthority:base.resolvePaymentOversightAuthority,resolvePaymentSheetRequester:base.resolvePaymentSheetRequester,resolvePaymentSheetAuthoriser:base.resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail:base.resolvePaymentSheetAuthoriserEmail,resolvePaymentSheetAuthoriserUid:base.resolvePaymentSheetAuthoriserUid} : {}),
-    ...(module.name === "kcb-bank-transfer" ? {paymentSheetEncryptionKey:base.paymentSheetEncryptionKey,paymentSheetActualDataGate:base.paymentSheetActualDataGate,resolvePaymentFinanceAuthority:base.resolvePaymentFinanceAuthority,kcbBuni:base.kcbBuni,fetch:base.fetch} : {}),
+    ...(module.name === "kcb-bank-transfer" ? {paymentSheetEncryptionKey:base.paymentSheetEncryptionKey,paymentSheetActualDataGate:base.paymentSheetActualDataGate,resolvePaymentFinanceAuthority:base.resolvePaymentFinanceAuthority,verifyBankOperatorIdentity:base.verifyBankOperatorIdentity,kcbBuni:base.kcbBuni,fetch:base.fetch} : {}),
     ...(["payment-sheet", "kcb-bank-transfer"].includes(module.name) ? {paymentSheetProcessor:base.paymentSheetProcessor} : {}),
     firestore,
     storage,
