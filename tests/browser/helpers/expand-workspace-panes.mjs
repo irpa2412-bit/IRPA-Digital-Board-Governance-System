@@ -237,13 +237,16 @@ export async function expandAllWorkspacePanes(page) {
       await toggle.evaluate(element => new Promise(resolve => {
         window.requestAnimationFrame(() => window.requestAnimationFrame(resolve));
       }));
-      fullyInViewport = await toggle.evaluate((element) => {
-        const rect = element.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0
-          && rect.top >= -1 && rect.left >= -1
-          && rect.bottom <= window.innerHeight + 1
-          && rect.right <= window.innerWidth + 1;
-      });
+      // A window-bounds check alone is insufficient: IntersectionObserver
+      // also accounts for clipping by nested overflow/paint containment
+      // ancestors, which is what Playwright's toBeInViewport assertion uses.
+      fullyInViewport = await toggle.evaluate((element) => new Promise(resolve => {
+        const observer = new IntersectionObserver(entries => {
+          observer.disconnect();
+          resolve(entries[0]?.intersectionRatio > 0);
+        }, { threshold: 0 });
+        observer.observe(element);
+      }));
       if (fullyInViewport) break;
       await page.waitForTimeout(80);
     }
@@ -254,7 +257,36 @@ export async function expandAllWorkspacePanes(page) {
       return {
         button: { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left, width: rect.width, height: rect.height },
         viewport: { width: window.innerWidth, height: window.innerHeight, scrollY: window.scrollY },
-        mainArea: mainRect ? { top: mainRect.top, bottom: mainRect.bottom, scrollTop: mainArea.scrollTop, clientHeight: mainArea.clientHeight, scrollHeight: mainArea.scrollHeight } : null
+        mainArea: mainRect ? { top: mainRect.top, bottom: mainRect.bottom, scrollTop: mainArea.scrollTop, clientHeight: mainArea.clientHeight, scrollHeight: mainArea.scrollHeight } : null,
+        intersection: await new Promise(resolve => {
+          const observer = new IntersectionObserver(entries => {
+            observer.disconnect();
+            resolve({ ratio: entries[0]?.intersectionRatio ?? 0, rect: entries[0]?.intersectionRect ? {
+              top: entries[0].intersectionRect.top, right: entries[0].intersectionRect.right,
+              bottom: entries[0].intersectionRect.bottom, left: entries[0].intersectionRect.left
+            } : null });
+          }, { threshold: 0 });
+          observer.observe(element);
+        }),
+        clippingAncestors: (() => {
+          const chain = [];
+          let node = element.parentElement;
+          while (node && node !== document.documentElement) {
+            const style = getComputedStyle(node);
+            const rect = node.getBoundingClientRect();
+            const clipsX = /(hidden|clip|auto|scroll)/.test(style.overflowX);
+            const clipsY = /(hidden|clip|auto|scroll)/.test(style.overflowY);
+            if (clipsX || clipsY || style.contain.includes("paint") || style.clipPath !== "none") {
+              chain.push({ tag: node.tagName, id: node.id, className: String(node.className || "").slice(0, 140),
+                overflowX: style.overflowX, overflowY: style.overflowY, contain: style.contain, clipPath: style.clipPath,
+                rect: { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left },
+                client: { width: node.clientWidth, height: node.clientHeight },
+                scroll: { width: node.scrollWidth, height: node.scrollHeight, left: node.scrollLeft, top: node.scrollTop } });
+            }
+            node = node.parentElement;
+          }
+          return chain;
+        })()
       };
     });
     if (!fullyInViewport) {

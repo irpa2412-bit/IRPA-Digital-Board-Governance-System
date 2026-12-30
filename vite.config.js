@@ -64,6 +64,16 @@ export default defineConfig(({ mode }) => {
             if (req.method !== "POST") return send(405, { ok: false, error: "Method not allowed." });
             return send(401, { ok: false, error: "No invitation session in isolated browser fixture." });
           }
+          // The general authenticated governance fixture is not an ED/delegate
+          // authoriser or an active Member/Employee payment-sheet requester.
+          // Return the real deny-state contract instead of a misleading 501
+          // "fixture missing" response when Signature Platform mounts.
+          if (path === "/api/payment-sheets/palette-access") {
+            return send(403, { ok: false, allowed: false, error: "An active IRPA Member or Employee register identity is required to initiate a Payment Sheet.", code: "PAYMENT_SHEET_PALETTE_ACCESS_REQUIRED" });
+          }
+          if (path === "/api/payment-sheets/authorisation-tasks" || /^\\/api\\/payment-sheets\\/[^/]+\\/authoriser\\/open$/.test(path)) {
+            return send(403, { ok: false, error: "No authorisation items are assigned to this account: only the current Executive Director or an active ED delegate can decide signed Payment Sheet rows.", code: "PAYMENT_SHEET_AUTHORITY_REQUIRED" });
+          }
           if (path !== "/api/finance/portfolio/access") {
             return send(501, { ok: false, error: "No local Gateway fixture is registered for this route.", code: "LOCAL_GATEWAY_FIXTURE_NOT_FOUND" });
           }
