@@ -42,8 +42,18 @@ const content=authoriserToken
  : params.get("paymentOwnerSheet")
  ? <PaymentSheetSigningPage ownerSheetId={params.get("paymentOwnerSheet")}/>
  : <StructuredPaymentSheetPalette declarationAccepted={true} declarationAcceptedAt="2026-12-27T00:00:00.000Z"/>;
-root.render(content);
-window.__testAuthReady=authenticateEmulatorUser().catch(error=>{
- root.render(<p role="alert">{error?.message||"Firebase Auth emulator setup failed."}</p>);
- throw error;
-});
+if(authoriserToken){
+ window.__testAuthReady=authenticateEmulatorUser().then(()=>{
+  root.render(<EmailSigningReadOnlyPage token={authoriserToken}/>);
+  return true;
+ }).catch(error=>{
+  root.render(<p role="alert">{error?.message||"Firebase Auth emulator setup failed."}</p>);
+  throw error;
+ });
+}else{
+ root.render(content);
+ window.__testAuthReady=authenticateEmulatorUser().catch(error=>{
+  root.render(<p role="alert">{error?.message||"Firebase Auth emulator setup failed."}</p>);
+  throw error;
+ });
+}
