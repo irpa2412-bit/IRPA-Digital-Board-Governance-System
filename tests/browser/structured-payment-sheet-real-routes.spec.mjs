@@ -324,6 +324,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await expect(page.getByRole("heading",{name:"Authoriser review — confidential Payment Sheet"})).toBeVisible({timeout:20000});
  await expect(page.getByText("Test Beneficiary")).toBeVisible({timeout:20000});
  await expectAllPaymentSheetPagesRendered(page);
+ await page.getByLabel("Decision").selectOption("AUTHORISED");
  const authoriserCanvas=page.getByLabel("Draw authoriser signature"),authoriserBounds=await authoriserCanvas.boundingBox();
  expect(authoriserBounds).toBeTruthy();
  await page.mouse.move(authoriserBounds.x+35,authoriserBounds.y+90);
