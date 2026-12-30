@@ -701,12 +701,17 @@
   }
 }
 
-/* The authenticated Payment Sheet authorisation inbox is a dark surface.
-   Keep its heading white even when the shared portal heading tokens are loaded later. */
+/* Payment Sheet authorisation text follows semantic theme tokens on dark, light and blue surfaces. */
 html body #root .app-shell .content-area:not(.dashboard-content-area) .active-portal-content
   section[data-testid="payment-sheet-authorisation-pane"] h2.payment-sheet-authorisation-heading {
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
+  color: var(--text, #f4f8f6) !important;
+  -webkit-text-fill-color: var(--text, #f4f8f6) !important;
+  opacity: 1 !important;
+}
+html body #root .app-shell .content-area:not(.dashboard-content-area) .active-portal-content
+  section[data-testid="payment-sheet-authorisation-pane"] :is(p[role="status"], p[role="alert"]) {
+  color: var(--text, #f4f8f6) !important;
+  -webkit-text-fill-color: var(--text, #f4f8f6) !important;
   opacity: 1 !important;
 }
 /* Keep collapse ribbons below the fixed portal navigation when brought into view. */
