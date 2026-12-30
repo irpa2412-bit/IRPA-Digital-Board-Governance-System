@@ -55,6 +55,32 @@ export function createFinancialApprovalRouter(deps) {
     const encoded=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,encode(v)]));
     return updateFirestoreDocument(env,path,token,encoded,Object.keys(encoded));
   }
+  async function assertSelectedProcurementVendor(record,env,token) {
+    if(!clean(record.prNumber)||!Number.isInteger(Number(record.selectedQuotationNumber))||!clean(record.vendorId))
+      throw Object.assign(new Error("PO authorization requires the generated PR, a selected registered quotation and its vendor."),{status:409,code:"PROCUREMENT_PO_SELECTION_REQUIRED"});
+    const quotationId=clean(record.selectedQuotationId)||String(record.id||"")+"_"+String(Number(record.selectedQuotationNumber));
+    const quotationRaw=await getFirestoreDocument(env,"procurementQuotations/"+quotationId,token);
+    const quotation=quotationRaw?firestoreDocumentToPlain(quotationRaw)||{}:null;
+    if(!quotation||String(quotation.requestId||"")!==String(record.id||"")||
+      Number(quotation.quotationNumber)!==Number(record.selectedQuotationNumber)||
+      String(quotation.vendorId||"")!==String(record.vendorId))
+      throw Object.assign(new Error("The selected quotation is not a registered quotation for this PR and supplier."),{status:409,code:"PROCUREMENT_SELECTED_QUOTATION_INVALID"});
+    const vendorRaw=await getFirestoreDocument(env,"procurementVendors/"+clean(record.vendorId),token);
+    const vendor=vendorRaw?firestoreDocumentToPlain(vendorRaw)||{}:null;
+    if(!vendor) throw Object.assign(new Error("The selected procurement vendor no longer exists."),{status:409,code:"PROCUREMENT_VENDOR_MISSING"});
+    const classification=String(vendor.status||"").toLowerCase();
+    const performance=String(vendor.performanceStatus||"").toLowerCase();
+    if(classification==="blacklisted"||performance==="blacklisted")
+      throw Object.assign(new Error("The selected supplier is blacklisted and cannot receive a Purchase Order."),{status:403,code:"PROCUREMENT_VENDOR_BLACKLISTED"});
+    if(!["approved","probation"].includes(classification))
+      throw Object.assign(new Error("The selected supplier is no longer commissioned."),{status:403,code:"PROCUREMENT_VENDOR_NOT_COMMISSIONED"});
+    if(classification==="probation"&&Number(vendor.probationEngagements||0)>2)
+      throw Object.assign(new Error("The probationary supplier has exceeded its two-engagement limit."),{status:403,code:"PROCUREMENT_VENDOR_PROBATION_LIMIT"});
+    const quotationUid=clean(quotation.vendorUid),vendorUid=clean(vendor.vendorUid);
+    if(quotationUid&&vendorUid&&quotationUid!==vendorUid)
+      throw Object.assign(new Error("The quotation vendor UID does not match the current Vendor Register identity."),{status:409,code:"PROCUREMENT_VENDOR_UID_MISMATCH"});
+    return {quotation,vendor};
+  }
   return async function route(request,env,pathname) {
     const isFinance=pathname==="/api/finance/approval";
     const isFinancePortfolioAccess=pathname==="/api/finance/portfolio/access";
@@ -192,6 +218,7 @@ export function createFinancialApprovalRouter(deps) {
       if(isProcurementApproval) {
         const isPrAuthorization=String(record.status)==="Pending Procurement Authorization";
         if(!isPrAuthorization&&String(record.status)!=="Pending Authorization")return json({ok:false,error:"Procurement or Purchase Order authorisation is not open.",code:"PO_APPROVAL_STAGE_CLOSED"},409,headers);
+        if(!isPrAuthorization) await assertSelectedProcurementVendor(record,env,token);
         const initiatorUid=clean(record.requestedByUid||record.initiatorUid);
         if(record.initiatorGrantId&&initiatorUid){const live=await canInitiate({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",employeeId:initiatorUid,deps:resolverDeps,env});if(!live.allowed){await patch(env,token,"procurementRequests/"+recordId,{reassignmentRequired:true,initiatorEligibilityStatus:"REASSIGNMENT_REQUIRED",initiatorEligibilityCheckedAt:new Date().toISOString()});return json({ok:false,error:"The original initiator is no longer eligible. The request is flagged for reassignment; it has not been deleted.",code:"INITIATOR_REASSIGNMENT_REQUIRED"},409,headers);}}
         const financeApproverUids=[record.financeApproverUid,...(Array.isArray(record.financeApproverUids)?record.financeApproverUids:[])].filter(Boolean);
@@ -243,6 +270,7 @@ export function createFinancialApprovalRouter(deps) {
         return json({ok:true,status:"PO Generation",approverUid:uid,initiatorUid,grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,auditId},200,headers);
       }
       if(String(record.status)!=="PO Generation")return json({ok:false,error:"Purchase Order generation is not open.",code:"PO_INITIATION_STAGE_CLOSED"},409,headers);
+      await assertSelectedProcurementVendor(record,env,token);
       const initiator=await assertInitiatorEligible({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",employeeId:uid,deps:resolverDeps,env});
       const response=await fetchFn("https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT_ID+"/databases/(default)/documents:beginTransaction",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({options:{readWrite:{}}})});
       if(!response.ok)throw new Error("Unable to begin the Purchase Order number transaction.");
