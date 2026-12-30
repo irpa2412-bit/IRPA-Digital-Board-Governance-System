@@ -5,7 +5,6 @@ import {
   normalizeSignatureField,
   signatureFieldFromPercent,
   signatureFieldToPercent,
-  signatureFieldPositionLabel,
   signatureFieldsToPercent,
   signatureFieldFromPointer,
   signatureFieldToPdfBox,
@@ -151,13 +150,12 @@ test("saved draft fields round-trip to editor percentages without losing signer 
 });
 
 
-test("signature confirmation placement label converts canonical fractions and legacy percentages correctly", () => {
-  const canonical = {
-    fieldId: "canonical-label", page: 3, x: 0.4225, y: 0.385, width: 0.125, height: 0.032,
-    coordinateSpace: SIGNATURE_FIELD_COORDINATE_SPACE
-  };
-  const legacy = { fieldId: "legacy-label", page: 3, x: 42.25, y: 38.5, width: 12.5, height: 3.2 };
-  const expected = "page 3, 42.3% from left, 38.5% from top";
-  assert.equal(signatureFieldPositionLabel(canonical), expected);
-  assert.equal(signatureFieldPositionLabel(legacy), expected);
+test("confirmation pad adapter converts canonical and legacy coordinates to percentages", () => {
+  const canonical = { fieldId:"canonical-pad", page:2, x:0.4225, y:0.385, width:0.125, height:0.032, coordinateSpace:SIGNATURE_FIELD_COORDINATE_SPACE };
+  const legacy = { fieldId:"legacy-pad", page:2, x:42.25, y:38.5, width:12.5, height:3.2 };
+  for (const field of [canonical, legacy]) {
+    const converted=signatureFieldToPercent(field);
+    close(converted.x,42.25);close(converted.y,38.5);close(converted.width,12.5);close(converted.height,3.2);
+    assert.equal(converted.page,2);
+  }
 });
