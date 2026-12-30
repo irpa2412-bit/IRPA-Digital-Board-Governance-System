@@ -206,7 +206,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["SIGNED","SENT"]);
  assert.equal(current.status,"IN_PROGRESS","a partially signed structured sheet remains in progress");
- assert.equal(current.authoriserStatus,"NOT_FOUND","payee signing continues after the selected delegation expires");
+ assert.equal(current.authoriserStatus,"NOT_ASSIGNED","authoriser selection has not yet occurred; payee signing continues independently");
  assert.equal(current.authoriserUid,null);
 
  const requesterRegister=await call("/api/payment-sheets/"+sheetId+"/manage");

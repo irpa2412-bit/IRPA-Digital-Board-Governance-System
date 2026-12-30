@@ -77,7 +77,7 @@ export default function StructuredPaymentSheetPalette({declarationAccepted=false
   <p data-testid="payment-sheet-grand-total"><strong>Overall calculated total: {moneyFromMinor(sheetTotalMinor)} TZS</strong></p>
   <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}>
    <button type="button" style={button} disabled={rows.length>=10||busy} onClick={addRow}>Add payee</button>
-   {rowsReady&&<button type="button" style={button} data-testid="payment-sheet-send" disabled={busy||!totalsSafe||!declarationAccepted||!declarationAcceptedAt||!emailPattern.test(authoriserEmail.trim().toLowerCase())||(dataMode==="ACTUAL"&&!actualConfirmed)} onClick={submit}>{busy?"Creating and sending…":"Send signature requests"}</button>}
+   {rowsReady&&<button type="button" style={button} data-testid="payment-sheet-send" disabled={busy||!totalsSafe||!declarationAccepted||!declarationAcceptedAt||(dataMode==="ACTUAL"&&!actualConfirmed)} onClick={submit}>{busy?"Creating and sending…":"Send signature requests"}</button>}
   </div>
   {error&&<p role="alert" style={{color:"var(--danger,#b91c1c)"}}>{error}</p>}
   {result&&<div role="status"><strong>Signature requests submitted.</strong><p>Overall total: {moneyFromMinor(Number.isSafeInteger(Number(result.totalAmountMinorUnits))?Number(result.totalAmountMinorUnits):Math.round(Number(result.totalAmount??0)*100)||sheetTotalMinor)} TZS</p><p>Payment sheet: {result.id}</p><p>Dispatch: {result.dispatch?.status||"submitted"}</p><ul>{result.signers?.map(row=><li key={row.signerId}>{row.email}: {row.dailyAmount} × {row.days} = {row.total} TZS</li>)}</ul></div>}
