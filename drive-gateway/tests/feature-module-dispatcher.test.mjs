@@ -108,9 +108,21 @@ test("module exceptions are scoped and do not intercept existing routes", async 
 });
 
 test("feature-module route registration contains only the three declared isolated prefixes", () => {
-  assert.deepEqual(featureModuleRoutePrefixes(), ["/api/word-signing", "/api/payment-sheets", "/api/kcb-bank-transfer", "/api/electronic-stamp"]);
+  assert.deepEqual(featureModuleRoutePrefixes(), ["/api/word-signing", "/api/payment-sheets", "/api/kcb-bank-transfer", "/api/procurement", "/api/electronic-stamp"]);
 });
 
+
+test("Procurement module is isolated and OFF by default", async () => {
+  let constructions = 0;
+  const response = await dispatchFeatureModule(
+    request("/api/procurement/requests"),
+    {},
+    undefined,
+    async () => { constructions++; return baseContext(); }
+  );
+  assert.equal(response.status, 404);
+  assert.equal(constructions, 0);
+});
 
 test("payment-sheet receives only payment-specific verification, encryption and Finance capabilities",async()=>{
  const payment=createRestrictedFeatureModuleContext("payment-sheet",baseContext());
