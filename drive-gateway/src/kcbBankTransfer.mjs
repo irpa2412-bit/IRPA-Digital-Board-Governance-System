@@ -15,6 +15,7 @@ const fail = (message, status = 400, code = "KCB_TRANSFER_INVALID") =>
 const iso = value => new Date(value).toISOString();
 const nowIso = clock => iso(clock());
 const SAFE_ID = /^[A-Za-z0-9_-]{8,100}$/;
+let oauthTokenCache = null;
 
 function assertKcbUrl(value, { allowPath = false } = {}) {
   let url;
@@ -32,7 +33,7 @@ function readConfig(env = {}) {
   const tokenUrl = clean(env.KCB_BUNI_TOKEN_URL);
   let validBase = false, validToken = false;
   try { validBase = Boolean(base) && assertKcbUrl(base).origin === base.replace(/\/+$/, ""); } catch {}
-  try { validToken = Boolean(tokenUrl) && assertKcbUrl(tokenUrl, { allowPath: true }).pathname !== "/"; } catch {}
+  try { validToken = Boolean(tokenUrl) && assertKcbUrl(tokenUrl, { allowPath: true }).pathname === "/token"; } catch {}
   let contract = null, contractError = "";
   try {
     contract = env.KCB_BUNI_TRANSFER_CONTRACT_JSON ? JSON.parse(String(env.KCB_BUNI_TRANSFER_CONTRACT_JSON)) : null;
@@ -65,7 +66,6 @@ function readConfig(env = {}) {
     contractError,
     supportedEnvironment,
     productionAllowed,
-    callbackConfigured: Boolean(clean(env.KCB_BUNI_CALLBACK_TOKEN)),
     contract
   };
 }
@@ -82,7 +82,6 @@ function publicConnectionStatus(config) {
     endpointConfigured: Boolean(config.baseUrl && config.tokenUrl),
     transferContractConfigured: config.contractReady,
     productionApprovalConfigured: config.productionAllowed && config.environment === "PRODUCTION",
-    callbackConfigured: config.callbackConfigured,
     oauthReady,
     transferReady,
     state: transferReady ? "READY_FOR_CONNECTION_TEST" : oauthReady ? "TRANSFER_CONTRACT_REQUIRED" : "CONFIGURATION_REQUIRED",
@@ -227,6 +226,10 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     const tokenUrl = assertKcbUrl(config.tokenUrl, { allowPath: true });
     const baseUrl = assertKcbUrl(config.baseUrl);
     if (tokenUrl.origin !== baseUrl.origin) throw fail("KCB token and API endpoints must use the same approved environment host.", 503, "KCB_BUNI_ENVIRONMENT_MISMATCH");
+    const cacheKey = baseUrl.origin + "|" + tokenUrl.origin + tokenUrl.pathname + "|" + clean(env.KCB_BUNI_CLIENT_ID);
+    if (oauthTokenCache && oauthTokenCache.key === cacheKey && Date.now() < oauthTokenCache.expiresAt) {
+      return { accessToken: oauthTokenCache.accessToken, expiresIn: Math.max(0, Math.floor((oauthTokenCache.expiresAt - Date.now()) / 1000)) };
+    }
     const credentials = btoa(clean(env.KCB_BUNI_CLIENT_ID) + ":" + String(env.KCB_BUNI_CLIENT_SECRET || ""));
     const response = await fetchImpl(tokenUrl.toString(), {
       method: "POST",
@@ -237,7 +240,9 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     if (!response.ok || !body?.access_token) {
       throw fail("KCB BUNI OAuth validation failed. Review the KCB-issued sandbox credentials and subscription.", 502, "KCB_BUNI_OAUTH_FAILED");
     }
-    return { accessToken: String(body.access_token), expiresIn: Number(body.expires_in || 0) };
+    const expiresIn = Math.max(60, Number(body.expires_in || 3600));
+    oauthTokenCache = { key: cacheKey, accessToken: String(body.access_token), expiresAt: Date.now() + Math.max(30, expiresIn - 60) * 1000 };
+    return { accessToken: String(body.access_token), expiresIn };
   };
   const currentSheetRow = async (paymentSheetId, signerId) => {
     const sheet = await get(COLLECTIONS.sheets, paymentSheetId);
@@ -253,6 +258,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     }
     const signed = await privateGet(row.signedStorageId);
     const archived = await privateGet(row.paymentArchive.storageId);
+    if (new TextDecoder().decode(signed.subarray(0, 5)) !== "%PDF-" || new TextDecoder().decode(archived.subarray(0, 5)) !== "%PDF-") throw fail("The signed source or private archive is not a PDF file.", 409, "KCB_SOURCE_ARCHIVE_INVALID");
     const signedHash = await sha256Hex(signed), archiveHash = await sha256Hex(archived);
     if (!HEX.test(String(row.signedHash || "")) || signedHash !== row.signedHash ||
         archiveHash !== row.paymentArchive.hash || archiveHash !== signedHash || signedHash !== row.paymentArchive.sourceHash) {
