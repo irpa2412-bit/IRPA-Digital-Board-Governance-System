@@ -188,7 +188,7 @@ export async function handlePaymentSheetRoute(request,ctx){
    const authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(body.email);
    if(authoriserResolution?.authorised===true&&String(authoriserResolution.uid||"")===String(user.uid||""))throw fail("The requester cannot authorise their own Payment Sheet. Choose another current ED-authorised person.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
    const sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
-   const result=await withPaymentSheetLock(ctx,authoriserAssignmentMatch[1],()=>service.assignAuthoriser({id:authoriserAssignmentMatch[1],actor:user,email:body.email,authoriserResolution,sendLink,appUrl:ctx.appUrl}));
+   const result=await withPaymentSheetLock(ctx,authoriserAssignmentMatch[1],()=>service.assignAuthoriser({id:authoriserAssignmentMatch[1],actor:user,email:body.email,reason:body.reason,authoriserResolution,sendLink,appUrl:ctx.appUrl}));
    return json(result,200,{"cache-control":"no-store",...headers});
   }
   if(method==="GET"&&path==="/api/payment-sheets/palette-access"){

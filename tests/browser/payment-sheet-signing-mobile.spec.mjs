@@ -34,7 +34,7 @@ test("actual PDF.js source rendering is raster-masked before Gateway PDF creatio
 test("owner collection page fits a phone viewport and keeps rows readable",async({page})=>{
  page.on("console",message=>console.log("[PAYMENT_SHEET_OWNER_CONSOLE]",message.type(),message.text()));
  page.on("pageerror",error=>console.log("[PAYMENT_SHEET_OWNER_PAGEERROR]",error.message));
- page.on("requestfailed",request=>{if(request.url().startsWith("blob:")&&request.failure()?.errorText==="net::ERR_ABORTED")return;console.log("[PAYMENT_SHEET_OWNER_REQUEST_FAILED]",request.url(),request.failure()?.errorText);});
+ page.on("requestfailed",request=>console.log("[PAYMENT_SHEET_OWNER_REQUEST_FAILED]",request.url(),request.failure()?.errorText));
  page.on("response",response=>{if(response.url().includes("/api/payment-sheets/"))console.log("[PAYMENT_SHEET_OWNER_RESPONSE]",response.status(),response.url());});
  await page.setViewportSize({width:360,height:800});
  const ownerAssetSessionHeaders=[];
@@ -71,12 +71,12 @@ test("owner collection page fits a phone viewport and keeps rows readable",async
 test("signer page fits a phone viewport and completes a signing interaction in under 60 seconds",async({page})=>{
  page.on("console",message=>console.log("[PAYMENT_SHEET_SIGNER_CONSOLE]",message.type(),message.text()));
  page.on("pageerror",error=>console.log("[PAYMENT_SHEET_SIGNER_PAGEERROR]",error.message));
- page.on("requestfailed",request=>{if(request.url().startsWith("blob:")&&request.failure()?.errorText==="net::ERR_ABORTED")return;console.log("[PAYMENT_SHEET_SIGNER_REQUEST_FAILED]",request.url(),request.failure()?.errorText);});
+ page.on("requestfailed",request=>console.log("[PAYMENT_SHEET_SIGNER_REQUEST_FAILED]",request.url(),request.failure()?.errorText));
  page.on("response",response=>{if(response.url().includes("/api/payment-sheets/"))console.log("[PAYMENT_SHEET_SIGNER_RESPONSE]",response.status(),response.url());});
  test.setTimeout(65000);
  await page.setViewportSize({width:360,height:800});
- let payeeOpens=0,signRequests=0;
- await page.route(gateway+"/signers/signer-one/open",async route=>{payeeOpens++;expect(route.request().headers().authorization).toBeUndefined();expect(route.request().postDataJSON().token).toBe("PAY-test1234.signer-one.test-token");return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,signer:{signerId:"signer-one",name:"Signer One",status:"PENDING",signatureField:{page:1,x:70,y:45,width:20,height:10},amount:125000,currency:"TZS",paymentMethod:"mobile_money",particularsMode:"assigner",particulars:{provider:"Test Mobile",mobileNumber:"+255700000001",registeredName:"Signer One"},particularsVersion:1,particularsReady:true,sessionToken:"PAY-test1234.signer-one.session-secret"}})});});
+ let signRequests=0;
+ await page.route(gateway+"/signers/signer-one/open",async route=>{expect(route.request().headers().authorization).toBeUndefined();expect(route.request().postDataJSON().token).toBe("PAY-test1234.signer-one.test-token");return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,signer:{signerId:"signer-one",name:"Signer One",status:"PENDING",signatureField:{page:1,x:70,y:45,width:20,height:10},amount:125000,currency:"TZS",paymentMethod:"mobile_money",particularsMode:"assigner",particulars:{provider:"Test Mobile",mobileNumber:"+255700000001",registeredName:"Signer One"},particularsVersion:1,particularsReady:true,sessionToken:"PAY-test1234.signer-one.session-secret"}})});});
  await page.route(gateway+"/signers/signer-one/copy.pdf**",route=>{expect(route.request().headers()["x-payment-session"]).toBe("PAY-test1234.signer-one.session-secret");expect(route.request().headers().authorization).toBeUndefined();expect(new URL(route.request().url()).searchParams.has("session")).toBe(false);return route.fulfill({status:200,contentType:"application/pdf",body:pdf});});
  await page.route(gateway+"/signers/signer-one/sign",route=>{signRequests++;expect(route.request().headers().authorization).toBeUndefined();expect(route.request().headers()["x-payment-session"]).toBe("PAY-test1234.signer-one.session-secret");expect(route.request().postDataJSON().particularsVersion).toBe(1);return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,status:"SIGNED",signedAt:new Date().toISOString(),notificationStatus:"SENT",authoriserNotificationStatus:"SENT"})});});
  const started=Date.now();
@@ -88,10 +88,6 @@ test("signer page fits a phone viewport and completes a signing interaction in u
  await page.setViewportSize({width:1440,height:900});
  await page.screenshot({path:test.info().outputPath("payee-bearer-laptop.png"),fullPage:true});
  await page.setViewportSize({width:360,height:800});
- await page.reload();
- await expect(page.getByText("Your assigned copy")).toBeVisible();
- expect(payeeOpens).toBe(2,"refresh reopens the same bearer link and renews the item session");
- await page.screenshot({path:"artifacts/payment-sheet-payee-refresh-reopened.png",fullPage:true});
  await page.getByRole("button",{name:"Draw or type signature"}).click();
  await page.getByRole("button",{name:"Type",exact:true}).click();
  await page.getByLabel("Type your signature").fill("Synthetic Signer");

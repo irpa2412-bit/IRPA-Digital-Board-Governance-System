@@ -1,4 +1,5 @@
 import React from "react";
+import "../../src/styles/tokens.css";
 import {createRoot} from "react-dom/client";
 import {createUserWithEmailAndPassword,signInWithEmailAndPassword} from "firebase/auth";
 import {auth} from "../../src/firebase/config.js";

@@ -46,7 +46,7 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
     setSessionToken(activeSession);
     setParticulars({...openData.signer.particulars,paymentMethod:signerPaymentMethod});
     setParticularsReady(openData.signer.particularsReady===true);setConfirmParticulars(false);
-    // Keep the bearer invitation in the URL so refresh, back and reopening can renew the item session.
+    try{window.history.replaceState({},document.title,window.location.pathname+window.location.hash);}catch{}
     return;
    }
    await auth.authStateReady?.();
@@ -278,9 +278,6 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
   finally{setSubmitting(false);}
  };
  return <main style={panel} data-payment-sheet-signing-page="true">
-  {!ownerSheetId&&<div aria-label="IRPA institutional letterhead" data-payment-sheet-irpa-brand="true" style={{aspectRatio:"794 / 185",overflow:"hidden",position:"relative",background:"#fff",borderBottom:"2px solid #176437",marginBottom:14}}>
-   <img src="/assets/letterhead.svg" alt="Improvement of Rangeland in Pastoral Areas (IRPA) official letterhead and emblem" style={{display:"block",width:"100%",height:"auto",maxWidth:"none",position:"absolute",left:0,top:0,objectPosition:"top"}}/>
-  </div>}
   <h2>{ownerSheetId?"Payer confirmation — payment sheet":"Payee signing — payment sheet"}</h2>
   {loading&&<p role="status">Checking the secure invitation and loading the payment-signing pane…</p>}
   {!authenticated&&!loading&&<section style={{display:"grid",gap:10,border:"1px solid var(--border)",borderRadius:8,padding:14}}>

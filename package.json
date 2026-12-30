@@ -107,10 +107,9 @@
     "@grpc/grpc-js": "1.14.7",
     "@opentelemetry/core": "2.8.0",
     "glob": "14.0.7",
-    "minimatch": "11.0.31",
+    "minimatch": "11.0.10",
     "tar": "8.2.3",
     "uuid": "11.1.1",
-    "plist": "5.0.1",
-    "hono": "4.13.28"
+    "plist": "5.0.1"
   }
 }

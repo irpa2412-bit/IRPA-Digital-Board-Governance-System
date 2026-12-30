@@ -24,7 +24,7 @@ export async function issueEmailSigningLink({ envelopeId, signerId, email, now =
       envelopeId: String(envelopeId),
       signerId: String(signerId),
       createdAt,
-      // Expiry is optional. Payment Sheet invitations intentionally omit it and remain valid until completion or explicit revocation/replacement.
+      // Expiry is optional for existing general email-signing flows; payment sheets set a finite expiry.
       ...(expiry ? { expiresAt: expiry.toISOString() } : {}),
       status: "issued",
       attemptCount: 0,

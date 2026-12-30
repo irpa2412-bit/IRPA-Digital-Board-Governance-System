@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
-import {PDFDocument,PDFName} from "pdf-lib";
+import {PDFDocument} from "pdf-lib";
 
 const sha256Hex=bytes=>createHash("sha256").update(bytes).digest("hex");
 import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
@@ -167,7 +167,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   const ownerLink=new URL(mail.find(item=>item.kind==="owner").link);
   assert.equal(ownerLink.searchParams.get("emailSignToken"),"irpa-payment-owner."+sheetId,"the payer invitation reuses the existing email-signature route");
   assert.equal(ownerLink.searchParams.has("paymentOwnerSheet"),false,"owner invitations do not add a second direct route");
- const earlyAssignment=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"ed@example.org"}});
+ const earlyAssignment=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"ed@example.org",reason:"Assign the current Executive Director to authorise the signed payment sheet."}});
  assert.equal(earlyAssignment.status,409,"the requester cannot nominate an authoriser before a payee signs");
  assert.equal((await earlyAssignment.json()).code,"PAYMENT_SHEET_AUTHORISER_REASSIGN_AFTER_SIGNING");
  let current=await meta.get("paymentSheets",sheetId);
@@ -199,14 +199,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   const openedData=await opened.json();
   const signerCopy=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/copy.pdf",{method:"GET",user:null,sessionToken:openedData.signer.sessionToken});
   assert.equal(signerCopy.status,200,"the payee receives only their own session-scoped PDF copy");
-  const signerPdf=await PDFDocument.load(new Uint8Array(await signerCopy.arrayBuffer()),{updateMetadata:false});
-  const signerResources=signerPdf.getPage(0).node.Resources();
-  const signerXObjects=signerResources?.lookup?.(PDFName.of("XObject"));
-  const signerHasImage=signerXObjects&&[...signerXObjects.entries()].some(([,reference])=>{
-   const object=signerPdf.context.lookup(reference);
-   return object?.dict?.get?.(PDFName.of("Subtype"))?.toString()==="/Image";
-  });
-  assert.equal(Boolean(signerHasImage),true,"the payee PDF contains the official IRPA emblem as an embedded image");
+
   const particulars=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/particulars",{
    method:"POST",sessionToken:openedData.signer.sessionToken,body:{particulars:{paymentMethod:"bank_account",bankName:"Example Bank",accountName:"Verified Account Holder",accountNumber:"1234567890"}}
   });
@@ -233,7 +226,10 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const requesterRegister=await call("/api/payment-sheets/"+sheetId+"/manage");
  assert.equal(requesterRegister.status,200);
  assert.equal((await requesterRegister.json()).canReassignAuthoriser,true,"the requester can nominate a replacement after delegation expiry without re-signing the payee row");
- const rejectedNomination=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"unknown@example.org"}});
+ const missingAuthoriserReason=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"unknown@example.org"}});
+ assert.equal(missingAuthoriserReason.status,422,"an authoriser reassignment without a reason must be refused");
+ assert.equal((await missingAuthoriserReason.json()).code,"PAYMENT_SHEET_AUTHORISER_ASSIGNMENT_REASON_REQUIRED");
+ const rejectedNomination=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"unknown@example.org",reason:"The nominated address did not resolve to a current authorised ED or delegate."}});
  assert.equal(rejectedNomination.status,200,"an undelegated replacement is recorded while payee signing remains complete");
  assert.equal((await rejectedNomination.json()).authoriserStatus,"NOT_FOUND");
  current=await meta.get("paymentSheets",sheetId);
@@ -244,18 +240,18 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const returnedData=await returnedToRequester.json();
  assert.equal(returnedData.authoriserStatus,"NOT_FOUND");
  assert.equal(returnedData.rows.find(row=>row.signerId===firstId).status,"SIGNED","the signed payee row returns to the requester without being reset");
- const blockedReentry=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"unknown@example.org"}});
+ const blockedReentry=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"unknown@example.org",reason:"The nominated address did not resolve to a current authorised ED or delegate."}});
  assert.equal(blockedReentry.status,409,"the server blocks re-entry of the rejected authoriser email for this sheet");
  assert.equal((await blockedReentry.json()).code,"PAYMENT_SHEET_AUTHORISER_EMAIL_BLOCKED");
  delegationActive=true;
- const replacement=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"delegate@example.org"}});
+ const replacement=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"delegate@example.org",reason:"The prior nominated authoriser was unavailable; assign the current ED delegate."}});
  assert.equal(replacement.status,200,"the requester can assign a new delegated authoriser without payees signing again");
  assert.equal((await replacement.json()).authoriserStatus,"ASSIGNED");
  current=await meta.get("paymentSheets",sheetId);
  assert.equal(current.authoriserUid,"delegate-uid");
  assert.deepEqual(current.signers.map(row=>row.status),["SIGNED","SENT"],"replacement does not reset payee signatures");
  assert.equal(current.authoriserEmail,"delegate@example.org");
- const assigned=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"delegate@example.org"}});
+ const assigned=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"delegate@example.org",reason:"The prior nominated authoriser was unavailable; assign the current ED delegate."}});
  assert.equal(assigned.status,200);
  assert.equal((await assigned.json()).authoriserAssigned,true);
  current=await meta.get("paymentSheets",sheetId);

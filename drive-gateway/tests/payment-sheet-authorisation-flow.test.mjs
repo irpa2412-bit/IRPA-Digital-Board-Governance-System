@@ -113,7 +113,7 @@ test("authoriser decisions are refused until the selected signed-in UID accepts 
 });
 
 test("authoriser can decide only complete signed rows and records the authority evidence",async()=>{
- const {meta,service}=await setup();
+ const {meta,storage,service}=await setup();
  const result=await service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},
   authority,
   signature:DRAWN_SIGNATURE,
@@ -127,6 +127,11 @@ test("authoriser can decide only complete signed rows and records the authority 
  assert.equal(stored.signers[0].authorisation.actorUid,"ed-1");
  assert.equal(stored.signers[0].authorisation.authorityRole,"Executive Director");
  assert.equal(stored.signers[0].authorisation.edUid,"ed-1");
+ assert.ok(stored.audit.some(event=>event.event==="PAYMENT_SIGNER_ARCHIVED"&&event.signerId==="row-1"));
+ assert.equal(stored.signers[0].paymentArchive.status,"ARCHIVED");
+ const archivedBytes=await storage.get(stored.signers[0].paymentArchive.storageId);
+ assert.ok(archivedBytes instanceof Uint8Array&&archivedBytes.length>5);
+ assert.equal(await sha256Hex(archivedBytes),stored.signers[0].paymentArchive.hash);
  assert.equal(stored.signers[1].status,"SIGNED");
  assert.equal(stored.audit.at(-1).event,"PAYMENT_SIGNER_AUTHORISED");
 });

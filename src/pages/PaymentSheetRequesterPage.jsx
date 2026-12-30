@@ -4,10 +4,10 @@ import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 
 const panel={width:"calc(100% - 24px)",maxWidth:900,boxSizing:"border-box",margin:"12px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
-const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
+const button={padding:"10px 14px",border:0,borderRadius:7,background:"var(--focus)",color:"var(--surface)",fontWeight:700,cursor:"pointer"};
 
 export default function PaymentSheetRequesterPage({sheetId=""}){
- const [record,setRecord]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(""),[authoriserEmail,setAuthoriserEmail]=useState(""),[authoriserBusy,setAuthoriserBusy]=useState(false),[authoriserMessage,setAuthoriserMessage]=useState("");
+ const [record,setRecord]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(""),[authoriserEmail,setAuthoriserEmail]=useState(""),[authoriserReason,setAuthoriserReason]=useState(""),[authoriserBusy,setAuthoriserBusy]=useState(false),[authoriserMessage,setAuthoriserMessage]=useState("");
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
  const refresh=useCallback(async()=>{
   setLoading(true);setError("");
@@ -38,7 +38,7 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
   setAuthoriserBusy(true);
   try{
    const current=auth.currentUser;if(!current)throw new Error("Sign in as the payment-sheet requester.");
-   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser",{method:"POST",headers:{Authorization:"Bearer "+await current.getIdToken(true),"content-type":"application/json",Accept:"application/json"},body:JSON.stringify({email}),credentials:"omit",cache:"no-store"});
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser",{method:"POST",headers:{Authorization:"Bearer "+await current.getIdToken(true),"content-type":"application/json",Accept:"application/json"},body:JSON.stringify({email,reason:authoriserReason.trim()}),credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));if(!response.ok||data.ok!==true)throw new Error(data.error||"The authoriser assignment could not be recorded.");
    setAuthoriserMessage(data.authoriserStatus==="ASSIGNED"?"Authoriser assigned. The matched current ED or ED delegate can now see the signed rows.":"No authoriser found for that email. Check the address or choose another authorised officer.");
    await refresh();
@@ -82,7 +82,8 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
     <h3 style={{marginTop:0}}>Assign authoriser</h3>
     <p>No current authorised officer is assigned, or the previous assignment is no longer valid. Enter the current Executive Director’s email or an employee email with an active ED-issued Payment Sheet approver delegation. An unregistered or unauthorised address returns as “No authoriser”; it does not stop payee signing.</p>
     <label>Authoriser email<input aria-label="Replacement Payment Sheet authoriser email" type="email" value={authoriserEmail} onChange={event=>setAuthoriserEmail(event.target.value)} style={{display:"block",width:"100%",maxWidth:440,boxSizing:"border-box",padding:9,marginTop:5}}/></label>
-    <button type="button" style={{...button,marginTop:8}} disabled={authoriserBusy||!authoriserEmail.trim()} onClick={assignAuthoriser}>{authoriserBusy?"Checking…":"Assign authoriser"}</button>
+    <label>Reason for assigning or replacing the authoriser<textarea aria-label="Payment Sheet authoriser assignment reason" value={authoriserReason} onChange={event=>setAuthoriserReason(event.target.value)} maxLength={2000} rows={3} style={{display:"block",width:"100%",boxSizing:"border-box",padding:9,marginTop:5,background:"var(--surface)",color:"var(--text)",border:"1px solid var(--border)"}}/></label>
+    <button type="button" style={{...button,marginTop:8}} disabled={authoriserBusy||!authoriserEmail.trim()||!authoriserReason.trim()} onClick={assignAuthoriser}>{authoriserBusy?"Checking…":"Assign authoriser"}</button>
     {authoriserMessage&&<p role="status">{authoriserMessage}</p>}
    </section>}
    {!record.canReassignAuthoriser&&record.authoriserStatus!=="ASSIGNED"&&<p role="status">Payee signatures are pending. If no authorised officer matches the nominated email, this sheet returns here for reassignment after a payee signs.</p>}
@@ -101,6 +102,7 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
      </tr>)}</tbody>
     </table>
    </div>
+   {(record.rows||[]).some(row=>row.status==="REJECTED")&&<section aria-label="Payment Sheet returned for correction" data-testid="payment-sheet-requester-rejection-return" style={{marginTop:14,padding:12,border:"1px solid var(--border-strong)",borderRadius:8,background:"var(--surface-raised)",color:"var(--text)"}}><h3 style={{marginTop:0}}>Returned by authoriser — action required</h3>{record.rows.filter(row=>row.status==="REJECTED").map(row=><article key={row.signerId} style={{padding:"8px 0",borderTop:"1px solid var(--border)"}}><strong>{row.signerName||"Payee"}</strong><p style={{margin:"4px 0"}}>Authoriser remarks: {row.rejectionReason||"No remarks were recorded."}</p><p style={{margin:"4px 0",fontSize:13}}>The signed row is retained in the audit trail. Do not request the payee to sign this row again.</p></article>)}</section>}
    <button type="button" style={{...button,marginTop:12}} onClick={refresh} disabled={loading}>Refresh signing progress</button>
   </>}
  </main>;

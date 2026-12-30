@@ -259,22 +259,3 @@
     font-size: 21px !important;
   }
 }
-
-/* Only dark-green Signature Platform panels use the light muted paragraph
-   token. ControlledDocumentUpload owns a white panel surface, so exclude it
-   at the source instead of trying to override the inherited paragraph color. */
-.signature-portal-scope .panel:not(.signature-type-selection):not(.signature-confidential-payment-workspace):not(.controlled-document-upload-panel) p {
-  color: #b9cdc4 !important;
-  -webkit-text-fill-color: #b9cdc4 !important;
-  opacity: 1 !important;
-}
-
-/* Fallback/error copy rendered as a direct child of the Signature Platform
-   root uses the portal's dark surface. Do not cascade this token into nested
-   light upload panels or other explicitly surfaced content. */
-:is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) > p:not(.signature-type-selection p):not(.signature-confidential-payment-workspace p) {
-  color: #b9cdc4 !important;
-  -webkit-text-fill-color: #b9cdc4 !important;
-  opacity: 1 !important;
-}
-

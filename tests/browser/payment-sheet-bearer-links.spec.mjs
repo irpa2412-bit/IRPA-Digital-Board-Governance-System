@@ -209,7 +209,7 @@ test("forwarded authoriser invitation cannot open confidential rows without sign
 
 test("a legacy authoriser payment session alone cannot expose signed rows or submit decisions",async({page})=>{
  let openRequests=0,rowReads=0,decisionWrites=0;
- await page.addInitScript(()=>window.sessionStorage.setItem("irpaPaymentSession","legacy-bearer-session"));
+ await page.addInitScript(()=>sessionStorage.setItem("irpaPaymentSession","legacy-bearer-session"));
  await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{openRequests++;await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED",error:"Authentication is required."})});});
  await page.route("**/api/payment-sheets/PAY-test1234/authoriser/rows",async route=>{rowReads++;await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED"})});});
  await page.route("**/api/payment-sheets/PAY-test1234/authorisation",async route=>{decisionWrites++;await route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({ok:false,code:"AUTH_REQUIRED"})});});

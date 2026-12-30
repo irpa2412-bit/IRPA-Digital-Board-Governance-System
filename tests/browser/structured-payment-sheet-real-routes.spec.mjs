@@ -151,9 +151,6 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  });
  await page.goto("/tests/browser/structured-payment-sheet-harness.html?role=signer&paymentSignerToken="+encodeURIComponent(signerToken));
  await expect(page.getByText("Your assigned copy")).toBeVisible({timeout:20000});
- await page.reload();
- await expect(page.getByText("Your assigned copy")).toBeVisible({timeout:20000});
- await page.screenshot({path:test.info().outputPath("03-payee-bearer-refresh-no-login.png"),fullPage:true});
  await assertPaymentSheetContrast(page,"signer");
  await expect(page.getByText(/Daily amount:/)).toContainText("25000");
  await expect(page.getByText(/Days:/)).toContainText("4");
