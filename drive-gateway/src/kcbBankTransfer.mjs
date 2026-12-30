@@ -131,7 +131,7 @@ function summaryTransfer(record) {
     status: record.status,
     createdAt: record.createdAt,
     bankReference: record.bankReference || null,
-    submittedAt: record.submittedAt || null,
+    submittedAt: record.submittedAt || record.submittingAt || record.bankAcceptedAt || null,
     completedAt: record.completedAt || null,
     reconciliationStatus: record.reconciliationStatus || "UNMATCHED"
   };
@@ -540,21 +540,27 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     async importStatementCsv({ actor, csvText, statementReference = "" }) {
       await requireFinance(actor);
       const rows = parseCsv(csvText);
-      const statementId = "KCB-STATEMENT-" + (await sha256Hex(new TextEncoder().encode(String(statementReference || rows.map(row => row.bankReference).join("|"))))).slice(0, 32).toUpperCase();
+      const statementId = "KCB-STATEMENT-" + (await sha256Hex(new TextEncoder().encode(String(statementReference || "") + "|" + rows.map(row => [row.irpaReference,row.bankReference,row.amount,row.currency,row.direction,row.status,row.transactionDate].join(":")).join("|")))).slice(0, 32).toUpperCase();
       const existing = await get(COLLECTIONS.reconciliations, statementId);
       if (existing) return { ok: true, idempotent: true, reconciliation: existing.summary };
       const results = [];
       const plannedMatches = [];
       const seenBankReferences = new Set();
+      const seenIrpaReferences = new Set();
       const matchedOrigins = new Set();
       for (const row of rows) {
         const candidate = await firestore.list(COLLECTIONS.transfers, "idempotencyKey", row.irpaReference, 10);
         const exact = candidate.filter(item => item.amount === row.amount && item.currency === row.currency);
         const transfer = exact.length === 1 ? exact[0] : null;
-        const duplicateBankReference = seenBankReferences.has(row.bankReference);
-        seenBankReferences.add(row.bankReference);
-        if (row.direction !== "DEBIT" || row.status !== "SETTLED" || !transfer || transfer.reconciliationStatus === "RECONCILED" || duplicateBankReference) {
-          results.push({ rowNumber: row.rowNumber, status: "EXCEPTION", reason: duplicateBankReference ? "DUPLICATE_BANK_REFERENCE" : exact.length > 1 ? "AMBIGUOUS_TRANSFER_MATCH" : !transfer ? "NO_EXACT_TRANSFER_MATCH" : row.direction !== "DEBIT" ? "NOT_A_DEBIT" : row.status !== "SETTLED" ? "NOT_SETTLED" : "ALREADY_RECONCILED" });
+        const bankReferenceKey = row.bankReference.toUpperCase();
+        const irpaReferenceKey = row.irpaReference.toUpperCase();
+        const duplicateBankReference = seenBankReferences.has(bankReferenceKey);
+        const duplicateIrpaReference = seenIrpaReferences.has(irpaReferenceKey);
+        seenBankReferences.add(bankReferenceKey);
+        seenIrpaReferences.add(irpaReferenceKey);
+        const priorBankReference = await firestore.list(COLLECTIONS.transfers, "bankReference", row.bankReference, 5);
+        if (row.direction !== "DEBIT" || row.status !== "SETTLED" || !transfer || transfer.reconciliationStatus === "RECONCILED" || duplicateBankReference || duplicateIrpaReference || priorBankReference.some(item => item.id !== transfer.id && item.reconciliationStatus === "RECONCILED")) {
+          results.push({ rowNumber: row.rowNumber, status: "EXCEPTION", reason: duplicateBankReference || priorBankReference.some(item => item.id !== transfer?.id && item.reconciliationStatus === "RECONCILED") ? "DUPLICATE_BANK_REFERENCE" : duplicateIrpaReference ? "DUPLICATE_IRPA_REFERENCE" : exact.length > 1 ? "AMBIGUOUS_TRANSFER_MATCH" : !transfer ? "NO_EXACT_TRANSFER_MATCH" : row.direction !== "DEBIT" ? "NOT_A_DEBIT" : row.status !== "SETTLED" ? "NOT_SETTLED" : "ALREADY_RECONCILED" });
           continue;
         }
         matchedOrigins.add(String(transfer.recordOrigin || "TRIAL"));
@@ -577,7 +583,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         exceptions: results.filter(item => item.status === "EXCEPTION").length,
         importedByUid: String(actor.uid), importedAt: clock().toISOString()
       };
-      await firestore.create(COLLECTIONS.reconciliations, statementId, { id: statementId, bank: "KCB Bank Tanzania", recordOrigin: matchedOrigins.values().next().value || "TRIAL", summary, results, importedAt: summary.importedAt });
+      await firestore.create(COLLECTIONS.reconciliations, statementId, { id: statementId, bank: "KCB Bank Tanzania", recordOrigin: matchedOrigins.values().next().value || "UNMATCHED", bank: "KCB Bank Tanzania", summary, results, importedAt: summary.importedAt });
       await appendAudit(statementId, "KCB_BANK_STATEMENT_IMPORTED", actor, summary);
       return { ok: true, idempotent: false, reconciliation: summary, results };
     },
