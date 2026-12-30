@@ -1273,6 +1273,13 @@ async function createFeatureModuleContext(moduleName, env) {
     },
     resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
+    resolvePaymentExecutiveDirectorAuthority: async user => {
+      const authority = await verifyGatewaySigningAuthority(env, user, "Executive Director");
+      if (authority?.verified !== true || authority?.current !== true ||
+          authority?.authorityRole !== "Executive Director" ||
+          authority?.authorityCapacity !== "holder") return null;
+      return authority;
+    },
     resolvePaymentStaffEmail: async uid => {
       const account = await getFirebaseAuthUserByUid(env, String(uid || ""));
       const email = String(account?.email || "").trim().toLowerCase();
