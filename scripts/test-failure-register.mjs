@@ -182,7 +182,7 @@ async function main() {
   }
   const failures = results.flatMap(r => r.failures.map(f => ({ ...f, portal: portal(f), baseline: null })));
   for (const result of results.filter(item => item.status !== 0)) {
-    process.stdout.write("[FAILURE_REGISTER_DETAIL] " + result.name + "\\n");
+    process.stdout.write("[FAILURE_REGISTER_DETAIL] " + result.name + "\n");
     for (const failure of result.failures) {
       process.stdout.write(JSON.stringify({
         file: failure.file || null,
@@ -192,9 +192,9 @@ async function main() {
         expected: failure.expected,
         actual: failure.actual,
         evidence: String(failure.evidence || "").slice(0, 1200)
-      }) + "\\n");
+      }) + "\n");
     }
-    if (!result.failures.length) process.stdout.write(String(result.output || "").slice(-2500) + "\\n");
+    if (!result.failures.length) process.stdout.write(String(result.output || "").slice(-2500) + "\n");
   }
   const baseSha = process.env.BASE_SHA || "";
   let baseError = "", baseDir = "";
