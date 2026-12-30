@@ -104,7 +104,7 @@ guardTest("shared form-output readability exception includes its exact browser-w
     ".github/workflows/authenticated-governance-browser-fixture.yml",
     ".github/workflows/cross-portal-viewport-matrix.yml",
     "tests/meeting-isolation-guard.test.mjs"
-  ]) assert.ok(match[1].includes(\`"\${path}"\`), \`missing exact paired path: \${path}\`);
+  ]) assert.ok(match[1].includes("\"" + path + "\""), "missing exact paired path: " + path);
   assert.match(guard, /changed\.every\(path => sharedFormOutputReadabilityPaths\.has\(path\)\)/);
   assert.match(guard, /sharedFormOutputReadabilityRepair && sharedFormOutputReadabilityPaths\.has\(path\)/);
 });
