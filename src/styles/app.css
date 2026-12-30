@@ -11132,3 +11132,33 @@ html, body, #root { min-width:0; max-width:100%; }
 .main-area>.page-back-next-navigation .page-back-next-status>strong{flex:0 1 auto;order:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .main-area>.page-back-next-navigation .page-back-next-status>small{flex:0 0 auto;order:3}
 @media(max-width:600px){.main-area>.page-back-next-navigation .page-back-next-status{gap:5px;font-size:12px}.main-area>.page-back-next-navigation .page-back-next-status .page-back-next-time-toggle{padding:5px 7px;font-size:12px}}
+
+
+/* Reuse the approved IRPA emblem in the upper-left portal masthead. */
+#root .app-shell .main-area > header.topbar .topbar-title-block {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+#root .app-shell .main-area > header.topbar .portal-header-logo {
+  display: block;
+  width: 58px;
+  height: 64px;
+  flex: 0 0 58px;
+  object-fit: contain;
+  object-position: center;
+  background: #ffffff;
+  border: 1px solid rgba(255,255,255,.28);
+  border-radius: 9px;
+  padding: 3px;
+}
+#root .app-shell .main-area > header.topbar .topbar-title-copy { min-width: 0; }
+@media (max-width: 760px) {
+  #root .app-shell .main-area > header.topbar .topbar-title-block { gap: 9px; }
+  #root .app-shell .main-area > header.topbar .portal-header-logo {
+    width: 46px;
+    height: 51px;
+    flex-basis: 46px;
+  }
+}
