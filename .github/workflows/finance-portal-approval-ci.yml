@@ -16,6 +16,7 @@ on:
       - "tests/finance-portal-policy.test.cjs"
       - "tests/firestore.rules.test.cjs"
       - "tests/finance-dfa-acceptance.test.cjs"
+      - "tests/payment-sheet-finance-inbox-auth.test.mjs"
       - "package.json"
       - ".github/workflows/finance-portal-approval-ci.yml"
   push:
@@ -69,7 +70,7 @@ jobs:
         run: |
           set +e
           : > "$RUNNER_TEMP/finance-failures.txt"
-          npx firebase-tools emulators:exec --only firestore --project demo-irpa-finance "npm run test:security-rules && npm run test:finance-policy && npm run test:finance-dfa-acceptance" > "$RUNNER_TEMP/finance-rules.log" 2>&1
+          npx firebase-tools emulators:exec --only firestore --project demo-irpa-finance "npm run test:security-rules && npm run test:finance-policy && npm run test:finance-dfa-acceptance && node --test tests/payment-sheet-finance-inbox-auth.test.mjs" > "$RUNNER_TEMP/finance-rules.log" 2>&1
           rules_status=$?
           (cd drive-gateway && npm test) > "$RUNNER_TEMP/finance-worker.log" 2>&1
           worker_status=$?
