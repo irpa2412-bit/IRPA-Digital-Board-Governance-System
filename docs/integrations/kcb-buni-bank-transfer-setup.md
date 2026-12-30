@@ -102,6 +102,20 @@ Template values may use only these server-generated context paths:
 
 KCB's exact endpoint paths, field names, status values and beneficiary validation requirements must be copied from the subscribed Tanzania API specification. Never map an acceptance/queued response to PAID; only map a KCB final-status result to PAID.
 
+## Final transfer protection layer
+
+The final bank submission is intentionally separated from batch preparation and independent approval:
+
+1. A maker can only prepare a DRAFT batch and submit it for independent review.
+2. A different verified Finance user approves the batch. At approval, Gateway hashes a canonical snapshot of every prepared transfer row, including payee-row identity, amount, currency, source signed/archive hashes, particulars version and encrypted beneficiary particulars.
+3. The approved checker must open a separate final-review panel. It displays the exact batch reference, Payment Sheet, origin, payee names, individual amounts, total and transfer count.
+4. The checker must type the exact phrase `SEND <batch-reference> <total-amount> <currency>` before the final submission control becomes active. The Gateway independently validates this phrase; the browser is not trusted to enforce the confirmation.
+5. Before any KCB request, Gateway recomputes the approved snapshot and rejects the batch if any transfer row, amount, currency or encrypted beneficiary payload has changed. A changed batch must be rejected and prepared again for a new independent review.
+6. Missing confirmation, missing/changed rows, or a mismatch in total/currency blocks submission. No bank request is made on these failures.
+7. Existing idempotency and UNKNOWN-state controls remain in force. An uncertain result is never automatically retried; Finance must query KCB and reconcile the result first.
+
+The confirmation phrase is an accidental-action safeguard, not a replacement for the authenticated Finance identity, fresh verified email, independent maker/checker approval, KCB mandate/signatory controls or production activation approval.
+
 ## Data and security controls
 
 - New Gateway-only collections: financeBankTransfers, financeBankTransferBatches, financeReconciliations, financeBankTransferAudit.

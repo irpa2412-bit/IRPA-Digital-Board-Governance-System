@@ -147,6 +147,7 @@ function summaryBatch(batch) {
     totalAmount: batch.totalAmount,
     transferCount: batch.transferCount,
     status: batch.status,
+    recordOrigin: batch.recordOrigin,
     createdAt: batch.createdAt,
     createdByUid: batch.createdByUid,
     approvedByUid: batch.approvedByUid || null,
@@ -280,6 +281,24 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     "IRPA-" + (await sha256Hex(new TextEncoder().encode([
       paymentSheetId, signerId, signedHash, String(particularsVersion || 0), String(amount), currency
     ].join("|")))).slice(0, 40).toUpperCase();
+  const approvedBatchSnapshotHash = async batch => {
+    const transfers = await Promise.all((batch.transferIds || []).map(id => get(COLLECTIONS.transfers, id)));
+    if (!transfers.length || transfers.length !== Number(batch.transferCount) || transfers.some(row => !row || row.status !== "PREPARED")) {
+      throw fail("The approved batch no longer contains exactly its prepared transfer rows. No bank request was sent.", 409, "KCB_APPROVED_BATCH_ROWS_CHANGED");
+    }
+    const rows = transfers.map(row => ({
+      id: String(row.id), idempotencyKey: String(row.idempotencyKey || ""), paymentSheetId: String(row.paymentSheetId || ""),
+      signerId: String(row.signerId || ""), amount: Number(row.amount), currency: String(row.currency || ""),
+      sourceSignedHash: String(row.sourceSignedHash || ""), sourceArchiveHash: String(row.sourceArchiveHash || ""),
+      particularsVersion: Number(row.particularsVersion || 0), beneficiaryCiphertext: row.beneficiaryCiphertext || null
+    })).sort((a, b) => a.id.localeCompare(b.id));
+    const currencySet = [...new Set(rows.map(row => row.currency))];
+    const total = rows.reduce((sum, row) => sum + row.amount, 0);
+    if (currencySet.length !== 1 || currencySet[0] !== String(batch.currency) || total !== Number(batch.totalAmount)) {
+      throw fail("The approved batch amount, currency or transfer composition has changed. No bank request was sent.", 409, "KCB_APPROVED_BATCH_TOTAL_CHANGED");
+    }
+    return sha256Hex(new TextEncoder().encode(JSON.stringify(rows)));
+  };
   const batchStatus = async batch => {
     const rows = await Promise.all((batch.transferIds || []).map(id => get(COLLECTIONS.transfers, id)));
     const transfers = rows.filter(Boolean);
@@ -475,6 +494,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       if (decision === "REJECT") {
         batch.status = "REJECTED"; batch.rejectedByUid = String(actor.uid); batch.rejectedAt = clock().toISOString();
       } else {
+        batch.approvalSnapshotHash = await approvedBatchSnapshotHash(batch);
         batch.status = "APPROVED"; batch.approvedByUid = String(actor.uid); batch.approvedAt = clock().toISOString();
       }
       batch.approvalReason = clean(reason).slice(0, 500);
@@ -482,12 +502,19 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       await appendAudit(batchId, decision === "APPROVE" ? "KCB_TRANSFER_BATCH_APPROVED" : "KCB_TRANSFER_BATCH_REJECTED", actor, { makerUid: batch.createdByUid, reason: batch.approvalReason });
       return { ok: true, batch: summaryBatch(batch) };
     },
-    async submitBatch({ actor, batchId }) {
+    async submitBatch({ actor, batchId, confirmationPhrase }) {
       await requireFinance(actor);
       const batch = await get(COLLECTIONS.batches, batchId);
       if (!batch) throw fail("KCB transfer batch was not found.", 404, "KCB_BATCH_NOT_FOUND");
       if (batch.status !== "APPROVED" || String(batch.approvedByUid) !== String(actor.uid)) {
         throw fail("Only the independent batch approver may submit this approved batch to the KCB connection.", 403, "KCB_BATCH_SUBMITTER_FORBIDDEN");
+      }
+      const requiredPhrase = "SEND " + String(batch.reference) + " " + String(batch.totalAmount) + " " + String(batch.currency);
+      if (clean(confirmationPhrase) !== requiredPhrase) {
+        throw fail("Final transfer confirmation is required. Review the payees and enter the exact batch reference, total and currency confirmation phrase.", 409, "KCB_TRANSFER_CONFIRMATION_REQUIRED");
+      }
+      if (!batch.approvalSnapshotHash || await approvedBatchSnapshotHash(batch) !== batch.approvalSnapshotHash) {
+        throw fail("The approved transfer instructions changed after the independent approval. The batch is locked; reject and prepare a new batch for review.", 409, "KCB_APPROVED_BATCH_CHANGED");
       }
       if (!config.contractReady) throw fail("KCB has not yet supplied the subscribed Tanzania Funds Transfer API contract. The batch remains approved and no bank request was sent.", 503, "KCB_BUNI_TRANSFER_CONTRACT_REQUIRED");
       if (!publicConnectionStatus(config).oauthReady) throw fail("KCB BUNI OAuth credentials and endpoints are not ready. No bank request was sent.", 503, "KCB_BUNI_OAUTH_NOT_CONFIGURED");
@@ -496,6 +523,17 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         throw fail("Actual payment batches require the verified ACTUAL data gate and the KCB production environment.", 403, "KCB_ACTUAL_TRANSFER_GATE_CLOSED");
       }
       if (batch.recordOrigin === "TRIAL" && config.environment === "PRODUCTION") throw fail("TRIAL data cannot be submitted to the KCB production environment.", 403, "KCB_TRIAL_TO_PRODUCTION_FORBIDDEN");
+      // Validate every source row before the first external request so a later stale row cannot cause a partial batch.
+      for (const transferId of batch.transferIds || []) {
+        const transfer = await get(COLLECTIONS.transfers, transferId);
+        if (!transfer || transfer.status !== "PREPARED") throw fail("Every approved transfer row must still be PREPARED. No bank request was sent.", 409, "KCB_APPROVED_BATCH_ROWS_CHANGED");
+        const { sheet, row, signedHash, archiveHash } = await currentSheetRow(transfer.paymentSheetId, transfer.signerId);
+        if (signedHash !== transfer.sourceSignedHash || archiveHash !== transfer.sourceArchiveHash ||
+            Number(row.particularsVersion || 0) !== Number(transfer.particularsVersion || 0) ||
+            Number(row.amount) !== Number(transfer.amount) || String(row.currency || sheet.currency || "TZS").toUpperCase() !== transfer.currency) {
+          throw fail("A source payment row changed after the transfer batch was approved. No bank request was sent; reject and rebuild the batch.", 409, "KCB_SOURCE_CHANGED_AFTER_APPROVAL");
+        }
+      }
       const results = [];
       for (const transferId of batch.transferIds || []) {
         const transfer = await get(COLLECTIONS.transfers, transferId);
@@ -707,7 +745,7 @@ export async function handleKcbBankTransferRoute(request, ctx) {
       if (action === "submit-for-approval") return json(await withKcbBankLock(ctx, batchId, () => service.submitForApproval({ actor, batchId })));
       const body = await request.json().catch(() => ({}));
       if (action === "approve") return json(await withKcbBankLock(ctx, batchId, () => service.approveBatch({ actor, batchId, decision: body.decision, reason: body.reason })));
-      if (action === "submit") return json(await withKcbBankLock(ctx, batchId, () => service.submitBatch({ actor, batchId })));
+      if (action === "submit") return json(await withKcbBankLock(ctx, batchId, () => service.submitBatch({ actor, batchId, confirmationPhrase: body.confirmationPhrase })));
     }
     const statusMatch = path.match(/^\/api\/kcb-bank-transfer\/transfers\/([A-Za-z0-9_-]{8,100})\/status$/);
     if (method === "POST" && statusMatch) {
