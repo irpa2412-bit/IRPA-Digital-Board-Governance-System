@@ -1,11 +1,13 @@
 import React,{useLayoutEffect,useRef,useState}from"react";
 import{trimSignatureCanvas}from"../utils/signatureImageCanvas.mjs";
+import{signatureFieldPositionLabel}from"../utils/signatureFieldCoordinates.mjs";
 
 export default function SignatureFieldConfirmationPad({field,savedSignatureUrl="",savedInitialsUrl="",onConfirm,onCancel,allowTyped=true}){
   const canvasRef=useRef(null),drawing=useRef(false),last=useRef(null),canvasSize=useRef({width:0,height:0}),dirtyRef=useRef(false);
   const hasSavedSpecimen=Boolean(field?.type==="Initials"?savedInitialsUrl:savedSignatureUrl);
   const[mode,setMode]=useState(hasSavedSpecimen?"Use my saved signature":"Draw"),[typed,setTyped]=useState(""),[dirty,setDirty]=useState(false),[error,setError]=useState("");
   const label=field?.type==="Initials"?"initials":"signature";
+  const placementLabel=field?signatureFieldPositionLabel(field):"page 1, 0.0% from left, 0.0% from top";
   useLayoutEffect(()=>{
     const canvas=canvasRef.current;
     if(!canvas)return;
@@ -88,7 +90,7 @@ export default function SignatureFieldConfirmationPad({field,savedSignatureUrl="
     }catch(e){setError(e?.message||"The signature was not confirmed.");}
   }
   return <section role="dialog" aria-modal="false" aria-label={"Confirm "+label} className="panel signature-confirmation-dock" style={{position:"fixed",left:0,right:0,bottom:0,zIndex:1000,maxHeight:"70vh",overflowY:"auto",background:"#ffffff",boxShadow:"0 -4px 16px rgba(0,0,0,0.25)",paddingBottom:"env(safe-area-inset-bottom)"}}>
-      <h2>Confirm {field?.type||"Signature"}</h2><p className="muted">Assigned field: page {field?.page||1}, {Number(field?.x||0).toFixed(1)}% from left, {Number(field?.y||0).toFixed(1)}% from top. If an active saved specimen is available in your own profile, it is selected for your review. Nothing is applied until you tap Confirm. Nothing is stamped until you tap Confirm.</p>
+      <h2>Confirm {field?.type||"Signature"}</h2><p className="muted">Assigned field: {placementLabel}. If an active saved specimen is available in your own profile, it is selected for your review. Nothing is applied until you tap Confirm. Nothing is stamped until you tap Confirm.</p>
       <div role="group" aria-label="Signature method" style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>
         {["Draw",...(allowTyped?["Type"]:[]),"Use my saved signature"].map(item=><button key={item} type="button" className={mode===item?"":"secondary-button"} onClick={()=>setMode(item)}>{item}</button>)}
       </div>
