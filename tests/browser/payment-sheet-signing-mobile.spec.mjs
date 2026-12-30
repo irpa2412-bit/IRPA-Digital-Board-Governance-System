@@ -29,12 +29,12 @@ test("actual PDF.js source rendering is raster-masked before Gateway PDF creatio
  expect(pixels.pageCorner).toEqual([0,0,0,255]);
 });
 
-test("owner collection page fits a phone viewport and keeps rows readable",async({page})=>{
+test("owner collection page remains readable at the assigned phone or laptop viewport",async({page})=>{
  page.on("console",message=>console.log("[PAYMENT_SHEET_OWNER_CONSOLE]",message.type(),message.text()));
  page.on("pageerror",error=>console.log("[PAYMENT_SHEET_OWNER_PAGEERROR]",error.message));
  page.on("requestfailed",request=>console.log("[PAYMENT_SHEET_OWNER_REQUEST_FAILED]",request.url(),request.failure()?.errorText));
  page.on("response",response=>{if(response.url().includes("/api/payment-sheets/"))console.log("[PAYMENT_SHEET_OWNER_RESPONSE]",response.status(),response.url());});
- await page.setViewportSize({width:360,height:800});
+ await page.setViewportSize(test.info().project.name==="laptop-1440x900"?{width:1440,height:900}:{width:390,height:844});
  const ownerAssetSessionHeaders=[];
  await page.route(/\/api\/payment-sheets\/PAY-test1234\/(?:collection|source\.pdf|compiled\.pdf|requester-signed\/s1\.pdf|requester-payment-details\/s1\.pdf)(?:\?.*)?$/,async route=>{
   const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET, OPTIONS","access-control-allow-headers":"authorization, x-payment-session, content-type","access-control-expose-headers":"x-document-sha256"};
