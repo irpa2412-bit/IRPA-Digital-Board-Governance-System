@@ -28,7 +28,7 @@ export default function PaymentSheetFinanceInbox(){
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"Finance Payment Sheet inbox is unavailable.");
    setTasks(Array.isArray(data.tasks)?data.tasks:[]);
-  }catch(e){setError(e?.message||"Unable to load authorised Payment Sheets.");}
+  }catch(e){setError(e?.code==="auth/network-request-failed"?"Firebase could not reach the Authentication service to restore or refresh this session. Check the device connection, allow access to identitytoolkit.googleapis.com and securetoken.googleapis.com, then retry. The Finance assignment list has not been verified.":e?.message||"Unable to load authorised Payment Sheets.");}
   finally{if(!silent)setLoading(false);}
  },[gateway]);
  useEffect(()=>{
