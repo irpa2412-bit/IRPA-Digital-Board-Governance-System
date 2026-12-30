@@ -165,16 +165,37 @@ async function resolveApprovedFaf(ctx,reference,procurementAmount) {
     String(faf.financeStatus||"").toUpperCase()==="COMPLETED" && Boolean(faf.allAuthorisationsCompleteAt);
   if(faf.formType!=="FUNDS_AVAILABILITY_CONFIRMATION"||!approved)
     throw fail("Procurement cannot proceed until the FAF has Finance verification and final ED-office/delegated approval (Section C).",409,"PROCUREMENT_FAF_NOT_APPROVED");
-  const budgetLineUid=clean(faf.budgetLineUid||payload.budgetLineUid||payload.financeBudgetLineUid);
-  if(!budgetLineUid) throw fail("The approved FAF does not yet carry a canonical Finance Budget Line UID. Procurement initiation is held rather than relying on a free-text budget line.",409,"PROCUREMENT_BUDGET_LINE_UID_REQUIRED");
+  const budgetLineText=clean(payload.budgetLine||faf.budgetLine);
+  const fundingSource=clean(payload.fundingSource||faf.fundingSource);
+  if(!budgetLineText) throw fail("The approved FAF is missing its Finance-owned budget line selection.",409,"PROCUREMENT_BUDGET_LINE_REQUIRED");
+  const budgetRows=await ctx.firestore.list("financeBudgets",undefined,undefined,100);
+  const matches=budgetRows.filter(row=>{
+    const state=String(row.status||"").toLowerCase();
+    const source=clean(row.fundingSource||row.fund||"");
+    const line=clean(row.costCentre||row.budgetLine||row.budgetLineCode||"");
+    return line.toLowerCase()===budgetLineText.toLowerCase() &&
+      (!fundingSource || source.toLowerCase()===fundingSource.toLowerCase()) &&
+      ["board approved","active"].includes(state) &&
+      String(row.recordOrigin||"PRODUCTION").toUpperCase()!=="TRIAL" &&
+      row.trialData!==true && row.isTrial!==true;
+  });
+  if(matches.length!==1) throw fail(matches.length
+    ?"The Finance Budget Register contains more than one matching approved budget line; select a more specific authoritative line in the FAF."
+    :"The Finance Budget Register has no uniquely matching Board Approved / Active budget line for the FAF. Procurement initiation remains blocked.",
+    409,matches.length?"PROCUREMENT_BUDGET_LINE_AMBIGUOUS":"PROCUREMENT_BUDGET_LINE_NOT_FOUND");
+  const budget=matches[0];
+  const budgetLineUid=clean(budget.budgetLineUid)||("IRPA-BL-"+String(budget.id).toUpperCase().replace(/[^A-Z0-9]/g,""));
+  if(clean(faf.budgetLineUid||payload.budgetLineUid)&&clean(faf.budgetLineUid||payload.budgetLineUid)!==budgetLineUid)
+    throw fail("The budget-line UID recorded on the FAF does not match the current authoritative Finance Budget Register entry.",409,"PROCUREMENT_BUDGET_LINE_UID_MISMATCH");
   const confirmedAmount=Number(payload.amount??faf.amount??NaN),availableBalance=Number(payload.availableBalance??faf.availableBalance??NaN),committedAmount=Number(payload.committedAmount??faf.committedAmount??0);
   if(!Number.isFinite(confirmedAmount)||confirmedAmount<=0||!Number.isFinite(availableBalance)||availableBalance<0||!Number.isFinite(committedAmount)||committedAmount<0)
     throw fail("The approved FAF is missing a valid confirmed amount, available balance or commitments figure.",409,"PROCUREMENT_FAF_FINANCIAL_POSITION_INCOMPLETE");
   if(!Number.isFinite(procurementAmount)||procurementAmount<=0||procurementAmount>confirmedAmount||procurementAmount>availableBalance)
     throw fail("The procurement estimate exceeds the approved FAF amount or available budget position.",409,"PROCUREMENT_FAF_INSUFFICIENT_FUNDS");
-  return {id:String(faf.id||ref),reference:clean(faf.reference)||ref,budgetLineUid,confirmedAmount,availableBalance,committedAmount,
-    currency:clean(payload.currency||faf.currency||"TZS"),fundingSource:clean(payload.fundingSource||faf.fundingSource||""),
-    budgetLine:clean(payload.budgetLine||faf.budgetLine||""),financeVerifiedAt:faf.financeFieldsCompletedAt||faf.financeVerificationCompletedAt||null,
+  return {id:String(faf.id||ref),reference:clean(faf.reference)||ref,budgetLineUid,budgetRecordId:budget.id,
+    budgetReference:clean(budget.reference||budget.title||budget.id),confirmedAmount,availableBalance,committedAmount,
+    currency:clean(payload.currency||faf.currency||budget.currency||"TZS"),fundingSource,budgetLine:budgetLineText,
+    financeVerifiedAt:faf.financeFieldsCompletedAt||faf.financeVerificationCompletedAt||null,
     approvedAt:faf.allAuthorisationsCompleteAt||null};
 }
 async function materializeApprovedAuthorization(ctx,actor,authorizationId) {
@@ -230,7 +251,7 @@ async function materializeApprovedAuthorization(ctx,actor,authorizationId) {
     vendorStatus:vendor?vendorClass(vendor):null,originatingAuthorizationId:id,
     originatingAuthorizationReference:clean(authorization.reference)||id,originatingFafId:faf.id,originatingFafReference:faf.reference,
     budgetLineUid:faf.budgetLineUid,budgetLine:faf.budgetLine,fundingSource:faf.fundingSource,
-    fafFinancialPosition:{confirmedAmount:faf.confirmedAmount,availableBalance:faf.availableBalance,committedAmount:faf.committedAmount,currency:faf.currency,financeVerifiedAt:faf.financeVerifiedAt,approvedAt:faf.approvedAt},
+    fafFinancialPosition:{confirmedAmount:faf.confirmedAmount,availableBalance:faf.availableBalance,committedAmount:faf.committedAmount,currency:faf.currency,financeVerifiedAt:faf.financeVerifiedAt,approvedAt:faf.approvedAt,budgetRecordId:faf.budgetRecordId,budgetReference:faf.budgetReference},
     centralAuthorizationStatus:"Approved",centralAuthorizationApprovedByUid:approvedByUid,
     centralAuthorizationApprovedByName:clean(decision.approverName||authorization.approverName),
     centralAuthorizationApprovedAt:authorization.approvedAt||decision.recordedAt||now,
