@@ -178,54 +178,35 @@ export async function expandAllWorkspacePanes(page) {
           ancestor = ancestor.parentElement;
         }
 
-        // Reveal through inner table/panel scrollports first.
+        // Scroll nested panes from the innermost scrollport outward. The
+        // usable region is each scrollport's intersection with the viewport;
+        // using the full scrollport rectangle is wrong when the app shell has
+        // itself been moved partly beneath the sticky header.
         scrollableAncestors.forEach(({element:container,scrollsX,scrollsY}) => {
           const targetRect = element.getBoundingClientRect();
           const containerRect = container.getBoundingClientRect();
-          if (scrollsX) {
-            const left = containerRect.left + container.clientLeft + 8;
-            const right = left + container.clientWidth - 16;
+          const left = Math.max(containerRect.left + container.clientLeft + 8, 8);
+          const right = Math.min(containerRect.left + container.clientLeft + container.clientWidth - 8, window.innerWidth - 8);
+          const top = Math.max(containerRect.top + container.clientTop + 8, 8);
+          const bottom = Math.min(containerRect.top + container.clientTop + container.clientHeight - 8, window.innerHeight - 8);
+          if (scrollsX && right > left) {
             if (targetRect.left < left) container.scrollLeft -= left - targetRect.left;
             else if (targetRect.right > right) container.scrollLeft += targetRect.right - right;
           }
-          if (scrollsY) {
-            const top = containerRect.top + container.clientTop + 8;
-            const bottom = top + container.clientHeight - 16;
+          if (scrollsY && bottom > top) {
             if (targetRect.top < top) container.scrollTop -= top - targetRect.top;
             else if (targetRect.bottom > bottom) container.scrollTop += targetRect.bottom - bottom;
           }
         });
 
-        // On phone layouts, .main-area is the primary scrolling element.
-        // It is not guaranteed to have been detected above while its layout
-        // is still settling, so explicitly reveal against that scrollport too.
+        // The shell's .main-area is included in scrollableAncestors when it
+        // owns scrolling. Do not call scrollIntoView afterwards: that would
+        // scroll the window and move the shell scrollport away from the
+        // viewport region just aligned above.
         const mainArea = document.querySelector("#root .app-shell .main-area");
-        if (mainArea) {
-          const targetRect = element.getBoundingClientRect();
-          const mainRect = mainArea.getBoundingClientRect();
-          if (mainArea.scrollHeight > mainArea.clientHeight + 1) {
-            const top = mainRect.top + mainArea.clientTop + 8;
-            const bottom = top + mainArea.clientHeight - 16;
-            if (targetRect.top < top) mainArea.scrollTop -= top - targetRect.top;
-            else if (targetRect.bottom > bottom) mainArea.scrollTop += targetRect.bottom - bottom;
-          }
-          if (mainArea.scrollWidth > mainArea.clientWidth + 1) {
-            const left = mainRect.left + mainArea.clientLeft + 8;
-            const right = left + mainArea.clientWidth - 16;
-            if (targetRect.left < left) mainArea.scrollLeft -= left - targetRect.left;
-            else if (targetRect.right > right) mainArea.scrollLeft += targetRect.right - right;
-          }
-        }
-
-        element.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
-        const finalRect = element.getBoundingClientRect();
-        if (finalRect.top < 12) window.scrollBy(0, finalRect.top - 12);
-        else if (finalRect.bottom > window.innerHeight - 12) {
-          window.scrollBy(0, finalRect.bottom - window.innerHeight + 12);
-        }
-        if (finalRect.left < 8) window.scrollBy(finalRect.left - 8, 0);
-        else if (finalRect.right > window.innerWidth - 8) {
-          window.scrollBy(finalRect.right - window.innerWidth + 8, 0);
+        const mainAreaOwnsScroll = Boolean(mainArea && scrollableAncestors.some(item => item.element === mainArea));
+        if (!mainAreaOwnsScroll) {
+          element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
         }
       });
 
