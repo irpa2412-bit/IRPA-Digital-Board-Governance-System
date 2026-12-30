@@ -7,6 +7,7 @@ function statusLabel(value){return String(value||"UNKNOWN").replace(/_/g," ")}
 export default function KcbBankTransferWorkspace(){
  const[connection,setConnection]=useState(null),[eligibleSheets,setEligibleSheets]=useState([]),[batches,setBatches]=useState([]),[transfers,setTransfers]=useState({}),[reconciliations,setReconciliations]=useState([]);
  const[paymentSheetId,setPaymentSheetId]=useState(""),[statementReference,setStatementReference]=useState(""),[csvText,setCsvText]=useState("");
+ const[confirmingBatch,setConfirmingBatch]=useState(null),[confirmationPhrase,setConfirmationPhrase]=useState("");
  const[loading,setLoading]=useState(true),[busy,setBusy]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState("");
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
  const request=useCallback(async(path,{method="GET",body}={})=>{
@@ -43,10 +44,23 @@ export default function KcbBankTransferWorkspace(){
   await withBusy("transfers:"+batchId,async()=>{const result=await request("/api/kcb-bank-transfer/batches/"+encodeURIComponent(batchId)+"/transfers");setTransfers(current=>({...current,[batchId]:result.transfers||[]}));return result;},"Transfer rows refreshed.");
  };
  const action=(batchId,actionName,body,success)=>withBusy(actionName+":"+batchId,()=>request("/api/kcb-bank-transfer/batches/"+encodeURIComponent(batchId)+"/"+actionName,{method:"POST",body:body||{}}),success);
+ const openTransferConfirmation=async batch=>{
+  setBusy("review:"+batch.id);setError("");setMessage("");
+  try{const result=await request("/api/kcb-bank-transfer/batches/"+encodeURIComponent(batch.id)+"/transfers");setTransfers(current=>({...current,[batch.id]:result.transfers||[]}));setConfirmationPhrase("");setConfirmingBatch(batch);}
+  catch(e){setError(e?.message||"Unable to load transfer rows for final review.");}
+  finally{setBusy("");}
+ };
+ const submitConfirmedBatch=async()=>{
+  if(!confirmingBatch)return;
+  const result=await withBusy("submit:"+confirmingBatch.id,()=>request("/api/kcb-bank-transfer/batches/"+encodeURIComponent(confirmingBatch.id)+"/submit",{method:"POST",body:{confirmationPhrase}}),"KCB submission request sent. Each transfer remains pending until bank confirmation.");
+  if(result){setConfirmingBatch(null);setConfirmationPhrase("");}
+ };
+ const confirmationRows=confirmingBatch?(transfers[confirmingBatch.id]||[]):[];
+ const requiredConfirmation=confirmingBatch?"SEND "+confirmingBatch.reference+" "+String(confirmingBatch.totalAmount)+" "+confirmingBatch.currency:"";
  const importStatement=()=>withBusy("statement",()=>request("/api/kcb-bank-transfer/reconciliation/import-csv",{method:"POST",body:{csvText,statementReference}}),"Bank statement imported. Review matched transfers and exceptions below.");
  const refreshTransfer=transferId=>withBusy("status:"+transferId,()=>request("/api/kcb-bank-transfer/transfers/"+encodeURIComponent(transferId)+"/status",{method:"POST",body:{}}),"KCB transfer status refreshed.");
  return <section className="panel" data-irpa-no-collapse data-kcb-bank-transfer="true" aria-label="KCB Bank Transfer and Reconciliation">
-  <div className="panel-header"><div><span className="eyebrow">FINANCE → KCB BANK</span><h2>KCB Bank Transfer & Reconciliation</h2><p className="panel-description">Prepare bank-transfer batches from Gateway-verified authorised Payment Sheet rows, require independent Finance approval, submit through KCB BUNI, and reconcile bank confirmations against the Finance transfer register.</p></div><button type="button" className="secondary-button" disabled={loading} onClick={()=>load()}>{loading?"Refreshing…":"Refresh"}</button></div>
+  <div className="panel-header"><div><span className="eyebrow">FINANCE → KCB BANK</span><h2>KCB Bank Transfer & Reconciliation</h2><p className="panel-description">Prepare bank-transfer batches from Gateway-verified authorised Payment Sheet rows. Independent approval and a separate typed final confirmation are required before any KCB submission.</p></div><button type="button" className="secondary-button" disabled={loading} onClick={()=>load()}>{loading?"Refreshing…":"Refresh"}</button></div>
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
   <div className="dashboard-grid">
@@ -78,10 +92,21 @@ export default function KcbBankTransferWorkspace(){
      <button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={()=>loadTransfers(batch.id)}>View rows</button>
      {batch.status==="DRAFT"&&<button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={()=>action(batch.id,"submit-for-approval",{},"Batch submitted for independent Finance approval.")}>Submit for approval</button>}
      {batch.status==="AWAITING_SECOND_APPROVAL"&&<><button type="button" disabled={Boolean(busy)} onClick={()=>action(batch.id,"approve",{decision:"APPROVE"},"Batch independently approved.")}>Approve</button><button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={()=>action(batch.id,"approve",{decision:"REJECT"},"Batch rejected.")}>Reject</button></>}
-     {batch.status==="APPROVED"&&<button type="button" disabled={Boolean(busy)||!connection?.transferReady} onClick={()=>action(batch.id,"submit",{},"Batch submitted to KCB BUNI. Individual transfers remain pending until bank confirmation.")}>Submit to KCB</button>}
+     {batch.status==="APPROVED"&&<button type="button" className="secondary-button" disabled={Boolean(busy)||!connection?.transferReady} onClick={()=>openTransferConfirmation(batch)}>Review before transfer</button>}
     </div></td>
    </tr>):<tr><td colSpan="7">No KCB bank-transfer batches have been prepared.</td></tr>}
   </tbody></table></div>
+  {confirmingBatch&&<div className="auth-message" role="alertdialog" aria-labelledby="kcb-final-confirm-title" aria-describedby="kcb-final-confirm-warning" style={{marginTop:16,padding:16,border:"2px solid #b45309"}}>
+   <h3 id="kcb-final-confirm-title">Final KCB transfer confirmation — deliberate action required</h3>
+   <p id="kcb-final-confirm-warning"><strong>Bank transfers may move funds and may not be reversible.</strong> This is a separate final step after independent approval. Check every payee and amount below before proceeding.</p>
+   <p><strong>Batch:</strong> {confirmingBatch.reference} · <strong>Payment Sheet:</strong> {confirmingBatch.paymentSheetId} · <strong>Origin:</strong> {confirmingBatch.recordOrigin}</p>
+   <p><strong>Total:</strong> {money(confirmingBatch.totalAmount,confirmingBatch.currency)} · <strong>Transfers:</strong> {confirmingBatch.transferCount}</p>
+   <div className="table-wrapper"><table><thead><tr><th>Payee</th><th>Amount</th><th>IRPA reference</th></tr></thead><tbody>{confirmationRows.map(row=><tr key={row.id}><td>{row.payee}</td><td>{money(row.amount,row.currency)}</td><td>{row.irpaReference||"—"}</td></tr>)}</tbody></table></div>
+   <p>To confirm this exact batch, type the following phrase without changes:</p>
+   <p><strong>{requiredConfirmation}</strong></p>
+   <label className="form-field"><span className="finance-field-label">Type the exact confirmation phrase</span><input value={confirmationPhrase} onChange={e=>setConfirmationPhrase(e.target.value)} autoComplete="off" spellCheck="false" placeholder="Enter the full confirmation phrase"/></label>
+   <div className="form-actions"><button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={()=>{setConfirmingBatch(null);setConfirmationPhrase("");}}>Cancel — do not transfer</button><button type="button" disabled={Boolean(busy)||!connection?.transferReady||confirmationRows.length!==Number(confirmingBatch.transferCount)||confirmationPhrase!==requiredConfirmation} onClick={submitConfirmedBatch}>Confirm and submit this batch to KCB</button></div>
+  </div>}
   {Object.entries(transfers).map(([batchId,rows])=><div key={batchId} style={{marginTop:14}}><h3>Transfer rows — {batchId}</h3><div className="table-wrapper"><table><thead><tr><th>Payee</th><th>Amount</th><th>IRPA transfer reference</th><th>Transfer state</th><th>Bank reference</th><th>Reconciliation</th><th>Action</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td>{row.payee}</td><td>{money(row.amount,row.currency)}</td><td><span className="table-subtext">{row.irpaReference||"—"}</span></td><td><span className="status-badge">{statusLabel(row.status)}</span></td><td>{row.bankReference||"Not yet returned"}</td><td>{statusLabel(row.reconciliationStatus)}</td><td><button type="button" className="secondary-button" disabled={Boolean(busy)||!["PROCESSING","UNKNOWN"].includes(row.status)} onClick={()=>refreshTransfer(row.id)}>Check KCB status</button></td></tr>)}</tbody></table></div></div>)}
   <div style={{marginTop:20}}><h3>Bank statement reconciliation</h3><p className="panel-description">Import the KCB statement using the canonical columns shown below. Only exact settled debit matches by IRPA transfer reference, amount and currency are marked PAID; all other rows are exceptions for Finance review.</p>
    <p className="table-subtext">irpaReference,bankReference,amount,currency,direction,status,transactionDate</p>
