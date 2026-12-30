@@ -122,14 +122,14 @@ test("delegated authoriser invitation requires Firebase sign-in and reviews the 
  let opened=0,documentReads=0,decided=false,declarationAccepted=false;
  await page.route(gateway+"/authoriser/open",async route=>{
   expect(route.request().method()).toBe("GET");
-  expect(route.request().headers().authorization).toMatch(/^Bearer\\s+\\S+/i);
+  expect(route.request().headers().authorization).toMatch(/^Bearer\s+\S+/i);
   opened++;
   if(!declarationAccepted)return route.fulfill({status:428,contentType:"application/json",body:JSON.stringify({ok:false,code:"PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED"})});
   return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,task:{id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"IN_PROGRESS",rows:[{signerId:"signer-one",signerName:"Signer One",amount:125000,currency:"TZS",signedAt:"2026-12-28T10:00:00Z"}]}})});
  });
  await page.route(gateway+"/authoriser/access-declaration",async route=>{
   expect(route.request().method()).toBe("POST");
-  expect(route.request().headers().authorization).toMatch(/^Bearer\\s+\\S+/i);
+  expect(route.request().headers().authorization).toMatch(/^Bearer\s+\S+/i);
   const body=route.request().postDataJSON();
   expect(body.accepted).toBe(true);
   expect(body.version).toBe("IRPA-PAYMENT-SHEET-AUTHORISER-ACCESS-1.0");
@@ -138,13 +138,13 @@ test("delegated authoriser invitation requires Firebase sign-in and reviews the 
  });
  await page.route(gateway+"/authoriser/document.pdf",async route=>{
   expect(route.request().method()).toBe("GET");
-  expect(route.request().headers().authorization).toMatch(/^Bearer\\s+\\S+/i);
+  expect(route.request().headers().authorization).toMatch(/^Bearer\s+\S+/i);
   documentReads++;
   return route.fulfill({status:200,contentType:"application/pdf",headers:{"x-document-sha256":completePdfHash},body:completePdf});
  });
  await page.route(gateway+"/authorisation",async route=>{
   expect(route.request().method()).toBe("POST");
-  expect(route.request().headers().authorization).toMatch(/^Bearer\\s+\\S+/i);
+  expect(route.request().headers().authorization).toMatch(/^Bearer\s+\S+/i);
   const body=route.request().postDataJSON();
   expect(body.decisions).toEqual([{signerId:"signer-one",decision:"AUTHORISED",reason:""}]);
   expect(body.signature.type).toBe("drawn");
@@ -195,18 +195,18 @@ test("authoriser gets a clear rendering error when the signed PDF is invalid",as
  const invalidPdf=Buffer.from("not a PDF"),invalidPdfHash=createHash("sha256").update(invalidPdf).digest("hex");
  let declarationAccepted=false,documentReads=0;
  await page.route(gateway+"/authoriser/open",async route=>{
-  expect(route.request().headers().authorization).toMatch(/^Bearer\\s+\\S+/i);
+  expect(route.request().headers().authorization).toMatch(/^Bearer\s+\S+/i);
   if(!declarationAccepted)return route.fulfill({status:428,contentType:"application/json",body:JSON.stringify({ok:false,code:"PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED"})});
   return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,task:{id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"IN_PROGRESS",rows:[{signerId:"signer-one",signerName:"Signer One",amount:125000,currency:"TZS",signedAt:"2026-12-28T10:00:00Z"}]}})});
  });
  await page.route(gateway+"/authoriser/access-declaration",async route=>{
-  expect(route.request().headers().authorization).toMatch(/^Bearer\\s+\\S+/i);
+  expect(route.request().headers().authorization).toMatch(/^Bearer\s+\S+/i);
   declarationAccepted=true;
   return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,accepted:true})});
  });
  await page.route(gateway+"/authoriser/document.pdf",async route=>{
   documentReads++;
-  expect(route.request().headers().authorization).toMatch(/^Bearer\\s+\\S+/i);
+  expect(route.request().headers().authorization).toMatch(/^Bearer\s+\S+/i);
   return route.fulfill({status:200,contentType:"application/pdf",headers:{"x-document-sha256":invalidPdfHash},body:invalidPdf});
  });
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser&auth=1");
