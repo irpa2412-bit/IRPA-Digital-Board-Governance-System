@@ -19,6 +19,8 @@ on:
       - "drive-gateway/src/featureModuleDispatcher.mjs"
       - "drive-gateway/src/word-signing/**"
       - "drive-gateway/src/electronic-stamp/**"
+      - "drive-gateway/src/kcbBankTransfer.mjs"
+      - "drive-gateway/tests/kcb-bank-transfer.test.mjs"
       - "drive-gateway/tests/feature-module-*.test.mjs"
       - ".github/workflows/feature-module-dispatcher.yml"
 
