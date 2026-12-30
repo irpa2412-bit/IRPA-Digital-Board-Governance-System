@@ -55,13 +55,13 @@ export function createFinancialApprovalRouter(deps) {
     const encoded=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,encode(v)]));
     return updateFirestoreDocument(env,path,token,encoded,Object.keys(encoded));
   }
-  async function assertSelectedProcurementVendor(record,env,token) {
+  async function assertSelectedProcurementVendor(record,recordId,env,token) {
     if(!clean(record.prNumber)||!Number.isInteger(Number(record.selectedQuotationNumber))||!clean(record.vendorId))
       throw Object.assign(new Error("PO authorization requires the generated PR, a selected registered quotation and its vendor."),{status:409,code:"PROCUREMENT_PO_SELECTION_REQUIRED"});
-    const quotationId=clean(record.selectedQuotationId)||String(record.id||"")+"_"+String(Number(record.selectedQuotationNumber));
+    const quotationId=clean(record.selectedQuotationId)||String(recordId||"")+"_"+String(Number(record.selectedQuotationNumber));
     const quotationRaw=await getFirestoreDocument(env,"procurementQuotations/"+quotationId,token);
     const quotation=quotationRaw?firestoreDocumentToPlain(quotationRaw)||{}:null;
-    if(!quotation||String(quotation.requestId||"")!==String(record.id||"")||
+    if(!quotation||String(quotation.requestId||"")!==String(recordId||"")||
       Number(quotation.quotationNumber)!==Number(record.selectedQuotationNumber)||
       String(quotation.vendorId||"")!==String(record.vendorId))
       throw Object.assign(new Error("The selected quotation is not a registered quotation for this PR and supplier."),{status:409,code:"PROCUREMENT_SELECTED_QUOTATION_INVALID"});
@@ -225,7 +225,7 @@ export function createFinancialApprovalRouter(deps) {
         // Resolve the registered supplier and selected quotation only after authority
         // checks, so unauthorised callers receive the correct denial without learning
         // whether a PO's vendor/quotation selection exists.
-        if(!isPrAuthorization) await assertSelectedProcurementVendor(record,env,token);
+        if(!isPrAuthorization) await assertSelectedProcurementVendor(record,recordId,env,token);
         const now=new Date().toISOString();
         if(isPrAuthorization) {
           if(record.prNumber) return json({ok:true,status:"Quotations Required",prNumber:record.prNumber,idempotent:true},200,headers);
