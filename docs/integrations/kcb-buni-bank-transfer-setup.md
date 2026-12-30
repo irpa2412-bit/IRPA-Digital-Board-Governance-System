@@ -165,3 +165,24 @@ Only exact DEBIT + SETTLED matches by IRPA reference, amount and currency are re
 - [ ] Production promotion gate, release checks and separate live verification pass before activation.
 
 **Current limitation:** The software is prepared for connection, but it is not connected to KCB. The Tanzania transfer endpoint contract and KCB-issued credentials remain external onboarding dependencies.
+
+## Payment access declaration and outstanding-payment email notices
+
+### Mandatory declaration at the authenticated gate
+
+Every officer entering KCB payment operations must first sign in with their own verified IRPA account and complete Firebase two-factor sign-in. The Gateway then displays the current, versioned Payment Operations Access Declaration. The officer must explicitly acknowledge it before any KCB operational route is available.
+
+The officer's copy is sent to the verified email address returned for that same Firebase UID. The Gateway records the acknowledgement only after the mail server accepts the declaration copy. The audit record includes the officer UID, declaration version, declaration-text SHA-256, verified email, mail message identifier and acknowledgement timestamp. A failed or unconfirmed email delivery does not create an acknowledgement and the payment gate remains closed. Changing the declaration version or the verified email address requires a new acknowledgement.
+
+The declaration is a conduct and confidentiality acknowledgement; it does not create Finance authority, confer a bank mandate, appoint a signatory, replace MFA, or authorise a payment. The Gateway enforces the gate server-side with \`KCB_PAYMENT_DECLARATION_REQUIRED\`, not only in the browser.
+
+### Payment-stage notices and reminders
+
+The Gateway sends stage notifications to every currently identified staff participant whose UID is recorded in the workflow: Payment Sheet requester/owner, Payment Sheet authoriser where recorded, preparer, independent checker, transfer initiator, final authoriser and batch reviewer where applicable. The recipient list is deduplicated by Firebase UID. Recipient addresses are resolved from the current Firebase Auth account; unverified, disabled or missing accounts do not receive payment notices and are recorded as delivery exceptions.
+
+Notifications are triggered after persisted workflow transitions, including batch preparation, submission for checking, approval/rejection, initiation, final bank submission, changed bank status and statement reconciliation. Outstanding reminders are dispatched when an authorised Finance user opens or refreshes the KCB workspace. Each recipient receives at most one reminder per batch in a 24-hour interval. This is an on-access dispatch, not a scheduled background email service; it does not promise reminders when no authorised Finance user accesses the workspace.
+
+The email contains the batch and Payment Sheet references, current status, the recipient's recorded workflow role(s), the outstanding next action and the amount/currency needed to identify the batch. It contains no account number, beneficiary banking particulars, signed PDF, attachment or bearer link. Each successful or failed delivery is recorded in \`financeBankTransferAudit\`. Email failures never roll back a batch transition, change a transfer status or imply that a bank instruction succeeded.
+
+For an uncertain bank outcome (\`UNKNOWN\` or \`SUBMISSION_REVIEW_REQUIRED\`), the notice directs Finance to perform a controlled bank status enquiry or reconciliation. It explicitly warns against automatic retry. A submitted/accepted instruction is not reported as paid; only a verified final bank status or exact settled debit reconciliation can establish \`PAID\`.
+
