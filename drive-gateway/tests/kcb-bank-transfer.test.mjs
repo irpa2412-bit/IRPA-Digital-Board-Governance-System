@@ -34,6 +34,7 @@ function memoryStore() {
 
 async function makeService({ config = {}, fetchImpl, now } = {}) {
   const store = memoryStore();
+  const sentEmails = [];
   const hash = await sha256Hex(bytes);
   const particulars = { bankName: "KCB Bank", accountName: "Test Payee", accountNumber: "000123456789", branch: "Test Branch" };
   const ciphertext = await encryptPaymentParticulars(particulars, { secret: SECRET, envelopeId: ID, signerId: "row-01" });
@@ -55,11 +56,20 @@ async function makeService({ config = {}, fetchImpl, now } = {}) {
   const env = {
     IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY: SECRET,
     resolvePaymentFinanceAuthority: async actor => String(actor?.uid || "").startsWith("finance-"),
+    resolvePaymentStaffEmail: async uid => ({
+      email: String(uid || "").replace(/^finance-/, "") + "@example.org",
+      emailVerified: true,
+      disabled: false
+    }),
+    sendPaymentNotice: async message => {
+      sentEmails.push(structuredClone(message));
+      return { accepted: true, messageId: "trial-email-" + sentEmails.length };
+    },
     paymentSheetActualDataGate: async () => false,
     ...config
   };
   const service = createKcbBankTransferService({ firestore: store.firestore, storage: store.storage, env, fetchImpl, now });
-  return { service, store, particulars };
+  return { service, store, particulars, sentEmails };
 }
 
 test("KCB connection status never exposes credentials and stays disconnected without configuration", async () => {
@@ -74,13 +84,15 @@ test("KCB connection status never exposes credentials and stays disconnected wit
   assert.equal(JSON.stringify(status).includes("000123456789"), false);
 });
 
-test("Finance can reach the Gateway-verified authorised Payment Sheet handoff through the KCB route", async () => {
+test("KCB payment operations require MFA, declaration acknowledgement and an emailed declaration copy", async () => {
   const { store } = await makeService();
-  const request = new Request("https://gateway.test/api/kcb-bank-transfer/eligible-payment-sheets", { method: "GET" });
+  const sentEmails = [];
   const ctx = {
     authenticate: async () => ({ uid: "finance-route-user", email: "finance@example.org", emailVerified: true, firebaseClaims: { signInSecondFactor: "totp" } }),
     verifyFreshEmail: async user => user,
     resolvePaymentFinanceAuthority: async actor => actor?.uid === "finance-route-user",
+    resolvePaymentStaffEmail: async uid => ({ email: uid === "finance-route-user" ? "finance@example.org" : "", emailVerified: true, disabled: false }),
+    mailer: { sendPaymentNotice: async message => { sentEmails.push(message); return { accepted: true, messageId: "declaration-copy-001" }; } },
     paymentSheetEncryptionKey: SECRET,
     kcbBuni: {},
     firestore: store.firestore,
@@ -88,7 +100,29 @@ test("Finance can reach the Gateway-verified authorised Payment Sheet handoff th
     audit: { write: async () => ({ ok: true }) },
     corsHeaders: () => ({})
   };
-  const response = await handleKcbBankTransferRoute(request, ctx);
+  const call = (path, method = "GET", body) => handleKcbBankTransferRoute(
+    new Request("https://gateway.test" + path, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined }),
+    ctx
+  );
+  const gateResponse = await call("/api/kcb-bank-transfer/access-declaration");
+  assert.equal(gateResponse.status, 200);
+  const gate = await gateResponse.json();
+  assert.equal(gate.required, true);
+  assert.equal(gate.acknowledged, false);
+  assert.equal(gate.email, "finance@example.org");
+  assert.ok(gate.declarationText.includes("four separate duties"));
+  const blocked = await call("/api/kcb-bank-transfer/eligible-payment-sheets");
+  assert.equal(blocked.status, 428);
+  assert.equal((await blocked.json()).code, "KCB_PAYMENT_DECLARATION_REQUIRED");
+  const acknowledgedResponse = await call("/api/kcb-bank-transfer/access-declaration", "POST", { version: gate.version, accepted: true });
+  assert.equal(acknowledgedResponse.status, 200);
+  assert.equal((await acknowledgedResponse.json()).acknowledged, true);
+  assert.equal(sentEmails.length, 1);
+  assert.equal(sentEmails[0].email, "finance@example.org");
+  assert.ok(sentEmails[0].text.includes(gate.version));
+  const auditRows = await store.firestore.list("financeBankTransferAudit");
+  assert.ok(auditRows.some(row => row.event === "KCB_PAYMENT_ACCESS_DECLARATION_ACKNOWLEDGED" && row.actorUid === "finance-route-user"));
+  const response = await call("/api/kcb-bank-transfer/eligible-payment-sheets");
   assert.equal(response.status, 200);
   const data = await response.json();
   assert.equal(data.ok, true);
@@ -210,6 +244,37 @@ test("prepares encrypted transfer instructions and enforces independent Finance 
   assert.equal((await service.listTransfers({ actor: authoriser, batchId: prepared.batch.id })).length, 1);
 });
 
+test("all assigned payment officers receive stage notices and outstanding reminders are rate limited", async () => {
+  let instant = new Date("2026-12-31T10:00:00.000Z");
+  const { service, sentEmails } = await makeService({ now: () => instant });
+  const maker = { uid: "finance-maker", email: "maker@example.org", emailVerified: true };
+  const checker = { uid: "finance-checker", email: "checker@example.org", emailVerified: true };
+  const initiator = { uid: "finance-initiator", email: "initiator@example.org", emailVerified: true };
+  const prepared = await service.prepareBatch({ actor: maker, paymentSheetId: ID });
+  assert.equal(sentEmails.length, 1);
+  assert.equal(sentEmails[0].email, "maker@example.org");
+  assert.equal(sentEmails[0].text.includes("000123456789"), false);
+  assert.equal(sentEmails[0].text.includes("%PDF"), false);
+  await service.submitForApproval({ actor: maker, batchId: prepared.batch.id });
+  assert.equal(sentEmails.length, 2);
+  await service.approveBatch({ actor: checker, batchId: prepared.batch.id, decision: "APPROVE" });
+  assert.equal(sentEmails.length, 4);
+  await service.initiateBatch({ actor: initiator, batchId: prepared.batch.id });
+  assert.equal(sentEmails.length, 7);
+  const reminder = await service.dispatchOutstandingReminders({ actor: { uid: "finance-reviewer", email: "reviewer@example.org", emailVerified: true } });
+  assert.equal(reminder.batchesExamined, 1);
+  assert.equal(reminder.emailsAccepted, 3);
+  assert.equal(reminder.emailFailures, 0);
+  assert.equal(sentEmails.length, 10);
+  const repeated = await service.dispatchOutstandingReminders({ actor: { uid: "finance-reviewer", email: "reviewer@example.org", emailVerified: true } });
+  assert.equal(repeated.emailsAccepted, 0);
+  assert.equal(sentEmails.length, 10);
+  instant = new Date("2027-01-01T11:00:00.000Z");
+  const nextDay = await service.dispatchOutstandingReminders({ actor: { uid: "finance-reviewer", email: "reviewer@example.org", emailVerified: true } });
+  assert.equal(nextDay.emailsAccepted, 3);
+  assert.equal(sentEmails.length, 13);
+});
+
 test("reconciliation marks PAID only on an exact settled debit match", async () => {
   const { service, store } = await makeService();
   const prepared = await service.prepareBatch({
@@ -272,6 +337,30 @@ test("KCB connection rejects non-KCB endpoint hosts", async () => {
     () => service.testConnection({ actor: { uid: "finance-checker", email: "checker@example.org", emailVerified: true } }),
     error => error.code === "KCB_BUNI_OAUTH_NOT_CONFIGURED"
   );
+});
+
+test("KCB declaration email failure leaves the payment gate closed", async () => {
+  const { store } = await makeService();
+  const ctx = {
+    authenticate: async () => ({ uid: "finance-route-user", email: "finance@example.org", emailVerified: true, firebaseClaims: { signInSecondFactor: "totp" } }),
+    verifyFreshEmail: async user => user,
+    resolvePaymentFinanceAuthority: async () => true,
+    resolvePaymentStaffEmail: async () => ({ email: "finance@example.org", emailVerified: true, disabled: false }),
+    mailer: { sendPaymentNotice: async () => { throw Object.assign(new Error("SMTP unavailable"), { code: "SMTP_TEMPORARY_FAILURE" }); } },
+    paymentSheetEncryptionKey: SECRET, kcbBuni: {}, firestore: store.firestore, storage: store.storage,
+    audit: { write: async () => ({ ok: true }) }, corsHeaders: () => ({})
+  };
+  const call = (path, method = "GET", body) => handleKcbBankTransferRoute(
+    new Request("https://gateway.test" + path, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined }),
+    ctx
+  );
+  const gate = await (await call("/api/kcb-bank-transfer/access-declaration")).json();
+  const failed = await call("/api/kcb-bank-transfer/access-declaration", "POST", { version: gate.version, accepted: true });
+  assert.equal(failed.status, 503);
+  assert.equal((await failed.json()).code, "KCB_PAYMENT_DECLARATION_EMAIL_FAILED");
+  const blocked = await call("/api/kcb-bank-transfer/eligible-payment-sheets");
+  assert.equal(blocked.status, 428);
+  assert.equal((await blocked.json()).code, "KCB_PAYMENT_DECLARATION_REQUIRED");
 });
 
 test("KCB Gateway rejects Finance users whose Firebase sign-in did not complete a second factor", async () => {
