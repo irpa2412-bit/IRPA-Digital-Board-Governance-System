@@ -68,6 +68,20 @@ export async function expandAllWorkspacePanes(page) {
       )];
 
       const inspect = (toggle) => {
+        // A nested pane inside a collapsed parent is not yet a reachable control.
+        // Expand its outermost collapsed ancestor first; otherwise its own
+        // bounding box can be non-zero while the parent clips it completely.
+        const ownPane = toggle.closest('[data-irpa-pane-enhanced="true"]');
+        let parentPane = ownPane?.parentElement?.closest('[data-irpa-pane-enhanced="true"]') || null;
+        while (parentPane && workspace.contains(parentPane)) {
+          const parentToggle = parentPane.querySelector(
+            ':scope > .irpa-workspace-pane-collapse-bar > [data-irpa-pane-collapse-toggle]'
+          );
+          if (parentToggle?.getAttribute("aria-expanded") === "false") {
+            return { reachable: false, hiddenReason: "inside-collapsed-parent-pane" };
+          }
+          parentPane = parentPane.parentElement?.closest('[data-irpa-pane-enhanced="true"]') || null;
+        }
         let node = toggle;
         let hiddenReason = null;
         while (node && node !== workspace) {
