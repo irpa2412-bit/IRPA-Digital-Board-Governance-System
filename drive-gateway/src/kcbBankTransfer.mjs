@@ -288,7 +288,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     }
     return [...participants.entries()].map(([uid, roles]) => ({ uid, roles: [...roles] }));
   };
-  const notifyBatchParticipants = async (batch, { eventKey, reminder = false, statusOverride = null } = {}) => {
+  const notifyBatchParticipants = async (batch, { eventKey, reminder = false, detail = "" } = {}) => {
     if (!batch || !clean(batch.id) || typeof env.resolvePaymentStaffEmail !== "function" || typeof env.sendPaymentNotice !== "function") {
       return { sent: 0, failed: 0, skipped: true };
     }
@@ -314,7 +314,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         if (identity?.emailVerified !== true || identity?.disabled === true || !email) {
           throw fail("The participant does not have a current verified IRPA email address.", 409, "PAYMENT_PARTICIPANT_EMAIL_UNVERIFIED");
         }
-        const status = String(statusOverride || batch.status || "UNKNOWN").toUpperCase();
+        const status = String(batch.status || "UNKNOWN").toUpperCase();
         const subject = (reminder ? "Reminder: " : "IRPA payment update: ") + String(batch.reference || batch.id);
         const text = [
           "IRPA Digital Board Governance System — Finance payment notification",
@@ -327,6 +327,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
           "Your recorded role(s): " + participant.roles.join(", "),
           "Batch total: " + String(batch.totalAmount ?? "Not available") + " " + String(batch.currency || ""),
           "Outstanding action: " + nextActionForStatus(status),
+          ...(detail ? ["Additional update: " + String(detail).slice(0, 240)] : []),
           "",
           "Open IRPA-DBGS and navigate to Finance → KCB Bank Transfer & Reconciliation to review the authenticated payment record.",
           "This notification contains no bank account particulars or signed payment document. Do not reply with banking details.",
@@ -923,7 +924,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       if (batch) {
         const updatedBatch = await batchStatus(batch);
         await save(COLLECTIONS.batches, batch.id, updatedBatch);
-        if (previousTransferStatus !== mapped) await notifyBatchParticipants(updatedBatch, { eventKey: "TRANSFER_STATUS_" + mapped + "_" + transfer.id, statusOverride: mapped });
+        if (previousTransferStatus !== mapped) await notifyBatchParticipants(updatedBatch, { eventKey: "TRANSFER_STATUS_" + mapped + "_" + transfer.id, detail: "Transfer row status changed to " + mapped + "." });
       }
       return summaryTransfer(transfer);
     },
