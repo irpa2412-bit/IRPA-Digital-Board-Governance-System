@@ -165,7 +165,24 @@ test("prepares encrypted transfer instructions and enforces independent Finance 
   assert.equal(approved.batch.status, "APPROVED");
   const checker = { uid: "finance-checker", email: "checker@example.org", emailVerified: true };
   await assert.rejects(
+    () => service.initiateBatch({ actor: checker, batchId: prepared.batch.id }),
+    error => error.code === "KCB_TRANSFER_INITIATOR_NOT_INDEPENDENT"
+  );
+  const initiatedBy = { uid: "finance-initiator", email: "initiator@example.org", emailVerified: true };
+  const initiated = await service.initiateBatch({ actor: initiatedBy, batchId: prepared.batch.id });
+  assert.equal(initiated.batch.status, "AWAITING_FINAL_AUTHORIZATION");
+  assert.equal(initiated.batch.initiatedByUid, initiatedBy.uid);
+  await assert.rejects(
+    () => service.submitBatch({ actor: initiatedBy, batchId: prepared.batch.id }),
+    error => error.code === "KCB_TRANSFER_AUTHORISER_NOT_INDEPENDENT"
+  );
+  await assert.rejects(
     () => service.submitBatch({ actor: checker, batchId: prepared.batch.id }),
+    error => error.code === "KCB_TRANSFER_AUTHORISER_NOT_INDEPENDENT"
+  );
+  const authoriser = { uid: "finance-authoriser", email: "authoriser@example.org", emailVerified: true };
+  await assert.rejects(
+    () => service.submitBatch({ actor: authoriser, batchId: prepared.batch.id }),
     error => error.code === "KCB_TRANSFER_CONFIRMATION_REQUIRED"
   );
   const batchRecord = await store.firestore.get("financeBankTransferBatches", prepared.batch.id);
@@ -175,16 +192,17 @@ test("prepares encrypted transfer instructions and enforces independent Finance 
   await store.firestore.update("financeBankTransfers", transferRecord.id, transferRecord);
   const confirmationPhrase = "SEND " + batchRecord.reference + " " + batchRecord.totalAmount + " " + batchRecord.currency;
   await assert.rejects(
-    () => service.submitBatch({ actor: checker, batchId: prepared.batch.id, confirmationPhrase }),
+    () => service.submitBatch({ actor: authoriser, batchId: prepared.batch.id, confirmationPhrase }),
     error => error.code === "KCB_APPROVED_BATCH_TOTAL_CHANGED"
   );
   transferRecord.amount = 25000;
   await store.firestore.update("financeBankTransfers", transferRecord.id, transferRecord);
   await assert.rejects(
-    () => service.submitBatch({ actor: checker, batchId: prepared.batch.id, confirmationPhrase }),
+    () => service.submitBatch({ actor: authoriser, batchId: prepared.batch.id, confirmationPhrase }),
     error => error.code === "KCB_BUNI_TRANSFER_CONTRACT_REQUIRED"
   );
-  assert.equal((await service.listTransfers({ actor: { uid: "finance-checker", email: "checker@example.org", emailVerified: true }, batchId: prepared.batch.id })).length, 1);
+  assert.equal((await store.firestore.get("financeBankTransferBatches", prepared.batch.id)).authorisedByUid, undefined);
+  assert.equal((await service.listTransfers({ actor: authoriser, batchId: prepared.batch.id })).length, 1);
 });
 
 test("reconciliation marks PAID only on an exact settled debit match", async () => {
