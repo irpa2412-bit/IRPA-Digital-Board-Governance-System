@@ -339,7 +339,7 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.mouse.move(authoriserBounds.x+250,authoriserBounds.y+60,{steps:8});
  await page.mouse.up();
  await page.getByRole("button",{name:"Sign and submit this row",exact:true}).click();
- await expect(page.getByText("Decision recorded and signed. The next signed payee row will appear in this same document.")).toBeVisible({timeout:20000});
+ await expect(page.getByText("All signed payee rows have a recorded decision. This authorisation is complete.")).toBeVisible({timeout:20000});
  const deliveryEmailsResponse=await request.get("http://127.0.0.1:4176/__test/emails");
  const deliveryEmails=(await deliveryEmailsResponse.json()).emails;
  expect(deliveryEmails.some(item=>item.kind==="requester-authorisation-notice"&&item.email===senderEmail)).toBe(true);
