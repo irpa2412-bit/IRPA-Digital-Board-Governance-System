@@ -931,7 +931,7 @@ async function createFeatureModuleContext(moduleName, env) {
       : moduleName === "payment-sheet"
         ? new Set(["paymentSheets", "paymentSheets_audit"])
         : moduleName === "kcb-bank-transfer"
-          ? new Set(["paymentSheets", "financeBankTransfers", "financeBankTransferBatches", "financeReconciliations", "financeBankTransferAudit"])
+          ? new Set(["paymentSheets", "financeBankTransfers", "financeBankTransferBatches", "financeReconciliations", "financeBankTransferAudit", "financeBankSignatories", "financeBankOperators"])
           : new Set();
   const requireCollection = collection => {
     if (!moduleCollections.has(String(collection || ""))) {
@@ -1273,6 +1273,18 @@ async function createFeatureModuleContext(moduleName, env) {
     resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
     ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail,resolvePaymentSheetAuthoriserUid} : {}),
+    ...(moduleName === "kcb-bank-transfer" ? {
+      verifyBankOperatorIdentity: async uid => {
+        const subjectUid=String(uid||"").trim();
+        if(!subjectUid)throw Object.assign(new Error("Select a verified IRPA officer account."),{status:400,code:"BANK_OPERATOR_UID_REQUIRED"});
+        const authUser=await getFirebaseAuthUserByUid(env,subjectUid);
+        const email=String(authUser?.email||"").trim().toLowerCase();
+        if(!authUser||authUser.disabled===true||authUser.emailVerified!==true||!email)throw Object.assign(new Error("The selected officer must have an active Firebase account with a verified registered email."),{status:403,code:"BANK_OPERATOR_IDENTITY_UNVERIFIED"});
+        const identity=await resolveActivatedIdentity({env,claims:{user_id:subjectUid,email},getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
+        if(identity?.activated!==true)throw Object.assign(new Error("Only an activated IRPA member or employee can receive bank-operation access."),{status:403,code:"BANK_OPERATOR_INSTITUTIONAL_IDENTITY_REQUIRED"});
+        return {uid:subjectUid,email,displayName:String(authUser.displayName||"").trim()};
+      }
+    } : {}),
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
       if(!uid)throw Object.assign(new Error("A verified Firebase account is required."),{status:401,code:"AUTH_REQUIRED"});
@@ -5262,7 +5274,9 @@ async function authenticateFirebaseRequest(request, env, options = {}) {
       name: payload.name || "",
       phoneNumber: payload.phone_number || "",
       emailDeliveryService: payload.irpaEmailDeliveryService === true,
-      emailVerified: payload.email_verified === true
+      emailVerified: payload.email_verified === true,
+      signInSecondFactor: typeof payload.firebase?.sign_in_second_factor === "string" ? payload.firebase.sign_in_second_factor : "",
+      secondFactorIdentifier: typeof payload.firebase?.second_factor_identifier === "string" ? payload.firebase.second_factor_identifier : ""
     }
   };
   if (options.skipActivation !== true) await assertActivatedPortalUser(claims, env);
