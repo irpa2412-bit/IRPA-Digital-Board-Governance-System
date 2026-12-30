@@ -689,13 +689,17 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       if (!financeIdentity(actor)) return { allowed: false, requiresTwoFactor: false };
       const factorPresent = Boolean(String(actor.firebaseClaims?.signInSecondFactor || "").trim());
       if (await financeOffice(actor)) return { allowed: factorPresent, requiresTwoFactor: !factorPresent, accessType: "FINANCE" };
-      const operator = await get(COLLECTIONS.operators, String(actor.uid));
+      let operator = await get(COLLECTIONS.operators, String(actor.uid));
       if (!operator || String(operator.email || "").toLowerCase() !== String(actor.email).toLowerCase() ||
           !Array.isArray(operator.capabilities) || !operator.capabilities.includes("BANK_OPERATIONS") ||
           !["PENDING_2FA", "ACTIVE"].includes(operator.status)) return { allowed: false, requiresTwoFactor: false };
+      if (factorPresent && operator.status === "PENDING_2FA") {
+        await finance(actor);
+        operator = await get(COLLECTIONS.operators, String(actor.uid));
+      }
       return {
-        allowed: factorPresent && operator.status === "ACTIVE" && operator.permissionsActivated === true,
-        requiresTwoFactor: !factorPresent || operator.status === "PENDING_2FA",
+        allowed: factorPresent && operator?.status === "ACTIVE" && operator.permissionsActivated === true,
+        requiresTwoFactor: !factorPresent || operator?.status === "PENDING_2FA",
         accessType: "BANK_SYSTEM_OPERATOR"
       };
     },
