@@ -1,4 +1,4 @@
-import { createPaymentSheetService, PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION } from "./paymentSheet.mjs";
+import { createPaymentSheetService, PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION, sha256Hex } from "./paymentSheet.mjs";
 
 const MAX_UPLOAD_BYTES=30*1024*1024;
 const MAX_SOURCE_BYTES=10*1024*1024;
@@ -329,7 +329,13 @@ export async function handlePaymentSheetRoute(request,ctx){
      const record=await ctx.firestore.get("paymentSheets",authorisationMatch[1]);
      if(record?.documentType!=="PAYMENT_SHEET"||record.authoriserStatus!=="ASSIGNED"||String(record.authoriserUid||"")!==String(user.uid||"")||String(record.authoriserEmail||"").trim().toLowerCase()!==String(user.email||"").trim().toLowerCase())throw fail("The signed-in UID is not the selected authoriser for this Payment Sheet.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
      if(String(record.requesterUid||"")===String(user.uid||"")||String(record.documentOwnerUid||"")===String(user.uid||""))throw fail("The requester/document owner cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
-     return service.authoriseRows({id:authorisationMatch[1],actor:user,authority,decisions:body.decisions,signature:body.signature,appUrl:ctx.appUrl});
+     const profile=await ctx.firestore.get("signatureProfiles",String(user.uid));
+     if(!profile||String(profile.uid||"")!==String(user.uid)||String(profile.email||"").trim().toLowerCase()!==String(user.email||"").trim().toLowerCase()||String(profile.status||"").toLowerCase()!=="active")throw fail("An active Signature Profile owned by the signed-in authoriser UID is required.",403,"PAYMENT_SHEET_SIGNATURE_PROFILE_REQUIRED");
+     const signatureUrl=String(profile.signatureUrl||"");
+     if(!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(signatureUrl)||!/^[a-f0-9]{64}$/i.test(String(profile.signatureSha256||"")))throw fail("The signed-in authoriser’s saved Signature Profile specimen is invalid.",403,"PAYMENT_SHEET_SIGNATURE_PROFILE_INVALID");
+     const signatureBytes=Uint8Array.from(atob(signatureUrl.slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
+     if(await sha256Hex(signatureBytes)!==String(profile.signatureSha256).toLowerCase())throw fail("The signed-in authoriser’s saved Signature Profile hash does not match.",403,"PAYMENT_SHEET_SIGNATURE_PROFILE_HASH_MISMATCH");
+     return service.authoriseRows({id:authorisationMatch[1],actor:user,authority,decisions:body.decisions,signature:{type:"drawn",value:signatureUrl},signatureProfileUid:String(profile.uid),appUrl:ctx.appUrl});
     });
     return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
    }
