@@ -2,6 +2,7 @@
 import React,{useEffect,useMemo,useState}from"react";
 import{createRecord,getRecords,getFinanceTrialRecords,updateRecord,upsertFinancePaymentTrace,processPaymentRequest,COLLECTIONS}from"../firebase/data";
 import{auth}from"../firebase/config";
+import {onAuthStateChanged} from "firebase/auth";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import FinanceDonorControlCockpit from"../components/FinanceDonorControlCockpit";
 import FinanceAccountingEngine from"../components/FinanceAccountingEngine";
@@ -67,24 +68,28 @@ export default function FinancePortfolio({profile,employee,isAdmin=false,readOnl
   if(readErrors.length)setError("Finance data could not be fully loaded. "+readErrors.join(" | "));
  }
  useEffect(()=>{
-  let cancelled=false;
-  (async()=>{
-   setGatewayAccessLoading(true);
+  let cancelled=false,unsubscribe=()=>{};
+  setGatewayAccessLoading(true);
+  if(isAdmin){setGatewayAccess({ok:true,allowed:true,financeStaff:true,readOnly:false,roles:["Administrator"]});setGatewayAccessLoading(false);return;}
+  unsubscribe=onAuthStateChanged(auth,async current=>{
+   if(cancelled)return;
+   if(!current){setGatewayAccess({allowed:false,financeStaff:false,error:"Sign in to the IRPA account authorised for Finance. The Finance register has not been queried."});setGatewayAccessLoading(false);return;}
    try{
-    if(isAdmin){if(!cancelled)setGatewayAccess({ok:true,allowed:true,financeStaff:true,readOnly:false,roles:["Administrator"]});return}
-    const current=auth.currentUser;
-    if(!current)throw new Error("Sign in to verify your Finance register role.");
     const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
     if(!gateway)throw new Error("The secure Gateway URL is unavailable.");
-    const response=await fetch(gateway+"/api/finance/portfolio/access",{headers:{Authorization:"Bearer "+await current.getIdToken(true),Accept:"application/json"},credentials:"omit",cache:"no-store"});
+    const request=async token=>fetch(gateway+"/api/finance/portfolio/access",{headers:{Authorization:"Bearer "+token,Accept:"application/json"},credentials:"omit",cache:"no-store"});
+    let response=await request(await current.getIdToken());
+    if(response.status===401)response=await request(await current.getIdToken(true));
     const data=await response.json().catch(()=>({}));
     if(!response.ok||data.ok!==true||data.allowed!==true)throw new Error(data.error||"Your active Employee or Member Register role does not grant Finance Portfolio access.");
     if(!cancelled)setGatewayAccess(data);
-   }catch(error){if(!cancelled)setGatewayAccess({allowed:false,financeStaff:false,error:error?.message||"Finance Gateway verification failed."})}
+   }catch(error){if(!cancelled)setGatewayAccess({allowed:false,financeStaff:false,error:error?.code==="auth/network-request-failed"?"Firebase could not refresh the sign-in token because the identity service is unreachable. Check the connection and retry; no Finance assignment has been inferred.":error?.message||"Finance Gateway verification failed."})}
    finally{if(!cancelled)setGatewayAccessLoading(false)}
-  })();
-  return()=>{cancelled=true}
- },[]);
+  },error=>{
+   if(!cancelled){setGatewayAccess({allowed:false,financeStaff:false,error:error?.message||"Firebase could not restore the signed-in Finance account."});setGatewayAccessLoading(false);}
+  });
+  return()=>{cancelled=true;unsubscribe();}
+ },[isAdmin]);
  useEffect(()=>{setForm({...base,status:cfg.stages[0]});setMessage("");setError("");load().catch(e=>setError(e.message||"Unable to load finance registers."));const refresh=()=>load().catch(e=>setError(e.message||"Unable to load finance registers."));window.addEventListener("irpa:data-environment-changed",refresh);return()=>window.removeEventListener("irpa:data-environment-changed",refresh)},[register,gatewayAccess,gatewayAccessLoading]);
  const totals=useMemo(()=>({staffPayments:(portfolio.staffPayments||[]).reduce((s,x)=>s+Number(x.amount||0),0),budget:(portfolio.budgets||[]).reduce((s,x)=>s+Number(x.amount||x.budgetAmount||0),0),transactions:(portfolio.transactions||[]).reduce((s,x)=>s+Number(x.amount||0),0),funding:(portfolio.funding||[]).reduce((s,x)=>s+Number(x.amount||0),0),grants:(portfolio.grants||[]).reduce((s,x)=>s+Number(x.amount||0),0)}),[portfolio]);
  const stageCounts=useMemo(()=>cfg.stages.map(s=>[s,rows.filter(r=>r.status===s).length]),[rows,cfg]);
