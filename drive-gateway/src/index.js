@@ -1248,8 +1248,7 @@ async function createFeatureModuleContext(moduleName, env) {
         KCB_BUNI_CLIENT_ID: String(env.KCB_BUNI_CLIENT_ID || ""),
         KCB_BUNI_CLIENT_SECRET: String(env.KCB_BUNI_CLIENT_SECRET || ""),
         KCB_BUNI_TRANSFER_CONTRACT_JSON: String(env.KCB_BUNI_TRANSFER_CONTRACT_JSON || ""),
-        KCB_BUNI_PRODUCTION_APPROVED: String(env.KCB_BUNI_PRODUCTION_APPROVED || ""),
-        KCB_BUNI_CALLBACK_TOKEN: String(env.KCB_BUNI_CALLBACK_TOKEN || "")
+        KCB_BUNI_PRODUCTION_APPROVED: String(env.KCB_BUNI_PRODUCTION_APPROVED || "")
       }),
       fetch: (...args) => fetch(...args)
     } : {}),
