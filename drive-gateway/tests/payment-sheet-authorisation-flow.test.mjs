@@ -13,6 +13,8 @@ test("authoriser selection does not send; only the explicit requester send actio
  assert.equal(sends,0);assert.equal((await meta.get("paymentSheets",ID)).authoriserLinkDeliveryStatus,"NOT_SENT");
  const sent=await service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},authoriserResolution:resolution,sendLink:async message=>{sends++;assert.equal(message.email,"ed@example.org");return{accepted:true};},appUrl:"https://irpa.example.org"});
  assert.equal(sends,1);assert.equal(sent.authoriserLinkDeliveryStatus,"SENT");
+ await assert.rejects(()=>service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},authoriserResolution:resolution,sendLink:async()=>{sends++;return{accepted:true};},appUrl:"https://irpa.example.org"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_ALREADY_SENT");
+ assert.equal(sends,1,"a second request cannot duplicate the authoriser email unless the requester revokes and reassigns first");
 });
 test("authoriser receives complete signed payment documents and payment particulars after declaration",async()=>{
  const {service}=await setup(),result=await service.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority});
