@@ -130,6 +130,10 @@ function summaryTransfer(record) {
     payee: record.payee,
     amount: record.amount,
     currency: record.currency,
+    preparedByUid: record.preparedByUid || record.createdByUid || null,
+    checkedByUid: record.checkedByUid || null,
+    initiatedByUid: record.initiatedByUid || null,
+    authorisedByUid: record.authorisedByUid || null,
     status: record.status,
     createdAt: record.createdAt,
     bankReference: record.bankReference || null,
@@ -503,6 +507,12 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         batch.checkedByUid = String(actor.uid); batch.checkedAt = clock().toISOString();
         // Retain the legacy field as a compatibility alias; it represents the independent checker, not final authorisation.
         batch.approvedByUid = String(actor.uid); batch.approvedAt = batch.checkedAt;
+        for (const transferId of batch.transferIds || []) {
+          const transfer = await get(COLLECTIONS.transfers, transferId);
+          if (!transfer || transfer.status !== "PREPARED") throw fail("A transfer row changed while the independent check was being recorded.", 409, "KCB_CHECKED_BATCH_ROWS_CHANGED");
+          transfer.checkedByUid = String(actor.uid); transfer.checkedAt = batch.checkedAt;
+          await save(COLLECTIONS.transfers, transferId, transfer);
+        }
       }
       batch.approvalReason = clean(reason).slice(0, 500);
       await save(COLLECTIONS.batches, batchId, batch);
@@ -524,6 +534,14 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       batch.status = "AWAITING_FINAL_AUTHORIZATION";
       batch.initiatedByUid = uid;
       batch.initiatedAt = clock().toISOString();
+      for (const transferId of batch.transferIds || []) {
+        const transfer = await get(COLLECTIONS.transfers, transferId);
+        if (!transfer || transfer.status !== "PREPARED" || String(transfer.checkedByUid || "") !== String(batch.checkedByUid || batch.approvedByUid || "")) {
+          throw fail("Every transfer row must retain its independent checker record before initiation.", 409, "KCB_INITIATION_ROW_CHECK_MISSING");
+        }
+        transfer.initiatedByUid = uid; transfer.initiatedAt = batch.initiatedAt;
+        await save(COLLECTIONS.transfers, transferId, transfer);
+      }
       await save(COLLECTIONS.batches, batchId, batch);
       await appendAudit(batchId, "KCB_TRANSFER_BATCH_INITIATED", actor, {
         preparedByUid: batch.createdByUid, checkedByUid: batch.checkedByUid || batch.approvedByUid,
@@ -593,7 +611,12 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
           source: { paymentSheetId: transfer.paymentSheetId, signerId: transfer.signerId, signedHash: transfer.sourceSignedHash }
         };
         const payload = renderTemplate(config.contract.transfer.requestTemplate, context);
-        transfer.status = "SUBMITTING"; transfer.submittedByUid = String(actor.uid); transfer.authorisedByUid = String(actor.uid); transfer.submittingAt = clock().toISOString();
+        transfer.status = "SUBMITTING";
+        transfer.preparedByUid = String(batch.createdByUid);
+        transfer.checkedByUid = String(batch.checkedByUid || batch.approvedByUid);
+        transfer.initiatedByUid = String(batch.initiatedByUid);
+        transfer.authorisedByUid = String(actor.uid);
+        transfer.submittedByUid = String(actor.uid); transfer.submittingAt = clock().toISOString();
         await save(COLLECTIONS.transfers, transfer.id, transfer);
         try {
           const response = await callKcb(config.contract.transfer, payload);
