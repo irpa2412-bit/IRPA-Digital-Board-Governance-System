@@ -163,8 +163,25 @@ test("prepares encrypted transfer instructions and enforces independent Finance 
     batchId: prepared.batch.id, decision: "APPROVE", reason: "Independent second-person check"
   });
   assert.equal(approved.batch.status, "APPROVED");
+  const checker = { uid: "finance-checker", email: "checker@example.org", emailVerified: true };
   await assert.rejects(
-    () => service.submitBatch({ actor: { uid: "finance-checker", email: "checker@example.org", emailVerified: true }, batchId: prepared.batch.id }),
+    () => service.submitBatch({ actor: checker, batchId: prepared.batch.id }),
+    error => error.code === "KCB_TRANSFER_CONFIRMATION_REQUIRED"
+  );
+  const batchRecord = await store.firestore.get("financeBankTransferBatches", prepared.batch.id);
+  const transferRecord = await store.firestore.get("financeBankTransfers", prepared.transfers[0].id);
+  assert.match(batchRecord.approvalSnapshotHash, /^[a-f0-9]{64}$/);
+  transferRecord.amount = 26000;
+  await store.firestore.update("financeBankTransfers", transferRecord.id, transferRecord);
+  const confirmationPhrase = "SEND " + batchRecord.reference + " " + batchRecord.totalAmount + " " + batchRecord.currency;
+  await assert.rejects(
+    () => service.submitBatch({ actor: checker, batchId: prepared.batch.id, confirmationPhrase }),
+    error => error.code === "KCB_APPROVED_BATCH_TOTAL_CHANGED"
+  );
+  transferRecord.amount = 25000;
+  await store.firestore.update("financeBankTransfers", transferRecord.id, transferRecord);
+  await assert.rejects(
+    () => service.submitBatch({ actor: checker, batchId: prepared.batch.id, confirmationPhrase }),
     error => error.code === "KCB_BUNI_TRANSFER_CONTRACT_REQUIRED"
   );
   assert.equal((await service.listTransfers({ actor: { uid: "finance-checker", email: "checker@example.org", emailVerified: true }, batchId: prepared.batch.id })).length, 1);
