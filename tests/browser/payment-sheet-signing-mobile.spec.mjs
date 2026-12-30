@@ -190,7 +190,7 @@ test("delegated authoriser invitation requires Firebase sign-in and reviews the 
  expect(bounds.y).toBeGreaterThanOrEqual(0);expect(bounds.y+bounds.height).toBeLessThanOrEqual(800);
  await page.mouse.move(bounds.x+30,bounds.y+40);await page.mouse.down();await page.mouse.move(bounds.x+150,bounds.y+100,{steps:8});await page.mouse.up();
  await page.getByRole("button",{name:"Sign and submit this row"}).click();
- await expect(page.getByText(/All signed payee rows have a recorded decision/)).toBeVisible();
+ await expect(page.getByText(/All payee rows have been decided\. This document remains available for your authenticated review\./)).toBeVisible();
  const authoriserCeremonyElapsedMs=Date.now()-authoriserCeremonyStartedAt;
  expect(authoriserCeremonyElapsedMs,"each authoriser row ceremony must complete in under 45 seconds").toBeLessThan(45000);
  expect(decided).toBe(true);
