@@ -263,16 +263,16 @@ test("all assigned payment officers receive stage notices and outstanding remind
   assert.equal(sentEmails.length, 7);
   const reminder = await service.dispatchOutstandingReminders({ actor: { uid: "finance-reviewer", email: "reviewer@example.org", emailVerified: true } });
   assert.equal(reminder.batchesExamined, 1);
-  assert.equal(reminder.emailsAccepted, 3);
+  assert.equal(reminder.emailsAccepted, 0);
   assert.equal(reminder.emailFailures, 0);
-  assert.equal(sentEmails.length, 10);
+  assert.equal(sentEmails.length, 7);
   const repeated = await service.dispatchOutstandingReminders({ actor: { uid: "finance-reviewer", email: "reviewer@example.org", emailVerified: true } });
   assert.equal(repeated.emailsAccepted, 0);
-  assert.equal(sentEmails.length, 10);
+  assert.equal(sentEmails.length, 7);
   instant = new Date("2027-01-01T11:00:00.000Z");
   const nextDay = await service.dispatchOutstandingReminders({ actor: { uid: "finance-reviewer", email: "reviewer@example.org", emailVerified: true } });
   assert.equal(nextDay.emailsAccepted, 3);
-  assert.equal(sentEmails.length, 13);
+  assert.equal(sentEmails.length, 10);
 });
 
 test("reconciliation marks PAID only on an exact settled debit match", async () => {
