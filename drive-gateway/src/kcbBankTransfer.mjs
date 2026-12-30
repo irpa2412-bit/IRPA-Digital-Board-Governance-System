@@ -303,6 +303,36 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
 
   return Object.freeze({
     connectionStatus() { return publicConnectionStatus(config); },
+    async eligibleSheets({ actor }) {
+      await requireFinance(actor);
+      const sheets = await firestore.list(COLLECTIONS.sheets, undefined, undefined, 100);
+      const output = [];
+      for (const sheet of sheets) {
+        if (!sheet || sheet.documentType !== "PAYMENT_SHEET" || sheet.designatedFinanceOffice !== "Finance" ||
+            !["TRIAL", "ACTUAL"].includes(String(sheet.recordOrigin || "")) || !Array.isArray(sheet.signers)) continue;
+        let eligibleRows = 0, blockedRows = 0, totalAmount = 0;
+        for (const row of sheet.signers) {
+          if (row.status !== "AUTHORISED" || row.paymentMethod !== "bank_account") continue;
+          try {
+            await currentSheetRow(String(sheet.id), String(row.signerId));
+            const amount = Number(row.amount);
+            if (!Number.isFinite(amount) || amount <= 0) { blockedRows++; continue; }
+            eligibleRows++;
+            totalAmount += amount;
+          } catch {
+            blockedRows++;
+          }
+        }
+        if (eligibleRows || blockedRows) output.push({
+          id: String(sheet.id), title: String(sheet.title || "Authorised Payment Sheet"),
+          period: String(sheet.period || ""), currency: String(sheet.currency || "TZS"),
+          recordOrigin: String(sheet.recordOrigin), eligibleRows, blockedRows, totalAmount,
+          destinationOffice: "Finance", destinationQueue: "AUTHORISED_PAYMENT_SHEETS",
+          status: eligibleRows ? "READY_FOR_TRANSFER_BATCH" : "BLOCKED_ROWS_REQUIRE_REVIEW"
+        });
+      }
+      return output.sort((a, b) => String(b.period).localeCompare(String(a.period))).slice(0, 100);
+    },
     async testConnection({ actor }) {
       await requireFinance(actor);
       const token = await getToken();
@@ -587,6 +617,10 @@ export async function handleKcbBankTransferRoute(request, ctx) {
     if (method === "POST" && path === "/api/kcb-bank-transfer/connection/test") {
       const actor = await requireUser();
       return json(await service.testConnection({ actor }));
+    }
+    if (method === "GET" && path === "/api/kcb-bank-transfer/eligible-payment-sheets") {
+      const actor = await requireUser();
+      return json({ ok: true, sheets: await service.eligibleSheets({ actor }) });
     }
     if (method === "GET" && path === "/api/kcb-bank-transfer/batches") {
       const actor = await requireUser();
