@@ -17,6 +17,10 @@ const isStructuredPaymentSheet=record=>record?.documentType==="PAYMENT_SHEET"&&(
   record?.paymentSheetDeclaration?.accepted===true&&record?.paymentSheetDeclaration?.version===STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION||
   record?.confidentialityDeclaration?.accepted===true&&record?.confidentialityDeclaration?.version===LEGACY_STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION
 );
+function buildRequesterRegisterLink(appUrl,id){
+  const base=String(appUrl||"").replace(/\/$/,"");
+  return base+"/?portal=Signature%20Platform&paymentRequesterSheet="+encodeURIComponent(String(id||""));
+}
 const updateStructuredPaymentSheetStatus=record=>{
   if(!isStructuredPaymentSheet(record))return record?.status||"";
   const rows=Array.isArray(record.signers)?record.signers:[];
@@ -942,7 +946,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       }
       let notificationStatus="NOT_CONFIGURED";
       if(typeof sendOwnerNotice==="function"){
-        const link=String(appUrl||"").replace(/\/$/,"")+"/?emailSignToken="+encodeURIComponent("irpa-payment-owner."+id);
+        const link=buildRequesterRegisterLink(appUrl,id);
         try{const sent=await sendOwnerNotice({email:record.requesterEmail||record.ownerCollectionEmail,link,kind:"requester-notice"});if(sent?.accepted!==true)throw new Error("Requester notification was not accepted by SMTP.");notificationStatus="SENT";await appendAudit(record,{event:"PAYMENT_REQUESTER_NOTIFIED",actorIdentityType:"PAYMENT_SIGNER_BEARER",signerId:row.signerId,at:now().toISOString()});}
         catch(error){notificationStatus="FAILED";await appendAudit(record,{event:"PAYMENT_REQUESTER_NOTIFICATION_FAILED",actorIdentityType:"PAYMENT_SIGNER_BEARER",signerId:row.signerId,at:now().toISOString(),code:String(error?.code||"MAIL_DELIVERY_FAILED")});}
       }
@@ -1248,7 +1252,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(previousCompiledStorageId&&previousCompiledStorageId!==compiled.storageId){try{await storage.delete?.(previousCompiledStorageId);}catch{/* keep the committed decision when best-effort stale compilation cleanup fails */}}
       let requesterNotificationStatus="NOT_CONFIGURED";
       if(typeof notifyRequester==="function"&&record.requesterEmail){
-        const link=String(appUrl||"").replace(/\/$/,"")+"/?emailSignToken="+encodeURIComponent("irpa-payment-owner."+id);
+        const link=buildRequesterRegisterLink(appUrl,id);
         try{
           const sent=await notifyRequester({email:record.requesterEmail,link,kind:"requester-authorisation-notice"});
           if(sent?.accepted!==true)throw new Error("Requester authorisation notice was not accepted by SMTP.");

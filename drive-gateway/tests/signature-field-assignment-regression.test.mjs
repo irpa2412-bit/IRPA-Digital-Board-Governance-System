@@ -146,3 +146,31 @@ test("Gateway finalisation passes every completed signer field to the all-fields
   assert.match(pdf,/for\s*\(const field of info\.fields \|\| \[\]\)/);
   assert.match(pdf,/signer\.fieldValues\?\.\[field\.fieldId\]/);
 });
+
+
+test("Gateway date fields accept the explicit server timestamp request and keep signer-entered dates validated",()=>{
+  const signer={id:"S1",uid:"signer-uid",roleAssignments:[{role:"Signer"}]};
+  const fields=validateEnvelopeFields([{fieldId:"DATE-SERVER",type:"Date",signerId:"S1",required:true,page:1,x:0.2,y:0.3,width:0.25,height:0.06}],[signer]);
+  assert.deepEqual(
+    validateFieldValues(fields,signer,{"DATE-SERVER":"SERVER_TIMESTAMP_PENDING"},{type:"typed",value:"Signer"},[]),
+    {"DATE-SERVER":"SERVER_TIMESTAMP_PENDING"}
+  );
+  assert.deepEqual(
+    validateFieldValues(fields,signer,{"DATE-SERVER":"2026-12-30"},{type:"typed",value:"Signer"},[]),
+    {"DATE-SERVER":"2026-12-30"}
+  );
+  assert.throws(
+    ()=>validateFieldValues(fields,signer,{"DATE-SERVER":"SERVER_TIMESTAMP_BAD"},{type:"typed",value:"Signer"},[]),
+    /Choose a valid date/
+  );
+});
+
+test("PDF renderer resolves pending date fields to the signer timestamp and retains assigned name text",async()=>{
+  const pdf=await readFile(new URL("../src/pdf.mjs",import.meta.url),"utf8");
+  assert.match(pdf,/savedFieldValue === "SERVER_TIMESTAMP_PENDING" \? serverDateTime : savedFieldValue/);
+  assert.match(pdf,/drawTextInField\(page, value, regular, fieldBox\)/);
+  const signingPortal=await readFile(new URL("../../src/pages/GatewaySigningPortal.jsx",import.meta.url),"utf8");
+  assert.match(signingPortal,/nextValues\[field\.fieldId\]="SERVER_TIMESTAMP_PENDING"/);
+  assert.match(signingPortal,/setDeclarations\(\{name:savedProfile\?\.displayName\|\|result\.signer\?\.name/);
+  assert.match(signingPortal,/Gateway date & time on submission/);
+});

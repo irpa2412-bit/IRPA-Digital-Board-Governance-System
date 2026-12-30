@@ -137,3 +137,19 @@ test("payer confirmation provides a working handoff to the authenticated request
  assert.ok(portal.includes('route?.mode==="requester"'));
  assert.ok(portal.includes('<PaymentSheetRequesterPage sheetId={route.sheetId}/>'));
 });
+
+test("authoriser email delivery explicitly routes the selected approver to the authenticated signature page",()=>{
+ const gateway=readFileSync(new URL("../drive-gateway/src/index.js",import.meta.url),"utf8");
+ const emailRoute=readFileSync(new URL("../src/utils/paymentSheetEmailRoute.mjs",import.meta.url),"utf8");
+ const emailPage=readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
+ const authoriserPage=readFileSync(new URL("../src/pages/PaymentSheetAuthoriserPage.jsx",import.meta.url),"utf8");
+ assert.match(gateway,/kind==="authoriser"/);
+ assert.match(gateway,/Payment Sheet authorisation — your signature required/);
+ assert.match(gateway,/Open the Payment Sheet authorisation page/);
+ assert.match(emailRoute,/return \{mode:"authoriser",sheetId\}/);
+ assert.match(emailPage,/<PaymentSheetAuthoriserPage sheetId=\{route\.sheetId\}\/>/);
+ assert.match(authoriserPage,/CONFIRM MY SIGNATURE AND AUTHORIZE/);
+ assert.match(authoriserPage,/getMySignatureProfile/);
+ assert.match(authoriserPage,/authoriser\/open/);
+ assert.doesNotMatch(authoriserPage,/emailSignToken.*authorise/i,"the email token routes to the page but never grants authorisation");
+});

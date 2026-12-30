@@ -211,7 +211,7 @@ export function validateFieldValues(fields,signer,values,signature,fieldApplicat
       value=String(value??"").trim();
       if(!value)throw new HttpError(400,"Complete the assigned "+f.type.toLowerCase()+" field.");
       if(f.type==="Select"&&(!Array.isArray(f.options)||!f.options.includes(value)))throw new HttpError(400,"Choose one of the listed options for the assigned select field.");
-      if(f.type==="Date"){
+      if(f.type==="Date"&&value!=="SERVER_TIMESTAMP_PENDING"){
         const dateOnly=/^\d{4}-\d{2}-\d{2}$/.test(value);
         const dateTime=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value);
         const parsed=Date.parse(value);

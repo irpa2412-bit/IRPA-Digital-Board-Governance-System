@@ -190,9 +190,10 @@ export async function buildSignedPdf(originalBytes, info) {
       : (info.signers || []).find(item => item.uid && item.uid === field.signerUid);
     if (!signer) continue;
     const serverDateTime = formatSigningTimestampEAT(signer.signedAt);
+    const savedFieldValue = signer.fieldValues?.[field.fieldId];
     const value = field.type === "Date"
-      ? (signer.fieldValues?.[field.fieldId] || serverDateTime)
-      : signer.fieldValues?.[field.fieldId];
+      ? (!savedFieldValue || savedFieldValue === "SERVER_TIMESTAMP_PENDING" ? serverDateTime : savedFieldValue)
+      : savedFieldValue;
     if (value == null || value === "") continue;
     const page = pages[Number(field.page || 1) - 1];
     if (!page) throw new HttpError(400, "A signing field references a missing PDF page.");
