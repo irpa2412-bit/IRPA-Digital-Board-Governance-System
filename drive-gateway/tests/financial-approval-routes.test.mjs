@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {createFinancialApprovalRouter} from "../src/financialApprovalRoutes.mjs";
 const today="2026-01-01",future="2027-12-31";
 const employee=(uid,position)=>({uid,status:"Active",fullName:uid,currentAppointment:{title:position,effectiveFrom:today,effectiveTo:future}});
-function harness({actor="approver",employees=[],grants=[],record={},path="financeTransactions",collections={}}={}){
+function harness({actor="approver",employees=[],grants=[],record={},path="financeTransactions",collections={},documents={}}={}){
  const writes=[],audits=[],queryCalls=[];let adminTokenCalls=0;
  const deps={
   authenticateFirebaseRequest:async()=>({user_id:actor,email:actor+"@irpa.or.tz"}),
@@ -11,7 +11,7 @@ function harness({actor="approver",employees=[],grants=[],record={},path="financ
   getFirestoreDocumentsByField:async(_env,collection,field,value)=>{queryCalls.push({kind:"equal",collection,field,value});return collection==="employees"?employees.filter(x=>x[field]===value).map(data=>({data})):collection==="approverDelegations"?grants.filter(x=>x[field]===value).map(data=>({data})):((collections[collection]||[]).filter(x=>x[field]===value).map(data=>({data,name:"projects/mock/databases/(default)/documents/"+collection+"/"+data.id})));},
   getFirestoreDocumentsByFieldIn:async(_env,collection,field,values)=>{queryCalls.push({kind:"in",collection,field,values});return (collections[collection]||[]).filter(item=>values.includes(item[field])).map(data=>({data,name:"projects/mock/databases/(default)/documents/"+collection+"/"+data.id}));},
   firestoreDocumentToPlain:x=>x?.data||x,
-  getFirestoreDocument:async(_env,p)=>p===path+"/record"?{data:record,updateTime:"record-update"}:p==="procurementRequests/record"?{data:record,updateTime:"record-update"}:null,
+  getFirestoreDocument:async(_env,p)=>documents[p]?{data:documents[p],updateTime:"document-update"}:p===path+"/record"?{data:record,updateTime:"record-update"}:p==="procurementRequests/record"?{data:record,updateTime:"record-update"}:null,
   updateFirestoreDocument:async(_env,p,_token,fields)=>{writes.push({path:p,fields});return{}},
   json:(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers}),
   corsHeaders:()=>({}),
@@ -20,6 +20,9 @@ function harness({actor="approver",employees=[],grants=[],record={},path="financ
  return {route:createFinancialApprovalRouter(deps),writes,audits,queryCalls,get adminTokenCalls(){return adminTokenCalls;}};
 }
 const req=(path,body,method="POST")=>new Request("https://worker.test"+path,{method,headers:{"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
+const poReadyRecord=(fields={})=>({prNumber:"IRPA-PR-2026-00001",selectedQuotationNumber:1,selectedQuotationId:"record_1",vendorId:"vendor-1",...fields});
+const poDocuments={"procurementQuotations/record_1":{requestId:"record",quotationNumber:1,vendorId:"vendor-1",vendorUid:"vendor-uid-1"},"procurementVendors/vendor-1":{vendorUid:"vendor-uid-1",status:"approved"}};
+
 const approverGrant={id:"grant-a",employeeUid:"approver",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"FINANCE",docTypes:["PAYMENT_VOUCHER"],effectiveFrom:today,effectiveTo:future};
 test("Finance approval is performed by the Worker resolver and records grant and rule version",async()=>{
  const h=harness({employees:[employee("ed","Executive Director"),employee("approver","Director Finance & Administration")],grants:[approverGrant],record:{status:"Pending Approval",createdByUid:"requester"}});
@@ -45,7 +48,7 @@ test("Finance initiator cannot approve their own record",async()=>{
  assert.equal(response.status,403);
 });
 test("Executive Director decides Procurement PO management item despite recorded Finance approver conflict",async()=>{
- const h=harness({actor:"ed",employees:[employee("ed","Executive Director"),employee("approver","Director Internal Oversight")],record:{status:"Pending Authorization",requestedByUid:"requester",financeApproverUid:"ed"}});
+ const h=harness({actor:"ed",employees:[employee("ed","Executive Director"),employee("approver","Director Internal Oversight")],record:poReadyRecord({status:"Pending Authorization",requestedByUid:"requester",financeApproverUid:"ed"}),documents:poDocuments});
  const response=await h.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
  const result=await response.json();assert.equal(response.status,200);assert.equal(result.approverUid,"ed");assert.equal(result.status,"PO Generation");
 });
@@ -67,7 +70,7 @@ test("Procurement PO approver cannot be a recorded Finance approver for the same
 });
 test("Procurement PO initiation requires an active ED Initiator grant and uses atomic sequence writes",async()=>{
  const grant={id:"grant-i",employeeUid:"initiator",edUid:"ed",grantType:"INITIATOR",status:"ACTIVE",portal:"PROCUREMENT",docTypes:["PURCHASE_ORDER"],effectiveFrom:today,effectiveTo:future};
- const h=harness({actor:"initiator",employees:[employee("ed","Executive Director"),employee("initiator","Programme Officer")],grants:[grant],record:{status:"PO Generation",requestedByUid:"requester"}});
+ const h=harness({actor:"initiator",employees:[employee("ed","Executive Director"),employee("initiator","Programme Officer")],grants:[grant],record:poReadyRecord({status:"PO Generation",requestedByUid:"requester"}),documents:poDocuments});
  const response=await h.route(req("/api/procurement/po/initiate",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/initiate");
  const result=await response.json();assert.equal(response.status,200);assert.equal(result.grantId,"grant-i");assert.match(result.poNumber,/^IRPA-PO-\d{4}-00008$/);assert.ok(h.audits.some(x=>String(x.url).includes(":commit")));
 });
@@ -257,7 +260,7 @@ test("legacy Finance journal without any trustworthy initiator attribution fails
 
 test("Purchase Order approval accepts ED or a valid ED delegate and audits the exact authority",async()=>{
  const grant={id:"po-delegation",employeeUid:"delegate",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"PROCUREMENT",docTypes:["PURCHASE_ORDER"],effectiveFrom:today,effectiveTo:future};
- const edHarness=harness({actor:"ed",employees:[employee("ed","Executive Director")],record:{status:"Pending Authorization",requestedByUid:"initiator"}});
+ const edHarness=harness({actor:"ed",employees:[employee("ed","Executive Director")],record:poReadyRecord({status:"Pending Authorization",requestedByUid:"initiator"}),documents:poDocuments});
  const edResponse=await edHarness.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
  const edResult=await edResponse.json();assert.equal(edResponse.status,200);assert.equal(edResult.approverUid,"ed");
  const delegateHarness=harness({actor:"delegate",employees:[employee("ed","Executive Director"),employee("delegate","Finance Officer")],grants:[grant],record:{status:"Pending Authorization",requestedByUid:"initiator"}});
@@ -272,6 +275,11 @@ test("Purchase Order approval accepts ED or a valid ED delegate and audits the e
  assert.equal(fields.actorUid.stringValue,"delegate");assert.equal(fields.initiatorUid.stringValue,"initiator");
  assert.equal(fields.approverUid.stringValue,"delegate");assert.equal(fields.authorityRole.stringValue,"ED Delegate");
  assert.equal(fields.delegated.booleanValue,true);assert.equal(fields.edUid.stringValue,"ed");assert.equal(fields.delegationId.stringValue,"po-delegation");
+});
+test("PO authorization requires a selected quotation and eligible registered vendor",async()=>{
+ const h=harness({actor:"ed",employees:[employee("ed","Executive Director")],record:{status:"Pending Authorization",requestedByUid:"initiator"}});
+ const response=await h.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
+ const result=await response.json();assert.equal(response.status,409);assert.equal(result.code,"PROCUREMENT_PO_SELECTION_REQUIRED");assert.equal(h.writes.length,0);
 });
 test("Purchase Order self-approval, expired/revoked delegates and Board Secretary office-only authority are refused",async()=>{
  const expired={id:"po-expired",employeeUid:"expired",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"PROCUREMENT",docTypes:["PURCHASE_ORDER"],effectiveFrom:today,effectiveTo:"2026-12-01"};
