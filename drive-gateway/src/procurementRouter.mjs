@@ -157,7 +157,6 @@ export async function handleProcurementRoute(request,ctx) {
     const url=new URL(request.url);
     const path=url.pathname.replace(/\/+$/,"")||"/";
     const method=request.method.toUpperCase();
-    const readOnly=method==="GET";
     const actor=await actorFor(ctx,request);
     const body=method==="POST"?await request.json().catch(()=>({})):null;
 
@@ -404,10 +403,25 @@ export async function handleProcurementRoute(request,ctx) {
       const required=Number(record.quotationRequiredCount||methodConfig(record.procurementMethod).default);
       if(record.quotations.length!==required) throw fail("The required number of vendor quotations/tender documents must be present before review.");
       if(!record.prNumber) throw fail("The system-generated PR number is required before procurement review.");
+      let selectedQuote=null,selectedVendor=null;
+      if(decision==="Approved") {
+        const selectedNumber=Number(body?.selectedQuotationNumber);
+        selectedQuote=record.quotations.find(item=>Number(item.quotationNumber)===selectedNumber);
+        if(!selectedQuote) throw fail("Select one of the registered PR quotations as the recommended supplier before approving the evaluation.");
+        selectedVendor=await getVendor(ctx,selectedQuote.vendorId);
+        vendorEligible(selectedVendor);
+      }
       const now=stamp(ctx);
       const next=decision==="Approved"?"Pending Authorization":"Rejected";
       await ctx.firestore.update(COLLECTIONS.requests,id,{
         status:next,authorizationStage:decision==="Approved"?"PO":null,
+        ...(selectedQuote?{
+          selectedQuotationNumber:selectedQuote.quotationNumber,selectedQuotationId:selectedQuote.id,
+          vendorId:selectedVendor.id,vendorUid:selectedVendor.vendorUid||null,
+          vendorName:selectedVendor.name,vendorNumber:selectedVendor.vendorNumber||selectedVendor.vendorRegistrationNumber||null,
+          vendorRegistrationNumber:selectedVendor.vendorNumber||selectedVendor.vendorRegistrationNumber||null,
+          vendorStatus:vendorClass(selectedVendor)
+        }:{}),
         procurementReviewDecision:decision,procurementReviewedByUid:actor.uid,
         procurementReviewedByName:actor.displayName,procurementReviewedAt:now,
         updatedAt:now
@@ -465,8 +479,11 @@ export async function handleProcurementRoute(request,ctx) {
       const record=await getRequest(ctx,id);
       if(record.status==="Sent to Finance" && record.financeTransactionId) return json({ok:true,id:record.financeTransactionId,idempotent:true},200,headers);
       requireStatus(record,"Finance Handoff");
-      if(!record.prNumber||!record.poNumber||!record.authorizedByUid||!record.authorizedAt)
-        throw fail("Finance handoff requires the registered PR, generated PO and independent PO authorization.");
+      if(!record.prNumber||!record.poNumber||!record.authorizedByUid||!record.authorizedAt||!record.selectedQuotationNumber)
+        throw fail("Finance handoff requires the registered PR, selected evaluated quotation, generated PO and independent PO authorization.");
+      const selectedVendor=record.vendorId?await getVendor(ctx,record.vendorId):null;
+      if(!selectedVendor) throw fail("Finance handoff is missing the selected registered supplier.");
+      vendorEligible(selectedVendor);
       const required=Number(record.quotationRequiredCount||methodConfig(record.procurementMethod).default);
       if(record.quotations.length!==required) throw fail("Finance handoff requires all "+required+" registered quotations/tender documents.");
       if(!record.deliveryNote?.fileId||record.deliveryNote.verificationStatus!=="Approved") throw fail("Finance handoff requires an approved delivery note.");
