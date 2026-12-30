@@ -120,36 +120,41 @@ test("delegated authoriser invitation requires Firebase sign-in and reviews the 
  const completePdfHash=createHash("sha256").update(completePdf).digest("hex");
  expect((await PDFDocument.load(completePdf)).getPageCount()).toBe(2);
  let opened=0,documentReads=0,decided=false,declarationAccepted=false;
+ const corsHeaders={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"authorization, content-type","access-control-expose-headers":"x-document-sha256"};
  await page.route(gateway+"/authoriser/open",async route=>{
+  if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers:corsHeaders});
   expect(route.request().method()).toBe("GET");
   expect(route.request().headers().authorization).toMatch(/^Bearer\s+\S+/i);
   opened++;
-  if(!declarationAccepted)return route.fulfill({status:428,contentType:"application/json",body:JSON.stringify({ok:false,code:"PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED"})});
-  return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,task:{id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"IN_PROGRESS",rows:[{signerId:"signer-one",signerName:"Signer One",amount:125000,currency:"TZS",signedAt:"2026-12-28T10:00:00Z"}]}})});
+  if(!declarationAccepted)return route.fulfill({status:428,contentType:"application/json",headers:corsHeaders,body:JSON.stringify({ok:false,code:"PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED"})});
+  return route.fulfill({status:200,contentType:"application/json",headers:corsHeaders,body:JSON.stringify({ok:true,task:{id:"PAY-test1234",title:"Field payments",period:"December 2026",status:"IN_PROGRESS",rows:[{signerId:"signer-one",signerName:"Signer One",amount:125000,currency:"TZS",signedAt:"2026-12-28T10:00:00Z"}]}})});
  });
  await page.route(gateway+"/authoriser/access-declaration",async route=>{
+  if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers:corsHeaders});
   expect(route.request().method()).toBe("POST");
   expect(route.request().headers().authorization).toMatch(/^Bearer\s+\S+/i);
   const body=route.request().postDataJSON();
   expect(body.accepted).toBe(true);
   expect(body.version).toBe("IRPA-PAYMENT-SHEET-AUTHORISER-ACCESS-1.0");
   declarationAccepted=true;
-  return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,accepted:true})});
+  return route.fulfill({status:200,contentType:"application/json",headers:corsHeaders,body:JSON.stringify({ok:true,accepted:true})});
  });
  await page.route(gateway+"/authoriser/document.pdf",async route=>{
+  if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers:corsHeaders});
   expect(route.request().method()).toBe("GET");
   expect(route.request().headers().authorization).toMatch(/^Bearer\s+\S+/i);
   documentReads++;
-  return route.fulfill({status:200,contentType:"application/pdf",headers:{"x-document-sha256":completePdfHash},body:completePdf});
+  return route.fulfill({status:200,contentType:"application/pdf",headers:{...corsHeaders,"x-document-sha256":completePdfHash},body:completePdf});
  });
  await page.route(gateway+"/authorisation",async route=>{
+  if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers:corsHeaders});
   expect(route.request().method()).toBe("POST");
   expect(route.request().headers().authorization).toMatch(/^Bearer\s+\S+/i);
   const body=route.request().postDataJSON();
   expect(body.decisions).toEqual([{signerId:"signer-one",decision:"AUTHORISED",reason:""}]);
   expect(body.signature.type).toBe("drawn");
   decided=true;
-  return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allDecided:true,status:"AUTHORISED"})});
+  return route.fulfill({status:200,contentType:"application/json",headers:corsHeaders,body:JSON.stringify({ok:true,allDecided:true,status:"AUTHORISED"})});
  });
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser&auth=1");
  await expect(page.getByRole("heading",{name:/Sign in and continue to review the confidential Payment Sheet/})).toBeVisible();
