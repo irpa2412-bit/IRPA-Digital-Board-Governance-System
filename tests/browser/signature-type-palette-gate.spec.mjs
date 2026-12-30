@@ -139,12 +139,22 @@ test("Payment Sheet authorisation empty state meets WCAG AA in both themes at ph
     const style=getComputedStyle(el),status=el.querySelector('[data-testid="payment-sheet-authorisation-empty-reason"]'),button=el.querySelector("button");
     const token=name=>style.getPropertyValue(name).trim();
     const statusStyle=getComputedStyle(status),buttonStyle=getComputedStyle(button);
+    const probe=document.createElement("span");el.append(probe);
+    probe.style.color="var(--error)";const errorColor=getComputedStyle(probe).color;
+    probe.style.color="var(--placeholder)";const placeholderColor=getComputedStyle(probe).color;
+    probe.style.outline="3px solid var(--focus)";const focusColor=getComputedStyle(probe).outlineColor;
+    button.disabled=true;const disabledStyle=getComputedStyle(button),disabledForeground=disabledStyle.color,disabledBackground=disabledStyle.backgroundColor;button.disabled=false;probe.remove();
     return {
      background:style.backgroundColor,
      foreground:statusStyle.color,
+     errorColor,
+     placeholderColor,
+     focusColor,
      buttonBackground:buttonStyle.backgroundColor,
      buttonForeground:buttonStyle.color,
      buttonBorder:buttonStyle.borderTopColor,
+     disabledForeground,
+     disabledBackground,
      buttonHeight:button.getBoundingClientRect().height,
      buttonWidth:button.getBoundingClientRect().width,
      paneWidth:el.clientWidth,
@@ -156,6 +166,10 @@ test("Payment Sheet authorisation empty state meets WCAG AA in both themes at ph
    });
    for(const [key,value] of Object.entries(measurements.tokens)) expect(value,theme+" "+key+" must be defined").not.toBe("");
    expect(contrastRatio(measurements.foreground,measurements.background),theme+" empty-state text contrast").toBeGreaterThanOrEqual(4.5);
+   expect(contrastRatio(measurements.errorColor,measurements.background),theme+" error text contrast").toBeGreaterThanOrEqual(4.5);
+   expect(contrastRatio(measurements.placeholderColor,measurements.background),theme+" placeholder contrast").toBeGreaterThanOrEqual(4.5);
+   expect(contrastRatio(measurements.focusColor,measurements.background),theme+" focus outline contrast").toBeGreaterThanOrEqual(3);
+   expect(contrastRatio(measurements.disabledForeground,measurements.disabledBackground),theme+" disabled button label contrast").toBeGreaterThanOrEqual(4.5);
    expect(contrastRatio(measurements.buttonForeground,measurements.buttonBackground),theme+" button label contrast").toBeGreaterThanOrEqual(4.5);
    expect(contrastRatio(measurements.buttonBorder,measurements.buttonBackground),theme+" button border contrast").toBeGreaterThanOrEqual(3);
    expect(measurements.buttonHeight).toBeGreaterThanOrEqual(44);
