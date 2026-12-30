@@ -300,6 +300,8 @@ test("shared form-output readability repair is admitted only as the exact eight-
     "docs/portal-protection/windows/meeting-portal.json",
     "docs/portal-protection/windows/members-and-employees-portal.json",
     "docs/portal-protection/windows/signature-portal.json",
+    "package.json",
+    "package-lock.json",
     "public/assets/letterhead.svg",
     "scripts/meeting-portal-fixture-isolation-guard.sh",
     "src/App.jsx",
@@ -315,6 +317,11 @@ test("shared form-output readability repair is admitted only as the exact eight-
   assert.match(guard, /!sharedFormOutputReadabilityRepair/);
   assert.ok(!allowlist.includes('"src/pages/Meetings.jsx"'), "Meeting Portal runtime remains outside the shared bundle");
   assert.ok(!allowlist.includes('"drive-gateway/src/meetingServices.mjs"'), "Meeting Gateway runtime remains outside the shared bundle");
-  assert.match(guard, /!changed\.includes\("package\.json"\)/);
-  assert.match(guard, /!changed\.includes\("package-lock\.json"\)/);
+  assert.match(guard, /baselinePackage\.overrides\?\.tar === "8\.1\.0"/);
+  assert.match(guard, /currentPackage\.overrides\?\.tar === "8\.2\.3"/);
+  assert.match(guard, /baselineLock\.packages\?\.\["node_modules\/hono"\]\?\.version === "4\.13\.23"/);
+  assert.match(guard, /currentLock\.packages\?\.\["node_modules\/hono"\]\?\.version === "4\.13\.26"/);
+  assert.match(guard, /baselineLock\.packages\?\.\["node_modules\/tar"\]\?\.version === "8\.1\.0"/);
+  assert.match(guard, /currentLock\.packages\?\.\["node_modules\/tar"\]\?\.version === "8\.2\.3"/);
+  assert.match(guard, /packageLockSecurityPatchOnly/);
 });

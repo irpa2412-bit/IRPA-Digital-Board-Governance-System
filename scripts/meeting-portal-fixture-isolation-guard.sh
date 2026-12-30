@@ -730,20 +730,43 @@ const readabilityOnlyFiles = new Set([
   "tests/meeting-isolation-guard.test.mjs",
   "tests/portal-readability-standard.test.mjs"
 ]);
-// package.json may change only to register the dedicated readability test script.
+// Root dependency manifests may change only for the exact high-severity Hono/tar remediation.
 let packageJsonReadabilityOnly = !changed.includes("package.json");
 if (changed.includes("package.json")) {
   const baselinePackage = JSON.parse(execFileSync("git", ["show", `${base}:package.json`], { encoding: "utf8" }));
   const currentPackage = JSON.parse(execFileSync("git", ["show", "HEAD:package.json"], { encoding: "utf8" }));
-  const removeReadabilityScript = value => {
+  const normalizeTarOverride = value => {
     const copy = structuredClone(value);
-    delete copy.scripts?.["test:portal-readability-standard"];
+    if (copy.overrides) copy.overrides.tar = "__TAR_SECURITY_OVERRIDE__";
     return copy;
   };
   packageJsonReadabilityOnly =
-    currentPackage.scripts?.["test:portal-readability-standard"] === "node --test tests/portal-readability-standard.test.mjs" &&
-    baselinePackage.scripts?.["test:portal-readability-standard"] === undefined &&
-    JSON.stringify(removeReadabilityScript(baselinePackage)) === JSON.stringify(removeReadabilityScript(currentPackage));
+    baselinePackage.overrides?.tar === "8.1.0" &&
+    currentPackage.overrides?.tar === "8.2.3" &&
+    JSON.stringify(normalizeTarOverride(baselinePackage)) === JSON.stringify(normalizeTarOverride(currentPackage));
+}
+let packageLockSecurityPatchOnly = !changed.includes("package-lock.json");
+if (changed.includes("package-lock.json")) {
+  const baselineLock = JSON.parse(execFileSync("git", ["show", `${base}:package-lock.json`], { encoding: "utf8" }));
+  const currentLock = JSON.parse(execFileSync("git", ["show", "HEAD:package-lock.json"], { encoding: "utf8" }));
+  const normalizeSecurityPackages = value => {
+    const copy = structuredClone(value);
+    for (const path of ["node_modules/hono", "node_modules/tar"]) {
+      const entry = copy.packages?.[path];
+      if (entry) {
+        delete entry.version;
+        delete entry.resolved;
+        delete entry.integrity;
+      }
+    }
+    return copy;
+  };
+  packageLockSecurityPatchOnly =
+    baselineLock.packages?.["node_modules/hono"]?.version === "4.13.23" &&
+    currentLock.packages?.["node_modules/hono"]?.version === "4.13.26" &&
+    baselineLock.packages?.["node_modules/tar"]?.version === "8.1.0" &&
+    currentLock.packages?.["node_modules/tar"]?.version === "8.2.3" &&
+    JSON.stringify(normalizeSecurityPackages(baselineLock)) === JSON.stringify(normalizeSecurityPackages(currentLock));
 }
 const readabilityOnlyChange = changed.includes("src/styles/portal-readability-standard.css") &&
   changed.every(path => readabilityOnlyFiles.has(path)) && packageJsonReadabilityOnly;
@@ -766,6 +789,8 @@ const sharedFormOutputReadabilityPaths = new Set([
   "docs/portal-protection/windows/meeting-portal.json",
   "docs/portal-protection/windows/members-and-employees-portal.json",
   "docs/portal-protection/windows/signature-portal.json",
+  "package.json",
+  "package-lock.json",
   "public/assets/letterhead.svg",
   "scripts/meeting-portal-fixture-isolation-guard.sh",
   "src/App.jsx",
@@ -778,6 +803,8 @@ const sharedFormOutputReadabilityPaths = new Set([
 ]);
 const sharedFormOutputReadabilityRequired = [
   "docs/approvals.md",
+  "package.json",
+  "package-lock.json",
   "public/assets/letterhead.svg",
   "src/App.jsx",
   "src/documents/IrpaFormOutputActions.jsx",
@@ -789,8 +816,8 @@ const sharedFormOutputReadabilityRequired = [
 const sharedFormOutputReadabilityRepair =
   sharedFormOutputReadabilityRequired.every(path => changed.includes(path)) &&
   changed.every(path => sharedFormOutputReadabilityPaths.has(path)) &&
-  !changed.includes("package.json") &&
-  !changed.includes("package-lock.json") &&
+  changed.includes("package.json") && packageJsonReadabilityOnly &&
+  changed.includes("package-lock.json") && packageLockSecurityPatchOnly &&
   !changed.some(path => path.startsWith("src/pages/Meetings") ||
     path.startsWith("src/pages/MeetingRoom") || path.startsWith("src/meeting/") ||
     path.startsWith("drive-gateway/src/meeting"));
