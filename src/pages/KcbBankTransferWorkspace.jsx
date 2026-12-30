@@ -14,7 +14,7 @@ export default function KcbBankTransferWorkspace(){
   if(!gateway)throw new Error("The secure Gateway is unavailable.");
   const response=await fetch(gateway+path,{method,headers:{Authorization:"Bearer "+await user.getIdToken(true),Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined,credentials:"omit",cache:"no-store"});
   const data=await response.json().catch(()=>({}));
-  if(!response.ok||data.ok!==true)throw new Error(data.error||"KCB Bank Transfer request failed.");
+  if(!response.ok||data.ok!==true)throw new Error(data.error||(response.status===404?"KCB Bank Transfer module is not enabled in this environment. The Finance handoff is coded but the connection flag remains OFF.":"KCB Bank Transfer request failed."));
   return data;
  },[gateway]);
  const load=useCallback(async({silent=false}={})=>{
@@ -58,6 +58,7 @@ export default function KcbBankTransferWorkspace(){
   <div className="auth-message" style={{marginBottom:14}}>
    <strong>Connection readiness:</strong> {connection?.state==="READY_FOR_CONNECTION_TEST"?"KCB BUNI connection test is available.": "The bank connection remains disabled until the KCB-issued endpoint, OAuth credentials and official transfer/status API mapping are configured."}
    {connection?.missing?.length>0&&<div className="table-subtext" style={{marginTop:6}}>Required server configuration: {connection.missing.join(" · ")}</div>}
+   {connection?.contractError&&<div className="table-subtext" role="alert" style={{marginTop:6}}>KCB API mapping error: {connection.contractError}</div>}
    <div className="table-subtext" style={{marginTop:6}}>OAuth test validates connectivity only. A successful API submission is not proof of payment; PAID requires a verified KCB status enquiry or matched bank statement.</div>
   </div>
   <div className="form-actions" style={{marginBottom:18}}>
