@@ -1,4 +1,4 @@
-import React,{useCallback,useEffect,useRef,useState}from"react";
+import React,{useCallback,useEffect,useState}from"react";
 import{auth}from"../firebase/config";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 
@@ -7,7 +7,6 @@ function statusLabel(value){return String(value||"UNKNOWN").replace(/_/g," ")}
 export default function KcbBankTransferWorkspace(){
  const[connection,setConnection]=useState(null),[eligibleSheets,setEligibleSheets]=useState([]),[batches,setBatches]=useState([]),[transfers,setTransfers]=useState({}),[reconciliations,setReconciliations]=useState([]);
  const[accessDeclaration,setAccessDeclaration]=useState(null),[declarationAccepted,setDeclarationAccepted]=useState(false);
- const reminderDispatchStarted=useRef(false);
  const[paymentSheetId,setPaymentSheetId]=useState(""),[statementReference,setStatementReference]=useState(""),[csvText,setCsvText]=useState("");
  const[confirmingBatch,setConfirmingBatch]=useState(null),[confirmationPhrase,setConfirmationPhrase]=useState("");
  const[loading,setLoading]=useState(true),[busy,setBusy]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState("");
@@ -36,10 +35,7 @@ export default function KcbBankTransferWorkspace(){
     request("/api/kcb-bank-transfer/reconciliations")
    ]);
    setConnection(status);setEligibleSheets(sheetResult.sheets||[]);setBatches(batchResult.batches||[]);setReconciliations(reconciliationResult.reconciliations||[]);
-   if(!reminderDispatchStarted.current){
-    reminderDispatchStarted.current=true;
-    request("/api/kcb-bank-transfer/reminders/dispatch",{method:"POST",body:{}}).catch(()=>{});
-   }
+   if(!silent)request("/api/kcb-bank-transfer/reminders/dispatch",{method:"POST",body:{}}).catch(()=>{});
   }catch(e){setError(e?.message||"Unable to load KCB Bank Transfer workspace.");}
   finally{if(!silent)setLoading(false);}
  },[request]);
