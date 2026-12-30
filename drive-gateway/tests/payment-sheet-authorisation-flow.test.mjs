@@ -5,6 +5,14 @@ import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 import {PDFDocument} from "pdf-lib";
 
+test("authoriser selection does not send; only the explicit requester send action delivers the link",async()=>{
+ const {meta,service}=await setup();let sends=0;
+ const resolution={authorised:true,uid:"ed-1",email:"ed@example.org",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1"};
+ await service.assignAuthoriser({id:ID,actor:{uid:"requester-1"},email:"ed@example.org",reason:"Select the current ED",authoriserResolution:resolution,sendLink:async()=>{sends++;return{accepted:true};},appUrl:"https://irpa.example.org"});
+ assert.equal(sends,0);assert.equal((await meta.get("paymentSheets",ID)).authoriserLinkDeliveryStatus,"NOT_SENT");
+ const sent=await service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},authoriserResolution:resolution,sendLink:async message=>{sends++;assert.equal(message.email,"ed@example.org");return{accepted:true};},appUrl:"https://irpa.example.org"});
+ assert.equal(sends,1);assert.equal(sent.authoriserLinkDeliveryStatus,"SENT");
+});
 test("authoriser receives complete signed payment documents and payment particulars after declaration",async()=>{
  const {service}=await setup(),result=await service.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority});
  assert.match(await sha256Hex(result.bytes),/^[a-f0-9]{64}$/);
@@ -117,7 +125,7 @@ test("authoriser can decide only complete signed rows and records the authority 
  const {meta,service}=await setup();
  const result=await service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},
   authority,
-  signature:DRAWN_SIGNATURE,
+  signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",
   decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
  });
  assert.equal(result.ok,true);
@@ -142,7 +150,7 @@ test("Finance output includes only AUTHORISED rows and excludes rejected signer 
  await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[
   {signerId:"row-1",decision:"AUTHORISED"}
  ]});
- await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,decisions:[
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[
   {signerId:"row-2",decision:"REJECTED",reason:"Supporting detail is incomplete."}
  ]});
  const bytes=await service.financePdf({id:ID,actor:{uid:"finance-1"}});
@@ -154,11 +162,11 @@ test("Finance output includes only AUTHORISED rows and excludes rejected signer 
 test("rejection requires a reason and keeps the other signer row independent",async()=>{
  const {meta,service}=await setup();
  await assert.rejects(()=>service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
-  signature:DRAWN_SIGNATURE,
+  signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",
   decisions:[{signerId:"row-1",decision:"REJECTED",reason:"  "}]
  }),error=>error.code==="PAYMENT_SHEET_REJECTION_REASON_REQUIRED");
  await service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
-  signature:DRAWN_SIGNATURE,
+  signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",
   decisions:[{signerId:"row-1",decision:"REJECTED",reason:"Signature does not match the required declaration."}]
  });
  const stored=await meta.get("paymentSheets",ID);
@@ -171,10 +179,10 @@ test("a delegate may authorise on a current ED-issued delegation without a hard-
  const {meta,service}=await setup(record({authoriserEmail:"alternate@example.org",authoriserUid:"alternate-1",authoriserAuthorityRole:"ED Delegate",authoriserDelegationId:"grant-1",authoriserAccessDeclaration:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT,actorUid:"alternate-1",acceptedAt:"2026-12-27T08:30:00.000Z"}}));
  const delegatedAuthority={uid:"alternate-1",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-1",delegationId:"grant-1"};
  await service.authoriseRows({id:ID,actor:{uid:"alternate-1",email:"alternate@example.org",emailVerified:true},authority:delegatedAuthority,
-  signature:DRAWN_SIGNATURE,decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
+  signature:DRAWN_SIGNATURE,signatureProfileUid:"alternate-1",signatureProfileUid:"alternate-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
  });
  const result=await service.authoriseRows({id:ID,actor:{uid:"alternate-1",email:"alternate@example.org",emailVerified:true},authority:delegatedAuthority,
-  signature:DRAWN_SIGNATURE,decisions:[{signerId:"row-2",decision:"REJECTED",reason:"Supporting particulars are inconsistent."}]
+  signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-2",decision:"REJECTED",reason:"Supporting particulars are inconsistent."}]
  });
  const stored=await meta.get("paymentSheets",ID);
  assert.equal(result.status,"PARTIALLY_AUTHORISED");
@@ -186,7 +194,7 @@ test("a delegate may authorise on a current ED-issued delegation without a hard-
 test("requester self-authorisation is rejected even when the requester claims the ED authority",async()=>{
  const {service}=await setup(record({authoriserUid:"requester-1",authoriserEmail:"requester@example.org"}));
  await assert.rejects(()=>service.authoriseRows({  id:ID,actor:{uid:"requester-1",email:"requester@example.org",emailVerified:true},
-  authority:{...authority,uid:"requester-1",edUid:"requester-1"},signature:DRAWN_SIGNATURE,
+  authority:{...authority,uid:"requester-1",edUid:"requester-1"},signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",
   decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
  }),error=>error.code==="PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
 
@@ -206,7 +214,7 @@ test("unsigned, flagged, unconfirmed and hashless rows cannot be authorised",asy
   const rows=record();rows.signers[0]={...rows.signers[0],...changes};
   const {service}=await setup(rows);
   await assert.rejects(()=>service.authoriseRows({   id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
-   signature:DRAWN_SIGNATURE,
+   signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",
    decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
   }),error=>error.code==="PAYMENT_SHEET_ROW_NOT_READY_FOR_AUTHORISATION");
  }
@@ -219,7 +227,7 @@ test("authorisation fails closed when a stored signer PDF hash no longer matches
  const original=storage.objs.get(stored);
  original.bytes=new TextEncoder().encode("%PDF-1.4\\nTAMPERED\\n%%EOF");
  await assert.rejects(()=>service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
-  signature:DRAWN_SIGNATURE,
+  signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",
   decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
  }),error=>error.code==="PAYMENT_SHEET_SIGNED_DOCUMENT_HASH_MISMATCH");
  const after=await meta.get("paymentSheets",ID);
@@ -236,19 +244,19 @@ test("structured Payment Sheets cannot be marked PAID or interpreted as payment 
 test("the new authorisation operation rejects pre-Stage-2 PDF/masking records",async()=>{
  const legacy=record();delete legacy.confidentialityDeclaration;
  const {service}=await setup(legacy);
- await assert.rejects(()=>service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
+ await assert.rejects(()=>service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
  }),error=>error.code==="PAYMENT_SHEET_STAGE2_RECORD_REQUIRED");
 });
 
 test("duplicate rows and already-decided rows cannot be processed twice",async()=>{
  const {service}=await setup();
  await assert.rejects(()=>service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
-  signature:DRAWN_SIGNATURE,
+  signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",
   decisions:[{signerId:"row-1",decision:"AUTHORISED"},{signerId:"row-1",decision:"REJECTED",reason:"duplicate"}]
  }),error=>error.code==="PAYMENT_SHEET_ONE_ROW_AT_A_TIME");
- await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
  await assert.rejects(()=>service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,
-  signature:DRAWN_SIGNATURE,
+  signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",
   decisions:[{signerId:"row-1",decision:"REJECTED",reason:"second decision"}]
  }),error=>error.code==="PAYMENT_SHEET_ROW_NOT_READY_FOR_AUTHORISATION");
 });
@@ -257,7 +265,7 @@ test("Gateway authorisation uses only the authenticated UID's active saved Signa
  const {meta,storage}=await setup();
  await meta.update("signatureProfiles","ed-1",{uid:"other-user",email:"ed@example.org",status:"Active"});
  const ctx={firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},authenticate:async()=>({uid:"ed-1",email:"ed@example.org",emailVerified:true}),verifyFreshEmail:async user=>user,resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-1"?authority:null,corsHeaders:()=>({})};
- const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{method:"POST",headers:{"content-type":"application/json","Authorization":"Bearer synthetic-id-token"},body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE})}),ctx);
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{method:"POST",headers:{"content-type":"application/json","Authorization":"Bearer synthetic-id-token"},body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1"})}),ctx);
  assert.equal(response.status,403);assert.equal((await response.json()).code,"PAYMENT_SHEET_SIGNATURE_PROFILE_REQUIRED");assert.equal((await meta.get("paymentSheets",ID)).signers[0].status,"SIGNED");
 });
 test("the Gateway exposes pending per-row authorisation tasks only to a current resolved authoriser",async()=>{
@@ -332,17 +340,17 @@ test("the Gateway authorisation route requires a signed-in selected current auth
   }),ctxFor({uid:"ed-1",email:"ed@example.org",emailVerified:true}));
   assert.equal(legacySignedIn.status,405,"a signed-in account still cannot use the former bearer authoriser POST route");
  const anonymous=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
-  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE})
+  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1"})
  }),ctxFor(null));
  assert.equal(anonymous.status,401);
  assert.equal((await meta.get("paymentSheets",ID)).signers[0].status,"SIGNED");
  const wrong=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
-  method:"POST",headers:{"content-type":"application/json","Authorization":"Bearer synthetic-id-token"},body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE})
+  method:"POST",headers:{"content-type":"application/json","Authorization":"Bearer synthetic-id-token"},body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1"})
  }),ctxFor({uid:"other-user",email:"other@example.org",emailVerified:true}));
  assert.equal(wrong.status,403);
  assert.equal((await meta.get("paymentSheets",ID)).signers[0].status,"SIGNED");
  const accepted=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
-  method:"POST",headers:{"content-type":"application/json","Authorization":"Bearer synthetic-id-token"},body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE})
+  method:"POST",headers:{"content-type":"application/json","Authorization":"Bearer synthetic-id-token"},body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1"})
  }),ctxFor({uid:"ed-1",email:"ed@example.org",emailVerified:true}));
  assert.equal(accepted.status,200);
  assert.equal((await accepted.json()).ok,true);
@@ -373,12 +381,12 @@ test("the Gateway requires sign-in before opening the complete signed document a
  assert.equal(pdf.getPageCount(),5);
  const anonymousDecision=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
   method:"POST",headers:{"content-type":"application/json"},
-  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE})
+  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1"})
  }),ctx);
  assert.equal(anonymousDecision.status,401,"the document link alone cannot authorise a payment row");
  const decision=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
   method:"POST",headers:{"content-type":"application/json","x-test-uid":"ed-1"},
-  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE})
+  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1"})
  }),ctx);
  assert.equal(decision.status,200);
  assert.equal((await meta.get("paymentSheets",ID)).signers[0].status,"AUTHORISED");
@@ -396,7 +404,7 @@ test("the Gateway rejects signed-in requester self-authorisation even if the req
  };
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
   method:"POST",headers:{"content-type":"application/json","Authorization":"Bearer synthetic-id-token"},
-  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE})
+  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1"})
  }),ctx);
  assert.equal(response.status,403);
  assert.equal((await response.json()).code,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
@@ -414,7 +422,7 @@ test("the Gateway rejects requester self-authorisation even with a valid authent
  };
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
   method:"POST",headers:{"content-type":"application/json","x-test-uid":"ed-1"},
-  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE})
+  body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1"})
  }),ctx);
  assert.equal(response.status,403);
  assert.equal((await response.json()).code,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
