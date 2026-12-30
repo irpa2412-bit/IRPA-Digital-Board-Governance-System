@@ -2,7 +2,7 @@ import * as XLSX from "xlsx";
 import JSZip from "jszip";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { encodeQrMatrix } from "./qrCode.mjs";
-import { amountInWords, IRPA_REGISTRATION_NUMBER } from "./irpaDocumentTypes.mjs";
+import { amountInWords } from "./irpaDocumentTypes.mjs";
 
 const mm = value => value * 72 / 25.4;
 const PDF_MIME = "application/pdf";
@@ -300,6 +300,7 @@ export async function buildIrpaFormWorkbook({
   const sheet = XLSX.utils.aoa_to_sheet(rows);
   sheet["!cols"] = [{ wch: 26 }, { wch: 72 }, { wch: 18 }];
   const headerRow = rows.findIndex(row => row[0] === "PARTICULARS") + 1;
+  const metadataRows = rows.slice(6, headerRow - 1).map((_, index) => index + 7);
   sheet["!merges"] = [
     { s: { r: 0, c: 0 }, e: { r: 3, c: 0 } },
     { s: { r: 5, c: 0 }, e: { r: 5, c: 1 } }
@@ -324,7 +325,6 @@ export async function buildIrpaFormWorkbook({
     Company: "Improvement of Rangeland in Pastoral Areas (IRPA)"
   };
   const baseBytes = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
-  const metadataRows = rows.slice(6, headerRow - 1).map((_, index) => index + 7);
   return brandXlsxWorkbook(baseBytes, headerRow, metadataRows, fieldRows, footerRows, verificationUrl || qrValue);
 }
 
