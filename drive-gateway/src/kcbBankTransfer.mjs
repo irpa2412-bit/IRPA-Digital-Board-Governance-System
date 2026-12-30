@@ -203,13 +203,30 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
   const config = readConfig(env);
   const secret = () => String(env.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY || "");
   const clock = () => new Date(now());
-  const finance = async actor => typeof actor?.uid === "string" && actor.uid &&
+  const financeIdentity = actor => typeof actor?.uid === "string" && actor.uid &&
     typeof actor?.email === "string" && actor.email &&
-    typeof actor?.emailVerified === "boolean" && actor.emailVerified &&
-    typeof env.resolvePaymentFinanceAuthority === "function" &&
-    await env.resolvePaymentFinanceAuthority(actor, "Finance") === true;
+    typeof actor?.emailVerified === "boolean" && actor.emailVerified;
+  const finance = async actor => {
+    if (!financeIdentity(actor)) return false;
+    if (typeof env.resolvePaymentFinanceAuthority === "function" &&
+        await env.resolvePaymentFinanceAuthority(actor, "Finance") === true) return true;
+    const operator = await firestore.get(COLLECTIONS.operators, String(actor.uid));
+    if (!operator || String(operator.email || "").toLowerCase() !== String(actor.email).toLowerCase()) return false;
+    if (operator.status === "PENDING_2FA" && String(actor.firebaseClaims?.signInSecondFactor || "").trim()) {
+      operator.status = "ACTIVE";
+      operator.permissionsActivated = true;
+      operator.authorityActivated = false;
+      operator.activatedAt = clock().toISOString();
+      operator.activatedByUid = String(actor.uid);
+      await firestore.update(COLLECTIONS.operators, String(actor.uid), operator);
+      await appendAudit(String(actor.uid), "KCB_BANK_OPERATOR_2FA_ACTIVATED", actor, { factor: String(actor.firebaseClaims.signInSecondFactor).slice(0, 40) });
+    }
+    return operator.status === "ACTIVE" && operator.permissionsActivated === true &&
+      operator.authorityActivated === false && Array.isArray(operator.capabilities) &&
+      operator.capabilities.includes("BANK_OPERATIONS");
+  };
   const requireFinance = async actor => {
-    if (!(await finance(actor))) throw fail("This action is restricted to an active, authenticated IRPA Finance office user.", 403, "KCB_FINANCE_ACCESS_FORBIDDEN");
+    if (!(await finance(actor))) throw fail("Active Finance office authority or an ED-granted bank-system operator assignment is required.", 403, "KCB_FINANCE_ACCESS_FORBIDDEN");
   };
   const appendAudit = async (recordId, event, actor, details = {}) => {
     const item = { id: crypto.randomUUID(), recordId, event, actorUid: String(actor?.uid || ""), at: clock().toISOString(), ...details };
@@ -663,6 +680,75 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       await requireFinance(actor);
       const rows = await firestore.list(COLLECTIONS.reconciliations, "bank", "KCB Bank Tanzania", 100);
       return rows.slice(-100).reverse().map(item => ({ id: item.id, ...(item.summary || {}) }));
+    },
+    async listBankOperations({ actor }) {
+      const [signatories, operators] = await Promise.all([
+        firestore.list(COLLECTIONS.signatories, "bank", "KCB Bank Tanzania", 100),
+        firestore.list(COLLECTIONS.operators, "sourcePortal", "ADMINISTRATIVE_PROFILES", 100)
+      ]);
+      return {
+        signatories: signatories.slice(-100).reverse().map(({ id, fullName, email, employeeUid, bankAccountReference, mandateDescription, status, bankMandateVerified, effectiveFrom, effectiveTo, createdAt }) =>
+          ({ id, fullName, email, employeeUid, bankAccountReference, mandateDescription, status, bankMandateVerified, effectiveFrom, effectiveTo, createdAt })),
+        operators: operators.slice(-100).reverse().map(({ uid, email, displayName, capabilities, status, permissionsActivated, createdAt, revokedAt }) =>
+          ({ uid, email, displayName, capabilities, status, permissionsActivated, createdAt, revokedAt }))
+      };
+    },
+    async addBankSignatory({ actor, body }) {
+      const fullName = clean(body?.fullName).slice(0, 160);
+      const email = clean(body?.email).toLowerCase().slice(0, 254);
+      const employeeUid = clean(body?.employeeUid).slice(0, 128);
+      const bankAccountReference = clean(body?.bankAccountReference).slice(0, 120);
+      const mandateDescription = clean(body?.mandateDescription).slice(0, 500);
+      const effectiveFrom = clean(body?.effectiveFrom).slice(0, 10);
+      const effectiveTo = clean(body?.effectiveTo).slice(0, 10);
+      if (!fullName || !mandateDescription || !effectiveFrom || (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))) {
+        throw fail("Provide a signatory name, mandate scope, effective date and a valid email when supplied.", 400, "BANK_SIGNATORY_FIELDS_INVALID");
+      }
+      const id = crypto.randomUUID();
+      const record = {
+        id, bank: "KCB Bank Tanzania", fullName, email: email || null, employeeUid: employeeUid || null,
+        bankAccountReference: bankAccountReference || null, mandateDescription, effectiveFrom, effectiveTo: effectiveTo || null,
+        status: "PENDING_BANK_VERIFICATION", bankMandateVerified: false, operationalAuthority: false,
+        sourcePortal: "ADMINISTRATIVE_PROFILES", createdByUid: String(actor.uid), createdAt: clock().toISOString()
+      };
+      await firestore.create(COLLECTIONS.signatories, id, record);
+      await appendAudit(id, "KCB_BANK_SIGNATORY_PROPOSED", actor, { fullName, employeeUid: employeeUid || null, status: record.status });
+      return { ok: true, signatory: record };
+    },
+    async addBankOperator({ actor, body }) {
+      const uid = clean(body?.uid).slice(0, 128);
+      if (!uid) throw fail("A verified IRPA officer UID is required.", 400, "BANK_OPERATOR_UID_REQUIRED");
+      if (typeof env.verifyBankOperatorIdentity !== "function") throw fail("Officer identity verification is unavailable.", 503, "BANK_OPERATOR_IDENTITY_CHECK_UNAVAILABLE");
+      const identity = await env.verifyBankOperatorIdentity(uid);
+      if (uid === String(actor.uid)) throw fail("The ED cannot grant bank-system operator access to their own account.", 403, "BANK_OPERATOR_SELF_GRANT_FORBIDDEN");
+      const existing = await get(COLLECTIONS.operators, uid);
+      if (existing?.status === "ACTIVE" || existing?.status === "PENDING_2FA") throw fail("This officer already has an active or pending bank-operator assignment.", 409, "BANK_OPERATOR_ALREADY_ASSIGNED");
+      const record = {
+        uid, email: identity.email, displayName: identity.displayName || clean(body?.displayName).slice(0, 160),
+        capabilities: ["BANK_OPERATIONS"], status: "PENDING_2FA", permissionsActivated: false, authorityActivated: false,
+        sourcePortal: "ADMINISTRATIVE_PROFILES", createdByUid: String(actor.uid), createdAt: clock().toISOString()
+      };
+      await firestore.create(COLLECTIONS.operators, uid, record);
+      await appendAudit(uid, "KCB_BANK_OPERATOR_GRANTED_PENDING_2FA", actor, { operatorEmail: record.email, capabilities: record.capabilities });
+      return { ok: true, operator: record };
+    },
+    async revokeBankOperator({ actor, uid, reason }) {
+      const record = await get(COLLECTIONS.operators, uid);
+      if (!record || ["REVOKED", "EXPIRED"].includes(record.status)) throw fail("An active bank-system operator assignment was not found.", 404, "BANK_OPERATOR_NOT_FOUND");
+      record.status = "REVOKED"; record.permissionsActivated = false; record.revokedAt = clock().toISOString();
+      record.revokedByUid = String(actor.uid); record.revocationReason = clean(reason).slice(0, 500);
+      await save(COLLECTIONS.operators, uid, record);
+      await appendAudit(uid, "KCB_BANK_OPERATOR_REVOKED", actor, { reason: record.revocationReason });
+      return { ok: true, operator: { uid, status: record.status, permissionsActivated: false } };
+    },
+    async revokeBankSignatory({ actor, id, reason }) {
+      const record = await get(COLLECTIONS.signatories, id);
+      if (!record || record.status === "REVOKED") throw fail("A bank signatory record was not found.", 404, "BANK_SIGNATORY_NOT_FOUND");
+      record.status = "REVOKED"; record.operationalAuthority = false; record.revokedAt = clock().toISOString();
+      record.revokedByUid = String(actor.uid); record.revocationReason = clean(reason).slice(0, 500);
+      await save(COLLECTIONS.signatories, id, record);
+      await appendAudit(id, "KCB_BANK_SIGNATORY_REVOKED", actor, { reason: record.revocationReason });
+      return { ok: true, signatory: { id, status: record.status, operationalAuthority: false } };
     }
   });
 }
