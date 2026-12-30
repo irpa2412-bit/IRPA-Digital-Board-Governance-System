@@ -48,6 +48,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Set up Java for Firebase emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
       - name: Install root dependencies
         run: npm ci
       - name: no-undef lint
