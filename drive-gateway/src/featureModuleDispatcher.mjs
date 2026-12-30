@@ -75,6 +75,9 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
     list: async (collection, ...args) => base.firestore.list(assertCollection(module, collection), ...args),
     create: async (collection, id, fields) => base.firestore.create(assertCollection(module, collection), id, fields),
     update: async (collection, id, fields, mask) => base.firestore.update(assertCollection(module, collection), id, fields, mask),
+    ...(module.name === "procurement" && typeof base.firestore.nextNumber === "function"
+      ? { nextNumber: (...args) => base.firestore.nextNumber(...args) }
+      : {}),
     ...(module.name === "payment-sheet" ? { delete: async (collection, id) => {
       const name=assertCollection(module,collection);
       if(name!=="paymentSheets"||typeof base.firestore.delete!=="function"){
