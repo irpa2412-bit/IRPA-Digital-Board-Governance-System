@@ -63,7 +63,9 @@ test("stored stamp status uses the same enabled state set after upload and on lo
 test("browser can read the enabled field used by both the stamp label and document-stamping gate", async () => {
   const gatewayIndex = await readFile(new URL("../drive-gateway/src/index.js", import.meta.url), "utf8");
   const documentStampRoutes = await readFile(new URL("../drive-gateway/src/documentStampRoutes.mjs", import.meta.url), "utf8");
-  assert.match(gatewayIndex, /Access-Control-Expose-Headers": "x-irpa-stamp-enabled, x-irpa-stamp-sha256"/);
+  const exposedHeaders = (gatewayIndex.match(/"Access-Control-Expose-Headers": "([^"]+)"/)?.[1] || "").toLowerCase().split(",").map(header => header.trim());
+  assert.ok(exposedHeaders.includes("x-irpa-stamp-enabled"), "CORS keeps the stamp enabled response header exposed");
+  assert.ok(exposedHeaders.includes("x-irpa-stamp-sha256"), "CORS keeps the stamp digest response header exposed");
   assert.ok(page.includes('setStampEnabled(response.headers.get("x-irpa-stamp-enabled")==="true")'));
   assert.ok(page.includes('<strong>{stampExists?(stampEnabled?"Enabled":"Disabled"):"No stored image"}</strong>'));
   assert.match(gatewayRoutes, /x-irpa-stamp-enabled": current\.enabled === true \? "true" : "false"/);
