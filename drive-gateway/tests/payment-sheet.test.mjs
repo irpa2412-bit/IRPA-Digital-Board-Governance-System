@@ -633,6 +633,14 @@ test("structured Payment Sheet creation calculates totals and stores signer-isol
  assert.equal(record.signingMode,"PARALLEL");
  assert.equal(record.paymentSheetDeclaration.accepted,true);
  assert.equal(record.paymentSheetDeclaration.actorUid,"structured-owner");
+ assert.equal(record.requesterIdentity.name,"Synthetic IRPA Requester");
+ assert.equal(record.requesterIdentity.title,"Finance Personnel");
+ assert.equal(record.requesterIdentity.uid,"structured-owner");
+ assert.equal(record.requesterIdentity.signatureProfileUid,"structured-owner");
+ assert.equal(record.requesterIdentity.signatureType,"SAVED_PROFILE");
+ const requesterSignatureAsset=await storage.get(record.requesterIdentity.signatureStorageId);
+ assert.ok(requesterSignatureAsset instanceof Uint8Array);
+ assert.equal(await sha256Hex(requesterSignatureAsset),record.requesterIdentity.signatureHash);
   assert.equal(record.confidentialityLevel,undefined,"new structured Payment Sheets do not carry a confidentiality classification");
  assert.ok(record.audit.some(event=>event.event==="PAYMENT_SHEET_DECLARATION_ACCEPTED"));
  assert.equal(record.signers[0].signatureField.page,1);
