@@ -8,7 +8,7 @@ const fixturePassword = "FixtureOnly-Password-2026!";
 
 async function assertWorkspacePaneRibbonsVisible(page, module) {
   const workspace = page.locator("[data-active-portal-content]:visible").first();
-  const ribbons = workspace.locator("[data-irpa-pane-collapse-ribbon]");
+  const ribbons = workspace.locator("[data-irpa-pane-collapse-ribbon]:visible");
   const count = await ribbons.count();
   if (module === "Documents") {
     expect(count, "Documents Portal must expose its workspace collapse/expand ribbons").toBeGreaterThan(0);
