@@ -61,6 +61,10 @@ const HASH="a".repeat(64);
 const DRAWN_SIGNATURE_DATA_URL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
 const DRAWN_SIGNATURE={type:"drawn",value:DRAWN_SIGNATURE_DATA_URL};
 const authority={uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null,displayName:"Test Executive Director",appointmentTitle:"Executive Director"};
+async function installRequesterSignatureProfile(meta,uid,email){
+ const bytes=Uint8Array.from(atob(DRAWN_SIGNATURE_DATA_URL.slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
+ await meta.create("signatureProfiles",uid,{uid,email,status:"Active",signatureUrl:DRAWN_SIGNATURE_DATA_URL,signatureSha256:await sha256Hex(bytes)});
+}
 function record(overrides={}){
  return {
   id:ID,documentType:"PAYMENT_SHEET",requesterUid:"requester-1",documentOwnerUid:"requester-1",authoriserEmail:"ed@example.org",authoriserStatus:"ASSIGNED",authoriserUid:"ed-1",authoriserAccessDeclaration:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT,actorUid:"ed-1",acceptedAt:"2026-12-27T08:30:00.000Z"},
@@ -146,7 +150,7 @@ test("Finance handoff blocks authorised rows without verified requester and auth
   const {meta,service}=await setup();
   await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
   const stored=await meta.get("paymentSheets",ID);
-  if(missing==="requester")delete stored.requesterIdentity;
+  if(missing==="requester")stored.requesterIdentity=null;
   else stored.signers[0].authorisation.authoriserSignatureStorageId="missing-private-signature-asset";
   await meta.update("paymentSheets",ID,stored);
   const tasks=await service.financeTasks({actor:{uid:"finance-1"}});
@@ -407,7 +411,7 @@ test("the Gateway requires sign-in before opening the complete signed document a
  assert.equal(fullPdf.status,200);
  assert.equal(fullPdf.headers.get("content-type"),"application/pdf");
  const pdf=await PDFDocument.load(new Uint8Array(await fullPdf.arrayBuffer()));
- assert.equal(pdf.getPageCount(),5);
+ assert.equal(pdf.getPageCount(),7,"structured Payment Sheet review PDF includes the requester and pending authoriser reference pages");
  const anonymousDecision=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
   method:"POST",headers:{"content-type":"application/json"},
   body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1"})
