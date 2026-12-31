@@ -1,8 +1,6 @@
 name: CI Failure Highlighter
 
 on:
-  push:
-    branches: [main]
   workflow_run:
     workflows:
       - "Authenticated Cross-Portal Browser Fixture"
@@ -31,15 +29,11 @@ permissions:
   contents: read
 
 jobs:
-  noop:
-    if: ${{ github.event_name == 'push' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Record intentional push and recursion no-op
-        run: echo "No report collection is required for a main push or the highlighter/consolidated-register recursion guard."
-
   collect:
-    if: ${{ github.event_name == 'workflow_run' }}
+    # workflow_run cannot filter on conclusion at the event level. Skip all
+    # successful completions here so they consume no runner time and do not
+    # fan out into log collection, reruns, artifacts or PR comments.
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
