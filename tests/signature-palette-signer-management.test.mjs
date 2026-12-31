@@ -1,4 +1,5 @@
 import test from "node:test";
+import "../drive-gateway/tests/payment-sheet-authorisation-flow.test.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
