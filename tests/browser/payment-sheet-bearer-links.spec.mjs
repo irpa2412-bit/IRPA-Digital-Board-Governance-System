@@ -41,13 +41,13 @@ test("a selected signed-in authoriser confirms a signature and decides one payee
  let decisionRequest=null;
  await page.route("**/api/payment-sheets/authorisation-tasks",async route=>{
   const tasks=decisionRequest?[]:[{
-   id:"PAY-test1234",title:"Field allowance",period:"December 2026",status:"AWAITING_AUTHORISATION",
+   id:"PAY-test1234",title:"Field allowance",period:"December 2026",status:"AWAITING_AUTHORISATION",requesterIdentity:{name:"Test Requester",title:"Programme Officer"},
    rows:[
     {signerId:"row-one",signerName:"Payee One",amount:90000,currency:"TZS",signedAt:"2026-12-28T06:00:00.000Z",canDecide:true},
     {signerId:"row-two",signerName:"Payee Two",amount:120000,currency:"TZS",signedAt:"2026-12-28T06:05:00.000Z",canDecide:true}
    ]
   }];
-  await route.fulfill({status:200,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:true,authority:{authorityRole:"ED Delegate",capacity:"DELEGATE"},tasks})});
+  await route.fulfill({status:200,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:true,authority:{displayName:"Test Authoriser",appointmentTitle:"ED Delegate",authorityRole:"ED Delegate",capacity:"DELEGATE"},tasks})});
  });
  const reviewPdf=await PDFDocument.create({updateMetadata:false});
  reviewPdf.addPage([612,792]).drawText("Complete signed Payment Sheet review copy",{x:40,y:740,size:14});
@@ -68,22 +68,25 @@ test("a selected signed-in authoriser confirms a signature and decides one payee
  await expect(page.locator('iframe[title="Complete signed Payment Sheet PAY-test1234"]')).toBeVisible();
  await pane.getByLabel("Decision for Payee One").selectOption("AUTHORISED");
  await pane.getByLabel("Decision for Payee Two").selectOption("REJECTED");
+ await expect(pane.getByLabel("Decision for Payee One")).toHaveValue("");
+ await expect(pane.getByLabel("Decision for Payee Two")).toHaveValue("REJECTED");
+ await expect(pane).toContainText("Only one signed payee row may be selected at a time.");
  await pane.getByLabel("Rejection reason for Payee Two").fill("Supporting particulars need correction.");
- await page.getByRole("button",{name:"Submit selected decision"}).click();
- await expect(pane.getByRole("alert")).toContainText("one signed payee row at a time");
- expect(decisionRequest).toBeNull();
- await pane.getByLabel("Decision for Payee Two").selectOption("");
- await page.getByRole("button",{name:"Draw my signature"}).click();
- const canvas=page.getByLabel("Draw signature"),bounds=await canvas.boundingBox();
- expect(bounds).toBeTruthy();
- await page.mouse.move(bounds.x+20,bounds.y+bounds.height/2);
- await page.mouse.down();
- await page.mouse.move(bounds.x+100,bounds.y+bounds.height/2-18,{steps:5});
- await page.mouse.move(bounds.x+190,bounds.y+bounds.height/2+6,{steps:5});
- await page.mouse.up();
- await page.getByRole("button",{name:"Confirm Signature"}).click();
+ await pane.getByLabel("Decision for Payee One").selectOption("AUTHORISED");
+ await expect(pane.getByLabel("Decision for Payee Two")).toHaveValue("");
+ await expect(pane.getByLabel("Decision for Payee One")).toHaveValue("AUTHORISED");
+ await page.getByRole("button",{name:"Confirm my saved signature"}).click();
+ await expect(page.getByRole("dialog",{name:"Confirm saved authoriser signature"})).toBeVisible();
+ await page.getByRole("button",{name:"Confirm saved signature"}).click();
  await expect(pane.getByText("Signature confirmed for this decision.")).toBeVisible();
- await page.getByRole("button",{name:"Submit selected decision"}).click();
+ await page.getByRole("button",{name:"Review decision"}).click();
+ const finalReview=pane.getByRole("region",{name:"Final authorisation review"});
+ await expect(finalReview).toBeVisible();
+ await expect(finalReview).toContainText("Requester: Test Requester · Programme Officer");
+ await expect(finalReview).toContainText("Authoriser: Test Authoriser · ED Delegate (DELEGATE)");
+ await expect(finalReview.getByText("Payee row: Payee One")).toBeVisible();
+ await expect(finalReview.getByText("Decision: AUTHORISED")).toBeVisible();
+ await page.getByRole("button",{name:"Confirm and record decision"}).click();
  await expect.poll(()=>decisionRequest).not.toBeNull();
  expect(decisionRequest.headers.authorization).toMatch(/^Bearer\s+/i);
  expect(decisionRequest.headers["x-payment-session"]).toBeUndefined();

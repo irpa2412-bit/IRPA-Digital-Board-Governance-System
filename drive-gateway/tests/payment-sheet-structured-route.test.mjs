@@ -4,6 +4,11 @@ import {readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
 
 const sha256Hex=bytes=>createHash("sha256").update(bytes).digest("hex");
+const TEST_SIGNATURE_DATA_URL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+async function installRequesterSignatureProfile(meta,uid,email){
+ const bytes=Buffer.from(TEST_SIGNATURE_DATA_URL.slice("data:image/png;base64,".length),"base64");
+ await meta.create("signatureProfiles",uid,{uid,email,status:"Active",signatureUrl:TEST_SIGNATURE_DATA_URL,signatureSha256:sha256Hex(bytes)});
+}
 import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 
@@ -13,12 +18,13 @@ test("an unassigned authoriser never blocks payee invitations",async()=>{
   firestore:meta,storage,
   authenticate:async()=>({uid:"ordinary-member",email:"member@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
-  resolvePaymentSheetRequester:async user=>user?.uid==="ordinary-member"?{active:true,role:"Member",sourceCollection:"members"}:{active:false},
+  resolvePaymentSheetRequester:async user=>user?.uid==="ordinary-member"?{active:true,role:"Member",sourceCollection:"members",displayName:"Ordinary Member",appointmentTitle:"Member"}:{active:false},
   resolvePaymentSheetAuthoriserEmail:async()=>({authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"}),
   corsHeaders:()=>({}),paymentSheetEncryptionKey:secret,paymentSheetActualDataGate:async()=>false,
   appUrl:"https://irpa.example.org",
   mailer:{sendPaymentSheetLink:async message=>{mail.push(message);return{accepted:true};}}
  };
+ await installRequesterSignatureProfile(meta,"ordinary-member","member@example.org");
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({
    documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"ordinary-member",authoriserEmail:"unknown@example.org",title:"Field allowance",period:"December 2026",
@@ -51,17 +57,17 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   "delegate-uid":{uid:"delegate-uid",email:"delegate@example.org",emailVerified:true},
   "dio-uid":{uid:"dio-uid",email:"dio@example.org",emailVerified:true}
  };
- const authority={uid:"ed-uid",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid",delegationId:null};
+ const authority={uid:"ed-uid",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid",delegationId:null,displayName:"Synthetic Executive Director",appointmentTitle:"Executive Director"};
  let delegationActive=true;
  const ctx={
   firestore:meta,
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   authenticate:async request=>{const uid=request.headers.get("x-test-uid");return uid?identities[uid]||null:null;},
   verifyFreshEmail:async user=>user,
-  resolvePaymentSheetRequester:async user=>user?.registeredRole?{active:true,role:user.registeredRole,sourceCollection:user.registerSourceCollection||"employees"}:{active:false},
+  resolvePaymentSheetRequester:async user=>user?.registeredRole?{active:true,role:user.registeredRole,sourceCollection:user.registerSourceCollection||"employees",displayName:"Synthetic Requester",appointmentTitle:user.registeredRole}:{active:false},
   resolvePaymentSheetAuthoriserEmail:async email=>email==="ed@example.org"?{authorised:true,status:"ASSIGNED",uid:"ed-uid",email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid"}:email==="delegate@example.org"?{authorised:true,status:"ASSIGNED",uid:"delegate-uid",email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"},
   resolvePaymentOversightAuthority:async user=>user?.uid==="ed-uid"?"Executive Director":user?.uid==="dio-uid"?"Director Internal Oversight":null,
-    resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-uid"?authority:user?.uid==="delegate-uid"&&delegationActive?{uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:null,
+    resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-uid"?authority:user?.uid==="delegate-uid"&&delegationActive?{uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation",displayName:"Synthetic Delegate",appointmentTitle:"Programme Officer"}:null,
   resolvePaymentSheetAuthoriserUid:async uid=>!delegationActive?null:uid==="delegate-uid"?{uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:uid==="ed-uid"?authority:null,
   resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").toLowerCase()==="ed@example.org"?{authorised:true,email:"ed@example.org",uid:"ed-uid",authorityRole:"Executive Director",edUid:"ed-uid",delegationId:null}:String(email||"").toLowerCase()==="delegate@example.org"?{authorised:true,email:"delegate@example.org",uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,email:String(email||"").toLowerCase(),reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
   paymentSheetEncryptionKey:secret,
@@ -72,6 +78,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  };
  const DRAWN_SIGNATURE="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
  const savedProfileBytes=Buffer.from(DRAWN_SIGNATURE.split(",")[1],"base64");
+ await installRequesterSignatureProfile(meta,"requester-uid","requester@example.org");
  await meta.create("signatureProfiles","delegate-uid",{uid:"delegate-uid",email:"delegate@example.org",status:"Active",signatureUrl:DRAWN_SIGNATURE,signatureSha256:sha256Hex(savedProfileBytes)});
  await meta.create("signatureProfiles","ed-uid",{uid:"ed-uid",email:"ed@example.org",status:"Active",signatureUrl:DRAWN_SIGNATURE,signatureSha256:sha256Hex(savedProfileBytes)});
  const call=(path,{method="GET",user="requester-uid",body,sessionToken}={})=>{
@@ -385,7 +392,7 @@ test("a signed-in account without an active Member or Employee register record c
 test("the superseded PDF/raster-masking preparation route is retired for all callers",async()=>{
  const ctx={
   authenticate:async()=>({uid:"ordinary-member",email:"member@example.org",emailVerified:true}),
-  resolvePaymentSheetRequester:async()=>({active:true,role:"IT Specialist",sourceCollection:"employees"}),
+  resolvePaymentSheetRequester:async()=>({active:true,role:"IT Specialist",sourceCollection:"employees",displayName:"Synthetic Requester",appointmentTitle:"IT Specialist"}),
   corsHeaders:()=>({})
  };
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/prepare",{method:"POST",body:""}),ctx);
@@ -476,7 +483,7 @@ test("an undelegated authoriser nomination does not block payee or requester inv
   firestore:meta,storage,
   authenticate:async()=>({uid:"requester-uid",email:"requester@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
-  resolvePaymentSheetRequester:async()=>({active:true,role:"IT Specialist",sourceCollection:"employees"}),
+  resolvePaymentSheetRequester:async()=>({active:true,role:"IT Specialist",sourceCollection:"employees",displayName:"Synthetic Requester",appointmentTitle:"IT Specialist"}),
   resolvePaymentSheetAuthoriserEmail:async email=>email==="alternate@example.org"
    ?{authorised:true,status:"ASSIGNED",uid:"alternate-uid",email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"payment-sheet-grant"}
    :{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
@@ -485,6 +492,7 @@ test("an undelegated authoriser nomination does not block payee or requester inv
   mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}},
   corsHeaders:()=>({})
  };
+ await installRequesterSignatureProfile(meta,"requester-uid","requester@example.org");
  const declaration={accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"};
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
   method:"POST",headers:{"content-type":"application/json"},
@@ -524,12 +532,13 @@ test("a Payment Sheet can be created without preselecting an authoriser",async()
   firestore:meta,storage,
   authenticate:async()=>({uid:"requester-uid",email:"requester@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
-  resolvePaymentSheetRequester:async()=>({active:true,role:"IT Specialist",sourceCollection:"employees"}),
+  resolvePaymentSheetRequester:async()=>({active:true,role:"IT Specialist",sourceCollection:"employees",displayName:"Synthetic Requester",appointmentTitle:"IT Specialist"}),
   resolvePaymentSheetAuthoriserEmail:async()=>({authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_INVALID"}),
   paymentSheetActualDataGate:async()=>false,
   mailer:{sendPaymentSheetLink:async message=>{mail.push(message);return{accepted:true};}},
   corsHeaders:()=>({})
  };
+ await installRequesterSignatureProfile(meta,"requester-uid","requester@example.org");
  const declaration={accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"};
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
   method:"POST",headers:{"content-type":"application/json"},
@@ -543,4 +552,23 @@ test("a Payment Sheet can be created without preselecting an authoriser",async()
  assert.equal(record.authoriserEmail,"");
  assert.deepEqual(await meta.list("paymentSheets").then(rows=>rows.map(row=>row.id)),[created.id]);
  assert.equal(mail.length,0,"no authoriser notification is sent during creation");
+});
+
+test("structured Payment Sheet creation fails closed without the requester's active Signature Profile",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),secret=Buffer.alloc(32,10).toString("base64url");
+ const ctx={
+  firestore:meta,storage,
+  authenticate:async()=>({uid:"requester-uid",email:"requester@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentSheetRequester:async()=>({active:true,role:"IT Specialist",sourceCollection:"employees",displayName:"Synthetic Requester",appointmentTitle:"IT Specialist"}),
+  paymentSheetEncryptionKey:secret,paymentSheetActualDataGate:async()=>false,corsHeaders:()=>({})
+ };
+ const declaration={accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"};
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
+  method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",paymentSheetDeclaration:declaration,signers:[{email:"payee@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:2}]})
+ }),ctx);
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).code,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_REQUIRED");
+ assert.deepEqual(await meta.list("paymentSheets"),[],"no payment sheet is created without verified requester signature evidence");
 });

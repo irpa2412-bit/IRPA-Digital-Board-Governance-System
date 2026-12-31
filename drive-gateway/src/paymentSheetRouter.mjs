@@ -22,7 +22,9 @@ async function requireRegisteredRequester(ctx,user){
  if(typeof ctx.resolvePaymentSheetRequester!=="function")throw fail("The active Member/Employee register resolver is unavailable.",503,"PAYMENT_SHEET_REQUESTER_REGISTER_UNAVAILABLE");
  const registered=await ctx.resolvePaymentSheetRequester(user);
  if(registered?.active!==true)throw fail("An active IRPA Member or Employee register record is required to prepare and send a Payment Sheet.",403,"PAYMENT_SHEET_REQUESTER_REGISTER_REQUIRED");
- return {...user,paymentSheetRequesterRole:String(registered.role|| (registered.sourceCollection==="employees"?"Employee":"Member")),paymentSheetRequesterSource:String(registered.sourceCollection||"")};
+ const name=String(registered.displayName||"").trim(),title=String(registered.appointmentTitle||registered.role||"").trim();
+ if(!name||!title)throw fail("The requester’s current Employee/Member Register name and official title must be available for the payment audit reference.",409,"PAYMENT_SHEET_REQUESTER_IDENTITY_UNAVAILABLE");
+ return {...user,paymentSheetRequesterRole:String(registered.role|| (registered.sourceCollection==="employees"?"Employee":"Member")),paymentSheetRequesterSource:String(registered.sourceCollection||""),paymentSheetRequesterName:name,paymentSheetRequesterTitle:title};
 }
 function serviceFor(ctx){
  const meta={get:(collection,id)=>ctx.firestore.get(collection,id),list:(collection,field,value,limit)=>ctx.firestore.list(collection,field,value,limit??(collection==="paymentSheets"?5000:100)),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record),delete:(collection,id)=>{if(collection!=="paymentSheets"||typeof ctx.firestore.delete!=="function")throw fail("Only owner-approved TRIAL payment-sheet records can be deleted.",403,"PAYMENT_SHEET_TRIAL_CLEANUP_UNAVAILABLE");return ctx.firestore.delete(collection,id);}};
@@ -130,11 +132,12 @@ export async function handlePaymentSheetRoute(request,ctx){
       status:String(record.status||""),
       dataMode:String(record.dataMode||record.recordOrigin||""),
       temporaryAccessExpiresAt:authoriserExpiryFor(record),
-      rows:visible.map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),amount:row.amount,currency:row.currency,signedAt:row.signedAt||null,decision:row.status,decidedAt:row.authorisation?.decidedAt||row.decisionAt||null,canDecide:row.status==="SIGNED"}))
+      requesterIdentity:record.requesterIdentity?{name:record.requesterIdentity.name,title:record.requesterIdentity.title,email:record.requesterIdentity.email}:null,
+      rows:visible.map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),amount:row.amount,currency:row.currency,signedAt:row.signedAt||null,decision:row.status,decidedAt:row.authorisation?.decidedAt||row.decisionAt||null,authorisationComment:row.authorisation?.reason||row.rejectionReason||"",authoriserName:row.authorisation?.authoriserName||"",authoriserTitle:row.authorisation?.authoriserTitle||"",canDecide:row.status==="SIGNED"}))
      };
     })
     .filter(task=>task.rows.length>0&&(task.rows.some(row=>row.canDecide)||Number.isFinite(Date.parse(task.temporaryAccessExpiresAt||""))&&(ctx.clock?.()||new Date()).getTime()<Date.parse(task.temporaryAccessExpiresAt)));
-   return json({ok:true,authority:{role:authority.authorityRole,capacity:authority.capacity},tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+   return json({ok:true,authority:{role:authority.authorityRole,capacity:authority.capacity,displayName:authority.displayName,appointmentTitle:authority.appointmentTitle},tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
     if(authoriserOpenMatch&&method!=="GET"){
     await requireFreshUser(ctx,request);
@@ -201,7 +204,14 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);
    const requester=await requireRegisteredRequester(ctx,user);
    let body;try{body=await request.json();}catch{throw fail("Structured payment-sheet entries are invalid.");}
-   const result=await service.createStructured({input:body,requester});
+   const profile=await ctx.firestore.get("signatureProfiles",String(user.uid));
+   if(!profile||String(profile.uid||"")!==String(user.uid)||String(profile.email||"").trim().toLowerCase()!==String(user.email||"").trim().toLowerCase()||String(profile.status||"").toLowerCase()!=="active")throw fail("An active Signature Profile owned by the signed-in requester UID is required for the payment audit reference.",403,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_REQUIRED");
+   const signatureUrl=String(profile.signatureUrl||"");
+   if(!/^data:image[/]png;base64,[A-Za-z0-9+/]+={0,2}$/.test(signatureUrl)||!/^[a-f0-9]{64}$/i.test(String(profile.signatureSha256||"")))throw fail("The requester's saved Signature Profile specimen is invalid.",403,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_INVALID");
+   const signatureBytes=Uint8Array.from(atob(signatureUrl.slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
+   if(await sha256Hex(signatureBytes)!==String(profile.signatureSha256).toLowerCase())throw fail("The requester's saved Signature Profile hash does not match.",403,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_HASH_MISMATCH");
+   const requesterIdentity={uid:String(user.uid),email:String(user.email).trim().toLowerCase(),name:requester.paymentSheetRequesterName,title:requester.paymentSheetRequesterTitle,sourceCollection:requester.paymentSheetRequesterSource};
+   const result=await service.createStructured({input:body,requester,requesterIdentity,requesterSignature:{profileUid:String(profile.uid),value:signatureUrl,sha256:String(profile.signatureSha256).toLowerCase()}});
    return json(result,201,{"cache-control":"no-store",...headers});
   }
   if(method==="POST"&&preparePath){
