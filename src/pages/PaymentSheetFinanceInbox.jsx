@@ -11,7 +11,15 @@ function handoffLabel(status){
  if(status==="READY_FOR_PAYMENT")return "READY FOR PAYMENT";
  if(status==="PARTIALLY_READY")return "PARTIALLY READY";
  if(status==="AWAITING_MOBILE_VERIFICATION")return "AWAITING MOBILE VERIFICATION";
+ if(status==="BLOCKED_IDENTITY_REFERENCE")return "BLOCKED — IDENTITY REFERENCE REQUIRED";
  return String(status||"ROUTING CHECK");
+}
+function identityReferenceLabel(reason){
+ if(reason==="REQUESTER_IDENTITY_REFERENCE_MISSING")return "Requester name, official title or register reference is missing.";
+ if(reason==="REQUESTER_SIGNATURE_REFERENCE_INVALID")return "Requester saved signature is missing or failed integrity verification.";
+ if(reason==="AUTHORISER_IDENTITY_REFERENCE_MISSING")return "Authoriser name, official title or Signature Profile reference is missing.";
+ if(reason==="AUTHORISER_SIGNATURE_REFERENCE_INVALID")return "Authoriser saved signature is missing or failed integrity verification.";
+ return "Requester or authoriser identity/signature evidence is incomplete; payment is held.";
 }
 export default function PaymentSheetFinanceInbox(){
  const [tasks,setTasks]=useState([]),[loading,setLoading]=useState(true),[busyId,setBusyId]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState("");
@@ -63,7 +71,7 @@ export default function PaymentSheetFinanceInbox(){
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
   <div className="table-wrapper"><table><thead><tr><th>Payment Sheet</th><th>Period</th><th>Authorised / ready rows</th><th>Authorised amount</th><th>Ready amount</th><th>Finance handoff</th><th>Document</th></tr></thead><tbody>
-   {loading?<tr><td colSpan="7">Loading Finance Payment Sheets…</td></tr>:error&&!tasks.length?<tr><td colSpan="7">Inbox unavailable — resolve the authentication or Gateway error above before treating this register as empty.</td></tr>:tasks.length?tasks.map(task=><tr key={task.id}><td><strong>{task.title||"Payment Sheet"}</strong><div className="table-subtext">{task.id}</div><span className="status-badge">{task.status}</span></td><td>{task.period||"—"}</td><td><strong>{Number(task.readyRows||0)} / {Number(task.authorisedRows||0)}</strong><div className="table-subtext">{Number(task.awaitingMobileVerificationRows||0)} awaiting mobile verification</div></td><td>{money(task.totalAuthorisedAmount,task.currency)}</td><td>{money(task.totalReadyAmount,task.currency)}</td><td><span className="status-badge">{handoffLabel(task.financeHandoffStatus||task.handoffStatus)}</span><div className="table-subtext">{task.destinationOffice||"Finance"} · {task.destinationQueue||"AUTHORISED_PAYMENT_SHEETS"}</div></td><td><button type="button" className="secondary-button" disabled={Boolean(busyId)||Number(task.readyRows||0)===0} onClick={()=>download(task.id)}>{busyId===task.id?"Preparing PDF…":Number(task.readyRows||0)===0?"Awaiting verification":"Download authorised PDF"}</button></td></tr>):<tr><td colSpan="7">No authorised Payment Sheets are currently assigned to the Finance office.</td></tr>}
+   {loading?<tr><td colSpan="7">Loading Finance Payment Sheets…</td></tr>:error&&!tasks.length?<tr><td colSpan="7">Inbox unavailable — resolve the authentication or Gateway error above before treating this register as empty.</td></tr>:tasks.length?tasks.map(task=><tr key={task.id}><td><strong>{task.title||"Payment Sheet"}</strong><div className="table-subtext">{task.id}</div><span className="status-badge">{task.status}</span></td><td>{task.period||"—"}</td><td><strong>{Number(task.readyRows||0)} / {Number(task.authorisedRows||0)}</strong><div className="table-subtext">{task.identityReferenceComplete===false?identityReferenceLabel(task.identityReferenceBlockReason):`${Number(task.awaitingMobileVerificationRows||0)} awaiting mobile verification`}</div></td><td>{money(task.totalAuthorisedAmount,task.currency)}</td><td>{money(task.totalReadyAmount,task.currency)}</td><td><span className="status-badge">{handoffLabel(task.financeHandoffStatus||task.handoffStatus)}</span><div className="table-subtext">{task.identityReferenceComplete===false?"No payment action is allowed until the audit references are restored.":`${task.destinationOffice||"Finance"} · ${task.destinationQueue||"AUTHORISED_PAYMENT_SHEETS"}`}</div></td><td><button type="button" className="secondary-button" disabled={Boolean(busyId)||Number(task.readyRows||0)===0} onClick={()=>download(task.id)}>{busyId===task.id?"Preparing PDF…":Number(task.readyRows||0)===0?"Awaiting verification":"Download authorised PDF"}</button></td></tr>):<tr><td colSpan="7">No authorised Payment Sheets are currently assigned to the Finance office.</td></tr>}
   </tbody></table></div>
  </section>;
 }
