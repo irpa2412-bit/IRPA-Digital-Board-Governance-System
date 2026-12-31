@@ -847,7 +847,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         batch.rejectedByUid = String(actor.uid);
         batch.rejectedAt = batch.dioCheckedAt;
       } else {
-        batch.status = "APPROVED";
+        batch.status = "AWAITING_FINAL_AUTHORIZATION";
         batch.approvalSnapshotHash = await approvedBatchSnapshotHash(batch);
       }
       for (const transferId of batch.transferIds || []) {
@@ -867,6 +867,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     },
     async initiateBatch({ actor, batchId }) {
       await requireFinance(actor);
+      throw fail("Transfer dispatch is reserved to the Executive Director's final authorisation. Finance must not initiate a separate bank transaction.", 403, "KCB_ED_RESERVED_FINAL_DISPATCH");
       const batch = await get(COLLECTIONS.batches, batchId);
       if (!batch) throw fail("KCB transfer batch was not found.", 404, "KCB_BATCH_NOT_FOUND");
       if (batch.status !== "APPROVED") throw fail("Only an independently checked batch can be initiated.", 409, "KCB_BATCH_NOT_CHECKED");
@@ -900,9 +901,9 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       const executiveDirector = await requireExecutiveDirectorHolder(actor);
       const batch = await get(COLLECTIONS.batches, batchId);
       if (!batch) throw fail("KCB transfer batch was not found.", 404, "KCB_BATCH_NOT_FOUND");
-      if (batch.status !== "AWAITING_FINAL_AUTHORIZATION") throw fail("The batch must complete its separate Finance checking and initiation stages before ED authorisation.", 409, "KCB_FINAL_AUTHORIZATION_REQUIRED");
-      const priorActors = [batch.createdByUid, batch.checkedByUid || batch.approvedByUid, batch.dioCheckedByUid, batch.initiatedByUid].map(String);
-      if (!batch.initiatedByUid || !batch.dioCheckedByUid || priorActors.includes(String(actor.uid))) throw fail("The ED vote-holder must be a distinct person, separate from the preparer, senior Finance verifier, DIO checker and transfer initiator.", 403, "KCB_ED_VOTE_HOLDER_NOT_INDEPENDENT");
+      if (batch.status !== "AWAITING_FINAL_AUTHORIZATION" && batch.status !== "AUTHORISED_FOR_BANK_INITIATION") throw fail("The batch must complete Finance preparation, senior Finance verification and DIO checking before ED authorisation and dispatch.", 409, "KCB_FINAL_AUTHORIZATION_REQUIRED");
+      const priorActors = [batch.createdByUid, batch.checkedByUid || batch.approvedByUid, batch.dioCheckedByUid].map(String);
+      if (!batch.dioCheckedByUid || priorActors.includes(String(actor.uid))) throw fail("The ED must be a distinct person, separate from the Finance preparer, senior Finance verifier and DIO checker.", 403, "KCB_ED_VOTE_HOLDER_NOT_INDEPENDENT");
       if (executiveDirector.authorityDelegationVerified === true || String(executiveDirector.authorityCapacity || "").toLowerCase() !== "holder") throw fail("An ED delegate or alternate cannot cast the reserved Executive Director payment vote.", 403, "KCB_ED_DELEGATE_CANNOT_CAST_FINAL_VOTE");
       const requiredPhrase = "SEND " + String(batch.reference) + " " + String(batch.totalAmount) + " " + String(batch.currency);
       if (clean(confirmationPhrase) !== requiredPhrase) throw fail("Final authorisation confirmation is required. Review the payees and enter the exact batch reference, total and currency confirmation phrase.", 409, "KCB_TRANSFER_CONFIRMATION_REQUIRED");
@@ -914,7 +915,9 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         if (signedHash !== transfer.sourceSignedHash || archiveHash !== transfer.sourceArchiveHash || Number(row.particularsVersion || 0) !== Number(transfer.particularsVersion || 0) || Number(row.amount) !== Number(transfer.amount) || String(row.currency || sheet.currency || "TZS").toUpperCase() !== transfer.currency) throw fail("A source payment row changed after the batch was checked. No bank request was sent; reject and rebuild the batch.", 409, "KCB_SOURCE_CHANGED_AFTER_APPROVAL");
       }
       batch.authorisedByUid = String(actor.uid);
-      batch.authorisedAt = clock().toISOString();
+      batch.authorisedAt = batch.authorisedAt || clock().toISOString();
+      batch.initiatedByUid = String(actor.uid);
+      batch.initiatedAt = batch.initiatedAt || batch.authorisedAt;
       batch.authoriserRole = "Executive Director";
       batch.authoriserCapacity = "HOLDER";
       batch.authoritySourceCollection = executiveDirector.authoritySourceCollection || null;
@@ -931,16 +934,17 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         authorityVerificationMethod: batch.authorityVerificationMethod, transferCount: batch.transferCount,
         totalAmount: batch.totalAmount, currency: batch.currency, bankRequestSent: false
       });
-      await notifyBatchParticipants(batch, { eventKey: "ED_FINAL_AUTHORISATION_RECORDED" });
-      return { ok: true, bankRequestSent: false, batch: summaryBatch(batch) };
+      await notifyBatchParticipants(batch, { eventKey: "ED_FINAL_AUTHORISATION_RECORDED_DISPATCHING" });
+      return await this.submitBatch({ actor, batchId });
     },
     async submitBatch({ actor, batchId }) {
-      await requireFinance(actor);
+      const executiveDirector = await requireExecutiveDirectorHolder(actor);
       const batch = await get(COLLECTIONS.batches, batchId);
       if (!batch) throw fail("KCB transfer batch was not found.", 404, "KCB_BATCH_NOT_FOUND");
-      if (batch.status !== "AUTHORISED_FOR_BANK_INITIATION" || !batch.edFinalVote || !batch.authorisedByUid) throw fail("Only an ED-authorised batch may be submitted by a separate authorised Finance bank operator.", 409, "KCB_ED_AUTHORISATION_REQUIRED");
-      const priorActors = [batch.createdByUid, batch.checkedByUid || batch.approvedByUid, batch.initiatedByUid, batch.authorisedByUid].map(String);
-      if (priorActors.includes(String(actor.uid))) throw fail("The bank initiator must be distinct from the preparer, checker, transfer initiator and ED authoriser.", 403, "KCB_BANK_INITIATOR_NOT_INDEPENDENT");
+      if (batch.status !== "AUTHORISED_FOR_BANK_INITIATION" || !batch.edFinalVote || !batch.authorisedByUid) throw fail("Only the current ED office-holder can dispatch an ED-authorised batch to KCB.", 409, "KCB_ED_AUTHORISATION_REQUIRED");
+      if (String(actor.uid) !== String(batch.authorisedByUid) || executiveDirector.authorityCapacity === "delegate") throw fail("The authenticated ED office-holder who gave final authorisation must be the dispatching authority.", 403, "KCB_ED_DISPATCHER_MISMATCH");
+      const priorActors = [batch.createdByUid, batch.checkedByUid || batch.approvedByUid, batch.dioCheckedByUid].map(String);
+      if (priorActors.includes(String(actor.uid))) throw fail("The ED disburser must be distinct from the Finance preparer, senior Finance verifier and DIO checker.", 403, "KCB_ED_DISPATCH_NOT_INDEPENDENT");
       if (!batch.approvalSnapshotHash || await approvedBatchSnapshotHash(batch) !== batch.approvalSnapshotHash) throw fail("The authorised transfer instructions changed. No bank request was sent; the batch is locked for review.", 409, "KCB_APPROVED_BATCH_CHANGED");
       if (!config.contractReady) throw fail("KCB has not yet supplied the subscribed Tanzania Funds Transfer API contract. No bank request was sent.", 503, "KCB_BUNI_TRANSFER_CONTRACT_REQUIRED");
       if (!publicConnectionStatus(config).oauthReady) throw fail("KCB BUNI OAuth credentials and endpoints are not ready. No bank request was sent.", 503, "KCB_BUNI_OAUTH_NOT_CONFIGURED");
