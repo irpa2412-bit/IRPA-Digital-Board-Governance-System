@@ -206,12 +206,17 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   const tokenParts=invitationToken.slice("irpa-payment-signer.".length).split(".");
   assert.equal(tokenParts.length,3,"payment signer invitation contains sheet, signer and existing email-link token");
   const token=tokenParts.join(".");
+  const signingFlowStartedAt=performance.now();
   const openStartedAt=performance.now();
   const opened=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/open",{method:"POST",body:{token}});
   assert.equal(opened.status,200);
   assertUnder45Seconds("payee invitation link opening",openStartedAt);
   const openedData=await opened.json();
   assert.equal(openedData.signer.sessionExpiresAt,null,"a redeemed payee session remains active until submission or revocation");
+  const copyStartedAt=performance.now();
+  const privateCopy=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/copy.pdf",{method:"GET",user:null,sessionToken:openedData.signer.sessionToken});
+  assert.equal(privateCopy.status,200);
+  assertUnder45Seconds("private signer-copy retrieval",copyStartedAt);
   const initialClock=syntheticClock;
   syntheticClock=new Date(syntheticClock.getTime()+2*60*60*1000);
   const particularsStartedAt=performance.now();
@@ -238,6 +243,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   const signedRecord=await meta.get("paymentSheets",sheetId);
   assert.equal(signedRecord.signers.find(item=>item.signerId===row.signerId)?.sessionTokenStatus,"used");
   assert.equal(signedRecord.signers.find(item=>item.signerId===row.signerId)?.sessionTokenHash,null);
+  assertUnder45Seconds("complete payee link-to-submission process",signingFlowStartedAt);
   syntheticClock=initialClock;
   const persistedNotice=signedRecord.signers.find(item=>item.signerId===row.signerId)?.requesterNotice;
   assert.equal(persistedNotice?.status,expectedRequesterNoticeStatus,"the SMTP result is retained against the signed payee row without undoing the signature");
