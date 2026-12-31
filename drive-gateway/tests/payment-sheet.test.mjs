@@ -765,6 +765,39 @@ test("payment invitation is a no-login bearer token scoped to one payee row and 
  await assert.rejects(()=>service.openSigner({id:expiredId,signerId:"row-expired",token:expiredId+".row-expired."+expiredSecret}),error=>error.code==="PAYMENT_SHEET_INVITATION_EXPIRED");
 });
 
+test("an opened payee signing session remains active past invitation expiry until submission or revocation",async()=>{
+ let clock=new Date("2026-12-27T12:00:00.000Z");
+ const meta=memoryMeta(),storage=memoryStorage(),id="PAY-SESSION-LIFETIME-1234",signerId="row-one",bearerSecret="f".repeat(64);
+ const copyBytes=await sourcePdf(1),copyHash=await sha256Hex(copyBytes);
+ const copy=await storage.put({path:"payment-sheets/"+id+"/signers/"+signerId+"/private.pdf",bytes:copyBytes,contentType:"application/pdf"});
+ const email="long-session-payee@example.org";
+ await meta.create("paymentSheets",id,{
+  id,documentType:"PAYMENT_SHEET",recordOrigin:"TRIAL",environment:"TRIAL",trialData:true,fixture:true,fixtureRunId:"payment-sheet-unbounded-session",
+  requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",originalHash:copyHash,originalStorageId:copy.id,
+  audit:[],signerCopies:[{signerId,storageId:copy.id,copyHash,originalHash:copyHash}],
+  signers:[{signerId,email,uid:null,status:"SENT",invitationStatus:"SENT",paymentMethod:"bank_account",amount:125000,currency:"TZS",
+   tokenHash:await sha256Hex(new TextEncoder().encode(bearerSecret)),emailHash:await sha256Hex(new TextEncoder().encode(email)),
+   emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(clock.getTime()+60_000).toISOString(),
+   emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
+ });
+ const service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret},now:()=>new Date(clock)});
+ const bearerToken=id+"."+signerId+"."+bearerSecret;
+ const opened=await service.openSigner({id,signerId,token:bearerToken});
+ assert.equal(opened.signer.sessionExpiresAt,null,"a redeemed signer session has no idle expiry");
+ const afterIdle=new Date("2029-12-27T12:00:00.000Z");
+ assert.ok(afterIdle.getTime()>Date.parse(new Date(clock.getTime()+60_000).toISOString()),"the original invitation is expired before the resumed session is used");
+ clock=afterIdle;
+ const resumedCopy=await service.signerCopyForSession({id,signerId,sessionToken:opened.signer.sessionToken});
+ assert.equal(await sha256Hex(resumedCopy.bytes),copyHash,"the same active session can reopen its assigned signer copy after long idle time");
+ const saved=await service.saveParticulars({id,signerId,sessionToken:opened.signer.sessionToken,particulars:{paymentMethod:"bank_account",bankName:"Synthetic Bank",accountName:"Long Session Payee",accountNumber:"123456789"}});
+ assert.equal(saved.ok,true,"the same session can save particulars after the original invitation expiry");
+ const persisted=await meta.get("paymentSheets",id);
+ assert.equal(persisted.signers[0].sessionTokenStatus,"active");
+ assert.equal(persisted.signers[0].sessionExpiresAt,null);
+ assert.ok(persisted.signers[0].particularsCiphertext,"the saved particulars remain encrypted");
+ await assert.rejects(()=>service.openSigner({id,signerId,token:bearerToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_LINK_REDEEMED","the one-time invitation is not reusable to create another session");
+});
+
 test("a redeemed payee session cannot submit particulars for a different existing payee row",async()=>{
  const now=new Date("2026-12-27T12:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
  const id="PAY-ROW-ISOLATION-1234",signerId="row-one",secret="d".repeat(64);
