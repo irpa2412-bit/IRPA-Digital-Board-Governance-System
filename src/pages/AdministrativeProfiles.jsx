@@ -249,7 +249,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      if(subjectUid===uid||clean(record.email).toLowerCase()===clean(auth.currentUser?.email).toLowerCase())throw new Error("Profile owners cannot access their own administrative profile or archive.");
      const refDoc=doc(db,"administrativeProfiles",id);
      const base={
-       recordType:type,subjectRecordId:record.id,subjectUid,uid:subjectUid,subjectEmail:clean(record.email).toLowerCase(),
+       recordType:type,subjectRecordId:record.id,subjectUid,uid:subjectUid,ownerUid:subjectUid,firebaseUid:subjectUid,subjectEmail:clean(record.email).toLowerCase(),
        particulars:clean(record.name),physicalAddress:clean(record.address||record.physicalAddress),
        postalAddress:clean(record.postalAddress),emailAddress:clean(record.email).toLowerCase(),phone:clean(record.phone),
        registrationNumber:clean(type==="EMPLOYEE"?record.employeeNumber:record.memberNumber),
@@ -265,9 +265,9 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      await runArchiveStage("PROFILE_CREATE_IF_MISSING",()=>createAdministrativeProfileIfMissing(refDoc,{...base,createdByUid:uid,archiveStatus:"NOT_PROVISIONED"}));
      const snap=await runArchiveStage("PROFILE_READ_AFTER_CREATE",()=>getDoc(refDoc));
      if(!snap.exists())throw new Error("The administrative profile was not readable after the create-only write. Check the existing Firestore read rule; no rules were changed.");
-     const storedUid=clean(snap.data()?.subjectUid);
-     if(storedUid&&storedUid!==subjectUid&&storedUid!==clean(record.id))throw new Error("This administrative profile is linked to a different registered UID. Automatic correction is blocked pending identity-conflict review.");
-     if(storedUid!==subjectUid)await runArchiveStage("REGISTERED_UID_RECONCILIATION",()=>setDoc(refDoc,{subjectUid,uid:subjectUid,uidReconciledAt:serverTimestamp(),uidReconciliationSource:type==="BOARD_MEMBER"?"members":"employees"},{merge:true}));
+     const storedUid=clean(snap.data()?.subjectUid||snap.data()?.uid||snap.data()?.firebaseUid||snap.data()?.ownerUid);
+     if(storedUid&&storedUid!==subjectUid)throw new Error("This administrative profile is linked to a different Firebase owner UID. Automatic correction is blocked pending identity-conflict review.");
+     if(!storedUid)await runArchiveStage("REGISTERED_UID_RECONCILIATION",()=>setDoc(refDoc,{subjectUid,uid:subjectUid,ownerUid:subjectUid,firebaseUid:subjectUid,uidReconciledAt:serverTimestamp(),uidReconciliationSource:type==="BOARD_MEMBER"?"members":"employees"},{merge:true}));
      const latest=await runArchiveStage("PROFILE_READ_AFTER_RECONCILIATION",()=>getDoc(refDoc));
      const value={id,...latest.data()};
      setSelectedProfile(value);
