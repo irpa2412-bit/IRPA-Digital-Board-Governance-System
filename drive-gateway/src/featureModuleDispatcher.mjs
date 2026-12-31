@@ -19,6 +19,7 @@ const MODULES = [
     prefix: "/api/payment-sheets",
     flag: "PAYMENT_SHEET_MODULE_ENABLED",
     collections: ["paymentSheets", "paymentSheets_audit"],
+    getOnlyCollections: ["signatureProfiles"],
     readStoragePaths: ["payment-sheets/"],
     writeStoragePaths: ["payment-sheets/"],
     handle: handlePaymentSheetRoute
@@ -56,11 +57,19 @@ const MODULES = [
   }
 ];
 
-function assertCollection(module, collection) {
+function assertCollection(module, collection, operation) {
   const name = String(collection || "");
-  if (!module.collections.includes(name)) {
+  const fullyDeclared = module.collections.includes(name);
+  const getOnlyDeclared = (module.getOnlyCollections || []).includes(name);
+  if (!fullyDeclared && !getOnlyDeclared) {
     const error = new Error("Feature module Firestore collection is not declared: " + name);
     error.code = "FEATURE_MODULE_COLLECTION_FORBIDDEN";
+    error.status = 403;
+    throw error;
+  }
+  if (getOnlyDeclared && operation !== "get") {
+    const error = new Error("Feature module Firestore operation is not declared: " + String(operation || "unknown") + " " + name);
+    error.code = "FEATURE_MODULE_COLLECTION_OPERATION_FORBIDDEN";
     error.status = 403;
     throw error;
   }
@@ -71,15 +80,15 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
   const module = MODULES.find(item => item.name === moduleName);
   if (!module) throw new Error("Unknown feature module context.");
   const firestore = Object.freeze({
-    get: async (collection, id) => base.firestore.get(assertCollection(module, collection), id),
-    list: async (collection, ...args) => base.firestore.list(assertCollection(module, collection), ...args),
-    create: async (collection, id, fields) => base.firestore.create(assertCollection(module, collection), id, fields),
-    update: async (collection, id, fields, mask) => base.firestore.update(assertCollection(module, collection), id, fields, mask),
+    get: async (collection, id) => base.firestore.get(assertCollection(module, collection, "get"), id),
+    list: async (collection, ...args) => base.firestore.list(assertCollection(module, collection, "list"), ...args),
+    create: async (collection, id, fields) => base.firestore.create(assertCollection(module, collection, "create"), id, fields),
+    update: async (collection, id, fields, mask) => base.firestore.update(assertCollection(module, collection, "update"), id, fields, mask),
     ...(module.name === "procurement" && typeof base.firestore.nextNumber === "function"
       ? { nextNumber: (...args) => base.firestore.nextNumber(...args) }
       : {}),
     ...(module.name === "payment-sheet" ? { delete: async (collection, id) => {
-      const name=assertCollection(module,collection);
+      const name=assertCollection(module,collection,"delete");
       if(name!=="paymentSheets"||typeof base.firestore.delete!=="function"){
         const error=new Error("Payment-sheet cleanup may delete only paymentSheets records.");
         error.code="FEATURE_MODULE_DELETE_FORBIDDEN";error.status=403;throw error;
@@ -181,7 +190,8 @@ export function featureModuleRoutePrefixes() {
 }
 
 export function featureModuleContracts() {
-  return MODULES.map(({ name, prefix, flag, collections, readStoragePaths, writeStoragePaths }) => ({
-    name, prefix, flag, collections: [...collections], readStoragePaths: [...readStoragePaths], writeStoragePaths: [...writeStoragePaths]
+  return MODULES.map(({ name, prefix, flag, collections, getOnlyCollections, readStoragePaths, writeStoragePaths }) => ({
+    name, prefix, flag, collections: [...collections], getOnlyCollections: [...(getOnlyCollections || [])],
+    readStoragePaths: [...readStoragePaths], writeStoragePaths: [...writeStoragePaths]
   }));
 }
