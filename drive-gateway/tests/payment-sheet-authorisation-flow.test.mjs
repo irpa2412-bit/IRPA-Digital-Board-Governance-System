@@ -82,7 +82,7 @@ test("authoriser selection does not send; only the explicit requester send actio
  assert.equal(sends,0);assert.equal((await meta.get("paymentSheets",ID)).authoriserLinkDeliveryStatus,"NOT_SENT");
  const sent=await service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},signerIds:["row-1"],authoriserResolution:resolution,sendLink:async message=>{sends++;assert.equal(message.email,"ed@example.org");return{accepted:true};},appUrl:"https://irpa.example.org"});
  assert.equal(sends,1);assert.equal(sent.authoriserLinkDeliveryStatus,"SENT");assert.equal(sent.resend,false);assert.deepEqual((await meta.get("paymentSheets",ID)).authoriserSubmittedSignerIds,["row-1"]);assert.equal((await meta.get("paymentSheets",ID)).signers[1].authoriserNotice.status,"NOT_SENT","unselected signed rows stay with the requester");
- const resent=await service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},authoriserResolution:resolution,sendLink:async message=>{sends++;assert.equal(message.email,"ed@example.org");assert.ok(message.link.includes("emailSignToken=irpa-payment-authoriser."));return{accepted:true};},appUrl:"https://irpa.example.org"});
+ const resent=await service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},signerIds:["row-1"],authoriserResolution:resolution,sendLink:async message=>{sends++;assert.equal(message.email,"ed@example.org");assert.ok(message.link.includes("emailSignToken=irpa-payment-authoriser."));return{accepted:true};},appUrl:"https://irpa.example.org"});
  assert.equal(sends,2,"the requester may resend the existing authoriser link while the decision is pending");
  assert.equal(resent.resend,true);assert.equal(resent.sendAttempt,2);
  const saved=await meta.get("paymentSheets",ID);assert.equal(saved.authoriserLinkDeliveryStatus,"SENT");assert.equal(saved.authoriserLinkSendAttempts,2);
@@ -285,7 +285,7 @@ test("rejection requires a reason and keeps the other signer row independent",as
 });
 
 test("a delegate may authorise on a current ED-issued delegation without a hard-coded job-title list",async()=>{
- const {meta,service}=await setup(record({authoriserEmail:"alternate@example.org",authoriserUid:"alternate-1",authoriserAuthorityRole:"ED Delegate",authoriserDelegationId:"grant-1",authoriserAccessDeclaration:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT,actorUid:"alternate-1",acceptedAt:"2026-12-27T08:30:00.000Z"}}));
+ const {meta,service}=await setup(record({authoriserEmail:"alternate@example.org",authoriserUid:"alternate-1",authoriserSubmittedSignerIds:["row-1","row-2"],authoriserAuthorityRole:"ED Delegate",authoriserDelegationId:"grant-1",authoriserAccessDeclaration:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT,actorUid:"alternate-1",acceptedAt:"2026-12-27T08:30:00.000Z"},signers:record().signers.map(row=>({...row,authoriserNotice:{...row.authoriserNotice,authoriserUid:"alternate-1",authoriserEmail:"alternate@example.org"}}))}));
  const delegatedAuthority={uid:"alternate-1",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-1",delegationId:"grant-1",displayName:"Test Payment Delegate",appointmentTitle:"Programme Officer"};
  await service.authoriseRows({id:ID,actor:{uid:"alternate-1",email:"alternate@example.org",emailVerified:true},authority:delegatedAuthority,
   signature:DRAWN_SIGNATURE,signatureProfileUid:"alternate-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]

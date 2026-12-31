@@ -180,8 +180,9 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   assert.equal(ownerLink.searchParams.get("emailSignToken"),"irpa-payment-owner."+sheetId,"the payer invitation reuses the existing email-signature route");
   assert.equal(ownerLink.searchParams.has("paymentOwnerSheet"),false,"owner invitations do not add a second direct route");
  const earlyAssignment=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"ed@example.org"}});
- assert.equal(earlyAssignment.status,409,"the requester cannot nominate an authoriser before a payee signs");
- assert.equal((await earlyAssignment.json()).code,"PAYMENT_SHEET_AUTHORISER_REASSIGN_AFTER_SIGNING");
+ assert.equal(earlyAssignment.status,200,"the requester may nominate the current ED before any payee signs");
+ assert.equal((await earlyAssignment.json()).authoriserAssigned,true,"nomination records authority but sends no link");
+ assert.equal(mail.filter(item=>item.kind==="authoriser").length,0,"pre-signature nomination does not notify the authoriser");
  let current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["SENT","SENT"]);
 
@@ -271,22 +272,22 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["SIGNED","SENT"]);
  assert.equal(current.status,"IN_PROGRESS","a partially signed structured sheet remains in progress");
- assert.equal(current.authoriserStatus,"NOT_ASSIGNED","authoriser selection has not yet occurred; payee signing continues independently");
- assert.equal(current.authoriserUid,null);
+ assert.equal(current.authoriserStatus,"ASSIGNED","the authoriser may be nominated before payee signing");
+ assert.equal(current.authoriserUid,"ed-uid");
 
  const requesterRegister=await call("/api/payment-sheets/"+sheetId+"/manage");
  assert.equal(requesterRegister.status,200);
- assert.equal((await requesterRegister.json()).canReassignAuthoriser,true,"the requester can nominate a replacement after delegation expiry without re-signing the payee row");
+ assert.equal((await requesterRegister.json()).canReassignAuthoriser,false,"the current ED is already assigned before payee signatures complete");
  const rejectedNomination=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"unknown@example.org",reason:"Try unregistered address"}});
  assert.equal(rejectedNomination.status,422,"an email not mapped to a current ED or active ED delegate cannot be selected");
  current=await meta.get("paymentSheets",sheetId);
- assert.equal(current.authoriserStatus,"NOT_ASSIGNED");
- assert.equal(current.authoriserUid,null);
+ assert.equal(current.authoriserStatus,"ASSIGNED","an invalid replacement must preserve the current ED assignment");
+ assert.equal(current.authoriserUid,"ed-uid");
  assert.deepEqual(current.authoriserBlockedEmails||[],[],"do not persist email-only nominations or blocked-email state");
  const returnedToRequester=await call("/api/payment-sheets/"+sheetId+"/collection",{user:"requester-uid"});
  assert.equal(returnedToRequester.status,200);
  const collectionData=await returnedToRequester.json();
- assert.equal(collectionData.authoriserStatus,"NOT_ASSIGNED");
+ assert.equal(collectionData.authoriserStatus,"ASSIGNED");
  assert.equal(collectionData.rows.find(row=>row.signerId===firstId).status,"SIGNED","the signed payee row returns to the requester without being reset");
  delegationActive=true;
  const assigned=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"delegate@example.org",reason:"Current ED delegation confirmed for this signed Payment Sheet."}});
