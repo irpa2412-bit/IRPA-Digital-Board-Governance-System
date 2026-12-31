@@ -252,7 +252,7 @@ export default function PaymentSheetSigningPage({signerToken="",ownerSheetId=""}
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(signer.sheetId)+"/signers/"+encodeURIComponent(signer.signerId)+"/sign",{method:"POST",headers:{"X-Payment-Session":sessionToken,"content-type":"application/json"},body:JSON.stringify({signature:{type:"drawn",value:signature},consent:true,confirmParticulars:true,particularsVersion:signer.particularsVersion}),credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true){if(data.code==="PAYMENT_PARTICULARS_CHANGED"){await refresh({silent:true});setConfirmParticulars(false);}throw new Error(data.error||"The signature was not accepted.");}
-   setSigned(true);setPdfUrl("");setSigner(value=>({...value,status:"SIGNED",signedAt:data.signedAt}));setError(data.notificationStatus==="FAILED"?"The signature was saved, but the owner notification failed. The owner collection page remains available.":"");
+   setSigned(true);setPdfUrl("");setSigner(value=>({...value,status:"SIGNED",signedAt:data.signedAt}));setError(data.notificationStatus==="FAILED"?"Your signature is saved. The requester return email was not accepted; the signed row remains available in the requester's authenticated Signature Portal inbox.":data.notificationStatus==="NOT_CONFIGURED"?"Your signature is saved. The return-email service is not configured; the signed row remains available in the requester's authenticated Signature Portal inbox.":"");
   }catch(e){setError(e?.message||"The payment-sheet signature could not be submitted.");}
   finally{setSubmitting(false);}
  };
