@@ -113,7 +113,7 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
     firestore,
     storage,
     audit: base.audit,
-    mailer: module.name === "payment-sheet" ? Object.freeze({sendInvitation: message => base.mailer?.sendPaymentSheetLink?.({email:message?.email,link:message?.link,kind:"signer"}),sendPaymentSheetLink: base.mailer?.sendPaymentSheetLink}) : module.name === "kcb-bank-transfer" ? Object.freeze({sendPaymentNotice: base.mailer?.sendPaymentNotice}) : base.mailer,
+    mailer: module.name === "payment-sheet" ? Object.freeze({sendInvitation: message => base.mailer?.sendPaymentSheetLink?.({email:message?.email,link:message?.link,kind:"signer"}),sendPaymentSheetLink: base.mailer?.sendPaymentSheetLink}) : module.name === "kcb-bank-transfer" ? Object.freeze({sendPaymentNotice: base.mailer?.sendPaymentNotice}) : Object.freeze(Object.fromEntries(Object.entries(base.mailer || {}).filter(([name]) => name !== "sendPaymentNotice"))),
     appUrl: module.name === "payment-sheet" ? base.appUrl : undefined,
     clock: base.clock,
     id: base.id,
