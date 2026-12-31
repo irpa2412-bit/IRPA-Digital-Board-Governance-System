@@ -274,7 +274,7 @@ export function createFinancialApprovalRouter(deps) {
       }
       if(String(record.status)!=="PO Generation")return json({ok:false,error:"Purchase Order generation is not open.",code:"PO_INITIATION_STAGE_CLOSED"},409,headers);
       const initiator=await assertInitiatorEligible({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",employeeId:uid,deps:resolverDeps,env});
-      await assertSelectedProcurementVendor(record,env,token);
+      await assertSelectedProcurementVendor(record,recordId,env,token);
       const response=await fetchFn("https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT_ID+"/databases/(default)/documents:beginTransaction",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({options:{readWrite:{}}})});
       if(!response.ok)throw new Error("Unable to begin the Purchase Order number transaction.");
       const {transaction}=await response.json();
