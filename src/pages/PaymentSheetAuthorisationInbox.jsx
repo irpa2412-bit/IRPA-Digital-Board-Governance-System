@@ -31,7 +31,7 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
    const profile=profileSnapshot?.exists()?profileSnapshot.data():null;
    const profileMatches=profile?.uid===user.uid&&String(profile.email||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(profile.status||"").toLowerCase()==="active"&&Boolean(profile.signatureUrl);
    const usableProfile=profileMatches?profile:null;
-   const profileError=profileReadError||(profileSnapshot?.exists()&&!profileMatches?"A saved Signature Profile exists but is not active or does not match this account. Contact the System Owner before authorising.":"");
+   const profileError=profileReadError||(profileSnapshot?.exists()&&!profileMatches?"A saved Signature Profile exists but is not active or does not match this account. Contact the System Owner before authorising.":!profileSnapshot?.exists()?"An active saved Signature Profile is required before a Payment Sheet decision can be recorded.":"");
    setSignatureProfile(usableProfile);setSignatureProfileError(profileError);
    const endpoint=sheetId?gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser/open":gateway+"/api/payment-sheets/authorisation-tasks";
     const authToken=await user.getIdToken(true);
