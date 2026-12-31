@@ -117,6 +117,15 @@ export async function handlePaymentSheetRoute(request,ctx){
     ctx.firestore.list("paymentSheets","status","PARTIALLY_AUTHORISED",100)
    ]);
    const unique=[...new Map([...inProgress,...signed,...awaiting,...authorised,...rejected,...partiallyAuthorised].map(record=>[String(record.id),record])).values()];
+   const authoriserExpiryFor=record=>{
+    const stored=Date.parse(String(record?.authoriserAccessExpiresAt||""));
+    if(Number.isFinite(stored))return new Date(stored).toISOString();
+    const rows=Array.isArray(record?.signers)?record.signers:[];
+    if(!rows.length||!rows.every(row=>["AUTHORISED","REJECTED","PAID"].includes(String(row.status))))return null;
+    const decisions=rows.map(row=>Date.parse(String(row.authorisation?.decidedAt||row.decisionAt||row.authorisedAt||"")));
+    if(decisions.some(value=>!Number.isFinite(value)))return null;
+    return new Date(Math.max(...decisions)+72*60*60*1000).toISOString();
+   };
    const tasks=unique.filter(record=>record?.documentType==="PAYMENT_SHEET"&&record.authoriserStatus==="ASSIGNED"&&String(record.authoriserUid||"")===String(user.uid||"")&&String(record.authoriserEmail||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(record.requesterUid||"")!==String(user.uid||"")&&record.authoriserAccessDeclaration?.accepted===true&&record.authoriserAccessDeclaration?.version===PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION&&String(record.authoriserAccessDeclaration?.actorUid||"")===String(user.uid||""))
     .map(record=>({
      id:String(record.id),
@@ -124,7 +133,7 @@ export async function handlePaymentSheetRoute(request,ctx){
      period:String(record.period||""),
      status:String(record.status||""),
      dataMode:String(record.dataMode||record.recordOrigin||""),
-     temporaryAccessExpiresAt:record.authoriserAccessExpiresAt||null,
+     temporaryAccessExpiresAt:authoriserExpiryFor(record),
      rows:(record.signers||[]).filter(row=>["SIGNED","AUTHORISED","REJECTED","PAID"].includes(String(row.status))&&row.confirmed===true&&row.flagged!==true)
       .map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),amount:row.amount,currency:row.currency,signedAt:row.signedAt||null,decision:row.status,canDecide:row.status==="SIGNED"}))
     }))
