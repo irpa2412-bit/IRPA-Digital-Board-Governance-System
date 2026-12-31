@@ -2078,3 +2078,11 @@ export function createPaymentSheetSelectedAuthorityVerifier({readSession,verifyA
     return {session,authority};
   };
 }
+
+/** Ensure the selected Employee appointment is the actual ED office-holder/delegate capacity resolved for payment. */
+export function assertPaymentSheetAuthoriserMatchesSelectedAuthority(session,authoriser){
+  const selected=selectedAuthorityKey(session?.authorityRole);
+  const required=authoriser?.capacity==="OFFICE_HOLDER"?"Executive Director":authoriser?.capacity==="DELEGATE"?authoriser?.appointmentTitle||"":"";
+  if(!selected||!required||selected!==selectedAuthorityKey(required))throw fail("The selected Employee appointment does not match the Executive Director or current ED-delegation appointment required for Payment Sheet authorisation.",403,"ACCESS_AUTHORITY_MISMATCH");
+  return authoriser;
+}
