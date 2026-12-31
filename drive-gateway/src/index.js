@@ -158,6 +158,49 @@ import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
 import { createPaymentSheetAuthoriserResolver, createPaymentSheetAuthoriserEmailResolver, createPaymentSheetAuthoriserUidResolver } from "./paymentSheetAuthorisation.mjs";
 
+async function resolvePaymentSeniorFinanceVerifier(env,user,preparerUid) {
+  const uid=String(user?.uid||"").trim();
+  const makerUid=String(preparerUid||"").trim();
+  if(!uid||!makerUid||uid===makerUid)return false;
+  const token=await getFirestoreAdminAccessToken(env);
+  const [activeRows,employmentRows,registrationRows]=await Promise.all([
+    getFirestoreDocumentsByField(env,"employees","status","Active",token,500),
+    getFirestoreDocumentsByField(env,"employees","employmentStatus","Active",token,500),
+    getFirestoreDocumentsByField(env,"employees","registrationStatus","Activated",token,500)
+  ]);
+  const unwrap=record=>firestoreDocumentToPlain(record)||{};
+  const rows=[...new Map([...activeRows,...employmentRows,...registrationRows]
+    .map(unwrap)
+    .filter(row=>row.uid&&row.fixture!==true&&String(row.recordOrigin||"PRODUCTION").toUpperCase()!=="TRIAL"&&row.trialData!==true&&row.isTrial!==true)
+    .map(row=>[String(row.uid),row])).values()];
+  const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
+  const financeTitles=new Set([
+    "directorfinanceadministration","directorfinanceandadministration",
+    "directoroffinanceadministration","directoroffinanceandadministration","dfa",
+    "financemanager","seniorfinanceofficer","financecontroller","headfinance",
+    "senioraccountant","accountant","financeofficer","financepersonnel"
+  ]);
+  const now=Date.now();
+  const candidates=rows.flatMap(row=>{
+    const statusValues=[row.status,row.employmentStatus,row.registrationStatus].filter(Boolean).map(value=>String(value).trim().toLowerCase());
+    const isActive=statusValues.some(value=>["active","activated","registered"].includes(value))&&!statusValues.some(value=>["inactive","suspended","former","terminated","archived"].includes(value));
+    const appointment=row.currentAppointment&&typeof row.currentAppointment==="object"?row.currentAppointment:row;
+    const title=String(appointment.title||appointment.position||appointment.designation||appointment.institutionalDesignation||row.role||row.position||"");
+    const start=Date.parse(appointment.effectiveFrom||appointment.startDate||row.appointmentStartDate||row.startDate||"");
+    const end=Date.parse(appointment.effectiveTo||appointment.endDate||row.appointmentEndDate||row.endDate||"");
+    const current=appointment.current!==false&&row.appointmentCurrent!==false&&Number.isFinite(start)&&start<=now&&(!Number.isFinite(end)||end>=now);
+    const roles=[title,row.role,row.position,row.designation,row.jobTitle,...(Array.isArray(row.roles)?row.roles:[]),...(Array.isArray(row.assignedRoles)?row.assignedRoles:[])].map(normalise);
+    if(!isActive||!current||!roles.some(role=>financeTitles.has(role)))return [];
+    const rankValue=row.seniorityRank??row.hierarchyRank??row.rank??appointment.seniorityRank??appointment.hierarchyRank??appointment.rank;
+    const rank=Number(rankValue);
+    if(!Number.isSafeInteger(rank)||rank<=0)return [{uid:String(row.uid),rank:null}];
+    return [{uid:String(row.uid),rank}];
+  }).filter(candidate=>candidate.uid!==makerUid);
+  if(!candidates.length||candidates.some(candidate=>candidate.rank===null))return false;
+  const highestRank=Math.min(...candidates.map(candidate=>candidate.rank));
+  return candidates.some(candidate=>candidate.uid===uid&&candidate.rank===highestRank);
+}
+
 async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice) {
       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
       const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
