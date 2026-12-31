@@ -7,6 +7,7 @@ const links = read("../src/firebase/workflowLinks.js");
 const authorization = read("../src/pages/AuthorizationWorkflow.jsx");
 const finance = read("../src/pages/FinancePortfolio.jsx");
 const procurement = read("../src/pages/ProcurementPortal.jsx");
+const authorizationApi = read("../src/firebase/authorizationWorkflow.js");
 
 test("central workflow links preserve bounded source context and Finance record identity", () => {
   assert.match(links, /\["financeRecordId",\s*"financeReference",\s*"Finance Portfolio"\]/);
@@ -19,6 +20,7 @@ test("Authorization and Approval pre-fills linked Finance and Procurement source
   assert.match(authorization, /f\.relatedType==="Finance"/);
   assert.match(authorization, /sourceRecordId\|\|c\.procurementId\|\|c\.financeRecordId/);
   assert.match(authorization, /requestCategory:c\.requestCategory\|\|v\.requestCategory/);
+  assert.match(authorizationApi, /"Finance Portal"/);
 });
 
 test("Finance and Procurement portals expose central Authorization and Approval entry points", () => {
