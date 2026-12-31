@@ -170,6 +170,8 @@ test("new shared text, form, table and action colour pairs meet WCAG AA", () => 
     ["#ffffff", "#075b9b"],
     ["#203e53", "#e7eff5"],
     ["#123d2c", "#ffffff"],
+    ["#ffffff", "#0f4a30"],
+    ["#123d2c", "#dcefe3"],
     ["#ffffff", "#155b3b"]
   ];
   for (const [foreground, background] of pairs) {
