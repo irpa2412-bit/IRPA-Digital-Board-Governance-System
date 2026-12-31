@@ -669,11 +669,23 @@ test("authoriser signed-out page shows the exact login prompt and withholds docu
 });
 
 
-test("authoriser link is unavailable only after every signed row is decided",async()=>{
- const completed=record({signers:record().signers.map(row=>({...row,status:"AUTHORISED"}))});
- const {service}=await setup(completed);
- await assert.rejects(()=>service.authorisationDocument({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority}),error=>error.status===410&&error.code==="PAYMENT_SHEET_AUTHORISER_REQUEST_COMPLETE");
- await assert.rejects(()=>service.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority}),error=>error.status===410&&error.code==="PAYMENT_SHEET_AUTHORISER_REQUEST_COMPLETE");
+test("completed authoriser link remains read-only for 72 hours, then expires",async()=>{
+ const decidedAt="2026-12-27T08:50:00.000Z";
+ const completed=record({signers:record().signers.map(row=>({...row,status:"AUTHORISED",authorisation:{decidedAt},decisionAt:decidedAt,authorisedAt:decidedAt}))});
+ let clock=new Date("2026-12-27T09:00:00.000Z");
+ const {service,meta}=await setup(completed,{now:()=>new Date(clock)});
+ const actor={uid:"ed-1",email:"ed@example.org"};
+ const view=await service.authorisationDocument({id:ID,actor,authority});
+ assert.equal(view.task.readOnly,true);
+ assert.equal(view.task.rows.length,2);
+ assert.ok(view.task.rows.every(row=>row.canDecide===false&&row.decision==="AUTHORISED"));
+ const pdf=await service.authorisationDocumentPdf({id:ID,actor,authority});
+ assert.ok(pdf.bytes.length>5);
+ const stored=await meta.get("paymentSheets",ID);
+ assert.equal(stored.requesterAccessExpiresAt,"2026-12-30T08:50:00.000Z");
+ clock=new Date("2026-12-30T08:50:00.001Z");
+ await assert.rejects(()=>service.authorisationDocument({id:ID,actor,authority}),error=>error.status===410&&error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ await assert.rejects(()=>service.authorisationDocumentPdf({id:ID,actor,authority}),error=>error.status===410&&error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
 });
 
 
