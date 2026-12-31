@@ -1117,6 +1117,7 @@ export async function handleKcbBankTransferRoute(request, ctx) {
   const service = createKcbBankTransferService({
     firestore: ctx.firestore, storage: ctx.storage, audit: ctx.audit,
     env: { ...ctx.kcbBuni, resolvePaymentFinanceAuthority: ctx.resolvePaymentFinanceAuthority,
+      resolvePaymentExecutiveDirectorAuthority: ctx.resolvePaymentExecutiveDirectorAuthority,
       paymentSheetActualDataGate: ctx.paymentSheetActualDataGate,
       IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY: ctx.paymentSheetEncryptionKey,
       resolvePaymentStaffEmail: ctx.resolvePaymentStaffEmail, sendPaymentNotice: ctx.mailer?.sendPaymentNotice },
