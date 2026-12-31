@@ -799,6 +799,7 @@ const readabilityOnlyFiles = new Set([
   "package.json",
   "src/App.jsx",
   "src/styles/portal-readability-standard.css",
+  "src/styles/tokens.css",
   "tests/browser/authenticated-governance-regression.spec.mjs",
   "docs/approvals.md",
   "docs/portal-protection/records/board-members-portal.json",
