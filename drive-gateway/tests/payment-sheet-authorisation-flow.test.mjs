@@ -501,11 +501,26 @@ test("requester and authoriser access expires after 72 hours while Finance archi
  await service.requesterPaymentDetailsDocument({id:ID,signerId:"row-1",actor:requester});
  const authoriserView=await service.authorisationDocument({id:ID,actor:authoriser,authority});
  assert.equal(authoriserView.task.readOnly,true);
+ const routeContext={
+  firestore:meta,
+  storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  authenticate:async()=>({uid:"ed-1",email:"ed@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentSheetAuthoriser:async()=>authority,
+  corsHeaders:()=>({})
+ };
+ const authoriserTasksResponse=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/authorisation-tasks",{headers:{Authorization:"Bearer ed"}}),routeContext);
+ assert.equal(authoriserTasksResponse.status,200);
+ const authoriserTasks=await authoriserTasksResponse.json();
+ assert.equal(authoriserTasks.tasks.length,1);
+ assert.equal(authoriserTasks.tasks[0].rows[0].canDecide,false);
+ assert.equal(authoriserTasks.tasks[0].temporaryAccessExpiresAt,expiry);
  assert.equal(authoriserView.task.rows[0].decision,"AUTHORISED");
  const authoriserPdf=await service.authorisationDocumentPdf({id:ID,actor:authoriser,authority});
  assert.ok(authoriserPdf.bytes.length>5);
  clock=new Date("2026-12-30T09:00:00.001Z");
  await assert.rejects(()=>service.requesterOverview({id:ID,actor:requester}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ await assert.rejects(()=>service.getFullSheetAsset({id:ID,user:{uid:"requester-1"},asset:"compiled"}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
  await assert.rejects(()=>service.requesterSignedDocument({id:ID,signerId:"row-1",actor:requester}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
  await assert.rejects(()=>service.requesterPaymentDetailsDocument({id:ID,signerId:"row-1",actor:requester}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
  await assert.rejects(()=>service.authorisationDocument({id:ID,actor:authoriser,authority}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
