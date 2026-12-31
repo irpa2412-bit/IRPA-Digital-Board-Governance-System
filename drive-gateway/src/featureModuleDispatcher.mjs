@@ -148,10 +148,18 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
   });
 }
 
-export async function dispatchFeatureModule(request, env, pathname = new URL(request.url).pathname, createContext, handlerOverrides = {}) {
+export async function dispatchFeatureModule(request, env, pathname = new URL(request.url).pathname, createContext, handlerOverrides = {}, getCorsHeaders = () => ({})) {
   const module = MODULES.find(item => pathname === item.prefix || pathname.startsWith(item.prefix + "/"));
   if (!module) return null;
-  if (env[module.flag] !== "true") return new Response(null, { status: 404 });
+  if (env[module.flag] !== "true") {
+    const message = module.name === "kcb-bank-transfer"
+      ? "KCB Bank Transfer module is not enabled in this environment. The Finance handoff is coded but the connection flag remains OFF."
+      : "The " + module.name + " feature module is not enabled in this environment.";
+    return Response.json({ ok: false, error: message, code: "FEATURE_MODULE_DISABLED" }, {
+      status: 404,
+      headers: { "cache-control": "no-store", ...getCorsHeaders(request) }
+    });
+  }
   try {
     if (typeof createContext !== "function") throw new Error("Feature module context factory is unavailable.");
     const baseContext = await createContext(module.name);

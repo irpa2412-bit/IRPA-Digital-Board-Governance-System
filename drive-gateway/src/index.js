@@ -1583,7 +1583,7 @@ export default {
       catch (error) { return json({ok:false,error:"Access-authority session could not be saved.",reasonCode:"ACCESS_AUTHORITY_SESSION_FAILED"},Number(error?.status)||503,corsHeaders(request)); }
     }
 
-    const featureModuleResponse = await dispatchFeatureModule(request, env, url.pathname, moduleName => createFeatureModuleContext(moduleName, env));
+    const featureModuleResponse = await dispatchFeatureModule(request, env, url.pathname, moduleName => createFeatureModuleContext(moduleName, env), {}, corsHeaders);
     if (featureModuleResponse) return featureModuleResponse;
 
     try {

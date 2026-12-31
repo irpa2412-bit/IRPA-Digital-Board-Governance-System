@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { dispatchFeatureModule, createRestrictedFeatureModuleContext, featureModuleRoutePrefixes } from "../src/featureModuleDispatcher.mjs";
 
-const request = path => new Request("https://gw.test" + path);
+const request = (path, origin = "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev") => new Request("https://gw.test" + path, { headers: { Origin: origin } });
 const baseContext = () => ({
   authenticate: async () => ({ uid: "verified-user" }),
   firestore: {
@@ -44,6 +44,32 @@ test("flag-off modules return 404 before context construction", async () => {
       assert.equal(response.status, 404, path);
     }
   }
+  assert.equal(constructions, 0);
+});
+
+test("disabled KCB routes return a readable CORS-enabled disabled response without constructing module context", async () => {
+  let constructions = 0;
+  const origin = "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev";
+  const response = await dispatchFeatureModule(
+    request("/api/kcb-bank-transfer/access-declaration", origin),
+    {},
+    undefined,
+    async () => { constructions++; return baseContext(); },
+    {},
+    request => ({
+      "Access-Control-Allow-Origin": request.headers.get("Origin"),
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Authorization, Content-Type",
+      "Vary": "Origin"
+    })
+  );
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get("Access-Control-Allow-Origin"), origin);
+  assert.match(response.headers.get("Access-Control-Allow-Methods"), /GET/);
+  const body = await response.json();
+  assert.equal(body.ok, false);
+  assert.equal(body.code, "FEATURE_MODULE_DISABLED");
+  assert.match(body.error, /KCB Bank Transfer module is not enabled/);
   assert.equal(constructions, 0);
 });
 
