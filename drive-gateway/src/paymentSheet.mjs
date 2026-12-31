@@ -1537,7 +1537,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
               requesterNoticeStatus:String(row.requesterNotice?.status||"NOT_RECORDED"),
               requesterNoticeAttempts:Number(row.requesterNotice?.attempts||0),
               requesterNoticeLastAttemptAt:row.requesterNotice?.lastAttemptAt||null,
-              canRetryRequesterNotice:row.status==="SIGNED"&&Boolean(row.signedStorageId)&&String(row.requesterNotice?.status||"")!=="SENT"
+              canRetryRequesterNotice:["SIGNED","AUTHORISED","REJECTED","PAID"].includes(String(row.status))&&Boolean(row.signedStorageId)&&String(row.requesterNotice?.status||"")!=="SENT"
             }))
           };
         })
@@ -1562,7 +1562,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!uid||uid!==String(record.requesterUid||"")||uid!==String(record.documentOwnerUid||""))throw fail("Only the authenticated requester may resend the Payment Sheet return notification.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
       assertTemporaryAccess(record,"REQUESTER");
       const row=(record.signers||[]).find(item=>String(item.signerId)===String(signerId));
-      if(!row||row.status!=="SIGNED"||row.confirmed!==true||row.flagged===true||!row.signedStorageId)throw fail("Only a confirmed signed payee row may be returned to the requester.",409,"PAYMENT_SHEET_SIGNED_ROWS_REQUIRED");
+      if(!row||!["SIGNED","AUTHORISED","REJECTED","PAID"].includes(String(row.status))||row.confirmed!==true||row.flagged===true||!row.signedStorageId)throw fail("Only a confirmed signed payee row may be returned to the requester.",409,"PAYMENT_SHEET_SIGNED_ROWS_REQUIRED");
       const signedBytes=await privateGet(row.signedStorageId);
       if(await sha256Hex(signedBytes)!==String(row.signedHash||""))throw fail("The signed payee PDF failed its integrity check; no return notification was sent.",409,"PAYMENT_REQUESTER_SIGNED_DOCUMENT_HASH_MISMATCH");
       const recipient=clean(record.requesterEmail||record.ownerCollectionEmail).toLowerCase();
