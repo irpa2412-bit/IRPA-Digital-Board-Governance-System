@@ -276,9 +276,12 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
   const nextActionForStatus = status => ({
     PREPARATION_FAILED: "Finance must review the incomplete preparation record; no bank transfer was submitted.",
     DRAFT: "The preparer must submit the batch for independent checking.",
-    AWAITING_SECOND_APPROVAL: "The assigned checker must independently check or reject the batch.",
-    APPROVED: "A third, distinct transfer initiator must initiate the checked batch.",
-    AWAITING_FINAL_AUTHORIZATION: "A fourth, distinct final authoriser must review and authorise the batch.",
+    AWAITING_SECOND_APPROVAL: "The senior Finance verifier must independently verify or reject the batch.",
+    AWAITING_DIO_CHECK: "The current DIO office-holder must independently check or reject the Finance-verified batch.",
+    APPROVED: "A separate Finance transfer operator must record the transfer initiation stage.",
+    AWAITING_FINAL_AUTHORIZATION: "The current ED office-holder must review and record final internal authorisation. Bank submission is a separate Finance operation.",
+    AUTHORISED_FOR_BANK_INITIATION: "A separate authorised Finance bank operator must submit the ED-authorised batch to KCB.",
+    BANK_SUBMISSION_IN_PROGRESS: "The Gateway is processing the bank submission. Do not retry if the result is uncertain.",
     SUBMITTED: "Finance must monitor the bank response and reconcile settlement. Submission is not proof of payment.",
     PROCESSING: "Finance must monitor the bank response and reconcile settlement. Submission is not proof of payment.",
     UNKNOWN: "Finance must resolve the uncertain result through a controlled status enquiry or reconciliation. Do not automatically retry.",
@@ -292,7 +295,8 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
   const openStatuses = new Set(["PREPARATION_FAILED","DRAFT","AWAITING_SECOND_APPROVAL","APPROVED","AWAITING_FINAL_AUTHORIZATION","SUBMITTED","SUBMISSION_REVIEW_REQUIRED","PROCESSING","UNKNOWN","PARTIALLY_PAID","FAILED","REVERSED"]);
   const participantRoleLabels = Object.freeze({
     preparer: "Prepared by",
-    checker: "Checked by",
+    checker: "Finance verified by",
+    dioChecker: "DIO checked by",
     initiator: "Transfer initiated by",
     authoriser: "Authorised by",
     requester: "Payment Sheet requester",
@@ -309,6 +313,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     };
     add(batch.createdByUid, participantRoleLabels.preparer);
     add(batch.checkedByUid || batch.approvedByUid, participantRoleLabels.checker);
+    add(batch.dioCheckedByUid, participantRoleLabels.dioChecker);
     add(batch.initiatedByUid, participantRoleLabels.initiator);
     add(batch.authorisedByUid, participantRoleLabels.authoriser);
     add(batch.rejectedByUid, participantRoleLabels.rejector);
