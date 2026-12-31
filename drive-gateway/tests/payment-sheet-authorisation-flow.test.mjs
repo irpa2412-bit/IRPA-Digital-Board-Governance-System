@@ -507,6 +507,7 @@ test("requester and authoriser access expires after 72 hours while Finance archi
   authenticate:async()=>({uid:"ed-1",email:"ed@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
   resolvePaymentSheetAuthoriser:async()=>authority,
+  clock:()=>clock,
   corsHeaders:()=>({})
  };
  const authoriserTasksResponse=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/authorisation-tasks",{headers:{Authorization:"Bearer ed"}}),routeContext);
@@ -515,6 +516,10 @@ test("requester and authoriser access expires after 72 hours while Finance archi
  assert.equal(authoriserTasks.tasks.length,1);
  assert.equal(authoriserTasks.tasks[0].rows[0].canDecide,false);
  assert.equal(authoriserTasks.tasks[0].temporaryAccessExpiresAt,expiry);
+ clock=new Date(expiry);
+ const expiredTaskResponse=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/authorisation-tasks",{headers:{Authorization:"Bearer ed"}}),routeContext);
+ assert.equal(expiredTaskResponse.status,200);
+ assert.equal((await expiredTaskResponse.json()).tasks.length,0,"the task list must hide completed rows at the exact expiry boundary");
  assert.equal(authoriserView.task.rows[0].decision,"AUTHORISED");
  const authoriserPdf=await service.authorisationDocumentPdf({id:ID,actor:authoriser,authority});
  assert.ok(authoriserPdf.bytes.length>5);
