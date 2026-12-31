@@ -567,3 +567,21 @@ test("verified current DIO receives profile-level KCB oversight access without F
   assert.equal(batchesResponse.status, 200);
   assert.equal((await batchesResponse.json()).batches[0].id, "KCB-DIO-PENDING-001");
 });
+
+test("legacy APPROVED KCB batches are not described as ready for ED dispatch", async () => {
+  const { service, store, sentEmails } = await makeService();
+  await store.firestore.create("financeBankTransferBatches", "KCB-LEGACY-APPROVED-001", {
+    id: "KCB-LEGACY-APPROVED-001", bank: "KCB Bank Tanzania",
+    reference: "IRPA-KCB-LEGACY-001", paymentSheetId: ID,
+    currency: "TZS", totalAmount: 25000, transferCount: 1,
+    transferIds: [], status: "APPROVED", recordOrigin: "TRIAL",
+    createdByUid: "finance-maker"
+  });
+  const result = await service.dispatchOutstandingReminders({
+    actor: { uid: "finance-admin", email: "finance-admin@example.org", emailVerified: true }
+  });
+  assert.equal(result.emailsAccepted, 1);
+  assert.match(sentEmails[0].text, /Legacy approval state/);
+  assert.match(sentEmails[0].text, /does not prove the required DIO check/);
+  assert.doesNotMatch(sentEmails[0].text, /current ED office-holder must perform final authorisation and dispatch/);
+});
