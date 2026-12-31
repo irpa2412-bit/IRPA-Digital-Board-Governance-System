@@ -661,6 +661,19 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
   };
   const verifyFinanceArchive=async(record,row)=>{
     if(!isStructuredPaymentSheet(record)||row?.status!=="AUTHORISED"||row?.authorisation?.decision!=="AUTHORISED"||row?.confirmed!==true||row?.flagged===true)return {eligible:false,ready:false,modified:false};
+    const requester=record.requesterIdentity,evidence=row.authorisation||{};
+    if(!requester||String(requester.uid||"")!==String(record.requesterUid||"")||String(requester.signatureProfileUid||"")!==String(requester.uid||"")||!clean(requester.name)||!clean(requester.title)||!requester.signatureStorageId||!/^[a-f0-9]{64}$/i.test(String(requester.signatureHash||""))||!clean(evidence.authoriserName)||!clean(evidence.authoriserTitle)||String(evidence.signatureProfileUid||"")!==String(evidence.actorUid||"")||!evidence.authoriserSignatureStorageId||!/^[a-f0-9]{64}$/i.test(String(evidence.authoriserSignatureHash||"")))return {eligible:false,ready:false,modified:false};
+    const validSignaturePng=async(storageId,hash)=>{
+      try{
+        const bytes=await privateGet(storageId),header=[137,80,78,71,13,10,26,10];
+        return bytes instanceof Uint8Array&&bytes.length>=24&&header.every((value,index)=>bytes[index]===value)&&await sha256Hex(bytes)===String(hash).toLowerCase();
+      }catch{return false;}
+    };
+    const [requesterSignatureValid,authoriserSignatureValid]=await Promise.all([
+      validSignaturePng(requester.signatureStorageId,requester.signatureHash),
+      validSignaturePng(evidence.authoriserSignatureStorageId,evidence.authoriserSignatureHash)
+    ]);
+    if(!requesterSignatureValid||!authoriserSignatureValid)return {eligible:false,ready:false,modified:false};
     const office=clean(record.designatedFinanceOffice);
     if(!office)throw fail("The authorised Payment Sheet has no registered Finance destination.",409,"PAYMENT_FINANCE_DESTINATION_MISSING");
     const archive=row.paymentArchive||{};
@@ -740,7 +753,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       drawBox(page,48,330,235,132,"AUTHORISER SIGNATURE");
       const iw=authoriserImage.width,ih=authoriserImage.height,scale=Math.min(210/iw,76/ih);
       page.drawImage(authoriserImage,{x:60+(210-iw*scale)/2,y:348+(76-ih*scale)/2,width:iw*scale,height:ih*scale});
-      page.drawText("Signature SHA-256: "+String(evidence.authoriserSignatureHash||"").slice(0,64),{x:48,y:310,size:6,font:regular,color:muted});
+      page.drawText("Signature Profile UID: "+safe(evidence.signatureProfileUid),{x:48,y:310,size:7,font:regular,color:muted});
+      page.drawText("Signature SHA-256: "+String(evidence.authoriserSignatureHash||"").slice(0,64),{x:48,y:294,size:6,font:regular,color:muted});
       page.drawText("Authorisation comment:",{x:48,y:272,size:8,font:bold,color:ink});
       const comment=String(evidence.reason||"No additional comment recorded.");
       const wrappedLines=[];
@@ -1380,6 +1394,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           delegationId:authority.delegationId||null,
           authoriserSignatureStorageId,
           authoriserSignatureHash,
+          signatureProfileUid:uid,
           authoriserSignatureType:"SAVED_PROFILE",
           signedHash:String(row.signedHash||"").toLowerCase(),
           archiveHash:choice==="AUTHORISED"?String(row.paymentArchive?.hash||"").toLowerCase():null,
