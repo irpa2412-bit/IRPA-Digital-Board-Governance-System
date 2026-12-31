@@ -656,7 +656,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
 
     async eligibleSheets({ actor }) {
       await requireFinance(actor);
-      const sheets = await firestore.list(COLLECTIONS.sheets, undefined, undefined, 100);
+      const sheets = await firestore.list(COLLECTIONS.sheets, undefined, undefined, 5000);
       const output = [];
       for (const sheet of sheets) {
         if (!sheet || sheet.documentType !== "PAYMENT_SHEET" || sheet.designatedFinanceOffice !== "Finance" ||
