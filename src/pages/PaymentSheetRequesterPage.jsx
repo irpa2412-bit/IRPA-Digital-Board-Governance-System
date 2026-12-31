@@ -74,7 +74,7 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
    const bytes=new Uint8Array(await response.arrayBuffer());
    if(bytes.length<5||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("Gateway did not return a valid payment-sheet PDF.");
    const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),link=document.createElement("a");
-   link.href=url;link.download=asset==="source"?"IRPA-payment-sheet-source.pdf":"IRPA-payment-sheet-compiled.pdf";link.click();URL.revokeObjectURL(url);
+   link.href=url;link.download=asset==="source"?"IRPA-payment-sheet-source.pdf":"IRPA-payment-sheet-compiled.pdf";document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   }catch(e){setError(e?.message||"The full payment-sheet PDF could not be downloaded.");}
  };
  const download=async(row,kind)=>{
@@ -87,7 +87,7 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
    const bytes=new Uint8Array(await response.arrayBuffer());
    if(bytes.length<5||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("Gateway did not return a valid requester PDF.");
    const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"})),link=document.createElement("a");
-   link.href=url;link.download=kind==="signed"?"IRPA-signed-payment-document.pdf":"IRPA-payment-particulars.pdf";link.click();URL.revokeObjectURL(url);
+   link.href=url;link.download=kind==="signed"?"IRPA-signed-payment-document.pdf":"IRPA-payment-particulars.pdf";document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   }catch(e){setError(e?.message||"The requester document could not be downloaded.");}
  };
  return <main style={panel} data-payment-sheet-requester-page="true">
