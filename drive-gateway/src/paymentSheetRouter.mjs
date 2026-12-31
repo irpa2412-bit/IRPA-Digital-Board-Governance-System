@@ -67,6 +67,7 @@ export async function handlePaymentSheetRoute(request,ctx){
  const preparePath=path==="/api/payment-sheets/prepare";
  const authorisationTasksPath=path==="/api/payment-sheets/authorisation-tasks";
  const financeTasksPath=path==="/api/payment-sheets/finance-tasks";
+ const requesterTasksPath=path==="/api/payment-sheets/requester-tasks";
  const authorisationMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authorisation$/);
  const authoriserOpenMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/open$/);
  const authoriserDocumentMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/authoriser\/document\.pdf$/);
@@ -90,6 +91,7 @@ export async function handlePaymentSheetRoute(request,ctx){
  const mobileMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/mobile-verification$/);
  const paidMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/signers\/([A-Za-z0-9_-]{1,100})\/paid$/);
  const requesterSignedMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-signed\/([A-Za-z0-9_-]{1,100})\.pdf$/);
+ const requesterNoticeRetryMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-notices\/([A-Za-z0-9_-]{1,100})\/retry$/);
  const requesterPaymentDetailsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-payment-details\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const financeMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance\.pdf$/);
  const sheetAssetMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/(source|compiled)\.pdf$/);
@@ -100,6 +102,11 @@ export async function handlePaymentSheetRoute(request,ctx){
  try{
   const service=serviceFor(ctx);
   if(method==="POST"&&preparePath)throw fail("The PDF/raster-masking Payment Sheet preparation route has been retired. Use the structured Payment Sheet workflow.",410,"PAYMENT_SHEET_LEGACY_MASKING_RETIRED");
+  if(method==="GET"&&requesterTasksPath){
+    const user=await requireFreshUser(ctx,request);
+    const tasks=await service.requesterTasks({actor:user});
+    return json({ok:true,tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+  }
   if(method==="GET"&&financeTasksPath){
     const user=await requireFreshUser(ctx,request);
     const tasks=await service.financeTasks({actor:user});
@@ -324,6 +331,14 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);let body;try{body=await request.json();}catch{body={};}
    const result=await withPaymentSheetLock(ctx,paidMatch[1],()=>service.markPaid({id:paidMatch[1],signerId:paidMatch[2],actor:user,idempotencyKey:String(request.headers.get("Idempotency-Key")||body.idempotencyKey||"")}));
    return json(result,200,{"cache-control":"no-store",...headers});
+  }
+  if(method==="POST"&&requesterNoticeRetryMatch){
+   const user=await requireFreshUser(ctx,request);
+   const sendOwnerNotice=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
+   const result=await withPaymentSheetLock(ctx,requesterNoticeRetryMatch[1],()=>service.resendRequesterNotice({
+    id:requesterNoticeRetryMatch[1],signerId:requesterNoticeRetryMatch[2],actor:user,sendOwnerNotice,appUrl:ctx.appUrl
+   }));
+   return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
   if(method==="GET"&&requesterSignedMatch){
    const user=await requireFreshUser(ctx,request);
