@@ -7,6 +7,10 @@ on:
   pull_request:
     branches: [main, integration/collective-portals-20261009]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   integration-gate:
     runs-on: ubuntu-latest
