@@ -28,7 +28,7 @@ Official resources:
 10. Finance can query the individual KCB transaction status. Only an explicit configured final-success status from the KCB status API, or an exact settled debit match from a bank statement, can change a transfer to PAID.
 11. Finance can import a statement CSV. Exact matches require IRPA reference, amount, currency, DEBIT direction and SETTLED status. Duplicate, ambiguous, unmatched, non-debit and non-settled rows remain exceptions.
 
-No retry is automated. A timeout or uncertain provider response is recorded as UNKNOWN and must be reconciled by transaction enquiry before a new submission is considered.
+No retry is automated. A timeout or uncertain provider response is recorded as UNKNOWN and must be resolved through a controlled KCB status enquiry and reconciliation. Finance may investigate and reconcile the outcome but cannot resubmit or initiate a replacement bank instruction. Any later dispatch must be a separately reviewed batch and must pass the complete Finance verification → DIO check → ED final-authorisation and dispatch sequence.
 
 ## KCB onboarding sequence
 
@@ -106,7 +106,7 @@ KCB's exact endpoint paths, field names, status values and beneficiary validatio
 
 ## Mandatory role-separated bank transfer control
 
-The KCB payment extension is installed through separate, Gateway-verified institutional profiles. A profile display does not itself grant authority.
+This PR implements the KCB payment extension and its separate ED and DIO profile views in the codebase; it does not install or activate them in the live system. Current office-holder authority is verified by the Gateway at action time. A profile display does not itself grant authority.
 
 1. **Prepared by — Finance:** an authorised Finance officer creates the batch from current Gateway-verified authorised Payment Sheet rows.
 2. **Finance verified by — senior Finance:** a different eligible and more senior Finance officer independently verifies the payee, amount, currency, source authorisation, signed/archive hashes and encrypted beneficiary particulars.
@@ -139,7 +139,7 @@ The confirmation phrase is an accidental-action safeguard, not a replacement for
 - New Gateway-only collections: financeBankTransfers, financeBankTransferBatches, financeReconciliations, financeBankTransferAudit.
 - Read-only source access to paymentSheets and private payment-sheets/ archive objects.
 - No new Firestore rules or client-side direct writes.
-- Verified Firebase identity and verified email are required for every Finance action.
+- Every KCB operational action requires the officer's verified Firebase identity, a completed Firebase two-factor sign-in, fresh verified-email validation and acknowledgement of the current payment access declaration. The declaration does not grant operational authority.
 - Finance maker and the most senior eligible active Finance verifier (excluding the maker) must be different UIDs. The verifier is resolved from the current Employee Register appointment and numeric seniority rank; missing or ambiguous rank evidence fails closed.
 - The ED must be a different UID from the Finance preparer, senior Finance verifier and DIO checker.
 - The ED is the final disbursing authority; no separate Finance bank-submission role exists after ED authorisation.
@@ -165,7 +165,7 @@ Only exact DEBIT + SETTLED matches by IRPA reference, amount and currency are re
 - [ ] Official transaction status values and response-reference fields are mapped.
 - [ ] Callback authentication requirements are confirmed before any callback route is added.
 - [ ] Sandbox tests cover accepted, rejected, timeout/unknown, delayed completion, duplicate request, reversed transfer and reconciliation mismatch.
-- [ ] Finance maker/checker and the KCB bank mandate/signatory controls are tested independently.
+- [ ] Finance preparation, most-senior-eligible Finance verification, independent DIO checking, and ED final authorisation/dispatch are tested as four distinct attributable stages, alongside KCB bank mandate/signatory controls.
 - [ ] Production access is issued by KCB and approved by IRPA owner.
 - [ ] Production promotion gate, release checks and separate live verification pass before activation.
 
@@ -179,15 +179,15 @@ Every officer entering KCB payment operations must first sign in with their own 
 
 The officer's copy is sent to the verified email address returned for that same Firebase UID. The Gateway records the acknowledgement only after the mail server accepts the declaration copy. The audit record includes the officer UID, declaration version, declaration-text SHA-256, verified email, mail message identifier and acknowledgement timestamp. A failed or unconfirmed email delivery does not create an acknowledgement and the payment gate remains closed. Changing the declaration version or the verified email address requires a new acknowledgement.
 
-The declaration is a conduct and confidentiality acknowledgement; it does not create Finance authority, confer a bank mandate, appoint a signatory, replace MFA, or authorise a payment. The Gateway enforces the gate server-side with \`KCB_PAYMENT_DECLARATION_REQUIRED\`, not only in the browser.
+The declaration is a conduct and confidentiality acknowledgement; it does not create Finance authority, confer a bank mandate, appoint a signatory, replace MFA, or authorise a payment. The Gateway enforces the gate server-side with `KCB_PAYMENT_DECLARATION_REQUIRED`, not only in the browser.
 
 ### Payment-stage notices and reminders
 
 The Gateway sends stage notifications to every currently identified staff participant whose UID is recorded in the workflow: Payment Sheet requester/owner, Payment Sheet authoriser where recorded, preparer, senior Finance verifier, DIO checker, final ED disburser and batch reviewer where applicable. The recipient list is deduplicated by Firebase UID. Recipient addresses are resolved from the current Firebase Auth account; unverified, disabled or missing accounts do not receive payment notices and are recorded as delivery exceptions.
 
-Notifications are triggered after persisted workflow transitions, including batch preparation, submission for checking, approval/rejection, initiation, final bank submission, changed bank status and statement reconciliation. Outstanding reminders are dispatched by the Gateway's existing scheduled handler once daily at 07:00 Africa/Dar_es_Salaam (04:00 UTC), and can also be checked when an authorised Finance user opens or explicitly refreshes the KCB workspace. The scheduled scan runs only when `KCB_BANK_TRANSFER_MODULE_ENABLED=true`; the committed Wrangler default is OFF, and the staging environment has no cron trigger. Each recipient receives at most one reminder per batch in a rolling 24-hour interval. The daily scan reuses the existing Worker scheduled trigger; it does not add another cron expression.
+Notifications are triggered after persisted workflow transitions, including batch preparation, submission for senior Finance verification, Finance verification/rejection, DIO check/rejection, ED final authorisation and dispatch, changed bank status and statement reconciliation. Outstanding reminders are dispatched by the Gateway's existing scheduled handler once daily at 07:00 Africa/Dar_es_Salaam (04:00 UTC), and can also be checked when an authorised Finance user opens or explicitly refreshes the KCB workspace. The scheduled scan runs only when `KCB_BANK_TRANSFER_MODULE_ENABLED=true`; the committed Wrangler default is OFF, and the staging environment has no cron trigger. Each recipient receives at most one reminder per batch in a rolling 24-hour interval. The daily scan reuses the existing Worker scheduled trigger; it does not add another cron expression.
 
-The email contains the batch and Payment Sheet references, current status, the recipient's recorded workflow role(s), the outstanding next action and the amount/currency needed to identify the batch. It contains no account number, beneficiary banking particulars, signed PDF, attachment or bearer link. Each successful or failed delivery is recorded in \`financeBankTransferAudit\`. Email failures never roll back a batch transition, change a transfer status or imply that a bank instruction succeeded.
+The email contains the batch and Payment Sheet references, current status, the recipient's recorded workflow role(s), the outstanding next action and the amount/currency needed to identify the batch. It contains no account number, beneficiary banking particulars, signed PDF, attachment or bearer link. Each successful or failed delivery is recorded in `financeBankTransferAudit`. Email failures never roll back a batch transition, change a transfer status or imply that a bank instruction succeeded.
 
-For an uncertain bank outcome (\`UNKNOWN\` or \`SUBMISSION_REVIEW_REQUIRED\`), the notice directs Finance to perform a controlled bank status enquiry or reconciliation. It explicitly warns against automatic retry. A submitted/accepted instruction is not reported as paid; only a verified final bank status or exact settled debit reconciliation can establish \`PAID\`.
+For an uncertain bank outcome (`UNKNOWN` or `SUBMISSION_REVIEW_REQUIRED`), the notice directs Finance to perform a controlled bank status enquiry or reconciliation. It explicitly warns against automatic retry. A submitted/accepted instruction is not reported as paid; only a verified final bank status or exact settled debit reconciliation can establish `PAID`.
 
