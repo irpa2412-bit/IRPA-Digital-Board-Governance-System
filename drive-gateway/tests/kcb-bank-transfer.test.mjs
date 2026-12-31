@@ -176,7 +176,7 @@ test("authorised Payment Sheets appear in the Finance handoff destination withou
   assert.equal(JSON.stringify(sheets).includes("000123456789"), false);
 });
 
-test("prepares and checks a batch, records ED authorisation without initiating a bank request, then reserves bank initiation to separate Finance", async () => {
+test("Finance prepares and verifies, DIO checks, and ED final authorisation dispatches to KCB", async () => {
   const ed = { uid: "ed-current-holder", email: "ed@example.org", emailVerified: true };
   const { service, store } = await makeService({ config: {
     resolvePaymentExecutiveDirectorAuthority: async actor => actor?.uid === ed.uid ? ({
@@ -209,44 +209,35 @@ test("prepares and checks a batch, records ED authorisation without initiating a
   assert.equal(approved.batch.status, "AWAITING_DIO_CHECK");
   const dio = { uid: "dio-current-holder", email: "dio@example.org", emailVerified: true };
   const dioChecked = await service.oversightCheckBatch({ actor: dio, batchId: prepared.batch.id, decision: "APPROVE", reason: "DIO oversight check" });
-  assert.equal(dioChecked.batch.status, "APPROVED");
+  assert.equal(dioChecked.batch.status, "AWAITING_FINAL_AUTHORIZATION");
   assert.equal(dioChecked.batch.dioCheckedByUid, dio.uid);
-  const checker = { uid: "finance-checker", email: "checker@example.org", emailVerified: true };
-  await assert.rejects(
-    () => service.initiateBatch({ actor: checker, batchId: prepared.batch.id }),
-    error => error.code === "KCB_TRANSFER_INITIATOR_NOT_INDEPENDENT"
-  );
-  const initiatedBy = { uid: "finance-initiator", email: "initiator@example.org", emailVerified: true };
-  const initiated = await service.initiateBatch({ actor: initiatedBy, batchId: prepared.batch.id });
-  assert.equal(initiated.batch.status, "AWAITING_FINAL_AUTHORIZATION");
-  assert.equal(initiated.batch.initiatedByUid, initiatedBy.uid);
-  const rowAfterInitiation = await store.firestore.get("financeBankTransfers", prepared.transfers[0].id);
-  assert.equal(rowAfterInitiation.createdByUid, "finance-maker");
-  assert.equal(rowAfterInitiation.checkedByUid, "finance-checker");
-  assert.equal(rowAfterInitiation.initiatedByUid, "finance-initiator");
-  assert.equal(rowAfterInitiation.authorisedByUid, undefined);
-  const confirmationPhrase = "SEND " + initiated.batch.reference + " " + initiated.batch.totalAmount + " " + initiated.batch.currency;
+  const rowAfterDio = await store.firestore.get("financeBankTransfers", prepared.transfers[0].id);
+  assert.equal(rowAfterDio.createdByUid, "finance-maker");
+  assert.equal(rowAfterDio.checkedByUid, "finance-checker");
+  assert.equal(rowAfterDio.dioCheckedByUid, dio.uid);
+  assert.equal(rowAfterDio.initiatedByUid, undefined);
+  const confirmationPhrase = "SEND " + dioChecked.batch.reference + " " + dioChecked.batch.totalAmount + " " + dioChecked.batch.currency;
   await assert.rejects(
     () => service.authoriseBatch({ actor: ed, batchId: prepared.batch.id, confirmationPhrase: "wrong phrase" }),
     error => error.code === "KCB_TRANSFER_CONFIRMATION_REQUIRED"
   );
-  const authorised = await service.authoriseBatch({ actor: ed, batchId: prepared.batch.id, confirmationPhrase });
-  assert.equal(authorised.batch.status, "AUTHORISED_FOR_BANK_INITIATION");
-  assert.equal(authorised.bankRequestSent, false);
-  const batchRecord = await store.firestore.get("financeBankTransferBatches", prepared.batch.id);
-  assert.equal(batchRecord.authorisedByUid, ed.uid);
-  assert.equal(batchRecord.edFinalVote, true);
-  assert.match(batchRecord.approvalSnapshotHash, /^[a-f0-9]{64}$/);
   await assert.rejects(
-    () => service.submitBatch({ actor: ed, batchId: prepared.batch.id }),
-    error => error.code === "KCB_EXECUTIVE_DIRECTOR_RESERVED_VOTE_HOLDER"
-  );
-  const bankOperator = { uid: "finance-bank-operator", email: "bank-operator@example.org", emailVerified: true };
-  await assert.rejects(
-    () => service.submitBatch({ actor: bankOperator, batchId: prepared.batch.id }),
+    () => service.authoriseBatch({ actor: ed, batchId: prepared.batch.id, confirmationPhrase }),
     error => error.code === "KCB_BUNI_TRANSFER_CONTRACT_REQUIRED"
   );
-  assert.equal((await store.firestore.get("financeBankTransferBatches", prepared.batch.id)).status, "AUTHORISED_FOR_BANK_INITIATION");
+  const batchRecord = await store.firestore.get("financeBankTransferBatches", prepared.batch.id);
+  assert.equal(batchRecord.status, "AUTHORISED_FOR_BANK_INITIATION");
+  assert.equal(batchRecord.authorisedByUid, ed.uid);
+  assert.equal(batchRecord.initiatedByUid, ed.uid);
+  assert.equal(batchRecord.edFinalVote, true);
+  assert.match(batchRecord.approvalSnapshotHash, /^[a-f0-9]{64}$/);
+  const rowAfterED = await store.firestore.get("financeBankTransfers", prepared.transfers[0].id);
+  assert.equal(rowAfterED.authorisedByUid, ed.uid);
+  assert.equal(rowAfterED.initiatedByUid, ed.uid);
+  await assert.rejects(
+    () => service.submitBatch({ actor: { uid: "finance-bank-operator", email: "bank-operator@example.org", emailVerified: true }, batchId: prepared.batch.id }),
+    error => error.code === "KCB_EXECUTIVE_DIRECTOR_VOTE_REQUIRED"
+  );
   assert.equal((await service.listTransfers({ actor: ed, batchId: prepared.batch.id })).length, 1);
 });
 
@@ -256,7 +247,6 @@ test("all assigned payment officers receive stage notices and outstanding remind
   const maker = { uid: "finance-maker", email: "maker@example.org", emailVerified: true };
   const checker = { uid: "finance-checker", email: "checker@example.org", emailVerified: true };
   const dio = { uid: "dio-current-holder", email: "dio@example.org", emailVerified: true };
-  const initiator = { uid: "finance-initiator", email: "initiator@example.org", emailVerified: true };
   const prepared = await service.prepareBatch({ actor: maker, paymentSheetId: ID });
   assert.equal(sentEmails.length, 1);
   assert.equal(sentEmails[0].email, "maker@example.org");
@@ -267,7 +257,6 @@ test("all assigned payment officers receive stage notices and outstanding remind
   await service.approveBatch({ actor: checker, batchId: prepared.batch.id, decision: "APPROVE" });
   assert.equal(sentEmails.length, 4);
   await service.oversightCheckBatch({ actor: dio, batchId: prepared.batch.id, decision: "APPROVE" });
-  await service.initiateBatch({ actor: initiator, batchId: prepared.batch.id });
   assert.equal(sentEmails.length, 7);
   const reminder = await service.dispatchOutstandingReminders({ actor: { uid: "finance-reviewer", email: "reviewer@example.org", emailVerified: true } });
   assert.equal(reminder.batchesExamined, 1);
