@@ -21,7 +21,7 @@ Official resources:
 3. Gateway verifies that the signed source PDF and Finance archive PDF are both valid PDF bytes and have matching SHA-256 hashes.
 4. Gateway decrypts the payee details in memory and stores a separately encrypted beneficiary copy in financeBankTransfers. Account numbers are not returned to the Finance UI or stored in plaintext in the new transfer register.
 5. Finance maker prepares a single-currency batch. The same user cannot verify it.
-6. A different, eligible senior Finance officer independently verifies the batch.
+6. The most senior eligible active Finance officer other than the preparer independently verifies the batch. The Gateway resolves current Employee Register appointments and numeric seniority rank; if rank or current appointment evidence is missing or ambiguous, verification fails closed.
 7. The current DIO office-holder independently checks or rejects the Finance-verified batch.
 8. The current ED office-holder reviews the DIO-checked batch, gives final authorisation and dispatches the transaction to KCB in the same authenticated action. The ED is recorded as both final authoriser and disbursing initiator. There is no separate Finance bank-submission stage.
 9. The BUNI adapter submits each transfer using the configured KCB Tanzania API mapping. A successful HTTP submission is recorded as PROCESSING, never PAID.
@@ -124,7 +124,7 @@ A KCB request response is not proof of settlement. Reconciliation remains separa
 The final bank dispatch is reserved to the current ED office-holder after independent Finance preparation, senior Finance verification and DIO checking:
 
 1. A maker can only prepare a DRAFT batch and submit it for independent review.
-2. A different verified Finance user approves the batch. At approval, Gateway hashes a canonical snapshot of every prepared transfer row, including payee-row identity, amount, currency, source signed/archive hashes, particulars version and encrypted beneficiary particulars.
+2. The most senior eligible active Finance officer other than the preparer verifies the batch. Gateway resolves current Employee Register appointments and numeric seniority rank, then hashes a canonical snapshot of every prepared transfer row, including payee-row identity, amount, currency, source signed/archive hashes, particulars version and encrypted beneficiary particulars.
 3. The current DIO office-holder must independently check or reject the Finance-verified batch. The DIO cannot be the preparer or Finance verifier.
 4. The ED must open a separate final-review panel. It displays the exact batch reference, Payment Sheet, origin, payee names, individual amounts, total and transfer count.
 5. The ED must type the exact phrase `SEND <batch-reference> <total-amount> <currency>` before the final submission control becomes active. The Gateway independently validates this phrase; the browser is not trusted to enforce the confirmation.
@@ -140,7 +140,7 @@ The confirmation phrase is an accidental-action safeguard, not a replacement for
 - Read-only source access to paymentSheets and private payment-sheets/ archive objects.
 - No new Firestore rules or client-side direct writes.
 - Verified Firebase identity and verified email are required for every Finance action.
-- Finance maker and senior Finance verifier must be different UIDs.
+- Finance maker and the most senior eligible active Finance verifier (excluding the maker) must be different UIDs. The verifier is resolved from the current Employee Register appointment and numeric seniority rank; missing or ambiguous rank evidence fails closed.
 - The ED must be a different UID from the Finance preparer, senior Finance verifier and DIO checker.
 - The ED is the final disbursing authority; no separate Finance bank-submission role exists after ED authorisation.
 - Source signed/archive hashes and Payment Sheet particulars version are rechecked before any external submission.
