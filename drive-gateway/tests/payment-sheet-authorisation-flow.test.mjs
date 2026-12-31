@@ -27,7 +27,7 @@ test("authoriser selection does not send; only the explicit requester send actio
 test("authoriser receives complete signed payment documents and payment particulars after declaration",async()=>{
  const {service}=await setup(),result=await service.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority});
  assert.match(await sha256Hex(result.bytes),/^[a-f0-9]{64}$/);
- const pdf=await PDFDocument.load(result.bytes);assert.equal(pdf.getPageCount(),5);
+ const pdf=await PDFDocument.load(result.bytes);assert.equal(pdf.getPageCount(),7,"requester identity and pending authoriser signature placement appendices follow the signed payee documents");
  const {service:undeclared}=await setup(record({authoriserAccessDeclaration:null}));
  await assert.rejects(()=>undeclared.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority}),error=>error.code==="PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED");
 });
@@ -60,7 +60,7 @@ const ID="PAY-AUTH-TEST-12345678";
 const HASH="a".repeat(64);
 const DRAWN_SIGNATURE_DATA_URL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
 const DRAWN_SIGNATURE={type:"drawn",value:DRAWN_SIGNATURE_DATA_URL};
-const authority={uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null};
+const authority={uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null,displayName:"Test Executive Director",appointmentTitle:"Executive Director"};
 function record(overrides={}){
  return {
   id:ID,documentType:"PAYMENT_SHEET",requesterUid:"requester-1",documentOwnerUid:"requester-1",authoriserEmail:"ed@example.org",authoriserStatus:"ASSIGNED",authoriserUid:"ed-1",authoriserAccessDeclaration:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT,actorUid:"ed-1",acceptedAt:"2026-12-27T08:30:00.000Z"},
@@ -77,6 +77,9 @@ async function setup(data=record(),options={}){
  const signatureBytes=Uint8Array.from(atob(DRAWN_SIGNATURE_DATA_URL.slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
  await meta.create("signatureProfiles","ed-1",{uid:"ed-1",email:"ed@example.org",status:"Active",signatureUrl:DRAWN_SIGNATURE_DATA_URL,signatureSha256:await sha256Hex(signatureBytes)});
  await meta.create("signatureProfiles","alternate-1",{uid:"alternate-1",email:"alternate@example.org",status:"Active",signatureUrl:DRAWN_SIGNATURE_DATA_URL,signatureSha256:await sha256Hex(signatureBytes)});
+ const requesterSignatureBytes=Uint8Array.from(atob(DRAWN_SIGNATURE_DATA_URL.slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
+ const requesterSignature=await storage.put({path:"payment-sheets/"+ID+"/requester/requester-signature.png",bytes:requesterSignatureBytes,contentType:"image/png"});
+ data.requesterIdentity={uid:String(data.requesterUid||"requester-1"),email:String(data.requesterEmail||"requester@example.org"),name:"Test Payment Requester",title:"Finance Personnel",sourceCollection:"employees",signatureProfileUid:String(data.requesterUid||"requester-1"),signatureStorageId:requesterSignature.id,signatureHash:await sha256Hex(requesterSignatureBytes),signatureType:"SAVED_PROFILE",recordedAt:"2026-12-27T07:30:00.000Z"};
  const sourcePdf=await PDFDocument.create({updateMetadata:false});sourcePdf.addPage([612,792]);
  const sourceBytes=new Uint8Array(await sourcePdf.save({useObjectStreams:false,updateMetadata:false}));
  const original=await storage.put({path:"payment-sheets/"+ID+"/requester-original.pdf",bytes:sourceBytes,contentType:"application/pdf"});
