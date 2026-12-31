@@ -547,7 +547,7 @@ test("verified current DIO receives profile-level KCB oversight access without F
   assert.equal(gate.permissions.checkBatches, true);
   const denied = await call("/api/kcb-bank-transfer/eligible-payment-sheets");
   assert.equal(denied.status, 403);
-  assert.equal((await denied.json()).code, "KCB_FINANCE_ACCESS_FORBIDDEN");
+  assert.equal((await denied.json()).code, "KCB_DIO_RESERVED_OVERSIGHT_ROLE");
   const acknowledged = await call("/api/kcb-bank-transfer/access-declaration", "POST", {
     version: gate.version, accepted: true
   });
