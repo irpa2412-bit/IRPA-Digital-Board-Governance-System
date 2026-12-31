@@ -702,7 +702,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       page.drawLine({start:{x:42,y:690},end:{x:570,y:690},color:rule,thickness:.8});
     };
     const requester=record.requesterIdentity;
-    if(!requester||String(requester.uid||"")!==String(record.requesterUid||"")||!clean(requester.name)||!clean(requester.title)||!requester.signatureStorageId)throw fail("The Payment Sheet requester identity reference is incomplete; requester name, official title and saved signature are required.",409,"PAYMENT_SHEET_REQUESTER_IDENTITY_UNAVAILABLE");
+    if(!requester||String(requester.uid||"")!==String(record.requesterUid||"")||String(requester.signatureProfileUid||"")!==String(requester.uid||"")||!clean(requester.name)||!clean(requester.title)||!requester.signatureStorageId)throw fail("The Payment Sheet requester identity reference is incomplete; requester name, official title and UID-matched saved signature are required.",409,"PAYMENT_SHEET_REQUESTER_IDENTITY_UNAVAILABLE");
     const requesterImage=await loadSignature(requester.signatureStorageId,requester.signatureHash,"PAYMENT_SHEET_REQUESTER_SIGNATURE_INTEGRITY_FAILED");
     {
       const page=pdf.addPage([612,792]);
