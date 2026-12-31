@@ -6,7 +6,7 @@ export const KCB_PAYMENT_ACCESS_DECLARATION_TEXT = [
   "I will complete the required two-factor authentication, protect my credentials and never share, forward or bypass an authenticated session.",
   "I will treat Payment Sheets, payee information, payment amounts, banking particulars and supporting records as confidential and use them only for authorised IRPA work.",
   "I will independently verify the Payment Sheet, payee, amount, currency and supporting authorisation before performing my assigned stage.",
-  "I understand that preparation, checking, initiation and final authorisation are four separate duties. I will not perform more than one stage on the same transfer batch, impersonate another officer or approve my own work.",
+  "I understand that Finance preparation, independent senior Finance verification, DIO checking, and final ED authorisation with KCB dispatch are separately attributed duties. The ED alone performs the final authorisation and dispatch after the three prior stages. I will not perform another officer's assigned stage, impersonate another officer or approve my own work.",
   "I understand that a submitted or accepted bank instruction is not proof of settlement. A payment is treated as paid only after a verified final bank status or exact settled bank-statement reconciliation.",
   "I will not repeat or retry a bank instruction when its result is uncertain. I will refer an UNKNOWN or disputed result to Finance for controlled status enquiry and reconciliation.",
   "I understand that payment actions and this declaration acknowledgement are recorded in the IRPA audit trail, and I will promptly report suspected misuse, discrepancy or unauthorised access."
