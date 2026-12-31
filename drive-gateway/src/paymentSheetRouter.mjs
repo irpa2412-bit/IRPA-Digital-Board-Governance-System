@@ -125,7 +125,7 @@ export async function handlePaymentSheetRoute(request,ctx){
      status:String(record.status||""),
      dataMode:String(record.dataMode||record.recordOrigin||""),
      temporaryAccessExpiresAt:record.authoriserAccessExpiresAt||null,
-     rows:(record.signers||[]).filter(row=>["SIGNED","AUTHORISED","REJECTED"].includes(String(row.status))&&row.confirmed===true&&row.flagged!==true)
+     rows:(record.signers||[]).filter(row=>["SIGNED","AUTHORISED","REJECTED","PAID"].includes(String(row.status))&&row.confirmed===true&&row.flagged!==true)
       .map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),amount:row.amount,currency:row.currency,signedAt:row.signedAt||null,decision:row.status,canDecide:row.status==="SIGNED"}))
     }))
     .filter(task=>task.rows.length>0&&(task.rows.some(row=>row.canDecide)||Number.isFinite(Date.parse(task.temporaryAccessExpiresAt||""))&&Date.now()<Date.parse(task.temporaryAccessExpiresAt)));
