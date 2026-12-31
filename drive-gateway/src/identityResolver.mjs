@@ -79,11 +79,9 @@ export async function resolveActivatedIdentity({
       getFirestoreDocument(env, "adminProfiles/" + uid, adminToken),
       getInstitutionalProfileForUser(env, claims, adminToken)
     ]);
-    let personalProfile = await getFirestoreDocument(env, "signatureProfiles/" + uid, adminToken);
-    if (!personalProfile && claims?.email) {
-      const matches = await getFirestoreDocumentsByEmail(env, "signatureProfiles", claims.email, adminToken);
-      personalProfile = matches[0] || null;
-    }
+    // Personal Signature Profiles are owned by the authenticated Firebase UID.
+    // Email matching is deliberately excluded from identity and authority resolution.
+    const personalProfile = await getFirestoreDocument(env, "signatureProfiles/" + uid, adminToken);
     return {adminRecord, institutional, personalProfile};
   };
   const loadProfilesWithCapacityRetry = async () => {
