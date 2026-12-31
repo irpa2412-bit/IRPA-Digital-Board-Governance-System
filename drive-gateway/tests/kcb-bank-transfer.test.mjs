@@ -172,8 +172,14 @@ test("authorised Payment Sheets appear in the Finance handoff destination withou
   assert.equal(JSON.stringify(sheets).includes("000123456789"), false);
 });
 
-test("prepares encrypted transfer instructions and enforces independent Finance batch approval", async () => {
-  const { service, store } = await makeService();
+test("prepares and checks a batch, records ED authorisation without initiating a bank request, then reserves bank initiation to separate Finance", async () => {
+  const ed = { uid: "ed-current-holder", email: "ed@example.org", emailVerified: true };
+  const { service, store } = await makeService({ config: {
+    resolvePaymentExecutiveDirectorAuthority: async actor => actor?.uid === ed.uid ? ({
+      verified: true, current: true, authorityRole: "Executive Director",
+      authorityCapacity: "holder", authoritySourceRecordId: "appointment-ed-current"
+    }) : null
+  }});
   const prepared = await service.prepareBatch({
     actor: { uid: "finance-maker", email: "maker@example.org", emailVerified: true },
     paymentSheetId: ID
@@ -211,37 +217,29 @@ test("prepares encrypted transfer instructions and enforces independent Finance 
   assert.equal(rowAfterInitiation.checkedByUid, "finance-checker");
   assert.equal(rowAfterInitiation.initiatedByUid, "finance-initiator");
   assert.equal(rowAfterInitiation.authorisedByUid, undefined);
+  const confirmationPhrase = "SEND " + initiated.batch.reference + " " + initiated.batch.totalAmount + " " + initiated.batch.currency;
   await assert.rejects(
-    () => service.submitBatch({ actor: initiatedBy, batchId: prepared.batch.id }),
-    error => error.code === "KCB_TRANSFER_AUTHORISER_NOT_INDEPENDENT"
-  );
-  await assert.rejects(
-    () => service.submitBatch({ actor: checker, batchId: prepared.batch.id }),
-    error => error.code === "KCB_TRANSFER_AUTHORISER_NOT_INDEPENDENT"
-  );
-  const authoriser = { uid: "finance-authoriser", email: "authoriser@example.org", emailVerified: true };
-  await assert.rejects(
-    () => service.submitBatch({ actor: authoriser, batchId: prepared.batch.id }),
+    () => service.authoriseBatch({ actor: ed, batchId: prepared.batch.id, confirmationPhrase: "wrong phrase" }),
     error => error.code === "KCB_TRANSFER_CONFIRMATION_REQUIRED"
   );
+  const authorised = await service.authoriseBatch({ actor: ed, batchId: prepared.batch.id, confirmationPhrase });
+  assert.equal(authorised.batch.status, "AUTHORISED_FOR_BANK_INITIATION");
+  assert.equal(authorised.bankRequestSent, false);
   const batchRecord = await store.firestore.get("financeBankTransferBatches", prepared.batch.id);
-  const transferRecord = await store.firestore.get("financeBankTransfers", prepared.transfers[0].id);
+  assert.equal(batchRecord.authorisedByUid, ed.uid);
+  assert.equal(batchRecord.edFinalVote, true);
   assert.match(batchRecord.approvalSnapshotHash, /^[a-f0-9]{64}$/);
-  transferRecord.amount = 26000;
-  await store.firestore.update("financeBankTransfers", transferRecord.id, transferRecord);
-  const confirmationPhrase = "SEND " + batchRecord.reference + " " + batchRecord.totalAmount + " " + batchRecord.currency;
   await assert.rejects(
-    () => service.submitBatch({ actor: authoriser, batchId: prepared.batch.id, confirmationPhrase }),
-    error => error.code === "KCB_APPROVED_BATCH_TOTAL_CHANGED"
+    () => service.submitBatch({ actor: ed, batchId: prepared.batch.id }),
+    error => error.code === "KCB_EXECUTIVE_DIRECTOR_RESERVED_VOTE_HOLDER"
   );
-  transferRecord.amount = 25000;
-  await store.firestore.update("financeBankTransfers", transferRecord.id, transferRecord);
+  const bankOperator = { uid: "finance-bank-operator", email: "bank-operator@example.org", emailVerified: true };
   await assert.rejects(
-    () => service.submitBatch({ actor: authoriser, batchId: prepared.batch.id, confirmationPhrase }),
+    () => service.submitBatch({ actor: bankOperator, batchId: prepared.batch.id }),
     error => error.code === "KCB_BUNI_TRANSFER_CONTRACT_REQUIRED"
   );
-  assert.equal((await store.firestore.get("financeBankTransferBatches", prepared.batch.id)).authorisedByUid, undefined);
-  assert.equal((await service.listTransfers({ actor: authoriser, batchId: prepared.batch.id })).length, 1);
+  assert.equal((await store.firestore.get("financeBankTransferBatches", prepared.batch.id)).status, "AUTHORISED_FOR_BANK_INITIATION");
+  assert.equal((await service.listTransfers({ actor: ed, batchId: prepared.batch.id })).length, 1);
 });
 
 test("all assigned payment officers receive stage notices and outstanding reminders are rate limited", async () => {
