@@ -50,8 +50,8 @@ export default function PaymentSheetRequesterInbox(){
    });
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"The requester return email could not be resent.");
-   setMessage("The requester return email was accepted for "+row.signerName+".");
    await refresh();
+   setMessage("The requester return email was accepted for "+row.signerName+".");
   }catch(e){setError(e?.message||"The requester return email could not be resent.");}
   finally{setBusySigner("");}
  };
