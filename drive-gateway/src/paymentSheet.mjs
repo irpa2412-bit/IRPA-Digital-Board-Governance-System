@@ -25,11 +25,11 @@ const updateStructuredPaymentSheetStatus=record=>{
   if(!isStructuredPaymentSheet(record))return record?.status||"";
   const rows=Array.isArray(record.signers)?record.signers:[];
   if(!rows.length)return record.status||"PREPARED";
-  const terminal=rows.every(row=>["AUTHORISED","REJECTED"].includes(String(row.status)));
+  const terminal=rows.every(row=>["AUTHORISED","REJECTED","PAID"].includes(String(row.status)));
   if(terminal){
     const authorised=rows.filter(row=>row.status==="AUTHORISED").length;
     record.status=authorised===rows.length?"AUTHORISED":authorised===0?"REJECTED":"PARTIALLY_AUTHORISED";
-  }else if(rows.every(row=>["SIGNED","AUTHORISED","REJECTED"].includes(String(row.status)))){
+  }else if(rows.every(row=>["SIGNED","AUTHORISED","REJECTED","PAID"].includes(String(row.status)))){
     record.status="AWAITING_AUTHORISATION";
   }else if(rows.some(row=>["SIGNED","AUTHORISED","REJECTED"].includes(String(row.status)))){
     record.status="IN_PROGRESS";
