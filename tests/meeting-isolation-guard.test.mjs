@@ -96,6 +96,7 @@ guardTest("readability-only PRs are narrowly allowlisted without permitting unre
   assert.match(guard, /"src\/App\.jsx"/);
   assert.match(guard, /"tests\/browser\/authenticated-governance-regression\.spec\.mjs"/);
   assert.ok(guard.includes('".github/workflows/cross-portal-viewport-matrix.yml"'));
+  assert.ok(guard.slice(guard.indexOf("const readabilityOnlyFiles"), guard.indexOf("const readabilityOnlyChange")).includes('".github/workflows/cross-portal-viewport-matrix.yml"'), "cross-portal viewport matrix PR trigger must be explicitly allowlisted.");
 });
 
 guardTest("controlled-document trial upload permission fix must remain paired with Firestore rule regression tests", () => {
