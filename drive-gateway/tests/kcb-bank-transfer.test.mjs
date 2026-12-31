@@ -9,10 +9,12 @@ const bytes = new TextEncoder().encode("%PDF-1.7\nIRPA test archive\n%%EOF");
 
 function memoryStore() {
   const records = new Map();
+  const listCalls = [];
   const key = (collection, id) => collection + "/" + id;
   const firestore = {
     async get(collection, id) { return structuredClone(records.get(key(collection, id)) || null); },
     async list(collection, field, value, limit = 100) {
+      listCalls.push({ collection, field, value, limit });
       return [...records.entries()].filter(([k, row]) => k.startsWith(collection + "/") && (field === undefined || field === null || String(field) === "" || row[field] === value))
         .map(([, row]) => structuredClone(row)).slice(0, limit);
     },
@@ -29,7 +31,7 @@ function memoryStore() {
   };
   const objects = new Map([["signed", bytes], ["archived", bytes]]);
   const storage = { async get(_prefix, id) { return objects.get(id) || null; } };
-  return { firestore, storage, records };
+  return { firestore, storage, records, listCalls };
 }
 
 async function makeService({ config = {}, fetchImpl, now } = {}) {
@@ -163,7 +165,7 @@ test("KCB OAuth connection test uses the documented client-credentials flow and 
 });
 
 test("authorised Payment Sheets appear in the Finance handoff destination without disclosing bank details", async () => {
-  const { service } = await makeService();
+  const { service, store } = await makeService();
   const sheets = await service.eligibleSheets({
     actor: { uid: "finance-reviewer", email: "reviewer@example.org", emailVerified: true }
   });
@@ -173,7 +175,7 @@ test("authorised Payment Sheets appear in the Finance handoff destination withou
   assert.equal(sheets[0].blockedRows, 0);
   assert.equal(sheets[0].destinationOffice, "Finance");
   assert.equal(sheets[0].destinationQueue, "AUTHORISED_PAYMENT_SHEETS");
-  assert.equal(sheets[0].status, "READY_FOR_TRANSFER_BATCH");
+  assert.equal(sheets[0].status, "READY_FOR_TRANSFER_BATCH");\n  assert.equal(store.listCalls[0]?.limit, 5000, "Finance queue scans the full bounded Payment Sheet register, not only its first 100 records.");
   assert.equal(JSON.stringify(sheets).includes("000123456789"), false);
 });
 
