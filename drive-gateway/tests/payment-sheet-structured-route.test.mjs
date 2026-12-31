@@ -298,7 +298,9 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(current.authoriserAuthorityRole,"ED Delegate");
  assert.equal(current.authoriserLinkDeliveryStatus,"NOT_SENT","selection does not send automatically");
  assert.equal(mail.filter(item=>item.kind==="authoriser").length,0);
- const explicitSend=await call("/api/payment-sheets/"+sheetId+"/authoriser/send",{method:"POST"});
+ const beforeSendTasks=await call("/api/payment-sheets/authorisation-tasks",{user:"delegate-uid"});assert.deepEqual((await beforeSendTasks.json()).tasks,[],"an assigned but unsent authoriser has no dashboard item");
+ const beforeSendOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{user:"delegate-uid"});assert.equal(beforeSendOpen.status,403,"a direct URL cannot bypass the requester send action");
+ const explicitSend=await call("/api/payment-sheets/"+sheetId+"/authoriser/send",{method:"POST",body:{signerIds:[firstId]}});
  assert.equal(explicitSend.status,200);
  assert.equal((await explicitSend.json()).authoriserLinkDeliveryStatus,"SENT");
  assert.equal(mail.filter(item=>item.kind==="authoriser").length,1,"only the explicit SEND FOR AUTHORIZATION action sends the link");
@@ -367,9 +369,21 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.deepEqual(current.signers.map(row=>row.status),["AUTHORISED","SIGNED"]);
  assert.equal(current.status,"AWAITING_AUTHORISATION");
  const refreshedRows=await call("/api/payment-sheets/authorisation-tasks",{user:"delegate-uid"});
- assert.equal(refreshedRows.status,200,"the signed-in selected authoriser can refresh newly signed rows");
- const refreshedTasks=(await refreshedRows.json()).tasks.find(task=>task.id===sheetId);
- assert.deepEqual(refreshedTasks.rows.map(row=>row.signerId),[secondId]);
+ assert.equal(refreshedRows.status,200,"the selected authoriser can refresh only the currently sent-row set");
+ const beforeSecondSend=(await refreshedRows.json()).tasks.find(task=>task.id===sheetId);
+ assert.deepEqual(beforeSecondSend.rows.map(row=>row.signerId),[firstId],"the later payee signature remains hidden until the requester selects and sends it");
+ assert.equal(beforeSecondSend.rows[0].canDecide,false,"the already authorised row is read-only");
+ const unsubmittedDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"delegate-uid",body:{decisions:[{signerId:secondId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}});
+ assert.equal(unsubmittedDecision.status,403,"a direct request cannot decide a signed row that was not sent");
+ assert.equal((await unsubmittedDecision.json()).code,"PAYMENT_SHEET_ROW_NOT_SENT_FOR_AUTHORISATION");
+ const secondSend=await call("/api/payment-sheets/"+sheetId+"/authoriser/send",{method:"POST",body:{signerIds:[secondId]}});
+ assert.equal(secondSend.status,200,"the requester can explicitly add the newly signed row to the authoriser route");
+ const afterSecondSend=await call("/api/payment-sheets/authorisation-tasks",{user:"delegate-uid"});
+ const refreshedTasks=(await afterSecondSend.json()).tasks.find(task=>task.id===sheetId);
+ assert.deepEqual(refreshedTasks.rows.map(row=>row.signerId),[firstId,secondId]);
+ assert.equal(refreshedTasks.rows.find(row=>row.signerId===secondId).canDecide,true);
+ const directNextRow=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{user:"delegate-uid"});
+ assert.deepEqual((await directNextRow.json()).task.rows.map(row=>row.signerId),[secondId],"direct authoriser open returns only outstanding sent signed rows");
 
  const beforeSecondDecision=await call("/api/payment-sheets/"+sheetId+"/compiled.pdf");
  assert.equal(beforeSecondDecision.status,200);
