@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createPaymentSheetService,createPaymentSheetSelectedAuthorityVerifier,sha256Hex,createFinancePaymentPdf,encryptPaymentParticulars,PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT} from "../src/paymentSheet.mjs";
+import {createPaymentSheetService,createPaymentSheetSelectedAuthorityVerifier,assertPaymentSheetAuthoriserMatchesSelectedAuthority,sha256Hex,createFinancePaymentPdf,encryptPaymentParticulars,PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT} from "../src/paymentSheet.mjs";
 import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 import {PDFDocument} from "pdf-lib";
@@ -21,6 +21,16 @@ test("Payment Sheet ED authority follows the selected UID-bound Employee authori
  assert.equal(selected.session.authorityRole,"Executive Director");
  assert.equal(selected.authority.authoritySourceCollection,"employees");
  assert.equal(selected.authority.authoritySourceRecordId,"employee-record-1");
+});
+
+
+
+test("selected Employee capacity must be the exact ED office-holder or delegated appointment resolved for payment",()=>{
+ assert.throws(()=>assertPaymentSheetAuthoriserMatchesSelectedAuthority({authorityRole:"Finance Manager"},{capacity:"OFFICE_HOLDER",authorityRole:"Executive Director"}),error=>error.code==="ACCESS_AUTHORITY_MISMATCH","an ED who also holds a Finance appointment cannot use ED payment access while Finance Manager is selected");
+ assert.equal(assertPaymentSheetAuthoriserMatchesSelectedAuthority({authorityRole:"Executive Director"},{capacity:"OFFICE_HOLDER",authorityRole:"Executive Director"}).capacity,"OFFICE_HOLDER");
+ const delegate={capacity:"DELEGATE",authorityRole:"ED Delegate",appointmentTitle:"Programme Officer"};
+ assert.equal(assertPaymentSheetAuthoriserMatchesSelectedAuthority({authorityRole:"Programme Officer"},delegate),delegate);
+ assert.throws(()=>assertPaymentSheetAuthoriserMatchesSelectedAuthority({authorityRole:"Finance Manager"},delegate),error=>error.code==="ACCESS_AUTHORITY_MISMATCH","a delegate must select the exact Employee appointment covered by the current ED grant");
 });
 
 test("Payment Sheet selected authority fails closed for missing, wrong-UID and disallowed sessions",async()=>{
