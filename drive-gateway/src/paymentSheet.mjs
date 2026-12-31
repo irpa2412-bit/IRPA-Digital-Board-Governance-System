@@ -1952,8 +1952,16 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       }
       if(modified)await saveRecord(record);
       if(isStructuredPaymentSheet(record)&&!rows.length)throw fail("No Gateway-verified Payment Sheet rows are currently ready for Finance payment implementation.",409,"PAYMENT_FINANCE_NO_READY_ROWS");
-      const bytes=await createFinancePaymentPdf({record,rows});
-      await appendReadAudit(record,{event:"PAYMENT_FINANCE_PDF_READ",actorOffice:record.designatedFinanceOffice,actorUid:actor?.uid,capacity:"DESIGNATED_FINANCE_OFFICE",rowCount:rows.length,financeHandoffStatus:"READY_FOR_PAYMENT"});
+      const financeDocument=await createFinancePaymentPdf({record,rows});
+      let bytes=financeDocument;
+      if(isStructuredPaymentSheet(record)){
+        const financePdf=await PDFDocument.load(financeDocument,{updateMetadata:false});
+        await appendPaymentIdentityReferencePages(financePdf,record);
+        stripPaymentPdfMetadata(financePdf);
+        bytes=new Uint8Array(await financePdf.save({useObjectStreams:false,updateMetadata:false}));
+      }
+      const hash=await sha256Hex(bytes);
+      await appendReadAudit(record,{event:"PAYMENT_FINANCE_PDF_READ",actorOffice:record.designatedFinanceOffice,actorUid:actor?.uid,capacity:"DESIGNATED_FINANCE_OFFICE",rowCount:rows.length,hash,identityReferenceIncluded:isStructuredPaymentSheet(record),financeHandoffStatus:"READY_FOR_PAYMENT"});
       return bytes;
     }
   });
