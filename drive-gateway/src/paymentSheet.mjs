@@ -2056,3 +2056,25 @@ export async function routePaymentSheetRequest(req,ctx) {
   }
   return null;
 }
+
+const selectedAuthorityKey=value=>String(value||"").trim().toLowerCase().replace(/[._-]+/g," ").replace(/\s+/g," ").trim();
+/**
+ * Bind Payment Sheet office capabilities to the current UID-owned selected
+ * authority session, then re-verify that exact role against the Employee Register.
+ */
+export function createPaymentSheetSelectedAuthorityVerifier({readSession,verifyAuthority}={}){
+  if(typeof readSession!=="function"||typeof verifyAuthority!=="function")throw new Error("Selected Payment Sheet authority requires an access-session reader and UID-bound Employee Register verifier.");
+  return async function verifySelectedPaymentSheetAuthority({user,request,allowedRoles=null}={}){
+    const uid=String(user?.uid||"").trim();
+    if(!uid)throw fail("An authenticated Firebase UID is required.",401,"AUTH_REQUIRED");
+    const sessionId=String(request?.headers?.get?.("x-irpa-access-session")||"").trim();
+    if(!sessionId)throw fail("Select your Payment Sheet access authority in the IRPA workspace before continuing.",403,"ACCESS_AUTHORITY_REQUIRED");
+    const session=await readSession(uid,sessionId);
+    if(!session||String(session.uid||"")!==uid||String(session.sessionId||"")!==sessionId||!String(session.authorityRole||"").trim())throw fail("The selected access-authority session is missing, expired or belongs to another Firebase account.",403,"ACCESS_AUTHORITY_REQUIRED");
+    const selectedRole=String(session.authorityRole||"").trim();
+    if(Array.isArray(allowedRoles)&&!allowedRoles.some(role=>selectedAuthorityKey(role)===selectedAuthorityKey(selectedRole)))throw fail("The selected access authority does not permit this Payment Sheet operation.",403,"ACCESS_AUTHORITY_MISMATCH");
+    const authority=await verifyAuthority(user,selectedRole);
+    if(authority?.verified!==true||authority?.current!==true||authority?.authoritySourceCollection!=="employees"||!String(authority?.authoritySourceRecordId||"").trim()||selectedAuthorityKey(authority?.authorityRole)!==selectedAuthorityKey(selectedRole))throw fail("The selected authority must match a current Employee Register appointment linked to this authenticated Firebase UID.",403,"PAYMENT_SHEET_SELECTED_EMPLOYEE_AUTHORITY_REQUIRED");
+    return {session,authority};
+  };
+}
