@@ -181,20 +181,33 @@ async function resolvePaymentSeniorFinanceVerifier(env,user,preparerUid) {
     "senioraccountant","accountant","financeofficer","financepersonnel"
   ]);
   const now=Date.now();
+  const dateValue=value=>{
+    const raw=String(value||"").trim();
+    if(!raw)return NaN;
+    return Date.parse(/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)?raw+"T00:00:00.000Z":raw);
+  };
+  const endDateValue=value=>{
+    const raw=String(value||"").trim();
+    if(!raw)return NaN;
+    return Date.parse(/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)?raw+"T23:59:59.999Z":raw);
+  };
   const candidates=rows.flatMap(row=>{
     const statusValues=[row.status,row.employmentStatus,row.registrationStatus].filter(Boolean).map(value=>String(value).trim().toLowerCase());
     const isActive=statusValues.some(value=>["active","activated","registered"].includes(value))&&!statusValues.some(value=>["inactive","suspended","former","terminated","archived"].includes(value));
-    const appointment=row.currentAppointment&&typeof row.currentAppointment==="object"?row.currentAppointment:row;
-    const title=String(appointment.title||appointment.position||appointment.designation||appointment.institutionalDesignation||row.role||row.position||"");
-    const start=Date.parse(appointment.effectiveFrom||appointment.startDate||row.appointmentStartDate||row.startDate||"");
-    const end=Date.parse(appointment.effectiveTo||appointment.endDate||row.appointmentEndDate||row.endDate||"");
-    const current=appointment.current!==false&&row.appointmentCurrent!==false&&Number.isFinite(start)&&start<=now&&(!Number.isFinite(end)||end>=now);
-    const roles=[title,row.role,row.position,row.designation,row.jobTitle,...(Array.isArray(row.roles)?row.roles:[]),...(Array.isArray(row.assignedRoles)?row.assignedRoles:[])].map(normalise);
-    if(!isActive||!current||!roles.some(role=>financeTitles.has(role)))return [];
-    const rankValue=row.seniorityRank??row.hierarchyRank??row.rank??appointment.seniorityRank??appointment.hierarchyRank??appointment.rank;
-    const rank=Number(rankValue);
-    if(!Number.isSafeInteger(rank)||rank<=0)return [{uid:String(row.uid),rank:null}];
-    return [{uid:String(row.uid),rank}];
+    const appointments=row.currentAppointment&&typeof row.currentAppointment==="object"
+      ? [row.currentAppointment] : Array.isArray(row.appointments)&&row.appointments.length ? row.appointments : [row];
+    return appointments.flatMap(appointment=>{
+      const title=String(appointment.title||appointment.position||appointment.designation||appointment.institutionalDesignation||row.institutionalDesignation||row.role||row.position||"");
+      const start=dateValue(appointment.effectiveFrom||appointment.startDate||row.appointmentDate||row.appointmentStartDate||row.tenureStart||row.startDate);
+      const end=endDateValue(appointment.effectiveTo||appointment.endDate||row.tenureEnd||row.appointmentEndDate||row.endDate);
+      const current=appointment.current!==false&&row.appointmentCurrent!==false&&Number.isFinite(start)&&start<=now&&(!Number.isFinite(end)||end>=now);
+      const roles=[title,row.institutionalDesignation,row.role,row.position,row.designation,row.jobTitle,...(Array.isArray(row.roles)?row.roles:[]),...(Array.isArray(row.assignedRoles)?row.assignedRoles:[]),...(Array.isArray(row.selectedRoles)?row.selectedRoles:[])].map(normalise);
+      if(!isActive||!current||!roles.some(role=>financeTitles.has(role)))return [];
+      const rankValue=row.seniorityRank??row.directorSeniorityRank??row.hierarchyRank??row.rank??row.adminProfile?.seniorityRank??appointment.seniorityRank??appointment.hierarchyRank??appointment.rank;
+      const rank=Number(rankValue);
+      if(!Number.isSafeInteger(rank)||rank<=0)return [{uid:String(row.uid),rank:null}];
+      return [{uid:String(row.uid),rank}];
+    });
   }).filter(candidate=>candidate.uid!==makerUid);
   if(!candidates.length||candidates.some(candidate=>candidate.rank===null))return false;
   const highestRank=Math.min(...candidates.map(candidate=>candidate.rank));
