@@ -5624,7 +5624,10 @@ async function getInstitutionalProfileForUser(env, claims, token = claims?.token
   const owned = documents => documents.filter(document => {
     const record = firestoreDocumentToPlain(document) || {};
     const id = String(document?.name || "").split("/").pop();
-    return String(record.uid || record.authUid || record.userUid || id || "").trim() === uid;
+    // Accept only explicit Firebase-owner UID fields or the deterministic UID
+    // document ID. Never infer profile ownership from email or display name.
+    return [record.uid, record.firebaseUid, record.authUid, record.userUid, record.ownerUid, record.subjectUid, id]
+      .some(value => String(value || "").trim() === uid);
   });
   return {
     memberRecord: owned(memberCandidates)[0] || null,
