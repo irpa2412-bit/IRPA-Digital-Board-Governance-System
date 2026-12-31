@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dispatchFeatureModule, createRestrictedFeatureModuleContext, featureModuleRoutePrefixes } from "../src/featureModuleDispatcher.mjs";
+import { dispatchFeatureModule, createRestrictedFeatureModuleContext, featureModuleRoutePrefixes, featureModuleContracts } from "../src/featureModuleDispatcher.mjs";
 
 const request = (path, origin = "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev") => new Request("https://gw.test" + path, { headers: { Origin: origin } });
 const baseContext = () => ({
@@ -106,6 +106,39 @@ test("a module cannot access a Firestore collection outside its declaration", as
   const context = createRestrictedFeatureModuleContext("word-signing", baseContext());
   await assert.rejects(() => context.firestore.get("members", "uid-1"), error => error.code === "FEATURE_MODULE_COLLECTION_FORBIDDEN" && error.status === 403);
   assert.deepEqual(await context.firestore.get("wordSigning_envelopes", "env-1"), { collection: "wordSigning_envelopes", id: "env-1" });
+});
+
+test("payment-sheet can get one Signature Profile but cannot list or mutate the collection", async () => {
+  const payment = createRestrictedFeatureModuleContext("payment-sheet", baseContext());
+  const word = createRestrictedFeatureModuleContext("word-signing", baseContext());
+  const kcb = createRestrictedFeatureModuleContext("kcb-bank-transfer", baseContext());
+
+  assert.deepEqual(await payment.firestore.get("signatureProfiles", "verified-user"), {
+    collection: "signatureProfiles", id: "verified-user"
+  });
+  for (const operation of [
+    () => payment.firestore.list("signatureProfiles"),
+    () => payment.firestore.create("signatureProfiles", "other-user", { uid: "other-user" }),
+    () => payment.firestore.update("signatureProfiles", "verified-user", { status: "Revoked" }),
+    () => payment.firestore.delete("signatureProfiles", "verified-user")
+  ]) {
+    await assert.rejects(
+      operation,
+      error => error.code === "FEATURE_MODULE_COLLECTION_OPERATION_FORBIDDEN" && error.status === 403
+    );
+  }
+  await assert.rejects(
+    () => word.firestore.get("signatureProfiles", "verified-user"),
+    error => error.code === "FEATURE_MODULE_COLLECTION_FORBIDDEN" && error.status === 403
+  );
+  await assert.rejects(
+    () => kcb.firestore.get("signatureProfiles", "verified-user"),
+    error => error.code === "FEATURE_MODULE_COLLECTION_FORBIDDEN" && error.status === 403
+  );
+
+  const contract = featureModuleContracts().find(item => item.name === "payment-sheet");
+  assert.deepEqual(contract.getOnlyCollections, ["signatureProfiles"]);
+  assert.deepEqual(contract.collections, ["paymentSheets", "paymentSheets_audit"]);
 });
 
 test("storage read and write paths are separately restricted", async () => {
