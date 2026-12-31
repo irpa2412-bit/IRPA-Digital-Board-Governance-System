@@ -176,6 +176,6 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
     </section>;
    })()}
   </article>)}
-  {signaturePadOpen&&<SignatureFieldConfirmationPad field={{type:"Signature",page:"Appendix",x:8,y:46}} savedSignatureUrl={signatureProfile?.signatureUrl||""} allowDraw={!signatureProfile?.signatureUrl} allowTyped={false} onCancel={()=>setSignaturePadOpen(false)} onConfirm={async value=>{setConfirmedSignature(value);setSignaturePadOpen(false);}}/>}
+  {signaturePadOpen&&<SignatureFieldConfirmationPad field={{type:"Signature",page:"Appendix",x:8,y:46}} savedSignatureUrl={signatureProfile?.signatureUrl||""} allowDraw={!signatureProfile?.signatureUrl} allowTyped={false} onCancel={()=>setSignaturePadOpen(false)} onConfirm={async value=>{setConfirmedSignature(value);setReviewTaskId("");setSignaturePadOpen(false);}}/>}
  </section>;
 }
