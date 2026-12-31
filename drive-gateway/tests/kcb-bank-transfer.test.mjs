@@ -56,6 +56,7 @@ async function makeService({ config = {}, fetchImpl, now } = {}) {
   const env = {
     IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY: SECRET,
     resolvePaymentFinanceAuthority: async actor => String(actor?.uid || "").startsWith("finance-"),
+    resolvePaymentSeniorFinanceVerifier: async (actor, preparerUid) => actor?.uid === "finance-checker" && preparerUid === "finance-maker",
     resolvePaymentDioAuthority: async actor => String(actor?.uid || "").startsWith("dio-") ? ({
       verified: true, current: true, authorityRole: "Director Internal Oversight",
       authorityCapacity: "holder", authoritySourceRecordId: "appointment-dio-current"
@@ -174,6 +175,22 @@ test("authorised Payment Sheets appear in the Finance handoff destination withou
   assert.equal(sheets[0].destinationQueue, "AUTHORISED_PAYMENT_SHEETS");
   assert.equal(sheets[0].status, "READY_FOR_TRANSFER_BATCH");
   assert.equal(JSON.stringify(sheets).includes("000123456789"), false);
+});
+
+test("only the most senior eligible Finance officer other than the preparer may verify", async () => {
+  const { service } = await makeService({ config: {
+    resolvePaymentSeniorFinanceVerifier: async () => false
+  }});
+  const maker = { uid: "finance-maker", email: "maker@example.org", emailVerified: true };
+  const prepared = await service.prepareBatch({ actor: maker, paymentSheetId: ID });
+  await service.submitForApproval({ actor: maker, batchId: prepared.batch.id });
+  await assert.rejects(
+    () => service.approveBatch({
+      actor: { uid: "finance-checker", email: "checker@example.org", emailVerified: true },
+      batchId: prepared.batch.id, decision: "APPROVE"
+    }),
+    error => error.code === "KCB_SENIOR_FINANCE_VERIFIER_REQUIRED"
+  );
 });
 
 test("Finance prepares and verifies, DIO checks, and ED final authorisation dispatches to KCB", async () => {
