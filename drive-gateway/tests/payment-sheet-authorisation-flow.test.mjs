@@ -482,14 +482,14 @@ test("Executive Director and DIO aliases cannot use the legacy PDF preparation e
 
 
 test("requester and authoriser access expires after 72 hours while Finance archive and audit remain permanent",async()=>{
- let clock=new Date("2026-12-27T09:00:00.000Z");
+ let clock=new Date("2027-01-01T09:00:00.000Z");
  const {meta,storage,service}=await setup(record({
   signers:[{signerId:"row-1",signerName:"Temporary Access Signer",email:"one@example.org",status:"SIGNED",confirmed:true,flagged:false,amount:100000,currency:"TZS",paymentMethod:"bank_account",signedStorageId:"signed-one",signedHash:HASH}]
  }),{now:()=>new Date(clock)});
  const decision=await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
  assert.equal(decision.allDecided,true);
  const stored=await meta.get("paymentSheets",ID);
- const expiry="2026-12-30T09:00:00.000Z";
+ const expiry="2027-01-04T09:00:00.000Z";
  assert.equal(stored.requesterAccessExpiresAt,expiry);
  assert.equal(stored.authoriserAccessExpiresAt,expiry);
  assert.ok(stored.audit.some(event=>event.event==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRY_SET"&&event.financeArchiveRetained===true));
@@ -518,7 +518,7 @@ test("requester and authoriser access expires after 72 hours while Finance archi
  assert.equal(authoriserView.task.rows[0].decision,"AUTHORISED");
  const authoriserPdf=await service.authorisationDocumentPdf({id:ID,actor:authoriser,authority});
  assert.ok(authoriserPdf.bytes.length>5);
- clock=new Date("2026-12-30T09:00:00.001Z");
+ clock=new Date("2027-01-04T09:00:00.001Z");
  await assert.rejects(()=>service.requesterOverview({id:ID,actor:requester}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
  await assert.rejects(()=>service.getFullSheetAsset({id:ID,user:{uid:"requester-1"},asset:"compiled"}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
  await assert.rejects(()=>service.requesterSignedDocument({id:ID,signerId:"row-1",actor:requester}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
