@@ -20,11 +20,13 @@ Official resources:
 2. Gateway checks the source row is AUTHORISED, confirmed, unflagged, a bank-account payment and READY_FOR_PAYMENT.
 3. Gateway verifies that the signed source PDF and Finance archive PDF are both valid PDF bytes and have matching SHA-256 hashes.
 4. Gateway decrypts the payee details in memory and stores a separately encrypted beneficiary copy in financeBankTransfers. Account numbers are not returned to the Finance UI or stored in plaintext in the new transfer register.
-5. Finance maker prepares a single-currency batch. The same user cannot approve it.
-6. A different active, verified Finance office user must approve the batch. The approved user is the only Finance user permitted to initiate its KCB submission.
-7. The BUNI adapter submits each transfer using the configured KCB Tanzania API mapping. A successful HTTP submission is recorded as PROCESSING, never PAID.
-8. Finance can query the individual KCB transaction status. Only an explicit configured final-success status from the KCB status API, or an exact settled debit match from a bank statement, can change a transfer to PAID.
-9. Finance can import a statement CSV. Exact matches require IRPA reference, amount, currency, DEBIT direction and SETTLED status. Duplicate, ambiguous, unmatched, non-debit and non-settled rows remain exceptions.
+5. Finance maker prepares a single-currency batch. The same user cannot verify it.
+6. A different, eligible senior Finance officer independently verifies the batch.
+7. The current DIO office-holder independently checks or rejects the Finance-verified batch.
+8. The current ED office-holder reviews the DIO-checked batch, gives final authorisation and dispatches the transaction to KCB in the same authenticated action. The ED is recorded as both final authoriser and disbursing initiator. There is no separate Finance bank-submission stage.
+9. The BUNI adapter submits each transfer using the configured KCB Tanzania API mapping. A successful HTTP submission is recorded as PROCESSING, never PAID.
+10. Finance can query the individual KCB transaction status. Only an explicit configured final-success status from the KCB status API, or an exact settled debit match from a bank statement, can change a transfer to PAID.
+11. Finance can import a statement CSV. Exact matches require IRPA reference, amount, currency, DEBIT direction and SETTLED status. Duplicate, ambiguous, unmatched, non-debit and non-settled rows remain exceptions.
 
 No retry is automated. A timeout or uncertain provider response is recorded as UNKNOWN and must be reconciled by transaction enquiry before a new submission is considered.
 
@@ -109,11 +111,9 @@ The KCB payment extension is installed through separate, Gateway-verified instit
 1. **Prepared by — Finance:** an authorised Finance officer creates the batch from current Gateway-verified authorised Payment Sheet rows.
 2. **Finance verified by — senior Finance:** a different eligible and more senior Finance officer independently verifies the payee, amount, currency, source authorisation, signed/archive hashes and encrypted beneficiary particulars.
 3. **DIO checked by — Director Internal Oversight:** the current DIO office-holder independently checks or rejects the Finance-verified batch. The preparer and Finance verifier cannot perform this stage.
-4. **Transfer initiated by — Finance:** a separate Finance officer records the transfer initiation stage. This stage does not itself submit a request to KCB.
-5. **Authorised by — Executive Director:** the current ED office-holder inspects the checked batch and records the final internal authorisation decision. The ED cannot prepare, verify, perform the DIO check or initiate a bank transfer. ED authorisation is recorded with `bankRequestSent: false`.
-6. **Bank submission — separately authorised Finance operator:** after ED authorisation, a Finance bank operator submits the batch to KCB. The Gateway rejects the ED and all earlier participants from this separate bank-submission action.
+4. **Authorised and disbursed by — Executive Director:** the current ED office-holder inspects the DIO-checked batch, records final institutional authorisation and dispatches the transaction to KCB in the same authenticated action. The ED is recorded as both `authorisedByUid` and `initiatedByUid`. The ED cannot prepare, perform senior Finance verification or perform the DIO check. There is no separate Finance bank-submission stage.
 
-Each stage is authenticated, attributed to a UID and timestamped in the batch and audit trail. The Gateway checks current office-holder authority for ED and DIO at action time, and rejects role reuse. The transfer snapshot and source records are revalidated before ED authorisation and again before bank submission.
+Each stage is authenticated, attributed to a UID and timestamped in the batch and audit trail. The Gateway checks current office-holder authority for ED and DIO at action time, and rejects role reuse. The transfer snapshot and source records are revalidated immediately before the ED-controlled dispatch to KCB.
 
 Every KCB Gateway operation also requires a verified Firebase ID token containing Firebase's `firebase.sign_in_second_factor` claim. A merely enrolled factor is insufficient: the current sign-in must have completed the second factor. The payment access declaration and fresh verified email gate also apply. These controls do not replace KCB's own mandate, signing rules or bank-side authorisation process.
 
@@ -121,17 +121,18 @@ A KCB request response is not proof of settlement. Reconciliation remains separa
 
 ## Final transfer protection layer
 
-The final bank submission is intentionally separated from batch preparation and independent approval:
+The final bank dispatch is reserved to the current ED office-holder after independent Finance preparation, senior Finance verification and DIO checking:
 
 1. A maker can only prepare a DRAFT batch and submit it for independent review.
 2. A different verified Finance user approves the batch. At approval, Gateway hashes a canonical snapshot of every prepared transfer row, including payee-row identity, amount, currency, source signed/archive hashes, particulars version and encrypted beneficiary particulars.
-3. The approved checker must open a separate final-review panel. It displays the exact batch reference, Payment Sheet, origin, payee names, individual amounts, total and transfer count.
-4. The checker must type the exact phrase `SEND <batch-reference> <total-amount> <currency>` before the final submission control becomes active. The Gateway independently validates this phrase; the browser is not trusted to enforce the confirmation.
-5. Before any KCB request, Gateway recomputes the approved snapshot and rejects the batch if any transfer row, amount, currency or encrypted beneficiary payload has changed. A changed batch must be rejected and prepared again for a new independent review.
-6. Missing confirmation, missing/changed rows, or a mismatch in total/currency blocks submission. No bank request is made on these failures.
-7. Existing idempotency and UNKNOWN-state controls remain in force. An uncertain result is never automatically retried; Finance must query KCB and reconcile the result first.
+3. The current DIO office-holder must independently check or reject the Finance-verified batch. The DIO cannot be the preparer or Finance verifier.
+4. The ED must open a separate final-review panel. It displays the exact batch reference, Payment Sheet, origin, payee names, individual amounts, total and transfer count.
+5. The ED must type the exact phrase `SEND <batch-reference> <total-amount> <currency>` before the final submission control becomes active. The Gateway independently validates this phrase; the browser is not trusted to enforce the confirmation.
+6. Before any KCB request, Gateway recomputes the approved snapshot and rejects the batch if any transfer row, amount, currency or encrypted beneficiary payload has changed. A changed batch must be rejected and prepared again for a new independent review.
+7. The ED's final authorisation action dispatches the transaction to KCB. No separate Finance operator may submit it. Missing confirmation, missing/changed rows, or a mismatch in total/currency blocks dispatch.
+8. Existing idempotency and UNKNOWN-state controls remain in force. An uncertain result is never automatically retried; Finance may query KCB and reconcile the result but cannot resubmit the transaction.
 
-The confirmation phrase is an accidental-action safeguard, not a replacement for the authenticated Finance identity, fresh verified email, independent maker/checker approval, KCB mandate/signatory controls or production activation approval.
+The confirmation phrase is an accidental-action safeguard, not a replacement for the authenticated ED identity, fresh verified email, independent Finance verification, DIO check, KCB mandate/signatory controls or production activation approval.
 
 ## Data and security controls
 
@@ -139,7 +140,9 @@ The confirmation phrase is an accidental-action safeguard, not a replacement for
 - Read-only source access to paymentSheets and private payment-sheets/ archive objects.
 - No new Firestore rules or client-side direct writes.
 - Verified Firebase identity and verified email are required for every Finance action.
-- Finance maker and second-person approver must be different UIDs.
+- Finance maker and senior Finance verifier must be different UIDs.
+- The ED must be a different UID from the Finance preparer, senior Finance verifier and DIO checker.
+- The ED is the final disbursing authority; no separate Finance bank-submission role exists after ED authorisation.
 - Source signed/archive hashes and Payment Sheet particulars version are rechecked before any external submission.
 - TRIAL records may only be submitted to non-production KCB environments. ACTUAL records require the verified IRPA ACTUAL data gate and KCB PRODUCTION environment.
 - Beneficiary data is encrypted at rest in the transfer register and excluded from the UI summary.
