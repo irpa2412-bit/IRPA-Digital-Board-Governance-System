@@ -6,7 +6,7 @@ export const KCB_PAYMENT_ACCESS_DECLARATION_TEXT = [
   "I will complete the required two-factor authentication, protect my credentials and never share, forward or bypass an authenticated session.",
   "I will treat Payment Sheets, payee information, payment amounts, banking particulars and supporting records as confidential and use them only for authorised IRPA work.",
   "I will independently verify the Payment Sheet, payee, amount, currency and supporting authorisation before performing my assigned stage.",
-  "I understand that Finance preparation, independent senior Finance verification, DIO checking, and final ED authorisation with KCB dispatch are separately attributed duties. The ED alone performs the final authorisation and dispatch after the three prior stages. I will not perform another officer's assigned stage, impersonate another officer or approve my own work.",
+  "I understand that the four separate duties are Finance preparation, independent senior Finance verification, DIO checking, and final ED authorisation with KCB dispatch. The ED alone performs the final authorisation and dispatch after the three prior stages. I will not perform another officer's assigned stage, impersonate another officer or approve my own work.",
   "I understand that a submitted or accepted bank instruction is not proof of settlement. A payment is treated as paid only after a verified final bank status or exact settled bank-statement reconciliation.",
   "I will not repeat or retry a bank instruction when its result is uncertain. I will refer an UNKNOWN or disputed result to Finance for controlled status enquiry and reconciliation.",
   "I understand that payment actions and this declaration acknowledgement are recorded in the IRPA audit trail, and I will promptly report suspected misuse, discrepancy or unauthorised access."
@@ -295,7 +295,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     FAILED: "Finance must review the failed transfer records and follow the controlled correction process.",
     REVERSED: "Finance must review the bank reversal and reconcile the institutional records."
   }[String(status || "").toUpperCase()] || "Finance must review the outstanding payment status in the KCB workspace.");
-  const openStatuses = new Set(["PREPARATION_FAILED","DRAFT","AWAITING_SECOND_APPROVAL","APPROVED","AWAITING_FINAL_AUTHORIZATION","AUTHORISED_FOR_BANK_INITIATION","SUBMITTED","SUBMISSION_REVIEW_REQUIRED","PROCESSING","UNKNOWN","PARTIALLY_PAID","FAILED","REVERSED"]);
+  const openStatuses = new Set(["PREPARATION_FAILED","DRAFT","AWAITING_SECOND_APPROVAL","AWAITING_DIO_CHECK","APPROVED","AWAITING_FINAL_AUTHORIZATION","AUTHORISED_FOR_BANK_INITIATION","SUBMITTED","SUBMISSION_REVIEW_REQUIRED","PROCESSING","UNKNOWN","PARTIALLY_PAID","FAILED","REVERSED"]);
   const participantRoleLabels = Object.freeze({
     preparer: "Prepared by",
     checker: "Finance verified by",
@@ -513,7 +513,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     if (transfers.length && batch.paidCount === transfers.length) batch.status = "PAID";
     else if (batch.paidCount && batch.failedCount) batch.status = "PARTIALLY_PAID";
     else if (batch.paidCount) batch.status = "PARTIALLY_PAID";
-    else if (batch.failedCount === transfers.length) batch.status = "FAILED";
+    else if (transfers.length > 0 && batch.failedCount === transfers.length) batch.status = "FAILED";
     return batch;
   };
   const callKcb = async (operation, payload) => {
@@ -892,6 +892,11 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         if (!transfer || transfer.status !== "PREPARED") throw fail("Every approved transfer row must still be PREPARED. No bank request was sent.", 409, "KCB_APPROVED_BATCH_ROWS_CHANGED");
         const { sheet, row, signedHash, archiveHash } = await currentSheetRow(transfer.paymentSheetId, transfer.signerId);
         if (signedHash !== transfer.sourceSignedHash || archiveHash !== transfer.sourceArchiveHash || Number(row.particularsVersion || 0) !== Number(transfer.particularsVersion || 0) || Number(row.amount) !== Number(transfer.amount) || String(row.currency || sheet.currency || "TZS").toUpperCase() !== transfer.currency) throw fail("A source payment row changed after the batch was checked. No bank request was sent; reject and rebuild the batch.", 409, "KCB_SOURCE_CHANGED_AFTER_APPROVAL");
+        transfer.authorisedByUid = String(actor.uid);
+        transfer.initiatedByUid = String(actor.uid);
+        transfer.edFinalVote = true;
+        transfer.edAuthorisedAt = clock().toISOString();
+        await save(COLLECTIONS.transfers, transferId, transfer);
       }
       batch.authorisedByUid = String(actor.uid);
       batch.authorisedAt = batch.authorisedAt || clock().toISOString();
@@ -1199,7 +1204,11 @@ export async function handleKcbBankTransferRoute(request, ctx) {
       return json(await service.testConnection({ actor }));
     }
     if (method === "GET" && path === "/api/kcb-bank-transfer/eligible-payment-sheets") {
-      const actor = await requirePaymentUser();
+      const actor = await requireUser();
+      if (await executiveDirectorHolder(actor)) throw fail("The Executive Director is reserved for final internal payment authorisation and cannot prepare or verify a bank transfer.", 403, "KCB_EXECUTIVE_DIRECTOR_RESERVED_VOTE_HOLDER");
+      if (await directorInternalOversightHolder(actor)) throw fail("The Director Internal Oversight is reserved for the independent DIO payment check and cannot perform Finance preparation or verification.", 403, "KCB_DIO_RESERVED_OVERSIGHT_ROLE");
+      const declaration = await service.getPaymentAccessDeclaration({ actor });
+      if (!declaration.acknowledged) throw fail("Acknowledge the current payment operations declaration and receive its copy at your verified IRPA email before using payment operations.", 428, "KCB_PAYMENT_DECLARATION_REQUIRED");
       return json({ ok: true, sheets: await service.eligibleSheets({ actor }) });
     }
     if (method === "GET" && path === "/api/kcb-bank-transfer/batches") {
