@@ -44,6 +44,27 @@ test("Payment Sheet authorisation and oversight clients forward the selected aut
  assert.ok(oversight.includes("irpaAccessAuthoritySessionId")&&oversight.includes("x-irpa-access-session"),"oversight, source/compiled PDF and comment requests carry the selected session");
 });
 
+
+test("an ED delegate must select their own Employee Register appointment before the ED delegation is considered",async()=>{
+ const user={uid:"delegate-uid",email:"delegate@example.test",emailVerified:true};
+ const request=new Request("https://gateway.test/api/payment-sheets/authorisation-tasks",{headers:{"x-irpa-access-session":"delegate-session"}});
+ const authority={verified:true,current:true,authorityRole:"Programme Officer",authoritySourceCollection:"employees",authoritySourceRecordId:"employee-programme-officer-1"};
+ const verifier=createPaymentSheetSelectedAuthorityVerifier({
+  readSession:async(uid,sessionId)=>({uid,sessionId,authorityRole:"Programme Officer"}),
+  verifyAuthority:async(_actor,role)=>role==="Programme Officer"?authority:null
+ });
+ const selected=await verifier({user,request});
+ assert.equal(selected.session.authorityRole,"Programme Officer");
+ assert.equal(selected.authority.authoritySourceRecordId,"employee-programme-officer-1");
+ await assert.rejects(()=>verifier({user,request,allowedRoles:["Executive Director","Director Internal Oversight"]}),error=>error.code==="ACCESS_AUTHORITY_MISMATCH");
+});
+
+test("Payment Sheet Gateway forwards the request-bound selected authority session to every ED/DIO resolver",()=>{
+ const router=readFileSync(new URL("../src/paymentSheetRouter.mjs",import.meta.url),"utf8");
+ assert.ok(router.includes("ctx.resolvePaymentSheetAuthoriser(user,request)"),"authorisation task, open, PDF and decision routes provide the original request to the resolver");
+ assert.ok(router.includes("ctx.resolvePaymentOversightAuthority(user,request)"),"oversight summary, source PDF and compiled PDF routes provide the original request to the resolver");
+});
+
 test("authoriser selection does not send; only the explicit requester send action delivers the link",async()=>{
  const {meta,service}=await setup();let sends=0;
  const resolution={authorised:true,uid:"ed-1",email:"ed@example.org",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1"};
