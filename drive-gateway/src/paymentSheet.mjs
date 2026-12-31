@@ -1133,14 +1133,27 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         throw error;
       }
       let notificationStatus="NOT_CONFIGURED";
+      const requesterNoticeAt=now().toISOString();
+      const requesterNoticeAttempts=Number(row.requesterNotice?.attempts||0);
       if(typeof sendOwnerNotice==="function"){
         const link=buildRequesterRegisterLink(appUrl,id);
-        try{const sent=await sendOwnerNotice({email:record.requesterEmail||record.ownerCollectionEmail,link,kind:"requester-notice"});if(sent?.accepted!==true)throw new Error("Requester notification was not accepted by SMTP.");notificationStatus="SENT";await appendAudit(record,{event:"PAYMENT_REQUESTER_NOTIFIED",actorIdentityType:"PAYMENT_SIGNER_BEARER",signerId:row.signerId,at:now().toISOString()});}
-        catch(error){notificationStatus="FAILED";await appendAudit(record,{event:"PAYMENT_REQUESTER_NOTIFICATION_FAILED",actorIdentityType:"PAYMENT_SIGNER_BEARER",signerId:row.signerId,at:now().toISOString(),code:String(error?.code||"MAIL_DELIVERY_FAILED")});}
+        try{
+          const sent=await sendOwnerNotice({email:record.requesterEmail||record.ownerCollectionEmail,link,kind:"requester-notice"});
+          if(sent?.accepted!==true)throw new Error("Requester notification was not accepted by SMTP.");
+          notificationStatus="SENT";
+          row.requesterNotice={status:"SENT",attempts:requesterNoticeAttempts+1,lastAttemptAt:requesterNoticeAt,sentAt:requesterNoticeAt,lastErrorCode:null};
+          await appendAudit(record,{event:"PAYMENT_REQUESTER_NOTIFIED",actorIdentityType:"PAYMENT_SIGNER_BEARER",signerId:row.signerId,at:requesterNoticeAt});
+        }catch(error){
+          notificationStatus="FAILED";
+          row.requesterNotice={status:"FAILED",attempts:requesterNoticeAttempts+1,lastAttemptAt:requesterNoticeAt,sentAt:null,lastErrorCode:String(error?.code||"MAIL_DELIVERY_FAILED")};
+          await appendAudit(record,{event:"PAYMENT_REQUESTER_NOTIFICATION_FAILED",actorIdentityType:"PAYMENT_SIGNER_BEARER",signerId:row.signerId,at:requesterNoticeAt,code:String(error?.code||"MAIL_DELIVERY_FAILED")});
+        }
+      }else{
+        row.requesterNotice={status:"NOT_CONFIGURED",attempts:requesterNoticeAttempts,lastAttemptAt:requesterNoticeAt,sentAt:null,lastErrorCode:"REQUESTER_NOTICE_TRANSPORT_UNAVAILABLE"};
       }
       const authoriserNotificationStatus="NOT_SENT";
       if(isStructuredPaymentSheet(record))row.authoriserNotice={status:"NOT_SENT",attempts:Number(row.authoriserNotice?.attempts||0),lastAttemptAt:null,sentAt:null,authoriserUid:null,authoriserEmail:null,lastErrorCode:null};
-      if(notificationStatus!=="NOT_CONFIGURED"||authoriserNotificationStatus!=="NOT_ASSIGNED"||isStructuredPaymentSheet(record))await saveRecord(record);
+      await saveRecord(record);
       return {ok:true,status:row.status,allSigned:isStructuredPaymentSheet(record)?record.signers.every(item=>["SIGNED","AUTHORISED","REJECTED"].includes(String(item.status))):record.status==="SIGNED",signedAt:at,notificationStatus,authoriserNotificationStatus,compiledSheetHash:record.compiledSheetHash};
     },
     async requesterSignedDocument({id,signerId,actor}) {
@@ -1492,6 +1505,45 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         rows:prepared.map(({row})=>({signerId:row.signerId,status:row.status,authorisedAt:row.authorisedAt,rejectionReason:row.rejectionReason,financeHandoffStatus:row.paymentArchive?.handoffStatus||null,financeDestinationOffice:row.paymentArchive?.destinationOffice||null}))
       };
     },
+    async requesterTasks({actor}) {
+      const uid=String(actor?.uid||"");
+      if(!uid)throw fail("Authenticated requester identity is required.",401,"AUTH_REQUIRED");
+      const records=await meta.list("paymentSheets","requesterUid",uid,5000);
+      const currentTime=now().getTime();
+      const signedStatuses=new Set(["SIGNED","AUTHORISED","REJECTED","PAID"]);
+      return (Array.isArray(records)?records:[])
+        .filter(record=>record?.documentType==="PAYMENT_SHEET"&&String(record.requesterUid||"")===uid)
+        .map(record=>{
+          const expiry=paymentSheetTemporaryAccessExpiry(record,"REQUESTER");
+          if(expiry===""||(expiry&&currentTime>=Date.parse(expiry)))return null;
+          const rows=(record.signers||[]).filter(row=>signedStatuses.has(String(row.status))&&row.confirmed===true&&row.flagged!==true);
+          if(!rows.length)return null;
+          return {
+            id:String(record.id||""),
+            title:String(record.title||"Payment Sheet"),
+            period:String(record.period||""),
+            status:String(record.status||""),
+            requesterAccessExpiresAt:expiry,
+            authoriserEmail:String(record.authoriserEmail||""),
+            authoriserStatus:String(record.authoriserStatus||"NOT_ASSIGNED"),
+            authoriserLinkDeliveryStatus:String(record.authoriserLinkDeliveryStatus||"NOT_SENT"),
+            pendingAuthorisationRows:rows.filter(row=>row.status==="SIGNED").length,
+            requesterNoticeFailedCount:rows.filter(row=>String(row.requesterNotice?.status||"")==="FAILED").length,
+            rows:rows.map(row=>({
+              signerId:String(row.signerId),
+              signerName:String(row.signerName||"Payee"),
+              status:String(row.status),
+              signedAt:row.signedAt||null,
+              requesterNoticeStatus:String(row.requesterNotice?.status||"NOT_RECORDED"),
+              requesterNoticeAttempts:Number(row.requesterNotice?.attempts||0),
+              requesterNoticeLastAttemptAt:row.requesterNotice?.lastAttemptAt||null,
+              canRetryRequesterNotice:row.status==="SIGNED"&&Boolean(row.signedStorageId)&&String(row.requesterNotice?.status||"")!=="SENT"
+            }))
+          };
+        })
+        .filter(Boolean)
+        .sort((a,b)=>String(b.rows.map(row=>row.signedAt||"").sort().at(-1)||"").localeCompare(String(a.rows.map(row=>row.signedAt||"").sort().at(-1)||"")));
+    },
     async requesterOverview({id,actor}) {
       const record=await getRecord(id);
       if(String(actor?.uid||"")!==String(record.requesterUid))throw fail("Only the authenticated payer may manage payment rows.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
@@ -1500,10 +1552,35 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const rows=[];
       for(const row of record.signers){
         const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):{};
-        rows.push({signerId:row.signerId,signerName:row.signerName,status:row.status,signedAt:row.signedAt||null,authorisation:row.authorisation?{...row.authorisation}:null,authoriserNoticeStatus:row.authoriserNotice?.status||"NOT_RECORDED",authoriserNoticeAttempts:Number(row.authoriserNotice?.attempts||0),authoriserNoticeLastAttemptAt:row.authoriserNotice?.lastAttemptAt||null,authoriserNoticeLastErrorCode:row.authoriserNotice?.lastErrorCode||null,rejectionReason:row.rejectionReason||null,requesterSignedDocumentAvailable:Boolean(row.signedStorageId&&["SIGNED","PAID","AUTHORISED","REJECTED"].includes(row.status)),requesterPaymentDetailsAvailable:Boolean(row.requesterPaymentDetailsStorageId&&["SIGNED","PAID","AUTHORISED","REJECTED"].includes(row.status)&&row.confirmed===true&&!row.flagged),amount:row.amount,currency:row.currency,paymentMethod:row.paymentMethod,particularsMode:row.particularsMode,particulars,mobileNumberVerified:row.mobileNumberVerified===true,mobileVerifiedAt:row.mobileVerifiedAt||null,paidAt:row.paidAt||null,paidByUid:row.paidByUid||null,flagged:row.flagged===true,confirmed:row.confirmed===true});
+        rows.push({signerId:row.signerId,signerName:row.signerName,status:row.status,signedAt:row.signedAt||null,authorisation:row.authorisation?{...row.authorisation}:null,authoriserNoticeStatus:row.authoriserNotice?.status||"NOT_RECORDED",authoriserNoticeAttempts:Number(row.authoriserNotice?.attempts||0),authoriserNoticeLastAttemptAt:row.authoriserNotice?.lastAttemptAt||null,authoriserNoticeLastErrorCode:row.authoriserNotice?.lastErrorCode||null,requesterNoticeStatus:row.requesterNotice?.status||"NOT_RECORDED",requesterNoticeAttempts:Number(row.requesterNotice?.attempts||0),requesterNoticeLastAttemptAt:row.requesterNotice?.lastAttemptAt||null,requesterNoticeLastErrorCode:row.requesterNotice?.lastErrorCode||null,rejectionReason:row.rejectionReason||null,requesterSignedDocumentAvailable:Boolean(row.signedStorageId&&["SIGNED","PAID","AUTHORISED","REJECTED"].includes(row.status)),requesterPaymentDetailsAvailable:Boolean(row.requesterPaymentDetailsStorageId&&["SIGNED","PAID","AUTHORISED","REJECTED"].includes(row.status)&&row.confirmed===true&&!row.flagged),amount:row.amount,currency:row.currency,paymentMethod:row.paymentMethod,particularsMode:row.particularsMode,particulars,mobileNumberVerified:row.mobileNumberVerified===true,mobileVerifiedAt:row.mobileVerifiedAt||null,paidAt:row.paidAt||null,paidByUid:row.paidByUid||null,flagged:row.flagged===true,confirmed:row.confirmed===true});
       }
       const hasSignedPending=(record.signers||[]).some(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true);
       return {ok:true,id:record.id,title:record.title,period:record.period,status:record.status,termsAcceptedAt:record.termsAcceptedAt||null,requesterAccessExpiresAt,authoriserEmail:record.authoriserEmail||"",authoriserStatus:record.authoriserStatus||"NOT_ASSIGNED",authoriserLinkDeliveryStatus:record.authoriserLinkDeliveryStatus||"NOT_SENT",canReassignAuthoriser:!record.authoriserUid&&hasSignedPending,rows};
+    },
+    async resendRequesterNotice({id,signerId,actor,sendOwnerNotice,appUrl}) {
+      const record=await getRecord(id),uid=String(actor?.uid||"");
+      if(!uid||uid!==String(record.requesterUid||"")||uid!==String(record.documentOwnerUid||""))throw fail("Only the authenticated requester may resend the Payment Sheet return notification.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
+      assertTemporaryAccess(record,"REQUESTER");
+      const row=(record.signers||[]).find(item=>String(item.signerId)===String(signerId));
+      if(!row||row.status!=="SIGNED"||row.confirmed!==true||row.flagged===true||!row.signedStorageId)throw fail("Only a confirmed signed payee row may be returned to the requester.",409,"PAYMENT_SHEET_SIGNED_ROWS_REQUIRED");
+      const signedBytes=await privateGet(row.signedStorageId);
+      if(await sha256Hex(signedBytes)!==String(row.signedHash||""))throw fail("The signed payee PDF failed its integrity check; no return notification was sent.",409,"PAYMENT_REQUESTER_SIGNED_DOCUMENT_HASH_MISMATCH");
+      const recipient=clean(record.requesterEmail||record.ownerCollectionEmail).toLowerCase();
+      if(!recipient||typeof sendOwnerNotice!=="function")throw fail("Requester email delivery is not configured for this Payment Sheet.",503,"PAYMENT_REQUESTER_NOTIFICATION_UNAVAILABLE");
+      const at=now().toISOString(),attempts=Number(row.requesterNotice?.attempts||0)+1,link=buildRequesterRegisterLink(appUrl,id);
+      try{
+        const sent=await sendOwnerNotice({email:recipient,link,kind:"requester-notice"});
+        if(sent?.accepted!==true)throw new Error("Requester notification was not accepted by SMTP.");
+        row.requesterNotice={status:"SENT",attempts,lastAttemptAt:at,sentAt:at,lastErrorCode:null};
+        await appendAudit(record,{event:"PAYMENT_REQUESTER_NOTIFICATION_RESENT",actorIdentityType:"AUTHENTICATED_REQUESTER",actorUid:uid,signerId:row.signerId,at,attempts});
+        await saveRecord(record);
+        return {ok:true,id:record.id,signerId:row.signerId,status:"SENT",attempts,sentAt:at};
+      }catch(error){
+        row.requesterNotice={status:"FAILED",attempts,lastAttemptAt:at,sentAt:null,lastErrorCode:String(error?.code||"MAIL_DELIVERY_FAILED")};
+        await appendAudit(record,{event:"PAYMENT_REQUESTER_NOTIFICATION_RESEND_FAILED",actorIdentityType:"AUTHENTICATED_REQUESTER",actorUid:uid,signerId:row.signerId,at,attempts,code:String(error?.code||"MAIL_DELIVERY_FAILED")});
+        await saveRecord(record);
+        throw fail("The signed row remains saved. The requester return email could not be resent; use the persistent requester register to reopen it.",503,"PAYMENT_REQUESTER_NOTIFICATION_RESEND_FAILED");
+      }
     },
     async setRequesterPaymentMethod({id,signerId,paymentMethod,actor}) {
       const record=await getRecord(id);
