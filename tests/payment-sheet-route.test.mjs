@@ -31,7 +31,10 @@ test("authoriser email identifiers use only the dedicated authenticated Payment 
 
 test("Finance authorised Payment Sheets inbox remains directly visible in its portal",()=>{
  const page=readFileSync(new URL("../src/pages/PaymentSheetFinanceInbox.jsx",import.meta.url),"utf8");
+ const financePortfolio=readFileSync(new URL("../src/pages/FinancePortfolio.jsx",import.meta.url),"utf8");
  assert.match(page,/data-irpa-no-collapse/,"the Finance handoff inbox must not be hidden behind a collapsed workspace pane");
+ assert.match(page,/\/api\/payment-sheets\/finance-tasks/,"the box loads the authenticated Gateway Finance task queue");
+ assert.ok(financePortfolio.includes("<PaymentSheetFinanceInbox/>"),"Finance Portfolio mounts the authorised Payment Sheet box in the approval view");
 });
 test("payment owner collection link selects only the owner collection page",()=>{
  assert.deepEqual(resolvePaymentSheetRoute("?paymentOwnerSheet=sheet_12345678"),{
@@ -152,4 +155,14 @@ test("authoriser email delivery explicitly routes the selected approver to the a
  assert.match(authoriserPage,/getMySignatureProfile/);
  assert.match(authoriserPage,/authoriser\/open/);
  assert.doesNotMatch(authoriserPage,/emailSignToken.*authorise/i,"the email token routes to the page but never grants authorisation");
+});
+
+
+test("the Signature Portal exposes a persistent requester inbox with a row-scoped notification retry",()=>{
+ const inbox=readFileSync(new URL("../src/pages/PaymentSheetRequesterInbox.jsx",import.meta.url),"utf8");
+ const portal=readFileSync(new URL("../src/pages/SignaturePlatformWithUpload.jsx",import.meta.url),"utf8");
+ assert.ok(inbox.includes("/api/payment-sheets/requester-tasks"));
+ assert.ok(inbox.includes("/requester-notices/")&&inbox.includes("/retry"));
+ assert.ok(inbox.includes("buildPaymentRequesterRouteUrl(task.id)"));
+ assert.ok(portal.includes("<PaymentSheetRequesterInbox/>"),"the signed-in Signature Portal mounts the inbox without an emailed deep link");
 });

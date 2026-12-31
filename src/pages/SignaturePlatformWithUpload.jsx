@@ -9,6 +9,7 @@ import PaymentSheetSigningPage from "./PaymentSheetSigningPage";
 import PaymentSheetOversightPage from "./PaymentSheetOversightPage";
 import PaymentSheetRequesterPage from "./PaymentSheetRequesterPage";
 import PaymentSheetAuthorisationInbox from "./PaymentSheetAuthorisationInbox";
+import PaymentSheetRequesterInbox from "./PaymentSheetRequesterInbox";
 import { resolvePaymentSheetRoute } from "../utils/signature/paymentSheetRoute.mjs";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
@@ -106,6 +107,7 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
   {declarationAccepted&&paymentSheetPaletteAllowed&&signingType==="PAYMENT_SHEET"&&<section data-testid="payment-sheet-palette" aria-label="Payment Sheet palette">
    <StructuredPaymentSheetPalette declarationAccepted={declarationAccepted} declarationAcceptedAt={declarationAcceptedAt}/>
   </section>}
+  {!signerOnly&&<PaymentSheetRequesterInbox/>}
   {!signerOnly&&<PaymentSheetAuthorisationInbox/>}
   {!signerOnly&&<SignatureRecoveryOwnerEnvelopes/>}
  </div>;
