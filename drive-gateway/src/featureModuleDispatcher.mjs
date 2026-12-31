@@ -76,6 +76,14 @@ function assertCollection(module, collection, operation) {
   return name;
 }
 
+// Shared by the dispatcher wrapper and the Gateway's underlying Firestore guard,
+// so both enforcement layers apply the same per-module collection contract.
+export function assertFeatureModuleCollectionAccess(moduleName, collection, operation) {
+  const module = MODULES.find(item => item.name === moduleName);
+  if (!module) throw new Error("Unknown feature module context.");
+  return assertCollection(module, collection, operation);
+}
+
 export function createRestrictedFeatureModuleContext(moduleName, base) {
   const module = MODULES.find(item => item.name === moduleName);
   if (!module) throw new Error("Unknown feature module context.");
