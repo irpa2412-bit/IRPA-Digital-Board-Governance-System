@@ -1425,6 +1425,8 @@ useEffect(()=>{
       ])].filter(Boolean);
       setProfile({
         ...canonicalProfile,
+        registeredProfileUid:String(canonicalProfile?.uid||canonicalProfile?.id||""),
+        uid:u.uid,
         authenticatedOwnerUid:u.uid,
         authorizationType:"member",
         enrollmentType:canonicalIsEmployee ? "employee" : "member",
