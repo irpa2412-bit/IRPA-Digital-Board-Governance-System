@@ -151,16 +151,18 @@ test("Finance output includes only AUTHORISED rows and excludes rejected signer 
  await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[
   {signerId:"row-1",decision:"AUTHORISED"}
  ]});
+ const longRejectionReason="Audit reference detail "+Array(85).fill("verified support").join(" ");
  await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[
-  {signerId:"row-2",decision:"REJECTED",reason:"Supporting detail is incomplete."}
+  {signerId:"row-2",decision:"REJECTED",reason:longRejectionReason}
  ]});
  const bytes=await service.financePdf({id:ID,actor:{uid:"finance-1"}});
  const stored=await meta.get("paymentSheets",ID);
  const expected=await createFinancePaymentPdf({record:stored,rows:[{...stored.signers[0],particulars:{}}]});
  const expectedPdf=await PDFDocument.load(expected),financePdf=await PDFDocument.load(bytes);
- assert.equal(financePdf.getPageCount(),expectedPdf.getPageCount()+3,"Finance output appends the requester reference and one authoriser decision page for each decided row.");
+ assert.equal(financePdf.getPageCount(),expectedPdf.getPageCount()+4,"Finance output appends requester, two authoriser decision pages and a continuation for the full comment.");
  assert.equal(stored.signers[0].status,"AUTHORISED");
  assert.equal(stored.signers[1].status,"REJECTED");
+ assert.equal(stored.signers[1].authorisation.reason,longRejectionReason,"the complete authoriser comment is retained in decision evidence.");
  assert.equal(stored.signers[1].paymentArchive,undefined,"rejected payee rows never enter Finance payment implementation.");
  assert.notEqual(await sha256Hex(bytes),await sha256Hex(expected),"the Finance artifact contains the identity/signature appendices as separate pages.");
 });
