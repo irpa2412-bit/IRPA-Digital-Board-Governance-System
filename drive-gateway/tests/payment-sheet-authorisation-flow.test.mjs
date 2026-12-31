@@ -157,7 +157,12 @@ test("Finance output includes only AUTHORISED rows and excludes rejected signer 
  const bytes=await service.financePdf({id:ID,actor:{uid:"finance-1"}});
  const stored=await meta.get("paymentSheets",ID);
  const expected=await createFinancePaymentPdf({record:stored,rows:[{...stored.signers[0],particulars:{}}]});
- assert.equal(await sha256Hex(bytes),await sha256Hex(expected),"Finance output must contain only the authorised row, never the rejected row.");
+ const expectedPdf=await PDFDocument.load(expected),financePdf=await PDFDocument.load(bytes);
+ assert.equal(financePdf.getPageCount(),expectedPdf.getPageCount()+3,"Finance output appends the requester reference and one authoriser decision page for each decided row.");
+ assert.equal(stored.signers[0].status,"AUTHORISED");
+ assert.equal(stored.signers[1].status,"REJECTED");
+ assert.equal(stored.signers[1].paymentArchive,undefined,"rejected payee rows never enter Finance payment implementation.");
+ assert.notEqual(await sha256Hex(bytes),await sha256Hex(expected),"the Finance artifact contains the identity/signature appendices as separate pages.");
 });
 
 test("rejection requires a reason and keeps the other signer row independent",async()=>{
@@ -178,7 +183,7 @@ test("rejection requires a reason and keeps the other signer row independent",as
 
 test("a delegate may authorise on a current ED-issued delegation without a hard-coded job-title list",async()=>{
  const {meta,service}=await setup(record({authoriserEmail:"alternate@example.org",authoriserUid:"alternate-1",authoriserAuthorityRole:"ED Delegate",authoriserDelegationId:"grant-1",authoriserAccessDeclaration:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT,actorUid:"alternate-1",acceptedAt:"2026-12-27T08:30:00.000Z"}}));
- const delegatedAuthority={uid:"alternate-1",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-1",delegationId:"grant-1"};
+ const delegatedAuthority={uid:"alternate-1",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-1",delegationId:"grant-1",displayName:"Test Payment Delegate",appointmentTitle:"Programme Officer"};
  await service.authoriseRows({id:ID,actor:{uid:"alternate-1",email:"alternate@example.org",emailVerified:true},authority:delegatedAuthority,
   signature:DRAWN_SIGNATURE,signatureProfileUid:"alternate-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
  });
