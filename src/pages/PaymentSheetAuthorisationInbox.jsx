@@ -29,7 +29,7 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
    try{profileSnapshot=await getDoc(doc(db,"signatureProfiles",user.uid));}catch{profileReadError="Unable to verify your saved Signature Profile. Refresh before authorising.";}
    if(sequence!==refreshSequence.current)return;
    const profile=profileSnapshot?.exists()?profileSnapshot.data():null;
-   const profileMatches=profile?.uid===user.uid&&String(profile.email||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(profile.status||"").toLowerCase()==="active"&&Boolean(profile.signatureUrl);
+   const profileMatches=profile?.uid===user.uid&&String(profile.email||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(profile.status||"").toLowerCase()==="active"&&/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(String(profile.signatureUrl||""))&&/^[a-f0-9]{64}$/i.test(String(profile.signatureSha256||""));
    const usableProfile=profileMatches?profile:null;
    const profileError=profileReadError||(profileSnapshot?.exists()&&!profileMatches?"A saved Signature Profile exists but is not active or does not match this account. Contact the System Owner before authorising.":!profileSnapshot?.exists()?"An active saved Signature Profile is required before a Payment Sheet decision can be recorded.":"");
    setSignatureProfile(usableProfile);setSignatureProfileError(profileError);
