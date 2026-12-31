@@ -563,9 +563,10 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
           viewBatches: true,
           viewTransferRows: true,
           finalAuthorise: isExecutiveDirector,
+          finalDisbursement: isExecutiveDirector,
           prepareBatches: access.accessRole === "FINANCE",
           checkBatches: isDirectorInternalOversight,
-          initiateTransfers: access.accessRole === "FINANCE",
+          initiateTransfers: isExecutiveDirector,
           importReconciliation: access.accessRole === "FINANCE",
           oversightReview: isDirectorInternalOversight
         }
