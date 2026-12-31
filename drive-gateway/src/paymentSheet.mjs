@@ -25,11 +25,11 @@ const updateStructuredPaymentSheetStatus=record=>{
   if(!isStructuredPaymentSheet(record))return record?.status||"";
   const rows=Array.isArray(record.signers)?record.signers:[];
   if(!rows.length)return record.status||"PREPARED";
-  const terminal=rows.every(row=>["AUTHORISED","REJECTED","PAID"].includes(String(row.status)));
+  const terminal=rows.every(row=>["AUTHORISED","REJECTED"].includes(String(row.status)));
   if(terminal){
     const authorised=rows.filter(row=>row.status==="AUTHORISED").length;
     record.status=authorised===rows.length?"AUTHORISED":authorised===0?"REJECTED":"PARTIALLY_AUTHORISED";
-  }else if(rows.every(row=>["SIGNED","AUTHORISED","REJECTED","PAID"].includes(String(row.status)))){
+  }else if(rows.every(row=>["SIGNED","AUTHORISED","REJECTED"].includes(String(row.status)))){
     record.status="AWAITING_AUTHORISATION";
   }else if(rows.some(row=>["SIGNED","AUTHORISED","REJECTED"].includes(String(row.status)))){
     record.status="IN_PROGRESS";
@@ -632,7 +632,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     const stored=Date.parse(String(record?.[field]||""));
     if(Number.isFinite(stored))return new Date(stored).toISOString();
     const rows=Array.isArray(record?.signers)?record.signers:[];
-    if(!rows.length||!rows.every(row=>["AUTHORISED","REJECTED"].includes(String(row.status))))return null;
+    if(!rows.length||!rows.every(row=>["AUTHORISED","REJECTED","PAID"].includes(String(row.status))))return null;
     const decisions=rows.map(row=>Date.parse(String(row.authorisation?.decidedAt||row.decisionAt||row.authorisedAt||"")));
     if(decisions.some(value=>!Number.isFinite(value)))return "";
     return new Date(Math.max(...decisions)+72*60*60*1000).toISOString();
@@ -1163,7 +1163,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
        const record=await getRecord(id),uid=assertCurrentAuthoriser(record,actor,authority),declaration=record.authoriserAccessDeclaration;
        if(declaration?.accepted!==true||declaration.version!==PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION||String(declaration.actorUid||"")!==uid)throw fail("Complete the Payment Sheet authorisation access-category declaration before opening this document.",428,"PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED");
        const temporaryAccessExpiresAt=assertTemporaryAccess(record,"AUTHORISER");
-        const pendingRows=(record.signers||[]).filter(row=>["SIGNED","AUTHORISED","REJECTED"].includes(String(row.status))&&row.confirmed===true&&row.flagged!==true);
+        const pendingRows=(record.signers||[]).filter(row=>["SIGNED","AUTHORISED","REJECTED","PAID"].includes(String(row.status))&&row.confirmed===true&&row.flagged!==true);
        if(!pendingRows.length)throw fail("No complete signed payee rows are available for this Payment Sheet.",410,"PAYMENT_SHEET_AUTHORISER_REQUEST_COMPLETE");
        const rows=pendingRows.map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Payee"),amount:row.amount,currency:row.currency||"TZS",signedAt:row.signedAt||null,decision:row.status,decidedAt:row.authorisation?.decidedAt||row.decisionAt||null,canDecide:row.status==="SIGNED"}));
        await appendReadAudit(record,{event:"PAYMENT_SHEET_AUTHORISER_DOCUMENT_OPENED",actorOffice:authority.authorityRole,actorUid:uid,capacity:authority.capacity});
