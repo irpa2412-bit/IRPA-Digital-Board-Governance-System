@@ -1,6 +1,7 @@
 import React,{useCallback,useEffect,useState} from "react";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
+const selectedAuthoritySessionHeader=()=>{try{return {"x-irpa-access-session":window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||""}}catch{return {"x-irpa-access-session":""}}};
 
 const panel={width:"calc(100% - 24px)",maxWidth:1000,boxSizing:"border-box",margin:"12px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
@@ -23,7 +24,7 @@ export default function PaymentSheetOversightPage({sheetId=""}){
    if(!gateway||!sheetId)throw new Error("The payment-sheet oversight link is invalid.");
    const user=auth.currentUser;if(!user)throw new Error("Sign in with your IRPA account to continue.");
    await user.reload();if(user.emailVerified!==true)throw new Error("Verify your IRPA email address before opening oversight.");
-   const token=await user.getIdToken(true),headers={Authorization:"Bearer "+token,Accept:"application/json"};
+   const token=await user.getIdToken(true),headers={Authorization:"Bearer "+token,Accept:"application/json",...selectedAuthoritySessionHeader()};
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/oversight",{headers,credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"Current Executive Director or DIO authority could not be verified.");
@@ -44,7 +45,7 @@ export default function PaymentSheetOversightPage({sheetId=""}){
   try{
    const user=auth.currentUser;if(!user)throw new Error("Sign in again before commenting.");
    const token=await user.getIdToken(true);
-   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/oversight/comments",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({comment}),credentials:"omit",cache:"no-store"});
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/oversight/comments",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json",...selectedAuthoritySessionHeader()},body:JSON.stringify({comment}),credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"The oversight comment was not recorded.");
    setComment("");await refresh();
