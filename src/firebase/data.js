@@ -249,17 +249,16 @@ function mergeInstitutionalRecords(records=[]){
 }
 
 export async function getCurrentMemberProfile(){const uid=String(auth.currentUser?.uid||"").trim();if(!uid)return null;const records=[];const direct=await getRecord(COLLECTIONS.members,uid).catch(()=>null);if(direct)records.push({...direct,id:direct.id||uid});const snap=await getDocs(query(collection(db,COLLECTIONS.members),where("uid","==",uid))).catch(()=>null);snap?.docs?.forEach(x=>records.push({id:x.id,...x.data()}));const owned=records.filter(record=>String(record.uid||record.authUid||record.userUid||record.id||"").trim()===uid);return mergeInstitutionalRecords(owned);}
-export async function getCurrentEmployeeProfile(options={}){const uid=String(auth.currentUser?.uid||"").trim();if(!uid)return null;const records=[];const collect=(snap)=>{if(snap?.docs?.length)snap.docs.forEach(x=>records.push({id:x.id,...x.data()}));};const direct=await getRecord(COLLECTIONS.employees,uid).catch(()=>null);if(direct)records.push({...direct,id:direct.id||uid});const uidSnap=await getDocs(query(collection(db,COLLECTIONS.employees),where("uid","==",uid))).catch(()=>null);collect(uidSnap);const owned=records.filter(record=>String(record.uid||record.authUid||record.userUid||record.id||"").trim()===uid);const administratorUid=String(options?.administratorUid||uid).trim();if(!owned.length&&administratorUid){for(const field of ["administratorUid","adminUid","linkedAdministratorUid"]){const snap=await getDocs(query(collection(db,COLLECTIONS.employees),where(field,"==",administratorUid))).catch(()=>null);const linked=snap?.docs?.map(x=>({id:x.id,...x.data()})).filter(record=>String(record[field]||"").trim()===administratorUid)||[];if(linked.length===1){owned.push({...linked[0],authenticatedOwnerUid:uid,identityLinkType:"ADMINISTRATOR_LINK"});break;}if(linked.length>1)throw new Error("Multiple Employee records are linked to this Administrator UID. Identity reconciliation is required.");}}return mergeInstitutionalRecords(owned);}
+export async function getCurrentEmployeeProfile(options={}){const uid=String(auth.currentUser?.uid||"").trim();if(!uid)return null;const records=[];const collect=(snap)=>{if(snap?.docs?.length)snap.docs.forEach(x=>records.push({id:x.id,...x.data()}));};const direct=await getRecord(COLLECTIONS.employees,uid).catch(()=>null);if(direct)records.push({...direct,id:direct.id||uid});const uidSnap=await getDocs(query(collection(db,COLLECTIONS.employees),where("uid","==",uid))).catch(()=>null);collect(uidSnap);const owned=records.filter(record=>String(record.uid||record.authUid||record.userUid||record.id||"").trim()===uid);const administratorUid=String(options?.administratorUid||"").trim();if(!owned.length&&administratorUid){for(const field of ["administratorUid","adminUid","linkedAdministratorUid"]){const snap=await getDocs(query(collection(db,COLLECTIONS.employees),where(field,"==",administratorUid))).catch(()=>null);const linked=snap?.docs?.map(x=>({id:x.id,...x.data()})).filter(record=>String(record[field]||"").trim()===administratorUid)||[];if(linked.length===1){owned.push({...linked[0],authenticatedOwnerUid:uid,identityLinkType:"ADMINISTRATOR_LINK"});break;}if(linked.length>1)throw new Error("Multiple Employee records are linked to this Administrator UID. Identity reconciliation is required.");}}return mergeInstitutionalRecords(owned);}
 export async function getCurrentAuditorProfile(){
- const uid=auth.currentUser?.uid;
- const email=String(auth.currentUser?.email||"").trim().toLowerCase();
- if(!uid||!email)return null;
+ const uid=String(auth.currentUser?.uid||"").trim();
+ if(!uid)return null;
  const direct=await getRecord(COLLECTIONS.auditorProfiles,uid).catch(()=>null);
- if(direct&&direct.active!==false)return direct;
- const snap=await getDocs(query(collection(db,COLLECTIONS.auditorProfiles),where("email","==",email))).catch(()=>null);
- const records=snap?.docs?.map(x=>({id:x.id,...x.data()}))||[];
- const active=records.find(x=>x.active!==false&&String(x.email||"").trim().toLowerCase()===email)||null;
- return active;
+ if(direct&&direct.active!==false&&String(direct.uid||direct.id||uid).trim()===uid)return direct;
+ const snap=await getDocs(query(collection(db,COLLECTIONS.auditorProfiles),where("uid","==",uid))).catch(()=>null);
+ const records=snap?.docs?.map(x=>({id:x.id,...x.data()})).filter(x=>String(x.uid||"").trim()===uid)||[];
+ if(records.length>1)throw new Error("Multiple Auditor Profiles are linked to this Firebase UID. Identity reconciliation is required.");
+ return records[0]&&records[0].active!==false?records[0]:null;
 }
 
 export async function resolveAuthenticatedLoginContext(){
