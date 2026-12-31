@@ -1,10 +1,48 @@
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createPaymentSheetService,sha256Hex,createFinancePaymentPdf,encryptPaymentParticulars,PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT} from "../src/paymentSheet.mjs";
+import {createPaymentSheetService,createPaymentSheetSelectedAuthorityVerifier,sha256Hex,createFinancePaymentPdf,encryptPaymentParticulars,PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT} from "../src/paymentSheet.mjs";
 import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 import {PDFDocument} from "pdf-lib";
+
+
+
+test("Payment Sheet ED authority follows the selected UID-bound Employee authority, not a co-held Board Member profile",async()=>{
+ const user={uid:"dual-role-uid",email:"dual@example.test",emailVerified:true};
+ const requestFor=sessionId=>new Request("https://gateway.test/api/payment-sheets/authorisation-tasks",{headers:{"x-irpa-access-session":sessionId}});
+ const employeeAuthority={verified:true,current:true,authorityRole:"Executive Director",authoritySourceCollection:"employees",authoritySourceRecordId:"employee-record-1"};
+ const memberAuthority={verified:true,current:true,authorityRole:"Board Member",authoritySourceCollection:"members",authoritySourceRecordId:"member-record-1"};
+ const readSession=async(uid,sessionId)=>({uid,sessionId,authorityRole:sessionId==="board-session"?"Board Member":"Executive Director"});
+ const verifier=createPaymentSheetSelectedAuthorityVerifier({readSession,verifyAuthority:async(_actor,role)=>role==="Board Member"?memberAuthority:employeeAuthority});
+ await assert.rejects(()=>verifier({user,request:requestFor("board-session")}),error=>error.code==="PAYMENT_SHEET_SELECTED_EMPLOYEE_AUTHORITY_REQUIRED","the selected Board Member capacity must not be upgraded to the co-held ED Employee appointment");
+ const selected=await verifier({user,request:requestFor("executive-session")});
+ assert.equal(selected.session.uid,user.uid);
+ assert.equal(selected.session.authorityRole,"Executive Director");
+ assert.equal(selected.authority.authoritySourceCollection,"employees");
+ assert.equal(selected.authority.authoritySourceRecordId,"employee-record-1");
+});
+
+test("Payment Sheet selected authority fails closed for missing, wrong-UID and disallowed sessions",async()=>{
+ const user={uid:"ed-uid",email:"ed@example.test",emailVerified:true};
+ const employeeAuthority={verified:true,current:true,authorityRole:"Executive Director",authoritySourceCollection:"employees",authoritySourceRecordId:"ed-record"};
+ const verifier=createPaymentSheetSelectedAuthorityVerifier({
+  readSession:async(uid,id)=>id==="valid"?{uid,sessionId:id,authorityRole:"Executive Director"}:id==="wrong-owner"?{uid:"other-uid",sessionId:id,authorityRole:"Executive Director"}:null,
+  verifyAuthority:async()=>employeeAuthority
+ });
+ await assert.rejects(()=>verifier({user,request:new Request("https://gateway.test/")}),error=>error.code==="ACCESS_AUTHORITY_REQUIRED");
+ await assert.rejects(()=>verifier({user,request:new Request("https://gateway.test/",{headers:{"x-irpa-access-session":"missing"}})}),error=>error.code==="ACCESS_AUTHORITY_REQUIRED");
+ await assert.rejects(()=>verifier({user,request:new Request("https://gateway.test/",{headers:{"x-irpa-access-session":"wrong-owner"}})}),error=>error.code==="ACCESS_AUTHORITY_REQUIRED");
+ await assert.rejects(()=>verifier({user,request:new Request("https://gateway.test/",{headers:{"x-irpa-access-session":"valid"}}),allowedRoles:["Director Internal Oversight"]}),error=>error.code==="ACCESS_AUTHORITY_MISMATCH");
+ assert.equal((await verifier({user,request:new Request("https://gateway.test/",{headers:{"x-irpa-access-session":"valid"}})})).authority.authoritySourceRecordId,"ed-record");
+});
+
+test("Payment Sheet authorisation and oversight clients forward the selected authority session",()=>{
+ const authoriser=readFileSync(new URL("../../src/pages/PaymentSheetAuthorisationInbox.jsx",import.meta.url),"utf8");
+ const oversight=readFileSync(new URL("../../src/pages/PaymentSheetOversightPage.jsx",import.meta.url),"utf8");
+ assert.ok(authoriser.includes("irpaAccessAuthoritySessionId")&&authoriser.includes("x-irpa-access-session"),"authoriser list, PDF and decision requests carry the selected session");
+ assert.ok(oversight.includes("irpaAccessAuthoritySessionId")&&oversight.includes("x-irpa-access-session"),"oversight, source/compiled PDF and comment requests carry the selected session");
+});
 
 test("authoriser selection does not send; only the explicit requester send action delivers the link",async()=>{
  const {meta,service}=await setup();let sends=0;
