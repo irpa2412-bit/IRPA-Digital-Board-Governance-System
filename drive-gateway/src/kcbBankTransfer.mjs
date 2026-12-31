@@ -1,6 +1,6 @@
 import { decryptPaymentParticulars, encryptPaymentParticulars, sha256Hex } from "./paymentSheet.mjs";
 
-export const KCB_PAYMENT_ACCESS_DECLARATION_VERSION = "2026-12-31-v1";
+export const KCB_PAYMENT_ACCESS_DECLARATION_VERSION = "2026-12-31-v2";
 export const KCB_PAYMENT_ACCESS_DECLARATION_TEXT = [
   "I will access IRPA payment operations only through my own verified IRPA account and only for duties and authority currently assigned to me.",
   "I will complete the required two-factor authentication, protect my credentials and never share, forward or bypass an authenticated session.",
