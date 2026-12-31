@@ -12,7 +12,7 @@ test("login context combines active Member and Employee records for a dual-role 
     uid: "uid-1", email: "daniel@example.test",
     firebaseClaims: { admin: true, irpaRoles: ["Executive Director"] },
     adminDocument: document("adminProfiles/uid-1", { active: true, email: "daniel@example.test" }),
-    memberDocuments: [document("members/member-1", { status: "Active", role: "Board Member", boardPosition: "Board Secretary" })],
+    memberDocuments: [document("members/member-1", { uid: "uid-1", status: "Active", role: "Board Member", boardPosition: "Board Secretary" })],
     employeeDocuments: [document("employees/employee-1", { uid: "uid-1", status: "Active", role: "Executive Director", department: "Executive Office" })],
     toPlain: plain
   });
@@ -26,6 +26,33 @@ test("login context combines active Member and Employee records for a dual-role 
   assert.ok(result.roles.includes("Executive Director"));
   assert.ok(result.authorities.some(item => item.role === "Board Secretary"));
   assert.ok(result.authorities.some(item => item.role === "Executive Director"));
+});
+
+test("email-only Member and Employee matches are not accepted as the authenticated owner's profiles", () => {
+  const result = buildAuthenticatedLoginContext({
+    uid: "owner-uid", email: "shared@example.test",
+    memberDocuments: [document("members/legacy-member", { email: "shared@example.test", status: "Active", role: "Board Member" })],
+    employeeDocuments: [document("employees/legacy-employee", { email: "shared@example.test", status: "Active", role: "Executive Director" })],
+    toPlain: plain
+  });
+  assert.equal(result.member, null);
+  assert.equal(result.employee, null);
+  assert.equal(result.identityResolution, "NONE");
+  assert.deepEqual(result.authorities, []);
+});
+
+test("explicit Administrator-to-Employee link is retained without treating the Employee UID as the administrator UID", () => {
+  const result = buildAuthenticatedLoginContext({
+    uid: "admin-owner-uid", email: "admin@example.test",
+    employeeDocuments: [document("employees/ed-record", {
+      uid: "employee-account-uid", administratorUid: "admin-owner-uid",
+      status: "Active", role: "Executive Director"
+    })],
+    toPlain: plain
+  });
+  assert.equal(result.employee.id, "ed-record");
+  assert.equal(result.employee.uid, "employee-account-uid");
+  assert.equal(result.identityResolution, "ADMINISTRATOR_LINK");
 });
 
 test("active Finance appointment titles are exposed as explicit Employee Register authority roles", () => {
@@ -60,7 +87,7 @@ test("configured claims and register roles are de-duplicated by authority ID", (
   const result = buildAuthenticatedLoginContext({
     uid: "uid-3", email: "member@example.test",
     firebaseClaims: { irpaRoles: ["Finance Manager"] },
-    memberDocuments: [document("members/member-3", { status: "Active", role: "Finance Manager", department: "Finance" })],
+    memberDocuments: [document("members/member-3", { uid: "uid-3", status: "Active", role: "Finance Manager", department: "Finance" })],
     toPlain: plain
   });
   assert.equal(result.authorities.filter(item => item.role === "Finance Manager").length, 1);

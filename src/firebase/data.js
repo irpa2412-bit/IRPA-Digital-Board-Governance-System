@@ -248,18 +248,17 @@ function mergeInstitutionalRecords(records=[]){
   return merged;
 }
 
-export async function getCurrentMemberProfile(){const uid=auth.currentUser?.uid;const email=String(auth.currentUser?.email||"").trim().toLowerCase();if(!uid)return null;const records=[];const direct=await getRecord(COLLECTIONS.members,uid).catch(()=>null);if(direct)records.push(direct);const queries=[];if(email)queries.push(query(collection(db,COLLECTIONS.members),where("email","==",email)));if(email)queries.push(query(collection(db,COLLECTIONS.members),where("firebaseAuthEmail","==",email)));queries.push(query(collection(db,COLLECTIONS.members),where("uid","==",uid)));const snaps=await Promise.all(queries.map(q=>getDocs(q).catch(()=>null)));snaps.forEach(s=>s?.docs?.forEach(x=>records.push({id:x.id,...x.data()})));return mergeInstitutionalRecords(records);}
-export async function getCurrentEmployeeProfile(options={}){const uid=auth.currentUser?.uid;const email=String(auth.currentUser?.email||"").trim().toLowerCase();if(!uid)return null;const records=[];const collect=(snap)=>{if(snap?.docs?.length)snap.docs.forEach(x=>records.push({id:x.id,...x.data()}));};const direct=await getRecord(COLLECTIONS.employees,uid).catch(()=>null);if(direct)records.push(direct);const identityQueries=[];if(email)identityQueries.push(query(collection(db,COLLECTIONS.employees),where("email","==",email)));if(email)identityQueries.push(query(collection(db,COLLECTIONS.employees),where("firebaseAuthEmail","==",email)));identityQueries.push(query(collection(db,COLLECTIONS.employees),where("uid","==",uid)));const identitySnaps=await Promise.all(identityQueries.map(q=>getDocs(q).catch(()=>null)));identitySnaps.forEach(collect);const administratorUid=String(options?.administratorUid||"").trim();if(!records.length&&administratorUid){for(const field of ["administratorUid","adminUid","linkedAdministratorUid"]){const snap=await getDocs(query(collection(db,COLLECTIONS.employees),where(field,"==",administratorUid))).catch(()=>null);collect(snap);if(records.length)break;}}if(!records.length&&options?.fallbackName){const name=String(options.fallbackName||"").trim();if(name){const snap=await getDocs(query(collection(db,COLLECTIONS.employees),where("name","==",name))).catch(()=>null);if(snap?.docs?.length===1)records.push({id:snap.docs[0].id,...snap.docs[0].data()});else if(!snap||snap.empty){const all=await getDocs(collection(db,COLLECTIONS.employees)).catch(()=>null);const normalizedName=name.toLowerCase().replace(/\\s+/g," ").trim();const matches=all?.docs?.map(x=>({id:x.id,...x.data()})).filter(x=>String(x.name||"").toLowerCase().replace(/\\s+/g," ").trim()===normalizedName)||[];if(matches.length===1)records.push(matches[0]);}}}return mergeInstitutionalRecords(records);}
+export async function getCurrentMemberProfile(){const uid=String(auth.currentUser?.uid||"").trim();if(!uid)return null;const records=[];const direct=await getRecord(COLLECTIONS.members,uid).catch(()=>null);if(direct)records.push({...direct,id:direct.id||uid});const snap=await getDocs(query(collection(db,COLLECTIONS.members),where("uid","==",uid))).catch(()=>null);snap?.docs?.forEach(x=>records.push({id:x.id,...x.data()}));const owned=records.filter(record=>String(record.uid||record.authUid||record.userUid||record.id||"").trim()===uid);return mergeInstitutionalRecords(owned);}
+export async function getCurrentEmployeeProfile(options={}){const uid=String(auth.currentUser?.uid||"").trim();if(!uid)return null;const records=[];const collect=(snap)=>{if(snap?.docs?.length)snap.docs.forEach(x=>records.push({id:x.id,...x.data()}));};const direct=await getRecord(COLLECTIONS.employees,uid).catch(()=>null);if(direct)records.push({...direct,id:direct.id||uid});const uidSnap=await getDocs(query(collection(db,COLLECTIONS.employees),where("uid","==",uid))).catch(()=>null);collect(uidSnap);const owned=records.filter(record=>String(record.uid||record.authUid||record.userUid||record.id||"").trim()===uid);const administratorUid=String(options?.administratorUid||"").trim();if(!owned.length&&administratorUid){for(const field of ["administratorUid","adminUid","linkedAdministratorUid"]){const snap=await getDocs(query(collection(db,COLLECTIONS.employees),where(field,"==",administratorUid))).catch(()=>null);const linked=snap?.docs?.map(x=>({id:x.id,...x.data()})).filter(record=>String(record[field]||"").trim()===administratorUid)||[];if(linked.length===1){owned.push({...linked[0],authenticatedOwnerUid:uid,identityLinkType:"ADMINISTRATOR_LINK"});break;}if(linked.length>1)throw new Error("Multiple Employee records are linked to this Administrator UID. Identity reconciliation is required.");}}return mergeInstitutionalRecords(owned);}
 export async function getCurrentAuditorProfile(){
- const uid=auth.currentUser?.uid;
- const email=String(auth.currentUser?.email||"").trim().toLowerCase();
- if(!uid||!email)return null;
+ const uid=String(auth.currentUser?.uid||"").trim();
+ if(!uid)return null;
  const direct=await getRecord(COLLECTIONS.auditorProfiles,uid).catch(()=>null);
- if(direct&&direct.active!==false)return direct;
- const snap=await getDocs(query(collection(db,COLLECTIONS.auditorProfiles),where("email","==",email))).catch(()=>null);
- const records=snap?.docs?.map(x=>({id:x.id,...x.data()}))||[];
- const active=records.find(x=>x.active!==false&&String(x.email||"").trim().toLowerCase()===email)||null;
- return active;
+ if(direct&&direct.active!==false&&String(direct.uid||direct.id||uid).trim()===uid)return direct;
+ const snap=await getDocs(query(collection(db,COLLECTIONS.auditorProfiles),where("uid","==",uid))).catch(()=>null);
+ const records=snap?.docs?.map(x=>({id:x.id,...x.data()})).filter(x=>String(x.uid||"").trim()===uid)||[];
+ if(records.length>1)throw new Error("Multiple Auditor Profiles are linked to this Firebase UID. Identity reconciliation is required.");
+ return records[0]&&records[0].active!==false?records[0]:null;
 }
 
 export async function resolveAuthenticatedLoginContext(){
@@ -343,30 +342,29 @@ export async function getAccessAuthoritySession(){
 export async function linkAdministratorToEmployee(employeeId){const uid=auth.currentUser?.uid;if(!uid)throw new Error("Administrator authentication is required.");const admin=await getRecord(COLLECTIONS.adminProfiles,uid);if(!admin?.active)throw new Error("An active Administrator identity is required.");if(!employeeId)throw new Error("An Employee Register record is required.");const employee=await getRecord(COLLECTIONS.employees,employeeId);if(!employee)throw new Error("The selected Employee Register record could not be found.");await updateDoc(doc(db,COLLECTIONS.employees,employeeId),{administratorUid:uid,administratorEmail:String(auth.currentUser?.email||"").trim().toLowerCase(),administratorLinkedAt:serverTimestamp(),updatedAt:serverTimestamp()});await writeAudit("LINK_ADMINISTRATOR_EMPLOYEE_IDENTITY",COLLECTIONS.employees,employeeId,{administratorUid:uid,administratorEmail:String(auth.currentUser?.email||"").trim().toLowerCase(),employeeNumber:employee.employeeNumber||null,employeeRole:employee.role||null});return{employeeId,employeeNumber:employee.employeeNumber||"",role:employee.role||"",administratorUid:uid};}
 
 export async function getCurrentSigningAuthorityRegisterEntries(){
- const uid=auth.currentUser?.uid;
- const email=String(auth.currentUser?.email||"").trim().toLowerCase();
+ const uid=String(auth.currentUser?.uid||"").trim();
  if(!uid)return[];
  const entries=[];
+ const seen=new Set();
  const collect=(record,sourceCollection)=>{
    if(!record)return;
+   const ownerUid=String(record.uid||record.authUid||record.userUid||record.id||"").trim();
+   if(ownerUid!==uid)return;
    const status=String(record.status||"").trim().toLowerCase();
    const employmentStatus=String(record.employmentStatus||"").trim().toLowerCase();
    const registrationStatus=String(record.registrationStatus||"").trim().toLowerCase();
    const active=["active","activated"].includes(status)||employmentStatus==="active"||registrationStatus==="activated";
-   if(active)entries.push({id:record.id||record.uid||uid,...record,sourceCollection});
+   const id=String(record.id||record.uid||uid);
+   const key=sourceCollection+":"+id;
+   if(active&&!seen.has(key)){seen.add(key);entries.push({...record,id,sourceCollection});}
  };
- collect(await runSignatureFirestore({operation:"getDoc",collectionPath:"members/[masked]",screen:"Signer Authority Register Lookup",userType:"logged-in signer"},()=>getRecord(COLLECTIONS.members,uid)).catch(()=>null),"members");
- collect(await runSignatureFirestore({operation:"getDoc",collectionPath:"employees/[masked]",screen:"Signer Authority Register Lookup",userType:"logged-in signer"},()=>getRecord(COLLECTIONS.employees,uid)).catch(()=>null),"employees");
- if(email){
-   const [memberSnap,employeeSnap]=await Promise.all([
-     runSignatureFirestore({operation:"getDocs",collectionPath:"members",screen:"Signer Authority Register Lookup",userType:"logged-in signer"},()=>getDocs(query(collection(db,COLLECTIONS.members),where("email","==",email)))).catch(()=>null),
-     runSignatureFirestore({operation:"getDocs",collectionPath:"employees",screen:"Signer Authority Register Lookup",userType:"logged-in signer"},()=>getDocs(query(collection(db,COLLECTIONS.employees),where("email","==",email)))).catch(()=>null)
-   ]);
-   memberSnap?.docs.forEach(x=>collect({id:x.id,...x.data()},"members"));
-   employeeSnap?.docs.forEach(x=>collect({id:x.id,...x.data()},"employees"));
+ for(const [collectionName,sourceCollection] of [[COLLECTIONS.members,"members"],[COLLECTIONS.employees,"employees"]]){
+   const direct=await runSignatureFirestore({operation:"getDoc",collectionPath:sourceCollection+"/[masked]",screen:"Signer Authority Register Lookup",userType:"logged-in signer"},()=>getRecord(collectionName,uid)).catch(()=>null);
+   collect(direct?{...direct,id:direct.id||uid}:null,sourceCollection);
+   const snap=await runSignatureFirestore({operation:"getDocs",collectionPath:sourceCollection,screen:"Signer Authority Register Lookup",userType:"logged-in signer"},()=>getDocs(query(collection(db,collectionName),where("uid","==",uid)))).catch(()=>null);
+   snap?.docs.forEach(item=>collect({id:item.id,...item.data()},sourceCollection));
  }
- const seen=new Set();
- return entries.filter(entry=>{const key=entry.sourceCollection+":"+entry.id;if(seen.has(key))return false;seen.add(key);return true;});
+ return entries;
 }
 
 

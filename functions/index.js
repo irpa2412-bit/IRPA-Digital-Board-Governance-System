@@ -271,9 +271,9 @@ exports.resolveAuthenticatedLoginContext = onCallV1({region:"us-central1",timeou
   });
 
 
-  // Resolve the direct UID records first. Email/linked-identity lookups are
-  // fallback paths only; the previous implementation performed six Firestore
-  // queries on every login even when the UID records already existed.
+  // A login profile must be owned by the authenticated Firebase UID. Email
+  // and name are not identity keys. Explicit Administrator-to-Employee links
+  // remain supported, but are kept distinct from the Employee's own Firebase UID.
   const [adminSnap,memberDirect,employeeDirect]=await Promise.all([
     db.collection("adminProfiles").doc(uid).get(),
     db.collection("members").doc(uid).get(),
@@ -286,18 +286,8 @@ exports.resolveAuthenticatedLoginContext = onCallV1({region:"us-central1",timeou
   if(employeeDirect.exists) employeeRecords.push(clean(employeeDirect));
 
   const fallbackQueries=[];
-  if(email&&!memberDirect.exists){
-    fallbackQueries.push(
-      ["member",db.collection("members").where("email","==",email).limit(10).get()],
-      ["member",db.collection("members").where("firebaseAuthEmail","==",email).limit(10).get()]
-    );
-  }
-  if(email&&!employeeDirect.exists){
-    fallbackQueries.push(
-      ["employee",db.collection("employees").where("email","==",email).limit(10).get()],
-      ["employee",db.collection("employees").where("firebaseAuthEmail","==",email).limit(10).get()]
-    );
-  }
+  if(!memberDirect.exists)fallbackQueries.push(["member",db.collection("members").where("uid","==",uid).limit(10).get()]);
+  if(!employeeDirect.exists)fallbackQueries.push(["employee",db.collection("employees").where("uid","==",uid).limit(10).get()]);
   if(fallbackQueries.length){
     const fallbackResults=await Promise.all(fallbackQueries.map(async ([kind,promise])=>[kind,await promise]));
     fallbackResults.forEach(([kind,snap])=>{
@@ -314,25 +304,16 @@ exports.resolveAuthenticatedLoginContext = onCallV1({region:"us-central1",timeou
       linkedFields.map(field=>db.collection("employees").where(field,"==",uid).limit(10).get())
     );
     for(const snap of linkedSnaps){
-      snap.forEach(s=>employeeRecords.push(clean(s)));
+      snap.forEach(item=>employeeRecords.push(clean(item)));
       if(snap.size)break;
-    }
-
-    if(!employeeRecords.length){
-      const identityName=String(admin.name||admin.details?.name||request.auth?.token?.name||"").trim();
-      if(identityName){
-        // Exact-name lookup is a bounded fallback. Avoid scanning the entire
-        // Employees Register during login.
-        const snap=await db.collection("employees").where("name","==",identityName).limit(2).get();
-        const matches=snap.docs.map(clean).filter(record=>activeRecord(record)&&normalized(record.name)===normalized(identityName));
-        if(matches.length===1)employeeRecords.push(matches[0]);
-      }
     }
   }
 
-  const uniqueById=list=>[...new Map(list.filter(Boolean).map(x=>[String(x.id||x.uid||x.employeeNumber||x.email),x])).values()];
-  const members=uniqueById(memberRecords).filter(activeRecord);
-  const employees=uniqueById(employeeRecords).filter(activeRecord);
+  const uniqueById=list=>[...new Map(list.filter(Boolean).map(x=>[String(x.id||x.uid||x.employeeNumber||""),x])).values()];
+  const ownsUid=record=>String(record?.uid||record?.authUid||record?.userUid||record?.id||"").trim()===uid;
+  const isAdministratorLinked=record=>[record?.administratorUid,record?.adminUid,record?.linkedAdministratorUid].some(value=>String(value||"").trim()===uid);
+  const members=uniqueById(memberRecords).filter(record=>activeRecord(record)&&ownsUid(record));
+  const employees=uniqueById(employeeRecords).filter(record=>activeRecord(record)&&(ownsUid(record)||isAdministratorLinked(record)));
   const employee=employees[0]||null;
   const employeeRoles=[...new Set(employees.flatMap(record=>[
     ...(Array.isArray(record?.roles)?record.roles:[]),record?.role,
@@ -411,13 +392,7 @@ exports.resolveAuthenticatedLoginContext = onCallV1({region:"us-central1",timeou
     roles:configuredRoles.length?configuredRoles:employeeRoles,
     authorities,
     identityResolution:employee
-      ? (String(employee.uid||"")===uid
-          ?"UID"
-          :String(employee.email||"").trim().toLowerCase()===email
-            ?"EMAIL"
-            :employee.administratorUid===uid||employee.adminUid===uid||employee.linkedAdministratorUid===uid
-              ?"ADMINISTRATOR_LINK"
-              :"UNIQUE_NAME")
+      ? (isAdministratorLinked(employee)&&!ownsUid(employee)?"ADMINISTRATOR_LINK":"UID")
       : "NONE"
   };
 });

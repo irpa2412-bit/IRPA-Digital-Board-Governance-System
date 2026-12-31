@@ -1373,7 +1373,7 @@ useEffect(()=>{
         setInductionComplete(false);
         return;
       }
-      let m=memberDirect, activeEmployee=employeeDirect;
+      let m=serverContextMember||memberDirect, activeEmployee=serverContextEmployee||employeeDirect;
       const invitationId=new URLSearchParams(window.location.search).get("memberInvite");
       // An authenticated invitation activation must complete institutional
       // enrollment before the normal authorization gate is evaluated. Do this
@@ -1406,7 +1406,25 @@ useEffect(()=>{
       // Employees are enrolled from the Employees Register and do not require
       // a duplicate members/{uid} authorization document. Use the employee
       // record as the canonical application profile when no member profile exists.
-      const canonicalProfile = activeMember || activeEmployee;
+      const employeeIdentityRoles=roleValues(
+        activeEmployee?.roles,activeEmployee?.role,activeEmployee?.title,activeEmployee?.position,
+        activeEmployee?.institutionalDesignation,activeEmployee?.jobTitle,
+        activeEmployee?.currentAppointment?.title,activeEmployee?.currentAppointment?.position,
+        activeEmployee?.currentAppointment?.designation
+      );
+      const isExecutiveDirectorEmployee=employeeIdentityRoles.some(value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"")==="executivedirector");
+      const preferEmployeeIdentity=Boolean(activeEmployee)&&(
+        loginContext?.identityResolution==="ADMINISTRATOR_LINK"||isExecutiveDirectorEmployee
+      );
+      const canonicalProfile = preferEmployeeIdentity ? activeEmployee : (activeMember || activeEmployee);
+      const canonicalIsEmployee=canonicalProfile===activeEmployee;
+      const activeEmployeeContext=activeEmployee?{
+        ...activeEmployee,
+        registeredProfileUid:String(activeEmployee.uid||activeEmployee.id||""),
+        uid:u.uid,
+        authenticatedOwnerUid:u.uid,
+        identityLinkType:loginContext?.identityResolution==="ADMINISTRATOR_LINK"?"ADMINISTRATOR_LINK":activeEmployee.identityLinkType||"UID"
+      }:null;
       const resolvedRegisteredRoles=[...new Set([
         ...roleValues(canonicalProfile?.roles||canonicalProfile?.role),
         ...roleValues(activeEmployee?.roles||activeEmployee?.role),
@@ -1414,8 +1432,11 @@ useEffect(()=>{
       ])].filter(Boolean);
       setProfile({
         ...canonicalProfile,
+        registeredProfileUid:String(canonicalProfile?.uid||canonicalProfile?.id||""),
+        uid:u.uid,
+        authenticatedOwnerUid:u.uid,
         authorizationType:"member",
-        enrollmentType:activeEmployee && !activeMember ? "employee" : "member",
+        enrollmentType:canonicalIsEmployee ? "employee" : "member",
         meetingIdentityAvailable:true,
         role:resolvedRegisteredRoles[0]||canonicalProfile?.role||"",
         roles:resolvedRegisteredRoles,
@@ -1423,7 +1444,7 @@ useEffect(()=>{
         authorities:Array.isArray(loginContext?.authorities)?loginContext.authorities:[],
         identityResolution:loginContext?.identityResolution||null
       });
-      setEmployee(activeEmployee);
+      setEmployee(activeEmployeeContext);
       try{
         const induction=await Promise.race([
           getDoc(doc(db,"inductionRecords",u.uid)),

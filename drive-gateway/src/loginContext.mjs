@@ -55,8 +55,11 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
   const uniqueById = records => [...new Map(records.filter(Boolean).map(item => [
     String(item.id || item.uid || item.employeeNumber || item.email), item
   ])).values()];
-  const members = uniqueById(memberDocuments.map(clean)).filter(activeRecord);
-  const employees = uniqueById(employeeDocuments.map(clean)).filter(activeRecord);
+  const members = uniqueById(memberDocuments.map(clean)).filter(record => activeRecord(record) && (String(record.uid || record.authUid || record.userUid || record.id || "").trim() === String(uid || "").trim()));
+  const employees = uniqueById(employeeDocuments.map(clean)).filter(record => activeRecord(record) && (
+    String(record.uid || record.authUid || record.userUid || record.id || "").trim() === String(uid || "").trim() ||
+    [record.administratorUid, record.adminUid, record.linkedAdministratorUid].some(value => String(value || "").trim() === String(uid || "").trim())
+  ));
   const employee = employees[0] || null;
   const employeeRoles = [...new Set(employees.flatMap(record => [
     ...(Array.isArray(record?.roles) ? record.roles : []), record?.role,
@@ -155,13 +158,9 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
     roles: configuredRoles.length ? configuredRoles : employeeRoles,
     authorities,
     identityResolution: employee
-      ? (String(employee.uid || "") === uid
-        ? "UID"
-        : String(employee.email || "").trim().toLowerCase() === email
-          ? "EMAIL"
-          : employee.administratorUid === uid || employee.adminUid === uid || employee.linkedAdministratorUid === uid
-            ? "ADMINISTRATOR_LINK"
-            : "UNIQUE_NAME")
+      ? ([employee.administratorUid, employee.adminUid, employee.linkedAdministratorUid].some(value => String(value || "").trim() === String(uid || "").trim()) && String(employee.uid || employee.authUid || employee.userUid || employee.id || "").trim() !== String(uid || "").trim()
+        ? "ADMINISTRATOR_LINK"
+        : "UID")
       : "NONE"
   };
 }
@@ -200,26 +199,16 @@ export function createLoginContextRoute(dependencies) {
     const employeeDocuments = directEmployee ? [directEmployee] : [];
     const email = String(claims.email || "").trim().toLowerCase();
 
-    const fallbackQueries = [];
-    if (email && !directMember) {
-      fallbackQueries.push(
-        ["member", "email", email],
-        ["member", "firebaseAuthEmail", email]
-      );
+    // A profile is an authenticated identity only when its registered Firebase
+    // UID matches this token. Email is not an ownership key: shared or stale
+    // emails must never select another person's Member/Employee profile.
+    if (!directMember) {
+      const uidMatches = await getFirestoreDocumentsByField(env, "members", "uid", uid, adminToken, 10);
+      memberDocuments.push(...uidMatches.filter(document => String((firestoreDocumentToPlain(document) || {}).uid || "").trim() === uid));
     }
-    if (email && !directEmployee) {
-      fallbackQueries.push(
-        ["employee", "email", email],
-        ["employee", "firebaseAuthEmail", email]
-      );
-    }
-    if (fallbackQueries.length) {
-      const results = await Promise.all(fallbackQueries.map(async ([kind, field, value]) => [
-        kind, await getFirestoreDocumentsByField(env, kind === "member" ? "members" : "employees", field, value, adminToken, 10)
-      ]));
-      results.forEach(([kind, documents]) => {
-        (kind === "employee" ? employeeDocuments : memberDocuments).push(...documents);
-      });
+    if (!directEmployee) {
+      const uidMatches = await getFirestoreDocumentsByField(env, "employees", "uid", uid, adminToken, 10);
+      employeeDocuments.push(...uidMatches.filter(document => String((firestoreDocumentToPlain(document) || {}).uid || "").trim() === uid));
     }
 
     const admin = adminDocument ? firestoreDocumentToPlain(adminDocument) : null;
@@ -230,18 +219,10 @@ export function createLoginContextRoute(dependencies) {
         employeeDocuments.push(...matches);
         if (matches.length) break;
       }
-      if (!employeeDocuments.length) {
-        const identityName = String(admin.name || admin.details?.name || claims.firebaseClaims?.name || "").trim();
-        if (identityName) {
-          const matches = await getFirestoreDocumentsByField(env, "employees", "name", identityName, adminToken, 2);
-          const exactMatches = matches.filter(document => {
-            const record = firestoreDocumentToPlain(document) || {};
-            const status = String(record.status || record.employmentStatus || record.registrationStatus || "Active").trim().toLowerCase();
-            return !INACTIVE_STATUSES.has(status) && normalized(record.name) === normalized(identityName);
-          });
-          if (exactMatches.length === 1) employeeDocuments.push(exactMatches[0]);
-        }
-      }
+      // Name similarity is not an identity link. If no explicit administrator
+      // link exists, leave the Employee profile unresolved for controlled UID
+      // reconciliation instead of guessing from a person's name.
+
     }
 
     return json(buildAuthenticatedLoginContext({

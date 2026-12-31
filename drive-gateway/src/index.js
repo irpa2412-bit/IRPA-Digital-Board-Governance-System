@@ -2612,11 +2612,13 @@ async function updateSignerAuthorityRoute(request, env) {
     const token = await getFirestoreAdminAccessToken(env);
     const records = [];
     for (const collectionName of ["members", "employees"]) {
-      const byUid = await getFirestoreDocument(env, collectionName + "/" + uid, token);
-      if (byUid?.fields) records.push({ id: String(byUid.name || "").split("/").pop(), ...firestoreDocumentToPlain(byUid), sourceCollection: collectionName });
-      if (email) {
-        const byEmail = await getFirestoreDocumentsByField(env, collectionName, "email", email, token);
-        for (const doc of byEmail) records.push({ id: String(doc.name || "").split("/").pop(), ...firestoreDocumentToPlain(doc), sourceCollection: collectionName });
+      const direct = await getFirestoreDocument(env, collectionName + "/" + uid, token);
+      const candidates = direct ? [direct] : await getFirestoreDocumentsByField(env, collectionName, "uid", uid, token, 10);
+      for (const doc of candidates) {
+        const record = firestoreDocumentToPlain(doc) || {};
+        const recordId = String(doc.name || "").split("/").pop();
+        const ownerUid = String(record.uid || record.authUid || record.userUid || recordId || "").trim();
+        if (ownerUid === uid) records.push({ id: recordId, ...record, sourceCollection: collectionName });
       }
     }
     const activeRecords = [...new Map(records.map(record => [record.sourceCollection + ":" + record.id, record])).values()]
@@ -5609,18 +5611,27 @@ async function getFirestoreDocumentsByEmail(env, collectionName, email, firebase
 }
 
 async function getInstitutionalProfileForUser(env, claims, token = claims?.token) {
-  const uid = claims.user_id;
-  const email = String(claims.email || "").trim().toLowerCase();
-  const directMember = await getFirestoreDocument(env, `members/${uid}`, token);
-  const directEmployee = await getFirestoreDocument(env, `employees/${uid}`, token);
-  if (directMember || directEmployee) return { memberRecord: directMember, employeeRecord: directEmployee };
-  const [memberMatches, employeeMatches] = await Promise.all([
-    getFirestoreDocumentsByEmail(env, "members", email, token),
-    getFirestoreDocumentsByEmail(env, "employees", email, token)
+  const uid = String(claims?.user_id || claims?.uid || "").trim();
+  if (!uid) return { memberRecord: null, employeeRecord: null };
+  const [directMember, directEmployee] = await Promise.all([
+    getFirestoreDocument(env, `members/${uid}`, token),
+    getFirestoreDocument(env, `employees/${uid}`, token)
   ]);
+  const [memberCandidates, employeeCandidates] = await Promise.all([
+    directMember ? Promise.resolve([directMember]) : getFirestoreDocumentsByField(env, "members", "uid", uid, token, 10),
+    directEmployee ? Promise.resolve([directEmployee]) : getFirestoreDocumentsByField(env, "employees", "uid", uid, token, 10)
+  ]);
+  const owned = documents => documents.filter(document => {
+    const record = firestoreDocumentToPlain(document) || {};
+    const id = String(document?.name || "").split("/").pop();
+    // Accept only explicit Firebase-owner UID fields or the deterministic UID
+    // document ID. Never infer profile ownership from email or display name.
+    return [record.uid, record.firebaseUid, record.authUid, record.userUid, record.ownerUid, record.subjectUid, id]
+      .some(value => String(value || "").trim() === uid);
+  });
   return {
-    memberRecord: memberMatches[0] || null,
-    employeeRecord: employeeMatches[0] || null
+    memberRecord: owned(memberCandidates)[0] || null,
+    employeeRecord: owned(employeeCandidates)[0] || null
   };
 }
 

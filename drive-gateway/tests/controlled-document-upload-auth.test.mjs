@@ -36,7 +36,8 @@ test("shared institutional profile resolver defaults to the verified user's ID t
   const resolver = worker.slice(start, end);
   assert.match(resolver, /getFirestoreDocument\(env, \`members\/\$\{uid\}\`, token\)/);
   assert.match(resolver, /getFirestoreDocument\(env, \`employees\/\$\{uid\}\`, token\)/);
-  assert.match(resolver, /getFirestoreDocumentsByEmail\(env, "members", email, token\)/);
+  assert.match(resolver, /getFirestoreDocumentsByField\(env, "members", "uid", uid, token, 10\)/);
+  assert.doesNotMatch(resolver, /getFirestoreDocumentsByEmail\s*\(/, "email must never select an institutional identity");
 });
 test("production-bundle browser regression checks Firebase user-token claims and post-upload steps", async () => {
   const browser = await read("../../tests/browser/upload-production-bundle.spec.mjs");
