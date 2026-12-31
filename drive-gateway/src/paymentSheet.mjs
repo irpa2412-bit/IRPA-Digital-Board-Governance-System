@@ -682,7 +682,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
   };
   const appendPaymentIdentityReferencePages=async(pdf,record,{authority=null,includePendingAuthoriser=false}={})=>{
     const regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
-    const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),rule=rgb(.68,.76,.71),green=rgb(.91,.95,.92);
+    const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),rule=rgb(.68,.76,.71);
     const safe=value=>String(value??"—").replace(/[^ -~]/g,"?").slice(0,140);
     const drawBox=(page,x,y,width,height,label)=>{
       page.drawRectangle({x,y,width,height,borderColor:rule,borderWidth:.8});
@@ -727,7 +727,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     const decisions=(record.signers||[]).filter(row=>row.authorisation&&["AUTHORISED","REJECTED"].includes(String(row.authorisation.decision||row.status)));
     for(const row of decisions){
       const evidence=row.authorisation||{},authoriserImage=await loadSignature(evidence.authoriserSignatureStorageId,evidence.authoriserSignatureHash,"PAYMENT_SHEET_AUTHORISER_SIGNATURE_INTEGRITY_FAILED");
-      const page=pdf.addPage([612,792]);
+      let page=pdf.addPage([612,792]);
       drawIdentityPageHeader(page,"AUTHORISER DECISION & SIGNATURE REFERENCE","Decision evidence for one signed payee row; appended after the original signed payee documents.");
       page.drawText("Payment Sheet reference: "+safe(record.reference||record.id),{x:48,y:660,size:9,font:bold,color:ink});
       page.drawText("Payee: "+safe(row.signerName||row.email),{x:48,y:638,size:9,font:bold,color:ink});
