@@ -281,7 +281,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     DRAFT: "The preparer must submit the batch for independent checking.",
     AWAITING_SECOND_APPROVAL: "The senior Finance verifier must independently verify or reject the batch.",
     AWAITING_DIO_CHECK: "The current DIO office-holder must independently check or reject the Finance-verified batch.",
-    APPROVED: "The current ED office-holder must perform final authorisation and dispatch to KCB.",
+    APPROVED: "Legacy approval state: this record does not prove the required DIO check. Do not dispatch it; return it for controlled review and rebuild under the current Finance verification → DIO check → ED final-authorisation workflow.",
     AWAITING_FINAL_AUTHORIZATION: "The current ED office-holder must review the checked batch, authorise it and dispatch the transaction to KCB.",
     AUTHORISED_FOR_BANK_INITIATION: "The ED-authorised batch is awaiting or resuming the ED-controlled KCB dispatch.",
     BANK_SUBMISSION_IN_PROGRESS: "The Gateway is processing the bank submission. Do not retry if the result is uncertain.",
