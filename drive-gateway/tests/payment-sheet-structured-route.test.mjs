@@ -59,7 +59,8 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  };
  const authority={uid:"ed-uid",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid",delegationId:null,displayName:"Synthetic Executive Director",appointmentTitle:"Executive Director"};
  let delegationActive=true;
- const ctx={let failRequesterNoticeOnce=true;
+ let failRequesterNoticeOnce=true;
+ const ctx={
 
   firestore:meta,
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
