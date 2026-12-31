@@ -887,16 +887,20 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       const requiredPhrase = "SEND " + String(batch.reference) + " " + String(batch.totalAmount) + " " + String(batch.currency);
       if (clean(confirmationPhrase) !== requiredPhrase) throw fail("Final authorisation confirmation is required. Review the payees and enter the exact batch reference, total and currency confirmation phrase.", 409, "KCB_TRANSFER_CONFIRMATION_REQUIRED");
       if (!batch.approvalSnapshotHash || await approvedBatchSnapshotHash(batch) !== batch.approvalSnapshotHash) throw fail("The approved transfer instructions changed after independent review. The batch is locked; reject and prepare a new batch.", 409, "KCB_APPROVED_BATCH_CHANGED");
+      const authorisedTransfers = [];
       for (const transferId of batch.transferIds || []) {
         const transfer = await get(COLLECTIONS.transfers, transferId);
         if (!transfer || transfer.status !== "PREPARED") throw fail("Every approved transfer row must still be PREPARED. No bank request was sent.", 409, "KCB_APPROVED_BATCH_ROWS_CHANGED");
         const { sheet, row, signedHash, archiveHash } = await currentSheetRow(transfer.paymentSheetId, transfer.signerId);
         if (signedHash !== transfer.sourceSignedHash || archiveHash !== transfer.sourceArchiveHash || Number(row.particularsVersion || 0) !== Number(transfer.particularsVersion || 0) || Number(row.amount) !== Number(transfer.amount) || String(row.currency || sheet.currency || "TZS").toUpperCase() !== transfer.currency) throw fail("A source payment row changed after the batch was checked. No bank request was sent; reject and rebuild the batch.", 409, "KCB_SOURCE_CHANGED_AFTER_APPROVAL");
+        authorisedTransfers.push(transfer);
+      }
+      for (const transfer of authorisedTransfers) {
         transfer.authorisedByUid = String(actor.uid);
         transfer.initiatedByUid = String(actor.uid);
         transfer.edFinalVote = true;
         transfer.edAuthorisedAt = clock().toISOString();
-        await save(COLLECTIONS.transfers, transferId, transfer);
+        await save(COLLECTIONS.transfers, transfer.id, transfer);
       }
       batch.authorisedByUid = String(actor.uid);
       batch.authorisedAt = batch.authorisedAt || clock().toISOString();
