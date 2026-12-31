@@ -127,16 +127,20 @@ export async function handlePaymentSheetRoute(request,ctx){
     return new Date(Math.max(...decisions)+72*60*60*1000).toISOString();
    };
    const tasks=unique.filter(record=>record?.documentType==="PAYMENT_SHEET"&&record.authoriserStatus==="ASSIGNED"&&String(record.authoriserUid||"")===String(user.uid||"")&&String(record.authoriserEmail||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(record.requesterUid||"")!==String(user.uid||"")&&record.authoriserAccessDeclaration?.accepted===true&&record.authoriserAccessDeclaration?.version===PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION&&String(record.authoriserAccessDeclaration?.actorUid||"")===String(user.uid||""))
-    .map(record=>({
-     id:String(record.id),
-     title:String(record.title||"Payment Sheet"),
-     period:String(record.period||""),
-     status:String(record.status||""),
-     dataMode:String(record.dataMode||record.recordOrigin||""),
-     temporaryAccessExpiresAt:authoriserExpiryFor(record),
-     rows:(record.signers||[]).filter(row=>["SIGNED","AUTHORISED","REJECTED","PAID"].includes(String(row.status))&&row.confirmed===true&&row.flagged!==true)
-      .map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),amount:row.amount,currency:row.currency,signedAt:row.signedAt||null,decision:row.status,canDecide:row.status==="SIGNED"}))
-    }))
+    .map(record=>{
+     const eligible=(record.signers||[]).filter(row=>["SIGNED","AUTHORISED","REJECTED","PAID"].includes(String(row.status))&&row.confirmed===true&&row.flagged!==true);
+     const pending=eligible.filter(row=>row.status==="SIGNED");
+     const visible=pending.length?pending:eligible.filter(row=>["AUTHORISED","REJECTED","PAID"].includes(String(row.status)));
+     return {
+      id:String(record.id),
+      title:String(record.title||"Payment Sheet"),
+      period:String(record.period||""),
+      status:String(record.status||""),
+      dataMode:String(record.dataMode||record.recordOrigin||""),
+      temporaryAccessExpiresAt:authoriserExpiryFor(record),
+      rows:visible.map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),amount:row.amount,currency:row.currency,signedAt:row.signedAt||null,decision:row.status,decidedAt:row.authorisation?.decidedAt||row.decisionAt||null,canDecide:row.status==="SIGNED"}))
+     };
+    })
     .filter(task=>task.rows.length>0&&(task.rows.some(row=>row.canDecide)||Number.isFinite(Date.parse(task.temporaryAccessExpiresAt||""))&&Date.now()<Date.parse(task.temporaryAccessExpiresAt)));
    return json({ok:true,authority:{role:authority.authorityRole,capacity:authority.capacity},tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
