@@ -141,7 +141,7 @@ test("authoriser can decide only complete signed rows and records the authority 
  assert.equal(stored.audit.at(-1).event,"PAYMENT_SIGNER_AUTHORISED");
 });
 
-test("Finance output includes only AUTHORISED rows and excludes rejected signer rows",async()=>{
+test("Finance payment rows exclude rejected signers while audit appendices retain their decisions",async()=>{
  const {meta,service}=await setup(record({
   signers:[
    {signerId:"row-1",signerName:"Authorised Signer",status:"SIGNED",confirmed:true,flagged:false,signedStorageId:"signed-one",signedHash:HASH,amount:100000,currency:"TZS",paymentMethod:"bank_account"},
@@ -163,6 +163,9 @@ test("Finance output includes only AUTHORISED rows and excludes rejected signer 
  assert.equal(stored.signers[0].status,"AUTHORISED");
  assert.equal(stored.signers[1].status,"REJECTED");
  assert.equal(stored.signers[1].authorisation.reason,longRejectionReason,"the complete authoriser comment is retained in decision evidence.");
+ assert.equal(stored.signers[1].authorisation.authoriserName,authority.displayName);
+ assert.equal(stored.signers[1].authorisation.authoriserTitle,authority.appointmentTitle);
+ assert.ok(await meta.get("paymentSheets_audit",ID),"Payment Sheet audit record remains readable.");
  assert.equal(stored.signers[1].paymentArchive,undefined,"rejected payee rows never enter Finance payment implementation.");
  assert.notEqual(await sha256Hex(bytes),await sha256Hex(expected),"the Finance artifact contains the identity/signature appendices as separate pages.");
 });
