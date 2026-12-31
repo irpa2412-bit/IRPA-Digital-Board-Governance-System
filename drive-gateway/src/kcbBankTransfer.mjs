@@ -810,6 +810,12 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       if (batch.status !== "AWAITING_SECOND_APPROVAL" || String(batch.createdByUid) === String(actor.uid)) {
         throw fail("A different Finance user must independently check this batch. The preparer cannot check their own batch.", 403, "KCB_TRANSFER_SELF_APPROVAL_FORBIDDEN");
       }
+      if (typeof env.resolvePaymentSeniorFinanceVerifier !== "function") {
+        throw fail("The current senior Finance verifier cannot be established from the Employee Register. Finance verification is blocked.", 503, "KCB_SENIOR_FINANCE_VERIFIER_UNAVAILABLE");
+      }
+      if (await env.resolvePaymentSeniorFinanceVerifier(actor, String(batch.createdByUid || "")) !== true) {
+        throw fail("Only the most senior eligible active Finance officer other than the preparer may verify this payment batch.", 403, "KCB_SENIOR_FINANCE_VERIFIER_REQUIRED");
+      }
       if (decision !== "APPROVE" && decision !== "REJECT") throw fail("Select APPROVE or REJECT.", 422, "KCB_BATCH_DECISION_INVALID");
       if (decision === "REJECT") {
         batch.status = "REJECTED"; batch.rejectedByUid = String(actor.uid); batch.rejectedAt = clock().toISOString();
