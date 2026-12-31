@@ -416,3 +416,84 @@ test("KCB Gateway rejects Finance users whose Firebase sign-in did not complete 
   assert.equal(response.status, 403);
   assert.equal((await response.json()).code, "KCB_BANK_OPERATIONS_2FA_REQUIRED");
 });
+
+
+test("verified Executive Director receives authenticated transaction-level KCB access through the route", async () => {
+  const { store } = await makeService();
+  const actor = {
+    uid: "ed-current-holder",
+    email: "ed@example.org",
+    emailVerified: true,
+    firebaseClaims: { signInSecondFactor: "totp" }
+  };
+  await store.firestore.create("financeBankTransferBatches", "KCB-ED-PENDING-001", {
+    id: "KCB-ED-PENDING-001",
+    bank: "KCB Bank Tanzania",
+    reference: "IRPA-KCB-ED-001",
+    paymentSheetId: ID,
+    currency: "TZS",
+    totalAmount: 25000,
+    transferCount: 1,
+    transferIds: [],
+    status: "AWAITING_FINAL_AUTHORIZATION",
+    recordOrigin: "TRIAL",
+    createdByUid: "finance-preparer",
+    checkedByUid: "finance-checker",
+    initiatedByUid: "finance-initiator"
+  });
+  const sentEmails = [];
+  const ctx = {
+    authenticate: async () => actor,
+    verifyFreshEmail: async user => user,
+    resolvePaymentExecutiveDirectorAuthority: async user => user?.uid === actor.uid ? ({
+      verified: true,
+      current: true,
+      authorityRole: "Executive Director",
+      authorityCapacity: "holder",
+      authoritySourceRecordId: "appointment-ed-current"
+    }) : null,
+    resolvePaymentFinanceAuthority: async () => false,
+    resolvePaymentStaffEmail: async uid => ({
+      email: uid === actor.uid ? actor.email : "",
+      emailVerified: true,
+      disabled: false
+    }),
+    mailer: { sendPaymentNotice: async message => {
+      sentEmails.push(message);
+      return { accepted: true, messageId: "ed-declaration-copy-001" };
+    }},
+    paymentSheetEncryptionKey: SECRET,
+    kcbBuni: {},
+    firestore: store.firestore,
+    storage: store.storage,
+    audit: { write: async () => ({ ok: true }) },
+    corsHeaders: () => ({})
+  };
+  const call = (path, method = "GET", body) => handleKcbBankTransferRoute(
+    new Request("https://gateway.test" + path, {
+      method,
+      headers: body ? { "content-type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined
+    }),
+    ctx
+  );
+  const gateResponse = await call("/api/kcb-bank-transfer/access-declaration");
+  assert.equal(gateResponse.status, 200);
+  const gate = await gateResponse.json();
+  assert.equal(gate.accessRole, "EXECUTIVE_DIRECTOR");
+  assert.equal(gate.permissions.viewBatches, true);
+  assert.equal(gate.permissions.viewTransferRows, true);
+  assert.equal(gate.permissions.finalAuthorise, true);
+  assert.equal(gate.permissions.prepareBatches, false);
+  const acknowledged = await call("/api/kcb-bank-transfer/access-declaration", "POST", {
+    version: gate.version, accepted: true
+  });
+  assert.equal(acknowledged.status, 200);
+  assert.equal(sentEmails.length, 1);
+  const batchesResponse = await call("/api/kcb-bank-transfer/batches");
+  assert.equal(batchesResponse.status, 200);
+  const batches = await batchesResponse.json();
+  assert.equal(batches.batches.length, 1);
+  assert.equal(batches.batches[0].id, "KCB-ED-PENDING-001");
+  assert.equal(batches.batches[0].status, "AWAITING_FINAL_AUTHORIZATION");
+});
