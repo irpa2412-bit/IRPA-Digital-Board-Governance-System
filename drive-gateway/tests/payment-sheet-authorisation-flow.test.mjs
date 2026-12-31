@@ -550,6 +550,7 @@ test("Finance inbox tracks only Gateway-authorised archived rows and does not re
  }));
  await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
  const tasks=await service.financeTasks({actor:{uid:"finance-1"}});
+ const stored=await meta.get("paymentSheets",ID);
  assert.equal(tasks.length,1);
  assert.equal(tasks[0].id,ID);
  assert.equal(tasks[0].authorisedRows,1);
@@ -564,7 +565,6 @@ test("Finance inbox tracks only Gateway-authorised archived rows and does not re
  assert.equal(tasks[0].archivedRows[0].archiveHash,stored.signers[0].paymentArchive.hash);
  assert.equal(Object.hasOwn(tasks[0],"signers"),false);
  assert.equal(Object.hasOwn(tasks[0],"requesterEmail"),false);
- const stored=await meta.get("paymentSheets",ID);
  assert.equal(stored.signers[0].paymentArchive.destinationOffice,"Finance");
  assert.equal(stored.signers[0].paymentArchive.destinationQueue,"AUTHORISED_PAYMENT_SHEETS");
  assert.equal(stored.audit.some(event=>event.event==="PAYMENT_SHEET_FINANCE_ARCHIVE_ROUTED"&&event.signerId==="row-1"),true);
