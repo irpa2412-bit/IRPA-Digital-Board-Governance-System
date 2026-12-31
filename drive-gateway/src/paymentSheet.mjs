@@ -745,7 +745,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       page.drawText("Name: "+safe(requester.name),{x:48,y:550,size:10,font:bold,color:ink});
       page.drawText("Official title: "+safe(requester.title),{x:48,y:530,size:9,font:regular,color:ink});
       page.drawText("Email: "+safe(requester.email),{x:48,y:510,size:8,font:regular,color:muted});
-      page.drawText("Register UID: "+safe(requester.uid),{x:48,y:492,size:8,font:regular,color:muted});
+      page.drawText("Firebase UID: "+safe(requester.uid),{x:48,y:492,size:8,font:regular,color:muted});
       page.drawText("Register source: "+safe(requester.sourceCollection),{x:48,y:474,size:8,font:regular,color:muted});
       drawBox(page,48,306,235,132,"REQUESTER SIGNATURE");
       const iw=requesterImage.width,ih=requesterImage.height,scale=Math.min(210/iw,76/ih);
@@ -767,7 +767,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       page.drawText("Authoriser name: "+safe(evidence.authoriserName),{x:48,y:556,size:10,font:bold,color:ink});
       page.drawText("Official title: "+safe(evidence.authoriserTitle),{x:48,y:536,size:9,font:regular,color:ink});
       page.drawText("Capacity: "+safe(evidence.capacity)+" · Authority: "+safe(evidence.authorityRole),{x:48,y:516,size:8,font:regular,color:muted});
-      page.drawText("ED UID: "+safe(evidence.edUid)+" · Delegation: "+safe(evidence.delegationId||"ED office-holder"),{x:48,y:498,size:7,font:regular,color:muted});
+      page.drawText("Authoriser Firebase UID: "+safe(evidence.actorUid),{x:48,y:498,size:7,font:regular,color:muted});
+      page.drawText("ED Firebase UID: "+safe(evidence.edUid)+" · Delegation: "+safe(evidence.delegationId||"ED office-holder"),{x:48,y:482,size:7,font:regular,color:muted});
       drawBox(page,48,330,235,132,"AUTHORISER SIGNATURE");
       const iw=authoriserImage.width,ih=authoriserImage.height,scale=Math.min(210/iw,76/ih);
       page.drawImage(authoriserImage,{x:60+(210-iw*scale)/2,y:348+(76-ih*scale)/2,width:iw*scale,height:ih*scale});
