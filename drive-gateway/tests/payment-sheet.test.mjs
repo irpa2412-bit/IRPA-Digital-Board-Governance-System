@@ -12,6 +12,14 @@ import {
 } from "../src/paymentSheet.mjs";
 
 const secret=Buffer.alloc(32,7).toString("base64url");
+const TEST_REQUESTER_SIGNATURE="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+async function requesterAuditEvidence(uid,email){
+ const bytes=Buffer.from(TEST_REQUESTER_SIGNATURE.slice("data:image/png;base64,".length),"base64");
+ return {
+  requesterIdentity:{uid,email,name:"Synthetic IRPA Requester",title:"Finance Personnel",sourceCollection:"employees"},
+  requesterSignature:{profileUid:uid,value:TEST_REQUESTER_SIGNATURE,sha256:await sha256Hex(bytes)}
+ };
+}
 const delegatedAuthoriserEmail="delegate@example.org";
 const resolveDelegatedAuthoriserEmail=async email=>String(email||"").toLowerCase()===delegatedAuthoriserEmail
  ?{authorised:true,status:"ASSIGNED",email:delegatedAuthoriserEmail,uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"payment-sheet-grant"}
@@ -596,7 +604,8 @@ test("failed payment-sheet invitations can be retried without sending authoriser
 test("structured Payment Sheet calculates seven days at TZS 12,500.50 in integer minor units",async()=>{
  const meta=memoryMeta(),service=createPaymentSheetService({meta,storage:memoryStorage(),env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
  const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"owner",authoriserEmail:delegatedAuthoriserEmail,title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"owner"},signers:[{email:"seven-days@example.org",paymentMethod:"mobile_money",dailyAmount:"12500.50",days:7}]};
- const created=await service.createStructured({input,requester:{uid:"owner",email:"owner@example.org"},authoriserResolution:delegatedAuthoriserResolution});
+ const auditEvidence=await requesterAuditEvidence("owner","owner@example.org");
+ const created=await service.createStructured({input,requester:{uid:"owner",email:"owner@example.org"},...auditEvidence,authoriserResolution:delegatedAuthoriserResolution});
  const record=await meta.get("paymentSheets",created.id);
  assert.equal(record.signers[0].dailyAmountMinorUnits,1250050);
  assert.equal(record.signers[0].amountMinorUnits,"8750350");
@@ -610,11 +619,12 @@ test("structured Payment Sheet creation calculates totals and stores signer-isol
   {email:"first@example.org",paymentMethod:"bank_account",dailyAmount:25000,days:4},
   {email:"second@example.org",paymentMethod:"mobile_money",dailyAmount:18000,days:3}
  ]};
+ const auditEvidence=await requesterAuditEvidence("structured-owner","owner@example.org");
  const missingDeclaration={...input};delete missingDeclaration.paymentSheetDeclaration;
- await assert.rejects(()=>service.createStructured({input:missingDeclaration,requester:{uid:"structured-owner",email:"owner@example.org"},authoriserResolution:delegatedAuthoriserResolution}),error=>error.code==="PAYMENT_SHEET_DECLARATION_REQUIRED");
+ await assert.rejects(()=>service.createStructured({input:missingDeclaration,requester:{uid:"structured-owner",email:"owner@example.org"},...auditEvidence,authoriserResolution:delegatedAuthoriserResolution}),error=>error.code==="PAYMENT_SHEET_DECLARATION_REQUIRED");
  const mismatchedOwner={...input,ownerCollectionEmailConfirmation:"different@example.org"};
- await assert.rejects(()=>service.createStructured({input:mismatchedOwner,requester:{uid:"structured-owner",email:"owner@example.org"},authoriserResolution:delegatedAuthoriserResolution}),error=>error.code==="PAYMENT_SHEET_OWNER_EMAIL_CONFIRMATION_REQUIRED");
- const result=await service.createStructured({input,requester:{uid:"structured-owner",email:"owner@example.org"},authoriserResolution:delegatedAuthoriserResolution});
+ await assert.rejects(()=>service.createStructured({input:mismatchedOwner,requester:{uid:"structured-owner",email:"owner@example.org"},...auditEvidence,authoriserResolution:delegatedAuthoriserResolution}),error=>error.code==="PAYMENT_SHEET_OWNER_EMAIL_CONFIRMATION_REQUIRED");
+ const result=await service.createStructured({input,requester:{uid:"structured-owner",email:"owner@example.org"},...auditEvidence,authoriserResolution:delegatedAuthoriserResolution});
  assert.equal(result.status,"PREPARED");
  assert.equal(result.totalAmount,154000,"Gateway calculates the overall sheet total from server-calculated signer totals");
  assert.deepEqual(result.signers.map(row=>row.total),[100000,54000]);
@@ -623,6 +633,14 @@ test("structured Payment Sheet creation calculates totals and stores signer-isol
  assert.equal(record.signingMode,"PARALLEL");
  assert.equal(record.paymentSheetDeclaration.accepted,true);
  assert.equal(record.paymentSheetDeclaration.actorUid,"structured-owner");
+ assert.equal(record.requesterIdentity.name,"Synthetic IRPA Requester");
+ assert.equal(record.requesterIdentity.title,"Finance Personnel");
+ assert.equal(record.requesterIdentity.uid,"structured-owner");
+ assert.equal(record.requesterIdentity.signatureProfileUid,"structured-owner");
+ assert.equal(record.requesterIdentity.signatureType,"SAVED_PROFILE");
+ const requesterSignatureAsset=await storage.get(record.requesterIdentity.signatureStorageId);
+ assert.ok(requesterSignatureAsset instanceof Uint8Array);
+ assert.equal(await sha256Hex(requesterSignatureAsset),record.requesterIdentity.signatureHash);
   assert.equal(record.confidentialityLevel,undefined,"new structured Payment Sheets do not carry a confidentiality classification");
  assert.ok(record.audit.some(event=>event.event==="PAYMENT_SHEET_DECLARATION_ACCEPTED"));
  assert.equal(record.signers[0].signatureField.page,1);
@@ -651,7 +669,8 @@ test("structured Payment Sheet creation calculates totals and stores signer-isol
 test("requester fixes each payee method; payees enter only matching receiving particulars",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret}});
  const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"bank-owner",authoriserEmail:delegatedAuthoriserEmail,title:"Field allowance",period:"December 2026",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"bank-owner"},signers:[{email:"mobile-signer@example.org",paymentMethod:"mobile_money",dailyAmount:25000,days:2},{email:"bank-signer@example.org",paymentMethod:"bank_account",dailyAmount:18000,days:2}]};
- const created=await service.createStructured({input,requester:{uid:"bank-owner",email:"owner@example.org"},authoriserResolution:delegatedAuthoriserResolution});
+ const auditEvidence=await requesterAuditEvidence("bank-owner","owner@example.org");
+ const created=await service.createStructured({input,requester:{uid:"bank-owner",email:"owner@example.org"},...auditEvidence,authoriserResolution:delegatedAuthoriserResolution});
  const record=await meta.get("paymentSheets",created.id),mobileId=record.signers[0].signerId,bankId=record.signers[1].signerId;
  record.signers[0].uid="mobile-signer-uid";record.signers[1].uid="bank-signer-uid";await meta.update("paymentSheets",created.id,record);
  await assert.rejects(()=>service.saveParticulars({id:created.id,signerId:mobileId,particulars:{provider:"Synthetic Provider",mobileNumber:"+255700000001",registeredName:"Synthetic Mobile Signer"}}),error=>error.code==="PAYMENT_SHEET_SIGN_SESSION_FORBIDDEN","particulars cannot be saved before the bearer invitation is redeemed into an item-scoped session");
@@ -673,7 +692,8 @@ test("requester fixes each payee method; payees enter only matching receiving pa
 test("structured Payment Sheet rejects payee method changes, invalid methods and invalid day counts",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{}});
  const base={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"owner",authoriserEmail:delegatedAuthoriserEmail,title:"Field allowance",period:"December",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T04:00:00.000Z",actorUid:"owner"},signers:[{email:"one@example.org",paymentMethod:"bank_account",dailyAmount:100,days:2}]};
- const created=await service.createStructured({input:base,requester:{uid:"owner",email:"owner@example.org"},authoriserResolution:delegatedAuthoriserResolution});
+ const auditEvidence=await requesterAuditEvidence("owner","owner@example.org");
+ const created=await service.createStructured({input:base,requester:{uid:"owner",email:"owner@example.org"},...auditEvidence,authoriserResolution:delegatedAuthoriserResolution});
  const record=await meta.get("paymentSheets",created.id),signerId=record.signers[0].signerId;
  const sessionToken=await openPayeeBearer({meta,service,id:created.id,signerId});
  await assert.rejects(()=>service.saveParticulars({id:created.id,signerId,sessionToken,particulars:{paymentMethod:"mobile_money"}}),e=>e.code==="PAYMENT_SHEET_PAYMENT_METHOD_LOCKED");

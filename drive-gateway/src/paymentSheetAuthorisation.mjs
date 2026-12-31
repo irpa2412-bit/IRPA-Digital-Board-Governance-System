@@ -77,13 +77,15 @@ export function createPaymentSheetAuthoriserResolver({getFirestoreAdminAccessTok
    if(typeof verifyExecutiveDirector!=="function")throw fail("Executive Director session verification is unavailable.",503,"PAYMENT_SHEET_ED_VERIFICATION_UNAVAILABLE");
    const verified=await verifyExecutiveDirector(user);
    if(verified?.verified!==true||normalized(verified.authorityRole)!=="executivedirector")throw fail("The current Executive Director office-holder must verify the active authority session.",403,"PAYMENT_SHEET_ED_AUTHORITY_REQUIRED");
-   return {uid,authoriserEmail:email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,delegationId:null,appointmentTitle:"Executive Director",resolvedAt:at.toISOString()};
+   const displayName=String(actor.displayName||actor.fullName||actor.name||[actor.firstName,actor.middleName,actor.lastName].filter(Boolean).join(" ")||"").trim();
+   return {uid,authoriserEmail:email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,delegationId:null,displayName,appointmentTitle:"Executive Director",resolvedAt:at.toISOString()};
   }
   const {grants,appointment}=await findGrants(uid,edUid,actor,at,token);
   if(!grants.length)throw fail("No current, approved Executive Director delegation covers Payment Sheet authorisation.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
   if(grants.length>1)throw fail("More than one current delegation covers this Payment Sheet; resolve the overlapping delegation records before proceeding.",409,"PAYMENT_SHEET_ED_DELEGATION_AMBIGUOUS");
   const grant=grants[0];
-  return {uid,authoriserEmail:email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid,delegationId:grant.id,delegationScope:{portal:grant.portal,docTypes:grant.docTypes,effectiveFrom:grant.effectiveFrom,effectiveTo:grant.effectiveTo||null},appointmentTitle:appointment,resolvedAt:at.toISOString()};
+  const displayName=String(actor.displayName||actor.fullName||actor.name||[actor.firstName,actor.middleName,actor.lastName].filter(Boolean).join(" ")||"").trim();
+  return {uid,authoriserEmail:email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid,delegationId:grant.id,delegationScope:{portal:grant.portal,docTypes:grant.docTypes,effectiveFrom:grant.effectiveFrom,effectiveTo:grant.effectiveTo||null},displayName,appointmentTitle:appointment,resolvedAt:at.toISOString()};
  };
 }
 /** Nomination check only. Final authority is re-resolved from the signed-in verified account. */

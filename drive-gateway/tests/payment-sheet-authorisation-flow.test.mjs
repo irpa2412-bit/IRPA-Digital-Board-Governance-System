@@ -27,7 +27,7 @@ test("authoriser selection does not send; only the explicit requester send actio
 test("authoriser receives complete signed payment documents and payment particulars after declaration",async()=>{
  const {service}=await setup(),result=await service.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority});
  assert.match(await sha256Hex(result.bytes),/^[a-f0-9]{64}$/);
- const pdf=await PDFDocument.load(result.bytes);assert.equal(pdf.getPageCount(),5);
+ const pdf=await PDFDocument.load(result.bytes);assert.equal(pdf.getPageCount(),7,"requester identity and pending authoriser signature placement appendices follow the signed payee documents");
  const {service:undeclared}=await setup(record({authoriserAccessDeclaration:null}));
  await assert.rejects(()=>undeclared.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority}),error=>error.code==="PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED");
 });
@@ -43,7 +43,7 @@ test("Gateway authoriser PDF endpoint requires the authenticated current authori
   resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-1"?authority:null,corsHeaders:()=>({})};
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/document.pdf",{headers:{Authorization:"Bearer signed-in"}}),ctx);
  assert.equal(response.status,200);assert.equal(response.headers.get("content-type"),"application/pdf");assert.match(response.headers.get("access-control-expose-headers")||"",/x-document-sha256/i);
- const pdf=await PDFDocument.load(new Uint8Array(await response.arrayBuffer()));assert.equal(pdf.getPageCount(),5);
+ const pdf=await PDFDocument.load(new Uint8Array(await response.arrayBuffer()));assert.equal(pdf.getPageCount(),7,"requester and pending authoriser reference pages are appended after the signed payee pages");
 });
 
 test("legacy per-row authoriser notice resend route is retired",async()=>{
@@ -60,7 +60,11 @@ const ID="PAY-AUTH-TEST-12345678";
 const HASH="a".repeat(64);
 const DRAWN_SIGNATURE_DATA_URL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
 const DRAWN_SIGNATURE={type:"drawn",value:DRAWN_SIGNATURE_DATA_URL};
-const authority={uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null};
+const authority={uid:"ed-1",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null,displayName:"Test Executive Director",appointmentTitle:"Executive Director"};
+async function installRequesterSignatureProfile(meta,uid,email){
+ const bytes=Uint8Array.from(atob(DRAWN_SIGNATURE_DATA_URL.slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
+ await meta.create("signatureProfiles",uid,{uid,email,status:"Active",signatureUrl:DRAWN_SIGNATURE_DATA_URL,signatureSha256:await sha256Hex(bytes)});
+}
 function record(overrides={}){
  return {
   id:ID,documentType:"PAYMENT_SHEET",requesterUid:"requester-1",documentOwnerUid:"requester-1",authoriserEmail:"ed@example.org",authoriserStatus:"ASSIGNED",authoriserUid:"ed-1",authoriserAccessDeclaration:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT,actorUid:"ed-1",acceptedAt:"2026-12-27T08:30:00.000Z"},
@@ -77,6 +81,9 @@ async function setup(data=record(),options={}){
  const signatureBytes=Uint8Array.from(atob(DRAWN_SIGNATURE_DATA_URL.slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
  await meta.create("signatureProfiles","ed-1",{uid:"ed-1",email:"ed@example.org",status:"Active",signatureUrl:DRAWN_SIGNATURE_DATA_URL,signatureSha256:await sha256Hex(signatureBytes)});
  await meta.create("signatureProfiles","alternate-1",{uid:"alternate-1",email:"alternate@example.org",status:"Active",signatureUrl:DRAWN_SIGNATURE_DATA_URL,signatureSha256:await sha256Hex(signatureBytes)});
+ const requesterSignatureBytes=Uint8Array.from(atob(DRAWN_SIGNATURE_DATA_URL.slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
+ const requesterSignature=await storage.put({path:"payment-sheets/"+ID+"/requester/requester-signature.png",bytes:requesterSignatureBytes,contentType:"image/png"});
+ data.requesterIdentity={uid:String(data.requesterUid||"requester-1"),email:String(data.requesterEmail||"requester@example.org"),name:"Test Payment Requester",title:"Finance Personnel",sourceCollection:"employees",signatureProfileUid:String(data.requesterUid||"requester-1"),signatureStorageId:requesterSignature.id,signatureHash:await sha256Hex(requesterSignatureBytes),signatureType:"SAVED_PROFILE",recordedAt:"2026-12-27T07:30:00.000Z"};
  const sourcePdf=await PDFDocument.create({updateMetadata:false});sourcePdf.addPage([612,792]);
  const sourceBytes=new Uint8Array(await sourcePdf.save({useObjectStreams:false,updateMetadata:false}));
  const original=await storage.put({path:"payment-sheets/"+ID+"/requester-original.pdf",bytes:sourceBytes,contentType:"application/pdf"});
@@ -138,7 +145,25 @@ test("authoriser can decide only complete signed rows and records the authority 
  assert.equal(stored.audit.at(-1).event,"PAYMENT_SIGNER_AUTHORISED");
 });
 
-test("Finance output includes only AUTHORISED rows and excludes rejected signer rows",async()=>{
+test("Finance handoff blocks authorised rows without verified requester and authoriser signature references",async()=>{
+ for(const missing of ["requester","authoriser"]){
+  const {meta,service}=await setup();
+  await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+  const stored=await meta.get("paymentSheets",ID);
+  if(missing==="requester")stored.requesterIdentity=null;
+  else stored.signers[0].authorisation.authoriserSignatureStorageId="missing-private-signature-asset";
+  await meta.update("paymentSheets",ID,stored);
+  const tasks=await service.financeTasks({actor:{uid:"finance-1"}});
+  assert.equal(tasks.length,1,missing+" incomplete audit evidence remains visible to Finance as a blocked task");
+  assert.equal(tasks[0].readyRows,0,missing+" signature reference must block Finance queue eligibility");
+  assert.equal(tasks[0].blockedIdentityReferenceRows,1);
+  assert.equal(tasks[0].identityReferenceComplete,false);
+  assert.equal(tasks[0].financeHandoffStatus,"BLOCKED_IDENTITY_REFERENCE");
+  await assert.rejects(()=>service.financePdf({id:ID,actor:{uid:"finance-1"}}),error=>error.code==="PAYMENT_FINANCE_IDENTITY_REFERENCE_REQUIRED",missing+" signature reference must block Finance PDF/payment handoff");
+ }
+});
+
+test("Finance payment rows exclude rejected signers while audit appendices retain their decisions",async()=>{
  const {meta,service}=await setup(record({
   signers:[
    {signerId:"row-1",signerName:"Authorised Signer",status:"SIGNED",confirmed:true,flagged:false,signedStorageId:"signed-one",signedHash:HASH,amount:100000,currency:"TZS",paymentMethod:"bank_account"},
@@ -148,13 +173,23 @@ test("Finance output includes only AUTHORISED rows and excludes rejected signer 
  await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[
   {signerId:"row-1",decision:"AUTHORISED"}
  ]});
+ const longRejectionReason="Audit reference detail "+Array(85).fill("verified support").join(" ");
  await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[
-  {signerId:"row-2",decision:"REJECTED",reason:"Supporting detail is incomplete."}
+  {signerId:"row-2",decision:"REJECTED",reason:longRejectionReason}
  ]});
  const bytes=await service.financePdf({id:ID,actor:{uid:"finance-1"}});
  const stored=await meta.get("paymentSheets",ID);
  const expected=await createFinancePaymentPdf({record:stored,rows:[{...stored.signers[0],particulars:{}}]});
- assert.equal(await sha256Hex(bytes),await sha256Hex(expected),"Finance output must contain only the authorised row, never the rejected row.");
+ const expectedPdf=await PDFDocument.load(expected),financePdf=await PDFDocument.load(bytes);
+ assert.equal(financePdf.getPageCount(),expectedPdf.getPageCount()+4,"Finance output appends requester, two authoriser decision pages and a continuation for the full comment.");
+ assert.equal(stored.signers[0].status,"AUTHORISED");
+ assert.equal(stored.signers[1].status,"REJECTED");
+ assert.equal(stored.signers[1].authorisation.reason,longRejectionReason,"the complete authoriser comment is retained in decision evidence.");
+ assert.equal(stored.signers[1].authorisation.authoriserName,authority.displayName);
+ assert.equal(stored.signers[1].authorisation.authoriserTitle,authority.appointmentTitle);
+ assert.ok(stored.audit.some(event=>event.event==="PAYMENT_SIGNER_REJECTED"),"the rejected decision remains in the permanent Payment Sheet audit history.");
+ assert.equal(stored.signers[1].paymentArchive,undefined,"rejected payee rows never enter Finance payment implementation.");
+ assert.notEqual(await sha256Hex(bytes),await sha256Hex(expected),"the Finance artifact contains the identity/signature appendices as separate pages.");
 });
 
 test("rejection requires a reason and keeps the other signer row independent",async()=>{
@@ -175,7 +210,7 @@ test("rejection requires a reason and keeps the other signer row independent",as
 
 test("a delegate may authorise on a current ED-issued delegation without a hard-coded job-title list",async()=>{
  const {meta,service}=await setup(record({authoriserEmail:"alternate@example.org",authoriserUid:"alternate-1",authoriserAuthorityRole:"ED Delegate",authoriserDelegationId:"grant-1",authoriserAccessDeclaration:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT,actorUid:"alternate-1",acceptedAt:"2026-12-27T08:30:00.000Z"}}));
- const delegatedAuthority={uid:"alternate-1",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-1",delegationId:"grant-1"};
+ const delegatedAuthority={uid:"alternate-1",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-1",delegationId:"grant-1",displayName:"Test Payment Delegate",appointmentTitle:"Programme Officer"};
  await service.authoriseRows({id:ID,actor:{uid:"alternate-1",email:"alternate@example.org",emailVerified:true},authority:delegatedAuthority,
   signature:DRAWN_SIGNATURE,signatureProfileUid:"alternate-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]
  });
@@ -376,7 +411,7 @@ test("the Gateway requires sign-in before opening the complete signed document a
  assert.equal(fullPdf.status,200);
  assert.equal(fullPdf.headers.get("content-type"),"application/pdf");
  const pdf=await PDFDocument.load(new Uint8Array(await fullPdf.arrayBuffer()));
- assert.equal(pdf.getPageCount(),5);
+ assert.equal(pdf.getPageCount(),7,"structured Payment Sheet review PDF includes the requester and pending authoriser reference pages");
  const anonymousDecision=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authorisation",{
   method:"POST",headers:{"content-type":"application/json"},
   body:JSON.stringify({decisions:[{signerId:"row-1",decision:"AUTHORISED"}],signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1"})
@@ -440,11 +475,12 @@ test("active registered Executive Director and Internal Oversight roles may crea
    firestore:meta,storage,
    authenticate:async()=>({uid:"oversight-user",email:"oversight@example.org",emailVerified:true}),
    verifyFreshEmail:async user=>user,
-   resolvePaymentSheetRequester:async()=>({active:true,role,sourceCollection:"employees"}),
+   resolvePaymentSheetRequester:async()=>({active:true,role,sourceCollection:"employees",displayName:"Synthetic Oversight Requester",appointmentTitle:role}),
    resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").toLowerCase()==="delegate@example.org"?{authorised:true,status:"ASSIGNED",uid:"delegate-uid",email:"delegate@example.org",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
    paymentSheetActualDataGate:async()=>false,
    corsHeaders:()=>({})
   };
+  await installRequesterSignatureProfile(meta,"oversight-user","oversight@example.org");
   const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
    method:"POST",headers:{"content-type":"application/json"},
    body:JSON.stringify({
@@ -462,6 +498,8 @@ test("active registered Executive Director and Internal Oversight roles may crea
   assert.equal(stored.requesterUid,"oversight-user",role);
   assert.equal(stored.requesterRole,role,role);
   assert.equal(stored.requesterRegisterCollection,"employees",role);
+  assert.equal(stored.requesterIdentity.name,"Synthetic Oversight Requester",role);
+  assert.equal(stored.requesterIdentity.title,role,role);
   assert.equal(stored.status,"PREPARED",role);
  }
 });
@@ -678,7 +716,7 @@ test("authoriser signed-out page shows the exact login prompt and withholds docu
 
 test("completed authoriser link remains read-only for 72 hours, then expires",async()=>{
  const decidedAt="2026-12-27T08:50:00.000Z";
- const completed=record({signers:record().signers.map(row=>({...row,status:"AUTHORISED",authorisation:{decidedAt},decisionAt:decidedAt,authorisedAt:decidedAt}))});
+ const completed=record({confidentialityDeclaration:{accepted:false,version:"LEGACY_PAYMENT_SHEET"},signers:record().signers.map(row=>({...row,status:"AUTHORISED",authorisation:{decidedAt},decisionAt:decidedAt,authorisedAt:decidedAt}))});
  let clock=new Date("2026-12-27T09:00:00.000Z");
  const {service,meta}=await setup(completed,{now:()=>new Date(clock)});
  const actor={uid:"ed-1",email:"ed@example.org"};

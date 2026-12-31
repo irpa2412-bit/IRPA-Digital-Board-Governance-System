@@ -250,7 +250,14 @@ async function resolvePaymentSheetRequester(env,user) {
   const candidates=gatewayAuthorityCandidates(profile);
   const itSpecialistRole=candidates.find(role=>normalizeGatewayAuthority(role)==="it specialist");
   const selectedRole=itSpecialistRole||candidates[0]||(employeeActive?"Employee":"Member");
-  return {active:true,role:resolveGatewayAuthorityLabel(profile,selectedRole)||selectedRole,sourceCollection};
+  const appointment=profile.currentAppointment&&typeof profile.currentAppointment==="object"
+    ?profile.currentAppointment
+    :Array.isArray(profile.appointments)
+      ?profile.appointments.find(item=>item?.current===true)||profile.appointments.find(item=>String(item?.status||"").toLowerCase()==="active")||profile
+      :profile;
+  const displayName=String(profile.displayName||profile.fullName||profile.name||[profile.firstName,profile.middleName,profile.lastName].filter(Boolean).join(" ")||"").trim();
+  const appointmentTitle=String(appointment.title||appointment.position||appointment.designation||appointment.institutionalDesignation||profile.jobTitle||profile.position||profile.boardPosition||selectedRole||"").trim();
+  return {active:true,role:resolveGatewayAuthorityLabel(profile,selectedRole)||selectedRole,sourceCollection,displayName,appointmentTitle};
 }
 
 function getFirebaseProjectId(env) {

@@ -661,6 +661,19 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
   };
   const verifyFinanceArchive=async(record,row)=>{
     if(!isStructuredPaymentSheet(record)||row?.status!=="AUTHORISED"||row?.authorisation?.decision!=="AUTHORISED"||row?.confirmed!==true||row?.flagged===true)return {eligible:false,ready:false,modified:false};
+    const requester=record.requesterIdentity,evidence=row.authorisation||{};
+    if(!requester||String(requester.uid||"")!==String(record.requesterUid||"")||String(requester.signatureProfileUid||"")!==String(requester.uid||"")||!clean(requester.name)||!clean(requester.title)||!requester.signatureStorageId||!/^[a-f0-9]{64}$/i.test(String(requester.signatureHash||""))||!clean(evidence.authoriserName)||!clean(evidence.authoriserTitle)||String(evidence.signatureProfileUid||"")!==String(evidence.actorUid||"")||!evidence.authoriserSignatureStorageId||!/^[a-f0-9]{64}$/i.test(String(evidence.authoriserSignatureHash||"")))return {eligible:false,ready:false,modified:false};
+    const validSignaturePng=async(storageId,hash)=>{
+      try{
+        const bytes=await privateGet(storageId),header=[137,80,78,71,13,10,26,10];
+        return bytes instanceof Uint8Array&&bytes.length>=24&&header.every((value,index)=>bytes[index]===value)&&await sha256Hex(bytes)===String(hash).toLowerCase();
+      }catch{return false;}
+    };
+    const [requesterSignatureValid,authoriserSignatureValid]=await Promise.all([
+      validSignaturePng(requester.signatureStorageId,requester.signatureHash),
+      validSignaturePng(evidence.authoriserSignatureStorageId,evidence.authoriserSignatureHash)
+    ]);
+    if(!requesterSignatureValid||!authoriserSignatureValid)return {eligible:false,ready:false,modified:false};
     const office=clean(record.designatedFinanceOffice);
     if(!office)throw fail("The authorised Payment Sheet has no registered Finance destination.",409,"PAYMENT_FINANCE_DESTINATION_MISSING");
     const archive=row.paymentArchive||{};
@@ -679,6 +692,132 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await appendAudit(record,{event:"PAYMENT_SHEET_FINANCE_ARCHIVE_ROUTED",actorUid:"GATEWAY_SYSTEM",actorIdentityType:"GATEWAY_SYSTEM",authorisationActorUid:String(row.authorisation.actorUid||row.authorisedByUid||""),signerId:String(row.signerId),at:routedAt,destinationOffice:office,destinationQueue:queue,handoffStatus,signedHash,archiveHash:signedHash});
     }
     return {eligible:true,ready:handoffStatus==="READY_FOR_PAYMENT",handoffStatus,modified};
+  };
+  const verifyFinanceIdentityReferences=async record=>{
+    const requester=record?.requesterIdentity;
+    if(!requester||!clean(requester.uid)||String(requester.uid)!==String(record.requesterUid||"")||String(requester.signatureProfileUid||"")!==String(requester.uid||"")||!clean(requester.name)||!clean(requester.title)||!clean(requester.email)||!["employees","members"].includes(String(requester.sourceCollection||""))||String(requester.signatureType||"")!=="SAVED_PROFILE"||!requester.signatureStorageId||!/^[a-f0-9]{64}$/i.test(String(requester.signatureHash||"")))return {complete:false,reason:"REQUESTER_IDENTITY_REFERENCE_MISSING"};
+    const validSignaturePng=async(storageId,hash)=>{
+      try{
+        const bytes=await privateGet(storageId),header=[137,80,78,71,13,10,26,10];
+        return bytes instanceof Uint8Array&&bytes.length>=24&&header.every((value,index)=>bytes[index]===value)&&await sha256Hex(bytes)===String(hash).toLowerCase();
+      }catch{return false;}
+    };
+    if(!await validSignaturePng(requester.signatureStorageId,requester.signatureHash))return {complete:false,reason:"REQUESTER_SIGNATURE_REFERENCE_INVALID"};
+    const decisions=(record.signers||[]).filter(row=>["AUTHORISED","REJECTED"].includes(String(row?.authorisation?.decision||"")));
+    for(const row of decisions){
+      const evidence=row.authorisation;
+      if((String(evidence.decision)!==String(row.status)&&row.status!=="PAID")||!clean(evidence.actorUid)||!clean(evidence.authoriserName)||!clean(evidence.authoriserTitle)||String(evidence.signatureProfileUid||"")!==String(evidence.actorUid)||String(evidence.authoriserSignatureType||"")!=="SAVED_PROFILE"||!evidence.authoriserSignatureStorageId||!/^[a-f0-9]{64}$/i.test(String(evidence.authoriserSignatureHash||"")))return {complete:false,reason:"AUTHORISER_IDENTITY_REFERENCE_MISSING"};
+      if(!await validSignaturePng(evidence.authoriserSignatureStorageId,evidence.authoriserSignatureHash))return {complete:false,reason:"AUTHORISER_SIGNATURE_REFERENCE_INVALID"};
+    }
+    return {complete:true,reason:null};
+  };
+  const appendPaymentIdentityReferencePages=async(pdf,record,{authority=null,includePendingAuthoriser=false}={})=>{
+    const regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+    const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),rule=rgb(.68,.76,.71);
+    const safe=value=>String(value??"—").replace(/[^ -~]/g,"?").slice(0,140);
+    const drawBox=(page,x,y,width,height,label)=>{
+      page.drawRectangle({x,y,width,height,borderColor:rule,borderWidth:.8});
+      page.drawText(label,{x:x+8,y:y+height-13,size:7,font:bold,color:muted});
+    };
+    const loadSignature=async(storageId,hash,errorCode)=>{
+      if(!storageId||!/^[a-f0-9]{64}$/i.test(String(hash||"")))throw fail("A requester or authoriser signature reference is missing its verified storage ID or SHA-256 hash.",409,errorCode);
+      const bytes=await privateGet(storageId);
+      const pngHeader=[137,80,78,71,13,10,26,10];
+      if(!(bytes instanceof Uint8Array)||bytes.length<24||pngHeader.some((value,index)=>bytes[index]!==value)||await sha256Hex(bytes)!==String(hash).toLowerCase())throw fail("A stored requester or authoriser signature failed PNG/SHA-256 verification.",409,errorCode);
+      try{return await pdf.embedPng(bytes);}catch{throw fail("A stored requester or authoriser signature is not a readable PNG.",409,errorCode);}
+    };
+    const drawIdentityPageHeader=(page,title,subtitle)=>{
+      page.drawText("IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)",{x:42,y:756,size:9,font:bold,color:ink});
+      page.drawText(title,{x:42,y:724,size:15,font:bold,color:ink});
+      page.drawText(subtitle,{x:42,y:704,size:8,font:regular,color:muted});
+      page.drawLine({start:{x:42,y:690},end:{x:570,y:690},color:rule,thickness:.8});
+    };
+    const requester=record.requesterIdentity;
+    if(!requester||String(requester.uid||"")!==String(record.requesterUid||"")||String(requester.signatureProfileUid||"")!==String(requester.uid||"")||!clean(requester.name)||!clean(requester.title)||!requester.signatureStorageId)throw fail("The Payment Sheet requester identity reference is incomplete; requester name, official title and UID-matched saved signature are required.",409,"PAYMENT_SHEET_REQUESTER_IDENTITY_UNAVAILABLE");
+    const requesterImage=await loadSignature(requester.signatureStorageId,requester.signatureHash,"PAYMENT_SHEET_REQUESTER_SIGNATURE_INTEGRITY_FAILED");
+    {
+      const page=pdf.addPage([612,792]);
+      drawIdentityPageHeader(page,"REQUESTER IDENTITY & SIGNATURE REFERENCE","Register-derived identity and active Signature Profile specimen recorded when this Payment Sheet was created.");
+      page.drawText("Payment Sheet reference: "+safe(record.reference||record.id),{x:48,y:660,size:9,font:bold,color:ink});
+      page.drawText("Title: "+safe(record.title),{x:48,y:640,size:9,font:regular,color:ink});
+      page.drawText("Period: "+safe(record.period),{x:48,y:622,size:9,font:regular,color:ink});
+      page.drawText("REQUESTER / DOCUMENT OWNER",{x:48,y:574,size:9,font:bold,color:ink});
+      page.drawText("Name: "+safe(requester.name),{x:48,y:550,size:10,font:bold,color:ink});
+      page.drawText("Official title: "+safe(requester.title),{x:48,y:530,size:9,font:regular,color:ink});
+      page.drawText("Email: "+safe(requester.email),{x:48,y:510,size:8,font:regular,color:muted});
+      page.drawText("Firebase UID: "+safe(requester.uid),{x:48,y:492,size:8,font:regular,color:muted});
+      page.drawText("Register source: "+safe(requester.sourceCollection),{x:48,y:474,size:8,font:regular,color:muted});
+      drawBox(page,48,306,235,132,"REQUESTER SIGNATURE");
+      const iw=requesterImage.width,ih=requesterImage.height,scale=Math.min(210/iw,76/ih);
+      page.drawImage(requesterImage,{x:60+(210-iw*scale)/2,y:324+(76-ih*scale)/2,width:iw*scale,height:ih*scale});
+      page.drawText("Signature Profile UID: "+safe(requester.signatureProfileUid),{x:48,y:286,size:7,font:regular,color:muted});
+      page.drawText("Signature SHA-256: "+String(requester.signatureHash||"").slice(0,64),{x:48,y:270,size:6,font:regular,color:muted});
+      page.drawText("Recorded: "+safe(requester.recordedAt),{x:48,y:252,size:7,font:regular,color:muted});
+      page.drawText("This reference records the requester and document owner; it does not execute a payment.",{x:48,y:72,size:8,font:regular,color:muted});
+    }
+    const decisions=(record.signers||[]).filter(row=>row.authorisation&&["AUTHORISED","REJECTED"].includes(String(row.authorisation.decision||row.status)));
+    for(const row of decisions){
+      const evidence=row.authorisation||{},authoriserImage=await loadSignature(evidence.authoriserSignatureStorageId,evidence.authoriserSignatureHash,"PAYMENT_SHEET_AUTHORISER_SIGNATURE_INTEGRITY_FAILED");
+      let page=pdf.addPage([612,792]);
+      drawIdentityPageHeader(page,"AUTHORISER DECISION & SIGNATURE REFERENCE","Decision evidence for one signed payee row; appended after the original signed payee documents.");
+      page.drawText("Payment Sheet reference: "+safe(record.reference||record.id),{x:48,y:660,size:9,font:bold,color:ink});
+      page.drawText("Payee: "+safe(row.signerName||row.email),{x:48,y:638,size:9,font:bold,color:ink});
+      page.drawText("Decision: "+safe(evidence.decision||row.status),{x:48,y:614,size:10,font:bold,color:ink});
+      page.drawText("Decision date: "+safe(evidence.decidedAt),{x:48,y:594,size:8,font:regular,color:muted});
+      page.drawText("Authoriser name: "+safe(evidence.authoriserName),{x:48,y:556,size:10,font:bold,color:ink});
+      page.drawText("Official title: "+safe(evidence.authoriserTitle),{x:48,y:536,size:9,font:regular,color:ink});
+      page.drawText("Capacity: "+safe(evidence.capacity)+" · Authority: "+safe(evidence.authorityRole),{x:48,y:516,size:8,font:regular,color:muted});
+      page.drawText("Authoriser Firebase UID: "+safe(evidence.actorUid),{x:48,y:498,size:7,font:regular,color:muted});
+      page.drawText("ED Firebase UID: "+safe(evidence.edUid)+" · Delegation: "+safe(evidence.delegationId||"ED office-holder"),{x:48,y:482,size:7,font:regular,color:muted});
+      drawBox(page,48,330,235,132,"AUTHORISER SIGNATURE");
+      const iw=authoriserImage.width,ih=authoriserImage.height,scale=Math.min(210/iw,76/ih);
+      page.drawImage(authoriserImage,{x:60+(210-iw*scale)/2,y:348+(76-ih*scale)/2,width:iw*scale,height:ih*scale});
+      page.drawText("Signature Profile UID: "+safe(evidence.signatureProfileUid),{x:48,y:310,size:7,font:regular,color:muted});
+      page.drawText("Signature SHA-256: "+String(evidence.authoriserSignatureHash||"").slice(0,64),{x:48,y:294,size:6,font:regular,color:muted});
+      page.drawText("Authorisation comment:",{x:48,y:272,size:8,font:bold,color:ink});
+      const comment=String(evidence.reason||"No additional comment recorded.");
+      const wrappedLines=[];
+      for(const paragraph of comment.split("\n")){
+        const words=paragraph.trim().split(" ").filter(Boolean);
+        if(!words.length){wrappedLines.push("");continue;}
+        let current="";
+        for(const rawWord of words){
+          let word=rawWord;
+          while(word.length>100){
+            if(current){wrappedLines.push(current);current="";}
+            wrappedLines.push(word.slice(0,100));word=word.slice(100);
+          }
+          if(current&&current.length+1+word.length>100){wrappedLines.push(current);current=word;}
+          else current=current?current+" "+word:word;
+        }
+        if(current)wrappedLines.push(current);
+      }
+      let cy=254;
+      for(const part of wrappedLines){
+        if(cy<112){
+          page=pdf.addPage([612,792]);
+          drawIdentityPageHeader(page,"AUTHORISER COMMENT — CONTINUED","Continuation of the complete authoriser comment; part of the same signed decision reference.");
+          page.drawText("Payment Sheet reference: "+safe(record.reference||record.id),{x:48,y:660,size:9,font:bold,color:ink});
+          page.drawText("Payee: "+safe(row.signerName||row.email),{x:48,y:642,size:9,font:bold,color:ink});
+          cy=614;
+        }
+        page.drawText(safe(part),{x:48,y:cy,size:8,font:regular,color:ink,maxWidth:510});cy-=14;
+      }
+      page.drawText("This signed decision is payment authorisation evidence. It is not proof that a bank transfer or cash payment was executed.",{x:48,y:72,size:7,font:regular,color:muted,maxWidth:510});
+    }
+    if(includePendingAuthoriser&&(record.signers||[]).some(row=>row.status==="SIGNED"&&!row.authorisation)){
+      const name=clean(authority?.displayName),title=clean(authority?.appointmentTitle||authority?.authorityRole);
+      if(!name||!title)throw fail("The current authoriser's verified register name and official title are required for the signature placement preview.",409,"PAYMENT_SHEET_AUTHORISER_IDENTITY_UNAVAILABLE");
+      const page=pdf.addPage([612,792]);
+      drawIdentityPageHeader(page,"AUTHORISER SIGNATURE PLACEMENT PREVIEW","Preview only — no authorisation decision has been recorded on this page.");
+      page.drawText("Payment Sheet reference: "+safe(record.reference||record.id),{x:48,y:660,size:9,font:bold,color:ink});
+      page.drawText("Authoriser name: "+safe(name),{x:48,y:620,size:10,font:bold,color:ink});
+      page.drawText("Official title: "+safe(title),{x:48,y:600,size:9,font:regular,color:ink});
+      page.drawText("Decision and comment will be recorded against the selected payee row.",{x:48,y:572,size:8,font:regular,color:muted});
+      drawBox(page,48,360,235,132,"SIGNATURE PLACEMENT — APPENDED REFERENCE PAGE");
+      page.drawText("Your confirmed Signature Profile specimen will appear in this box when the decision is submitted.",{x:60,y:334,size:8,font:regular,color:muted,maxWidth:460});
+      page.drawText("PREVIEW ONLY · NOT YET AUTHORISED",{x:48,y:72,size:8,font:bold,color:muted});
+    }
   };
   const buildCompiledSheet=async(record,{baseStorageId=record.originalStorageId,signerIds=null}={})=>{
     const original=await privateGet(baseStorageId);
@@ -705,6 +844,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       drawFieldText(row.nameField,payload.signerName);
       drawFieldText(row.dateField,payload.signedDate);
     }
+    if(isStructuredPaymentSheet(record))await appendPaymentIdentityReferencePages(pdf,record);
     const bytes=new Uint8Array(await pdf.save({useObjectStreams:false,updateMetadata:false}));
     const hash=await sha256Hex(bytes),storageId=await privatePut("payment-sheets/"+record.id+"/requester-compiled.pdf",bytes,"application/pdf",isStructuredPaymentSheet(record)?null:undefined);
     return {storageId,hash};
@@ -1168,9 +1308,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
        const pendingRows=eligibleRows.filter(row=>row.status==="SIGNED");
        const visibleRows=pendingRows.length?pendingRows:eligibleRows.filter(row=>["AUTHORISED","REJECTED","PAID"].includes(String(row.status)));
        if(!visibleRows.length)throw fail("No complete signed payee rows are available for this Payment Sheet.",410,"PAYMENT_SHEET_AUTHORISER_REQUEST_COMPLETE");
-       const rows=visibleRows.map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Payee"),amount:row.amount,currency:row.currency||"TZS",signedAt:row.signedAt||null,decision:row.status,decidedAt:row.authorisation?.decidedAt||row.decisionAt||null,canDecide:row.status==="SIGNED"}));
+       const rows=visibleRows.map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Payee"),amount:row.amount,currency:row.currency||"TZS",signedAt:row.signedAt||null,decision:row.status,decidedAt:row.authorisation?.decidedAt||row.decisionAt||null,authorisationComment:row.authorisation?.reason||row.rejectionReason||"",authoriserName:row.authorisation?.authoriserName||"",authoriserTitle:row.authorisation?.authoriserTitle||"",canDecide:row.status==="SIGNED"}));
        await appendReadAudit(record,{event:"PAYMENT_SHEET_AUTHORISER_DOCUMENT_OPENED",actorOffice:authority.authorityRole,actorUid:uid,capacity:authority.capacity});
-       return {ok:true,authority:{authorityRole:authority.authorityRole,capacity:authority.capacity},task:{id:String(record.id),title:String(record.title||"Payment Sheet"),period:String(record.period||""),status:String(record.status||""),dataMode:String(record.dataMode||record.recordOrigin||""),temporaryAccessExpiresAt,readOnly:rows.every(row=>!row.canDecide),rows}};
+       return {ok:true,authority:{authorityRole:authority.authorityRole,capacity:authority.capacity,displayName:authority.displayName,appointmentTitle:authority.appointmentTitle},task:{id:String(record.id),title:String(record.title||"Payment Sheet"),period:String(record.period||""),status:String(record.status||""),dataMode:String(record.dataMode||record.recordOrigin||""),temporaryAccessExpiresAt,requesterIdentity:record.requesterIdentity?{name:record.requesterIdentity.name,title:record.requesterIdentity.title,email:record.requesterIdentity.email}:null,readOnly:rows.every(row=>!row.canDecide),rows}};
      },
      async authorisationDocumentPdf({id,actor,authority}) {
        const record=await getRecord(id),uid=assertCurrentAuthoriser(record,actor,authority),declaration=record.authoriserAccessDeclaration;
@@ -1188,7 +1328,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
        page.drawText("IRPA CONFIDENTIAL PAYMENT SHEET",{x:52,y:714,size:13,font:bold,color:ink});
        line("Complete signed payee documents for authenticated authorisation review",{size:9,color:muted,step:22});
        line("Reference: "+(record.reference||record.id),{font:bold});line("Title: "+(record.title||"Payment Sheet"));line("Period: "+(record.period||"—"));
-       line("Status: "+(record.status||"—"));line("Authoriser: "+String(authority.authorityRole||"Current authorised office"));line("Signed rows included: "+eligible.length,{font:bold,step:20});
+       line("Status: "+(record.status||"—"));line("Requester: "+String(record.requesterIdentity?.name||"Unavailable")+" · "+String(record.requesterIdentity?.title||"Unavailable"));line("Authoriser: "+String(authority.displayName||"Unavailable")+" · "+String(authority.appointmentTitle||authority.authorityRole||"Current authorised office"));line("Signed rows included: "+eligible.length,{font:bold,step:20});
        for(let index=0;index<eligible.length;index++){
          const row=eligible[index];
          if(!row.signedStorageId||!/^[a-f0-9]{64}$/i.test(String(row.signedHash||"")))throw fail("A signed payee document is missing its verified storage reference or SHA-256 hash.",409,"PAYMENT_SHEET_SIGNED_DOCUMENT_UNAVAILABLE");
@@ -1206,6 +1346,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
            catch{throw fail("A payment-particulars document is not a readable PDF.",409,"PAYMENT_SHEET_PARTICULARS_DOCUMENT_INVALID");}
          }
        }
+       if(isStructuredPaymentSheet(record))await appendPaymentIdentityReferencePages(pdf,record,{authority,includePendingAuthoriser:true});
        stripPaymentPdfMetadata(pdf);const bytes=new Uint8Array(await pdf.save({useObjectStreams:false,updateMetadata:false})),hash=await sha256Hex(bytes);
        await appendReadAudit(record,{event:"PAYMENT_SHEET_AUTHORISER_SIGNED_DOCUMENT_READ",actorOffice:authority.authorityRole,actorUid:uid,capacity:authority.capacity,hash,rowCount:eligible.length});
        return {bytes,hash};
@@ -1221,6 +1362,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!["OFFICE_HOLDER","DELEGATE"].includes(capacity))throw fail("The resolved authority record has no valid office-holder or delegation capacity.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
       if(uid!==String(record.authoriserUid||"")||record.authoriserStatus!=="ASSIGNED")throw fail("The signed-in UID is not the currently selected authoriser for this Payment Sheet.",403,"PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
       if(uid===String(record.requesterUid||"")||uid===String(record.documentOwnerUid||""))throw fail("The requester/document owner cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+      const authoriserName=clean(authority.displayName),authoriserTitle=clean(authority.appointmentTitle||authority.authorityRole);
+      if(!authoriserName||!authoriserTitle)throw fail("The current authoriser's verified register name and official title are required before a Payment Sheet decision.",409,"PAYMENT_SHEET_AUTHORISER_IDENTITY_UNAVAILABLE");
+      if(!record.requesterIdentity?.signatureStorageId||!clean(record.requesterIdentity.name)||!clean(record.requesterIdentity.title))throw fail("The requester identity and signature reference are incomplete; payment authorisation is blocked.",409,"PAYMENT_SHEET_REQUESTER_IDENTITY_UNAVAILABLE");
       if(String(signatureProfileUid||"")!==uid)throw fail("The signature specimen must be loaded by the Gateway from the authenticated UID’s own active Signature Profile.",403,"PAYMENT_SHEET_SIGNATURE_PROFILE_UID_REQUIRED");
        const accessDeclaration=record.authoriserAccessDeclaration;
        if(accessDeclaration?.accepted!==true||accessDeclaration.version!==PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION||String(accessDeclaration.actorUid||"")!==uid)throw fail("Accept the Payment Sheet authorisation access-category declaration before deciding rows.",403,"PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED");
@@ -1262,11 +1406,14 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           decision:choice,
           actorUid:uid,
           authorityRole:String(authority.authorityRole),
+          authoriserName,
+          authoriserTitle,
           capacity:String(authority.capacity||""),
           edUid:String(authority.edUid),
           delegationId:authority.delegationId||null,
           authoriserSignatureStorageId,
           authoriserSignatureHash,
+          signatureProfileUid:uid,
           authoriserSignatureType:"SAVED_PROFILE",
           signedHash:String(row.signedHash||"").toLowerCase(),
           archiveHash:choice==="AUTHORISED"?String(row.paymentArchive?.hash||"").toLowerCase():null,
@@ -1291,6 +1438,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           edUid:evidence.edUid,
           delegationId:evidence.delegationId,
           authoriserSignatureHash,
+          authoriserName,
+          authoriserTitle,
           signatureProfileUid:uid,
           at,
           reason:evidence.reason,
@@ -1400,8 +1549,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const hasSignedPending=(record.signers||[]).some(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true);
       return {ok:true,id,title:record.title,period:record.period,status:record.status,sessionToken,sessionExpiresAt:record.ownerCollectionSessionExpiresAt,sourceHash:record.originalHash,compiledSheetHash:record.compiledSheetHash||record.originalHash,compiledUpdatedAt:record.compiledSheetUpdatedAt||null,authoriserEmail:record.authoriserEmail||"",authoriserStatus:record.authoriserStatus||"NO_AUTHORISER",canReassignAuthoriser:!record.authoriserUid&&hasSignedPending&&!(record.signers||[]).some(row=>["AUTHORISED","REJECTED"].includes(String(row.status))),rows:record.signers.map(row=>({signerId:row.signerId,signerName:row.signerName,status:row.status,authoriserNoticeStatus:row.authoriserNotice?.status||"NOT_RECORDED",authoriserNoticeAttempts:Number(row.authoriserNotice?.attempts||0),authoriserNoticeLastAttemptAt:row.authoriserNotice?.lastAttemptAt||null,authoriserNoticeLastErrorCode:row.authoriserNotice?.lastErrorCode||null,invitationStatus:row.invitationStatus||"NOT_SENT",canManageInvitation:!["SIGNED","PAID","AUTHORISED","REJECTED"].includes(String(row.status)),signedAt:row.signedAt||null,paidAt:row.paidAt||null,rejectionReason:row.rejectionReason||null,authorisation:row.authorisation?{...row.authorisation}:null}))};
     },
-    async createStructured({input,requester,authoriserResolution=null}) {
+    async createStructured({input,requester,requesterIdentity,requesterSignature,authoriserResolution=null}) {
       if(!requester?.uid||String(requester.uid)!==String(input?.requesterUid))throw fail("Requester identity mismatch.",403);
+
       if(input?.documentType!=="PAYMENT_SHEET")throw fail("Payment-sheet workflow must be explicitly selected.",422,"PAYMENT_SHEET_TYPE_REQUIRED");
       const declaration=input?.paymentSheetDeclaration,requiredDeclarationText="I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.";
       if(declaration?.accepted!==true||declaration.version!==STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION||declaration.text!==requiredDeclarationText||String(declaration.actorUid||"")!==String(requester.uid)||!Number.isFinite(Date.parse(String(declaration.acceptedAt||""))))throw fail("The authenticated requester must accept the Payment Sheet declaration before creation.",422,"PAYMENT_SHEET_DECLARATION_REQUIRED");
@@ -1439,6 +1589,12 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const totalAmountMinorUnits=signers.reduce((sum,row)=>sum+BigInt(row.amountMinorUnits),0n);
       if(totalAmountMinorUnits>1000000000000000n)throw fail("Calculated payment-sheet total is outside the allowed range.",422,"PAYMENT_SHEET_AMOUNT_INVALID");
       const totalAmount=Number(totalAmountMinorUnits)/100;
+      const requesterName=clean(requesterIdentity?.name),requesterTitle=clean(requesterIdentity?.title),requesterEmail=clean(requesterIdentity?.email).toLowerCase();
+      if(String(requesterIdentity?.uid||"")!==String(requester.uid)||requesterEmail!==clean(requester.email).toLowerCase()||!requesterName||!requesterTitle)throw fail("A verified Employee/Member Register name, official title, UID and email are required for the requester audit reference.",409,"PAYMENT_SHEET_REQUESTER_IDENTITY_UNAVAILABLE");
+      if(String(requesterSignature?.profileUid||"")!==String(requester.uid)||!/^data:image[/]png;base64,[A-Za-z0-9+/]+={0,2}$/.test(String(requesterSignature?.value||""))||!/^[a-f0-9]{64}$/i.test(String(requesterSignature?.sha256||"")))throw fail("The requester's active Signature Profile specimen is required for the payment audit reference.",403,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_INVALID");
+      const requesterSignatureBytes=Uint8Array.from(atob(String(requesterSignature.value).slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
+      const requesterSignatureHash=await sha256Hex(requesterSignatureBytes);
+      if(requesterSignatureHash!==String(requesterSignature.sha256).toLowerCase())throw fail("The requester Signature Profile PNG failed SHA-256 verification.",403,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_HASH_MISMATCH");
       const pdf=await PDFDocument.create({updateMetadata:false}),page=pdf.addPage([612,792]),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
       const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),rule=rgb(.68,.76,.71),green=rgb(.91,.95,.92),white=rgb(1,1,1);
       const drawHeader=(target,targetFont,targetBold)=>{
@@ -1473,6 +1629,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const original=new Uint8Array(await pdf.save({useObjectStreams:false,addDefaultPage:false,updateMetadata:false}));
       const originalHash=await sha256Hex(original),id="PAY-"+crypto.randomUUID(),stored=[];
       try{
+        const requesterSignatureStorageId=await privatePut("payment-sheets/"+id+"/requester/requester-signature.png",requesterSignatureBytes,"image/png",null);stored.push(requesterSignatureStorageId);
         const originalStorageId=await privatePut("payment-sheets/"+id+"/requester-original.pdf",original,"application/pdf",null);stored.push(originalStorageId);
         const signerCopies=[];
         for(let index=0;index<signers.length;index++){
@@ -1492,7 +1649,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         }
 
 
-        const record={id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({input:{...input,documentType:"PAYMENT_SHEET"},id,actualDataGateOpen:actualOpen}),paymentSheetDeclaration:declarationRecord,title,period,ownerCollectionEmail:ownerEmail,authoriserEmail:"",authoriserStatus:"NOT_ASSIGNED",authoriserUid:null,authoriserAuthorityRole:null,authoriserEdUid:null,authoriserDelegationId:null,authoriserResolutionReasonCode:null,authoriserBlockedEmails:[],authoriserLinkDeliveryStatus:"NOT_SENT",requesterUid:String(requester.uid),documentOwnerUid:String(requester.uid),requesterEmail:clean(requester.email).toLowerCase(),requesterRole:String(requester.paymentSheetRequesterRole||""),requesterRegisterCollection:String(requester.paymentSheetRequesterSource||""),designatedFinanceOffice:"Finance",paymentMethod:"requester_selected_per_payee",currency,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),originalHash,originalStorageId,sharedRegions:[],totalsRevealed:false,signingMode:"PARALLEL",status:"PREPARED",termsVersion:null,termsAcceptedAt:null,termsAcceptedByUid:null,createdAt:now().toISOString(),signers,signerCopies,audit:[{event:"PAYMENT_SHEET_DECLARATION_ACCEPTED",actorUid:String(requester.uid),at:declarationRecord.acceptedAt,version:declarationRecord.version},{event:"PAYMENT_SHEET_CREATED_FROM_STRUCTURED_ENTRIES",actorUid:String(requester.uid),at:now().toISOString(),originalHash,signerCount:signers.length}]};
+        const record={id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({input:{...input,documentType:"PAYMENT_SHEET"},id,actualDataGateOpen:actualOpen}),paymentSheetDeclaration:declarationRecord,title,period,ownerCollectionEmail:ownerEmail,authoriserEmail:"",authoriserStatus:"NOT_ASSIGNED",authoriserUid:null,authoriserAuthorityRole:null,authoriserEdUid:null,authoriserDelegationId:null,authoriserResolutionReasonCode:null,authoriserBlockedEmails:[],authoriserLinkDeliveryStatus:"NOT_SENT",requesterUid:String(requester.uid),documentOwnerUid:String(requester.uid),requesterEmail:clean(requester.email).toLowerCase(),requesterRole:String(requester.paymentSheetRequesterRole||""),requesterRegisterCollection:String(requester.paymentSheetRequesterSource||""),requesterIdentity:{uid:String(requester.uid),email:requesterEmail,name:requesterName,title:requesterTitle,sourceCollection:String(requesterIdentity.sourceCollection||requester.paymentSheetRequesterSource||""),signatureProfileUid:String(requesterSignature.profileUid),signatureStorageId:requesterSignatureStorageId,signatureHash:requesterSignatureHash,signatureType:"SAVED_PROFILE",recordedAt:now().toISOString()},designatedFinanceOffice:"Finance",paymentMethod:"requester_selected_per_payee",currency,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),originalHash,originalStorageId,sharedRegions:[],totalsRevealed:false,signingMode:"PARALLEL",status:"PREPARED",termsVersion:null,termsAcceptedAt:null,termsAcceptedByUid:null,createdAt:now().toISOString(),signers,signerCopies,audit:[{event:"PAYMENT_SHEET_DECLARATION_ACCEPTED",actorUid:String(requester.uid),at:declarationRecord.acceptedAt,version:declarationRecord.version},{event:"PAYMENT_SHEET_CREATED_FROM_STRUCTURED_ENTRIES",actorUid:String(requester.uid),requesterName,requesterTitle,requesterSignatureProfileUid:String(requesterSignature.profileUid),requesterSignatureHash,at:now().toISOString(),originalHash,signerCount:signers.length}]};
         await meta.create("paymentSheets",id,record);
         return {ok:true,id,status:record.status,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),paymentMethod:"requester_selected_per_payee",currency,originalHash,authoriserEmail:"",authoriserStatus:record.authoriserStatus,authoriserUid:null,authoriserAuthorityRole:null,authoriserReasonCode:null,signers:signers.map(row=>({signerId:row.signerId,email:row.email,dailyAmount:row.dailyAmount,dailyAmountMinorUnits:row.dailyAmountMinorUnits,days:row.days,total:row.amount,amountMinorUnits:row.amountMinorUnits,currency:row.currency,paymentMethod:row.paymentMethod,copyHash:signerCopies.find(copy=>copy.signerId===row.signerId).copyHash}))};
       }catch(error){for(const storageId of stored)await storage.delete?.(storageId).catch?.(()=>{});throw error;}
@@ -1815,10 +1972,24 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const records=await meta.list("paymentSheets");
       const tasks=[];
       for(const record of (Array.isArray(records)?records:[]).filter(item=>item?.documentType==="PAYMENT_SHEET"&&item?.designatedFinanceOffice==="Finance"&&isStructuredPaymentSheet(item)&&Array.isArray(item.signers))) {
+        const candidateRows=record.signers.filter(row=>row.status==="AUTHORISED"&&row.confirmed===true&&row.flagged!==true);
+        if(!candidateRows.length)continue;
+        const total=(rows)=>rows.reduce((sum,row)=>sum+(Number.isFinite(Number(row.amount))?Number(row.amount):0),0);
+        const identityCheck=await verifyFinanceIdentityReferences(record);
+        if(!identityCheck.complete){
+          tasks.push({
+            id:record.id,title:record.title,period:record.period,status:record.status,createdAt:record.createdAt||null,
+            currency:record.currency||"TZS",authorisedRows:candidateRows.length,readyRows:0,awaitingMobileVerificationRows:0,
+            blockedIdentityReferenceRows:candidateRows.length,totalAuthorisedAmount:total(candidateRows),totalReadyAmount:0,
+            identityReferenceComplete:false,identityReferenceBlockReason:identityCheck.reason,
+            financeHandoffStatus:"BLOCKED_IDENTITY_REFERENCE",handoffStatus:"BLOCKED_IDENTITY_REFERENCE",
+            destinationOffice:"Finance",destinationQueue:"AUTHORISED_PAYMENT_SHEETS"
+          });
+          continue;
+        }
         const authorisedRows=[],readyRows=[];
         let modified=false,awaitingMobileVerificationRows=0;
-        for(const row of record.signers){
-          if(row.status!=="AUTHORISED"||row.confirmed!==true||row.flagged===true)continue;
+        for(const row of candidateRows){
           const verification=await verifyFinanceArchive(record,row);
           if(!verification.eligible)continue;
           if(verification.modified)modified=true;
@@ -1827,12 +1998,12 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         }
         if(modified)await saveRecord(record);
         if(!authorisedRows.length)continue;
-        const total=(rows)=>rows.reduce((sum,row)=>sum+(Number.isFinite(Number(row.amount))?Number(row.amount):0),0);
         const handoffStatus=readyRows.length&&awaitingMobileVerificationRows?"PARTIALLY_READY":readyRows.length?"READY_FOR_PAYMENT":"AWAITING_MOBILE_VERIFICATION";
         tasks.push({
           id:record.id,title:record.title,period:record.period,status:record.status,createdAt:record.createdAt||null,
           currency:record.currency||"TZS",authorisedRows:authorisedRows.length,readyRows:readyRows.length,
-          awaitingMobileVerificationRows,totalAuthorisedAmount:total(authorisedRows),totalReadyAmount:total(readyRows),
+          awaitingMobileVerificationRows,blockedIdentityReferenceRows:0,identityReferenceComplete:true,
+          totalAuthorisedAmount:total(authorisedRows),totalReadyAmount:total(readyRows),
           financeHandoffStatus:handoffStatus,handoffStatus,destinationOffice:"Finance",destinationQueue:"AUTHORISED_PAYMENT_SHEETS"
         });
       }
@@ -1842,6 +2013,10 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const record=await getRecord(id);
       const financeAuthorized=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
       if(financeAuthorized!==true)throw fail("Finance payment PDF access is restricted to the designated Finance office for this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+      if(isStructuredPaymentSheet(record)){
+        const identityCheck=await verifyFinanceIdentityReferences(record);
+        if(!identityCheck.complete)throw fail("Finance payment is blocked until requester and authoriser names, official titles and saved signature references are complete and verified.",409,"PAYMENT_FINANCE_IDENTITY_REFERENCE_REQUIRED");
+      }
       const rows=[];
       let modified=false;
       for(const row of record.signers||[]) {
@@ -1855,8 +2030,16 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       }
       if(modified)await saveRecord(record);
       if(isStructuredPaymentSheet(record)&&!rows.length)throw fail("No Gateway-verified Payment Sheet rows are currently ready for Finance payment implementation.",409,"PAYMENT_FINANCE_NO_READY_ROWS");
-      const bytes=await createFinancePaymentPdf({record,rows});
-      await appendReadAudit(record,{event:"PAYMENT_FINANCE_PDF_READ",actorOffice:record.designatedFinanceOffice,actorUid:actor?.uid,capacity:"DESIGNATED_FINANCE_OFFICE",rowCount:rows.length,financeHandoffStatus:"READY_FOR_PAYMENT"});
+      const financeDocument=await createFinancePaymentPdf({record,rows});
+      let bytes=financeDocument;
+      if(isStructuredPaymentSheet(record)){
+        const financePdf=await PDFDocument.load(financeDocument,{updateMetadata:false});
+        await appendPaymentIdentityReferencePages(financePdf,record);
+        stripPaymentPdfMetadata(financePdf);
+        bytes=new Uint8Array(await financePdf.save({useObjectStreams:false,updateMetadata:false}));
+      }
+      const hash=await sha256Hex(bytes);
+      await appendReadAudit(record,{event:"PAYMENT_FINANCE_PDF_READ",actorOffice:record.designatedFinanceOffice,actorUid:actor?.uid,capacity:"DESIGNATED_FINANCE_OFFICE",rowCount:rows.length,hash,identityReferenceIncluded:isStructuredPaymentSheet(record),financeHandoffStatus:"READY_FOR_PAYMENT"});
       return bytes;
     }
   });
