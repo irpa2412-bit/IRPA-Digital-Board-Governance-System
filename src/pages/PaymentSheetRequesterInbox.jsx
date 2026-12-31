@@ -9,7 +9,7 @@ const button={padding:"9px 13px",border:0,borderRadius:7,background:"#174a78",co
 
 export default function PaymentSheetRequesterInbox(){
  const [tasks,setTasks]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[message,setMessage]=useState(""),[busySigner,setBusySigner]=useState("");
- const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\\/+$/,"");
+ const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
  const sequence=useRef(0);
  const refresh=useCallback(async()=>{
   const currentSequence=++sequence.current;
