@@ -149,8 +149,13 @@ test("Finance handoff blocks authorised rows without verified requester and auth
   if(missing==="requester")delete stored.requesterIdentity;
   else stored.signers[0].authorisation.authoriserSignatureStorageId="missing-private-signature-asset";
   await meta.update("paymentSheets",ID,stored);
-  assert.deepEqual(await service.financeTasks({actor:{uid:"finance-1"}}),[],missing+" signature reference must block Finance queue eligibility");
-  await assert.rejects(()=>service.financePdf({id:ID,actor:{uid:"finance-1"}}),error=>error.code==="PAYMENT_FINANCE_NO_READY_ROWS",missing+" signature reference must block Finance PDF/payment handoff");
+  const tasks=await service.financeTasks({actor:{uid:"finance-1"}});
+  assert.equal(tasks.length,1,missing+" incomplete audit evidence remains visible to Finance as a blocked task");
+  assert.equal(tasks[0].readyRows,0,missing+" signature reference must block Finance queue eligibility");
+  assert.equal(tasks[0].blockedIdentityReferenceRows,1);
+  assert.equal(tasks[0].identityReferenceComplete,false);
+  assert.equal(tasks[0].financeHandoffStatus,"BLOCKED_IDENTITY_REFERENCE");
+  await assert.rejects(()=>service.financePdf({id:ID,actor:{uid:"finance-1"}}),error=>error.code==="PAYMENT_FINANCE_IDENTITY_REFERENCE_REQUIRED",missing+" signature reference must block Finance PDF/payment handoff");
  }
 });
 
