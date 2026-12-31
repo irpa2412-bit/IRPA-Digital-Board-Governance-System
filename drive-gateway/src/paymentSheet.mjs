@@ -743,7 +743,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       page.drawText("Signature SHA-256: "+String(evidence.authoriserSignatureHash||"").slice(0,64),{x:48,y:310,size:6,font:regular,color:muted});
       page.drawText("Authorisation comment:",{x:48,y:272,size:8,font:bold,color:ink});
       const comment=String(evidence.reason||"No additional comment recorded.");
-      const lines=comment.match(/.{1,100}(?:\\s|$)/g)||[comment];
+      const lines=comment.match(/.{1,100}/g)||[comment];
       let cy=254;
       for(const part of lines.slice(0,6)){page.drawText(safe(part.trim()),{x:48,y:cy,size:8,font:regular,color:ink,maxWidth:510});cy-=14;}
       page.drawText("This signed decision is payment authorisation evidence. It is not proof that a bank transfer or cash payment was executed.",{x:48,y:72,size:7,font:regular,color:muted,maxWidth:510});
@@ -1251,9 +1251,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
        const pendingRows=eligibleRows.filter(row=>row.status==="SIGNED");
        const visibleRows=pendingRows.length?pendingRows:eligibleRows.filter(row=>["AUTHORISED","REJECTED","PAID"].includes(String(row.status)));
        if(!visibleRows.length)throw fail("No complete signed payee rows are available for this Payment Sheet.",410,"PAYMENT_SHEET_AUTHORISER_REQUEST_COMPLETE");
-       const rows=visibleRows.map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Payee"),amount:row.amount,currency:row.currency||"TZS",signedAt:row.signedAt||null,decision:row.status,decidedAt:row.authorisation?.decidedAt||row.decisionAt||null,canDecide:row.status==="SIGNED"}));
+       const rows=visibleRows.map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Payee"),amount:row.amount,currency:row.currency||"TZS",signedAt:row.signedAt||null,decision:row.status,decidedAt:row.authorisation?.decidedAt||row.decisionAt||null,authorisationComment:row.authorisation?.reason||row.rejectionReason||"",authoriserName:row.authorisation?.authoriserName||"",authoriserTitle:row.authorisation?.authoriserTitle||"",canDecide:row.status==="SIGNED"}));
        await appendReadAudit(record,{event:"PAYMENT_SHEET_AUTHORISER_DOCUMENT_OPENED",actorOffice:authority.authorityRole,actorUid:uid,capacity:authority.capacity});
-       return {ok:true,authority:{authorityRole:authority.authorityRole,capacity:authority.capacity},task:{id:String(record.id),title:String(record.title||"Payment Sheet"),period:String(record.period||""),status:String(record.status||""),dataMode:String(record.dataMode||record.recordOrigin||""),temporaryAccessExpiresAt,readOnly:rows.every(row=>!row.canDecide),rows}};
+       return {ok:true,authority:{authorityRole:authority.authorityRole,capacity:authority.capacity,displayName:authority.displayName,appointmentTitle:authority.appointmentTitle},task:{id:String(record.id),title:String(record.title||"Payment Sheet"),period:String(record.period||""),status:String(record.status||""),dataMode:String(record.dataMode||record.recordOrigin||""),temporaryAccessExpiresAt,requesterIdentity:record.requesterIdentity?{name:record.requesterIdentity.name,title:record.requesterIdentity.title,email:record.requesterIdentity.email}:null,readOnly:rows.every(row=>!row.canDecide),rows}};
      },
      async authorisationDocumentPdf({id,actor,authority}) {
        const record=await getRecord(id),uid=assertCurrentAuthoriser(record,actor,authority),declaration=record.authoriserAccessDeclaration;
