@@ -497,3 +497,53 @@ test("verified Executive Director receives authenticated transaction-level KCB a
   assert.equal(batches.batches[0].id, "KCB-ED-PENDING-001");
   assert.equal(batches.batches[0].status, "AWAITING_FINAL_AUTHORIZATION");
 });
+
+
+test("verified current DIO receives profile-level KCB oversight access without Finance or ED permissions", async () => {
+  const { store } = await makeService();
+  const actor = { uid: "dio-current-holder", email: "dio@example.org", emailVerified: true,
+    firebaseClaims: { signInSecondFactor: "totp" } };
+  await store.firestore.create("financeBankTransferBatches", "KCB-DIO-PENDING-001", {
+    id: "KCB-DIO-PENDING-001", bank: "KCB Bank Tanzania", reference: "IRPA-KCB-DIO-001",
+    paymentSheetId: ID, currency: "TZS", totalAmount: 25000, transferCount: 1,
+    transferIds: [], status: "AWAITING_FINAL_AUTHORIZATION", recordOrigin: "TRIAL",
+    createdByUid: "finance-preparer", checkedByUid: "finance-checker", initiatedByUid: "finance-initiator"
+  });
+  const ctx = {
+    authenticate: async () => actor, verifyFreshEmail: async user => user,
+    resolvePaymentExecutiveDirectorAuthority: async () => null,
+    resolvePaymentDioAuthority: async user => user?.uid === actor.uid ? ({
+      verified: true, current: true, authorityRole: "Director Internal Oversight",
+      authorityCapacity: "holder", authoritySourceRecordId: "appointment-dio-current"
+    }) : null,
+    resolvePaymentFinanceAuthority: async () => false,
+    resolvePaymentStaffEmail: async () => ({ email: actor.email, emailVerified: true, disabled: false }),
+    mailer: { sendPaymentNotice: async () => ({ accepted: true, messageId: "dio-declaration-copy-001" }) },
+    paymentSheetEncryptionKey: SECRET, kcbBuni: {}, firestore: store.firestore,
+    storage: store.storage, audit: { write: async () => ({ ok: true }) }, corsHeaders: () => ({})
+  };
+  const call = (path, method = "GET", body) => handleKcbBankTransferRoute(
+    new Request("https://gateway.test" + path, { method,
+      headers: body ? { "content-type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined }), ctx);
+  const gateResponse = await call("/api/kcb-bank-transfer/access-declaration");
+  assert.equal(gateResponse.status, 200);
+  const gate = await gateResponse.json();
+  assert.equal(gate.accessRole, "DIRECTOR_INTERNAL_OVERSIGHT");
+  assert.equal(gate.permissions.viewBatches, true);
+  assert.equal(gate.permissions.viewTransferRows, true);
+  assert.equal(gate.permissions.finalAuthorise, false);
+  assert.equal(gate.permissions.prepareBatches, false);
+  assert.equal(gate.permissions.initiateTransfers, false);
+  assert.equal(gate.permissions.oversightReview, true);
+  const denied = await call("/api/kcb-bank-transfer/eligible-payment-sheets");
+  assert.equal(denied.status, 403);
+  assert.equal((await denied.json()).code, "KCB_FINANCE_ACCESS_FORBIDDEN");
+  const acknowledged = await call("/api/kcb-bank-transfer/access-declaration", "POST", {
+    version: gate.version, accepted: true
+  });
+  assert.equal(acknowledged.status, 200);
+  const batchesResponse = await call("/api/kcb-bank-transfer/batches");
+  assert.equal(batchesResponse.status, 200);
+  assert.equal((await batchesResponse.json()).batches[0].id, "KCB-DIO-PENDING-001");
+});
