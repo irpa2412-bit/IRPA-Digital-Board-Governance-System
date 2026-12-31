@@ -2,7 +2,7 @@
 // CI coverage refresh for the ED identity-profile quota repair.
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { createRestrictedFeatureModuleContext, dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
+import { assertFeatureModuleCollectionAccess, createRestrictedFeatureModuleContext, dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
 import { runKcbPaymentReminderSchedule } from "./kcbBankTransfer.mjs";
 import { stampPdf as stampCashReceiptPdf, sha256 as hashCashReceiptBytes } from "./stampCore.mjs";
 import {IRPA_DOCUMENT_TYPES} from "../../src/documents/irpaDocumentTypes.mjs";
@@ -988,26 +988,8 @@ async function createFeatureFirestoreDocument(env, collection, id, token, fields
 
 
 async function createFeatureModuleContext(moduleName, env) {
-  const moduleCollections = moduleName === "word-signing"
-    ? new Set(["wordSigning_envelopes", "wordSigning_versions", "wordSigning_audit"])
-    : moduleName === "electronic-stamp"
-      ? new Set(["stampVersions_envelopes", "stampVersions_versions", "stampVersions_audit"])
-      : moduleName === "payment-sheet"
-        ? new Set(["paymentSheets", "paymentSheets_audit"])
-        : moduleName === "kcb-bank-transfer"
-          ? new Set(["paymentSheets", "financeBankTransfers", "financeBankTransferBatches", "financeReconciliations", "financeBankTransferAudit"])
-          : moduleName === "procurement"
-            ? new Set(["employees","members","staffFormWorkflowRequests","financeBudgets","procurementVendors","procurementRequests","procurementQuotations","procurementQuotationHashes","procurementVendorScores","procurementVendorBlacklist","procurementVendorProbation","workflowActions","systemSettings","financeTransactions","financePaymentTrace","procurementAudit"])
-            : new Set();
-  const requireCollection = collection => {
-    if (!moduleCollections.has(String(collection || ""))) {
-      const failure = new Error("Feature module Firestore collection is not declared.");
-      failure.code = "FEATURE_MODULE_COLLECTION_FORBIDDEN";
-      failure.status = 403;
-      throw failure;
-    }
-    return String(collection);
-  };
+  const requireCollection = (collection, operation) =>
+    assertFeatureModuleCollectionAccess(moduleName, collection, operation);
   const getAdminToken = () => getFirestoreAdminAccessToken(env);
   const esignContext = buildEsignContext({
     env,
@@ -1371,13 +1353,13 @@ async function createFeatureModuleContext(moduleName, env) {
     },
     firestore: Object.freeze({
       async get(collection, id) {
-        const name = requireCollection(collection);
+        const name = requireCollection(collection, "get");
         const token = await getAdminToken();
         const document = await getFirestoreDocument(env, name + "/" + cleanId(id), token);
         return document ? { id: String(id), ...(firestoreDocumentToPlain(document) || {}) } : null;
       },
       async list(collection, field, value, limit = 100) {
-        const name = requireCollection(collection);
+        const name = requireCollection(collection, "list");
         const token = await getAdminToken();
         const boundedLimit = Math.min(5000, Math.max(1, Number(limit) || 100));
         let rows;
@@ -1420,14 +1402,14 @@ async function createFeatureModuleContext(moduleName, env) {
         return rows.map(row => ({ id: String(row.name || "").split("/").pop(), ...(firestoreDocumentToPlain(row) || {}) }));
       },
       async create(collection, id, fields) {
-        const name = requireCollection(collection);
+        const name = requireCollection(collection, "create");
         const safeId = cleanId(id);
         if (!safeId) throw new Error("A valid feature-module record ID is required.");
         const token = await getAdminToken();
         return createFeatureFirestoreDocument(env, name, safeId, token, fields);
       },
       async update(collection, id, fields, mask) {
-        const name = requireCollection(collection);
+        const name = requireCollection(collection, "update");
         const safeId = cleanId(id);
         if (!safeId) throw new Error("A valid feature-module record ID is required.");
         const token = await getAdminToken();

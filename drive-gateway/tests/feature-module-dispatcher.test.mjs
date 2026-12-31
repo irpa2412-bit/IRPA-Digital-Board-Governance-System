@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dispatchFeatureModule, createRestrictedFeatureModuleContext, featureModuleRoutePrefixes, featureModuleContracts } from "../src/featureModuleDispatcher.mjs";
+import { assertFeatureModuleCollectionAccess, dispatchFeatureModule, createRestrictedFeatureModuleContext, featureModuleRoutePrefixes, featureModuleContracts } from "../src/featureModuleDispatcher.mjs";
 
 const request = (path, origin = "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev") => new Request("https://gw.test" + path, { headers: { Origin: origin } });
 const baseContext = () => ({
@@ -106,6 +106,23 @@ test("a module cannot access a Firestore collection outside its declaration", as
   const context = createRestrictedFeatureModuleContext("word-signing", baseContext());
   await assert.rejects(() => context.firestore.get("members", "uid-1"), error => error.code === "FEATURE_MODULE_COLLECTION_FORBIDDEN" && error.status === 403);
   assert.deepEqual(await context.firestore.get("wordSigning_envelopes", "env-1"), { collection: "wordSigning_envelopes", id: "env-1" });
+});
+
+test("the Gateway Firestore guard uses the same get-only declaration as the Payment Sheet dispatcher", () => {
+  assert.equal(
+    assertFeatureModuleCollectionAccess("payment-sheet", "signatureProfiles", "get"),
+    "signatureProfiles"
+  );
+  for (const operation of ["list", "create", "update", "delete"]) {
+    assert.throws(
+      () => assertFeatureModuleCollectionAccess("payment-sheet", "signatureProfiles", operation),
+      error => error.code === "FEATURE_MODULE_COLLECTION_OPERATION_FORBIDDEN" && error.status === 403
+    );
+  }
+  assert.throws(
+    () => assertFeatureModuleCollectionAccess("payment-sheet", "employees", "get"),
+    error => error.code === "FEATURE_MODULE_COLLECTION_FORBIDDEN" && error.status === 403
+  );
 });
 
 test("payment-sheet can get one Signature Profile but cannot list or mutate the collection", async () => {
