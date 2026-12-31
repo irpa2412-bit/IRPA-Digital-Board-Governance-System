@@ -59,7 +59,8 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  };
  const authority={uid:"ed-uid",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid",delegationId:null,displayName:"Synthetic Executive Director",appointmentTitle:"Executive Director"};
  let delegationActive=true;
- const ctx={
+ const ctx={let failRequesterNoticeOnce=true;
+
   firestore:meta,
   storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   authenticate:async request=>{const uid=request.headers.get("x-test-uid");return uid?identities[uid]||null:null;},
@@ -73,7 +74,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   paymentSheetEncryptionKey:secret,
   paymentSheetActualDataGate:async()=>false,
   appUrl:"https://irpa.example.org",
-  mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}},
+  mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));if(message.kind==="requester-notice"&&failRequesterNoticeOnce){failRequesterNoticeOnce=false;return{accepted:false};}return{accepted:true};}},
   corsHeaders:()=>({})
  };
  const DRAWN_SIGNATURE="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
@@ -219,6 +220,15 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  };
  delegationActive=false;
  const firstId=await signRow({index:0,user:"requester-uid",email:"requester@example.org"});
+ const firstSignedRecord=await meta.get("paymentSheets",sheetId);
+ assert.equal(firstSignedRecord.signers.find(row=>row.signerId===firstId)?.requesterNotice?.status,"FAILED","failed SMTP acceptance is retained after the payee signature is committed");
+ const returnedTasks=await call("/api/payment-sheets/requester-tasks");
+ const returnedData=await returnedTasks.json();
+ assert.equal(returnedData.tasks.length,1,"the requester can find the signed row even though its return email failed");
+ assert.equal(returnedData.tasks[0].rows.find(row=>row.signerId===firstId)?.canRetryRequesterNotice,true);
+ const returnedRetry=await call("/api/payment-sheets/"+sheetId+"/requester-notices/"+firstId+"/retry",{method:"POST"});
+ assert.equal(returnedRetry.status,200,"the authenticated requester can recover the failed return email");
+ assert.equal((await meta.get("paymentSheets",sheetId)).signers.find(row=>row.signerId===firstId)?.requesterNotice?.status,"SENT");
  assert.equal(mail.filter(item=>item.kind==="payment-sheet-signed-row-authoriser-notice").length,0,"a revoked delegate does not receive a stale signed-row notice");
  current=await meta.get("paymentSheets",sheetId);
  assert.deepEqual(current.signers.map(row=>row.status),["SIGNED","SENT"]);
