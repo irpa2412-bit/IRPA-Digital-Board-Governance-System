@@ -743,9 +743,28 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       page.drawText("Signature SHA-256: "+String(evidence.authoriserSignatureHash||"").slice(0,64),{x:48,y:310,size:6,font:regular,color:muted});
       page.drawText("Authorisation comment:",{x:48,y:272,size:8,font:bold,color:ink});
       const comment=String(evidence.reason||"No additional comment recorded.");
-      const lines=comment.match(/.{1,100}/g)||[comment];
+      const wrappedLines=[];
+      for(const paragraph of comment.split(/\\r?\\n/)){
+        const words=paragraph.trim().split(/\\s+/).filter(Boolean);
+        if(!words.length){wrappedLines.push("");continue;}
+        let current="";
+        for(const word of words){
+          if(current&&current.length+1+word.length>100){wrappedLines.push(current);current=word;}
+          else current=current?current+" "+word:word;
+        }
+        if(current)wrappedLines.push(current);
+      }
       let cy=254;
-      for(const part of lines.slice(0,6)){page.drawText(safe(part.trim()),{x:48,y:cy,size:8,font:regular,color:ink,maxWidth:510});cy-=14;}
+      for(const part of wrappedLines){
+        if(cy<112){
+          page=pdf.addPage([612,792]);
+          drawIdentityPageHeader(page,"AUTHORISER COMMENT — CONTINUED","Continuation of the complete authoriser comment; part of the same signed decision reference.");
+          page.drawText("Payment Sheet reference: "+safe(record.reference||record.id),{x:48,y:660,size:9,font:bold,color:ink});
+          page.drawText("Payee: "+safe(row.signerName||row.email),{x:48,y:642,size:9,font:bold,color:ink});
+          cy=614;
+        }
+        page.drawText(safe(part),{x:48,y:cy,size:8,font:regular,color:ink,maxWidth:510});cy-=14;
+      }
       page.drawText("This signed decision is payment authorisation evidence. It is not proof that a bank transfer or cash payment was executed.",{x:48,y:72,size:7,font:regular,color:muted,maxWidth:510});
     }
     if(includePendingAuthoriser&&(record.signers||[]).some(row=>row.status==="SIGNED"&&!row.authorisation)){
