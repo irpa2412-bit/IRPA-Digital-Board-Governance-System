@@ -1346,7 +1346,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
            catch{throw fail("A payment-particulars document is not a readable PDF.",409,"PAYMENT_SHEET_PARTICULARS_DOCUMENT_INVALID");}
          }
        }
-       await appendPaymentIdentityReferencePages(pdf,record,{authority,includePendingAuthoriser:true});
+       if(isStructuredPaymentSheet(record))await appendPaymentIdentityReferencePages(pdf,record,{authority,includePendingAuthoriser:true});
        stripPaymentPdfMetadata(pdf);const bytes=new Uint8Array(await pdf.save({useObjectStreams:false,updateMetadata:false})),hash=await sha256Hex(bytes);
        await appendReadAudit(record,{event:"PAYMENT_SHEET_AUTHORISER_SIGNED_DOCUMENT_READ",actorOffice:authority.authorityRole,actorUid:uid,capacity:authority.capacity,hash,rowCount:eligible.length});
        return {bytes,hash};
