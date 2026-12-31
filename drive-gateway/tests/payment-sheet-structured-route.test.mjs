@@ -593,12 +593,13 @@ test("signed Payment Sheets stay visible in the authenticated requester inbox an
    {signerId:"row-two",signerName:"Payee Two",status:"SENT",confirmed:false,flagged:false}
   ]
  });
+ let acceptReturnNotice=false;
  const ctx={
   firestore:meta,storage,paymentSheetEncryptionKey:secret,
   authenticate:async request=>({uid:request.headers.get("x-test-uid")||"requester-1",email:request.headers.get("x-test-email")||"requester@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
   appUrl:"https://irpa.example.org",paymentSheetActualDataGate:async()=>false,corsHeaders:()=>({}),
-  mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}}
+  mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:acceptReturnNotice};}}
  };
  const call=(path,{method="GET",uid="requester-1"}={})=>handlePaymentSheetRoute(new Request("https://gateway.test"+path,{method,headers:{"x-test-uid":uid}}),ctx);
  const inbox=await call("/api/payment-sheets/requester-tasks");
@@ -613,16 +614,23 @@ test("signed Payment Sheets stay visible in the authenticated requester inbox an
  assert.equal((await otherInbox.json()).tasks.length,0,"requester inbox results are scoped to the authenticated requester UID");
  const retried=await call("/api/payment-sheets/test-sheet-12345678/requester-notices/row-one/retry",{method:"POST",uid:"someone-else"});
  assert.equal(retried.status,403,"another signed-in account cannot resend the requester return email");
+ const failedRetry=await call("/api/payment-sheets/test-sheet-12345678/requester-notices/row-one/retry",{method:"POST"});
+ assert.equal(failedRetry.status,503,"a failed SMTP attempt is surfaced without discarding the signed row");
+ const savedFailure=await meta.get("paymentSheets","test-sheet-12345678");
+ assert.equal(savedFailure.signers[0].requesterNotice.status,"FAILED");
+ assert.equal(savedFailure.signers[0].requesterNotice.attempts,2);
+ acceptReturnNotice=true;
  const ownRetry=await call("/api/payment-sheets/test-sheet-12345678/requester-notices/row-one/retry",{method:"POST"});
  assert.equal(ownRetry.status,200);
- assert.equal(mail.length,1);
+ assert.equal(mail.length,2);
  assert.equal(mail[0].kind,"requester-notice");
- assert.equal(mail[0].email,"requester@example.org");
- const route=new URL(mail[0].link);
+ assert.equal(mail[1].email,"requester@example.org");
+ const route=new URL(mail[1].link);
  assert.equal(route.searchParams.get("paymentRequesterSheet"),"test-sheet-12345678");
  const saved=await meta.get("paymentSheets","test-sheet-12345678");
  assert.equal(saved.signers[0].requesterNotice.status,"SENT");
- assert.equal(saved.signers[0].requesterNotice.attempts,2);
+ assert.equal(saved.signers[0].requesterNotice.attempts,3);
+ assert.ok(saved.audit.some(event=>event.event==="PAYMENT_REQUESTER_NOTIFICATION_RESEND_FAILED"));
  assert.ok(saved.audit.some(event=>event.event==="PAYMENT_REQUESTER_NOTIFICATION_RESENT"));
  const refreshed=await call("/api/payment-sheets/requester-tasks");
  const refreshedTask=(await refreshed.json()).tasks[0];
