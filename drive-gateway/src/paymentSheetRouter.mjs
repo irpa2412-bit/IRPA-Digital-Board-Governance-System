@@ -143,7 +143,7 @@ export async function handlePaymentSheetRoute(request,ctx){
       rows
      };
     })
-    .filter(task=>task.rows.length>0&&(task.legacyReadOnly||task.rows.some(row=>row.canDecide)||Number.isFinite(Date.parse(task.temporaryAccessExpiresAt||""))&&(ctx.clock?.()||new Date()).getTime()<Date.parse(task.temporaryAccessExpiresAt)));
+    .filter(task=>task.rows.length>0&&(!Number.isFinite(Date.parse(task.temporaryAccessExpiresAt||""))||(ctx.clock?.()||new Date()).getTime()<Date.parse(task.temporaryAccessExpiresAt)))
    return json({ok:true,authority:{role:authority.authorityRole,capacity:authority.capacity,displayName:authority.displayName,appointmentTitle:authority.appointmentTitle},tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
     if(authoriserOpenMatch&&method!=="GET"){
