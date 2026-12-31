@@ -184,12 +184,12 @@ async function resolvePaymentSeniorFinanceVerifier(env,user,preparerUid) {
   const dateValue=value=>{
     const raw=String(value||"").trim();
     if(!raw)return NaN;
-    return Date.parse(/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)?raw+"T00:00:00.000Z":raw);
+    return Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(raw)?raw+"T00:00:00.000Z":raw);
   };
   const endDateValue=value=>{
     const raw=String(value||"").trim();
     if(!raw)return NaN;
-    return Date.parse(/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)?raw+"T23:59:59.999Z":raw);
+    return Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(raw)?raw+"T23:59:59.999Z":raw);
   };
   const candidates=rows.flatMap(row=>{
     const statusValues=[row.status,row.employmentStatus,row.registrationStatus].filter(Boolean).map(value=>String(value).trim().toLowerCase());
