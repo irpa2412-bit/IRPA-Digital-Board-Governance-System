@@ -295,7 +295,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     FAILED: "Finance must review the failed transfer records and follow the controlled correction process.",
     REVERSED: "Finance must review the bank reversal and reconcile the institutional records."
   }[String(status || "").toUpperCase()] || "Finance must review the outstanding payment status in the KCB workspace.");
-  const openStatuses = new Set(["PREPARATION_FAILED","DRAFT","AWAITING_SECOND_APPROVAL","APPROVED","AWAITING_FINAL_AUTHORIZATION","SUBMITTED","SUBMISSION_REVIEW_REQUIRED","PROCESSING","UNKNOWN","PARTIALLY_PAID","FAILED","REVERSED"]);
+  const openStatuses = new Set(["PREPARATION_FAILED","DRAFT","AWAITING_SECOND_APPROVAL","APPROVED","AWAITING_FINAL_AUTHORIZATION","AUTHORISED_FOR_BANK_INITIATION","SUBMITTED","SUBMISSION_REVIEW_REQUIRED","PROCESSING","UNKNOWN","PARTIALLY_PAID","FAILED","REVERSED"]);
   const participantRoleLabels = Object.freeze({
     preparer: "Prepared by",
     checker: "Finance verified by",
