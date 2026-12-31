@@ -4,7 +4,6 @@ import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 import {doc,getDoc} from "firebase/firestore";
 import {db} from "../firebase/config";
-import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmationPad.jsx";
 
 const panel={width:"calc(100% - 24px)",maxWidth:1100,boxSizing:"border-box",margin:"14px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
@@ -110,7 +109,7 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
  return <section style={panel} data-testid="payment-sheet-authorisation-pane" data-payment-sheet-authorisation-inbox="true" aria-label="Payment Sheet authorisation pane">
   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
    <div><span className="eyebrow">PAYMENT SHEET</span><h2 className="payment-sheet-authorisation-heading" style={{margin:"4px 0"}}>Pending signer-row authorisations</h2>
-    {authority&&<p style={{margin:"4px 0",opacity:.8}}>Verified authoriser: <strong>{authority.displayName||"Name unavailable"}</strong> · {authority.appointmentTitle||authority.role||authority.authorityRole} · {authority.capacity}</p>}
+    {authority&&<p style={{margin:"4px 0",opacity:.8}}>Verified authoriser: <strong>{authority.displayName||authority.authorityRole||"Name unavailable"}</strong> · {authority.appointmentTitle||authority.role||authority.authorityRole} · {authority.capacity}</p>}
    </div>
    <button type="button" style={button} onClick={()=>void refresh()} disabled={loading||Boolean(busyId)}>Refresh</button>
   </div>
@@ -176,6 +175,14 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
     </section>;
    })()}
   </article>)}
-  {signaturePadOpen&&<SignatureFieldConfirmationPad field={{type:"Signature",page:"Authorisation reference",x:10,y:54}} savedSignatureUrl={signatureProfile?.signatureUrl||""} allowDraw={false} allowTyped={false} onCancel={()=>setSignaturePadOpen(false)} onConfirm={async value=>{setConfirmedSignature(value);setReviewTaskId("");setSignaturePadOpen(false);}}/>}
+  {signaturePadOpen&&<section role="dialog" aria-modal="true" aria-label="Confirm saved authoriser signature" style={{position:"fixed",left:12,right:12,bottom:12,zIndex:1000,maxWidth:620,margin:"0 auto",padding:18,border:"2px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",boxShadow:"0 8px 32px rgba(0,0,0,.28)"}}>
+   <h3>Confirm your saved Signature Profile</h3>
+   <p>Review the active specimen that will appear on the appended authorisation reference page. It will not be placed over the original payee-signed pages.</p>
+   {signatureProfile?.signatureUrl?<div style={{minHeight:110,padding:12,display:"flex",alignItems:"center",justifyContent:"center",border:"1px dashed var(--border)",borderRadius:8,background:"#fff"}}><img src={signatureProfile.signatureUrl} alt="Saved authoriser signature specimen" style={{maxWidth:"100%",maxHeight:100,objectFit:"contain"}}/></div>:<p role="alert">An active saved signature specimen is unavailable.</p>}
+   <div style={{display:"flex",justifyContent:"flex-end",gap:8,flexWrap:"wrap",marginTop:14}}>
+    <button type="button" className="secondary-button" onClick={()=>setSignaturePadOpen(false)}>Cancel</button>
+    <button type="button" style={button} disabled={!signatureProfile?.signatureUrl} onClick={()=>{setConfirmedSignature(signatureProfile.signatureUrl);setReviewTaskId("");setSignaturePadOpen(false);}}>Confirm saved signature</button>
+   </div>
+  </section>}
  </section>;
 }
