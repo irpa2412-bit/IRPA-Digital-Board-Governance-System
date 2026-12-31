@@ -1209,9 +1209,9 @@ export async function handleKcbBankTransferRoute(request, ctx) {
     }
     if (method === "GET" && path === "/api/kcb-bank-transfer/eligible-payment-sheets") {
       const actor = await requireUser();
-      if (await executiveDirectorHolder(actor)) throw fail("The Executive Director is reserved for final internal payment authorisation and cannot prepare or verify a bank transfer.", 403, "KCB_EXECUTIVE_DIRECTOR_RESERVED_VOTE_HOLDER");
-      if (await directorInternalOversightHolder(actor)) throw fail("The Director Internal Oversight is reserved for the independent DIO payment check and cannot perform Finance preparation or verification.", 403, "KCB_DIO_RESERVED_OVERSIGHT_ROLE");
       const declaration = await service.getPaymentAccessDeclaration({ actor });
+      if (declaration.accessRole === "EXECUTIVE_DIRECTOR") throw fail("The Executive Director is reserved for final internal payment authorisation and cannot prepare or verify a bank transfer.", 403, "KCB_EXECUTIVE_DIRECTOR_RESERVED_VOTE_HOLDER");
+      if (declaration.accessRole === "DIRECTOR_INTERNAL_OVERSIGHT") throw fail("The Director Internal Oversight is reserved for the independent DIO payment check and cannot perform Finance preparation or verification.", 403, "KCB_DIO_RESERVED_OVERSIGHT_ROLE");
       if (!declaration.acknowledged) throw fail("Acknowledge the current payment operations declaration and receive its copy at your verified IRPA email before using payment operations.", 428, "KCB_PAYMENT_DECLARATION_REQUIRED");
       return json({ ok: true, sheets: await service.eligibleSheets({ actor }) });
     }
