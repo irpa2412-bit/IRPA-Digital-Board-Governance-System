@@ -42,4 +42,9 @@ test("Finance and Procurement portals expose central Authorization and Approval 
   assert.match(procurement, /sourcePortal:"Procurement Portal — Finance Handoff"/);
 });
 
-test("Finance payment-sheet and KCB workspaces expose central authorization context while retaining existing controls", () => {\n  assert.match(paymentSheets, /navigateWorkflow\\("Authorization & Approvals"/);\n  assert.match(paymentSheets, /Confidential Payment Sheets/);\n  assert.match(kcbTransfers, /navigateWorkflow\\("Authorization & Approvals"/);\n  assert.match(kcbTransfers, /four-role KCB controls or ED final dispatch/);\n});\n
+test("Finance payment-sheet and KCB workspaces expose central authorization context while retaining existing controls", () => {
+  assert.match(paymentSheets, /navigateWorkflow\("Authorization & Approvals"/);
+  assert.match(paymentSheets, /Confidential Payment Sheets/);
+  assert.match(kcbTransfers, /navigateWorkflow\("Authorization & Approvals"/);
+  assert.match(kcbTransfers, /four-role KCB controls or ED final dispatch/);
+});
