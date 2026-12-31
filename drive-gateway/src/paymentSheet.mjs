@@ -744,11 +744,16 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       page.drawText("Authorisation comment:",{x:48,y:272,size:8,font:bold,color:ink});
       const comment=String(evidence.reason||"No additional comment recorded.");
       const wrappedLines=[];
-      for(const paragraph of comment.split(/\\r?\\n/)){
-        const words=paragraph.trim().split(/\\s+/).filter(Boolean);
+      for(const paragraph of comment.split("\n")){
+        const words=paragraph.trim().split(" ").filter(Boolean);
         if(!words.length){wrappedLines.push("");continue;}
         let current="";
-        for(const word of words){
+        for(const rawWord of words){
+          let word=rawWord;
+          while(word.length>100){
+            if(current){wrappedLines.push(current);current="";}
+            wrappedLines.push(word.slice(0,100));word=word.slice(100);
+          }
           if(current&&current.length+1+word.length>100){wrappedLines.push(current);current=word;}
           else current=current?current+" "+word:word;
         }
