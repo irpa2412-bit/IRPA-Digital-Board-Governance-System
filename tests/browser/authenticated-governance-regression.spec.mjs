@@ -127,7 +127,6 @@ async function navigateModule(page, viewportName, module) {
     }
   }
   await expandAllWorkspacePanes(page);
-  await assertWorkspacePaneRibbonsVisible(page, module);
 }
 
 async function evaluateVisibleWorkflowControls(page, expectedText) {
@@ -499,6 +498,7 @@ async function assertSharedReadability(page, module, width) {
     expect(sample.ratio, `WCAG AA text contrast below 4.5:1 in ${module}: ${sample.tag} "${sample.text}" (${sample.fg} on ${sample.bg})`)
       .toBeGreaterThanOrEqual(4.5);
   }
+  await assertWorkspacePaneRibbonsVisible(page, module);
 }
 
 for (const viewport of [
