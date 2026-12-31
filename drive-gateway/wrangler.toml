@@ -7,10 +7,11 @@ compatibility_date = "2026-09-29"
 workers_dev = true
 keep_vars = true
 
-# Explicitly clear the previously deployed Gateway Cron Trigger; external reminders remain disabled.
+# One daily Finance reminder scan at 07:00 Africa/Dar_es_Salaam (04:00 UTC).
+# KCB reminders remain inactive unless the KCB module feature flag is explicitly enabled.
 
 [triggers]
-crons = []
+crons = ["0 4 * * *"]
 
 [vars]
 FIREBASE_PROJECT_ID = "irpa-digital-board-governance"
@@ -26,6 +27,7 @@ DRIVE_MOCK = "false"
 LOCAL_TEST_MODE = "false"
 ESIGN_MODULE_ENABLED = "true"
 PAYMENT_SHEET_MODULE_ENABLED = "true"
+KCB_BANK_TRANSFER_MODULE_ENABLED = "false"
 CLOUDFLARE_AUTH_FUNCTIONS_ENABLED = "true"
 IRPA_PRODUCTION_CUTOVER = "true"
 IRPA_WORKER_NAME = "irpa-google-drive-gateway"
@@ -78,8 +80,12 @@ new_sqlite_classes = ["PaymentSheetProcessingDurableObject"]
 name = "irpa-google-drive-gateway-staging"
 workers_dev = true
 
+[env.staging.triggers]
+crons = []
+
 [env.staging.vars]
 PAYMENT_SHEET_MODULE_ENABLED = "false"
+KCB_BANK_TRANSFER_MODULE_ENABLED = "false"
 IRPA_WORKER_NAME = "irpa-google-drive-gateway-staging"
 IRPA_WORKER_ENVIRONMENT = "staging"
 IRPA_ENVIRONMENT = "staging"

@@ -1,4 +1,4 @@
-import { createPaymentSheetService, PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION, sha256Hex } from "./paymentSheet.mjs";
+import { createPaymentSheetService, PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION, paymentSheetTemporaryAccessExpiry, sha256Hex } from "./paymentSheet.mjs";
 
 const MAX_UPLOAD_BYTES=30*1024*1024;
 const MAX_SOURCE_BYTES=10*1024*1024;
@@ -25,7 +25,7 @@ async function requireRegisteredRequester(ctx,user){
  return {...user,paymentSheetRequesterRole:String(registered.role|| (registered.sourceCollection==="employees"?"Employee":"Member")),paymentSheetRequesterSource:String(registered.sourceCollection||"")};
 }
 function serviceFor(ctx){
- const meta={get:(collection,id)=>ctx.firestore.get(collection,id),list:(collection,field,value,limit)=>ctx.firestore.list(collection,field,value,limit),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record),delete:(collection,id)=>{if(collection!=="paymentSheets"||typeof ctx.firestore.delete!=="function")throw fail("Only owner-approved TRIAL payment-sheet records can be deleted.",403,"PAYMENT_SHEET_TRIAL_CLEANUP_UNAVAILABLE");return ctx.firestore.delete(collection,id);}};
+ const meta={get:(collection,id)=>ctx.firestore.get(collection,id),list:(collection,field,value,limit)=>ctx.firestore.list(collection,field,value,limit??(collection==="paymentSheets"?5000:100)),create:(collection,id,record)=>ctx.firestore.create(collection,id,record),update:(collection,id,record)=>ctx.firestore.update(collection,id,record),delete:(collection,id)=>{if(collection!=="paymentSheets"||typeof ctx.firestore.delete!=="function")throw fail("Only owner-approved TRIAL payment-sheet records can be deleted.",403,"PAYMENT_SHEET_TRIAL_CLEANUP_UNAVAILABLE");return ctx.firestore.delete(collection,id);}};
  const storage={put:item=>ctx.storage.put(item),get:id=>ctx.storage.get("payment-sheets/",String(id)),delete:id=>ctx.storage.delete?.("payment-sheets/",String(id))};
  return createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:ctx.paymentSheetEncryptionKey},audit:{write:(id,event)=>ctx.audit?.write?.(id,event)},notifyRequester:message=>ctx.mailer?.sendPaymentSheetLink?.(message),resolvePaymentFinanceAuthority:ctx.resolvePaymentFinanceAuthority,resolveActualDataGate:ctx.paymentSheetActualDataGate,now:()=>ctx.clock?.()||new Date()});
 }
@@ -108,23 +108,32 @@ export async function handlePaymentSheetRoute(request,ctx){
    if(typeof ctx.resolvePaymentSheetAuthoriser!=="function")throw fail("The Executive Director/delegation authority resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
    const authority=await ctx.resolvePaymentSheetAuthoriser(user);
    if(!authority||String(authority.uid||"")!==String(user.uid||""))throw fail("The signed-in UID does not resolve to current Payment Sheet authorisation authority.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
-   const [inProgress,signed,awaiting]=await Promise.all([
+   const [inProgress,signed,awaiting,authorised,rejected,partiallyAuthorised]=await Promise.all([
     ctx.firestore.list("paymentSheets","status","IN_PROGRESS",100),
     ctx.firestore.list("paymentSheets","status","SIGNED",100),
-    ctx.firestore.list("paymentSheets","status","AWAITING_AUTHORISATION",100)
+    ctx.firestore.list("paymentSheets","status","AWAITING_AUTHORISATION",100),
+    ctx.firestore.list("paymentSheets","status","AUTHORISED",100),
+    ctx.firestore.list("paymentSheets","status","REJECTED",100),
+    ctx.firestore.list("paymentSheets","status","PARTIALLY_AUTHORISED",100)
    ]);
-   const unique=[...new Map([...inProgress,...signed,...awaiting].map(record=>[String(record.id),record])).values()];
+   const unique=[...new Map([...inProgress,...signed,...awaiting,...authorised,...rejected,...partiallyAuthorised].map(record=>[String(record.id),record])).values()];
+   const authoriserExpiryFor=record=>paymentSheetTemporaryAccessExpiry(record,"AUTHORISER");
    const tasks=unique.filter(record=>record?.documentType==="PAYMENT_SHEET"&&record.authoriserStatus==="ASSIGNED"&&String(record.authoriserUid||"")===String(user.uid||"")&&String(record.authoriserEmail||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(record.requesterUid||"")!==String(user.uid||"")&&record.authoriserAccessDeclaration?.accepted===true&&record.authoriserAccessDeclaration?.version===PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION&&String(record.authoriserAccessDeclaration?.actorUid||"")===String(user.uid||""))
-    .map(record=>({
-     id:String(record.id),
-     title:String(record.title||"Payment Sheet"),
-     period:String(record.period||""),
-     status:String(record.status||""),
-     dataMode:String(record.dataMode||record.recordOrigin||""),
-     rows:(record.signers||[]).filter(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true)
-      .map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),amount:row.amount,currency:row.currency,signedAt:row.signedAt||null}))
-    }))
-    .filter(task=>task.rows.length>0);
+    .map(record=>{
+     const eligible=(record.signers||[]).filter(row=>["SIGNED","AUTHORISED","REJECTED","PAID"].includes(String(row.status))&&row.confirmed===true&&row.flagged!==true);
+     const pending=eligible.filter(row=>row.status==="SIGNED");
+     const visible=pending.length?pending:eligible.filter(row=>["AUTHORISED","REJECTED","PAID"].includes(String(row.status)));
+     return {
+      id:String(record.id),
+      title:String(record.title||"Payment Sheet"),
+      period:String(record.period||""),
+      status:String(record.status||""),
+      dataMode:String(record.dataMode||record.recordOrigin||""),
+      temporaryAccessExpiresAt:authoriserExpiryFor(record),
+      rows:visible.map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),amount:row.amount,currency:row.currency,signedAt:row.signedAt||null,decision:row.status,decidedAt:row.authorisation?.decidedAt||row.decisionAt||null,canDecide:row.status==="SIGNED"}))
+     };
+    })
+    .filter(task=>task.rows.length>0&&(task.rows.some(row=>row.canDecide)||Number.isFinite(Date.parse(task.temporaryAccessExpiresAt||""))&&(ctx.clock?.()||new Date()).getTime()<Date.parse(task.temporaryAccessExpiresAt)));
    return json({ok:true,authority:{role:authority.authorityRole,capacity:authority.capacity},tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
     if(authoriserOpenMatch&&method!=="GET"){

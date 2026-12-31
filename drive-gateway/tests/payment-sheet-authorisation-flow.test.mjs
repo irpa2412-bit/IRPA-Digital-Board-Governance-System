@@ -101,7 +101,7 @@ async function setup(data=record(),options={}){
   row.signatureStorageId=signature.id;
  }
  await meta.create("paymentSheets",ID,data);
- const service=createPaymentSheetService({meta,storage,env:options.env||{},resolvePaymentFinanceAuthority:async()=>true,now:()=>new Date("2026-12-27T09:00:00.000Z")});
+ const service=createPaymentSheetService({meta,storage,env:options.env||{},resolvePaymentFinanceAuthority:async()=>true,now:options.now||(()=>new Date("2026-12-27T09:00:00.000Z"))});
  return {meta,storage,service};
 
 }
@@ -481,6 +481,66 @@ test("Executive Director and DIO aliases cannot use the legacy PDF preparation e
 });
 
 
+test("requester and authoriser access expires after 72 hours while Finance archive and audit remain permanent",async()=>{
+ let clock=new Date("2027-01-01T09:00:00.000Z");
+ const {meta,storage,service}=await setup(record({
+  signers:[{signerId:"row-1",signerName:"Temporary Access Signer",email:"one@example.org",status:"SIGNED",confirmed:true,flagged:false,amount:100000,currency:"TZS",paymentMethod:"bank_account",signedStorageId:"signed-one",signedHash:HASH}]
+ }),{now:()=>new Date(clock)});
+ const decision=await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ assert.equal(decision.allDecided,true);
+ const stored=await meta.get("paymentSheets",ID);
+ const expiry="2027-01-04T09:00:00.000Z";
+ assert.equal(stored.requesterAccessExpiresAt,expiry);
+ assert.equal(stored.authoriserAccessExpiresAt,expiry);
+ assert.ok(stored.audit.some(event=>event.event==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRY_SET"&&event.financeArchiveRetained===true));
+ assert.ok(stored.signers[0].paymentArchive.storageId);
+ const requester={uid:"requester-1"};
+ const authoriser={uid:"ed-1",email:"ed@example.org"};
+ await service.requesterOverview({id:ID,actor:requester});
+ await service.requesterSignedDocument({id:ID,signerId:"row-1",actor:requester});
+ await service.requesterPaymentDetailsDocument({id:ID,signerId:"row-1",actor:requester});
+ const authoriserView=await service.authorisationDocument({id:ID,actor:authoriser,authority});
+ assert.equal(authoriserView.task.readOnly,true);
+ const routeContext={
+  firestore:meta,
+  storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  authenticate:async()=>({uid:"ed-1",email:"ed@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentSheetAuthoriser:async()=>authority,
+  clock:()=>clock,
+  corsHeaders:()=>({})
+ };
+ const authoriserTasksResponse=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/authorisation-tasks",{headers:{Authorization:"Bearer ed"}}),routeContext);
+ assert.equal(authoriserTasksResponse.status,200);
+ const authoriserTasks=await authoriserTasksResponse.json();
+ assert.equal(authoriserTasks.tasks.length,1);
+ assert.equal(authoriserTasks.tasks[0].rows[0].canDecide,false);
+ assert.equal(authoriserTasks.tasks[0].temporaryAccessExpiresAt,expiry);
+ assert.equal(authoriserView.task.rows[0].decision,"AUTHORISED");
+ const authoriserPdf=await service.authorisationDocumentPdf({id:ID,actor:authoriser,authority});
+ assert.ok(authoriserPdf.bytes.length>5);
+ clock=new Date(expiry);
+ const expiredTaskResponse=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/authorisation-tasks",{headers:{Authorization:"Bearer ed"}}),routeContext);
+ assert.equal(expiredTaskResponse.status,200);
+ assert.equal((await expiredTaskResponse.json()).tasks.length,0,"the task list must hide completed rows at the exact expiry boundary");
+ clock=new Date("2027-01-04T09:00:00.001Z");
+ await assert.rejects(()=>service.requesterOverview({id:ID,actor:requester}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ await assert.rejects(()=>service.getFullSheetAsset({id:ID,user:{uid:"requester-1"},asset:"compiled"}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ await assert.rejects(()=>service.requesterSignedDocument({id:ID,signerId:"row-1",actor:requester}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ await assert.rejects(()=>service.requesterPaymentDetailsDocument({id:ID,signerId:"row-1",actor:requester}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ await assert.rejects(()=>service.authorisationDocument({id:ID,actor:authoriser,authority}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ await assert.rejects(()=>service.authorisationDocumentPdf({id:ID,actor:authoriser,authority}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ const financeTasks=await service.financeTasks({actor:{uid:"finance-1"}});
+ assert.equal(financeTasks.length,1);
+ assert.equal(financeTasks[0].readyRows,1);
+ const financePdf=await service.financePdf({id:ID,actor:{uid:"finance-1"}});
+ assert.ok(financePdf.length>5);
+ const retained=await meta.get("paymentSheets",ID);
+ assert.ok(await storage.get(retained.signers[0].paymentArchive.storageId));
+ assert.ok(retained.audit.some(event=>event.event==="PAYMENT_SHEET_FINANCE_ARCHIVE_ROUTED"));
+ assert.ok(retained.audit.some(event=>event.event==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRY_SET"));
+});
+
 test("Finance inbox tracks only Gateway-authorised archived rows and does not reveal payee particulars",async()=>{
  const {meta,service}=await setup(record({
   signers:[
@@ -554,8 +614,9 @@ test("Gateway exposes only archive-verified authorised Finance rows after fresh 
   signers:[{signerId:"row-1",signerName:"Authorised Signer",email:"one@example.org",status:"SIGNED",confirmed:true,flagged:false,amount:100000,currency:"TZS",paymentMethod:"bank_account",signedStorageId:"signed-one",signedHash:HASH}]
  }));
  await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ const listCalls=[];
  const ctx={
-  firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  firestore:{...meta,list:(collection,field,value,limit)=>{listCalls.push({collection,field,value,limit});return meta.list(collection,field,value,limit);}},storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   authenticate:async()=>({uid:"finance-1",email:"finance@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
   resolvePaymentFinanceAuthority:async()=>true,
@@ -568,6 +629,7 @@ test("Gateway exposes only archive-verified authorised Finance rows after fresh 
  assert.equal(payload.tasks.length,1);
  assert.equal(payload.tasks[0].id,ID);
  assert.equal(payload.tasks[0].readyRows,1);
+ assert.deepEqual(listCalls[0],{collection:"paymentSheets",field:undefined,value:undefined,limit:5000},"Finance inbox must scan beyond the first 100 payment records.");
  const pdfResponse=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/finance.pdf"),ctx);
  assert.equal(pdfResponse.status,200);
  assert.equal(pdfResponse.headers.get("content-type"),"application/pdf");
@@ -614,11 +676,24 @@ test("authoriser signed-out page shows the exact login prompt and withholds docu
 });
 
 
-test("authoriser link is unavailable only after every signed row is decided",async()=>{
- const completed=record({signers:record().signers.map(row=>({...row,status:"AUTHORISED"}))});
- const {service}=await setup(completed);
- await assert.rejects(()=>service.authorisationDocument({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority}),error=>error.status===410&&error.code==="PAYMENT_SHEET_AUTHORISER_REQUEST_COMPLETE");
- await assert.rejects(()=>service.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority}),error=>error.status===410&&error.code==="PAYMENT_SHEET_AUTHORISER_REQUEST_COMPLETE");
+test("completed authoriser link remains read-only for 72 hours, then expires",async()=>{
+ const decidedAt="2026-12-27T08:50:00.000Z";
+ const completed=record({signers:record().signers.map(row=>({...row,status:"AUTHORISED",authorisation:{decidedAt},decisionAt:decidedAt,authorisedAt:decidedAt}))});
+ let clock=new Date("2026-12-27T09:00:00.000Z");
+ const {service,meta}=await setup(completed,{now:()=>new Date(clock)});
+ const actor={uid:"ed-1",email:"ed@example.org"};
+ const view=await service.authorisationDocument({id:ID,actor,authority});
+ assert.equal(view.task.readOnly,true);
+ assert.equal(view.task.rows.length,2);
+ assert.ok(view.task.rows.every(row=>row.canDecide===false&&row.decision==="AUTHORISED"));
+ const pdf=await service.authorisationDocumentPdf({id:ID,actor,authority});
+ assert.ok(pdf.bytes.length>5);
+ const stored=await meta.get("paymentSheets",ID);
+ assert.equal(view.task.temporaryAccessExpiresAt,"2026-12-30T08:50:00.000Z");
+ assert.equal(stored.requesterAccessExpiresAt,undefined,"legacy records are not rewritten merely to derive a safe viewing expiry");
+ clock=new Date("2026-12-30T08:50:00.001Z");
+ await assert.rejects(()=>service.authorisationDocument({id:ID,actor,authority}),error=>error.status===410&&error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ await assert.rejects(()=>service.authorisationDocumentPdf({id:ID,actor,authority}),error=>error.status===410&&error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
 });
 
 

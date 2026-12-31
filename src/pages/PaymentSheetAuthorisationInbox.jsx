@@ -110,7 +110,7 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
   {!loading&&available&&tasks.length===0&&<p role="status" data-testid="payment-sheet-authorisation-empty-reason">No signed signer rows are currently awaiting your decision. This authorisation pane remains open; refresh to check again.</p>}
   {tasks.map(task=><article key={task.id} style={{marginTop:14,padding:12,border:"1px solid var(--border)",borderRadius:9,background:"var(--surface)"}}>
    <h3 style={{margin:"0 0 4px"}}>{task.title}</h3>
-   <p style={{margin:"0 0 10px",opacity:.78}}>{task.period} · Reference {task.id} · {task.status}</p>
+   <p style={{margin:"0 0 10px",opacity:.78}}>{task.period} · Reference {task.id} · {task.status}</p>{task.temporaryAccessExpiresAt&&<p role="note">Temporary authoriser viewing access expires {new Date(task.temporaryAccessExpiresAt).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam",dateStyle:"medium",timeStyle:"short"})} (East Africa time).</p>}{task.rows.every(row=>!row.canDecide)&&<p role="status">This Payment Sheet has been decided. Read-only access remains available until the expiry shown above; no further decision can be submitted.</p>}
    {documentUrls[task.id]?<iframe title={"Complete signed Payment Sheet "+task.id} src={documentUrls[task.id]} style={{width:"100%",height:"min(70vh,760px)",border:"1px solid var(--border)",borderRadius:8,background:"#fff"}}/>:<p role="status">{documentErrors[task.id]||"Loading the complete signed Payment Sheet for review…"}</p>}
    <div style={{display:"grid",gap:10}}>
     {task.rows.map(row=>{
@@ -118,9 +118,9 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
      return <div key={row.signerId} style={{padding:10,border:"1px solid var(--border)",borderRadius:8}}>
       <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>
        <strong>{row.signerName}</strong>
-       <span>{row.currency||"TZS"} {Number(row.amount||0).toLocaleString("en-TZ")} · Signed {row.signedAt?new Date(row.signedAt).toLocaleString("en-GB"):"—"}</span>
+       <span>{row.currency||"TZS"} {Number(row.amount||0).toLocaleString("en-TZ")} · Signed {row.signedAt?new Date(row.signedAt).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam",dateStyle:"medium",timeStyle:"short"}):"—"}</span>
       </div>
-      <div style={{display:"grid",gridTemplateColumns:"minmax(190px,.45fr) minmax(220px,1fr)",gap:9,marginTop:9}}>
+      {row.canDecide?<div style={{display:"grid",gridTemplateColumns:"minmax(190px,.45fr) minmax(220px,1fr)",gap:9,marginTop:9}}>
        <label>Decision
         <select aria-label={"Decision for "+row.signerName} style={input} value={value.decision} onChange={event=>update(task.id,row.signerId,"decision",event.target.value)}>
          <option value="">Select decision</option><option value="AUTHORISED">AUTHORISE</option><option value="REJECTED">REJECT</option>
@@ -129,15 +129,15 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
        {value.decision==="REJECTED"&&<label>Reason for rejection
         <textarea aria-label={"Rejection reason for "+row.signerName} style={{...input,minHeight:42,resize:"vertical"}} value={value.reason} onChange={event=>update(task.id,row.signerId,"reason",event.target.value)} maxLength={2000}/>
        </label>}
-      </div>
+      </div>:<p role="status" style={{margin:"8px 0 0"}}>Decision recorded: <strong>{row.decision}</strong>{row.decidedAt?" · "+new Date(row.decidedAt).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam",dateStyle:"medium",timeStyle:"short"}):""}</p>}
      </div>;
     })}
    </div>
-   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginTop:10}}>
+   {task.rows.some(row=>row.canDecide)&&<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginTop:10}}>
     <span>{signatureProfileError?"Saved Signature Profile could not be verified; authorisation is blocked.":confirmedSignature?"Signature confirmed for this decision.":signatureProfile?"Saved Signature Profile specimen available; confirm it before submission.":"No saved signature profile found; draw your signature before submission."}</span>
     <button type="button" className="secondary-button" onClick={()=>setSignaturePadOpen(true)} disabled={loading||Boolean(busyId)||Boolean(signatureProfileError)}>{signatureProfile?"Confirm my saved signature":"Draw my signature"}</button>
     <button type="button" style={button} onClick={()=>void submit(task)} disabled={loading||busyId===task.id||Boolean(busyId)||Boolean(signatureProfileError)||!documentUrls[task.id]}>{busyId===task.id?"Recording…":"Submit selected decision"}</button>
-   </div>
+   </div>}
   </article>)}
   {signaturePadOpen&&<SignatureFieldConfirmationPad field={{type:"Signature",page:1,x:0,y:0}} savedSignatureUrl={signatureProfile?.signatureUrl||""} allowDraw={!signatureProfile?.signatureUrl} allowTyped={false} onCancel={()=>setSignaturePadOpen(false)} onConfirm={async value=>{setConfirmedSignature(value);setSignaturePadOpen(false);}}/>}
  </section>;
