@@ -22,6 +22,7 @@ test("an unassigned authoriser never blocks payee invitations",async()=>{
   resolvePaymentSheetAuthoriserEmail:async()=>({authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"}),
   corsHeaders:()=>({}),paymentSheetEncryptionKey:secret,paymentSheetActualDataGate:async()=>false,
   appUrl:"https://irpa.example.org",
+  clock:()=>new Date(syntheticClock),
   mailer:{sendPaymentSheetLink:async message=>{mail.push(message);return{accepted:true};}}
  };
  await installRequesterSignatureProfile(meta,"ordinary-member","member@example.org");
@@ -61,6 +62,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const authority={uid:"ed-uid",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid",delegationId:null,displayName:"Synthetic Executive Director",appointmentTitle:"Executive Director"};
  let delegationActive=true;
  let failRequesterNoticeOnce=true;
+ let syntheticClock=new Date("2026-12-27T06:00:00.000Z");
  const ctx={
 
   firestore:meta,
@@ -93,6 +95,10 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
    method,headers,body:body===undefined?undefined:JSON.stringify(body)
   }),ctx);
  };
+ const assertUnder45Seconds=(stage,startedAt)=>{
+  const elapsedMs=performance.now()-startedAt;
+  assert.ok(elapsedMs<45_000,stage+" took "+elapsedMs.toFixed(1)+" ms in the synthetic TRIAL Gateway path");
+ };
  const paymentSheetDeclaration={
   accepted:true,
   version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",
@@ -100,6 +106,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   acceptedAt:"2026-12-27T06:00:00.000Z",
   actorUid:"requester-uid"
  };
+ const createStartedAt=performance.now();
  const created=await call("/api/payment-sheets/structured",{method:"POST",body:{
   documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",authoriserEmail:"delegate@example.org",
   title:"Field allowance",period:"December 2026",
@@ -111,6 +118,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   ]
  }});
  assert.equal(created.status,201);
+ assertUnder45Seconds("structured Payment Sheet link creation",createStartedAt);
  const createdData=await created.json(),sheetId=createdData.id;
  assert.equal(createdData.signers.length,2);
  assert.equal(createdData.authoriserStatus,"NOT_ASSIGNED");
@@ -124,8 +132,10 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(initialRecord.authoriserUid,null);
  const terms=await call("/api/payment-sheets/"+sheetId+"/terms",{method:"POST",body:{termsVersion:"IRPA-PAYMENT-TERMS-2026-12-v1"}});
  assert.equal(terms.status,200);
+ const dispatchStartedAt=performance.now();
  const sent=await call("/api/payment-sheets/"+sheetId+"/send",{method:"POST"});
  assert.equal(sent.status,200);
+ assertUnder45Seconds("parallel payee and owner link dispatch",dispatchStartedAt);
  assert.equal(mail.filter(item=>item.kind==="signer").length,2);
  assert.equal(mail.filter(item=>item.kind==="owner").length,1);
  assert.equal(mail.filter(item=>item.kind==="authoriser").length,0,"payee dispatch must not send an authoriser link");
@@ -196,21 +206,39 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   const tokenParts=invitationToken.slice("irpa-payment-signer.".length).split(".");
   assert.equal(tokenParts.length,3,"payment signer invitation contains sheet, signer and existing email-link token");
   const token=tokenParts.join(".");
+  const openStartedAt=performance.now();
   const opened=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/open",{method:"POST",body:{token}});
   assert.equal(opened.status,200);
+  assertUnder45Seconds("payee invitation link opening",openStartedAt);
   const openedData=await opened.json();
+  assert.equal(openedData.signer.sessionExpiresAt,null,"a redeemed payee session remains active until submission or revocation");
+  const initialClock=syntheticClock;
+  syntheticClock=new Date(syntheticClock.getTime()+2*60*60*1000);
+  const particularsStartedAt=performance.now();
   const particulars=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/particulars",{
    method:"POST",sessionToken:openedData.signer.sessionToken,body:{particulars:{paymentMethod:"bank_account",bankName:"Example Bank",accountName:"Verified Account Holder",accountNumber:"1234567890"}}
   });
   assert.equal(particulars.status,200);
+  assertUnder45Seconds("encrypted payment-particulars save",particularsStartedAt);
   const particularData=await particulars.json();
   const expectedRequesterNoticeStatus=failRequesterNoticeOnce?"FAILED":"SENT";
+  const signStartedAt=performance.now();
   const signed=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/sign",{
    method:"POST",user:null,body:{sessionToken:openedData.signer.sessionToken,signature:{type:"typed",value:"Verified Signer "+(index+1)},consent:true,confirmParticulars:true,particularsVersion:particularData.particularsVersion}
   });
   assert.equal(signed.status,200);
+  assertUnder45Seconds("signed PDF creation and submission",signStartedAt);
   assert.equal((await signed.json()).status,"SIGNED");
+  const postSubmitCopy=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/copy.pdf",{method:"GET",user:null,sessionToken:openedData.signer.sessionToken});
+  assert.equal(postSubmitCopy.status,403,"the payee session cannot retrieve its signer copy after submission");
+  const postSubmitParticulars=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/particulars",{
+   method:"POST",user:null,sessionToken:openedData.signer.sessionToken,body:{particulars:{paymentMethod:"bank_account",bankName:"Example Bank",accountName:"Verified Account Holder",accountNumber:"1234567890"}}
+  });
+  assert.equal(postSubmitParticulars.status,403,"the payee session cannot save further particulars after submission");
   const signedRecord=await meta.get("paymentSheets",sheetId);
+  assert.equal(signedRecord.signers.find(item=>item.signerId===row.signerId)?.sessionTokenStatus,"used");
+  assert.equal(signedRecord.signers.find(item=>item.signerId===row.signerId)?.sessionTokenHash,null);
+  syntheticClock=initialClock;
   const persistedNotice=signedRecord.signers.find(item=>item.signerId===row.signerId)?.requesterNotice;
   assert.equal(persistedNotice?.status,expectedRequesterNoticeStatus,"the SMTP result is retained against the signed payee row without undoing the signature");
   assert.equal(persistedNotice?.attempts,1);
