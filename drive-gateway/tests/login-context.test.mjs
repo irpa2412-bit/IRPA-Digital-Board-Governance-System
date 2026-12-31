@@ -12,7 +12,7 @@ test("login context combines active Member and Employee records for a dual-role 
     uid: "uid-1", email: "daniel@example.test",
     firebaseClaims: { admin: true, irpaRoles: ["Executive Director"] },
     adminDocument: document("adminProfiles/uid-1", { active: true, email: "daniel@example.test" }),
-    memberDocuments: [document("members/member-1", { status: "Active", role: "Board Member", boardPosition: "Board Secretary" })],
+    memberDocuments: [document("members/member-1", { uid: "uid-1", status: "Active", role: "Board Member", boardPosition: "Board Secretary" })],
     employeeDocuments: [document("employees/employee-1", { uid: "uid-1", status: "Active", role: "Executive Director", department: "Executive Office" })],
     toPlain: plain
   });
@@ -87,7 +87,7 @@ test("configured claims and register roles are de-duplicated by authority ID", (
   const result = buildAuthenticatedLoginContext({
     uid: "uid-3", email: "member@example.test",
     firebaseClaims: { irpaRoles: ["Finance Manager"] },
-    memberDocuments: [document("members/member-3", { status: "Active", role: "Finance Manager", department: "Finance" })],
+    memberDocuments: [document("members/member-3", { uid: "uid-3", status: "Active", role: "Finance Manager", department: "Finance" })],
     toPlain: plain
   });
   assert.equal(result.authorities.filter(item => item.role === "Finance Manager").length, 1);
