@@ -5,7 +5,7 @@ import {createPaymentSheetAuthoriserResolver,createPaymentSheetAuthoriserEmailRe
 const NOW=new Date("2026-12-27T10:00:00.000Z");
 const verifiedUser=uid=>({uid,email:uid==="ed-1"?"ed@example.org":uid+"@example.org",emailVerified:true});
 const employee=(uid,title,extra={})=>({
- uid,status:"Active",
+ uid,fullName:uid,status:"Active",
  currentAppointment:{title,effectiveFrom:"2025-01-01",effectiveTo:"2027-12-31",current:true},
  ...extra
 });
