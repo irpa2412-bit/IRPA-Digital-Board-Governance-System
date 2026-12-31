@@ -28,6 +28,33 @@ test("login context combines active Member and Employee records for a dual-role 
   assert.ok(result.authorities.some(item => item.role === "Executive Director"));
 });
 
+test("email-only Member and Employee matches are not accepted as the authenticated owner's profiles", () => {
+  const result = buildAuthenticatedLoginContext({
+    uid: "owner-uid", email: "shared@example.test",
+    memberDocuments: [document("members/legacy-member", { email: "shared@example.test", status: "Active", role: "Board Member" })],
+    employeeDocuments: [document("employees/legacy-employee", { email: "shared@example.test", status: "Active", role: "Executive Director" })],
+    toPlain: plain
+  });
+  assert.equal(result.member, null);
+  assert.equal(result.employee, null);
+  assert.equal(result.identityResolution, "NONE");
+  assert.deepEqual(result.authorities, []);
+});
+
+test("explicit Administrator-to-Employee link is retained without treating the Employee UID as the administrator UID", () => {
+  const result = buildAuthenticatedLoginContext({
+    uid: "admin-owner-uid", email: "admin@example.test",
+    employeeDocuments: [document("employees/ed-record", {
+      uid: "employee-account-uid", administratorUid: "admin-owner-uid",
+      status: "Active", role: "Executive Director"
+    })],
+    toPlain: plain
+  });
+  assert.equal(result.employee.id, "ed-record");
+  assert.equal(result.employee.uid, "employee-account-uid");
+  assert.equal(result.identityResolution, "ADMINISTRATOR_LINK");
+});
+
 test("active Finance appointment titles are exposed as explicit Employee Register authority roles", () => {
   const result = buildAuthenticatedLoginContext({
     uid: "finance-director-uid", email: "finance-director@example.test",
