@@ -556,7 +556,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
           viewTransferRows: true,
           finalAuthorise: isExecutiveDirector,
           prepareBatches: access.accessRole === "FINANCE",
-          checkBatches: access.accessRole === "FINANCE",
+          checkBatches: isDirectorInternalOversight,
           initiateTransfers: access.accessRole === "FINANCE",
           importReconciliation: access.accessRole === "FINANCE",
           oversightReview: isDirectorInternalOversight
@@ -893,8 +893,8 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       const batch = await get(COLLECTIONS.batches, batchId);
       if (!batch) throw fail("KCB transfer batch was not found.", 404, "KCB_BATCH_NOT_FOUND");
       if (batch.status !== "AWAITING_FINAL_AUTHORIZATION") throw fail("The batch must complete its separate Finance checking and initiation stages before ED authorisation.", 409, "KCB_FINAL_AUTHORIZATION_REQUIRED");
-      const priorActors = [batch.createdByUid, batch.checkedByUid || batch.approvedByUid, batch.initiatedByUid].map(String);
-      if (!batch.initiatedByUid || priorActors.includes(String(actor.uid))) throw fail("The ED vote-holder must be a distinct person, separate from the preparer, checker and transfer initiator.", 403, "KCB_ED_VOTE_HOLDER_NOT_INDEPENDENT");
+      const priorActors = [batch.createdByUid, batch.checkedByUid || batch.approvedByUid, batch.dioCheckedByUid, batch.initiatedByUid].map(String);
+      if (!batch.initiatedByUid || !batch.dioCheckedByUid || priorActors.includes(String(actor.uid))) throw fail("The ED vote-holder must be a distinct person, separate from the preparer, senior Finance verifier, DIO checker and transfer initiator.", 403, "KCB_ED_VOTE_HOLDER_NOT_INDEPENDENT");
       if (executiveDirector.authorityDelegationVerified === true || String(executiveDirector.authorityCapacity || "").toLowerCase() !== "holder") throw fail("An ED delegate or alternate cannot cast the reserved Executive Director payment vote.", 403, "KCB_ED_DELEGATE_CANNOT_CAST_FINAL_VOTE");
       const requiredPhrase = "SEND " + String(batch.reference) + " " + String(batch.totalAmount) + " " + String(batch.currency);
       if (clean(confirmationPhrase) !== requiredPhrase) throw fail("Final authorisation confirmation is required. Review the payees and enter the exact batch reference, total and currency confirmation phrase.", 409, "KCB_TRANSFER_CONFIRMATION_REQUIRED");
