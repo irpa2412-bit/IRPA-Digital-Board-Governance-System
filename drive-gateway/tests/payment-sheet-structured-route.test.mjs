@@ -572,3 +572,56 @@ test("structured Payment Sheet creation fails closed without the requester's act
  assert.equal((await response.json()).code,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_REQUIRED");
  assert.deepEqual(await meta.list("paymentSheets"),[],"no payment sheet is created without verified requester signature evidence");
 });
+
+
+test("signed Payment Sheets stay visible in the authenticated requester inbox and failed return email can be retried",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),mail=[],secret=Buffer.alloc(32,9).toString("base64url");
+ const signedBytes=new TextEncoder().encode("%PDF-1.7 requester signed evidence");
+ const stored=await storage.put({path:"payment-sheets/test-sheet/signers/row-one/signed.pdf",bytes:signedBytes,contentType:"application/pdf"});
+ const signedHash=sha256Hex(signedBytes);
+ await meta.create("paymentSheets","test-sheet-12345678",{
+  id:"test-sheet-12345678",documentType:"PAYMENT_SHEET",requesterUid:"requester-1",documentOwnerUid:"requester-1",
+  requesterEmail:"requester@example.org",ownerCollectionEmail:"requester@example.org",
+  title:"Field allowance",period:"December 2026",status:"IN_PROGRESS",authoriserStatus:"NOT_ASSIGNED",
+  requesterAccessExpiresAt:null,audit:[],
+  signers:[
+   {signerId:"row-one",signerName:"Payee One",status:"SIGNED",confirmed:true,flagged:false,signedAt:"2026-12-31T10:00:00.000Z",signedStorageId:stored.id,signedHash,requesterNotice:{status:"FAILED",attempts:1,lastAttemptAt:"2026-12-31T10:00:01.000Z",lastErrorCode:"SMTP_TEMPORARY_FAILURE"}},
+   {signerId:"row-two",signerName:"Payee Two",status:"SENT",confirmed:false,flagged:false}
+  ]
+ });
+ const ctx={
+  firestore:meta,storage,paymentSheetEncryptionKey:secret,
+  authenticate:async request=>({uid:request.headers.get("x-test-uid")||"requester-1",email:request.headers.get("x-test-email")||"requester@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  appUrl:"https://irpa.example.org",paymentSheetActualDataGate:async()=>false,corsHeaders:()=>({}),
+  mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));return{accepted:true};}}
+ };
+ const call=(path,{method="GET",uid="requester-1"}={})=>handlePaymentSheetRoute(new Request("https://gateway.test"+path,{method,headers:{"x-test-uid":uid}}),ctx);
+ const inbox=await call("/api/payment-sheets/requester-tasks");
+ assert.equal(inbox.status,200);
+ const inboxData=await inbox.json();
+ assert.equal(inboxData.tasks.length,1,"the requester can discover the sheet without relying on email delivery");
+ assert.equal(inboxData.tasks[0].id,"test-sheet-12345678");
+ assert.equal(inboxData.tasks[0].pendingAuthorisationRows,1);
+ assert.equal(inboxData.tasks[0].rows[0].requesterNoticeStatus,"FAILED");
+ assert.equal(inboxData.tasks[0].rows[0].canRetryRequesterNotice,true);
+ const otherInbox=await call("/api/payment-sheets/requester-tasks",{uid:"someone-else"});
+ assert.equal((await otherInbox.json()).tasks.length,0,"requester inbox results are scoped to the authenticated requester UID");
+ const retried=await call("/api/payment-sheets/test-sheet-12345678/requester-notices/row-one/retry",{method:"POST",uid:"someone-else"});
+ assert.equal(retried.status,403,"another signed-in account cannot resend the requester return email");
+ const ownRetry=await call("/api/payment-sheets/test-sheet-12345678/requester-notices/row-one/retry",{method:"POST"});
+ assert.equal(ownRetry.status,200);
+ assert.equal(mail.length,1);
+ assert.equal(mail[0].kind,"requester-notice");
+ assert.equal(mail[0].email,"requester@example.org");
+ const route=new URL(mail[0].link);
+ assert.equal(route.searchParams.get("paymentRequesterSheet"),"test-sheet-12345678");
+ const saved=await meta.get("paymentSheets","test-sheet-12345678");
+ assert.equal(saved.signers[0].requesterNotice.status,"SENT");
+ assert.equal(saved.signers[0].requesterNotice.attempts,2);
+ assert.ok(saved.audit.some(event=>event.event==="PAYMENT_REQUESTER_NOTIFICATION_RESENT"));
+ const refreshed=await call("/api/payment-sheets/requester-tasks");
+ const refreshedTask=(await refreshed.json()).tasks[0];
+ assert.equal(refreshedTask.rows[0].requesterNoticeStatus,"SENT");
+ assert.equal(refreshedTask.rows[0].canRetryRequesterNotice,false);
+});
