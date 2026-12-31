@@ -784,6 +784,7 @@ test("an opened payee signing session remains active past invitation expiry unti
  const bearerToken=id+"."+signerId+"."+bearerSecret;
  const opened=await service.openSigner({id,signerId,token:bearerToken});
  assert.equal(opened.signer.sessionExpiresAt,null,"a redeemed signer session has no idle expiry");
+ await assert.rejects(()=>service.openSigner({id,signerId,token:bearerToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_LINK_REDEEMED","the one-time invitation cannot create a second session before its expiry");
  const afterIdle=new Date("2029-12-27T12:00:00.000Z");
  assert.ok(afterIdle.getTime()>Date.parse(new Date(clock.getTime()+60_000).toISOString()),"the original invitation is expired before the resumed session is used");
  clock=afterIdle;
@@ -795,7 +796,6 @@ test("an opened payee signing session remains active past invitation expiry unti
  assert.equal(persisted.signers[0].sessionTokenStatus,"active");
  assert.equal(persisted.signers[0].sessionExpiresAt,null);
  assert.ok(persisted.signers[0].particularsCiphertext,"the saved particulars remain encrypted");
- await assert.rejects(()=>service.openSigner({id,signerId,token:bearerToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_LINK_REDEEMED","the one-time invitation is not reusable to create another session");
 });
 
 test("a redeemed payee session cannot submit particulars for a different existing payee row",async()=>{
