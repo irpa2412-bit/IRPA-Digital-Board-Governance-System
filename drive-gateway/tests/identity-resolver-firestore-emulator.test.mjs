@@ -51,6 +51,21 @@ test("Firestore emulator: shared resolver resolves personal, admin, member and e
   assert.equal((await resolve(prefix+"-unknown")).activated,false);
 });
 
+test("email-only personal signature profiles are not resolved as the authenticated owner's profile", async()=>{
+  let emailLookupCalls=0;
+  const result=await resolveActivatedIdentity({
+    env:{},claims:{user_id:"owner-uid",email:"shared@example.test"},
+    getFirestoreAdminAccessToken:async()=>"test-token",
+    getFirestoreDocument:async(_env,path)=>path==="signatureProfiles/owner-uid"?null:null,
+    getInstitutionalProfileForUser:async()=>({memberRecord:null,employeeRecord:null}),
+    getFirestoreDocumentsByEmail:async()=>{emailLookupCalls++;return[{fields:{status:{stringValue:"Active"}}}];}
+  });
+  assert.equal(result.personalProfile,null);
+  assert.equal(result.personalActive,false);
+  assert.equal(result.activated,false);
+  assert.equal(emailLookupCalls,0);
+});
+
 after(async()=>{
   if(!host)return;
   await Promise.all(paths.map(async path=>{
