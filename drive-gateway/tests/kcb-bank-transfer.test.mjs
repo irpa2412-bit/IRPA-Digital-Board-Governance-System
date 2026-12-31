@@ -436,7 +436,7 @@ test("verified Executive Director receives authenticated transaction-level KCB a
     recordOrigin: "TRIAL",
     createdByUid: "finance-preparer",
     checkedByUid: "finance-checker",
-    initiatedByUid: "finance-initiator"
+    dioCheckedByUid: "dio-current-holder"
   });
   const sentEmails = [];
   const ctx = {
