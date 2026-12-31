@@ -300,7 +300,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     preparer: "Prepared by",
     checker: "Finance verified by",
     dioChecker: "DIO checked by",
-    initiator: "Transfer initiated by",
+    initiator: "Dispatched by ED",
     authoriser: "Authorised and dispatched by ED",
     requester: "Payment Sheet requester",
     sheetAuthoriser: "Payment Sheet authoriser",
@@ -865,37 +865,9 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       await notifyBatchParticipants(batch, { eventKey: "DIO_CHECK_" + decision });
       return { ok: true, batch: summaryBatch(batch) };
     },
-    async initiateBatch({ actor, batchId }) {
+    async initiateBatch({ actor }) {
       await requireFinance(actor);
       throw fail("Transfer dispatch is reserved to the Executive Director's final authorisation. Finance must not initiate a separate bank transaction.", 403, "KCB_ED_RESERVED_FINAL_DISPATCH");
-      const batch = await get(COLLECTIONS.batches, batchId);
-      if (!batch) throw fail("KCB transfer batch was not found.", 404, "KCB_BATCH_NOT_FOUND");
-      if (batch.status !== "APPROVED") throw fail("Only an independently checked batch can be initiated.", 409, "KCB_BATCH_NOT_CHECKED");
-      const uid = String(actor.uid);
-      if ([batch.createdByUid, batch.checkedByUid || batch.approvedByUid, batch.dioCheckedByUid].map(String).includes(uid)) {
-        throw fail("The transfer initiator must be distinct from the preparer, senior Finance verifier and DIO checker.", 403, "KCB_TRANSFER_INITIATOR_NOT_INDEPENDENT");
-      }
-      if (!batch.approvalSnapshotHash || await approvedBatchSnapshotHash(batch) !== batch.approvalSnapshotHash) {
-        throw fail("The checked transfer instructions changed. The batch cannot be initiated; reject and prepare a new batch.", 409, "KCB_CHECKED_BATCH_CHANGED");
-      }
-      batch.status = "AWAITING_FINAL_AUTHORIZATION";
-      batch.initiatedByUid = uid;
-      batch.initiatedAt = clock().toISOString();
-      for (const transferId of batch.transferIds || []) {
-        const transfer = await get(COLLECTIONS.transfers, transferId);
-        if (!transfer || transfer.status !== "PREPARED" || String(transfer.checkedByUid || "") !== String(batch.checkedByUid || batch.approvedByUid || "")) {
-          throw fail("Every transfer row must retain its independent checker record before initiation.", 409, "KCB_INITIATION_ROW_CHECK_MISSING");
-        }
-        transfer.initiatedByUid = uid; transfer.initiatedAt = batch.initiatedAt;
-        await save(COLLECTIONS.transfers, transferId, transfer);
-      }
-      await save(COLLECTIONS.batches, batchId, batch);
-      await appendAudit(batchId, "KCB_TRANSFER_BATCH_INITIATED", actor, {
-        preparedByUid: batch.createdByUid, checkedByUid: batch.checkedByUid || batch.approvedByUid,
-        initiatedByUid: uid, transferCount: batch.transferCount, totalAmount: batch.totalAmount, currency: batch.currency
-      });
-      await notifyBatchParticipants(batch, { eventKey: "AWAITING_FINAL_AUTHORIZATION" });
-      return { ok: true, batch: summaryBatch(batch) };
     },
     async authoriseBatch({ actor, batchId, confirmationPhrase }) {
       const executiveDirector = await requireExecutiveDirectorHolder(actor);
