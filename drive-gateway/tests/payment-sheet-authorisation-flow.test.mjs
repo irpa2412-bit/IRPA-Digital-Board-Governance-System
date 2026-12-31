@@ -448,11 +448,12 @@ test("active registered Executive Director and Internal Oversight roles may crea
    firestore:meta,storage,
    authenticate:async()=>({uid:"oversight-user",email:"oversight@example.org",emailVerified:true}),
    verifyFreshEmail:async user=>user,
-   resolvePaymentSheetRequester:async()=>({active:true,role,sourceCollection:"employees"}),
+   resolvePaymentSheetRequester:async()=>({active:true,role,sourceCollection:"employees",displayName:"Synthetic Oversight Requester",appointmentTitle:role}),
    resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").toLowerCase()==="delegate@example.org"?{authorised:true,status:"ASSIGNED",uid:"delegate-uid",email:"delegate@example.org",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
    paymentSheetActualDataGate:async()=>false,
    corsHeaders:()=>({})
   };
+  await installRequesterSignatureProfile(meta,"oversight-user","oversight@example.org");
   const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
    method:"POST",headers:{"content-type":"application/json"},
    body:JSON.stringify({
@@ -470,6 +471,8 @@ test("active registered Executive Director and Internal Oversight roles may crea
   assert.equal(stored.requesterUid,"oversight-user",role);
   assert.equal(stored.requesterRole,role,role);
   assert.equal(stored.requesterRegisterCollection,"employees",role);
+  assert.equal(stored.requesterIdentity.name,"Synthetic Oversight Requester",role);
+  assert.equal(stored.requesterIdentity.title,role,role);
   assert.equal(stored.status,"PREPARED",role);
  }
 });
