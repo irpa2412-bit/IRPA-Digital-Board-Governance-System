@@ -153,3 +153,13 @@ test("authoriser email delivery explicitly routes the selected approver to the a
  assert.match(authoriserPage,/authoriser\/open/);
  assert.doesNotMatch(authoriserPage,/emailSignToken.*authorise/i,"the email token routes to the page but never grants authorisation");
 });
+
+
+test("the Signature Portal exposes a persistent requester inbox with a row-scoped notification retry",()=>{
+ const inbox=readFileSync(new URL("../src/pages/PaymentSheetRequesterInbox.jsx",import.meta.url),"utf8");
+ const portal=readFileSync(new URL("../src/pages/SignaturePlatformWithUpload.jsx",import.meta.url),"utf8");
+ assert.match(inbox,/api\\/payment-sheets\\/requester-tasks/);
+ assert.match(inbox,/requester-notices\\/.*\\/retry/);
+ assert.match(inbox,/buildPaymentRequesterRouteUrl\\(task\\.id\\)/);
+ assert.ok(portal.includes("<PaymentSheetRequesterInbox/>"),"the signed-in Signature Portal mounts the inbox without an emailed deep link");
+});
