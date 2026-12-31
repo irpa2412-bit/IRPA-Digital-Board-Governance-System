@@ -497,7 +497,8 @@ test("portal activation gate rejects a valid Firebase ID token whose member reco
     if(target.includes("/documents/signatureProfiles/pending-portal-uid")) return new Response("",{status:404});
     if(target.includes("/documents:runQuery")) {
       const query=JSON.parse(options.body||"{}");
-      if(query?.structuredQuery?.from?.[0]?.collectionId==="signatureProfiles") return new Response(JSON.stringify([]),{status:200});
+      const collection=query?.structuredQuery?.from?.[0]?.collectionId;
+      if(collection==="employees" || collection==="members" || collection==="signatureProfiles") return new Response(JSON.stringify([]),{status:200});
     }
     throw new Error("Unexpected external request: "+target);
   };
@@ -778,10 +779,14 @@ test("activated canonical Board Member record authorizes portal access when its 
       const query=JSON.parse(options.body||"{}");
       const collection=query?.structuredQuery?.from?.[0]?.collectionId;
       if(collection==="members"){
+        assert.equal(query?.structuredQuery?.where?.fieldFilter?.field?.fieldPath,"uid");
+        assert.equal(query?.structuredQuery?.where?.fieldFilter?.op,"EQUAL");
+        assert.equal(query?.structuredQuery?.where?.fieldFilter?.value?.stringValue,"activated-board-uid");
         return new Response(JSON.stringify([{
           document:{
             name:"projects/irpa-digital-board-governance/databases/(default)/documents/members/canonical-board-7",
             fields:{
+              uid:{stringValue:"activated-board-uid"},
               email:{stringValue:"invitee@example.org"},
               boardMember:{booleanValue:true},
               role:{stringValue:"Board Member"},
