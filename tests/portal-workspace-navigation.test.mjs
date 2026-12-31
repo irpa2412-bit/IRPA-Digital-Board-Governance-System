@@ -107,7 +107,7 @@ test("Finance, Procurement, Members and Administrative Profiles expose complemen
     [memberInterlinks, ["Finance Portfolio","Procurement","Administrative Profiles & Archives"]],
     [profileInterlinks, ["Finance Portfolio","Procurement","Members & Personnel"]]
   ]) {
-    const targetMatch = source.match(/const targets=(\\[[^\\n]+\\]);/);
+    const targetMatch = source.match(/const targets=(\[[^\n]+\]);/);
     assert.ok(targetMatch, "connected portal target registry must be declared");
     const targets = JSON.parse(targetMatch[1]);
     for (const target of requiredTargets) assert.ok(targets.includes(target), `missing portal-local cross-link: ${target}`);
