@@ -2,7 +2,8 @@
 // CI coverage refresh for the ED identity-profile quota repair.
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
+import { createRestrictedFeatureModuleContext, dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
+import { runKcbPaymentReminderSchedule } from "./kcbBankTransfer.mjs";
 import { stampPdf as stampCashReceiptPdf, sha256 as hashCashReceiptBytes } from "./stampCore.mjs";
 import {IRPA_DOCUMENT_TYPES} from "../../src/documents/irpaDocumentTypes.mjs";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
@@ -156,6 +157,62 @@ import { createExternalFormsRouter, runExternalFormReminders } from "./externalF
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
 import { createPaymentSheetAuthoriserResolver, createPaymentSheetAuthoriserEmailResolver, createPaymentSheetAuthoriserUidResolver } from "./paymentSheetAuthorisation.mjs";
+
+async function resolvePaymentSeniorFinanceVerifier(env,user,preparerUid) {
+  const uid=String(user?.uid||"").trim();
+  const makerUid=String(preparerUid||"").trim();
+  if(!uid||!makerUid||uid===makerUid)return false;
+  const token=await getFirestoreAdminAccessToken(env);
+  const [activeRows,employmentRows,registrationRows]=await Promise.all([
+    getFirestoreDocumentsByField(env,"employees","status","Active",token,500),
+    getFirestoreDocumentsByField(env,"employees","employmentStatus","Active",token,500),
+    getFirestoreDocumentsByField(env,"employees","registrationStatus","Activated",token,500)
+  ]);
+  const unwrap=record=>firestoreDocumentToPlain(record)||{};
+  const rows=[...new Map([...activeRows,...employmentRows,...registrationRows]
+    .map(unwrap)
+    .filter(row=>row.uid&&row.fixture!==true&&String(row.recordOrigin||"PRODUCTION").toUpperCase()!=="TRIAL"&&row.trialData!==true&&row.isTrial!==true)
+    .map(row=>[String(row.uid),row])).values()];
+  const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
+  const financeTitles=new Set([
+    "directorfinanceadministration","directorfinanceandadministration",
+    "directoroffinanceadministration","directoroffinanceandadministration","dfa",
+    "financemanager","seniorfinanceofficer","financecontroller","headfinance",
+    "senioraccountant","accountant","financeofficer","financepersonnel"
+  ]);
+  const now=Date.now();
+  const dateValue=value=>{
+    const raw=String(value||"").trim();
+    if(!raw)return NaN;
+    return Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(raw)?raw+"T00:00:00.000Z":raw);
+  };
+  const endDateValue=value=>{
+    const raw=String(value||"").trim();
+    if(!raw)return NaN;
+    return Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(raw)?raw+"T23:59:59.999Z":raw);
+  };
+  const candidates=rows.flatMap(row=>{
+    const statusValues=[row.status,row.employmentStatus,row.registrationStatus].filter(Boolean).map(value=>String(value).trim().toLowerCase());
+    const isActive=statusValues.some(value=>["active","activated","registered"].includes(value))&&!statusValues.some(value=>["inactive","suspended","former","terminated","archived"].includes(value));
+    const appointments=row.currentAppointment&&typeof row.currentAppointment==="object"
+      ? [row.currentAppointment] : Array.isArray(row.appointments)&&row.appointments.length ? row.appointments : [row];
+    return appointments.flatMap(appointment=>{
+      const title=String(appointment.title||appointment.position||appointment.designation||appointment.institutionalDesignation||row.institutionalDesignation||row.role||row.position||"");
+      const start=dateValue(appointment.effectiveFrom||appointment.startDate||row.appointmentDate||row.appointmentStartDate||row.tenureStart||row.startDate);
+      const end=endDateValue(appointment.effectiveTo||appointment.endDate||row.tenureEnd||row.appointmentEndDate||row.endDate);
+      const current=appointment.current!==false&&row.appointmentCurrent!==false&&Number.isFinite(start)&&start<=now&&(!Number.isFinite(end)||end>=now);
+      const roles=[title,row.institutionalDesignation,row.role,row.position,row.designation,row.jobTitle,...(Array.isArray(row.roles)?row.roles:[]),...(Array.isArray(row.assignedRoles)?row.assignedRoles:[]),...(Array.isArray(row.selectedRoles)?row.selectedRoles:[])].map(normalise);
+      if(!isActive||!current||!roles.some(role=>financeTitles.has(role)))return [];
+      const rankValue=row.seniorityRank??row.directorSeniorityRank??row.hierarchyRank??row.rank??row.adminProfile?.seniorityRank??appointment.seniorityRank??appointment.hierarchyRank??appointment.rank;
+      const rank=Number(rankValue);
+      if(!Number.isSafeInteger(rank)||rank<=0)return [{uid:String(row.uid),rank:null}];
+      return [{uid:String(row.uid),rank}];
+    });
+  }).filter(candidate=>candidate.uid!==makerUid);
+  if(!candidates.length||candidates.some(candidate=>candidate.rank===null))return false;
+  const highestRank=Math.min(...candidates.map(candidate=>candidate.rank));
+  return candidates.some(candidate=>candidate.uid===uid&&candidate.rank===highestRank);
+}
 
 async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice) {
       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
@@ -338,7 +395,7 @@ async function createStaffFormSignatureEnvelope({env,request,actorUid}){
 }
 
 const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,createStaffFormSignatureEnvelope,json,corsHeaders});
-const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
+const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,verifyGatewaySigningAuthority:(...args)=>verifyGatewaySigningAuthority(...args),json,corsHeaders});
 const authorityChainGatewayRouter = createAuthorityChainGatewayRouter({
   authenticateFirebaseRequest,
   getFirebaseProjectId,
@@ -1272,6 +1329,28 @@ async function createFeatureModuleContext(moduleName, env) {
     },
     resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
+    resolvePaymentSeniorFinanceVerifier: async (user, preparerUid) => resolvePaymentSeniorFinanceVerifier(env,user,preparerUid),
+    resolvePaymentExecutiveDirectorAuthority: async user => {
+      const authority = await verifyGatewaySigningAuthority(env, user, "Executive Director");
+      if (authority?.verified !== true || authority?.current !== true ||
+          authority?.authorityRole !== "Executive Director" ||
+          authority?.authorityCapacity !== "holder") return null;
+      return authority;
+    },
+    resolvePaymentDioAuthority: async user => {
+      const authority = await verifyGatewaySigningAuthority(env, user, "Director Internal Oversight");
+      if (authority?.verified !== true || authority?.current !== true ||
+          authority?.authorityRole !== "Director Internal Oversight" ||
+          authority?.authorityCapacity !== "holder" ||
+          !String(authority?.authoritySourceRecordId || "").trim()) return null;
+      return authority;
+    },
+    resolvePaymentStaffEmail: async uid => {
+      const account = await getFirebaseAuthUserByUid(env, String(uid || ""));
+      const email = String(account?.email || "").trim().toLowerCase();
+      if (!account || account.disabled === true || account.emailVerified !== true || !email) return null;
+      return { email, emailVerified: true, disabled: false };
+    },
     ...(moduleName === "payment-sheet" ? {resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail,resolvePaymentSheetAuthoriserUid} : {}),
     verifyFreshEmail: async user => {
       const uid=String(user?.uid||"").trim();
@@ -1291,28 +1370,41 @@ async function createFeatureModuleContext(moduleName, env) {
       async list(collection, field, value, limit = 100) {
         const name = requireCollection(collection);
         const token = await getAdminToken();
-        const boundedLimit = Math.min(100, Math.max(1, Number(limit) || 100));
+        const boundedLimit = Math.min(5000, Math.max(1, Number(limit) || 100));
         let rows;
         if (field === undefined || field === null || String(field) === "") {
-          const response = await fetch(
-            `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(String(env.FIREBASE_PROJECT_ID || ""))}/databases/(default)/documents:runQuery`,
-            {
-              method: "POST",
-              headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-              body: JSON.stringify({ structuredQuery: {
-                from: [{ collectionId: name }],
-                limit: boundedLimit
-              }})
+          rows = [];
+          let cursor = null;
+          const pageSize = 100;
+          while (rows.length < boundedLimit) {
+            const pageLimit = Math.min(pageSize, boundedLimit - rows.length);
+            const structuredQuery = {
+              from: [{ collectionId: name }],
+              orderBy: [{ field: { fieldPath: "__name__" }, direction: "ASCENDING" }],
+              limit: pageLimit,
+              ...(cursor ? { startAt: { values: [{ referenceValue: cursor }], before: false } } : {})
+            };
+            const response = await fetch(
+              `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(String(env.FIREBASE_PROJECT_ID || ""))}/databases/(default)/documents:runQuery`,
+              {
+                method: "POST",
+                headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+                body: JSON.stringify({ structuredQuery })
+              }
+            );
+            if (!response.ok) {
+              const failure = new Error("Unable to list the allow-listed feature-module register.");
+              failure.status = response.status;
+              failure.code = "FEATURE_MODULE_LIST_FAILED";
+              throw failure;
             }
-          );
-          if (!response.ok) {
-            const failure = new Error("Unable to list the allow-listed feature-module register.");
-            failure.status = response.status;
-            failure.code = "FEATURE_MODULE_LIST_FAILED";
-            throw failure;
+            const page = (await response.json()).filter(item => item.document).map(item => item.document);
+            if (!page.length) break;
+            rows.push(...page);
+            const nextCursor = String(page[page.length - 1]?.name || "");
+            if (page.length < pageLimit || !nextCursor || nextCursor === cursor) break;
+            cursor = nextCursor;
           }
-          const result = await response.json();
-          rows = result.filter(item => item.document).map(item => item.document);
         } else {
           rows = await getFirestoreDocumentsByField(env, name, String(field), value, token, boundedLimit);
         }
@@ -1405,6 +1497,17 @@ async function createFeatureModuleContext(moduleName, env) {
         const text=introduction+"\n\n"+(isAuthoriser?"Open the Payment Sheet authorisation page":"Open the secure payment-sheet link")+": "+link;
         const result=await smtpSend(env,{to:recipient,subject,text,html,fromName:"IRPA Digital Signing"});
         return {accepted:true,result:String(result||"").slice(0,120)};
+      }} : {}),
+      ...(moduleName === "kcb-bank-transfer" ? {sendPaymentNotice: async message => {
+        const recipient = normalizeRecipientEmail(message?.email);
+        const subject = validateMailHeader(message?.subject || "IRPA payment workflow notification", "Subject");
+        const text = String(message?.text || "").slice(0, 12000);
+        if (!recipient || !subject.trim() || !text.trim() || /[\r\n]/.test(subject)) {
+          throw new Error("A verified recipient, valid subject and payment notification text are required.");
+        }
+        const html = "<div style=\"font-family:Arial,sans-serif;line-height:1.6;color:#1f2937\"><pre style=\"font-family:Arial,sans-serif;white-space:pre-wrap\">" + escapeMailHtml(text) + "</pre></div>";
+        const result = await smtpSend(env, { to: recipient, subject, text, html, fromName: "IRPA Finance" });
+        return { accepted: true, messageId: String(result || "").slice(0, 160) };
       }} : {})    }),
     appUrl:String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\/$/,""),
     clock: () => new Date(),
@@ -2071,6 +2174,26 @@ export default {
   },
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(runExternalFormReminders(env, (targetEnv, message) => smtpSend(targetEnv, message)));
+    // Reuse the existing Worker scheduled trigger; do not add another cron expression.
+    // The KCB module must be explicitly enabled before its reminder scan can run.
+    if (env.KCB_BANK_TRANSFER_MODULE_ENABLED === "true") {
+      ctx.waitUntil((async () => {
+        try {
+          const baseContext = await createFeatureModuleContext("kcb-bank-transfer", env);
+          const restrictedContext = createRestrictedFeatureModuleContext("kcb-bank-transfer", baseContext);
+          const result = await runKcbPaymentReminderSchedule(restrictedContext);
+          console.log("KCB outstanding payment reminder scan completed", {
+            batchesExamined: Number(result?.batchesExamined || 0),
+            emailsAccepted: Number(result?.emailsAccepted || 0),
+            emailFailures: Number(result?.emailFailures || 0)
+          });
+        } catch (error) {
+          console.error("KCB outstanding payment reminder scan failed", {
+            code: String(error?.code || "KCB_REMINDER_SCHEDULE_FAILED").slice(0, 80)
+          });
+        }
+      })());
+    }
   }
 };
 
@@ -5262,7 +5385,9 @@ async function authenticateFirebaseRequest(request, env, options = {}) {
       name: payload.name || "",
       phoneNumber: payload.phone_number || "",
       emailDeliveryService: payload.irpaEmailDeliveryService === true,
-      emailVerified: payload.email_verified === true
+      emailVerified: payload.email_verified === true,
+      signInSecondFactor: String(payload.firebase?.sign_in_second_factor || ""),
+      signInProvider: String(payload.firebase?.sign_in_provider || "")
     }
   };
   if (options.skipActivation !== true) await assertActivatedPortalUser(claims, env);
