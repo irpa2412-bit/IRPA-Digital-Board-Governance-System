@@ -102,20 +102,22 @@ Template values may use only these server-generated context paths:
 
 KCB's exact endpoint paths, field names, status values and beneficiary validation requirements must be copied from the subscribed Tanzania API specification. Never map an acceptance/queued response to PAID; only map a KCB final-status result to PAID.
 
-## Mandatory four-person bank transfer control
+## Mandatory role-separated bank transfer control
 
-Every bank-transfer batch must record four separate, authenticated officers. One person cannot occupy more than one stage on the same batch:
+The KCB payment extension is installed through separate, Gateway-verified institutional profiles. A profile display does not itself grant authority.
 
-1. **Prepared by** — the Finance officer who creates the batch from current Gateway-verified authorised Payment Sheet rows.
-2. **Checked by** — an independent Finance checker who reviews the payee, amount, currency, source authorisation, source signed/archive hashes and encrypted beneficiary particulars. The preparer cannot check their own batch.
-3. **Transfer initiated by** — a third Finance officer who initiates the checked batch for final authorisation. This stage records the initiation and does not send a request to the bank.
-4. **Authorised by** — a fourth Finance officer who independently reviews the batch, types the exact final confirmation phrase, and authorises release. The final authoriser must differ from the preparer, checker and initiator. Only after this decision does the Gateway make the configured KCB submission request.
+1. **Prepared by — Finance:** an authorised Finance officer creates the batch from current Gateway-verified authorised Payment Sheet rows.
+2. **Finance verified by — senior Finance:** a different eligible and more senior Finance officer independently verifies the payee, amount, currency, source authorisation, signed/archive hashes and encrypted beneficiary particulars.
+3. **DIO checked by — Director Internal Oversight:** the current DIO office-holder independently checks or rejects the Finance-verified batch. The preparer and Finance verifier cannot perform this stage.
+4. **Transfer initiated by — Finance:** a separate Finance officer records the transfer initiation stage. This stage does not itself submit a request to KCB.
+5. **Authorised by — Executive Director:** the current ED office-holder inspects the checked batch and records the final internal authorisation decision. The ED cannot prepare, verify, perform the DIO check or initiate a bank transfer. ED authorisation is recorded with `bankRequestSent: false`.
+6. **Bank submission — separately authorised Finance operator:** after ED authorisation, a Finance bank operator submits the batch to KCB. The Gateway rejects the ED and all earlier participants from this separate bank-submission action.
 
-Every KCB Gateway operation also requires a verified Firebase ID token containing Firebase's `firebase.sign_in_second_factor` claim. A merely enrolled factor is insufficient: the current sign-in must have completed the second factor. The same gate applies to Finance users and any other officer accessing KCB bank-operation routes; absent proof is rejected with `KCB_BANK_OPERATIONS_2FA_REQUIRED`.
+Each stage is authenticated, attributed to a UID and timestamped in the batch and audit trail. The Gateway checks current office-holder authority for ED and DIO at action time, and rejects role reuse. The transfer snapshot and source records are revalidated before ED authorisation and again before bank submission.
 
-The Gateway enforces each stage server-side, not only in the interface. It records each officer UID and timestamp on the batch and writes separate audit events. The batch role register exposes the four roles distinctly. The approved transfer snapshot is revalidated at initiation and final authorisation; any changed row, amount, currency, source hash or beneficiary ciphertext blocks progression.
+Every KCB Gateway operation also requires a verified Firebase ID token containing Firebase's `firebase.sign_in_second_factor` claim. A merely enrolled factor is insufficient: the current sign-in must have completed the second factor. The payment access declaration and fresh verified email gate also apply. These controls do not replace KCB's own mandate, signing rules or bank-side authorisation process.
 
-This is an IRPA four-person control and does not replace KCB's own mandate, signing rules or any bank-side authorisation step required by the subscribed KCB product. A KCB request response is not proof of settlement; reconciliation remains separate. Existing UNKNOWN-state handling and no-automatic-retry behaviour remain in force.
+A KCB request response is not proof of settlement. Reconciliation remains separate. UNKNOWN outcomes must be resolved through controlled status enquiry/reconciliation; automatic retries are prohibited.
 
 ## Final transfer protection layer
 
