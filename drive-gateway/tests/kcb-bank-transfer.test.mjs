@@ -56,6 +56,10 @@ async function makeService({ config = {}, fetchImpl, now } = {}) {
   const env = {
     IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY: SECRET,
     resolvePaymentFinanceAuthority: async actor => String(actor?.uid || "").startsWith("finance-"),
+    resolvePaymentDioAuthority: async actor => String(actor?.uid || "").startsWith("dio-") ? ({
+      verified: true, current: true, authorityRole: "Director Internal Oversight",
+      authorityCapacity: "holder", authoritySourceRecordId: "appointment-dio-current"
+    }) : null,
     resolvePaymentStaffEmail: async uid => ({
       email: String(uid || "").replace(/^finance-/, "") + "@example.org",
       emailVerified: true,
@@ -202,7 +206,11 @@ test("prepares and checks a batch, records ED authorisation without initiating a
     actor: { uid: "finance-checker", email: "checker@example.org", emailVerified: true },
     batchId: prepared.batch.id, decision: "APPROVE", reason: "Independent second-person check"
   });
-  assert.equal(approved.batch.status, "APPROVED");
+  assert.equal(approved.batch.status, "AWAITING_DIO_CHECK");
+  const dio = { uid: "dio-current-holder", email: "dio@example.org", emailVerified: true };
+  const dioChecked = await service.oversightCheckBatch({ actor: dio, batchId: prepared.batch.id, decision: "APPROVE", reason: "DIO oversight check" });
+  assert.equal(dioChecked.batch.status, "APPROVED");
+  assert.equal(dioChecked.batch.dioCheckedByUid, dio.uid);
   const checker = { uid: "finance-checker", email: "checker@example.org", emailVerified: true };
   await assert.rejects(
     () => service.initiateBatch({ actor: checker, batchId: prepared.batch.id }),
@@ -247,6 +255,7 @@ test("all assigned payment officers receive stage notices and outstanding remind
   const { service, sentEmails } = await makeService({ now: () => instant });
   const maker = { uid: "finance-maker", email: "maker@example.org", emailVerified: true };
   const checker = { uid: "finance-checker", email: "checker@example.org", emailVerified: true };
+  const dio = { uid: "dio-current-holder", email: "dio@example.org", emailVerified: true };
   const initiator = { uid: "finance-initiator", email: "initiator@example.org", emailVerified: true };
   const prepared = await service.prepareBatch({ actor: maker, paymentSheetId: ID });
   assert.equal(sentEmails.length, 1);
@@ -257,6 +266,7 @@ test("all assigned payment officers receive stage notices and outstanding remind
   assert.equal(sentEmails.length, 2);
   await service.approveBatch({ actor: checker, batchId: prepared.batch.id, decision: "APPROVE" });
   assert.equal(sentEmails.length, 4);
+  await service.oversightCheckBatch({ actor: dio, batchId: prepared.batch.id, decision: "APPROVE" });
   await service.initiateBatch({ actor: initiator, batchId: prepared.batch.id });
   assert.equal(sentEmails.length, 7);
   const reminder = await service.dispatchOutstandingReminders({ actor: { uid: "finance-reviewer", email: "reviewer@example.org", emailVerified: true } });
