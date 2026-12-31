@@ -157,7 +157,7 @@ import { createExternalFormsRouter, runExternalFormReminders } from "./externalF
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
 import { createPaymentSheetAuthoriserResolver, createPaymentSheetAuthoriserEmailResolver, createPaymentSheetAuthoriserUidResolver } from "./paymentSheetAuthorisation.mjs";
-import { createPaymentSheetSelectedAuthorityVerifier } from "./paymentSheet.mjs";
+import { createPaymentSheetSelectedAuthorityVerifier, assertPaymentSheetAuthoriserMatchesSelectedAuthority } from "./paymentSheet.mjs";
 
 async function resolvePaymentSeniorFinanceVerifier(env,user,preparerUid) {
   const uid=String(user?.uid||"").trim();
@@ -1035,8 +1035,9 @@ async function createFeatureModuleContext(moduleName, env) {
     : null;
   const resolvePaymentSheetAuthoriser = moduleName === "payment-sheet"
     ? async (user, request) => {
-      await verifySelectedPaymentSheetAuthority({user,request});
-      return paymentSheetAuthoriserResolver(user);
+      const selected = await verifySelectedPaymentSheetAuthority({user,request});
+      const authoriser = await paymentSheetAuthoriserResolver(user);
+      return assertPaymentSheetAuthoriserMatchesSelectedAuthority(selected.session,authoriser);
     }
     : undefined;
   const resolvePaymentSheetAuthoriserEmail = moduleName === "payment-sheet"
