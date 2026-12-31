@@ -96,7 +96,7 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
   {error&&<p role="alert">{error}</p>}
   {record&&<>
    <h3>{record.title} · {record.period}</h3>
-   <p>Signing status: <strong>{record.status}</strong></p>
+   <p>Signing status: <strong>{record.status}</strong></p>{record.requesterAccessExpiresAt&&<p role="note">Temporary requester viewing access expires {new Date(record.requesterAccessExpiresAt).toLocaleString("en-GB")} (East Africa time). The Finance archive is retained permanently after this access expires.</p>}
    <p>Authoriser: <strong>{record.authoriserStatus==="ASSIGNED"?record.authoriserEmail:"No authoriser"}</strong></p>
    {record.canReassignAuthoriser&&<section aria-label="Select a Payment Sheet authoriser" style={{margin:"12px 0",padding:12,border:"1px solid var(--border)",borderRadius:8}}>
     <h3 style={{marginTop:0}}>Select authoriser</h3>
