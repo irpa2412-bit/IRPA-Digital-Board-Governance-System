@@ -342,30 +342,29 @@ export async function getAccessAuthoritySession(){
 export async function linkAdministratorToEmployee(employeeId){const uid=auth.currentUser?.uid;if(!uid)throw new Error("Administrator authentication is required.");const admin=await getRecord(COLLECTIONS.adminProfiles,uid);if(!admin?.active)throw new Error("An active Administrator identity is required.");if(!employeeId)throw new Error("An Employee Register record is required.");const employee=await getRecord(COLLECTIONS.employees,employeeId);if(!employee)throw new Error("The selected Employee Register record could not be found.");await updateDoc(doc(db,COLLECTIONS.employees,employeeId),{administratorUid:uid,administratorEmail:String(auth.currentUser?.email||"").trim().toLowerCase(),administratorLinkedAt:serverTimestamp(),updatedAt:serverTimestamp()});await writeAudit("LINK_ADMINISTRATOR_EMPLOYEE_IDENTITY",COLLECTIONS.employees,employeeId,{administratorUid:uid,administratorEmail:String(auth.currentUser?.email||"").trim().toLowerCase(),employeeNumber:employee.employeeNumber||null,employeeRole:employee.role||null});return{employeeId,employeeNumber:employee.employeeNumber||"",role:employee.role||"",administratorUid:uid};}
 
 export async function getCurrentSigningAuthorityRegisterEntries(){
- const uid=auth.currentUser?.uid;
- const email=String(auth.currentUser?.email||"").trim().toLowerCase();
+ const uid=String(auth.currentUser?.uid||"").trim();
  if(!uid)return[];
  const entries=[];
+ const seen=new Set();
  const collect=(record,sourceCollection)=>{
    if(!record)return;
+   const ownerUid=String(record.uid||record.authUid||record.userUid||record.id||"").trim();
+   if(ownerUid!==uid)return;
    const status=String(record.status||"").trim().toLowerCase();
    const employmentStatus=String(record.employmentStatus||"").trim().toLowerCase();
    const registrationStatus=String(record.registrationStatus||"").trim().toLowerCase();
    const active=["active","activated"].includes(status)||employmentStatus==="active"||registrationStatus==="activated";
-   if(active)entries.push({id:record.id||record.uid||uid,...record,sourceCollection});
+   const id=String(record.id||record.uid||uid);
+   const key=sourceCollection+":"+id;
+   if(active&&!seen.has(key)){seen.add(key);entries.push({...record,id,sourceCollection});}
  };
- collect(await runSignatureFirestore({operation:"getDoc",collectionPath:"members/[masked]",screen:"Signer Authority Register Lookup",userType:"logged-in signer"},()=>getRecord(COLLECTIONS.members,uid)).catch(()=>null),"members");
- collect(await runSignatureFirestore({operation:"getDoc",collectionPath:"employees/[masked]",screen:"Signer Authority Register Lookup",userType:"logged-in signer"},()=>getRecord(COLLECTIONS.employees,uid)).catch(()=>null),"employees");
- if(email){
-   const [memberSnap,employeeSnap]=await Promise.all([
-     runSignatureFirestore({operation:"getDocs",collectionPath:"members",screen:"Signer Authority Register Lookup",userType:"logged-in signer"},()=>getDocs(query(collection(db,COLLECTIONS.members),where("email","==",email)))).catch(()=>null),
-     runSignatureFirestore({operation:"getDocs",collectionPath:"employees",screen:"Signer Authority Register Lookup",userType:"logged-in signer"},()=>getDocs(query(collection(db,COLLECTIONS.employees),where("email","==",email)))).catch(()=>null)
-   ]);
-   memberSnap?.docs.forEach(x=>collect({id:x.id,...x.data()},"members"));
-   employeeSnap?.docs.forEach(x=>collect({id:x.id,...x.data()},"employees"));
+ for(const [collectionName,sourceCollection] of [[COLLECTIONS.members,"members"],[COLLECTIONS.employees,"employees"]]){
+   const direct=await runSignatureFirestore({operation:"getDoc",collectionPath:sourceCollection+"/[masked]",screen:"Signer Authority Register Lookup",userType:"logged-in signer"},()=>getRecord(collectionName,uid)).catch(()=>null);
+   collect(direct?{...direct,id:direct.id||uid}:null,sourceCollection);
+   const snap=await runSignatureFirestore({operation:"getDocs",collectionPath:sourceCollection,screen:"Signer Authority Register Lookup",userType:"logged-in signer"},()=>getDocs(query(collection(db,collectionName),where("uid","==",uid)))).catch(()=>null);
+   snap?.docs.forEach(item=>collect({id:item.id,...item.data()},sourceCollection));
  }
- const seen=new Set();
- return entries.filter(entry=>{const key=entry.sourceCollection+":"+entry.id;if(seen.has(key))return false;seen.add(key);return true;});
+ return entries;
 }
 
 
