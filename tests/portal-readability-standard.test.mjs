@@ -170,6 +170,8 @@ test("new shared text, form, table and action colour pairs meet WCAG AA", () => 
     ["#ffffff", "#075b9b"],
     ["#203e53", "#e7eff5"],
     ["#123d2c", "#ffffff"],
+    ["#ffffff", "#0f4a30"],
+    ["#123d2c", "#dcefe3"],
     ["#ffffff", "#155b3b"]
   ];
   for (const [foreground, background] of pairs) {
@@ -324,4 +326,30 @@ test("shared form-output readability repair is admitted only as the exact eight-
   assert.match(guard, /baselineLock\.packages\?\.\["node_modules\/tar"\]\?\.version === "8\.1\.0"/);
   assert.match(guard, /currentLock\.packages\?\.\["node_modules\/tar"\]\?\.version === "8\.2\.3"/);
   assert.match(guard, /packageLockSecurityPatchOnly/);
+});
+
+
+test("workspace pane ribbons keep their section title and action visible in both states across the shared portal shell", () => {
+  const sharedRibbonStyles = tokens.slice(tokens.indexOf("/* Shared portal ribbon visibility:"));
+  assert.ok(sharedRibbonStyles.length > 0, "Shared ribbon visibility styles must be present in the all-portal token layer.");
+  for (const fragment of [
+    "min-height: 56px !important",
+    "background: #e8f3ed !important",
+    "max-height: none !important",
+    "opacity: 1 !important",
+    "color: #123d2c !important",
+    "background: #123d2c !important",
+    "background: #0f4a30 !important",
+    "color: #ffffff !important",
+    "min-height: 44px !important",
+    "@media (max-width: 600px)"
+  ]) assert.ok(sharedRibbonStyles.includes(fragment), "Missing visible ribbon treatment: " + fragment);
+  for (const [foreground, background] of [
+    ["#123d2c", "#e8f3ed"],
+    ["#ffffff", "#123d2c"],
+    ["#ffffff", "#155b3b"],
+    ["#123d2c", "#ffffff"]
+  ]) {
+    assert.ok(contrast(foreground, background) >= 4.5, `${foreground} on ${background} must meet WCAG AA`);
+  }
 });
