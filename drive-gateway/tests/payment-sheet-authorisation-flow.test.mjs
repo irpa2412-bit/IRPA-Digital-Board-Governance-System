@@ -101,7 +101,7 @@ async function setup(data=record(),options={}){
   row.signatureStorageId=signature.id;
  }
  await meta.create("paymentSheets",ID,data);
- const service=createPaymentSheetService({meta,storage,env:options.env||{},resolvePaymentFinanceAuthority:async()=>true,now:()=>new Date("2026-12-27T09:00:00.000Z")});
+ const service=createPaymentSheetService({meta,storage,env:options.env||{},resolvePaymentFinanceAuthority:async()=>true,now:options.now||(()=>new Date("2026-12-27T09:00:00.000Z"))});
  return {meta,storage,service};
 
 }
@@ -480,6 +480,46 @@ test("Executive Director and DIO aliases cannot use the legacy PDF preparation e
  }
 });
 
+
+test("requester and authoriser access expires after 72 hours while Finance archive and audit remain permanent",async()=>{
+ let clock=new Date("2026-12-27T09:00:00.000Z");
+ const {meta,storage,service}=await setup(record({
+  signers:[{signerId:"row-1",signerName:"Temporary Access Signer",email:"one@example.org",status:"SIGNED",confirmed:true,flagged:false,amount:100000,currency:"TZS",paymentMethod:"bank_account",signedStorageId:"signed-one",signedHash:HASH}]
+ }),{now:()=>new Date(clock)});
+ const decision=await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ assert.equal(decision.allDecided,true);
+ const stored=await meta.get("paymentSheets",ID);
+ const expiry="2026-12-30T09:00:00.000Z";
+ assert.equal(stored.requesterAccessExpiresAt,expiry);
+ assert.equal(stored.authoriserAccessExpiresAt,expiry);
+ assert.ok(stored.audit.some(event=>event.event==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRY_SET"&&event.financeArchiveRetained===true));
+ assert.ok(stored.signers[0].paymentArchive.storageId);
+ const requester={uid:"requester-1"};
+ const authoriser={uid:"ed-1",email:"ed@example.org"};
+ await service.requesterOverview({id:ID,actor:requester});
+ await service.requesterSignedDocument({id:ID,signerId:"row-1",actor:requester});
+ await service.requesterPaymentDetailsDocument({id:ID,signerId:"row-1",actor:requester});
+ const authoriserView=await service.authorisationDocument({id:ID,actor:authoriser,authority});
+ assert.equal(authoriserView.task.readOnly,true);
+ assert.equal(authoriserView.task.rows[0].decision,"AUTHORISED");
+ const authoriserPdf=await service.authorisationDocumentPdf({id:ID,actor:authoriser,authority});
+ assert.ok(authoriserPdf.bytes.length>5);
+ clock=new Date("2026-12-30T09:00:00.001Z");
+ await assert.rejects(()=>service.requesterOverview({id:ID,actor:requester}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ await assert.rejects(()=>service.requesterSignedDocument({id:ID,signerId:"row-1",actor:requester}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ await assert.rejects(()=>service.requesterPaymentDetailsDocument({id:ID,signerId:"row-1",actor:requester}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ await assert.rejects(()=>service.authorisationDocument({id:ID,actor:authoriser,authority}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ await assert.rejects(()=>service.authorisationDocumentPdf({id:ID,actor:authoriser,authority}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ const financeTasks=await service.financeTasks({actor:{uid:"finance-1"}});
+ assert.equal(financeTasks.length,1);
+ assert.equal(financeTasks[0].readyRows,1);
+ const financePdf=await service.financePdf({id:ID,actor:{uid:"finance-1"}});
+ assert.ok(financePdf.length>5);
+ const retained=await meta.get("paymentSheets",ID);
+ assert.ok(await storage.get(retained.signers[0].paymentArchive.storageId));
+ assert.ok(retained.audit.some(event=>event.event==="PAYMENT_SHEET_FINANCE_ARCHIVE_ROUTED"));
+ assert.ok(retained.audit.some(event=>event.event==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRY_SET"));
+});
 
 test("Finance inbox tracks only Gateway-authorised archived rows and does not reveal payee particulars",async()=>{
  const {meta,service}=await setup(record({
