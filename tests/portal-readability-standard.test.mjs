@@ -339,6 +339,7 @@ test("workspace pane ribbons keep their section title and action visible in both
     "opacity: 1 !important",
     "color: #123d2c !important",
     "background: #123d2c !important",
+    "background: #0f4a30 !important",
     "color: #ffffff !important",
     "min-height: 44px !important",
     "@media (max-width: 600px)"
