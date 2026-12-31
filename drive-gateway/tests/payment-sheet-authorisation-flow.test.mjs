@@ -141,6 +141,19 @@ test("authoriser can decide only complete signed rows and records the authority 
  assert.equal(stored.audit.at(-1).event,"PAYMENT_SIGNER_AUTHORISED");
 });
 
+test("Finance handoff blocks authorised rows without verified requester and authoriser signature references",async()=>{
+ for(const missing of ["requester","authoriser"]){
+  const {meta,service}=await setup();
+  await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+  const stored=await meta.get("paymentSheets",ID);
+  if(missing==="requester")delete stored.requesterIdentity;
+  else stored.signers[0].authorisation.authoriserSignatureStorageId="missing-private-signature-asset";
+  await meta.update("paymentSheets",ID,stored);
+  assert.deepEqual(await service.financeTasks({actor:{uid:"finance-1"}}),[],missing+" signature reference must block Finance queue eligibility");
+  await assert.rejects(()=>service.financePdf({id:ID,actor:{uid:"finance-1"}}),error=>error.code==="PAYMENT_FINANCE_NO_READY_ROWS",missing+" signature reference must block Finance PDF/payment handoff");
+ }
+});
+
 test("Finance payment rows exclude rejected signers while audit appendices retain their decisions",async()=>{
  const {meta,service}=await setup(record({
   signers:[
