@@ -22,7 +22,6 @@ test("an unassigned authoriser never blocks payee invitations",async()=>{
   resolvePaymentSheetAuthoriserEmail:async()=>({authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"}),
   corsHeaders:()=>({}),paymentSheetEncryptionKey:secret,paymentSheetActualDataGate:async()=>false,
   appUrl:"https://irpa.example.org",
-  clock:()=>new Date(syntheticClock),
   mailer:{sendPaymentSheetLink:async message=>{mail.push(message);return{accepted:true};}}
  };
  await installRequesterSignatureProfile(meta,"ordinary-member","member@example.org");
@@ -79,6 +78,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   paymentSheetEncryptionKey:secret,
   paymentSheetActualDataGate:async()=>false,
   appUrl:"https://irpa.example.org",
+   clock:()=>new Date(syntheticClock),
   mailer:{sendPaymentSheetLink:async message=>{mail.push(structuredClone(message));if(message.kind==="requester-notice"&&failRequesterNoticeOnce){failRequesterNoticeOnce=false;return{accepted:false};}return{accepted:true};}},
   corsHeaders:()=>({})
  };
