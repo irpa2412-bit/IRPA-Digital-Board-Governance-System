@@ -1370,28 +1370,41 @@ async function createFeatureModuleContext(moduleName, env) {
       async list(collection, field, value, limit = 100) {
         const name = requireCollection(collection);
         const token = await getAdminToken();
-        const boundedLimit = Math.min(100, Math.max(1, Number(limit) || 100));
+        const boundedLimit = Math.min(5000, Math.max(1, Number(limit) || 100));
         let rows;
         if (field === undefined || field === null || String(field) === "") {
-          const response = await fetch(
-            `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(String(env.FIREBASE_PROJECT_ID || ""))}/databases/(default)/documents:runQuery`,
-            {
-              method: "POST",
-              headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-              body: JSON.stringify({ structuredQuery: {
-                from: [{ collectionId: name }],
-                limit: boundedLimit
-              }})
+          rows = [];
+          let cursor = null;
+          const pageSize = 100;
+          while (rows.length < boundedLimit) {
+            const pageLimit = Math.min(pageSize, boundedLimit - rows.length);
+            const structuredQuery = {
+              from: [{ collectionId: name }],
+              orderBy: [{ field: { fieldPath: "__name__" }, direction: "ASCENDING" }],
+              limit: pageLimit,
+              ...(cursor ? { startAt: { values: [{ referenceValue: cursor }], before: false } } : {})
+            };
+            const response = await fetch(
+              `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(String(env.FIREBASE_PROJECT_ID || ""))}/databases/(default)/documents:runQuery`,
+              {
+                method: "POST",
+                headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+                body: JSON.stringify({ structuredQuery })
+              }
+            );
+            if (!response.ok) {
+              const failure = new Error("Unable to list the allow-listed feature-module register.");
+              failure.status = response.status;
+              failure.code = "FEATURE_MODULE_LIST_FAILED";
+              throw failure;
             }
-          );
-          if (!response.ok) {
-            const failure = new Error("Unable to list the allow-listed feature-module register.");
-            failure.status = response.status;
-            failure.code = "FEATURE_MODULE_LIST_FAILED";
-            throw failure;
+            const page = (await response.json()).filter(item => item.document).map(item => item.document);
+            if (!page.length) break;
+            rows.push(...page);
+            const nextCursor = String(page[page.length - 1]?.name || "");
+            if (page.length < pageLimit || !nextCursor || nextCursor === cursor) break;
+            cursor = nextCursor;
           }
-          const result = await response.json();
-          rows = result.filter(item => item.document).map(item => item.document);
         } else {
           rows = await getFirestoreDocumentsByField(env, name, String(field), value, token, boundedLimit);
         }
