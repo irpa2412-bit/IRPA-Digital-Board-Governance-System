@@ -132,11 +132,12 @@ export async function handlePaymentSheetRoute(request,ctx){
       status:String(record.status||""),
       dataMode:String(record.dataMode||record.recordOrigin||""),
       temporaryAccessExpiresAt:authoriserExpiryFor(record),
-      rows:visible.map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),amount:row.amount,currency:row.currency,signedAt:row.signedAt||null,decision:row.status,decidedAt:row.authorisation?.decidedAt||row.decisionAt||null,canDecide:row.status==="SIGNED"}))
+      requesterIdentity:record.requesterIdentity?{name:record.requesterIdentity.name,title:record.requesterIdentity.title,email:record.requesterIdentity.email}:null,
+      rows:visible.map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),amount:row.amount,currency:row.currency,signedAt:row.signedAt||null,decision:row.status,decidedAt:row.authorisation?.decidedAt||row.decisionAt||null,authorisationComment:row.authorisation?.reason||row.rejectionReason||"",authoriserName:row.authorisation?.authoriserName||"",authoriserTitle:row.authorisation?.authoriserTitle||"",canDecide:row.status==="SIGNED"}))
      };
     })
     .filter(task=>task.rows.length>0&&(task.rows.some(row=>row.canDecide)||Number.isFinite(Date.parse(task.temporaryAccessExpiresAt||""))&&(ctx.clock?.()||new Date()).getTime()<Date.parse(task.temporaryAccessExpiresAt)));
-   return json({ok:true,authority:{role:authority.authorityRole,capacity:authority.capacity},tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
+   return json({ok:true,authority:{role:authority.authorityRole,capacity:authority.capacity,displayName:authority.displayName,appointmentTitle:authority.appointmentTitle},tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
     if(authoriserOpenMatch&&method!=="GET"){
     await requireFreshUser(ctx,request);
@@ -206,7 +207,7 @@ export async function handlePaymentSheetRoute(request,ctx){
    const profile=await ctx.firestore.get("signatureProfiles",String(user.uid));
    if(!profile||String(profile.uid||"")!==String(user.uid)||String(profile.email||"").trim().toLowerCase()!==String(user.email||"").trim().toLowerCase()||String(profile.status||"").toLowerCase()!=="active")throw fail("An active Signature Profile owned by the signed-in requester UID is required for the payment audit reference.",403,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_REQUIRED");
    const signatureUrl=String(profile.signatureUrl||"");
-   if(!/^data:image\\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(signatureUrl)||!/^[a-f0-9]{64}$/i.test(String(profile.signatureSha256||"")))throw fail("The requester's saved Signature Profile specimen is invalid.",403,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_INVALID");
+   if(!/^data:image[/]png;base64,[A-Za-z0-9+/]+={0,2}$/.test(signatureUrl)||!/^[a-f0-9]{64}$/i.test(String(profile.signatureSha256||"")))throw fail("The requester's saved Signature Profile specimen is invalid.",403,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_INVALID");
    const signatureBytes=Uint8Array.from(atob(signatureUrl.slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
    if(await sha256Hex(signatureBytes)!==String(profile.signatureSha256).toLowerCase())throw fail("The requester's saved Signature Profile hash does not match.",403,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_HASH_MISMATCH");
    const requesterIdentity={uid:String(user.uid),email:String(user.email).trim().toLowerCase(),name:requester.paymentSheetRequesterName,title:requester.paymentSheetRequesterTitle,sourceCollection:requester.paymentSheetRequesterSource};
