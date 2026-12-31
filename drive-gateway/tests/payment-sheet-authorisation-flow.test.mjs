@@ -43,7 +43,7 @@ test("Gateway authoriser PDF endpoint requires the authenticated current authori
   resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-1"?authority:null,corsHeaders:()=>({})};
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/authoriser/document.pdf",{headers:{Authorization:"Bearer signed-in"}}),ctx);
  assert.equal(response.status,200);assert.equal(response.headers.get("content-type"),"application/pdf");assert.match(response.headers.get("access-control-expose-headers")||"",/x-document-sha256/i);
- const pdf=await PDFDocument.load(new Uint8Array(await response.arrayBuffer()));assert.equal(pdf.getPageCount(),5);
+ const pdf=await PDFDocument.load(new Uint8Array(await response.arrayBuffer()));assert.equal(pdf.getPageCount(),7,"requester and pending authoriser reference pages are appended after the signed payee pages");
 });
 
 test("legacy per-row authoriser notice resend route is retired",async()=>{
