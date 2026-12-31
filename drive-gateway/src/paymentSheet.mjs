@@ -693,6 +693,24 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     }
     return {eligible:true,ready:handoffStatus==="READY_FOR_PAYMENT",handoffStatus,modified};
   };
+  const verifyFinanceIdentityReferences=async record=>{
+    const requester=record?.requesterIdentity;
+    if(!requester||String(requester.uid||"")!==String(record.requesterUid||"")||String(requester.signatureProfileUid||"")!==String(requester.uid||"")||!clean(requester.name)||!clean(requester.title)||!requester.signatureStorageId||!/^[a-f0-9]{64}$/i.test(String(requester.signatureHash||"")))return {complete:false,reason:"REQUESTER_IDENTITY_REFERENCE_MISSING"};
+    const validSignaturePng=async(storageId,hash)=>{
+      try{
+        const bytes=await privateGet(storageId),header=[137,80,78,71,13,10,26,10];
+        return bytes instanceof Uint8Array&&bytes.length>=24&&header.every((value,index)=>bytes[index]===value)&&await sha256Hex(bytes)===String(hash).toLowerCase();
+      }catch{return false;}
+    };
+    if(!await validSignaturePng(requester.signatureStorageId,requester.signatureHash))return {complete:false,reason:"REQUESTER_SIGNATURE_REFERENCE_INVALID"};
+    const decisions=(record.signers||[]).filter(row=>["AUTHORISED","REJECTED"].includes(String(row?.authorisation?.decision||"")));
+    for(const row of decisions){
+      const evidence=row.authorisation;
+      if(String(evidence.decision)!==String(row.status)&&row.status!=="PAID"||!clean(evidence.authoriserName)||!clean(evidence.authoriserTitle)||String(evidence.signatureProfileUid||"")!==String(evidence.actorUid||"")||!evidence.authoriserSignatureStorageId||!/^[a-f0-9]{64}$/i.test(String(evidence.authoriserSignatureHash||"")))return {complete:false,reason:"AUTHORISER_IDENTITY_REFERENCE_MISSING"};
+      if(!await validSignaturePng(evidence.authoriserSignatureStorageId,evidence.authoriserSignatureHash))return {complete:false,reason:"AUTHORISER_SIGNATURE_REFERENCE_INVALID"};
+    }
+    return {complete:true,reason:null};
+  };
   const appendPaymentIdentityReferencePages=async(pdf,record,{authority=null,includePendingAuthoriser=false}={})=>{
     const regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
     const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),rule=rgb(.68,.76,.71);
@@ -1953,10 +1971,24 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const records=await meta.list("paymentSheets");
       const tasks=[];
       for(const record of (Array.isArray(records)?records:[]).filter(item=>item?.documentType==="PAYMENT_SHEET"&&item?.designatedFinanceOffice==="Finance"&&isStructuredPaymentSheet(item)&&Array.isArray(item.signers))) {
+        const candidateRows=record.signers.filter(row=>row.status==="AUTHORISED"&&row.confirmed===true&&row.flagged!==true);
+        if(!candidateRows.length)continue;
+        const total=(rows)=>rows.reduce((sum,row)=>sum+(Number.isFinite(Number(row.amount))?Number(row.amount):0),0);
+        const identityCheck=await verifyFinanceIdentityReferences(record);
+        if(!identityCheck.complete){
+          tasks.push({
+            id:record.id,title:record.title,period:record.period,status:record.status,createdAt:record.createdAt||null,
+            currency:record.currency||"TZS",authorisedRows:candidateRows.length,readyRows:0,awaitingMobileVerificationRows:0,
+            blockedIdentityReferenceRows:candidateRows.length,totalAuthorisedAmount:total(candidateRows),totalReadyAmount:0,
+            identityReferenceComplete:false,identityReferenceBlockReason:identityCheck.reason,
+            financeHandoffStatus:"BLOCKED_IDENTITY_REFERENCE",handoffStatus:"BLOCKED_IDENTITY_REFERENCE",
+            destinationOffice:"Finance",destinationQueue:"AUTHORISED_PAYMENT_SHEETS"
+          });
+          continue;
+        }
         const authorisedRows=[],readyRows=[];
         let modified=false,awaitingMobileVerificationRows=0;
-        for(const row of record.signers){
-          if(row.status!=="AUTHORISED"||row.confirmed!==true||row.flagged===true)continue;
+        for(const row of candidateRows){
           const verification=await verifyFinanceArchive(record,row);
           if(!verification.eligible)continue;
           if(verification.modified)modified=true;
@@ -1965,12 +1997,12 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         }
         if(modified)await saveRecord(record);
         if(!authorisedRows.length)continue;
-        const total=(rows)=>rows.reduce((sum,row)=>sum+(Number.isFinite(Number(row.amount))?Number(row.amount):0),0);
         const handoffStatus=readyRows.length&&awaitingMobileVerificationRows?"PARTIALLY_READY":readyRows.length?"READY_FOR_PAYMENT":"AWAITING_MOBILE_VERIFICATION";
         tasks.push({
           id:record.id,title:record.title,period:record.period,status:record.status,createdAt:record.createdAt||null,
           currency:record.currency||"TZS",authorisedRows:authorisedRows.length,readyRows:readyRows.length,
-          awaitingMobileVerificationRows,totalAuthorisedAmount:total(authorisedRows),totalReadyAmount:total(readyRows),
+          awaitingMobileVerificationRows,blockedIdentityReferenceRows:0,identityReferenceComplete:true,
+          totalAuthorisedAmount:total(authorisedRows),totalReadyAmount:total(readyRows),
           financeHandoffStatus:handoffStatus,handoffStatus,destinationOffice:"Finance",destinationQueue:"AUTHORISED_PAYMENT_SHEETS"
         });
       }
@@ -1980,6 +2012,10 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const record=await getRecord(id);
       const financeAuthorized=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
       if(financeAuthorized!==true)throw fail("Finance payment PDF access is restricted to the designated Finance office for this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+      if(isStructuredPaymentSheet(record)){
+        const identityCheck=await verifyFinanceIdentityReferences(record);
+        if(!identityCheck.complete)throw fail("Finance payment is blocked until requester and authoriser names, official titles and saved signature references are complete and verified.",409,"PAYMENT_FINANCE_IDENTITY_REFERENCE_REQUIRED");
+      }
       const rows=[];
       let modified=false;
       for(const row of record.signers||[]) {
