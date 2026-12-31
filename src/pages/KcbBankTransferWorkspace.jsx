@@ -94,7 +94,7 @@ export default function KcbBankTransferWorkspace(){
     <span>I have read and acknowledge this payment operations declaration. I understand it applies to my payment duties and that my acknowledgement is recorded in the IRPA audit trail.</span>
    </label>
    <div className="form-actions"><button type="button" disabled={!declarationAccepted||!accessDeclaration?.version||loading||busy==="declaration"} onClick={acknowledgeDeclaration}>{busy==="declaration"?"Sending declaration copy…":"Acknowledge and email me a copy"}</button></div>
-   <p className="table-subtext">The declaration email is informational and does not grant payment authority. Payment actions remain restricted to the authenticated officer’s verified authority. Every batch requires three separate Finance officers followed by the current Executive Director office-holder’s final vote.</p>
+   <p className="table-subtext">The declaration email is informational and does not grant payment authority. Payment actions remain restricted to the authenticated officer’s verified authority. Every batch requires a Finance preparer, a different senior Finance verifier, an independent DIO check, a separate Finance transfer initiation, and the current ED office-holder’s final internal authorisation. A separate authorised Finance bank operator performs any subsequent bank submission.</p>
   </div> : <>
   <div className="dashboard-grid">
    <div className="stat-card"><span>Bank</span><strong>KCB Tanzania</strong><small>KCB BUNI business integration</small></div>
