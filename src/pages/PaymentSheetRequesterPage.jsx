@@ -96,7 +96,7 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
   {error&&<p role="alert">{error}</p>}
   {record&&<>
    <h3>{record.title} · {record.period}</h3>
-   <p>Signing status: <strong>{record.status}</strong></p>{record.requesterAccessExpiresAt&&<p role="note">Temporary requester viewing access expires {new Date(record.requesterAccessExpiresAt).toLocaleString("en-GB")} (East Africa time). The Finance archive is retained permanently after this access expires.</p>}
+   <p>Signing status: <strong>{record.status}</strong></p>{record.requesterAccessExpiresAt&&<p role="note">Temporary requester viewing access expires {new Date(record.requesterAccessExpiresAt).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam",dateStyle:"medium",timeStyle:"short"})} (East Africa time). The Finance archive is retained permanently after this access expires.</p>}
    <p>Authoriser: <strong>{record.authoriserStatus==="ASSIGNED"?record.authoriserEmail:"No authoriser"}</strong></p>
    {record.canReassignAuthoriser&&<section aria-label="Select a Payment Sheet authoriser" style={{margin:"12px 0",padding:12,border:"1px solid var(--border)",borderRadius:8}}>
     <h3 style={{marginTop:0}}>Select authoriser</h3>
@@ -120,7 +120,7 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
      <tbody>{(record.rows||[]).map(row=><tr key={row.signerId} data-testid={"requester-row-"+row.signerId}>
       <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signerName}</td>
       <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="PAID"?"Paid":row.status==="AUTHORISED"?"Authorised":row.status==="REJECTED"?"Rejected":row.status==="SIGNED"?"Signed":row.status==="SENT"?"Sent":"Pending"}</td>
-      <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signedAt||"—"}{row.status==="REJECTED"&&row.rejectionReason&&<p style={{margin:"4px 0 0",fontSize:12}}>Reason: {row.rejectionReason}</p>}{row.authorisation&&<p style={{margin:"4px 0 0",fontSize:12}}>Decision recorded {new Date(row.authorisation.decidedAt).toLocaleString("en-GB")}</p>}</td>
+      <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signedAt||"—"}{row.status==="REJECTED"&&row.rejectionReason&&<p style={{margin:"4px 0 0",fontSize:12}}>Reason: {row.rejectionReason}</p>}{row.authorisation&&<p style={{margin:"4px 0 0",fontSize:12}}>Decision recorded {new Date(row.authorisation.decidedAt).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam",dateStyle:"medium",timeStyle:"short"})}</p>}</td>
       <td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.requesterSignedDocumentAvailable?<div style={{display:"grid",gap:6}}>
        <button type="button" style={button} onClick={()=>download(row,"signed")}>Download signed document</button>
        {row.requesterPaymentDetailsAvailable&&<button type="button" style={button} onClick={()=>download(row,"details")}>Download Gateway payment details</button>}
