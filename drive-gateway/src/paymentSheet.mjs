@@ -1491,12 +1491,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     },
     async createStructured({input,requester,requesterIdentity,requesterSignature,authoriserResolution=null}) {
       if(!requester?.uid||String(requester.uid)!==String(input?.requesterUid))throw fail("Requester identity mismatch.",403);
-      const requesterName=clean(requesterIdentity?.name),requesterTitle=clean(requesterIdentity?.title),requesterEmail=clean(requesterIdentity?.email).toLowerCase();
-      if(String(requesterIdentity?.uid||"")!==String(requester.uid)||requesterEmail!==clean(requester.email).toLowerCase()||!requesterName||!requesterTitle)throw fail("A verified Employee/Member Register name, official title, UID and email are required for the requester audit reference.",409,"PAYMENT_SHEET_REQUESTER_IDENTITY_UNAVAILABLE");
-      if(String(requesterSignature?.profileUid||"")!==String(requester.uid)||!/^data:image[/]png;base64,[A-Za-z0-9+/]+={0,2}$/.test(String(requesterSignature?.value||""))||!/^[a-f0-9]{64}$/i.test(String(requesterSignature?.sha256||"")))throw fail("The requester's active Signature Profile specimen is required for the payment audit reference.",403,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_INVALID");
-      const requesterSignatureBytes=Uint8Array.from(atob(String(requesterSignature.value).slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
-      const requesterSignatureHash=await sha256Hex(requesterSignatureBytes);
-      if(requesterSignatureHash!==String(requesterSignature.sha256).toLowerCase())throw fail("The requester Signature Profile PNG failed SHA-256 verification.",403,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_HASH_MISMATCH");
+
       if(input?.documentType!=="PAYMENT_SHEET")throw fail("Payment-sheet workflow must be explicitly selected.",422,"PAYMENT_SHEET_TYPE_REQUIRED");
       const declaration=input?.paymentSheetDeclaration,requiredDeclarationText="I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.";
       if(declaration?.accepted!==true||declaration.version!==STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION||declaration.text!==requiredDeclarationText||String(declaration.actorUid||"")!==String(requester.uid)||!Number.isFinite(Date.parse(String(declaration.acceptedAt||""))))throw fail("The authenticated requester must accept the Payment Sheet declaration before creation.",422,"PAYMENT_SHEET_DECLARATION_REQUIRED");
@@ -1534,6 +1529,12 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const totalAmountMinorUnits=signers.reduce((sum,row)=>sum+BigInt(row.amountMinorUnits),0n);
       if(totalAmountMinorUnits>1000000000000000n)throw fail("Calculated payment-sheet total is outside the allowed range.",422,"PAYMENT_SHEET_AMOUNT_INVALID");
       const totalAmount=Number(totalAmountMinorUnits)/100;
+      const requesterName=clean(requesterIdentity?.name),requesterTitle=clean(requesterIdentity?.title),requesterEmail=clean(requesterIdentity?.email).toLowerCase();
+      if(String(requesterIdentity?.uid||"")!==String(requester.uid)||requesterEmail!==clean(requester.email).toLowerCase()||!requesterName||!requesterTitle)throw fail("A verified Employee/Member Register name, official title, UID and email are required for the requester audit reference.",409,"PAYMENT_SHEET_REQUESTER_IDENTITY_UNAVAILABLE");
+      if(String(requesterSignature?.profileUid||"")!==String(requester.uid)||!/^data:image[/]png;base64,[A-Za-z0-9+/]+={0,2}$/.test(String(requesterSignature?.value||""))||!/^[a-f0-9]{64}$/i.test(String(requesterSignature?.sha256||"")))throw fail("The requester's active Signature Profile specimen is required for the payment audit reference.",403,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_INVALID");
+      const requesterSignatureBytes=Uint8Array.from(atob(String(requesterSignature.value).slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
+      const requesterSignatureHash=await sha256Hex(requesterSignatureBytes);
+      if(requesterSignatureHash!==String(requesterSignature.sha256).toLowerCase())throw fail("The requester Signature Profile PNG failed SHA-256 verification.",403,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_HASH_MISMATCH");
       const pdf=await PDFDocument.create({updateMetadata:false}),page=pdf.addPage([612,792]),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
       const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),rule=rgb(.68,.76,.71),green=rgb(.91,.95,.92),white=rgb(1,1,1);
       const drawHeader=(target,targetFont,targetBold)=>{
