@@ -70,7 +70,21 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
  useEffect(()=>{const unsubscribe=onAuthStateChanged(auth,user=>{void refresh(user);});return ()=>{unsubscribe();refreshSequence.current++;Object.values(documentUrlsRef.current).forEach(url=>URL.revokeObjectURL(url));documentUrlsRef.current={};};},[refresh]);
  const update=(sheetId,signerId,field,value)=>{
   setReviewTaskId("");
-  if(field==="decision"){setConfirmedSignature("");setSignaturePadOpen(false);}
+  if(field==="decision"){
+   setConfirmedSignature("");setSignaturePadOpen(false);setError("");
+   setDecisions(old=>{
+    const current={...(old[sheetId]||{})};
+    const previousSelection=Object.entries(current).some(([id,row])=>id!==signerId&&Boolean(row?.decision));
+    if(value){
+     for(const id of Object.keys(current))if(id!==signerId&&current[id]?.decision)current[id]={...current[id],decision:"",reason:""};
+    }
+    current[signerId]={...(current[signerId]||{decision:"",reason:""}),decision:value,reason:value?current[signerId]?.reason||"":""};
+    if(value&&previousSelection)setMessage("Only one signed payee row may be selected at a time. The previous row selection was cleared; confirm your saved signature for this row.");
+    else setMessage("");
+    return {...old,[sheetId]:current};
+   });
+   return;
+  }
   setDecisions(old=>({...old,[sheetId]:{...(old[sheetId]||{}),[signerId]:{...(old[sheetId]?.[signerId]||{decision:"",reason:""}),[field]:value}}}));
  };
  const review=task=>{
