@@ -1280,6 +1280,14 @@ async function createFeatureModuleContext(moduleName, env) {
           authority?.authorityCapacity !== "holder") return null;
       return authority;
     },
+    resolvePaymentDioAuthority: async user => {
+      const authority = await verifyGatewaySigningAuthority(env, user, "Director Internal Oversight");
+      if (authority?.verified !== true || authority?.current !== true ||
+          authority?.authorityRole !== "Director Internal Oversight" ||
+          authority?.authorityCapacity !== "holder" ||
+          !String(authority?.authoritySourceRecordId || "").trim()) return null;
+      return authority;
+    },
     resolvePaymentStaffEmail: async uid => {
       const account = await getFirebaseAuthUserByUid(env, String(uid || ""));
       const email = String(account?.email || "").trim().toLowerCase();
