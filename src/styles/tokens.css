@@ -1386,3 +1386,9 @@ html body #root .app-shell :is(.content-area, .dashboard-content-area) button.ir
     white-space: normal !important;
   }
 }
+
+html body #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar:hover {
+  background: #0f4a30 !important;
+  background-color: #0f4a30 !important;
+  border-color: #d6a52c !important;
+}
