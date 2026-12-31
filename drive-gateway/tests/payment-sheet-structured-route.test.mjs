@@ -553,3 +553,22 @@ test("a Payment Sheet can be created without preselecting an authoriser",async()
  assert.deepEqual(await meta.list("paymentSheets").then(rows=>rows.map(row=>row.id)),[created.id]);
  assert.equal(mail.length,0,"no authoriser notification is sent during creation");
 });
+
+test("structured Payment Sheet creation fails closed without the requester's active Signature Profile",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),secret=Buffer.alloc(32,10).toString("base64url");
+ const ctx={
+  firestore:meta,storage,
+  authenticate:async()=>({uid:"requester-uid",email:"requester@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentSheetRequester:async()=>({active:true,role:"IT Specialist",sourceCollection:"employees",displayName:"Synthetic Requester",appointmentTitle:"IT Specialist"}),
+  paymentSheetEncryptionKey:secret,paymentSheetActualDataGate:async()=>false,corsHeaders:()=>({})
+ };
+ const declaration={accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:"2026-12-27T06:00:00.000Z",actorUid:"requester-uid"};
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/structured",{
+  method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"requester-uid",title:"Field allowance",period:"December 2026",ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",paymentSheetDeclaration:declaration,signers:[{email:"payee@example.org",paymentMethod:"bank_account",dailyAmount:30000,days:2}]})
+ }),ctx);
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).code,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_REQUIRED");
+ assert.deepEqual(await meta.list("paymentSheets"),[],"no payment sheet is created without verified requester signature evidence");
+});
