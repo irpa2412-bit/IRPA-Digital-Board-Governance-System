@@ -55,7 +55,8 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   "two-uid":{uid:"two-uid",email:"two@example.org",emailVerified:true},
   "ed-uid":{uid:"ed-uid",email:"ed@example.org",emailVerified:true},
   "delegate-uid":{uid:"delegate-uid",email:"delegate@example.org",emailVerified:true},
-  "dio-uid":{uid:"dio-uid",email:"dio@example.org",emailVerified:true}
+  "dio-uid":{uid:"dio-uid",email:"dio@example.org",emailVerified:true},
+  "finance-uid":{uid:"finance-uid",email:"finance@example.org",emailVerified:true}
  };
  const authority={uid:"ed-uid",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid",delegationId:null,displayName:"Synthetic Executive Director",appointmentTitle:"Executive Director"};
  let delegationActive=true;
@@ -69,6 +70,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   resolvePaymentSheetRequester:async user=>user?.registeredRole?{active:true,role:user.registeredRole,sourceCollection:user.registerSourceCollection||"employees",displayName:"Synthetic Requester",appointmentTitle:user.registeredRole}:{active:false},
   resolvePaymentSheetAuthoriserEmail:async email=>email==="ed@example.org"?{authorised:true,status:"ASSIGNED",uid:"ed-uid",email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-uid"}:email==="delegate@example.org"?{authorised:true,status:"ASSIGNED",uid:"delegate-uid",email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"},
   resolvePaymentOversightAuthority:async user=>user?.uid==="ed-uid"?"Executive Director":user?.uid==="dio-uid"?"Director Internal Oversight":null,
+  resolvePaymentFinanceAuthority:async user=>user?.uid==="finance-uid",
     resolvePaymentSheetAuthoriser:async user=>user?.uid==="ed-uid"?authority:user?.uid==="delegate-uid"&&delegationActive?{uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation",displayName:"Synthetic Delegate",appointmentTitle:"Programme Officer"}:null,
   resolvePaymentSheetAuthoriserUid:async uid=>!delegationActive?null:uid==="delegate-uid"?{uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:uid==="ed-uid"?authority:null,
   resolvePaymentSheetAuthoriserEmail:async email=>String(email||"").toLowerCase()==="ed@example.org"?{authorised:true,email:"ed@example.org",uid:"ed-uid",authorityRole:"Executive Director",edUid:"ed-uid",delegationId:null}:String(email||"").toLowerCase()==="delegate@example.org"?{authorised:true,email:"delegate@example.org",uid:"delegate-uid",authorityRole:"ED Delegate",capacity:"DELEGATE",edUid:"ed-uid",delegationId:"synthetic-delegation"}:{authorised:false,email:String(email||"").toLowerCase(),reasonCode:"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"},
@@ -202,6 +204,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   });
   assert.equal(particulars.status,200);
   const particularData=await particulars.json();
+  const expectedRequesterNoticeStatus=failRequesterNoticeOnce?"FAILED":"SENT";
   const signed=await call("/api/payment-sheets/"+sheetId+"/signers/"+row.signerId+"/sign",{
    method:"POST",user:null,body:{sessionToken:openedData.signer.sessionToken,signature:{type:"typed",value:"Verified Signer "+(index+1)},consent:true,confirmParticulars:true,particularsVersion:particularData.particularsVersion}
   });
@@ -209,7 +212,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   assert.equal((await signed.json()).status,"SIGNED");
   const signedRecord=await meta.get("paymentSheets",sheetId);
   const persistedNotice=signedRecord.signers.find(item=>item.signerId===row.signerId)?.requesterNotice;
-  assert.equal(persistedNotice?.status,"SENT","the SMTP acceptance result is retained against the signed payee row");
+  assert.equal(persistedNotice?.status,expectedRequesterNoticeStatus,"the SMTP result is retained against the signed payee row without undoing the signature");
   assert.equal(persistedNotice?.attempts,1);
   const requesterNotice=mail.filter(item=>item.kind==="requester-notice"&&item.email==="requester@example.org").at(-1);
   assert.ok(requesterNotice,"payee signing notifies the requester");
@@ -311,6 +314,17 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   current=await meta.get("paymentSheets",sheetId);
   assert.deepEqual(current.compiledAuthorisedSignerIds,[firstId]);
   assert.equal(await sha256Hex(afterFirstCompiledBytes),current.compiledSheetHash);
+
+  const financeQueueResponse=await call("/api/payment-sheets/finance-tasks",{user:"finance-uid"});
+  assert.equal(financeQueueResponse.status,200,"the registered Finance account can open its authorised Payment Sheet box");
+  const financeQueueData=await financeQueueResponse.json();
+  const financeQueueEntry=financeQueueData.tasks.find(task=>task.id===sheetId);
+  assert.ok(financeQueueEntry,"the authorised sheet is visible in Finance's AUTHORIZED_PAYMENT_SHEETS queue");
+  assert.equal(financeQueueEntry.destinationOffice,"Finance");
+  assert.equal(financeQueueEntry.destinationQueue,"AUTHORISED_PAYMENT_SHEETS");
+  assert.equal(financeQueueEntry.authorisedRows,1);
+  assert.equal(financeQueueEntry.readyRows,1);
+  assert.equal(financeQueueEntry.financeHandoffStatus,"READY_FOR_PAYMENT","the archived, hash-verified bank-transfer row reaches Finance ready status");
   
  const secondId=await signRow({index:1,user:"two-uid",email:"two@example.org"});
  assert.equal(mail.filter(item=>item.kind==="payment-sheet-signed-row-authoriser-notice").length,0,"later payee signatures do not trigger automatic authoriser notices");
@@ -348,6 +362,17 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(current.signers[1].rejectionReason,"Supporting particulars need correction.");
  assert.ok(current.audit.some(event=>event.event==="PAYMENT_SIGNER_AUTHORISED"&&event.signerId===firstId));
  assert.ok(current.audit.some(event=>event.event==="PAYMENT_SIGNER_REJECTED"&&event.signerId===secondId));
+ const returnedInboxAfterDecision=await call("/api/payment-sheets/requester-tasks");
+ assert.equal(returnedInboxAfterDecision.status,200);
+ const returnedTaskAfterDecision=(await returnedInboxAfterDecision.json()).tasks.find(task=>task.id===sheetId);
+ assert.ok(returnedTaskAfterDecision,"the same requester inbox keeps the sheet after the authoriser rejects one payee row");
+ assert.equal(returnedTaskAfterDecision.rows.find(row=>row.signerId===secondId)?.status,"REJECTED");
+ assert.equal(returnedTaskAfterDecision.rows.find(row=>row.signerId===secondId)?.requesterNoticeStatus,"SENT");
+ const rejectedRowInRequesterRegister=await call("/api/payment-sheets/"+sheetId+"/collection",{user:"requester-uid"});
+ assert.equal(rejectedRowInRequesterRegister.status,200);
+ const requesterAfterRejectionData=await rejectedRowInRequesterRegister.json();
+ assert.equal(requesterAfterRejectionData.rows.find(row=>row.signerId===secondId)?.status,"REJECTED");
+ assert.equal(requesterAfterRejectionData.rows.find(row=>row.signerId===secondId)?.rejectionReason,"Supporting particulars need correction.");
  const finalCompiled=await call("/api/payment-sheets/"+sheetId+"/compiled.pdf");
  assert.equal(finalCompiled.status,200);
  const finalCompiledBytes=new Uint8Array(await finalCompiled.arrayBuffer());
@@ -604,9 +629,20 @@ test("signed Payment Sheets stay visible in the authenticated requester inbox an
    {signerId:"row-two",signerName:"Payee Two",status:"SENT",confirmed:false,flagged:false}
   ]
  });
+ // Simulate a signed sheet created before requesterNotice metadata and retry support existed.
+ const legacyStored=await storage.put({path:"payment-sheets/legacy-sheet-12345678/signers/legacy-row/signed.pdf",bytes:signedBytes,contentType:"application/pdf"});
+ await meta.create("paymentSheets","legacy-sheet-12345678",{
+  id:"legacy-sheet-12345678",documentType:"PAYMENT_SHEET",requesterUid:"requester-1",documentOwnerUid:"requester-1",
+  requesterEmail:"requester@example.org",ownerCollectionEmail:"requester@example.org",
+  title:"Earlier signed allowance",period:"November 2026",status:"IN_PROGRESS",authoriserStatus:"NOT_ASSIGNED",
+  requesterAccessExpiresAt:null,audit:[],
+  signers:[{signerId:"legacy-row",signerName:"Earlier Payee",status:"SIGNED",confirmed:true,flagged:false,signedAt:"2026-11-30T10:00:00.000Z",signedStorageId:legacyStored.id,signedHash}]
+ });
  let acceptReturnNotice=false;
  const ctx={
-  firestore:meta,storage,paymentSheetEncryptionKey:secret,
+  firestore:meta,
+  storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  paymentSheetEncryptionKey:secret,
   authenticate:async request=>({uid:request.headers.get("x-test-uid")||"requester-1",email:request.headers.get("x-test-email")||"requester@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
   appUrl:"https://irpa.example.org",paymentSheetActualDataGate:async()=>false,corsHeaders:()=>({}),
@@ -616,11 +652,16 @@ test("signed Payment Sheets stay visible in the authenticated requester inbox an
  const inbox=await call("/api/payment-sheets/requester-tasks");
  assert.equal(inbox.status,200);
  const inboxData=await inbox.json();
- assert.equal(inboxData.tasks.length,1,"the requester can discover the sheet without relying on email delivery");
- assert.equal(inboxData.tasks[0].id,"test-sheet-12345678");
- assert.equal(inboxData.tasks[0].pendingAuthorisationRows,1);
- assert.equal(inboxData.tasks[0].rows[0].requesterNoticeStatus,"FAILED");
- assert.equal(inboxData.tasks[0].rows[0].canRetryRequesterNotice,true);
+ assert.equal(inboxData.tasks.length,2,"the inbox shows both a failed-notice sheet and a pre-fix signed sheet");
+ const currentTask=inboxData.tasks.find(task=>task.id==="test-sheet-12345678");
+ assert.ok(currentTask,"the new-format signed Payment Sheet is discoverable without email");
+ assert.equal(currentTask.pendingAuthorisationRows,1);
+ assert.equal(currentTask.rows[0].requesterNoticeStatus,"FAILED");
+ assert.equal(currentTask.rows[0].canRetryRequesterNotice,true);
+ const legacyTask=inboxData.tasks.find(task=>task.id==="legacy-sheet-12345678");
+ assert.ok(legacyTask,"a signed sheet created before this repair is discoverable from its original persisted requester identity and signed-row fields");
+ assert.equal(legacyTask.rows[0].requesterNoticeStatus,"NOT_RECORDED","older signed rows do not require the new notice metadata field");
+ assert.equal(legacyTask.rows[0].canRetryRequesterNotice,true,"the requester can recover its return notice without recreating or changing the signed record");
  const otherInbox=await call("/api/payment-sheets/requester-tasks",{uid:"someone-else"});
  assert.equal((await otherInbox.json()).tasks.length,0,"requester inbox results are scoped to the authenticated requester UID");
  const retried=await call("/api/payment-sheets/test-sheet-12345678/requester-notices/row-one/retry",{method:"POST",uid:"someone-else"});
@@ -633,11 +674,18 @@ test("signed Payment Sheets stay visible in the authenticated requester inbox an
  acceptReturnNotice=true;
  const ownRetry=await call("/api/payment-sheets/test-sheet-12345678/requester-notices/row-one/retry",{method:"POST"});
  assert.equal(ownRetry.status,200);
- assert.equal(mail.length,2);
+ const legacyRetry=await call("/api/payment-sheets/legacy-sheet-12345678/requester-notices/legacy-row/retry",{method:"POST"});
+ assert.equal(legacyRetry.status,200,"a pre-fix signed row can be recovered by the authenticated requester without changing its signed evidence");
+ const legacySaved=await meta.get("paymentSheets","legacy-sheet-12345678");
+ assert.equal(legacySaved.signers[0].requesterNotice.status,"SENT");
+ assert.equal(legacySaved.signers[0].requesterNotice.attempts,1);
+ assert.equal(mail.length,3);
  assert.equal(mail[0].kind,"requester-notice");
  assert.equal(mail[1].email,"requester@example.org");
  const route=new URL(mail[1].link);
  assert.equal(route.searchParams.get("paymentRequesterSheet"),"test-sheet-12345678");
+ const legacyRoute=new URL(mail[2].link);
+ assert.equal(legacyRoute.searchParams.get("paymentRequesterSheet"),"legacy-sheet-12345678");
  const saved=await meta.get("paymentSheets","test-sheet-12345678");
  assert.equal(saved.signers[0].requesterNotice.status,"SENT");
  assert.equal(saved.signers[0].requesterNotice.attempts,3);
