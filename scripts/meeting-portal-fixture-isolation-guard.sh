@@ -796,6 +796,7 @@ const readabilityOnlyFiles = new Set([
   ".github/workflows/pdf-esignature-tests.yml",
   ".github/workflows/portal-navigation-regression.yml",
   ".github/workflows/readability-release-gate.yml",
+  ".github/workflows/cross-portal-viewport-matrix.yml",
   "package.json",
   "src/App.jsx",
   "src/styles/portal-readability-standard.css",
