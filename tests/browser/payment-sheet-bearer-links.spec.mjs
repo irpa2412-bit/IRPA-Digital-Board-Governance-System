@@ -83,8 +83,9 @@ test("a selected signed-in authoriser confirms a signature and decides one payee
  await expect(pane.getByRole("region",{name:"Final authorisation review"})).toBeVisible();
  await expect(pane.getByText("Test Requester")).toBeVisible();
  await expect(pane.getByText("Test Authoriser")).toBeVisible();
- await expect(pane.getByText("Payee One")).toBeVisible();
- await expect(pane.getByText("AUTHORISED",{exact:true})).toBeVisible();
+ const finalReview=pane.getByRole("region",{name:"Final authorisation review"});
+ await expect(finalReview.getByText("Payee row: Payee One")).toBeVisible();
+ await expect(finalReview.getByText("Decision: AUTHORISED")).toBeVisible();
  await page.getByRole("button",{name:"Confirm and record decision"}).click();
  await expect.poll(()=>decisionRequest).not.toBeNull();
  expect(decisionRequest.headers.authorization).toMatch(/^Bearer\s+/i);
