@@ -1,6 +1,7 @@
 import React,{useCallback,useEffect,useState}from"react";
 import{auth}from"../firebase/config";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
+import {navigateWorkflow} from "../firebase/workflowLinks";
 
 function money(value,currency){return Number(value||0).toLocaleString("en-TZ",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+String(currency||"TZS")}
 function statusLabel(value){return String(value||"UNKNOWN").replace(/_/g," ")}
@@ -120,8 +121,8 @@ export default function KcbBankTransferWorkspace(){
   <p className="panel-description">The selector reads the live Finance handoff destination from Gateway and lists only Payment Sheets with eligible bank-account rows. Blocked rows are counted separately for review. Only authorised, confirmed, unflagged rows with intact signed and archive hashes are eligible. Payee account numbers are retained encrypted and never shown in this queue.</p>
   {eligibleSheets.some(sheet=>sheet.blockedRows>0)&&<div className="auth-message" role="status" style={{marginBottom:12}}>Some authorised bank-account rows are excluded from batch preparation because their source archive, particulars or integrity checks need review. {eligibleSheets.reduce((sum,sheet)=>sum+Number(sheet.blockedRows||0),0)} blocked rows across {eligibleSheets.filter(sheet=>sheet.blockedRows>0).length} Payment Sheet(s).</div>}
   {!eligibleSheets.length&&accessDeclaration?.accessRole==="FINANCE"&&<p className="table-subtext">No eligible bank-account Payment Sheets are currently visible in the Finance handoff queue.</p>}
-  <div className="table-wrapper"><table><thead><tr><th>Batch reference</th><th>Payment Sheet</th><th>Transfers</th><th>Total</th><th>State</th><th>Prepared by</th><th>Finance verified by</th><th>DIO checked by</th><th>Dispatched by ED</th><th>Authorised by</th><th>Actions</th></tr></thead><tbody>
-   {loading?<tr><td colSpan="11">Loading transfer batches…</td></tr>:batches.length?batches.map(batch=><tr key={batch.id}>
+  <div className="table-wrapper"><table><thead><tr><th>Batch reference</th><th>Payment Sheet</th><th>Transfers</th><th>Total</th><th>State</th><th>Prepared by</th><th>Finance verified by</th><th>DIO checked by</th><th>Dispatched by ED</th><th>Authorised by</th><th>Actions</th><th>Central Authorization Context</th></tr></thead><tbody>
+   {loading?<tr><td colSpan="12">Loading transfer batches…</td></tr>:batches.length?batches.map(batch=><tr key={batch.id}>
     <td><strong>{batch.reference}</strong><div className="table-subtext">{batch.id}</div></td><td>{batch.paymentSheetId}</td><td>{batch.transferCount}</td><td>{money(batch.totalAmount,batch.currency)}</td><td><span className="status-badge">{statusLabel(batch.status)}</span></td>
     <td>{batch.preparedByUid||batch.createdByUid||"—"}</td><td>{batch.checkedByUid||"—"}</td><td>{batch.dioCheckedByUid||"—"}</td><td>{batch.initiatedByUid||"—"}</td><td>{batch.authorisedByUid||"—"}</td>
     <td><div className="form-actions">
@@ -133,8 +134,8 @@ export default function KcbBankTransferWorkspace(){
      {accessDeclaration?.accessRole==="EXECUTIVE_DIRECTOR"&&batch.status==="AWAITING_FINAL_AUTHORIZATION"&&<button type="button" className="secondary-button" disabled={Boolean(busy)} onClick={()=>openTransferConfirmation(batch)}>ED final authorisation &amp; dispatch — review batch</button>}
      {accessDeclaration?.accessRole==="EXECUTIVE_DIRECTOR"&&batch.status==="AUTHORISED_FOR_BANK_INITIATION"&&<button type="button" disabled={Boolean(busy)} onClick={()=>action(batch.id,"submit",{},"ED-authorised dispatch requested. Check KCB status; do not retry an uncertain result.")}>Resume ED-authorised dispatch</button>}
      
-    </div></td>
-   </tr>):<tr><td colSpan="10">No KCB bank-transfer batches have been prepared.</td></tr>}
+    </div></td><td><button type="button" className="secondary-button" onClick={()=>navigateWorkflow("Authorization & Approvals",{sourcePortal:"Finance Portal — KCB Bank Transfer",sourceRecordType:"Finance",sourceRecordId:batch.id,sourceRecordReference:batch.reference||batch.id,sourceTitle:"KCB transfer batch "+(batch.reference||batch.id),requestCategory:"Financial Authorization"})}>Open central authorization context</button><div className="table-subtext">Does not replace the four-role KCB controls or ED final dispatch.</div></td>
+   </tr>):<tr><td colSpan="11">No KCB bank-transfer batches have been prepared.</td></tr>}
   </tbody></table></div>
   {confirmingBatch&&<div className="auth-message" role="alertdialog" aria-labelledby="kcb-final-confirm-title" aria-describedby="kcb-final-confirm-warning" style={{marginTop:16,padding:16,border:"2px solid #b45309"}}>
    <h3 id="kcb-final-confirm-title">Executive Director final authorisation and KCB dispatch — mandatory final control</h3>

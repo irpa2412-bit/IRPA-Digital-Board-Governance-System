@@ -101,15 +101,22 @@ const memberInterlinks = readFileSync(new URL("../src/pages/Employees.jsx", impo
 const profileInterlinks = readFileSync(new URL("../src/pages/AdministrativeProfiles.jsx", import.meta.url), "utf8");
 
 test("Finance, Procurement, Members and Administrative Profiles expose complementary portal-local interlinks", () => {
-  for (const [source, targets] of [
-    [financeInterlinks, '["Procurement","Members & Personnel","Administrative Profiles & Archives"]'],
-    [procurementInterlinks, '["Finance Portfolio","Members & Personnel","Administrative Profiles & Archives"]'],
-    [memberInterlinks, '["Finance Portfolio","Procurement","Administrative Profiles & Archives"]'],
-    [profileInterlinks, '["Finance Portfolio","Procurement","Members & Personnel"]']
+  for (const [source, requiredTargets] of [
+    [financeInterlinks, ["Procurement","Members & Personnel","Administrative Profiles & Archives"]],
+    [procurementInterlinks, ["Finance Portfolio","Members & Personnel","Administrative Profiles & Archives"]],
+    [memberInterlinks, ["Finance Portfolio","Procurement","Administrative Profiles & Archives"]],
+    [profileInterlinks, ["Finance Portfolio","Procurement","Members & Personnel"]]
   ]) {
-    assert.ok(source.includes(targets), "missing portal-local cross-links");
+    const targetMatch = source.match(/const targets=(\[[^\n]+\]);/);
+    assert.ok(targetMatch, "connected portal target registry must be declared");
+    const targets = JSON.parse(targetMatch[1]);
+    for (const target of requiredTargets) assert.ok(targets.includes(target), `missing portal-local cross-link: ${target}`);
     assert.ok(source.includes('new CustomEvent("irpa:navigate",{detail:{module:target}})'), "links must use the application navigation event");
     assert.ok(source.includes("current authenticated module registry"), "navigation must remain subject to the application shell access gate");
+  }
+  for (const source of [financeInterlinks, procurementInterlinks]) {
+    assert.ok(source.includes('"Authorization & Approvals"'), "Finance and Procurement must retain central authorization access");
+    assert.ok(source.includes('navigateWorkflow(target,{sourcePortal:'), "central authorization links must retain source-portal context");
   }
 });
 
