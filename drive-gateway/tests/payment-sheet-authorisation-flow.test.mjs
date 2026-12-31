@@ -716,7 +716,7 @@ test("authoriser signed-out page shows the exact login prompt and withholds docu
 
 test("completed authoriser link remains read-only for 72 hours, then expires",async()=>{
  const decidedAt="2026-12-27T08:50:00.000Z";
- const completed=record({signers:record().signers.map(row=>({...row,status:"AUTHORISED",authorisation:{decidedAt},decisionAt:decidedAt,authorisedAt:decidedAt}))});
+ const completed=record({confidentialityDeclaration:{accepted:false,version:"LEGACY_PAYMENT_SHEET"},signers:record().signers.map(row=>({...row,status:"AUTHORISED",authorisation:{decidedAt},decisionAt:decidedAt,authorisedAt:decidedAt}))});
  let clock=new Date("2026-12-27T09:00:00.000Z");
  const {service,meta}=await setup(completed,{now:()=>new Date(clock)});
  const actor={uid:"ed-1",email:"ed@example.org"};
