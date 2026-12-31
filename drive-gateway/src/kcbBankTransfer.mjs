@@ -250,9 +250,12 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
     await env.resolvePaymentFinanceAuthority(actor, "Finance") === true;
   const requireFinance = async actor => {
     if (await executiveDirectorHolder(actor)) {
-      throw fail("The Executive Director is reserved as the final payment vote-holder and cannot prepare, check or initiate a transfer batch.", 403, "KCB_EXECUTIVE_DIRECTOR_RESERVED_VOTE_HOLDER");
+      throw fail("The Executive Director is reserved for final internal payment authorisation and cannot prepare, verify or initiate a bank transfer.", 403, "KCB_EXECUTIVE_DIRECTOR_RESERVED_VOTE_HOLDER");
     }
-    if (!(await finance(actor))) throw fail("This action is restricted to an active, authenticated IRPA Finance officer who is not the Executive Director vote-holder.", 403, "KCB_FINANCE_ACCESS_FORBIDDEN");
+    if (await directorInternalOversightHolder(actor)) {
+      throw fail("The Director Internal Oversight is reserved for the independent DIO payment check and cannot perform Finance preparation, verification or bank initiation.", 403, "KCB_DIO_RESERVED_OVERSIGHT_ROLE");
+    }
+    if (!(await finance(actor))) throw fail("This action is restricted to an active, authenticated IRPA Finance officer.", 403, "KCB_FINANCE_ACCESS_FORBIDDEN");
   };
   const requireExecutiveDirectorHolder = async actor => {
     const authority = await executiveDirectorHolder(actor);
