@@ -248,9 +248,9 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.deepEqual(current.authoriserBlockedEmails||[],[],"do not persist email-only nominations or blocked-email state");
  const returnedToRequester=await call("/api/payment-sheets/"+sheetId+"/collection",{user:"requester-uid"});
  assert.equal(returnedToRequester.status,200);
- const returnedData=await returnedToRequester.json();
- assert.equal(returnedData.authoriserStatus,"NOT_ASSIGNED");
- assert.equal(returnedData.rows.find(row=>row.signerId===firstId).status,"SIGNED","the signed payee row returns to the requester without being reset");
+ const collectionData=await returnedToRequester.json();
+ assert.equal(collectionData.authoriserStatus,"NOT_ASSIGNED");
+ assert.equal(collectionData.rows.find(row=>row.signerId===firstId).status,"SIGNED","the signed payee row returns to the requester without being reset");
  delegationActive=true;
  const assigned=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"delegate@example.org",reason:"Current ED delegation confirmed for this signed Payment Sheet."}});
  assert.equal(assigned.status,200);
