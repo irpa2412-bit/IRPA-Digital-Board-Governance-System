@@ -115,7 +115,7 @@ This PR implements the KCB payment extension and its separate ED and DIO profile
 
 Each stage is authenticated, attributed to a UID and timestamped in the batch and audit trail. The Gateway checks current office-holder authority for ED and DIO at action time, and rejects role reuse. The transfer snapshot and source records are revalidated immediately before the ED-controlled dispatch to KCB.
 
-Every KCB Gateway operation also requires a verified Firebase ID token containing Firebase's `firebase.sign_in_second_factor` claim. A merely enrolled factor is insufficient: the current sign-in must have completed the second factor. The payment access declaration and fresh verified email gate also apply. These controls do not replace KCB's own mandate, signing rules or bank-side authorisation process.
+Every KCB operational route requires a verified IRPA account and a Firebase ID token showing that the current sign-in completed a second factor; merely enrolling a factor is insufficient. Operational workspace access also requires the current payment access declaration. Routes that perform payment actions or expose batch/transfer details apply the fresh verified-email gate. These controls do not replace KCB's own mandate, signing rules or bank-side authorisation process.
 
 A KCB request response is not proof of settlement. Reconciliation remains separate. UNKNOWN outcomes must be resolved through controlled status enquiry/reconciliation; automatic retries are prohibited.
 
@@ -146,6 +146,7 @@ The confirmation phrase is an accidental-action safeguard, not a replacement for
 - Source signed/archive hashes and Payment Sheet particulars version are rechecked before any external submission.
 - TRIAL records may only be submitted to non-production KCB environments. ACTUAL records require the verified IRPA ACTUAL data gate and KCB PRODUCTION environment.
 - Beneficiary data is encrypted at rest in the transfer register and excluded from the UI summary.
+- Legacy batches carrying only the former `APPROVED` status are not eligible for ED dispatch because that state does not prove the required DIO check; they must be returned for controlled review and rebuilt under the current four-stage workflow.
 - No automatic batch payment execution, no retry of unknown transactions, and no PAID status from submission response alone.
 - The module and Gateway routes remain OFF by default. This PR does not set secrets, flags, account identifiers, OAuth scopes, KCB subscriptions, or deploy Workers.
 
