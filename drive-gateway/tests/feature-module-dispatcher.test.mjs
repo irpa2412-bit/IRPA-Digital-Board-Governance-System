@@ -9,7 +9,8 @@ const baseContext = () => ({
     get: async (collection, id) => ({ collection, id }),
     list: async (collection) => [{ collection }],
     create: async (collection, id, fields) => ({ collection, id, fields }),
-    update: async (collection, id, fields) => ({ collection, id, fields })
+    update: async (collection, id, fields) => ({ collection, id, fields }),
+    nextNumber: async (scope) => ({ scope, number: 7 })
   },
   storage: {
     get: async (path, id) => ({ path, id }),
@@ -37,7 +38,7 @@ const baseContext = () => ({
 
 test("flag-off modules return 404 before context construction", async () => {
   let constructions = 0;
-  for (const path of ["/api/word-signing", "/api/word-signing/envelopes", "/api/payment-sheets", "/api/payment-sheets/prepare", "/api/electronic-stamp", "/api/electronic-stamp/upload", "/api/kcb-bank-transfer", "/api/kcb-bank-transfer/connection/status"]) {
+  for (const path of ["/api/word-signing", "/api/word-signing/envelopes", "/api/payment-sheets", "/api/payment-sheets/prepare", "/api/electronic-stamp", "/api/electronic-stamp/upload", "/api/kcb-bank-transfer", "/api/kcb-bank-transfer/connection/status", "/api/procurement", "/api/procurement/requests"]) {
     for (const env of [{}, { WORD_SIGNING_MODULE_ENABLED: "false", ELECTRONIC_STAMP_MODULE_ENABLED: "false" }]) {
       const response = await dispatchFeatureModule(request(path), env, undefined, async () => { constructions++; return baseContext(); });
       assert.equal(response.status, 404, path);
@@ -134,8 +135,71 @@ test("module exceptions are scoped and do not intercept existing routes", async 
   assert.equal(await dispatchFeatureModule(request("/api/signature-workflow/draft"), {}), null);
 });
 
-test("feature-module route registration contains only the three declared isolated prefixes", () => {
-  assert.deepEqual(featureModuleRoutePrefixes(), ["/api/word-signing", "/api/payment-sheets", "/api/kcb-bank-transfer", "/api/electronic-stamp"]);
+test("feature-module route registration contains all five declared isolated prefixes", () => {
+  assert.deepEqual(featureModuleRoutePrefixes(), ["/api/word-signing", "/api/payment-sheets", "/api/kcb-bank-transfer", "/api/procurement", "/api/electronic-stamp"]);
+});
+
+
+test("Procurement module is isolated and OFF by default", async () => {
+  let constructions = 0;
+  const response = await dispatchFeatureModule(
+    request("/api/procurement/requests"),
+    {},
+    undefined,
+    async () => { constructions++; return baseContext(); }
+  );
+  assert.equal(response.status, 404);
+  assert.equal(constructions, 0);
+});
+
+test("Procurement module receives only declared collections and its number allocator", async () => {
+  const procurement = createRestrictedFeatureModuleContext("procurement", baseContext());
+  const payment = createRestrictedFeatureModuleContext("payment-sheet", baseContext());
+
+  assert.equal(typeof procurement.firestore.nextNumber, "function");
+  assert.deepEqual(await procurement.firestore.nextNumber("procurement-request"), {
+    scope: "procurement-request", number: 7
+  });
+  assert.deepEqual(await procurement.firestore.get("procurementVendors", "vendor-1"), {
+    collection: "procurementVendors", id: "vendor-1"
+  });
+  assert.deepEqual(await procurement.firestore.get("financeBudgets", "budget-1"), {
+    collection: "financeBudgets", id: "budget-1"
+  });
+  await assert.rejects(
+    () => procurement.firestore.get("paymentSheets", "sheet-1"),
+    error => error.code === "FEATURE_MODULE_COLLECTION_FORBIDDEN" && error.status === 403
+  );
+  assert.equal("nextNumber" in payment.firestore, false);
+  assert.equal("delete" in procurement.firestore, false);
+  await assert.rejects(
+    () => procurement.storage.get("procurement/private/", "file-1"),
+    error => error.code === "FEATURE_MODULE_STORAGE_FORBIDDEN" && error.status === 403
+  );
+});
+
+test("Procurement dispatch uses its independent feature flag and restricted context", async () => {
+  let constructions = 0;
+  let received;
+  const response = await dispatchFeatureModule(
+    request("/api/procurement/requests"),
+    { PROCUREMENT_MODULE_ENABLED: "true" },
+    undefined,
+    async moduleName => {
+      constructions++;
+      assert.equal(moduleName, "procurement");
+      return baseContext();
+    },
+    { procurement: async (_request, context) => {
+      received = context;
+      return Response.json({ ok: true });
+    } }
+  );
+  assert.equal(response.status, 200);
+  assert.equal(constructions, 1);
+  assert.equal(typeof received.firestore.nextNumber, "function");
+  assert.equal(typeof received.firestore.get, "function");
+  assert.equal("delete" in received.firestore, false);
 });
 
 

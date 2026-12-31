@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useState}from"react";
 import{COLLECTIONS,getRecords}from"../firebase/data";
+import{getProcurementFinanceHandoffs}from"../firebase/procurement";
 
 function money(value){
  const n=Number(value||0);
@@ -26,9 +27,10 @@ export default function FinanceDonorControlCockpit(){
     ["budgets",COLLECTIONS.financeBudgets],["transactions",COLLECTIONS.financeTransactions],
     ["funding",COLLECTIONS.financeFunding],["grants",COLLECTIONS.financeGrants],
     ["bank",COLLECTIONS.financeReconciliations],["reports",COLLECTIONS.financeReports],
-    ["procurement",COLLECTIONS.procurementRequests],["traces",COLLECTIONS.financePaymentTrace]
+    ["traces",COLLECTIONS.financePaymentTrace]
    ];
    const results=await Promise.all(pairs.map(async([key,collection])=>{try{return{key,values:await getRecords(collection)}}catch(error){return{key,error}}}));
+   try{results.push({key:"procurement",values:await getProcurementFinanceHandoffs()})}catch(error){results.push({key:"procurement",error})}
    const failures=results.filter(x=>x.error).map(x=>x.key+": "+(x.error?.message||"read permission denied"));
    setData(Object.fromEntries(results.map(x=>[x.key,x.values||[]])));
    if(failures.length)setError("Finance control data could not be fully loaded. "+failures.join(" | "));
@@ -43,7 +45,7 @@ export default function FinanceDonorControlCockpit(){
   const boardApprovedBudgets=data.budgets.filter(r=>r.status==="Board Approved"||r.status==="Active").length;
   const reconciled=data.bank.filter(r=>r.status==="Reconciled").length;
   const reconciliationExceptions=data.bank.filter(r=>r.status==="Exception"||Math.abs(Number(r.reconciliationDifference||0))>0).length;
-  const procurementPipeline=data.procurement.filter(r=>["PR Registration","Procurement Team Review","Accounting Officer Authorization","PO Generation","Delivery Note Required","Invoice Required","Finance Handoff"].includes(r.status)).reduce((s,r)=>s+Number(r.estimatedAmount||0),0);
+  const procurementPipeline=data.procurement.filter(r=>["Pending Procurement Authorization","Quotations Required","Procurement Review","Pending Authorization","PO Generation","Delivery Note Required","Invoice Required","Finance Handoff"].includes(r.status)).reduce((s,r)=>s+Number(r.estimatedAmount||0),0);
   const procurementReady=data.procurement.filter(r=>evidenceState(r).complete).length;
   const procurementIncomplete=data.procurement.filter(r=>!evidenceState(r).complete&&["Finance Handoff","Invoice Required","Delivery Note Required"].includes(r.status)).length;
   const traceComplete=data.traces.filter(r=>["Posted","Reconciled","Completed"].includes(r.paymentStatus)).length;

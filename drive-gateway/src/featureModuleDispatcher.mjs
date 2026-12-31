@@ -2,6 +2,7 @@ import { handleWordSigningRoute } from "./word-signing/router.mjs";
 import { handleElectronicStampRoute } from "./electronic-stamp/router.mjs";
 import { handlePaymentSheetRoute } from "./paymentSheetRouter.mjs";
 import { handleKcbBankTransferRoute } from "./kcbBankTransfer.mjs";
+import { handleProcurementRoute } from "./procurementRouter.mjs";
 
 const MODULES = [
   {
@@ -30,6 +31,19 @@ const MODULES = [
     readStoragePaths: ["payment-sheets/"],
     writeStoragePaths: [],
     handle: handleKcbBankTransferRoute
+  },
+  {
+    name: "procurement",
+    prefix: "/api/procurement",
+    flag: "PROCUREMENT_MODULE_ENABLED",
+    collections: [
+      "employees","members","staffFormWorkflowRequests","financeBudgets","procurementVendors","procurementRequests","procurementQuotations","procurementQuotationHashes",
+      "procurementVendorScores","procurementVendorBlacklist","procurementVendorProbation",
+      "workflowActions","systemSettings","financeTransactions","financePaymentTrace","procurementAudit"
+    ],
+    readStoragePaths: [],
+    writeStoragePaths: [],
+    handle: handleProcurementRoute
   },
   {
     name: "electronic-stamp",
@@ -61,6 +75,9 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
     list: async (collection, ...args) => base.firestore.list(assertCollection(module, collection), ...args),
     create: async (collection, id, fields) => base.firestore.create(assertCollection(module, collection), id, fields),
     update: async (collection, id, fields, mask) => base.firestore.update(assertCollection(module, collection), id, fields, mask),
+    ...(module.name === "procurement" && typeof base.firestore.nextNumber === "function"
+      ? { nextNumber: (...args) => base.firestore.nextNumber(...args) }
+      : {}),
     ...(module.name === "payment-sheet" ? { delete: async (collection, id) => {
       const name=assertCollection(module,collection);
       if(name!=="paymentSheets"||typeof base.firestore.delete!=="function"){
@@ -110,7 +127,10 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
     ...(module.name === "payment-sheet" ? {paymentSheetEncryptionKey:base.paymentSheetEncryptionKey,paymentSheetActualDataGate:base.paymentSheetActualDataGate,resolvePaymentFinanceAuthority:base.resolvePaymentFinanceAuthority,resolvePaymentOversightAuthority:base.resolvePaymentOversightAuthority,resolvePaymentSheetRequester:base.resolvePaymentSheetRequester,resolvePaymentSheetAuthoriser:base.resolvePaymentSheetAuthoriser,resolvePaymentSheetAuthoriserEmail:base.resolvePaymentSheetAuthoriserEmail,resolvePaymentSheetAuthoriserUid:base.resolvePaymentSheetAuthoriserUid} : {}),
     ...(module.name === "kcb-bank-transfer" ? {paymentSheetEncryptionKey:base.paymentSheetEncryptionKey,paymentSheetActualDataGate:base.paymentSheetActualDataGate,resolvePaymentFinanceAuthority:base.resolvePaymentFinanceAuthority,resolvePaymentSeniorFinanceVerifier:base.resolvePaymentSeniorFinanceVerifier,resolvePaymentExecutiveDirectorAuthority:base.resolvePaymentExecutiveDirectorAuthority,resolvePaymentDioAuthority:base.resolvePaymentDioAuthority,resolvePaymentStaffEmail:base.resolvePaymentStaffEmail,kcbBuni:base.kcbBuni,fetch:base.fetch} : {}),
     ...(["payment-sheet", "kcb-bank-transfer"].includes(module.name) ? {paymentSheetProcessor:base.paymentSheetProcessor} : {}),
-    firestore,
+    firestore: Object.freeze({
+      ...firestore,
+      ...(module.name === "procurement" && typeof base.firestore.nextNumber === "function" ? {nextNumber: (...args) => base.firestore.nextNumber(...args)} : {})
+    }),
     storage,
     audit: base.audit,
     mailer: module.name === "payment-sheet" ? Object.freeze({sendInvitation: message => base.mailer?.sendPaymentSheetLink?.({email:message?.email,link:message?.link,kind:"signer"}),sendPaymentSheetLink: base.mailer?.sendPaymentSheetLink}) : module.name === "kcb-bank-transfer" ? Object.freeze({sendPaymentNotice: base.mailer?.sendPaymentNotice}) : Object.freeze(Object.fromEntries(Object.entries(base.mailer || {}).filter(([name]) => name !== "sendPaymentNotice"))),
