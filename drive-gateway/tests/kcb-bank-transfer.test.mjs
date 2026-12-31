@@ -175,7 +175,8 @@ test("authorised Payment Sheets appear in the Finance handoff destination withou
   assert.equal(sheets[0].blockedRows, 0);
   assert.equal(sheets[0].destinationOffice, "Finance");
   assert.equal(sheets[0].destinationQueue, "AUTHORISED_PAYMENT_SHEETS");
-  assert.equal(sheets[0].status, "READY_FOR_TRANSFER_BATCH");\n  assert.equal(store.listCalls[0]?.limit, 5000, "Finance queue scans the full bounded Payment Sheet register, not only its first 100 records.");
+  assert.equal(sheets[0].status, "READY_FOR_TRANSFER_BATCH");
+  assert.equal(store.listCalls[0]?.limit, 5000, "Finance queue scans the full bounded Payment Sheet register, not only its first 100 records.");
   assert.equal(JSON.stringify(sheets).includes("000123456789"), false);
 });
 
