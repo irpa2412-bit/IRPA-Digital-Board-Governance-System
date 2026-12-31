@@ -6,6 +6,63 @@ import { expandAllWorkspacePanes } from "./helpers/expand-workspace-panes.mjs";
 const fixtureEmail = "irpa-browser-fixture-admin@example.test";
 const fixturePassword = "FixtureOnly-Password-2026!";
 
+async function assertWorkspacePaneRibbonsVisible(page, module) {
+  const workspace = page.locator("[data-active-portal-content]:visible").first();
+  const ribbons = workspace.locator("[data-irpa-pane-collapse-ribbon]");
+  const count = await ribbons.count();
+  if (module === "Documents") {
+    expect(count, "Documents Portal must expose its workspace collapse/expand ribbons").toBeGreaterThan(0);
+  }
+  for (let index = 0; index < count; index += 1) {
+    const ribbon = ribbons.nth(index);
+    const title = ribbon.locator(".irpa-workspace-pane-collapse-title");
+    const toggle = ribbon.locator("[data-irpa-pane-collapse-toggle]");
+    await expect(ribbon, "workspace ribbon " + (index + 1) + " must be visible").toBeVisible();
+    await expect(title, "workspace ribbon " + (index + 1) + " must identify its section").toBeVisible();
+    await expect(toggle, "workspace ribbon " + (index + 1) + " must expose its action").toBeVisible();
+    const rendered = await ribbon.evaluate(element => {
+      const label = element.querySelector(".irpa-workspace-pane-collapse-title");
+      const button = element.querySelector("[data-irpa-pane-collapse-toggle]");
+      const labelStyle = label ? getComputedStyle(label) : null;
+      const buttonStyle = button ? getComputedStyle(button) : null;
+      const rect = element.getBoundingClientRect();
+      return {
+        title: label?.textContent?.trim() || "",
+        titleOpacity: labelStyle?.opacity || "",
+        titleMaxHeight: labelStyle?.maxHeight || "",
+        titleVisibility: labelStyle?.visibility || "",
+        buttonLabel: button?.textContent?.trim() || "",
+        buttonOpacity: buttonStyle?.opacity || "",
+        ribbonHeight: rect.height,
+        buttonHeight: button?.getBoundingClientRect().height || 0
+      };
+    });
+    expect(rendered.title, "workspace ribbon " + (index + 1) + " must name its section").not.toBe("");
+    expect(rendered.titleOpacity).toBe("1");
+    expect(rendered.titleMaxHeight).not.toBe("0px");
+    expect(rendered.titleVisibility).toBe("visible");
+    expect(rendered.buttonLabel).toMatch(/^(EXPAND|COLLAPSE)$/);
+    expect(rendered.buttonOpacity).toBe("1");
+    expect(rendered.ribbonHeight).toBeGreaterThanOrEqual(44);
+    expect(rendered.buttonHeight).toBeGreaterThanOrEqual(44);
+  }
+  if (count > 0) {
+    const ribbon = ribbons.first();
+    const title = ribbon.locator(".irpa-workspace-pane-collapse-title");
+    const toggle = ribbon.locator("[data-irpa-pane-collapse-toggle]");
+    const initialExpanded = await toggle.getAttribute("aria-expanded");
+    await ribbon.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", initialExpanded === "true" ? "false" : "true");
+    await expect(title).toBeVisible();
+    await expect(title).toHaveCSS("opacity", "1");
+    await expect(toggle).toHaveText(initialExpanded === "true" ? "EXPAND" : "COLLAPSE");
+    await ribbon.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", initialExpanded);
+    await expect(title).toBeVisible();
+    await expect(toggle).toHaveText(initialExpanded === "true" ? "COLLAPSE" : "EXPAND");
+  }
+}
+
 async function navigateModule(page, viewportName, module) {
   if (viewportName === "mobile") {
     if (["Meeting Room", "Voting", "Resolutions", "Decisions"].includes(module)) {
@@ -70,6 +127,7 @@ async function navigateModule(page, viewportName, module) {
     }
   }
   await expandAllWorkspacePanes(page);
+  await assertWorkspacePaneRibbonsVisible(page, module);
 }
 
 async function evaluateVisibleWorkflowControls(page, expectedText) {
