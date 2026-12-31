@@ -1316,6 +1316,7 @@ async function createFeatureModuleContext(moduleName, env) {
     },
     resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
+    resolvePaymentSeniorFinanceVerifier: async (user, preparerUid) => resolvePaymentSeniorFinanceVerifier(env,user,preparerUid),
     resolvePaymentExecutiveDirectorAuthority: async user => {
       const authority = await verifyGatewaySigningAuthority(env, user, "Executive Director");
       if (authority?.verified !== true || authority?.current !== true ||
