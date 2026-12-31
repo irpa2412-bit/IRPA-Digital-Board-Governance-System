@@ -235,6 +235,15 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         !clean(authority?.authoritySourceRecordId)) return null;
     return authority;
   };
+  const directorInternalOversightHolder = async actor => {
+    if (!validAuthenticatedActor(actor) || typeof env.resolvePaymentDioAuthority !== "function") return null;
+    const authority = await env.resolvePaymentDioAuthority(actor);
+    if (authority?.verified !== true || authority?.current !== true ||
+        String(authority?.authorityRole || "").trim() !== "Director Internal Oversight" ||
+        String(authority?.authorityCapacity || "").toLowerCase() !== "holder" ||
+        !clean(authority?.authoritySourceRecordId)) return null;
+    return authority;
+  };
   const finance = async actor => validAuthenticatedActor(actor) &&
     typeof env.resolvePaymentFinanceAuthority === "function" &&
     await env.resolvePaymentFinanceAuthority(actor, "Finance") === true;
@@ -252,8 +261,10 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
   const requirePaymentAccess = async actor => {
     const authority = await executiveDirectorHolder(actor);
     if (authority) return { accessRole: "EXECUTIVE_DIRECTOR", authority };
+    const oversightAuthority = await directorInternalOversightHolder(actor);
+    if (oversightAuthority) return { accessRole: "DIRECTOR_INTERNAL_OVERSIGHT", authority: oversightAuthority };
     if (await finance(actor)) return { accessRole: "FINANCE", authority: null };
-    throw fail("This action requires an active Finance office assignment or the current Executive Director office-holder identity.", 403, "KCB_PAYMENT_ACCESS_FORBIDDEN");
+    throw fail("This action requires an active Finance office assignment or a current Executive Director / Director Internal Oversight office-holder identity.", 403, "KCB_PAYMENT_ACCESS_FORBIDDEN");
   };
   const appendAudit = async (recordId, event, actor, details = {}) => {
     const item = { id: crypto.randomUUID(), recordId, event, actorUid: String(actor?.uid || ""), at: clock().toISOString(), ...details };
@@ -528,6 +539,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       const record = await get(COLLECTIONS.audit, id);
       const email = clean(actor.email).toLowerCase();
       const isExecutiveDirector = access.accessRole === "EXECUTIVE_DIRECTOR";
+      const isDirectorInternalOversight = access.accessRole === "DIRECTOR_INTERNAL_OVERSIGHT";
       return {
         required: true,
         version: KCB_PAYMENT_ACCESS_DECLARATION_VERSION,
@@ -542,10 +554,11 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
           viewBatches: true,
           viewTransferRows: true,
           finalAuthorise: isExecutiveDirector,
-          prepareBatches: !isExecutiveDirector,
-          checkBatches: !isExecutiveDirector,
-          initiateTransfers: !isExecutiveDirector,
-          importReconciliation: !isExecutiveDirector
+          prepareBatches: access.accessRole === "FINANCE",
+          checkBatches: access.accessRole === "FINANCE",
+          initiateTransfers: access.accessRole === "FINANCE",
+          importReconciliation: access.accessRole === "FINANCE",
+          oversightReview: isDirectorInternalOversight
         }
       };
     },
@@ -1118,6 +1131,7 @@ export async function handleKcbBankTransferRoute(request, ctx) {
     firestore: ctx.firestore, storage: ctx.storage, audit: ctx.audit,
     env: { ...ctx.kcbBuni, resolvePaymentFinanceAuthority: ctx.resolvePaymentFinanceAuthority,
       resolvePaymentExecutiveDirectorAuthority: ctx.resolvePaymentExecutiveDirectorAuthority,
+      resolvePaymentDioAuthority: ctx.resolvePaymentDioAuthority,
       paymentSheetActualDataGate: ctx.paymentSheetActualDataGate,
       IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY: ctx.paymentSheetEncryptionKey,
       resolvePaymentStaffEmail: ctx.resolvePaymentStaffEmail, sendPaymentNotice: ctx.mailer?.sendPaymentNotice },
