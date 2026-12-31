@@ -25,6 +25,21 @@ The dispatcher creates one context only after a module's flag is enabled. It wra
   - `clock()` and `id()`: Gateway runtime date and cryptographic UUID helpers.
 - Explicitly not granted: Firestore access to undeclared collections, storage reads, storage deletion, Firestore deletion, direct environment access, secrets, or arbitrary Gateway routes.
 
+## payment-sheet
+
+- Route prefix: `/api/payment-sheets`
+- Flag: `PAYMENT_SHEET_MODULE_ENABLED`
+- Firestore collections:
+  - `paymentSheets` and `paymentSheets_audit` — payment workflow access through the module's restricted Firestore context.
+  - `signatureProfiles/{uid}` — **get-only** access to the single profile record requested by the authenticated user's UID. The Payment Sheet router verifies the record UID, email and active status before using its signature evidence.
+- Storage paths:
+  - Read and write: `payment-sheets/*` only.
+  - The module's scoped cleanup capability may delete only objects under `payment-sheets/*`.
+- Additional capabilities:
+  - Fresh Firebase email verification, Payment Sheet requester/authoriser resolution, Finance authority checks, and the existing payment-sheet processing capability.
+  - Payment Sheet invitation and owner-collection email delivery through the scoped mailer.
+- Explicitly not granted: listing, creating, updating or deleting `signatureProfiles`; access to undeclared Firestore collections or storage paths; arbitrary Gateway routes; or direct environment access.
+
 ## electronic-stamp
 
 - Route prefix: `/api/electronic-stamp`
@@ -54,7 +69,8 @@ The dispatcher creates one context only after a module's flag is enabled. It wra
 1. A disabled module returns 404 before calling the context factory.
 2. A module receives one frozen, module-scoped context object.
 3. A collection outside that module's allow-list throws `FEATURE_MODULE_COLLECTION_FORBIDDEN`.
-4. Storage paths are separately allow-listed for reads and writes; a denied path throws `FEATURE_MODULE_STORAGE_FORBIDDEN`.
-5. There is no `delete` property on Firestore or storage context objects.
-6. A module exception is converted to a response scoped to that module; dispatch falls through unchanged for all unrelated route prefixes.
-7. Existing route implementations and route registrations are not modified by this contract.
+4. A collection declared in `getOnlyCollections` permits keyed `get` only; list and all mutation operations throw `FEATURE_MODULE_COLLECTION_OPERATION_FORBIDDEN`.
+5. Storage paths are separately allow-listed for reads and writes; a denied path throws `FEATURE_MODULE_STORAGE_FORBIDDEN`.
+6. Modules have no general Firestore delete capability; any module-specific cleanup method remains restricted to its explicitly approved collection.
+7. A module exception is converted to a response scoped to that module; dispatch falls through unchanged for all unrelated route prefixes.
+8. Existing route implementations and route registrations are not modified by this contract.
