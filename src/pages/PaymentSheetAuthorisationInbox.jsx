@@ -80,7 +80,7 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
   if(selected.length!==1){setError("Authorise or reject one signed payee row at a time.");return;}
   if(selected.some(row=>row.decision==="REJECTED"&&!String(row.reason||"").trim())){setError("A rejection reason is required before review.");return;}
   if(signatureProfileError){setError(signatureProfileError);return;}
-  if(!confirmedSignature){setError("Confirm your saved signature or draw your signature before reviewing the decision.");return;}
+  if(!confirmedSignature){setError("Confirm your active saved Signature Profile specimen before reviewing the decision.");return;}
   if(!task.requesterIdentity?.name||!task.requesterIdentity?.title||!authority?.displayName||!(authority?.appointmentTitle||authority?.role)){setError("Verified requester and authoriser names and official titles must be present before the decision can be reviewed.");return;}
   setReviewTaskId(task.id);
  };
@@ -90,7 +90,7 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
   if(selected.length!==1){setError("Authorise or reject one signed payee row at a time.");return;}
   if(selected.some(row=>row.decision==="REJECTED"&&!String(row.reason||"").trim())){setError("Every rejected row requires a reason.");return;}
   if(signatureProfileError){setError(signatureProfileError);return;}
-  if(!confirmedSignature){setError("Confirm your saved signature or draw your signature before submitting this row.");return;}
+  if(!confirmedSignature){setError("Confirm your active saved Signature Profile specimen before submitting this row.");return;}
   if(reviewTaskId!==task.id){setError("Review the requester, authoriser, decision comment and signature placement before recording this decision.");return;}
   setBusyId(task.id);
   try{
@@ -176,6 +176,6 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
     </section>;
    })()}
   </article>)}
-  {signaturePadOpen&&<SignatureFieldConfirmationPad field={{type:"Signature",page:"Appendix",x:8,y:46}} savedSignatureUrl={signatureProfile?.signatureUrl||""} allowDraw={!signatureProfile?.signatureUrl} allowTyped={false} onCancel={()=>setSignaturePadOpen(false)} onConfirm={async value=>{setConfirmedSignature(value);setReviewTaskId("");setSignaturePadOpen(false);}}/>}
+  {signaturePadOpen&&<SignatureFieldConfirmationPad field={{type:"Signature",page:"Authorisation reference",x:10,y:54}} savedSignatureUrl={signatureProfile?.signatureUrl||""} allowDraw={!signatureProfile?.signatureUrl} allowTyped={false} onCancel={()=>setSignaturePadOpen(false)} onConfirm={async value=>{setConfirmedSignature(value);setReviewTaskId("");setSignaturePadOpen(false);}}/>}
  </section>;
 }
