@@ -481,6 +481,8 @@ test("verified Executive Director receives authenticated transaction-level KCB a
   assert.equal(gate.permissions.viewBatches, true);
   assert.equal(gate.permissions.viewTransferRows, true);
   assert.equal(gate.permissions.finalAuthorise, true);
+  assert.equal(gate.permissions.finalDisbursement, true);
+  assert.equal(gate.permissions.initiateTransfers, true);
   assert.equal(gate.permissions.prepareBatches, false);
   const acknowledged = await call("/api/kcb-bank-transfer/access-declaration", "POST", {
     version: gate.version, accepted: true
@@ -503,8 +505,8 @@ test("verified current DIO receives profile-level KCB oversight access without F
   await store.firestore.create("financeBankTransferBatches", "KCB-DIO-PENDING-001", {
     id: "KCB-DIO-PENDING-001", bank: "KCB Bank Tanzania", reference: "IRPA-KCB-DIO-001",
     paymentSheetId: ID, currency: "TZS", totalAmount: 25000, transferCount: 1,
-    transferIds: [], status: "AWAITING_FINAL_AUTHORIZATION", recordOrigin: "TRIAL",
-    createdByUid: "finance-preparer", checkedByUid: "finance-checker", initiatedByUid: "finance-initiator"
+    transferIds: [], status: "AWAITING_DIO_CHECK", recordOrigin: "TRIAL",
+    createdByUid: "finance-preparer", checkedByUid: "finance-checker"
   });
   const ctx = {
     authenticate: async () => actor, verifyFreshEmail: async user => user,
