@@ -1418,6 +1418,13 @@ useEffect(()=>{
       );
       const canonicalProfile = preferEmployeeIdentity ? activeEmployee : (activeMember || activeEmployee);
       const canonicalIsEmployee=canonicalProfile===activeEmployee;
+      const activeEmployeeContext=activeEmployee?{
+        ...activeEmployee,
+        registeredProfileUid:String(activeEmployee.uid||activeEmployee.id||""),
+        uid:u.uid,
+        authenticatedOwnerUid:u.uid,
+        identityLinkType:loginContext?.identityResolution==="ADMINISTRATOR_LINK"?"ADMINISTRATOR_LINK":activeEmployee.identityLinkType||"UID"
+      }:null;
       const resolvedRegisteredRoles=[...new Set([
         ...roleValues(canonicalProfile?.roles||canonicalProfile?.role),
         ...roleValues(activeEmployee?.roles||activeEmployee?.role),
@@ -1437,7 +1444,7 @@ useEffect(()=>{
         authorities:Array.isArray(loginContext?.authorities)?loginContext.authorities:[],
         identityResolution:loginContext?.identityResolution||null
       });
-      setEmployee(activeEmployee);
+      setEmployee(activeEmployeeContext);
       try{
         const induction=await Promise.race([
           getDoc(doc(db,"inductionRecords",u.uid)),
