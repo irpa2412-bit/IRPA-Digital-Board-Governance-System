@@ -695,7 +695,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
   };
   const verifyFinanceIdentityReferences=async record=>{
     const requester=record?.requesterIdentity;
-    if(!requester||String(requester.uid||"")!==String(record.requesterUid||"")||String(requester.signatureProfileUid||"")!==String(requester.uid||"")||!clean(requester.name)||!clean(requester.title)||!requester.signatureStorageId||!/^[a-f0-9]{64}$/i.test(String(requester.signatureHash||"")))return {complete:false,reason:"REQUESTER_IDENTITY_REFERENCE_MISSING"};
+    if(!requester||!clean(requester.uid)||String(requester.uid)!==String(record.requesterUid||"")||String(requester.signatureProfileUid||"")!==String(requester.uid||"")||!clean(requester.name)||!clean(requester.title)||!clean(requester.email)||!["employees","members"].includes(String(requester.sourceCollection||""))||String(requester.signatureType||"")!=="SAVED_PROFILE"||!requester.signatureStorageId||!/^[a-f0-9]{64}$/i.test(String(requester.signatureHash||"")))return {complete:false,reason:"REQUESTER_IDENTITY_REFERENCE_MISSING"};
     const validSignaturePng=async(storageId,hash)=>{
       try{
         const bytes=await privateGet(storageId),header=[137,80,78,71,13,10,26,10];
@@ -706,7 +706,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     const decisions=(record.signers||[]).filter(row=>["AUTHORISED","REJECTED"].includes(String(row?.authorisation?.decision||"")));
     for(const row of decisions){
       const evidence=row.authorisation;
-      if(String(evidence.decision)!==String(row.status)&&row.status!=="PAID"||!clean(evidence.authoriserName)||!clean(evidence.authoriserTitle)||String(evidence.signatureProfileUid||"")!==String(evidence.actorUid||"")||!evidence.authoriserSignatureStorageId||!/^[a-f0-9]{64}$/i.test(String(evidence.authoriserSignatureHash||"")))return {complete:false,reason:"AUTHORISER_IDENTITY_REFERENCE_MISSING"};
+      if((String(evidence.decision)!==String(row.status)&&row.status!=="PAID")||!clean(evidence.actorUid)||!clean(evidence.authoriserName)||!clean(evidence.authoriserTitle)||String(evidence.signatureProfileUid||"")!==String(evidence.actorUid)||String(evidence.authoriserSignatureType||"")!=="SAVED_PROFILE"||!evidence.authoriserSignatureStorageId||!/^[a-f0-9]{64}$/i.test(String(evidence.authoriserSignatureHash||"")))return {complete:false,reason:"AUTHORISER_IDENTITY_REFERENCE_MISSING"};
       if(!await validSignaturePng(evidence.authoriserSignatureStorageId,evidence.authoriserSignatureHash))return {complete:false,reason:"AUTHORISER_SIGNATURE_REFERENCE_INVALID"};
     }
     return {complete:true,reason:null};
