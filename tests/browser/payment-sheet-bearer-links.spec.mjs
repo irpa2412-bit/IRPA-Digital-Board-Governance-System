@@ -80,10 +80,10 @@ test("a selected signed-in authoriser confirms a signature and decides one payee
  await page.getByRole("button",{name:"Confirm saved signature"}).click();
  await expect(pane.getByText("Signature confirmed for this decision.")).toBeVisible();
  await page.getByRole("button",{name:"Review decision"}).click();
- await expect(pane.getByRole("region",{name:"Final authorisation review"})).toBeVisible();
- await expect(pane.getByText("Test Requester")).toBeVisible();
- await expect(pane.getByText("Test Authoriser")).toBeVisible();
  const finalReview=pane.getByRole("region",{name:"Final authorisation review"});
+ await expect(finalReview).toBeVisible();
+ await expect(finalReview).toContainText("Requester: Test Requester · Programme Officer");
+ await expect(finalReview).toContainText("Authoriser: Test Authoriser · ED Delegate (DELEGATE)");
  await expect(finalReview.getByText("Payee row: Payee One")).toBeVisible();
  await expect(finalReview.getByText("Decision: AUTHORISED")).toBeVisible();
  await page.getByRole("button",{name:"Confirm and record decision"}).click();
