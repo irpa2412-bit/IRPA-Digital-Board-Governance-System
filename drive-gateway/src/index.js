@@ -157,6 +157,7 @@ import { createExternalFormsRouter, runExternalFormReminders } from "./externalF
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 import { PaymentSheetProcessingDurableObject } from "./paymentSheetProcessor.mjs";
 import { createPaymentSheetAuthoriserResolver, createPaymentSheetAuthoriserEmailResolver, createPaymentSheetAuthoriserUidResolver } from "./paymentSheetAuthorisation.mjs";
+import { createPaymentSheetSelectedAuthorityVerifier } from "./paymentSheet.mjs";
 
 async function resolvePaymentSeniorFinanceVerifier(env,user,preparerUid) {
   const uid=String(user?.uid||"").trim();
@@ -1023,8 +1024,20 @@ async function createFeatureModuleContext(moduleName, env) {
     firestoreDocumentToPlain,
     now: () => new Date()
   };
-  const resolvePaymentSheetAuthoriser = moduleName === "payment-sheet"
+  const paymentSheetAuthoriserResolver = moduleName === "payment-sheet"
     ? createPaymentSheetAuthoriserResolver({...paymentSheetAuthoriserDeps,verifyExecutiveDirector})
+    : undefined;
+  const verifySelectedPaymentSheetAuthority = moduleName === "payment-sheet"
+    ? createPaymentSheetSelectedAuthorityVerifier({
+      readSession: (uid, sessionId) => readAccessAuthoritySession(env, uid, sessionId),
+      verifyAuthority: (user, role) => verifyGatewaySigningAuthority(env, user, role)
+    })
+    : null;
+  const resolvePaymentSheetAuthoriser = moduleName === "payment-sheet"
+    ? async (user, request) => {
+      await verifySelectedPaymentSheetAuthority({user,request});
+      return paymentSheetAuthoriserResolver(user);
+    }
     : undefined;
   const resolvePaymentSheetAuthoriserEmail = moduleName === "payment-sheet"
     ? createPaymentSheetAuthoriserEmailResolver(paymentSheetAuthoriserDeps)
@@ -1306,17 +1319,9 @@ async function createFeatureModuleContext(moduleName, env) {
       const fields = gate?.fields || {};
       return fields.enabled?.booleanValue === true && fields.status?.stringValue === "OPEN" && fields.finalTestsAttested?.booleanValue === true;
     },
-    resolvePaymentOversightAuthority: async user => {
-      for(const role of ["Director Internal Oversight","Executive Director"]){
-        try{
-          const authority=await verifyGatewaySigningAuthority(env,user,role);
-          if(authority?.verified===true)return role;
-        }catch(error){
-          if([401,403].includes(Number(error?.status)))continue;
-          throw error;
-        }
-      }
-      return null;
+    resolvePaymentOversightAuthority: async (user, request) => {
+      const selected = await verifySelectedPaymentSheetAuthority({user,request,allowedRoles:["Executive Director","Director Internal Oversight"]});
+      return selected.session.authorityRole;
     },
     resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
