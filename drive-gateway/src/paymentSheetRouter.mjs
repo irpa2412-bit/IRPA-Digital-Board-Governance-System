@@ -1,4 +1,4 @@
-import { createPaymentSheetService, PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION, sha256Hex } from "./paymentSheet.mjs";
+import { createPaymentSheetService, PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION, paymentSheetTemporaryAccessExpiry, sha256Hex } from "./paymentSheet.mjs";
 
 const MAX_UPLOAD_BYTES=30*1024*1024;
 const MAX_SOURCE_BYTES=10*1024*1024;
@@ -117,15 +117,7 @@ export async function handlePaymentSheetRoute(request,ctx){
     ctx.firestore.list("paymentSheets","status","PARTIALLY_AUTHORISED",100)
    ]);
    const unique=[...new Map([...inProgress,...signed,...awaiting,...authorised,...rejected,...partiallyAuthorised].map(record=>[String(record.id),record])).values()];
-   const authoriserExpiryFor=record=>{
-    const stored=Date.parse(String(record?.authoriserAccessExpiresAt||""));
-    if(Number.isFinite(stored))return new Date(stored).toISOString();
-    const rows=Array.isArray(record?.signers)?record.signers:[];
-    if(!rows.length||!rows.every(row=>["AUTHORISED","REJECTED","PAID"].includes(String(row.status))))return null;
-    const decisions=rows.map(row=>Date.parse(String(row.authorisation?.decidedAt||row.decisionAt||row.authorisedAt||"")));
-    if(decisions.some(value=>!Number.isFinite(value)))return null;
-    return new Date(Math.max(...decisions)+72*60*60*1000).toISOString();
-   };
+   const authoriserExpiryFor=record=>paymentSheetTemporaryAccessExpiry(record,"AUTHORISER");
    const tasks=unique.filter(record=>record?.documentType==="PAYMENT_SHEET"&&record.authoriserStatus==="ASSIGNED"&&String(record.authoriserUid||"")===String(user.uid||"")&&String(record.authoriserEmail||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(record.requesterUid||"")!==String(user.uid||"")&&record.authoriserAccessDeclaration?.accepted===true&&record.authoriserAccessDeclaration?.version===PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION&&String(record.authoriserAccessDeclaration?.actorUid||"")===String(user.uid||""))
     .map(record=>{
      const eligible=(record.signers||[]).filter(row=>["SIGNED","AUTHORISED","REJECTED","PAID"].includes(String(row.status))&&row.confirmed===true&&row.flagged!==true);
@@ -141,7 +133,7 @@ export async function handlePaymentSheetRoute(request,ctx){
       rows:visible.map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),amount:row.amount,currency:row.currency,signedAt:row.signedAt||null,decision:row.status,decidedAt:row.authorisation?.decidedAt||row.decisionAt||null,canDecide:row.status==="SIGNED"}))
      };
     })
-    .filter(task=>task.rows.length>0&&(task.rows.some(row=>row.canDecide)||Number.isFinite(Date.parse(task.temporaryAccessExpiresAt||""))&&Date.now()<Date.parse(task.temporaryAccessExpiresAt)));
+    .filter(task=>task.rows.length>0&&(task.rows.some(row=>row.canDecide)||Number.isFinite(Date.parse(task.temporaryAccessExpiresAt||""))&&(ctx.clock?.()||new Date()).getTime()<Date.parse(task.temporaryAccessExpiresAt)));
    return json({ok:true,authority:{role:authority.authorityRole,capacity:authority.capacity},tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
     if(authoriserOpenMatch&&method!=="GET"){
