@@ -205,6 +205,10 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   });
   assert.equal(signed.status,200);
   assert.equal((await signed.json()).status,"SIGNED");
+  const signedRecord=await meta.get("paymentSheets",sheetId);
+  const persistedNotice=signedRecord.signers.find(item=>item.signerId===row.signerId)?.requesterNotice;
+  assert.equal(persistedNotice?.status,"SENT","the SMTP acceptance result is retained against the signed payee row");
+  assert.equal(persistedNotice?.attempts,1);
   const requesterNotice=mail.filter(item=>item.kind==="requester-notice"&&item.email==="requester@example.org").at(-1);
   assert.ok(requesterNotice,"payee signing notifies the requester");
   const requesterUrl=new URL(requesterNotice.link);
