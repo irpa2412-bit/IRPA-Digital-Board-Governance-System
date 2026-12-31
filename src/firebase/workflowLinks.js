@@ -12,6 +12,7 @@ export const LINK_DEFINITIONS = [
   ["authorizationRequestId", "authorizationReference", "Authorization & Approvals"],
   ["employeeUid", "employeeNumber", "Employee Payments"],
   ["procurementId", "procurementReference", "Procurement"],
+  ["financeRecordId", "financeReference", "Finance Portfolio"],
   ["reportId", "reportReference", "Reports"],
   ["researchStudyId", "researchReference", "Research, Statistics and Knowledge"],
   ["researchDatasetId", "datasetReference", "Research, Statistics and Knowledge"],
@@ -61,7 +62,10 @@ export function actorLink() {
 }
 
 export function navigateWorkflow(module, context = {}) {
-  const safeContext = workflowLinks(context);
+  const safeContext = {
+    ...workflowLinks(context),
+    ...Object.fromEntries(["sourcePortal","sourceRecordType","sourceRecordId","sourceRecordReference","sourceTitle","requestCategory"].filter(key => hasValue(context[key])).map(key => [key, String(context[key]).slice(0, 500)]))
+  };
   try {
     if (Object.keys(safeContext).length) {
       sessionStorage.setItem("irpaWorkflowContext", JSON.stringify({ module, ...safeContext, updatedAt: new Date().toISOString() }));
