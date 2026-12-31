@@ -69,14 +69,14 @@ test("a selected signed-in authoriser confirms a signature and decides one payee
  await pane.getByLabel("Decision for Payee One").selectOption("AUTHORISED");
  await pane.getByLabel("Decision for Payee Two").selectOption("REJECTED");
  await pane.getByLabel("Rejection reason for Payee Two").fill("Supporting particulars need correction.");
- await page.getByRole("button",{name:"Review decision"}).click();
- await expect(pane.getByRole("alert")).toContainText("one signed payee row at a time");
- expect(decisionRequest).toBeNull();
- await pane.getByLabel("Decision for Payee Two").selectOption("");
  await page.getByRole("button",{name:"Confirm my saved signature"}).click();
  await expect(page.getByRole("dialog",{name:"Confirm saved authoriser signature"})).toBeVisible();
  await page.getByRole("button",{name:"Confirm saved signature"}).click();
  await expect(pane.getByText("Signature confirmed for this decision.")).toBeVisible();
+ await page.getByRole("button",{name:"Review decision"}).click();
+ await expect(pane.getByRole("alert")).toContainText("one signed payee row at a time");
+ expect(decisionRequest).toBeNull();
+ await pane.getByLabel("Decision for Payee Two").selectOption("");
  await page.getByRole("button",{name:"Review decision"}).click();
  await expect(pane.getByRole("region",{name:"Final authorisation review"})).toBeVisible();
  await expect(pane.getByText("Test Requester")).toBeVisible();
