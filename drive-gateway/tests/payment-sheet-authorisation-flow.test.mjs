@@ -165,7 +165,7 @@ test("Finance payment rows exclude rejected signers while audit appendices retai
  assert.equal(stored.signers[1].authorisation.reason,longRejectionReason,"the complete authoriser comment is retained in decision evidence.");
  assert.equal(stored.signers[1].authorisation.authoriserName,authority.displayName);
  assert.equal(stored.signers[1].authorisation.authoriserTitle,authority.appointmentTitle);
- assert.ok(await meta.get("paymentSheets_audit",ID),"Payment Sheet audit record remains readable.");
+ assert.ok(stored.audit.some(event=>event.event==="PAYMENT_SIGNER_REJECTED"),"the rejected decision remains in the permanent Payment Sheet audit history.");
  assert.equal(stored.signers[1].paymentArchive,undefined,"rejected payee rows never enter Finance payment implementation.");
  assert.notEqual(await sha256Hex(bytes),await sha256Hex(expected),"the Finance artifact contains the identity/signature appendices as separate pages.");
 });
