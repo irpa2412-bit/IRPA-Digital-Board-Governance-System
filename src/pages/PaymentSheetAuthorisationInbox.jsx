@@ -147,8 +147,8 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
     })}
    </div>
    {task.rows.some(row=>row.canDecide)&&<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginTop:10}}>
-    <span>{signatureProfileError?"Saved Signature Profile could not be verified; authorisation is blocked.":confirmedSignature?"Signature confirmed for this decision.":signatureProfile?"Saved Signature Profile specimen available; confirm it before submission.":"No saved signature profile found; draw your signature before submission."}</span>
-    <button type="button" className="secondary-button" onClick={()=>setSignaturePadOpen(true)} disabled={loading||Boolean(busyId)||Boolean(signatureProfileError)}>{signatureProfile?"Confirm my saved signature":"Draw my signature"}</button>
+    <span>{signatureProfileError?"Saved Signature Profile could not be verified; authorisation is blocked.":confirmedSignature?"Signature confirmed for this decision.":signatureProfile?"Saved Signature Profile specimen available; confirm it before submission.":"An active saved Signature Profile is required before authorisation."}</span>
+    <button type="button" className="secondary-button" onClick={()=>setSignaturePadOpen(true)} disabled={loading||Boolean(busyId)||Boolean(signatureProfileError)}>{signatureProfile?"Confirm my saved signature":"Saved Signature Profile required"}</button>
     <button type="button" style={button} onClick={()=>review(task)} disabled={loading||busyId===task.id||Boolean(busyId)||Boolean(signatureProfileError)||!documentUrls[task.id]||!confirmedSignature}>Review decision</button>
    </div>}
    {reviewTaskId===task.id&&task.rows.some(row=>row.canDecide)&&(()=>{
