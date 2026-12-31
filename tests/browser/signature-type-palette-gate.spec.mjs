@@ -119,5 +119,5 @@ test("authoriser keeps the pane visible when authority is valid but the queue is
  const pane=page.getByTestId("payment-sheet-authorisation-pane");
  await expect(pane).toBeVisible();
  await expect(page.getByTestId("payment-sheet-authorisation-empty-reason")).toContainText("No signed signer rows are currently awaiting your decision.");
- await expect(pane.getByText(/Verified authority: Executive Director/)).toBeVisible();
+ await expect(pane.getByText(/Verified authoriser: Executive Director/)).toBeVisible();
 });
