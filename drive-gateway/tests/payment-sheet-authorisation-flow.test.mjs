@@ -560,6 +560,8 @@ test("Finance inbox tracks only Gateway-authorised archived rows and does not re
  assert.equal(tasks[0].financeHandoffStatus,"READY_FOR_PAYMENT");
  assert.equal(tasks[0].destinationOffice,"Finance");
  assert.equal(tasks[0].destinationQueue,"AUTHORISED_PAYMENT_SHEETS");
+ assert.deepEqual(tasks[0].archivedRows.map(row=>row.signerId),["row-1"],"Finance inbox exposes only ED-authorised archived signer rows");
+ assert.equal(tasks[0].archivedRows[0].archiveHash,stored.signers[0].paymentArchive.hash);
  assert.equal(Object.hasOwn(tasks[0],"signers"),false);
  assert.equal(Object.hasOwn(tasks[0],"requesterEmail"),false);
  const stored=await meta.get("paymentSheets",ID);
