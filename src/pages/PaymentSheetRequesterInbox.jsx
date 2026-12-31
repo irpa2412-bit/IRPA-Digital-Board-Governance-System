@@ -73,7 +73,9 @@ export default function PaymentSheetRequesterInbox(){
    <p style={{margin:"9px 0 6px"}}><strong>Authoriser:</strong> {task.authoriserStatus==="ASSIGNED"?task.authoriserEmail:"Not yet selected"} · <strong>Signed rows awaiting decision:</strong> {task.pendingAuthorisationRows}</p>
    {task.authoriserLinkDeliveryStatus==="SENT"
     ? <p role="status" style={{margin:"4px 0 8px"}}>Sent to the selected authoriser. The approver must sign in and complete the confidential access declaration before reviewing.</p>
-    : <p role="note" style={{margin:"4px 0 8px"}}>Requester action required: select the current Executive Director or an active ED delegate, then explicitly send the sheet for authorisation. The system does not select or email an approver before that requester action.</p>}
+    : task.authoriserStatus==="ASSIGNED"
+     ? <p role="note" style={{margin:"4px 0 8px"}}>Selected authoriser: {task.authoriserEmail}. Requester action required: open the requester register and explicitly choose SEND FOR AUTHORIZATION. The approver has not been emailed yet.</p>
+     : <p role="note" style={{margin:"4px 0 8px"}}>Requester action required: select the current Executive Director or an active ED delegate, then explicitly send the sheet for authorisation. The system does not select or email an approver before that requester action.</p>}
    <div style={{display:"grid",gap:7}}>
     {task.rows.map(row=><div key={row.signerId} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap",padding:"8px 0",borderTop:"1px solid var(--border)"}}>
      <div><strong>{row.signerName}</strong><p style={{margin:"2px 0",fontSize:12,opacity:.8}}>{row.status} · {row.signedAt?new Date(row.signedAt).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam",dateStyle:"medium",timeStyle:"short"}):"Signed time unavailable"} · Return email: {row.requesterNoticeStatus}</p></div>
