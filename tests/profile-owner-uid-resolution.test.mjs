@@ -45,6 +45,8 @@ test("Executive Director Employee identity takes precedence over a coexisting Me
   assert.match(app, /let m=serverContextMember\|\|memberDirect, activeEmployee=serverContextEmployee\|\|employeeDirect/);
   assert.match(app, /loginContext\?\.identityResolution==="ADMINISTRATOR_LINK"\|\|isExecutiveDirectorEmployee/);
   assert.match(app, /enrollmentType:canonicalIsEmployee \? "employee" : "member"/);
+  assert.match(app, /registeredProfileUid:String\(activeEmployee\.uid\|\|activeEmployee\.id\|\|""\)/);
+  assert.match(app, /setEmployee\(activeEmployeeContext\)/);
 });
 
 test("Administrative Profile records retain the verified subject owner Firebase UID", () => {
