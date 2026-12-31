@@ -614,8 +614,9 @@ test("Gateway exposes only archive-verified authorised Finance rows after fresh 
   signers:[{signerId:"row-1",signerName:"Authorised Signer",email:"one@example.org",status:"SIGNED",confirmed:true,flagged:false,amount:100000,currency:"TZS",paymentMethod:"bank_account",signedStorageId:"signed-one",signedHash:HASH}]
  }));
  await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ const listCalls=[];
  const ctx={
-  firestore:meta,storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  firestore:{...meta,list:(collection,field,value,limit)=>{listCalls.push({collection,field,value,limit});return meta.list(collection,field,value,limit);}},storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
   authenticate:async()=>({uid:"finance-1",email:"finance@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
   resolvePaymentFinanceAuthority:async()=>true,
@@ -628,6 +629,7 @@ test("Gateway exposes only archive-verified authorised Finance rows after fresh 
  assert.equal(payload.tasks.length,1);
  assert.equal(payload.tasks[0].id,ID);
  assert.equal(payload.tasks[0].readyRows,1);
+ assert.deepEqual(listCalls[0],{collection:"paymentSheets",field:undefined,value:undefined,limit:5000},"Finance inbox must scan beyond the first 100 payment records.");
  const pdfResponse=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/finance.pdf"),ctx);
  assert.equal(pdfResponse.status,200);
  assert.equal(pdfResponse.headers.get("content-type"),"application/pdf");
