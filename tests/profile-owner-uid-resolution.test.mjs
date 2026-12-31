@@ -7,6 +7,8 @@ const data = read("../src/firebase/data.js");
 const app = read("../src/App.jsx");
 const administrativeProfiles = read("../src/pages/AdministrativeProfiles.jsx");
 const loginContext = read("../drive-gateway/src/loginContext.mjs");
+const gateway = read("../drive-gateway/src/index.js");
+const identityResolver = read("../drive-gateway/src/identityResolver.mjs");
 
 test("Member, Employee and Auditor profile lookup is Firebase-UID bound, not email bound", () => {
   const member = data.slice(data.indexOf("export async function getCurrentMemberProfile"), data.indexOf("export async function getCurrentEmployeeProfile"));
@@ -26,6 +28,17 @@ test("login context accepts exact UID records and explicit administrator links o
   assert.doesNotMatch(loginContext, /fallbackQueries/);
   assert.doesNotMatch(loginContext, /identityName/);
   assert.match(loginContext, /"ADMINISTRATOR_LINK"/);
+});
+
+test("shared Gateway identity and signing-authority lookups require exact Firebase UID ownership", () => {
+  const resolver = gateway.slice(gateway.indexOf("async function getInstitutionalProfileForUser"), gateway.indexOf("function isActiveResearchArchiveAuthority"));
+  assert.match(resolver, /getFirestoreDocumentsByField\(env, "members", "uid", uid/);
+  assert.match(resolver, /getFirestoreDocumentsByField\(env, "employees", "uid", uid/);
+  assert.doesNotMatch(resolver, /getFirestoreDocumentsByEmail/);
+  const signature = gateway.slice(gateway.indexOf("async function updateSignerAuthorityRoute"), gateway.indexOf("async function reconcileRegisteredIdentityUidsRoute"));
+  assert.match(signature, /getFirestoreDocumentsByField\(env, collectionName, "uid", uid/);
+  assert.doesNotMatch(signature, /"email", email/);
+  assert.doesNotMatch(identityResolver, /getFirestoreDocumentsByEmail\(env, "signatureProfiles"/);
 });
 
 test("Executive Director Employee identity takes precedence over a coexisting Member record", () => {
