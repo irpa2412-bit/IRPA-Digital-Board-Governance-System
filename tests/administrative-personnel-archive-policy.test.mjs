@@ -81,9 +81,10 @@ test("employee payroll and payment trace preserve the employee register UID",asy
 
 test("legacy administrative profile UID reconciliation is exact and refuses a conflicting UID",async()=>{
  const page=await read("../src/pages/AdministrativeProfiles.jsx");
- assert.match(page,/storedUid!==subjectUid&&storedUid!==clean\(record\.id\)/);
- assert.match(page,/uidReconciliationSource:type===\"BOARD_MEMBER\"\?\"members\":\"employees\"/);
- assert.match(page,/Automatic correction is blocked pending identity-conflict review/);
+ assert.match(page,/storedUid&&storedUid!==subjectUid/);
+ assert.match(page,/ownerUid:subjectUid,firebaseUid:subjectUid/);
+ assert.match(page,/uidReconciliationSource:type==="BOARD_MEMBER"\?"members":"employees"/);
+ assert.match(page,/different Firebase owner UID/);
 });
 
 
