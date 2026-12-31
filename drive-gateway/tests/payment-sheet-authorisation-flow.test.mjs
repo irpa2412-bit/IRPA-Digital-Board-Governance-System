@@ -682,7 +682,8 @@ test("completed authoriser link remains read-only for 72 hours, then expires",as
  const pdf=await service.authorisationDocumentPdf({id:ID,actor,authority});
  assert.ok(pdf.bytes.length>5);
  const stored=await meta.get("paymentSheets",ID);
- assert.equal(stored.requesterAccessExpiresAt,"2026-12-30T08:50:00.000Z");
+ assert.equal(view.task.temporaryAccessExpiresAt,"2026-12-30T08:50:00.000Z");
+ assert.equal(stored.requesterAccessExpiresAt,undefined,"legacy records are not rewritten merely to derive a safe viewing expiry");
  clock=new Date("2026-12-30T08:50:00.001Z");
  await assert.rejects(()=>service.authorisationDocument({id:ID,actor,authority}),error=>error.status===410&&error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
  await assert.rejects(()=>service.authorisationDocumentPdf({id:ID,actor,authority}),error=>error.status===410&&error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
