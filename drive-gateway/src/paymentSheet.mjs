@@ -13,6 +13,16 @@ const STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-DECLARATI
 const LEGACY_STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0";
 export const PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-AUTHORISER-ACCESS-1.0";
 export const PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT="I confirm that I am entering the Payment Sheet authorisation category as the selected Executive Director or current ED delegate. I understand that the Gateway verifies my signed-in identity and current authority before opening this confidential document or accepting a decision.";
+export function paymentSheetTemporaryAccessExpiry(record,principal){
+  const field=principal==="REQUESTER"?"requesterAccessExpiresAt":"authoriserAccessExpiresAt";
+  const stored=Date.parse(String(record?.[field]||""));
+  if(Number.isFinite(stored))return new Date(stored).toISOString();
+  const rows=Array.isArray(record?.signers)?record.signers:[];
+  if(!rows.length||!rows.every(row=>["AUTHORISED","REJECTED","PAID"].includes(String(row.status))))return null;
+  const decisions=rows.map(row=>Date.parse(String(row.authorisation?.decidedAt||row.decisionAt||row.authorisedAt||"")));
+  if(decisions.some(value=>!Number.isFinite(value)))return "";
+  return new Date(Math.max(...decisions)+72*60*60*1000).toISOString();
+}
 const isStructuredPaymentSheet=record=>record?.documentType==="PAYMENT_SHEET"&&(
   record?.paymentSheetDeclaration?.accepted===true&&record?.paymentSheetDeclaration?.version===STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION||
   record?.confidentialityDeclaration?.accepted===true&&record?.confidentialityDeclaration?.version===LEGACY_STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION
@@ -627,16 +637,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
   const secret=()=>env?.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||"";
   const actualDataGateOpen=async()=>typeof resolveActualDataGate==="function"&&await resolveActualDataGate()===true;
   const getRecord=async id=>{const value=await meta.get("paymentSheets",id);if(!value)throw fail("Payment sheet not found.",404,"PAYMENT_SHEET_NOT_FOUND");return value;};
-  const temporaryAccessExpiry=(record,principal)=>{
-    const field=principal==="REQUESTER"?"requesterAccessExpiresAt":"authoriserAccessExpiresAt";
-    const stored=Date.parse(String(record?.[field]||""));
-    if(Number.isFinite(stored))return new Date(stored).toISOString();
-    const rows=Array.isArray(record?.signers)?record.signers:[];
-    if(!rows.length||!rows.every(row=>["AUTHORISED","REJECTED","PAID"].includes(String(row.status))))return null;
-    const decisions=rows.map(row=>Date.parse(String(row.authorisation?.decidedAt||row.decisionAt||row.authorisedAt||"")));
-    if(decisions.some(value=>!Number.isFinite(value)))return "";
-    return new Date(Math.max(...decisions)+72*60*60*1000).toISOString();
-  };
+  const temporaryAccessExpiry=paymentSheetTemporaryAccessExpiry;
   const assertTemporaryAccess=(record,principal)=>{
     const expiresAt=temporaryAccessExpiry(record,principal),role=principal==="REQUESTER"?"requester":"authoriser";
     if(expiresAt==="")throw fail("Temporary "+role+" access expiry cannot be verified for this completed Payment Sheet. The permanent Finance archive is unaffected.",410,"PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRY_UNVERIFIED");
