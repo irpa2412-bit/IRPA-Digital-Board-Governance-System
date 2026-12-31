@@ -168,6 +168,7 @@ function summaryBatch(batch) {
     createdByUid: batch.createdByUid,
     preparedByUid: batch.createdByUid || null,
     checkedByUid: batch.checkedByUid || batch.approvedByUid || null,
+    dioCheckedByUid: batch.dioCheckedByUid || null,
     initiatedByUid: batch.initiatedByUid || null,
     authorisedByUid: batch.authorisedByUid || null,
     approvedByUid: batch.approvedByUid || null,
@@ -805,7 +806,7 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
         batch.status = "REJECTED"; batch.rejectedByUid = String(actor.uid); batch.rejectedAt = clock().toISOString();
       } else {
         batch.approvalSnapshotHash = await approvedBatchSnapshotHash(batch);
-        batch.status = "APPROVED";
+        batch.status = "AWAITING_DIO_CHECK";
         batch.checkedByUid = String(actor.uid); batch.checkedAt = clock().toISOString();
         // Retain the legacy field as a compatibility alias; it represents the independent checker, not final authorisation.
         batch.approvedByUid = String(actor.uid); batch.approvedAt = batch.checkedAt;
@@ -822,14 +823,48 @@ export function createKcbBankTransferService({ firestore, storage, audit, env = 
       await notifyBatchParticipants(batch, { eventKey: "CHECK_" + decision });
       return { ok: true, batch: summaryBatch(batch) };
     },
+    async oversightCheckBatch({ actor, batchId, decision, reason = "" }) {
+      const authority = await directorInternalOversightHolder(actor);
+      if (!authority) throw fail("Only the current Director Internal Oversight office-holder may perform the DIO payment check.", 403, "KCB_DIO_AUTHORITY_REQUIRED");
+      const batch = await get(COLLECTIONS.batches, batchId);
+      if (!batch) throw fail("KCB transfer batch was not found.", 404, "KCB_BATCH_NOT_FOUND");
+      if (batch.status !== "AWAITING_DIO_CHECK") throw fail("The batch must first pass independent Finance verification before DIO checking.", 409, "KCB_DIO_CHECK_STATE");
+      if ([batch.createdByUid, batch.checkedByUid || batch.approvedByUid].map(String).includes(String(actor.uid))) throw fail("The DIO checker must be separate from the Finance preparer and verifier.", 403, "KCB_DIO_CHECK_NOT_INDEPENDENT");
+      if (decision !== "APPROVE" && decision !== "REJECT") throw fail("Select APPROVE or REJECT.", 422, "KCB_BATCH_DECISION_INVALID");
+      batch.dioCheckedByUid = String(actor.uid);
+      batch.dioCheckedAt = clock().toISOString();
+      batch.dioCheckReason = clean(reason).slice(0, 500);
+      if (decision === "REJECT") {
+        batch.status = "REJECTED";
+        batch.rejectedByUid = String(actor.uid);
+        batch.rejectedAt = batch.dioCheckedAt;
+      } else {
+        batch.status = "APPROVED";
+        batch.approvalSnapshotHash = await approvedBatchSnapshotHash(batch);
+      }
+      for (const transferId of batch.transferIds || []) {
+        const transfer = await get(COLLECTIONS.transfers, transferId);
+        if (!transfer || transfer.status !== "PREPARED") throw fail("A transfer row changed during DIO checking.", 409, "KCB_DIO_CHECK_ROWS_CHANGED");
+        transfer.dioCheckedByUid = String(actor.uid);
+        transfer.dioCheckedAt = batch.dioCheckedAt;
+        await save(COLLECTIONS.transfers, transferId, transfer);
+      }
+      await save(COLLECTIONS.batches, batchId, batch);
+      await appendAudit(batchId, decision === "APPROVE" ? "KCB_TRANSFER_BATCH_DIO_CHECKED" : "KCB_TRANSFER_BATCH_DIO_REJECTED", actor, {
+        preparedByUid: batch.createdByUid, financeVerifiedByUid: batch.checkedByUid || batch.approvedByUid,
+        dioCheckedByUid: batch.dioCheckedByUid, reason: batch.dioCheckReason
+      });
+      await notifyBatchParticipants(batch, { eventKey: "DIO_CHECK_" + decision });
+      return { ok: true, batch: summaryBatch(batch) };
+    },
     async initiateBatch({ actor, batchId }) {
       await requireFinance(actor);
       const batch = await get(COLLECTIONS.batches, batchId);
       if (!batch) throw fail("KCB transfer batch was not found.", 404, "KCB_BATCH_NOT_FOUND");
       if (batch.status !== "APPROVED") throw fail("Only an independently checked batch can be initiated.", 409, "KCB_BATCH_NOT_CHECKED");
       const uid = String(actor.uid);
-      if ([batch.createdByUid, batch.checkedByUid || batch.approvedByUid].map(String).includes(uid)) {
-        throw fail("The transfer initiator must be a third, distinct Finance officer, separate from the preparer and checker.", 403, "KCB_TRANSFER_INITIATOR_NOT_INDEPENDENT");
+      if ([batch.createdByUid, batch.checkedByUid || batch.approvedByUid, batch.dioCheckedByUid].map(String).includes(uid)) {
+        throw fail("The transfer initiator must be distinct from the preparer, senior Finance verifier and DIO checker.", 403, "KCB_TRANSFER_INITIATOR_NOT_INDEPENDENT");
       }
       if (!batch.approvalSnapshotHash || await approvedBatchSnapshotHash(batch) !== batch.approvalSnapshotHash) {
         throw fail("The checked transfer instructions changed. The batch cannot be initiated; reject and prepare a new batch.", 409, "KCB_CHECKED_BATCH_CHANGED");
@@ -1185,7 +1220,7 @@ export async function handleKcbBankTransferRoute(request, ctx) {
       const body = await request.json().catch(() => ({}));
       return json(await withKcbBankLock(ctx, "sheet:" + String(body.paymentSheetId || ""), () => service.prepareBatch({ actor, paymentSheetId: body.paymentSheetId })), 201);
     }
-    const batchAction = path.match(/^\/api\/kcb-bank-transfer\/batches\/([A-Za-z0-9_-]{8,100})\/(submit-for-approval|approve|initiate|authorise|submit|transfers)$/);
+    const batchAction = path.match(/^\/api\/kcb-bank-transfer\/batches\/([A-Za-z0-9_-]{8,100})\/(submit-for-approval|approve|oversight-check|initiate|authorise|submit|transfers)$/);
     if (batchAction) {
       const actor = await requirePaymentUser(), batchId = batchAction[1], action = batchAction[2];
       if (method === "GET" && action === "transfers") return json({ ok: true, transfers: await service.listTransfers({ actor, batchId }) });
@@ -1193,6 +1228,7 @@ export async function handleKcbBankTransferRoute(request, ctx) {
       if (action === "submit-for-approval") return json(await withKcbBankLock(ctx, batchId, () => service.submitForApproval({ actor, batchId })));
       const body = await request.json().catch(() => ({}));
       if (action === "approve") return json(await withKcbBankLock(ctx, batchId, () => service.approveBatch({ actor, batchId, decision: body.decision, reason: body.reason })));
+      if (action === "oversight-check") return json(await withKcbBankLock(ctx, batchId, () => service.oversightCheckBatch({ actor, batchId, decision: body.decision, reason: body.reason })));
       if (action === "initiate") return json(await withKcbBankLock(ctx, batchId, () => service.initiateBatch({ actor, batchId })));
       if (action === "authorise") return json(await withKcbBankLock(ctx, batchId, () => service.authoriseBatch({ actor, batchId, confirmationPhrase: body.confirmationPhrase })));
       if (action === "submit") return json(await withKcbBankLock(ctx, batchId, () => service.submitBatch({ actor, batchId })));
