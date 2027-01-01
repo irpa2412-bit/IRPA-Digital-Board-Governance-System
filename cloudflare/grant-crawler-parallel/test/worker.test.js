@@ -694,10 +694,10 @@ test("official webpage parser extracts safe title and description text", () => {
   assert.equal(decodeHtml("Women &amp; youth"), "Women & youth");
 });
 
-test("registers twenty-six independent donor scanners with official HTTPS sources", () => {
-  assert.equal(DONOR_SCANNERS.length, 26);
-  assert.equal(new Set(DONOR_SCANNERS.map(scanner => scanner.name)).size, 26);
-  for (const name of ["fundsforngos_latest", "fundsforngos_africa", "fundsforngos_tanzania", "fundsforngos_news", "africa_climate_change_fund", "global_eba_fund", "climate_justice_resilience_fund", "whitley_fund_for_nature"]) {
+test("registers thirty-two independent donor scanners with official HTTPS sources", () => {
+  assert.equal(DONOR_SCANNERS.length, 32);
+  assert.equal(new Set(DONOR_SCANNERS.map(scanner => scanner.name)).size, DONOR_SCANNERS.length);
+  for (const name of ["fundsforngos_latest", "fundsforngos_africa", "fundsforngos_tanzania", "fundsforngos_news", "africa_climate_change_fund", "global_eba_fund", "climate_justice_resilience_fund", "whitley_fund_for_nature", "un_partner_portal", "afdb_procurement", "aecf_challenge_fund", "unops_business_opportunities", "trustafrica_grants", "global_innovation_fund"]) {
     assert.ok(DONOR_SCANNERS.some(scanner => scanner.name === name));
   }
   for (const scanner of DONOR_SCANNERS) {
@@ -1052,7 +1052,7 @@ test("authenticated fundraising leads persist as unverified D1 review records wi
     const statements = db.writes.batches[0];
     assert.equal(statements.length, 2);
     assert.match(statements[0].sql, /verification_status/);
-    assert.ok(statements[0].values.includes("unverified_lead"));
+    assert.match(statements[0].sql, /unverified_lead/);
     assert.match(statements[1].sql, /grant_opportunity_source_evidence/);
     assert.ok(statements[1].values.includes("grant-pipeline-test-user"));
   } finally { globalThis.fetch = originalFetch; }
