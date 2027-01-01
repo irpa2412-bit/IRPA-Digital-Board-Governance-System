@@ -141,7 +141,8 @@ test("ED can clean only marked stamp-canary fixture documents and their audit/st
   const state=setup(ed);
   const original=await pdfFixture();
   const stored=await state.storage.put({path:"fixture/DOC-STAMP-CANARY-cleanup.pdf",bytes:original,contentType:"application/pdf",metadata:{}});
-  await state.meta.create("documents","DOC-STAMP-CANARY-CLEANUP",{id:"DOC-STAMP-CANARY-CLEANUP",status:"Stored",ownerUid:ed.uid,fileName:"fixture.pdf",fixture:true,primaryStorageId:stored.id,archives:[{id:stored.id}]});
+  const workbook=await state.storage.put({path:"fixture/DOC-STAMP-CANARY-cleanup.xlsx",bytes:new Uint8Array([0x50,0x4b,0x03,0x04]),contentType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",metadata:{}});
+  await state.meta.create("documents","DOC-STAMP-CANARY-CLEANUP",{id:"DOC-STAMP-CANARY-CLEANUP",status:"Stored",ownerUid:ed.uid,fileName:"fixture.pdf",fixture:true,primaryStorageId:stored.id,workbookFileId:workbook.id,archives:[{id:stored.id},{id:workbook.id}]});
   await state.meta.create("stampAudit","AUDIT-CANARY-CLEANUP",{documentId:"DOC-STAMP-CANARY-CLEANUP",action:"STAMP"});
   const response=await request(state.ctx,"/api/documents/DOC-STAMP-CANARY-CLEANUP/cleanup-fixture");
   assert.equal(response.status,200);
@@ -149,6 +150,7 @@ test("ED can clean only marked stamp-canary fixture documents and their audit/st
   assert.equal(await state.meta.get("documents","DOC-STAMP-CANARY-CLEANUP"),null);
   assert.equal(await state.meta.get("stampAudit","AUDIT-CANARY-CLEANUP"),null);
   assert.equal(await state.storage.get(stored.id),null);
+  assert.equal(await state.storage.get(workbook.id),null,"canary cleanup also removes the matching Finance workbook");
 });
 
 
