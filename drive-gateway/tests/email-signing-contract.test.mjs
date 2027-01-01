@@ -195,7 +195,7 @@ async function resendContext(signers,{failMail=false,signingMode="Sequential"}={
         record={...record,...structuredClone(patch),_v:record._v+1};
       }
     },
-    now:()=>new Date(NOW),config:{appUrl:"https://irpa.example.org",emailLinkTtlDays:7,ttlDays:14},
+    now:()=>new Date(NOW),config:{appUrl:"https://irpa.example.org",ttlDays:14},
     sendInvitation:async message=>{if(failMail){const error=new Error("IRPA SMTP error 550");error.stageCode="SUBMIT";throw error;}sent.push(message);return{ok:true};},
     logger:{error(){}}
   };
