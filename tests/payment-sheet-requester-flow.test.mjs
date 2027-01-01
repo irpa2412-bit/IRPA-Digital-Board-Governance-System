@@ -11,5 +11,6 @@ test("requester must attest to returned signed-row review before dispatching aut
  assert.match(requester,/requesterDeclaration:\\{accepted:requesterCheckAccepted/);
  assert.match(gateway,/PAYMENT_SHEET_REQUESTER_CHECK_REQUIRED/);
  assert.match(gateway,/PAYMENT_SHEET_CHECKED_BY_REQUIRED/);
+ assert.match(gateway,/requesterCheckDeclaration:record\\.requesterCheckDeclaration\\?\\{accepted:record\\.requesterCheckDeclaration\\.accepted===true/,"the requester overview returns the saved declaration state");
  assert.match(router,/requesterDeclaration:body\\?\\.requesterDeclaration,checkedBy:body\\?\\.checkedBy/);
 });
