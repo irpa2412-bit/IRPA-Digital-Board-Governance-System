@@ -222,3 +222,20 @@ test("authoriser email assignment returns the linked Firebase UID, not the Emplo
  const delegate=await resolveEmail("alternate@example.org");
  assert.equal(delegate.authorised,true);assert.equal(delegate.uid,"alternate-1");assert.equal(delegate.edUid,"PCU-ED-0001");
 });
+
+
+test("explicit linked ED office-holder takes precedence over a direct Finance Manager employee record", async () => {
+ const {resolve}=makeResolver({
+  employees:[
+   employee("PCU-FIN-0002","Finance Manager",{authUid:"ed-1"}),
+   employee("PCU-ED-0001","Executive Director",{administratorUid:"ed-1"})
+  ]
+ });
+ const result=await resolve(verifiedUser("ed-1"));
+ assert.equal(result.uid,"ed-1");
+ assert.equal(result.edUid,"PCU-ED-0001");
+ assert.equal(result.employeeRegisterUid,"PCU-ED-0001");
+ assert.equal(result.authorityRole,"Executive Director");
+ assert.equal(result.capacity,"OFFICE_HOLDER");
+ assert.equal(result.delegationId,null);
+});
