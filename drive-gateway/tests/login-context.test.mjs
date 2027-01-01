@@ -152,3 +152,33 @@ test("login context route rejects non-POST methods", async () => {
   const response = await route(new Request("https://gateway.test/api/auth/login-context", { method: "GET" }), {});
   assert.equal(response.status, 405);
 });
+
+
+test("login context resolves Employee Register records through an explicit authUid when uid is an institutional identifier", () => {
+  const result = buildAuthenticatedLoginContext({
+    uid: "firebase-ed-uid", email: "daniel@example.test",
+    employeeDocuments: [document("employees/ed-pcu-record", {
+      uid: "PCU-IRPA-ED-0001", authUid: "firebase-ed-uid", status: "Active",
+      role: "Executive Director"
+    })],
+    toPlain: plain
+  });
+  assert.equal(result.employee.uid, "PCU-IRPA-ED-0001");
+  assert.equal(result.identityResolution, "UID");
+  assert.ok(result.authorities.some(item => item.role === "Executive Director" && item.source === "Employee Register"));
+});
+
+test("login context recognises an explicit Administrator-to-Employee identity link", () => {
+  const result = buildAuthenticatedLoginContext({
+    uid: "firebase-admin-uid", email: "daniel@example.test",
+    adminDocument: document("adminProfiles/firebase-admin-uid", { active: true }),
+    employeeDocuments: [document("employees/ed-pcu-record", {
+      uid: "PCU-IRPA-ED-0001", administratorUid: "firebase-admin-uid", status: "Active",
+      role: "Executive Director"
+    })],
+    toPlain: plain
+  });
+  assert.equal(result.identityResolution, "ADMINISTRATOR_LINK");
+  assert.equal(result.employee.uid, "PCU-IRPA-ED-0001");
+  assert.ok(result.authorities.some(item => item.role === "Executive Director" && item.source === "Employee Register"));
+});
