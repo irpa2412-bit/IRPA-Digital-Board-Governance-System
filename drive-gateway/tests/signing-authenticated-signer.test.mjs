@@ -80,7 +80,7 @@ test("production Gateway envelope rejects non-email-link signer identities",asyn
   const bytes=new TextEncoder().encode("%PDF-1.7\\naccount signer test");
   const documentHash=createHash("sha256").update(bytes).digest("hex");
   const document={id:"DOC-account-test",ownerUid:"owner-uid",status:"Stored",primaryStorageId:"source",sha256:documentHash,fileSize:bytes.byteLength};
-  const ctx={env:{IRPA_ENVIRONMENT:"production",DRIVE_MOCK:"false"},config:{ttlDays:7,emailLinkTtlDays:7,appUrl:"https://irpa.or.tz"},now:()=>new Date("2026-11-17T10:15:30.000Z"),storage:{get:async id=>id==="source"?bytes:null},sendInvitation:async()=>{},meta:{get:async(collection,id)=>collection==="documents"&&id===document.id?document:null,create:async()=>{},update:async()=>{}}};
+  const ctx={env:{IRPA_ENVIRONMENT:"production",DRIVE_MOCK:"false"},config:{ttlDays:7,appUrl:"https://irpa.or.tz"},now:()=>new Date("2026-11-17T10:15:30.000Z"),storage:{get:async id=>id==="source"?bytes:null},sendInvitation:async()=>{},meta:{get:async(collection,id)=>collection==="documents"&&id===document.id?document:null,create:async()=>{},update:async()=>{}}};
   await assert.rejects(()=>createEnvelope(ctx,{uid:"owner-uid",email:"owner@irpa.or.tz",name:"Owner"},{documentId:document.id,archives:["board-governance"],signingMode:"Sequential",signers:[{identityType:"account",uid:"account-signer-1",email:"signer@irpa.or.tz",name:"Account Signer",order:1}],fields:[{fieldId:"signature-1",type:"Signature",signerUid:"account-signer-1",page:1,x:10,y:80,width:24,height:9,required:true}]}),error=>error?.status===400&&error.message==="Every staging and production signer must use a verified email-link identity.");
 });
 
