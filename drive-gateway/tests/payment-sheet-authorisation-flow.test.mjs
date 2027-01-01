@@ -206,9 +206,13 @@ test("authoriser link and its item session accept old and missing expiry metadat
  await meta.update("paymentSheets",ID,stored);
  const oldExpiry=await service.openAuthoriser({id:ID,token,actorUid:"ed-1"});
  assert.equal(oldExpiry.ok,true);
+ stored=await meta.get("paymentSheets",ID);
+ stored.authoriserSessionExpiresAt="2027-01-02T09:00:00.000Z";
+ await meta.update("paymentSheets",ID,stored);
  clock=new Date("2031-01-01T09:00:00.000Z");
  const longLivedSession=await service.authoriserSessionIdentity({id:ID,sessionToken:oldExpiry.sessionToken});
  assert.equal(longLivedSession.uid,"ed-1");
+ assert.equal((await service.authoriserRowsForSession({id:ID,sessionToken:oldExpiry.sessionToken})).ok,true);
  stored=await meta.get("paymentSheets",ID);
  delete stored.authoriserTokenExpiresAt;
  await meta.update("paymentSheets",ID,stored);
