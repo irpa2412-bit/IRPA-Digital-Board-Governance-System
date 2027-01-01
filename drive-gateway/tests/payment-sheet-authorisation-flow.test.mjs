@@ -813,14 +813,16 @@ test("completed authoriser link remains read-only without elapsed-time expiry",a
  assert.ok((await service.authorisationDocumentPdf({id:ID,actor,authority})).bytes.length>5);
 });
 
-test("requester can revoke an active authoriser link while signed rows remain pending",async()=>{
+test("requester can revoke an active authoriser link and the revoked link remains refused",async()=>{
  const {meta,service}=await setup();
+ const token=await freshAuthoriserBearer(meta);
  const revoked=await service.revokeAuthoriserAssignment({id:ID,actor:{uid:"requester-1"}});
  assert.equal(revoked.revoked,true);
  const stored=await meta.get("paymentSheets",ID);
  assert.equal(stored.authoriserUid,null);
  assert.equal(stored.authoriserTokenStatus,"revoked");
  assert.ok(stored.audit.some(event=>event.event==="PAYMENT_SHEET_AUTHORISER_LINK_REVOKED_BY_REQUESTER"));
+ await assert.rejects(()=>service.openAuthoriser({id:ID,token,actorUid:"ed-1"}),error=>error.code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
 });
 
 test("an assigned but unsent authoriser cannot see a dashboard task or open a direct URL",async()=>{
