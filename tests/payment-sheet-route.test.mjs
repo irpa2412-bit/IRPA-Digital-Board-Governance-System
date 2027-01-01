@@ -180,7 +180,10 @@ test("authoriser link establishes the selected Employee Register authority and f
  assert.ok(page.includes("x-irpa-access-session"),"the session is passed to Gateway requests");
  assert.ok(page.includes("onDocumentOpened?.()"),"the email-link URL is consumed only after the same signed document is successfully opened");
  assert.ok(page.includes('Selected authority: <strong>{selectedAuthorityRole')&&page.includes("authorityProfileName"),"the profile header reflects the selected Employee Register capacity");
- assert.ok(page.includes("Continue with selected authority"),"the user can select authority on the email-link page rather than being stranded");
+ assert.ok(page.includes("Continue with selected authority"),"a manual choice remains available when multiple eligible authorities need disambiguation");
+ assert.ok(page.includes("Gateway login and authority confirmation"),"the issued authoriser link presents the Gateway confirmation step");
+ assert.ok(page.includes("selectAccessAuthoritySession(preferredRole)"),"the Gateway automatically confirms the established ED or single eligible authority after login");
+ assert.ok(page.includes("Gateway login and current authority confirmed"),"the same invitation proceeds only after Gateway session confirmation");
 });
 
 test("non-owner requester links do not expose the requester register or display the payer-only error",()=>{
