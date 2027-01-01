@@ -85,12 +85,34 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
   // a direct departmental Employee Register record.
   const employee = employees.find(record => hasAdministratorUid(record, uid) &&
     isCurrentExecutiveDirectorRecord(record)) || employees[0] || null;
-  const employeeRoles = [...new Set(employees.flatMap(record => [
-    ...(Array.isArray(record?.roles) ? record.roles : []), record?.role,
-    ...(Array.isArray(record?.assignedRoles) ? record.assignedRoles : []),
-    ...(Array.isArray(record?.selectedRoles) ? record.selectedRoles : []),
-    ...(Array.isArray(record?.roleAssignments) ? record.roleAssignments : [])
-  ]).flatMap(value => splitRoles([value])))];
+  // Employee Register records may store the held office in the current
+  // institutional designation rather than the legacy role/title fields.
+  // Expose that same current appointment capacity to the selector; do not
+  // promote a historical appointment (current:false) into an active authority.
+  const currentAppointmentRoles = employees.flatMap(record => {
+    const current = record?.currentAppointment && typeof record.currentAppointment === "object" &&
+      record.currentAppointment.current !== false ? [record.currentAppointment] : [];
+    const currentHistory = Array.isArray(record?.appointments)
+      ? record.appointments.filter(appointment => appointment?.current === true)
+      : [];
+    return [...current, ...currentHistory].flatMap(appointment => [
+      appointment?.role, appointment?.title, appointment?.position,
+      appointment?.designation, appointment?.institutionalDesignation,
+      appointment?.departmentalRole,
+      ...(Array.isArray(appointment?.roles) ? appointment.roles : []),
+      ...(Array.isArray(appointment?.assignedRoles) ? appointment.assignedRoles : [])
+    ]);
+  });
+  const employeeRoles = [...new Set([
+    ...employees.flatMap(record => [
+      ...(Array.isArray(record?.roles) ? record.roles : []), record?.role,
+      record?.institutionalDesignation,
+      ...(Array.isArray(record?.assignedRoles) ? record.assignedRoles : []),
+      ...(Array.isArray(record?.selectedRoles) ? record.selectedRoles : []),
+      ...(Array.isArray(record?.roleAssignments) ? record.roleAssignments : [])
+    ]),
+    ...currentAppointmentRoles
+  ].flatMap(value => splitRoles([value])))];
 
   const financeRoleAliases = new Map([
     ["financepersonnel","Finance Personnel"],
