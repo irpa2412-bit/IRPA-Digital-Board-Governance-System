@@ -787,6 +787,17 @@ test("authoriser link is not consumed by signed-out, wrong-account or temporaril
  assert.equal((await valid.json()).task.id,ID);
 });
 
+test("replaced authoriser token is refused even without a time expiry",async()=>{
+ const {meta,service}=await setup();
+ const oldToken=await freshAuthoriserBearer(meta,"8".repeat(64));
+ const stored=await meta.get("paymentSheets",ID);
+ stored.authoriserTokenHash=await sha256Hex(new TextEncoder().encode("9".repeat(64)));
+ stored.authoriserTokenStatus="issued";
+ delete stored.authoriserTokenExpiresAt;
+ await meta.update("paymentSheets",ID,stored);
+ await assert.rejects(()=>service.openAuthoriser({id:ID,token:oldToken,actorUid:"ed-1"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_LINK_INVALID");
+});
+
 test("authoriser signed-out page shows the exact login prompt and withholds document UI until login",()=>{
  const page=readFileSync(new URL("../../src/pages/PaymentSheetAuthoriserPage.jsx",import.meta.url),"utf8");
  assert.ok(page.includes("PLEASE LOGIN TO IRPA-DBGS BEFORE OPENING THIS LINK"));
