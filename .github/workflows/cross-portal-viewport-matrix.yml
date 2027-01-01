@@ -8,6 +8,8 @@ on:
       - "tests/browser/**"
       - "src/App.jsx"
       - "src/main.jsx"
+      - "src/pages/FinancePortfolio.jsx"
+      - "src/pages/PaymentSheetRequesterInbox.jsx"
       - "src/styles/**"
       - "src/firebase/config.js"
       - "playwright.authenticated-governance.config.mjs"
