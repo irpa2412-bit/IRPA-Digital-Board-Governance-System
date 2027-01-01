@@ -377,7 +377,7 @@ jobs:
           test "$restored_build" = "$PREVIOUS_FRONTEND_BUILD_COMMIT" || { echo "FAIL: frontend rollback restored build $restored_build, expected $PREVIOUS_FRONTEND_BUILD_COMMIT." >&2; exit 1; }
           node -e 'const h=require(process.argv[1]);if(h.ok!==true||h.service!=="IRPA-DBGS frontend static assets")process.exit(1);console.log("PASS: frontend rollback restored the previous V2-disabled build and healthy Worker.");' "$RUNNER_TEMP/frontend-rollback-health.json"
       - name: Disable Gateway V2 if any frontend release gate fails
-        if: ${{ failure() && (github.event_name != 'push' || steps.gateway-preflight.outputs.gateway_changed != 'true') }}
+        if: ${{ failure() && (github.event_name != 'push' || steps.gateway-preflight.outputs.gateway_changed == 'false') }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
