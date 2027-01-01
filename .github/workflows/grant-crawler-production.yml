@@ -92,6 +92,8 @@ jobs:
         run: npm run build
 
   production-approval:
+    needs: [classify-production-change]
+    if: needs.classify-production-change.outputs.production_changed == 'true'
     # A required reviewer on the protected production Environment must approve before the crawler release can proceed.
     environment: production
     runs-on: ubuntu-latest
@@ -100,7 +102,8 @@ jobs:
         run: echo "Production Environment approval granted; crawler deployment remains separately protected."
 
   deploy-production:
-    needs: [test, dashboard-build, production-approval]
+    needs: [classify-production-change, test, dashboard-build, production-approval]
+    if: needs.classify-production-change.outputs.production_changed == 'true'
     # Main-branch release workflow deploys only the isolated crawler and never targets the Drive Gateway.
     runs-on: ubuntu-latest
     timeout-minutes: 25
