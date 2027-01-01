@@ -478,9 +478,9 @@ async function readSubmittedLeads(env) {
 }
 async function crawl(env, { fullCatalog = false } = {}) {
   if (!env.GRANTS_DB) throw new Error("The isolated staging D1 database binding is missing.");
-  // Run all engine types in parallel, rotating donor-specific scanners through
-  // 14-source batches so the combined crawl remains within the Free Workers
-  // external-subrequest ceiling. Every configured donor is checked across successive runs.
+  // Reserve fourteen scheduled source-scan slots: up to eleven fixed donors,
+  // one administrator-registered source and two staff-submitted leads. Fixed
+  // donor sources rotate across cycles; full-catalog search remains separately bounded.
   const donorRotation = Math.floor(Date.now() / (6 * 60 * 60 * 1000)) * MAX_DONOR_SCANNERS_PER_RUN % DONOR_SCANNERS.length;
   const donorScannersPerRun = fullCatalog ? 4 : MAX_DONOR_SCANNERS_PER_RUN;
   const scheduledDonorScanners = Array.from(
