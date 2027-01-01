@@ -925,11 +925,12 @@ test("Executive Director and Director of Internal Oversight can read the exact a
  const {meta,storage,service}=await setup();
  await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
  const stored=await meta.get("paymentSheets",ID),archiveBytes=await storage.get(stored.signers[0].paymentArchive.storageId);
+ const restricted=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async actor=>actor?.uid==="finance-1"});
  for(const role of ["Executive Director","Director Internal Oversight"]){
-  const result=await service.financeArchivePdf({id:ID,signerId:"row-1",actor:{uid:role==="Executive Director"?"ed-1":"dio-1"},oversightRole:role});
+  const result=await restricted.financeArchivePdf({id:ID,signerId:"row-1",actor:{uid:role==="Executive Director"?"ed-1":"dio-1"},oversightRole:role});
   assert.deepEqual(result.bytes,archiveBytes);
  }
- await assert.rejects(()=>service.financeArchivePdf({id:ID,signerId:"row-1",actor:{uid:"unrelated-1"}}),error=>error.code==="PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+ await assert.rejects(()=>restricted.financeArchivePdf({id:ID,signerId:"row-1",actor:{uid:"unrelated-1"}}),error=>error.code==="PAYMENT_FINANCE_ACCESS_FORBIDDEN");
  const events=await meta.list("paymentSheets_audit");
  assert.ok(events.some(event=>event.event==="PAYMENT_FINANCE_ARCHIVE_PDF_READ"&&event.actorOffice==="Executive Director"&&event.capacity==="Executive Director"));
  assert.ok(events.some(event=>event.event==="PAYMENT_FINANCE_ARCHIVE_PDF_READ"&&event.actorOffice==="Director Internal Oversight"&&event.capacity==="Director Internal Oversight"));
