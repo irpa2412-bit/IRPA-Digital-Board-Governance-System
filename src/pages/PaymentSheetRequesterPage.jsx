@@ -18,8 +18,9 @@ export default function PaymentSheetRequesterPage({sheetId="",onRegisterOpened,o
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/manage",{headers:{Authorization:"Bearer "+token,Accept:"application/json"},credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));
    if(response.status===403&&data.code==="PAYMENT_SHEET_OWNER_REQUIRED"){
-    setRecord(null);setError("");setNotRequester(true);
-    window.location.replace("/");
+    setRecord(null);
+    setNotRequester(false);
+    setError("This secure link opens the requester register only. Sign in with the IRPA account that initiated this Payment Sheet. It does not open the Executive Director or ED-delegate authorisation declaration.");
     return;
    }
    if(!response.ok||data.ok!==true)throw new Error(data.error||"This payment-sheet register is restricted to its authenticated requester.");
