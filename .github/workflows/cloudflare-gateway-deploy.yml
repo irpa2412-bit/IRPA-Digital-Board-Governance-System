@@ -293,15 +293,15 @@ jobs:
             if (h.documentPathwayV2Enabled === false &&
                 h.documentPathwayV2Mode === "disabled" &&
                 h.documentPathwayV2CanaryCount === 0) {
-              fs.appendFileSync(process.env.GITHUB_OUTPUT, "already_rolled_back=true\\n");
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "already_rolled_back=true\n");
               fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-                "### Gateway deployment safely skipped\\n- The target commit is already live.\\n- Gateway document pathway V2 is verified disabled.\\n- Canary count is zero.\\n- No Gateway deployment or flag change was performed by this run.\\n");
+                "### Gateway deployment safely skipped\n- The target commit is already live.\n- Gateway document pathway V2 is verified disabled.\n- Canary count is zero.\n- No Gateway deployment or flag change was performed by this run.\n");
               console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},targetCommit:process.env.GIT_SHA,action:"safe-no-op-already-rolled-back"}));
               process.exit(0);
             }
             throw new Error("GATEWAY_PREDEPLOY_STATE_MISMATCH; refusing deployment because the target commit is live with an unexpected pathway state.");
           }
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, "already_rolled_back=false\\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "already_rolled_back=false\n");
           console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},expectedCommit:process.env.GIT_SHA,action:"proceed"}));
           NODE
 
