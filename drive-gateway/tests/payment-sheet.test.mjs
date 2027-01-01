@@ -40,7 +40,7 @@ async function openPayeeBearer({meta,service,id,signerId}){
  row.invitationStatus="SENT";row.status="SENT";row.emailLinkStatus="issued";
  row.emailHash=await sha256Hex(new TextEncoder().encode(String(row.email||"").trim().toLowerCase()));
  row.tokenHash=await sha256Hex(new TextEncoder().encode(tokenSecret));
- row.paymentInvitationExpiresAt="2027-01-01T00:00:00.000Z";
+ row.paymentInvitationExpiresAt=new Date(Date.now()+24*60*60*1000).toISOString();
  await meta.update("paymentSheets",id,record);
  const opened=await service.openSigner({id,signerId,token:id+"."+signerId+"."+tokenSecret});
  return opened.signer.sessionToken;
