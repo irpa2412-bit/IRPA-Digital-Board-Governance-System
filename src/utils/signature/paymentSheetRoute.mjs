@@ -45,3 +45,21 @@ export function resolvePaymentEmailSigningRoute(token="") {
  }
  return null;
 }
+/**
+ * The requester return link is an authenticated, owner-only workflow entry.
+ * It may bypass the general operating-authority selector, but never Firebase
+ * authentication, application profile resolution, or Gateway requester checks.
+ */
+export function shouldOpenPaymentSheetRequesterEntry(search="", context={}) {
+ const params=new URLSearchParams(String(search||""));
+ const route=resolvePaymentSheetRoute(params);
+ if(route?.mode!=="requester")return false;
+ if(!context.user?.uid||!context.profile)return false;
+ if(String(context.profile.uid||"")!==String(context.user.uid))return false;
+ if(params.getAll("portal").length!==1||params.get("portal")!=="Signature Platform")return false;
+ if(context.profile.authorizationType==="signer")return false;
+ if(["PASSWORD_SETUP_PENDING","PROVISIONING_PENDING"].includes(String(context.invitationState||"")))return false;
+ // Preserve explicit signing and invitation entry routes if parameters collide.
+ if(["gatewayToken","emailSignToken","signEnvelope","memberInvite","invitationToken"].some(key=>params.has(key)))return false;
+ return true;
+}

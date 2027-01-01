@@ -272,6 +272,6 @@ test("an existing Finance Manager session is upgraded to the verified Executive 
  });
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser-signed-in&sheet=PAY-test1234&emailSignToken=irpa-payment-authoriser.PAY-test1234");
  await expect(page.getByRole("heading",{name:"Authoriser review — confidential Payment Sheet"})).toBeVisible();
- expect(openAuthorization).toBe("fixture-access-session-executive-director");
+ await expect.poll(()=>openAuthorization,{message:"The authoriser open request must be made with the freshly verified Executive Director session."}).toBe("fixture-access-session-executive-director");
  await expect(page.getByText("Payee One",{exact:true})).toBeVisible();
 });
