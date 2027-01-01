@@ -74,10 +74,13 @@ test("payment links use the ordinary email-signature entrypoint before general a
  const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
  const page=readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
  const paymentPage=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
- const emailRoute=app.indexOf('const emailSigningToken=params.get("emailSignToken");if(emailSigningToken)return <EmailSigningReadOnlyPage token={emailSigningToken}/>');
+ const tokenState=app.indexOf('const [emailSigningToken,setEmailSigningToken]=useState(()=>params.get("emailSignToken")||"");');
+ const activeToken=app.indexOf('const activeEmailSigningToken=emailSigningToken||params.get("emailSignToken");');
+ const consumeLink=app.indexOf("const consumeEmailSigningLink=useCallback(");
+ const emailRoute=app.indexOf("if(activeEmailSigningToken)return <EmailSigningReadOnlyPage");
  const authGate=app.indexOf("if(!user)return <AuthScreen/>");
  const profileGate=app.indexOf("if(profile===undefined)");
- assert.ok(emailRoute>=0&&emailRoute<authGate&&emailRoute<profileGate,"payment invitations must reuse the ordinary email-signature entrypoint before generic login/profile gates");
+ assert.ok(tokenState>=0&&activeToken>=0&&consumeLink>=0&&emailRoute>=0&&emailRoute<authGate&&emailRoute<profileGate,"the shared shell retains the email token and routes the authoriser before generic login/profile gates");
  assert.doesNotMatch(app,/paymentSignerToken|paymentOwnerSheet/,"the shared App entrypoint is not changed for payment-specific query parameters");
  assert.match(page,/resolvePaymentEmailSigningRoute\(token\)/);
  assert.match(page,/PaymentSheetSigningPage signerToken=/);
