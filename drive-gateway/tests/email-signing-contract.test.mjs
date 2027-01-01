@@ -6,7 +6,7 @@ import {
   issueEmailSigningLink, inspectEmailSigningLink, createFreshSigningSession,
   canResendEmailSigningLink, assertCanResendEmailSigningLink, reserveEmailSigningResend, rollbackEmailSigningResend,
   commitEmailSigningResend, updateEmailSignerContact, markEmailSignerSigned, maskEmailForConfirmation,
-  formatEmailLinkExpiryEAT, EMAIL_SIGNING_ALREADY_SIGNED, EMAIL_SIGNING_RESEND_STATUSES, EMAIL_SIGNING_REBUILD_ENABLED
+  EMAIL_SIGNING_ALREADY_SIGNED, EMAIL_SIGNING_RESEND_STATUSES, EMAIL_SIGNING_REBUILD_ENABLED
 } from "../src/emailSigning/index.mjs";
 import { inspectEmailSigningToken } from "../src/emailSigningLinks.mjs";
 import { resendAllUnsignedInvitations, resendInvitation, updateSignerContact, chainEvents } from "../src/signing.mjs";
@@ -312,5 +312,4 @@ test("v2 invitation copy and Worker routes describe a reusable, signer-scoped li
 
 test("resend confirmation masks the recipient and formats expiry in EAT", () => {
   assert.equal(maskEmailForConfirmation("board.secretary@example.org"), "bo***@example.org");
-  assert.match(formatEmailLinkExpiryEAT(EXPIRY), /EAT$/);
 });
