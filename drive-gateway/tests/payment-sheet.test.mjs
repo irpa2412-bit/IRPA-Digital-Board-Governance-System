@@ -778,6 +778,14 @@ test("payment invitation is no-login, row-scoped and remains usable until a succ
  assert.equal(legacyStored.signers[0].paymentInvitationExpiresAt,undefined,"legacy expiry metadata is removed when opened");
  const legacyReopened=await service.openSigner({id:legacyId,signerId:"row-legacy",token:legacyToken});
  assert.ok(legacyReopened.signer.sessionToken,"legacy links remain reusable until signing");
+ const redeemedId="PAY-INVITE-REDEEMED1",redeemedSecret="d".repeat(64);
+ await meta.create("paymentSheets",redeemedId,{id:redeemedId,documentType:"PAYMENT_SHEET",audit:[],signers:[{signerId:"row-redeemed",email:"redeemed@example.org",status:"PENDING",invitationStatus:"SENT",tokenHash:await sha256Hex(new TextEncoder().encode(redeemedSecret)),emailHash:await sha256Hex(new TextEncoder().encode("redeemed@example.org")),emailLinkStatus:"redeemed",emailLinkRedeemedAt:"2026-12-20T10:00:00.000Z",emailLinkTokenHistory:[]}]});
+ const redeemedToken=redeemedId+".row-redeemed."+redeemedSecret;
+ const reopenedUnsigned=await service.openSigner({id:redeemedId,signerId:"row-redeemed",token:redeemedToken});
+ assert.ok(reopenedUnsigned.signer.sessionToken,"legacy redeemed-but-unsigned links remain usable");
+ const reopenedUnsignedRecord=await meta.get("paymentSheets",redeemedId);
+ assert.equal(reopenedUnsignedRecord.signers[0].emailLinkStatus,"opened");
+ assert.equal(reopenedUnsignedRecord.signers[0].emailLinkRedeemedAt,undefined);
 });
 
 test("an opened payee signing session remains active until submission or revocation",async()=>{
