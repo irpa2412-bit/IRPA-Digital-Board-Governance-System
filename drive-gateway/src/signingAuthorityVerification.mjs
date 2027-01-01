@@ -57,7 +57,8 @@ export function createGatewaySigningAuthorityVerifier({
       const current=record?.currentAppointment&&typeof record.currentAppointment==="object"
         ?record.currentAppointment
         :rows.find(item=>item?.current===true)||rows.find(item=>item?.current!==false)||null;
-      if(!current)return gatewayAuthorityCandidates(record).includes(input);
+      if(!current)return gatewayAuthorityCandidates(record).includes(input)||
+        normalizeGatewayAuthority(record?.institutionalDesignation)===input;
       const title=current.title||current.position||current.designation||current.institutionalDesignation||"";
       const start=current.effectiveFrom||current.startDate||record.appointmentStartDate||record.startDate;
       const end=current.effectiveTo||current.endDate||record.appointmentEndDate||record.endDate;
