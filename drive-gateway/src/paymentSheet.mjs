@@ -39,17 +39,10 @@ export function paymentSheetAuthoriserSentRows(record){
 }
 export const PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-AUTHORISER-ACCESS-1.0";
 export const PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT="I confirm that I am entering the Payment Sheet authorisation category as the selected Executive Director or current ED delegate. I understand that the Gateway verifies my signed-in identity and current authority before opening this confidential document or accepting a decision.";
-export function paymentSheetTemporaryAccessExpiry(record,principal){
-  // Requester access is governed by the authenticated ownership check, not a timed viewing window.
-  if(principal==="REQUESTER")return null;
-  const stored=Date.parse(String(record?.authoriserAccessExpiresAt||""));
-  if(Number.isFinite(stored))return new Date(stored).toISOString();
-  const rows=Array.isArray(record?.signers)?record.signers:[];
-  if(!rows.length||!rows.every(row=>["AUTHORISED","REJECTED","PAID"].includes(String(row.status))))return null;
-  const decisions=rows.map(row=>Date.parse(String(row.authorisation?.decidedAt||row.decisionAt||row.authorisedAt||"")));
-  if(decisions.some(value=>!Number.isFinite(value)))return "";
-  return new Date(Math.max(...decisions)+72*60*60*1000).toISOString();
-}
+export function paymentSheetTemporaryAccessExpiry(){
+  // Payment Sheet links and signed-document access have no calendar cutoff.
+  // Authenticated requester UID and current authoriser authority checks remain mandatory.
+  return null;}
 const isStructuredPaymentSheet=record=>record?.documentType==="PAYMENT_SHEET"&&(
   record?.paymentSheetDeclaration?.accepted===true&&record?.paymentSheetDeclaration?.version===STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION||
   record?.confidentialityDeclaration?.accepted===true&&record?.confidentialityDeclaration?.version===LEGACY_STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION
@@ -664,14 +657,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
   const secret=()=>env?.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||"";
   const actualDataGateOpen=async()=>typeof resolveActualDataGate==="function"&&await resolveActualDataGate()===true;
   const getRecord=async id=>{const value=await meta.get("paymentSheets",id);if(!value)throw fail("Payment sheet not found.",404,"PAYMENT_SHEET_NOT_FOUND");return value;};
-  const temporaryAccessExpiry=paymentSheetTemporaryAccessExpiry;
-  const assertTemporaryAccess=(record,principal)=>{
-    if(principal==="REQUESTER")return null;
-    const expiresAt=temporaryAccessExpiry(record,principal),role="authoriser";
-    if(expiresAt==="")throw fail("Temporary "+role+" access expiry cannot be verified for this completed Payment Sheet. The permanent Finance archive is unaffected.",410,"PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRY_UNVERIFIED");
-    if(expiresAt&&now().getTime()>=Date.parse(expiresAt))throw fail("The temporary "+role+" viewing period for this Payment Sheet has expired. The permanent Finance archive and audit history remain available to Finance.",410,"PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
-    return expiresAt;
-  };
+  const assertTemporaryAccess=()=>null;
   const saveRecord=async record=>{await meta.update("paymentSheets",record.id,record);return record;};
   const provenanceFields=record=>({recordOrigin:record.recordOrigin,environment:record.environment,trialData:record.trialData===true,fixture:record.fixture===true,fixtureRunId:record.fixtureRunId||null,...(isStructuredPaymentSheet(record)?{}:{confidentialityLevel:record.confidentialityLevel||"L2"})});
   const appendAudit=async(record,event)=>{record.audit.push(event);if(typeof audit?.write==="function")await audit.write(crypto.randomUUID(),{paymentSheetId:record.id,...provenanceFields(record),...event});};
@@ -1051,13 +1037,13 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async authoriserSessionIdentity({id,sessionToken}) {
       const record=await getRecord(id),parts=String(sessionToken||"").split(".");
       const valid=parts.length===3&&parts[0]===id&&parts[1]==="authoriser"&&/^[a-f0-9]{64}$/i.test(parts[2])&&await sha256Hex(new TextEncoder().encode(parts[2]))===String(record.authoriserSessionTokenHash||"");
-      if(!valid||record.authoriserSessionStatus!=="active"||Date.parse(String(record.authoriserSessionExpiresAt||""))<=now().getTime())throw fail("The authoriser item session is invalid or expired.",403,"PAYMENT_SHEET_AUTHORISER_SESSION_FORBIDDEN");
+      if(!valid||record.authoriserSessionStatus!=="active")throw fail("The authoriser item session is invalid or revoked.",403,"PAYMENT_SHEET_AUTHORISER_SESSION_FORBIDDEN");
       return {uid:String(record.authoriserUid||""),email:String(record.authoriserEmail||"")};
     },
     async authoriserRowsForSession({id,sessionToken}) {
       const record=await getRecord(id),parts=String(sessionToken||"").split(".");
       const valid=parts.length===3&&parts[0]===id&&parts[1]==="authoriser"&&/^[a-f0-9]{64}$/i.test(parts[2])&&await sha256Hex(new TextEncoder().encode(parts[2]))===String(record.authoriserSessionTokenHash||"");
-      if(!valid||record.authoriserSessionStatus!=="active"||Date.parse(String(record.authoriserSessionExpiresAt||""))<=now().getTime())throw fail("The authoriser item session is invalid or expired.",403,"PAYMENT_SHEET_AUTHORISER_SESSION_FORBIDDEN");
+      if(!valid||record.authoriserSessionStatus!=="active")throw fail("The authoriser item session is invalid or revoked.",403,"PAYMENT_SHEET_AUTHORISER_SESSION_FORBIDDEN");
       return {ok:true,id,rows:(record.signers||[]).filter(row=>row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true).map(row=>({signerId:row.signerId,signerName:row.signerName,amount:row.amount,currency:row.currency,signedAt:row.signedAt||null}))};
     },
     async openSigner({id,signerId,token}) {
@@ -1078,11 +1064,12 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       delete row.paymentInvitationExpiresAt;
       const session=createFreshSigningSession({envelopeId:id,signerId:row.signerId});
       const sessionHash=await sha256Hex(new TextEncoder().encode(session.secret)),sessionOpenedAt=now().toISOString();
-      row.emailLinkStatus="redeemed";
-      row.emailLinkRedeemedAt=sessionOpenedAt;
+      row.emailLinkStatus="opened";
+      row.emailLinkOpenedAt=sessionOpenedAt;
+      delete row.emailLinkRedeemedAt;
       row.emailLinkSessions=[{tokenHash:sessionHash,status:"active",createdAt:sessionOpenedAt,expiresAt:null}];
       row.sessionTokenHash=sessionHash;row.sessionExpiresAt=null;row.sessionTokenStatus="active";
-      await appendAudit(record,{event:"PAYMENT_SIGNER_BEARER_LINK_REDEEMED",actorIdentityType:"PAYMENT_SIGNER_BEARER",signerId:row.signerId,at:sessionOpenedAt});
+      await appendAudit(record,{event:"PAYMENT_SIGNER_BEARER_LINK_OPENED",actorIdentityType:"PAYMENT_SIGNER_BEARER",signerId:row.signerId,at:sessionOpenedAt});
       await saveRecord(record);
       const particulars=row.particularsCiphertext?await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}):null;
       return {ok:true,id,signer:{signerId:row.signerId,name:row.signerName,status:row.status,signatureField:row.signatureField,amount:row.amount,dailyAmount:row.dailyAmount,days:row.days,currency:row.currency,paymentMethod:row.paymentMethod,particularsMode:row.particularsMode,particulars,particularsVersion:Number(row.particularsVersion||0),particularsReady:Boolean(row.particularsCiphertext),sessionToken:session.token,sessionExpiresAt:null}};
@@ -1530,12 +1517,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         });
       }
       updateStructuredPaymentSheetStatus(record);
-      const allDecided=record.signers.every(row=>["AUTHORISED","REJECTED"].includes(String(row.status)));
-      if(allDecided){
-        const expiresAt=new Date(now().getTime()+72*60*60*1000).toISOString();
-        record.authoriserAccessExpiresAt=expiresAt;
-        await appendAudit(record,{event:"PAYMENT_SHEET_AUTHORISER_ACCESS_EXPIRY_SET",actorUid:uid,at,authoriserAccessExpiresAt:expiresAt,accessHours:72,financeArchiveRetained:true});
-      }
+      // Historical cutoff metadata is not an access control; new decisions never create it.
+      delete record.authoriserAccessExpiresAt;
       const previousCompiledStorageId=record.compiledSheetStorageId||null;
       const compiled=await buildCompiledSheet(record,{baseStorageId:record.originalStorageId});
       record.compiledSheetStorageId=compiled.storageId;

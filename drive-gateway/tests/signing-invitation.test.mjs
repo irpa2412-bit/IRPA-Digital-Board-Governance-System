@@ -46,6 +46,10 @@ test("initial Gateway invitation contains the portal envelope ID and a one-time 
   assert.equal(url.pathname,"/sign");
   assert.equal(url.searchParams.get("signEnvelope"),f.externalReference);
   assert.match(url.searchParams.get("gatewayToken"),/^ENV-[0-9a-f]+\.S1\.[0-9a-f]{64}$/);
+  const saved=await f.ctx.meta.get("envelopes",f.created.envelopeId);
+  assert.equal(saved.expiresAt,undefined,"new signing envelopes have no calendar expiry");
+  assert.equal(saved.signers[0].tokenExpiresAt,undefined,"new account signer links have no calendar expiry");
+  assert.equal(f.sent[0].expiresAt,undefined,"invitation delivery receives no expiry timestamp");
 });
 
 test("owner can resend a failed or missing Gateway invitation with a rotated token",async()=>{
@@ -138,16 +142,25 @@ test("owner can replace invited, opened, expired, revoked, failed and interrupte
   }
 });
 
-test("owner can resend an expired account signer link with a fresh expiry",async()=>{
+test("owner can resend an account signer link without a calendar lifetime",async()=>{
   const f=await fixture();
   const oldLink=new URL(f.sent[0].link).searchParams.get("gatewayToken");
   const current=await f.ctx.meta.get("envelopes",f.created.envelopeId);
   await f.ctx.meta.update("envelopes",f.created.envelopeId,{expiresAt:"2000-01-01T00:00:00.000Z",signers:[{...current.signers[0],tokenExpiresAt:"2000-01-01T00:00:00.000Z"}]},{ifVersion:current._v});
+  const oldLinkStillUsable=await openSigning(f.ctx,oldLink,{uid:"signer-uid"});
+  assert.equal(oldLinkStillUsable.signer.id,"S1","legacy expiry timestamps do not block an unreplaced token");
   const sent=await resendInvitation(f.ctx,{uid:"owner-uid",isAdmin:false},f.created.envelopeId,"S1");
   const newLink=new URL(f.sent[1].link).searchParams.get("gatewayToken");
-  assert.notEqual(newLink,oldLink);assert.ok(Date.parse(sent.expiresAt)>Date.now());
+  assert.notEqual(newLink,oldLink);
+  assert.equal(sent.expiresAt,null);
+  const updated=await f.ctx.meta.get("envelopes",f.created.envelopeId);
+  assert.equal(updated.expiresAt,undefined);
+  assert.equal(updated.signers[0].tokenExpiresAt,undefined);
+  assert.equal(f.sent[1].expiresAt,undefined);
   await assert.rejects(()=>openSigning(f.ctx,oldLink,{uid:"signer-uid"}),/This link was replaced\. Please use the newest email\./);
-  const opened=await openSigning(f.ctx,newLink,{uid:"signer-uid"});assert.equal(opened.signer.id,"S1");
+  f.ctx.now=()=>new Date("2040-01-01T00:00:00.000Z");
+  const opened=await openSigning(f.ctx,newLink,{uid:"signer-uid"});
+  assert.equal(opened.signer.id,"S1","the replacement link remains valid beyond the former time limit");
 });
 
 test("resend is restricted to the current sequence position and permits it once predecessors have signed",async()=>{

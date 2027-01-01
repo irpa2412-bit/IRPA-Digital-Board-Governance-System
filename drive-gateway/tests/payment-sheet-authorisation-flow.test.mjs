@@ -595,7 +595,7 @@ test("Executive Director and DIO aliases cannot use the legacy PDF preparation e
 });
 
 
-test("requester retains signed-sheet access after 72 hours while the authoriser viewing window still expires",async()=>{
+test("requester and authoriser retain signed-sheet access indefinitely; authoriser is read-only after decisions",async()=>{
  let clock=new Date("2027-01-01T09:00:00.000Z");
  const {meta,storage,service}=await setup(record({
   signers:[{signerId:"row-1",signerName:"Temporary Access Signer",email:"one@example.org",status:"SIGNED",confirmed:true,flagged:false,amount:100000,currency:"TZS",paymentMethod:"bank_account",signedStorageId:"signed-one",signedHash:HASH}]
@@ -603,10 +603,9 @@ test("requester retains signed-sheet access after 72 hours while the authoriser 
  const decision=await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
  assert.equal(decision.allDecided,true);
  const stored=await meta.get("paymentSheets",ID);
- const expiry="2027-01-04T09:00:00.000Z";
  assert.equal(stored.requesterAccessExpiresAt,undefined,"new decisions do not set a requester access deadline");
- assert.equal(stored.authoriserAccessExpiresAt,expiry);
- assert.ok(stored.audit.some(event=>event.event==="PAYMENT_SHEET_AUTHORISER_ACCESS_EXPIRY_SET"&&event.financeArchiveRetained===true));
+ assert.equal(stored.authoriserAccessExpiresAt,undefined,"new decisions do not create an authoriser viewing deadline");
+ assert.equal(stored.audit.some(event=>event.event==="PAYMENT_SHEET_AUTHORISER_ACCESS_EXPIRY_SET"),false,"no authoriser cutoff audit event is created");
  assert.ok(stored.signers[0].paymentArchive.storageId);
  const requester={uid:"requester-1"};
  const authoriser={uid:"ed-1",email:"ed@example.org"};
@@ -629,15 +628,17 @@ test("requester retains signed-sheet access after 72 hours while the authoriser 
  const authoriserTasks=await authoriserTasksResponse.json();
  assert.equal(authoriserTasks.tasks.length,1);
  assert.equal(authoriserTasks.tasks[0].rows[0].canDecide,false);
- assert.equal(authoriserTasks.tasks[0].temporaryAccessExpiresAt,expiry);
+ assert.equal(authoriserTasks.tasks[0].temporaryAccessExpiresAt,null);
  assert.equal(authoriserView.task.rows[0].decision,"AUTHORISED");
  const authoriserPdf=await service.authorisationDocumentPdf({id:ID,actor:authoriser,authority});
  assert.ok(authoriserPdf.bytes.length>5);
- clock=new Date(expiry);
- const expiredTaskResponse=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/authorisation-tasks",{headers:{Authorization:"Bearer ed"}}),routeContext);
- assert.equal(expiredTaskResponse.status,200);
- assert.equal((await expiredTaskResponse.json()).tasks.length,0,"the task list must hide completed rows at the exact expiry boundary");
- clock=new Date("2027-01-04T09:00:00.001Z");
+ clock=new Date("2037-01-04T09:00:00.001Z");
+ const retainedTaskResponse=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/authorisation-tasks",{headers:{Authorization:"Bearer ed"}}),routeContext);
+ assert.equal(retainedTaskResponse.status,200);
+ const retainedTasks=(await retainedTaskResponse.json()).tasks;
+ assert.equal(retainedTasks.length,1,"decided authoriser records remain available indefinitely");
+ assert.equal(retainedTasks[0].temporaryAccessExpiresAt,null);
+ assert.equal(retainedTasks[0].rows[0].canDecide,false,"a recorded decision is read-only");
  const requesterTasksAfterWindow=await service.requesterTasks({actor:requester});
  assert.equal(requesterTasksAfterWindow.length,1,"the authenticated requester retains the signed row after the former cutoff");
  assert.equal(requesterTasksAfterWindow[0].requesterAccessExpiresAt,null);
@@ -645,8 +646,12 @@ test("requester retains signed-sheet access after 72 hours while the authoriser 
  await service.getFullSheetAsset({id:ID,user:{uid:"requester-1"},asset:"compiled"});
  await service.requesterSignedDocument({id:ID,signerId:"row-1",actor:requester});
  await service.requesterPaymentDetailsDocument({id:ID,signerId:"row-1",actor:requester});
- await assert.rejects(()=>service.authorisationDocument({id:ID,actor:authoriser,authority}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
- await assert.rejects(()=>service.authorisationDocumentPdf({id:ID,actor:authoriser,authority}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ const authoriserViewAfterFormerCutoff=await service.authorisationDocument({id:ID,actor:authoriser,authority});
+ assert.equal(authoriserViewAfterFormerCutoff.task.readOnly,true);
+ assert.ok(authoriserViewAfterFormerCutoff.task.rows.every(row=>row.canDecide===false));
+ const authoriserPdfAfterFormerCutoff=await service.authorisationDocumentPdf({id:ID,actor:authoriser,authority});
+ assert.ok(authoriserPdfAfterFormerCutoff.bytes.length>5);
+ await assert.rejects(()=>service.authoriseRows({id:ID,actor:authoriser,authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"REJECTED",reason:"Second decision must be refused."}]}),error=>error.code==="PAYMENT_SHEET_ROW_NOT_READY_FOR_AUTHORISATION");
  const financeTasks=await service.financeTasks({actor:{uid:"finance-1"}});
  assert.equal(financeTasks.length,1);
  assert.equal(financeTasks[0].readyRows,1);
@@ -655,7 +660,7 @@ test("requester retains signed-sheet access after 72 hours while the authoriser 
  const retained=await meta.get("paymentSheets",ID);
  assert.ok(await storage.get(retained.signers[0].paymentArchive.storageId));
  assert.ok(retained.audit.some(event=>event.event==="PAYMENT_SHEET_FINANCE_ARCHIVE_ROUTED"));
- assert.ok(retained.audit.some(event=>event.event==="PAYMENT_SHEET_AUTHORISER_ACCESS_EXPIRY_SET"));
+ assert.equal(retained.audit.some(event=>event.event==="PAYMENT_SHEET_AUTHORISER_ACCESS_EXPIRY_SET"),false);
 });
 
 test("Finance inbox tracks only Gateway-authorised archived rows and does not reveal payee particulars",async()=>{
@@ -793,9 +798,9 @@ test("authoriser signed-out page shows the exact login prompt and withholds docu
 });
 
 
-test("completed authoriser link remains read-only for 72 hours, then expires",async()=>{
+test("completed authoriser link remains read-only indefinitely and cannot change recorded decisions",async()=>{
  const decidedAt="2026-12-27T08:50:00.000Z";
- const completed=record({confidentialityDeclaration:{accepted:false,version:"LEGACY_PAYMENT_SHEET"},signers:record().signers.map(row=>({...row,status:"AUTHORISED",authorisation:{decidedAt},decisionAt:decidedAt,authorisedAt:decidedAt}))});
+ const completed=record({confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0"},signers:record().signers.map(row=>({...row,status:"AUTHORISED",authorisation:{decidedAt},decisionAt:decidedAt,authorisedAt:decidedAt}))});
  let clock=new Date("2026-12-27T09:00:00.000Z");
  const {service,meta}=await setup(completed,{now:()=>new Date(clock)});
  const actor={uid:"ed-1",email:"ed@example.org"};
@@ -806,11 +811,13 @@ test("completed authoriser link remains read-only for 72 hours, then expires",as
  const pdf=await service.authorisationDocumentPdf({id:ID,actor,authority});
  assert.ok(pdf.bytes.length>5);
  const stored=await meta.get("paymentSheets",ID);
- assert.equal(view.task.temporaryAccessExpiresAt,"2026-12-30T08:50:00.000Z");
+ assert.equal(view.task.temporaryAccessExpiresAt,null);
  assert.equal(stored.requesterAccessExpiresAt,undefined,"legacy records are not rewritten merely to derive a safe viewing expiry");
- clock=new Date("2026-12-30T08:50:00.001Z");
- await assert.rejects(()=>service.authorisationDocument({id:ID,actor,authority}),error=>error.status===410&&error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
- await assert.rejects(()=>service.authorisationDocumentPdf({id:ID,actor,authority}),error=>error.status===410&&error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ clock=new Date("2037-12-30T08:50:00.001Z");
+ const afterFormerCutoff=await service.authorisationDocument({id:ID,actor,authority});
+ assert.equal(afterFormerCutoff.task.readOnly,true);
+ assert.ok((await service.authorisationDocumentPdf({id:ID,actor,authority})).bytes.length>5);
+ await assert.rejects(()=>service.authoriseRows({id:ID,actor,authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"REJECTED",reason:"A recorded decision cannot be changed."}]}),error=>error.code==="PAYMENT_SHEET_ROW_NOT_READY_FOR_AUTHORISATION");
 });
 
 

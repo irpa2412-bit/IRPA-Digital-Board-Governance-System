@@ -136,8 +136,11 @@ test("a previously issued payee email link remains login-free and opens its own 
  assert.equal(opened.signer.signerId,signerId);
  assert.match(opened.signer.sessionToken,new RegExp("^"+id+"\\."+signerId+"\\.[a-f0-9]{64}$"));
  const stored=await meta.get("paymentSheets",id);
- assert.equal(stored.signers[0].emailLinkStatus,"redeemed");
+ assert.equal(stored.signers[0].emailLinkStatus,"opened");
+ assert.equal(stored.signers[0].emailLinkRedeemedAt,undefined);
  assert.equal(stored.signers[0].sessionTokenStatus,"active");
+ const reopened=await service.openSigner({id,signerId,token:id+"."+signerId+"."+tokenSecret});
+ assert.equal(reopened.ok,true,"opening the email link again does not consume it");
  assert.ok(stored.signers[0].sessionTokenHash);
  assert.equal(stored.signers[0].uid,undefined,"the login-free payee path does not bind a Firebase account");
 });
@@ -737,7 +740,7 @@ test("payer method assignment is blocked after payee particulars or signature ex
 });
 
 
-test("payment invitation is a no-login bearer token scoped to one payee row and cannot be replayed",async()=>{
+test("payment invitation is no-login, row-scoped and remains usable until a successful signature",async()=>{
  const now=new Date("2026-12-27T12:00:00.000Z"),meta=memoryMeta(),storage=memoryStorage();
  const id="PAY-INVITE-12345678",signerId="row-one",secret="a".repeat(64);
  await meta.create("paymentSheets",id,{
@@ -751,22 +754,30 @@ test("payment invitation is a no-login bearer token scoped to one payee row and 
  const token=id+"."+signerId+"."+secret;
  await assert.rejects(()=>service.openSigner({id,signerId,token:id+"."+signerId+"."+"c".repeat(64)}),error=>error.code==="PAYMENT_SHEET_SIGNER_LINK_INVALID");
  const opened=await service.openSigner({id,signerId,token});
- assert.ok(opened.signer.sessionToken,"no Firebase account or user object is needed to redeem the bearer link");
+ assert.ok(opened.signer.sessionToken,"no Firebase account or user object is needed to open the bearer link");
  assert.equal(opened.signer.signerId,signerId);
- const saved=await meta.get("paymentSheets",id);
- assert.equal(saved.signers[0].emailLinkStatus,"redeemed");
+ let saved=await meta.get("paymentSheets",id);
+ assert.equal(saved.signers[0].emailLinkStatus,"opened");
+ assert.equal(saved.signers[0].emailLinkRedeemedAt,undefined);
  assert.equal(saved.signers[0].uid,null,"payee identity remains the invitation record, not a Firebase UID");
- await assert.rejects(()=>service.openSigner({id,signerId,token}),error=>error.code==="PAYMENT_SHEET_SIGNER_LINK_REDEEMED");
- await assert.rejects(()=>service.signerCopyForSession({id,signerId:"another-row",sessionToken:opened.signer.sessionToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
+ await assert.rejects(()=>service.signPaymentRow({id,signerId,sessionToken:opened.signer.sessionToken,consent:true,confirmParticulars:true,particularsVersion:0}),error=>error.code==="PAYMENT_SHEET_PARTICULARS_REQUIRED");
+ saved=await meta.get("paymentSheets",id);
+ assert.equal(saved.signers[0].emailLinkStatus,"opened","a failed submit does not consume the bearer link");
+ const reopened=await service.openSigner({id,signerId,token});
+ assert.ok(reopened.signer.sessionToken,"the same bearer link remains usable after opening and failed submission");
+ saved=await meta.get("paymentSheets",id);
+ assert.equal(saved.signers[0].emailLinkStatus,"opened");
+ await assert.rejects(()=>service.signerCopyForSession({id,signerId:"another-row",sessionToken:reopened.signer.sessionToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
  const legacyId="PAY-INVITE-LEGACY1",legacySecret="b".repeat(64);
- await meta.create("paymentSheets",legacyId,{id:legacyId,documentType:"PAYMENT_SHEET",signers:[{signerId:"row-legacy",email:"legacy@example.org",status:"PENDING",invitationStatus:"SENT",tokenHash:await sha256Hex(new TextEncoder().encode(legacySecret)),emailHash:await sha256Hex(new TextEncoder().encode("legacy@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()-1).toISOString(),emailLinkTokenHistory:[]}]});
+ await meta.create("paymentSheets",legacyId,{id:legacyId,documentType:"PAYMENT_SHEET",audit:[],signers:[{signerId:"row-legacy",email:"legacy@example.org",status:"PENDING",invitationStatus:"SENT",tokenHash:await sha256Hex(new TextEncoder().encode(legacySecret)),emailHash:await sha256Hex(new TextEncoder().encode("legacy@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()-1).toISOString(),emailLinkTokenHistory:[]}]});
  const legacyToken=legacyId+".row-legacy."+legacySecret;
  const legacyOpened=await service.openSigner({id:legacyId,signerId:"row-legacy",token:legacyToken});
- assert.ok(legacyOpened.signer.sessionToken,"a legacy past-expiry timestamp no longer blocks an unused payee invitation");
+ assert.ok(legacyOpened.signer.sessionToken,"a legacy past-expiry timestamp does not block an unused payee invitation");
  const legacyStored=await meta.get("paymentSheets",legacyId);
- assert.equal(legacyStored.signers[0].emailLinkStatus,"redeemed");
- assert.equal(legacyStored.signers[0].paymentInvitationExpiresAt,undefined,"legacy expiry metadata is discarded on redemption");
- await assert.rejects(()=>service.openSigner({id:legacyId,signerId:"row-legacy",token:legacyToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_LINK_REDEEMED");
+ assert.equal(legacyStored.signers[0].emailLinkStatus,"opened");
+ assert.equal(legacyStored.signers[0].paymentInvitationExpiresAt,undefined,"legacy expiry metadata is removed when opened");
+ const legacyReopened=await service.openSigner({id:legacyId,signerId:"row-legacy",token:legacyToken});
+ assert.ok(legacyReopened.signer.sessionToken,"legacy links remain reusable until signing");
 });
 
 test("an opened payee signing session remains active until submission or revocation",async()=>{
@@ -788,13 +799,14 @@ test("an opened payee signing session remains active until submission or revocat
  const bearerToken=id+"."+signerId+"."+bearerSecret;
  const opened=await service.openSigner({id,signerId,token:bearerToken});
  assert.equal(opened.signer.sessionExpiresAt,null,"a redeemed signer session has no idle expiry");
- await assert.rejects(()=>service.openSigner({id,signerId,token:bearerToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_LINK_REDEEMED","the one-time invitation cannot create a second session before its expiry");
+ const reopened=await service.openSigner({id,signerId,token:bearerToken});
+ assert.equal(reopened.signer.sessionExpiresAt,null,"the original invitation may create a fresh session when reopened");
  const afterIdle=new Date("2029-12-27T12:00:00.000Z");
  assert.ok(afterIdle.getTime()>clock.getTime(),"a long idle period has elapsed before the existing session is resumed");
  clock=afterIdle;
- const resumedCopy=await service.signerCopyForSession({id,signerId,sessionToken:opened.signer.sessionToken});
+ const resumedCopy=await service.signerCopyForSession({id,signerId,sessionToken:reopened.signer.sessionToken});
  assert.equal(await sha256Hex(resumedCopy.bytes),copyHash,"the same active session can reopen its assigned signer copy after long idle time");
- const saved=await service.saveParticulars({id,signerId,sessionToken:opened.signer.sessionToken,particulars:{paymentMethod:"bank_account",bankName:"Synthetic Bank",accountName:"Long Session Payee",accountNumber:"123456789"}});
+ const saved=await service.saveParticulars({id,signerId,sessionToken:reopened.signer.sessionToken,particulars:{paymentMethod:"bank_account",bankName:"Synthetic Bank",accountName:"Long Session Payee",accountNumber:"123456789"}});
  assert.equal(saved.ok,true,"the same active session can save particulars after a long idle period");
  const persisted=await meta.get("paymentSheets",id);
  assert.equal(persisted.signers[0].sessionTokenStatus,"active");

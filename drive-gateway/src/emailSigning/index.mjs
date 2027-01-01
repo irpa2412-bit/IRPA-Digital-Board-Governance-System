@@ -9,13 +9,11 @@ export const EMAIL_SIGNING_RESEND_STATUSES = Object.freeze([
 const CLOSED_ENVELOPES = new Set(["Completed", "Voided", "Declined", "Cancelled", "Canceled"]);
 const normalizeEmail = value => String(value || "").trim().toLowerCase();
 
-export async function issueEmailSigningLink({ envelopeId, signerId, email, now = new Date(), secret = randomHex(32), expiresAt = null }) {
+export async function issueEmailSigningLink({ envelopeId, signerId, email, now = new Date(), secret = randomHex(32) }) {
   const normalized = normalizeEmail(email);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) throw new HttpError(400, "A valid signer email is required.");
   if (!/^[0-9a-f]{64}$/i.test(String(secret))) throw new HttpError(400, "Email signing links require a 256-bit secret.");
   const createdAt = new Date(now).toISOString();
-  const expiry = expiresAt == null ? null : new Date(expiresAt);
-  if (expiresAt != null && (!Number.isFinite(expiry.getTime()) || expiry.getTime() <= new Date(now).getTime())) throw new HttpError(400, "Email signing-link expiry must be a valid future time.");
   return {
     token: String(secret).toLowerCase(),
     record: {
@@ -24,8 +22,6 @@ export async function issueEmailSigningLink({ envelopeId, signerId, email, now =
       envelopeId: String(envelopeId),
       signerId: String(signerId),
       createdAt,
-      // Invitation expiry is optional; any explicitly configured device-session expiry is checked separately.
-      ...(expiry ? { expiresAt: expiry.toISOString() } : {}),
       status: "issued",
       attemptCount: 0,
       openCount: 0,
