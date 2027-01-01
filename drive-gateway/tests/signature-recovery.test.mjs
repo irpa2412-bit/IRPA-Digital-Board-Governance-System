@@ -164,8 +164,12 @@ test("reassignment moves only a selected non-verified stamp and sends a new sign
   });
   assert.equal(result.replacementSignerId,"S2");
   assert.equal(result.deliveryStatus,"Sent");
+  assert.equal(result.expiresAt,null);
   assert.equal(f.sent.length,1);
   const envelope=await f.ctx.meta.get("envelopes","ENV-REC-1");
+  const replacement=envelope.signers.find(signer=>signer.id==="S2");
+  assert.equal(replacement.tokenExpiresAt,null);
+  assert.equal(replacement.emailLinkExpiresAt,null);
   assert.equal(envelope.fields.find(field=>field.fieldId==="SIG-1").signerId,"S1");
   assert.equal(envelope.fields.find(field=>field.fieldId==="SIG-2").signerId,"S2");
   assert.equal(envelope.signers.find(signer=>signer.id==="S1").status,"Signed");
