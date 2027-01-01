@@ -1,0 +1,71 @@
+name: IRPA Grant Crawler — Manual Staging Deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: irpa-grant-crawler-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy-staging:
+    # Manual dispatch only. This job cannot deploy the production Worker.
+    environment: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: cloudflare/grant-crawler-parallel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate staging-only schedule and environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const c = fs.readFileSync("wrangler.toml", "utf8");
+          const readCronLine = (name) => {
+            const header = `[env.${name}.triggers]`;
+            const start = c.indexOf(header);
+            if (start < 0) throw new Error(`${name.toUpperCase()}_TRIGGERS_SECTION_MISSING`);
+            const afterHeader = c.slice(start + header.length);
+            const nextHeader = afterHeader.indexOf("\n[");
+            const section = nextHeader < 0 ? afterHeader : afterHeader.slice(0, nextHeader);
+            const line = section.split("\n").map(value => value.trim()).find(value => value.startsWith("crons ="));
+            if (!line) throw new Error(`${name.toUpperCase()}_CRON_LINE_MISSING`);
+            return line;
+          };
+          const staging = readCronLine("staging");
+          const production = readCronLine("production");
+          if (!staging.includes('"0 0,2,6,12,18 * * *"')) throw new Error("STAGING_CRON_SCHEDULE_MISMATCH");
+          if (!production.includes('"0 */6 * * *"')) throw new Error("PRODUCTION_CRON_MUST_REMAIN_UNCHANGED");
+          if (c.includes('name = "irpa-google-drive-gateway"')) throw new Error("GATEWAY_CONFIG_MUST_NOT_BE_DEPLOYED");
+          console.log("Staging cron schedule verified; production schedule unchanged.");
+          NODE
+      - name: Install and run crawler checks
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check
+      - name: Validate staging Worker bundle
+        run: npx --yes wrangler@4 deploy --config wrangler.toml --dry-run --env staging
+      - name: Verify staging credentials are present
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          echo "Staging deployment credentials are present; values are not printed."
+      - name: Deploy staging Worker only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy --config wrangler.toml --env staging
