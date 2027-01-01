@@ -135,7 +135,7 @@ export async function sendInvitationEmail({email,name,link,meetingAccess=null,sm
   return sendWithRetry(()=>smtpSend({to,...message}),{logger,sleep});
 }
 
-export function buildEmailSigningInvitationMessage({name,link,title,ownerName,expiresAt}) {
+export function buildEmailSigningInvitationMessage({name,link,title,ownerName}) {
   const safeName=validateName(name);
   if(!safeName)throw new Error("Invalid name");
   const parsedLink=new URL(link);
@@ -185,14 +185,14 @@ export async function runEmailStage(stage,action,onStage){
   }
 }
 
-export async function sendEmailSigningInvitation({email,name,link,title,ownerName,expiresAt,smtpSend,logger=console,sleep,onStage}) {
+export async function sendEmailSigningInvitation({email,name,link,title,ownerName,smtpSend,logger=console,sleep,onStage}) {
   const to=validateRecipient(email);
   if(!to)throw new Error("Invalid recipient");
   const outcomes=new Map();
   const capture=async(stage,outcome,smtpReplyCategory)=>outcomes.set(stage,{outcome,smtpReplyCategory});
   let result,error;
   try{
-    const message=await runEmailStage("BUILD_MESSAGE",()=>buildEmailSigningInvitationMessage({name,link,title,ownerName,expiresAt}),capture);
+    const message=await runEmailStage("BUILD_MESSAGE",()=>buildEmailSigningInvitationMessage({name,link,title,ownerName}),capture);
     result=await sendWithRetry(()=>smtpSend({to,...message,onStage:capture}),{logger,sleep});
   }catch(err){
     error=err;
