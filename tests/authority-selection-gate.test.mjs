@@ -399,3 +399,25 @@ test("direct portal entry and Board Portal navigation cannot bypass the integrat
   assert.ok(app.includes('setStoredAuthority(role);')&&app.includes("const session=await selectAccessAuthoritySession(role);"),"the selected authority must be server-verified before the gate is released");
   assert.ok(app.includes('session?.uid!==user?.uid||session?.authorityRole!==role'),"a session for another UID or authority must not unlock the portal");
 });
+
+
+test("authenticated requester return route is dispatched before the general authority gate can mount the Shell",()=>{
+  const appSource=app;
+  const accessDenied=appSource.indexOf("if(!profile)return <AccessDenied");
+  const requesterDispatch=appSource.indexOf('if(shouldOpenPaymentSheetRequesterEntry(window.location.search,{user,profile,invitationState:invitationRouteState}))return <><FieldEntryDataGate portal="Signature Platform"/>');
+  const gatewaySigning=appSource.indexOf("if(gatewaySigningToken)return <GatewaySigningPortal token={gatewaySigningToken}/>");
+  const shell=appSource.indexOf("return <Shell buttonFeedback=");
+  assert.ok(accessDenied>=0&&requesterDispatch>accessDenied,
+    "requester route is not opened until Firebase auth and application profile resolution have completed");
+  assert.ok(gatewaySigning>requesterDispatch&&shell>requesterDispatch,
+    "the requester portal mounts before the general Shell authority gate is evaluated");
+  assert.ok(appSource.includes('import {shouldOpenPaymentSheetRequesterEntry} from "./utils/signature/paymentSheetRoute.mjs";'));
+  assert.ok(appSource.includes('<FieldEntryDataGate portal="Signature Platform"/>'),
+    "the requester entry retains the Signature Portal TRIAL/ACTUAL field-entry control");
+  assert.ok(appSource.includes('data-active-portal-content="Signature Platform"'),
+    "the requester deep link mounts within the Signature Portal workspace context");
+  assert.ok(appSource.includes("const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>0&&!selectedAuthority;"),
+    "ordinary portal navigation retains the existing explicit authority selection gate");
+  assert.ok(appSource.includes("if(authoritySelectionRequired)return <AuthorityCapacityGate"),
+    "the shared authority gate remains active for all non-requester routes");
+});
