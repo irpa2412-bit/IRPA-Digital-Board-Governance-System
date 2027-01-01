@@ -1546,7 +1546,7 @@ const invitationRouteState=invitationSessionState?.state;
 if(user&&invitationSessionState===undefined&&(window.sessionStorage.getItem("irpaInvitationId")||new URLSearchParams(window.location.search).get("memberInvite"))&&!administratorSession)return <Loading message="Verifying invitation session..."/>;
 if(user&&["PASSWORD_SETUP_PENDING","PROVISIONING_PENDING"].includes(invitationRouteState)&&!administratorSession)return <InvitationPasswordSetupScreen user={user}/>;
 if(!profile)return <AccessDenied user={user}reason={error}/>;
-if(shouldOpenPaymentSheetRequesterEntry(window.location.search,{user,profile,invitationState}))return <><FieldEntryDataGate portal="Signature Platform"/><div className="app-shell payment-sheet-requester-entry"><section className="main-area"><main className="content-area"><div className="active-portal-content" data-active-portal-content="Signature Platform" tabIndex={-1}><SignaturePlatformWithUpload/></div></main></section></div></> ;
+if(shouldOpenPaymentSheetRequesterEntry(window.location.search,{user,profile,invitationState:invitationRouteState}))return <><FieldEntryDataGate portal="Signature Platform"/><div className="app-shell payment-sheet-requester-entry"><section className="main-area"><main className="content-area"><div className="active-portal-content" data-active-portal-content="Signature Platform" tabIndex={-1}><SignaturePlatformWithUpload/></div></main></section></div></> ;
 if(gatewaySigningToken)return <GatewaySigningPortal token={gatewaySigningToken}/>;
 if(profile.authorizationType==="signer"){
   return <SignerShell user={user} profile={profile} signingEnvelopeId={signingEnvelopeId}/>;
