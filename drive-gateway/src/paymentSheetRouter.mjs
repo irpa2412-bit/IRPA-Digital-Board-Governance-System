@@ -1,4 +1,4 @@
-import { createPaymentSheetService, PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION, paymentSheetTemporaryAccessExpiry, sha256Hex } from "./paymentSheet.mjs";
+import { createPaymentSheetService, PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION, paymentSheetTemporaryAccessExpiry, paymentSheetAuthoriserSentRows, isLegacyPaymentSheetAuthoriserRoute, sha256Hex } from "./paymentSheet.mjs";
 
 const MAX_UPLOAD_BYTES=30*1024*1024;
 const MAX_SOURCE_BYTES=10*1024*1024;
@@ -127,23 +127,23 @@ export async function handlePaymentSheetRoute(request,ctx){
    ]);
    const unique=[...new Map([...inProgress,...signed,...awaiting,...authorised,...rejected,...partiallyAuthorised].map(record=>[String(record.id),record])).values()];
    const authoriserExpiryFor=record=>paymentSheetTemporaryAccessExpiry(record,"AUTHORISER");
-   const tasks=unique.filter(record=>record?.documentType==="PAYMENT_SHEET"&&record.authoriserStatus==="ASSIGNED"&&String(record.authoriserUid||"")===String(user.uid||"")&&String(record.authoriserEmail||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(record.requesterUid||"")!==String(user.uid||"")&&record.authoriserAccessDeclaration?.accepted===true&&record.authoriserAccessDeclaration?.version===PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION&&String(record.authoriserAccessDeclaration?.actorUid||"")===String(user.uid||""))
+   const tasks=unique.filter(record=>record?.documentType==="PAYMENT_SHEET"&&record.authoriserStatus==="ASSIGNED"&&record.authoriserLinkDeliveryStatus==="SENT"&&String(record.authoriserUid||"")===String(user.uid||"")&&String(record.authoriserEmail||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(record.requesterUid||"")!==String(user.uid||"")&&(isLegacyPaymentSheetAuthoriserRoute(record)||(record.authoriserAccessDeclaration?.accepted===true&&record.authoriserAccessDeclaration?.version===PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION&&String(record.authoriserAccessDeclaration?.actorUid||"")===String(user.uid||""))))
     .map(record=>{
-     const eligible=(record.signers||[]).filter(row=>["SIGNED","AUTHORISED","REJECTED","PAID"].includes(String(row.status))&&row.confirmed===true&&row.flagged!==true);
-     const pending=eligible.filter(row=>row.status==="SIGNED");
-     const visible=pending.length?pending:eligible.filter(row=>["AUTHORISED","REJECTED","PAID"].includes(String(row.status)));
+     const legacyReadOnly=isLegacyPaymentSheetAuthoriserRoute(record);
+     const sentRows=paymentSheetAuthoriserSentRows(record);
+     const rows=sentRows.map(row=>({
+      signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),amount:row.amount,currency:row.currency,signedAt:row.signedAt||null,decision:row.status,decidedAt:row.authorisation?.decidedAt||row.decisionAt||null,authorisationComment:row.authorisation?.reason||row.rejectionReason||"",authoriserName:row.authorisation?.authoriserName||"",authoriserTitle:row.authorisation?.authoriserTitle||"",canDecide:!legacyReadOnly&&row.status==="SIGNED"&&row.authoriserNotice?.status==="SENT",authoriserNoticeStatus:row.authoriserNotice?.status||"NOT_RECORDED"
+     }));
      return {
-      id:String(record.id),
-      title:String(record.title||"Payment Sheet"),
-      period:String(record.period||""),
-      status:String(record.status||""),
-      dataMode:String(record.dataMode||record.recordOrigin||""),
+      id:String(record.id),title:String(record.title||"Payment Sheet"),period:String(record.period||""),status:String(record.status||""),dataMode:String(record.dataMode||record.recordOrigin||""),
       temporaryAccessExpiresAt:authoriserExpiryFor(record),
       requesterIdentity:record.requesterIdentity?{name:record.requesterIdentity.name,title:record.requesterIdentity.title,email:record.requesterIdentity.email}:null,
-      rows:visible.map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Signer"),amount:row.amount,currency:row.currency,signedAt:row.signedAt||null,decision:row.status,decidedAt:row.authorisation?.decidedAt||row.decisionAt||null,authorisationComment:row.authorisation?.reason||row.rejectionReason||"",authoriserName:row.authorisation?.authoriserName||"",authoriserTitle:row.authorisation?.authoriserTitle||"",canDecide:row.status==="SIGNED"}))
+      legacyReadOnly,readOnly:legacyReadOnly||rows.every(row=>!row.canDecide),
+      readOnlyReason:legacyReadOnly?"This sheet was sent under the previous authorisation routing. It is displayed read-only pending owner review.":null,
+      rows
      };
     })
-    .filter(task=>task.rows.length>0&&(task.rows.some(row=>row.canDecide)||Number.isFinite(Date.parse(task.temporaryAccessExpiresAt||""))&&(ctx.clock?.()||new Date()).getTime()<Date.parse(task.temporaryAccessExpiresAt)));
+    .filter(task=>task.rows.length>0&&(!Number.isFinite(Date.parse(task.temporaryAccessExpiresAt||""))||(ctx.clock?.()||new Date()).getTime()<Date.parse(task.temporaryAccessExpiresAt)))
    return json({ok:true,authority:{role:authority.authorityRole,capacity:authority.capacity,displayName:authority.displayName,appointmentTitle:authority.appointmentTitle},tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
     if(authoriserOpenMatch&&method!=="GET"){
@@ -183,12 +183,13 @@ export async function handlePaymentSheetRoute(request,ctx){
    if(method==="POST"&&authoriserSendMatch){
     const user=await requireFreshUser(ctx,request);
     if(typeof ctx.resolvePaymentSheetAuthoriserEmail!=="function")throw fail("The Employee Register and ED delegation resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
+    let body;try{body=await request.json();}catch{throw fail("Select one or more signed payee rows before sending for authorisation.",422,"PAYMENT_SHEET_SIGNER_ROWS_REQUIRED");}
     const sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
     const result=await withPaymentSheetLock(ctx,authoriserSendMatch[1],async()=>{
       const assigned=await ctx.firestore.get("paymentSheets",authoriserSendMatch[1]);
       if(!assigned)throw fail("Payment Sheet not found.",404,"PAYMENT_SHEET_NOT_FOUND");
       const authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(String(assigned.authoriserEmail||""));
-      return service.sendAuthoriserForAuthorization({id:authoriserSendMatch[1],actor:user,authoriserResolution,sendLink,appUrl:ctx.appUrl});
+      return service.sendAuthoriserForAuthorization({id:authoriserSendMatch[1],actor:user,signerIds:body?.signerIds,authoriserResolution,sendLink,appUrl:ctx.appUrl});
     });
     return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
    }
