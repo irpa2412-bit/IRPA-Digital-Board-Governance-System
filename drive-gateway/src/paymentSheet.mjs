@@ -11,6 +11,8 @@ const fail = (message, status=400, code="PAYMENT_SHEET_INVALID") => Object.assig
 const iso = value => new Date(value).toISOString();
 const STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-DECLARATION-1.0";
 const LEGACY_STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0";
+const PAYMENT_SHEET_REQUESTER_CHECK_VERSION="IRPA-PAYMENT-SHEET-REQUESTER-CHECK-1.0";
+const PAYMENT_SHEET_REQUESTER_CHECK_TEXT="I confirm that I have reviewed the returned signed Payment Sheet and checked the payee name, payment particulars, signature and date against the prepared pane before requesting authorisation.";
 export const PAYMENT_SHEET_AUTHORISER_ROUTING_VERSION=2;
 export function isLegacyPaymentSheetAuthoriserRoute(record){
  return Number(record?.authoriserRoutingVersion)!==PAYMENT_SHEET_AUTHORISER_ROUTING_VERSION;
@@ -1311,9 +1313,12 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       await saveRecord(record);
       return {ok:true,id:record.id,authoriserEmail:nextEmail,authoriserStatus:"ASSIGNED",authoriserAssigned:true,authoriserAuthorityRole:nomination.authorityRole||null,authoriserLinkStatus:linkStatus,reasonCode:null};
     },
-    async sendAuthoriserForAuthorization({id,actor,signerIds,authoriserResolution=null,sendLink,appUrl}) {
+    async sendAuthoriserForAuthorization({id,actor,signerIds,authoriserResolution=null,requesterDeclaration=null,checkedBy="",sendLink,appUrl}) {
       const record=await getRecord(id),uid=String(actor?.uid||"");
       if(!uid||uid!==String(record.requesterUid||"")||uid!==String(record.documentOwnerUid||""))throw fail("Only the authenticated requester may send this Payment Sheet for authorisation.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
+      if(requesterDeclaration?.accepted!==true||String(requesterDeclaration.version||"")!==PAYMENT_SHEET_REQUESTER_CHECK_VERSION||String(requesterDeclaration.text||"")!==PAYMENT_SHEET_REQUESTER_CHECK_TEXT)throw fail("The requester must declare that the returned signed Payment Sheet and its particulars have been reviewed before requesting authorisation.",428,"PAYMENT_SHEET_REQUESTER_CHECK_REQUIRED");
+      const checkedByValue=clean(checkedBy).replace(/\s+/g," ");
+      if(checkedByValue.length<3||checkedByValue.length>160)throw fail("Enter the checked-by name and position (3–160 characters).",422,"PAYMENT_SHEET_CHECKED_BY_REQUIRED");
       if(isLegacyPaymentSheetAuthoriserRoute(record)&&record.authoriserLinkDeliveryStatus==="SENT")throw fail("This earlier-sent Payment Sheet is read-only pending owner review. No record has been changed.",409,"PAYMENT_SHEET_LEGACY_AUTHORISER_ROUTE_READ_ONLY");
       if(!Array.isArray(signerIds)||signerIds.length<1||signerIds.length>100)throw fail("Select one or more signed payee rows before sending for authorisation.",422,"PAYMENT_SHEET_SIGNER_ROWS_REQUIRED");
       const selectedIds=signerIds.map(value=>clean(value));
@@ -1325,6 +1330,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
        const bytes=await privateGet(row.signedStorageId);
        if(!(bytes instanceof Uint8Array)||bytes.length<5||String.fromCharCode(...bytes.subarray(0,5))!=="%PDF-"||await sha256Hex(bytes)!==String(row.signedHash).toLowerCase())throw fail("A selected signed payee row failed Gateway SHA-256 verification; no authoriser notice was sent.",409,"PAYMENT_SHEET_SIGNED_DOCUMENT_HASH_MISMATCH");
       }
+      const requesterCheckAt=now().toISOString();
+      record.requesterCheckDeclaration={accepted:true,version:PAYMENT_SHEET_REQUESTER_CHECK_VERSION,text:PAYMENT_SHEET_REQUESTER_CHECK_TEXT,checkedBy:checkedByValue,actorUid:uid,acceptedAt:requesterCheckAt,signerIds:[...selectedIds]};
+      await appendAudit(record,{event:"PAYMENT_SHEET_REQUESTER_CHECK_DECLARATION_ACCEPTED",actorUid:uid,checkedBy:checkedByValue,at:requesterCheckAt,version:PAYMENT_SHEET_REQUESTER_CHECK_VERSION,signerIds:[...selectedIds]});
       if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid||!record.authoriserEmail)throw fail("Select a current ED or ED delegate before sending for authorisation.",409,"PAYMENT_SHEET_AUTHORISER_NOT_SELECTED");
       const resend=record.authoriserLinkDeliveryStatus==="SENT";
       if(String(record.authoriserUid)===uid)throw fail("The requester cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
@@ -1607,7 +1615,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         rows.push({signerId:row.signerId,signerName:row.signerName,status:row.status,signedAt:row.signedAt||null,authorisation:row.authorisation?{...row.authorisation}:null,authoriserNoticeStatus:row.authoriserNotice?.status||"NOT_RECORDED",authoriserNoticeAttempts:Number(row.authoriserNotice?.attempts||0),authoriserNoticeLastAttemptAt:row.authoriserNotice?.lastAttemptAt||null,authoriserNoticeLastErrorCode:row.authoriserNotice?.lastErrorCode||null,requesterNoticeStatus:row.requesterNotice?.status||"NOT_RECORDED",requesterNoticeAttempts:Number(row.requesterNotice?.attempts||0),requesterNoticeLastAttemptAt:row.requesterNotice?.lastAttemptAt||null,requesterNoticeLastErrorCode:row.requesterNotice?.lastErrorCode||null,rejectionReason:row.rejectionReason||null,requesterSignedDocumentAvailable:Boolean(row.signedStorageId&&["SIGNED","PAID","AUTHORISED","REJECTED"].includes(row.status)),requesterPaymentDetailsAvailable:Boolean(row.requesterPaymentDetailsStorageId&&["SIGNED","PAID","AUTHORISED","REJECTED"].includes(row.status)&&row.confirmed===true&&!row.flagged),amount:row.amount,currency:row.currency,paymentMethod:row.paymentMethod,particularsMode:row.particularsMode,particulars,mobileNumberVerified:row.mobileNumberVerified===true,mobileVerifiedAt:row.mobileVerifiedAt||null,paidAt:row.paidAt||null,paidByUid:row.paidByUid||null,flagged:row.flagged===true,confirmed:row.confirmed===true,canSendForAuthorisation:row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true&&Boolean(row.signedStorageId)&&/^[a-f0-9]{64}$/i.test(String(row.signedHash||""))&&row.authoriserNotice?.status!=="SENT"});
       }
       const hasDecision=(record.signers||[]).some(row=>["AUTHORISED","REJECTED"].includes(String(row.status)));
-       return {ok:true,id:record.id,title:record.title,period:record.period,status:record.status,termsAcceptedAt:record.termsAcceptedAt||null,requesterAccessExpiresAt,authoriserEmail:record.authoriserEmail||"",authoriserStatus:record.authoriserStatus||"NOT_ASSIGNED",authoriserLinkDeliveryStatus:record.authoriserLinkDeliveryStatus||"NOT_SENT",authoriserRoutingVersion:record.authoriserRoutingVersion||null,authoriserSubmittedSignerIds:Array.isArray(record.authoriserSubmittedSignerIds)?record.authoriserSubmittedSignerIds:[],authoriserLegacyReadOnly:isLegacyPaymentSheetAuthoriserRoute(record)&&record.authoriserLinkDeliveryStatus==="SENT",canReassignAuthoriser:!record.authoriserUid&&!hasDecision,canRevokeAuthoriser:Boolean(record.authoriserUid&&!hasDecision),rows};
+       return {ok:true,id:record.id,title:record.title,period:record.period,status:record.status,termsAcceptedAt:record.termsAcceptedAt||null,requesterCheckDeclaration:record.requesterCheckDeclaration?{accepted:record.requesterCheckDeclaration.accepted===true,checkedBy:record.requesterCheckDeclaration.checkedBy||"",acceptedAt:record.requesterCheckDeclaration.acceptedAt||null,actorUid:record.requesterCheckDeclaration.actorUid||null,signerIds:Array.isArray(record.requesterCheckDeclaration.signerIds)?record.requesterCheckDeclaration.signerIds:[]}:null,requesterAccessExpiresAt,authoriserEmail:record.authoriserEmail||"",authoriserStatus:record.authoriserStatus||"NOT_ASSIGNED",authoriserLinkDeliveryStatus:record.authoriserLinkDeliveryStatus||"NOT_SENT",authoriserRoutingVersion:record.authoriserRoutingVersion||null,authoriserSubmittedSignerIds:Array.isArray(record.authoriserSubmittedSignerIds)?record.authoriserSubmittedSignerIds:[],authoriserLegacyReadOnly:isLegacyPaymentSheetAuthoriserRoute(record)&&record.authoriserLinkDeliveryStatus==="SENT",canReassignAuthoriser:!record.authoriserUid&&!hasDecision,canRevokeAuthoriser:Boolean(record.authoriserUid&&!hasDecision),rows};
     },
     async resendRequesterNotice({id,signerId,actor,sendOwnerNotice,appUrl}) {
       const record=await getRecord(id),uid=String(actor?.uid||"");

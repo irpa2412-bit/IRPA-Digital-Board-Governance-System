@@ -182,13 +182,13 @@ export async function handlePaymentSheetRoute(request,ctx){
    if(method==="POST"&&authoriserSendMatch){
     const user=await requireFreshUser(ctx,request);
     if(typeof ctx.resolvePaymentSheetAuthoriserEmail!=="function")throw fail("The Employee Register and ED delegation resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
-    let body;try{body=await request.json();}catch{throw fail("Select one or more signed payee rows before sending for authorisation.",422,"PAYMENT_SHEET_SIGNER_ROWS_REQUIRED");}
+    let body;try{body=await request.json();}catch{throw fail("The requester review declaration and checked-by particulars are required.",428,"PAYMENT_SHEET_REQUESTER_CHECK_REQUIRED");}
     const sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
     const result=await withPaymentSheetLock(ctx,authoriserSendMatch[1],async()=>{
       const assigned=await ctx.firestore.get("paymentSheets",authoriserSendMatch[1]);
       if(!assigned)throw fail("Payment Sheet not found.",404,"PAYMENT_SHEET_NOT_FOUND");
       const authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(String(assigned.authoriserEmail||""));
-      return service.sendAuthoriserForAuthorization({id:authoriserSendMatch[1],actor:user,signerIds:body?.signerIds,authoriserResolution,sendLink,appUrl:ctx.appUrl});
+      return service.sendAuthoriserForAuthorization({id:authoriserSendMatch[1],actor:user,signerIds:body?.signerIds,authoriserResolution,requesterDeclaration:body?.requesterDeclaration,checkedBy:body?.checkedBy,sendLink,appUrl:ctx.appUrl});
     });
     return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
    }
