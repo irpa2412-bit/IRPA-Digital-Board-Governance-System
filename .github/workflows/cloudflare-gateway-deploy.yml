@@ -277,7 +277,7 @@ jobs:
 
       - name: Recheck rollback state immediately before Gateway deployment
         id: recheck
-        if: steps.preflight.outputs.already_rolled_back != 'true' && steps.recheck.outputs.already_rolled_back != 'true'
+        if: steps.preflight.outputs.already_rolled_back != 'true'
         env:
           GIT_SHA: ${{ github.sha }}
         shell: bash
@@ -293,9 +293,9 @@ jobs:
               h.documentPathwayV2Enabled === false &&
               h.documentPathwayV2Mode === "disabled" &&
               h.documentPathwayV2CanaryCount === 0) {
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, "already_rolled_back=true\\n");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "already_rolled_back=true\n");
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-              "\\n### Gateway deployment safely skipped\\n- The target commit is already live with document pathway V2 disabled and zero canary UIDs.\\n- No production deployment or flag change was performed.\\n");
+              "\n### Gateway deployment safely skipped\n- The target commit is already live with document pathway V2 disabled and zero canary UIDs.\n- No production deployment or flag change was performed.\n");
             console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},targetCommit:process.env.GIT_SHA,action:"safe-no-op-already-rolled-back"}));
             process.exit(0);
           }
