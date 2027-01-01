@@ -35,6 +35,15 @@ export function createGatewaySigningAuthorityVerifier({
     for(const collectionName of ["members","employees"]){
       for(const row of await getRows(collectionName,"uid",uid))add(row,collectionName,uid,false);
     }
+    // Match an Employee Register record by explicit Firebase UID linkage when
+    // the record's primary uid is a permanent PCU institutional identifier.
+    // Do not use email or display name as an identity substitute.
+    for(const field of ["authUid","userUid","firebaseUid"]){
+      for(const row of await getRows("employees",field,uid)){
+        const employee=firestoreDocumentToPlain(row)||{};
+        if(String(employee[field]||"").trim()===uid)add(row,"employees",uid,false);
+      }
+    }
     const originalEmail=String(user.email||"");
     const normalizedEmail=originalEmail.trim().toLowerCase();
     const emailValues=[...new Set([normalizedEmail,originalEmail].filter(Boolean))];
@@ -48,7 +57,8 @@ export function createGatewaySigningAuthorityVerifier({
       const current=record?.currentAppointment&&typeof record.currentAppointment==="object"
         ?record.currentAppointment
         :rows.find(item=>item?.current===true)||rows.find(item=>item?.current!==false)||null;
-      if(!current)return gatewayAuthorityCandidates(record).includes(input);
+      if(!current)return gatewayAuthorityCandidates(record).includes(input)||
+        normalizeGatewayAuthority(record?.institutionalDesignation)===input;
       const title=current.title||current.position||current.designation||current.institutionalDesignation||"";
       const start=current.effectiveFrom||current.startDate||record.appointmentStartDate||record.startDate;
       const end=current.effectiveTo||current.endDate||record.appointmentEndDate||record.endDate;
