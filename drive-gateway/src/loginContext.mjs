@@ -12,6 +12,18 @@ function recordId(document) {
   return String(document?.name || "").split("/").pop() || "";
 }
 
+function hasFirebaseUid(record, uid) {
+  const expected = String(uid || "").trim();
+  return Boolean(expected) && [record?.uid, record?.authUid, record?.userUid, record?.firebaseUid, record?.id]
+    .some(value => String(value || "").trim() === expected);
+}
+
+function hasAdministratorUid(record, uid) {
+  const expected = String(uid || "").trim();
+  return Boolean(expected) && [record?.administratorUid, record?.adminUid, record?.linkedAdministratorUid]
+    .some(value => String(value || "").trim() === expected);
+}
+
 function pathwayFor(role, record) {
   const normalizedRole = normalized(role);
   const department = normalized(record?.department);
@@ -55,10 +67,9 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
   const uniqueById = records => [...new Map(records.filter(Boolean).map(item => [
     String(item.id || item.uid || item.employeeNumber || item.email), item
   ])).values()];
-  const members = uniqueById(memberDocuments.map(clean)).filter(record => activeRecord(record) && (String(record.uid || record.authUid || record.userUid || record.id || "").trim() === String(uid || "").trim()));
+  const members = uniqueById(memberDocuments.map(clean)).filter(record => activeRecord(record) && hasFirebaseUid(record, uid));
   const employees = uniqueById(employeeDocuments.map(clean)).filter(record => activeRecord(record) && (
-    String(record.uid || record.authUid || record.userUid || record.id || "").trim() === String(uid || "").trim() ||
-    [record.administratorUid, record.adminUid, record.linkedAdministratorUid].some(value => String(value || "").trim() === String(uid || "").trim())
+    hasFirebaseUid(record, uid) || hasAdministratorUid(record, uid)
   ));
   const employee = employees[0] || null;
   const employeeRoles = [...new Set(employees.flatMap(record => [
@@ -158,9 +169,7 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
     roles: configuredRoles.length ? configuredRoles : employeeRoles,
     authorities,
     identityResolution: employee
-      ? ([employee.administratorUid, employee.adminUid, employee.linkedAdministratorUid].some(value => String(value || "").trim() === String(uid || "").trim()) && String(employee.uid || employee.authUid || employee.userUid || employee.id || "").trim() !== String(uid || "").trim()
-        ? "ADMINISTRATOR_LINK"
-        : "UID")
+      ? (hasAdministratorUid(employee, uid) && !hasFirebaseUid(employee, uid) ? "ADMINISTRATOR_LINK" : "UID")
       : "NONE"
   };
 }
@@ -207,8 +216,10 @@ export function createLoginContextRoute(dependencies) {
       memberDocuments.push(...uidMatches.filter(document => String((firestoreDocumentToPlain(document) || {}).uid || "").trim() === uid));
     }
     if (!directEmployee) {
-      const uidMatches = await getFirestoreDocumentsByField(env, "employees", "uid", uid, adminToken, 10);
-      employeeDocuments.push(...uidMatches.filter(document => String((firestoreDocumentToPlain(document) || {}).uid || "").trim() === uid));
+      for (const field of ["uid", "authUid", "userUid", "firebaseUid"]) {
+        const uidMatches = await getFirestoreDocumentsByField(env, "employees", field, uid, adminToken, 10);
+        employeeDocuments.push(...uidMatches.filter(document => hasFirebaseUid(firestoreDocumentToPlain(document) || {}, uid)));
+      }
     }
 
     const admin = adminDocument ? firestoreDocumentToPlain(adminDocument) : null;
