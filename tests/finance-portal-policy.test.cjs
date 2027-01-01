@@ -35,7 +35,7 @@ const executiveAdmin = () => env.authenticatedContext("executive-admin", {admin:
 
 test("Finance Portfolio declares unique static DOM IDs", () => {
   const source = fs.readFileSync("src/pages/FinancePortfolio.jsx", "utf8");
-  const ids = [...source.matchAll(/\\bid="([^"]+)"/g)].map(match => match[1]);
+  const ids = [...source.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
   const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
   assert.deepEqual([...new Set(duplicates)], [], "Finance Portfolio must not render duplicate static pane IDs.");
 });
