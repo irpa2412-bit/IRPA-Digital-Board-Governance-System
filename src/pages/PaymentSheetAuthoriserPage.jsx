@@ -58,10 +58,12 @@ export default function PaymentSheetAuthoriserPage({sheetId="",onDocumentOpened,
     if(cancelled)return;
     setAuthorityOptions(options);
     const currentRole=String(session?.authorityRole||"").trim();
-    const preferredRole=currentRole&&options.some(option=>option.role===currentRole)
-     ?currentRole
-     :options.some(option=>option.role==="Executive Director")
-      ?"Executive Director"
+    // The active ED office-holder capacity takes precedence over a stale or
+    // previously selected departmental role such as Finance Manager.
+    const preferredRole=options.some(option=>option.role==="Executive Director")
+     ?"Executive Director"
+     :currentRole&&options.some(option=>option.role===currentRole)
+      ?currentRole
       :options.length===1?options[0].role:"";
     setSelectedAuthorityRole(preferredRole);
     if(preferredRole){
