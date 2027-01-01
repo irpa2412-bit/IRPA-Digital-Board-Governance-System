@@ -262,6 +262,7 @@ test("replayed authoriser bearer invitation still requires authenticated sign-in
 
 test("an existing Finance Manager session is upgraded to the verified Executive Director authority for the ED invitation",async({page})=>{
  await mockAccessAuthoritySession(page,{initialAuthorityRole:"Finance Manager"});
+ await page.addInitScript(()=>sessionStorage.setItem("irpaAccessAuthoritySessionId","fixture-access-session-finance-manager"));
  let openAuthorization="";
  await installSignedAuthoriserPdf(page);
  await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{
