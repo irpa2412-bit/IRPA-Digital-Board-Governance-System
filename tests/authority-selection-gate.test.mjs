@@ -412,6 +412,10 @@ test("authenticated requester return route is dispatched before the general auth
   assert.ok(gatewaySigning>requesterDispatch&&shell>requesterDispatch,
     "the requester portal mounts before the general Shell authority gate is evaluated");
   assert.ok(appSource.includes('import {shouldOpenPaymentSheetRequesterEntry} from "./utils/signature/paymentSheetRoute.mjs";'));
+  assert.ok(appSource.includes('<FieldEntryDataGate portal="Signature Platform"/>'),
+    "the requester entry retains the Signature Portal TRIAL/ACTUAL field-entry control");
+  assert.ok(appSource.includes('data-active-portal-content="Signature Platform"'),
+    "the requester deep link mounts within the Signature Portal workspace context");
   assert.ok(appSource.includes("const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>0&&!selectedAuthority;"),
     "ordinary portal navigation retains the existing explicit authority selection gate");
   assert.ok(appSource.includes("if(authoritySelectionRequired)return <AuthorityCapacityGate"),
