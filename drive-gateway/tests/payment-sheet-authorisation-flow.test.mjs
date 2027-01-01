@@ -197,22 +197,6 @@ async function freshAuthoriserBearer(meta,tokenSecret="8".repeat(64)){
  return ID+"."+tokenSecret;
 }
 
-test("authoriser link accepts legacy and missing expiry metadata while preserving assigned UID binding",async()=>{
- const {meta,service}=await setup();
- const token=await freshAuthoriserBearer(meta);
- let stored=await meta.get("paymentSheets",ID);
- stored.authoriserTokenExpiresAt="2000-01-01T00:00:00.000Z";
- await meta.update("paymentSheets",ID,stored);
- const oldExpiry=await service.openAuthoriser({id:ID,token,actorUid:"ed-1"});
- assert.equal(oldExpiry.ok,true,"a legacy past expiry does not invalidate an unsigned authoriser invitation");
- stored=await meta.get("paymentSheets",ID);
- delete stored.authoriserTokenExpiresAt;
- await meta.update("paymentSheets",ID,stored);
- const missingExpiry=await service.openAuthoriser({id:ID,token,actorUid:"ed-1"});
- assert.equal(missingExpiry.ok,true,"an authoriser invitation without expiry metadata remains usable");
- await assert.rejects(()=>service.openAuthoriser({id:ID,token,actorUid:"another-uid"}),error=>error.code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
-});
-
 test("authoriser link accepts old and missing expiry metadata but remains UID-bound",async()=>{
  const {meta,service}=await setup();
  const token=await freshAuthoriserBearer(meta);
