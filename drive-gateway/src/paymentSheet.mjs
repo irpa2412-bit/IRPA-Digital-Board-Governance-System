@@ -39,7 +39,6 @@ export function paymentSheetAuthoriserSentRows(record){
 }
 export const PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-AUTHORISER-ACCESS-1.0";
 export const PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT="I confirm that I am entering the Payment Sheet authorisation category as the selected Executive Director or current ED delegate. I understand that the Gateway verifies my signed-in identity and current authority before opening this confidential document or accepting a decision.";
-export function paymentSheetTemporaryAccessExpiry(){ return null; }
 const isStructuredPaymentSheet=record=>record?.documentType==="PAYMENT_SHEET"&&(
   record?.paymentSheetDeclaration?.accepted===true&&record?.paymentSheetDeclaration?.version===STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION||
   record?.confidentialityDeclaration?.accepted===true&&record?.confidentialityDeclaration?.version===LEGACY_STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION
@@ -654,7 +653,6 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
   const secret=()=>env?.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||"";
   const actualDataGateOpen=async()=>typeof resolveActualDataGate==="function"&&await resolveActualDataGate()===true;
   const getRecord=async id=>{const value=await meta.get("paymentSheets",id);if(!value)throw fail("Payment sheet not found.",404,"PAYMENT_SHEET_NOT_FOUND");return value;};
-  const assertTemporaryAccess=()=>null;
   const saveRecord=async record=>{await meta.update("paymentSheets",record.id,record);return record;};
   const provenanceFields=record=>({recordOrigin:record.recordOrigin,environment:record.environment,trialData:record.trialData===true,fixture:record.fixture===true,fixtureRunId:record.fixtureRunId||null,...(isStructuredPaymentSheet(record)?{}:{confidentialityLevel:record.confidentialityLevel||"L2"})});
   const appendAudit=async(record,event)=>{record.audit.push(event);if(typeof audit?.write==="function")await audit.write(crypto.randomUUID(),{paymentSheetId:record.id,...provenanceFields(record),...event});};
@@ -1182,7 +1180,6 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async requesterSignedDocument({id,signerId,actor}) {
       const record=await getRecord(id);
       if(String(actor?.uid||"")!==String(record.requesterUid))throw fail("Only the requester may retrieve a signed payment document.",403,"PAYMENT_REQUESTER_SIGNED_DOCUMENT_FORBIDDEN");
-      assertTemporaryAccess(record,"REQUESTER");
       const row=record.signers.find(item=>item.signerId===String(signerId));
       if(!row||!["SIGNED","PAID","AUTHORISED","REJECTED"].includes(String(row.status))||!row.signedStorageId)throw fail("The signed payment document is not available.",404,"PAYMENT_REQUESTER_SIGNED_DOCUMENT_UNAVAILABLE");
       const bytes=await privateGet(row.signedStorageId);
@@ -1193,7 +1190,6 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async requesterPaymentDetailsDocument({id,signerId,actor}) {
       const record=await getRecord(id);
       if(String(actor?.uid||"")!==String(record.requesterUid))throw fail("Only the requester may retrieve payment particulars.",403,"PAYMENT_REQUESTER_PAYMENT_DETAILS_FORBIDDEN");
-      assertTemporaryAccess(record,"REQUESTER");
       const row=record.signers.find(item=>item.signerId===String(signerId));
       if(!row||!["SIGNED","PAID","AUTHORISED","REJECTED"].includes(String(row.status))||row.confirmed!==true||row.flagged===true||!row.requesterPaymentDetailsStorageId)throw fail("The Gateway payment particulars document is not available until the signer has signed and confirmed the details.",404,"PAYMENT_REQUESTER_PAYMENT_DETAILS_UNAVAILABLE");
       const bytes=await privateGet(row.requesterPaymentDetailsStorageId);
@@ -1209,7 +1205,6 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         (Boolean(verifiedEmail)&&clean(row.email).toLowerCase()===verifiedEmail)
       );
       const requester=String(user?.uid||"")===String(record.requesterUid)||String(user?.uid||"")===String(record.documentOwnerUid);
-      if(requester)assertTemporaryAccess(record,"REQUESTER");
       if(assignedSigner&&!requester)throw fail("Assigned signers cannot retrieve the original source or requester-compiled full payment sheet.",403,"PAYMENT_SHEET_SIGNER_FULL_DOCUMENT_FORBIDDEN");
       const owner=await ownerSessionValid(record,ownerSessionToken,user);
       const oversight=["Executive Director","Director Internal Oversight"].includes(String(oversightRole||""));
@@ -1361,21 +1356,18 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
        const record=await getRecord(id),uid=assertCurrentAuthoriser(record,actor,authority),declaration=record.authoriserAccessDeclaration;
        if(isLegacyPaymentSheetAuthoriserRoute(record))throw fail("This earlier-sent Payment Sheet is read-only pending owner review.",409,"PAYMENT_SHEET_LEGACY_AUTHORISER_ROUTE_READ_ONLY");
        if(declaration?.accepted!==true||declaration.version!==PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION||String(declaration.actorUid||"")!==uid)throw fail("Complete the Payment Sheet authorisation access-category declaration before opening this document.",428,"PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED");
-       const temporaryAccessExpiresAt=assertTemporaryAccess(record,"AUTHORISER");
         const submittedRows=paymentSheetAuthoriserSentRows(record);
         const pendingRows=submittedRows.filter(row=>row.status==="SIGNED");
         const visibleRows=pendingRows.length?pendingRows:submittedRows;
         if(!visibleRows.length)throw fail("No requester-submitted signed payee rows are available for this Payment Sheet.",410,"PAYMENT_SHEET_AUTHORISER_REQUEST_COMPLETE");
        const rows=visibleRows.map(row=>({signerId:String(row.signerId),signerName:String(row.signerName||row.email||"Payee"),amount:row.amount,currency:row.currency||"TZS",signedAt:row.signedAt||null,decision:row.status,decidedAt:row.authorisation?.decidedAt||row.decisionAt||null,authorisationComment:row.authorisation?.reason||row.rejectionReason||"",authoriserName:row.authorisation?.authoriserName||"",authoriserTitle:row.authorisation?.authoriserTitle||"",canDecide:row.status==="SIGNED"&&row.authoriserNotice?.status==="SENT",authoriserNoticeStatus:row.authoriserNotice?.status||"NOT_RECORDED"}));
        await appendReadAudit(record,{event:"PAYMENT_SHEET_AUTHORISER_DOCUMENT_OPENED",actorOffice:authority.authorityRole,actorUid:uid,capacity:authority.capacity});
-       return {ok:true,authority:{authorityRole:authority.authorityRole,capacity:authority.capacity,displayName:authority.displayName,appointmentTitle:authority.appointmentTitle},task:{id:String(record.id),title:String(record.title||"Payment Sheet"),period:String(record.period||""),status:String(record.status||""),dataMode:String(record.dataMode||record.recordOrigin||""),temporaryAccessExpiresAt,requesterIdentity:record.requesterIdentity?{name:record.requesterIdentity.name,title:record.requesterIdentity.title,email:record.requesterIdentity.email}:null,readOnly:rows.every(row=>!row.canDecide),legacyReadOnly:false,rows}};
+       return {ok:true,authority:{authorityRole:authority.authorityRole,capacity:authority.capacity,displayName:authority.displayName,appointmentTitle:authority.appointmentTitle},task:{id:String(record.id),title:String(record.title||"Payment Sheet"),period:String(record.period||""),status:String(record.status||""),dataMode:String(record.dataMode||record.recordOrigin||""),requesterIdentity:record.requesterIdentity?{name:record.requesterIdentity.name,title:record.requesterIdentity.title,email:record.requesterIdentity.email}:null,readOnly:rows.every(row=>!row.canDecide),legacyReadOnly:false,rows}};
      },
      async authorisationDocumentPdf({id,actor,authority}) {
        const record=await getRecord(id),uid=assertCurrentAuthoriser(record,actor,authority),declaration=record.authoriserAccessDeclaration;
        if(isLegacyPaymentSheetAuthoriserRoute(record))throw fail("This earlier-sent Payment Sheet is read-only pending owner review.",409,"PAYMENT_SHEET_LEGACY_AUTHORISER_ROUTE_READ_ONLY");
        if(declaration?.accepted!==true||declaration.version!==PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION||String(declaration.actorUid||"")!==uid)throw fail("Complete the Payment Sheet authorisation access-category declaration before opening this document.",428,"PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED");
-       assertTemporaryAccess(record,"AUTHORISER");
-       
        const eligible=paymentSheetAuthoriserSentRows(record);
        if(!eligible.length)throw fail("No complete signed payee documents are available for authorisation review.",409,"PAYMENT_SHEET_SIGNED_DOCUMENT_UNAVAILABLE");
        const pdf=await PDFDocument.create({updateMetadata:false}),regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -1587,7 +1579,6 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async requesterOverview({id,actor}) {
       const record=await getRecord(id);
       if(String(actor?.uid||"")!==String(record.requesterUid))throw fail("Only the authenticated payer may manage payment rows.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
-      assertTemporaryAccess(record,"REQUESTER");
       await appendReadAudit(record,{event:"PAYMENT_FULL_SHEET_REQUESTER_READ",actorOffice:"Document Owner",actorUid:actor?.uid,capacity:"REQUESTER"});
       const rows=[];
       for(const row of record.signers){
@@ -1600,7 +1591,6 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async resendRequesterNotice({id,signerId,actor,sendOwnerNotice,appUrl}) {
       const record=await getRecord(id),uid=String(actor?.uid||"");
       if(!uid||uid!==String(record.requesterUid||"")||uid!==String(record.documentOwnerUid||""))throw fail("Only the authenticated requester may resend the Payment Sheet return notification.",403,"PAYMENT_SHEET_OWNER_REQUIRED");
-      assertTemporaryAccess(record,"REQUESTER");
       const row=(record.signers||[]).find(item=>String(item.signerId)===String(signerId));
       if(!row||!["SIGNED","AUTHORISED","REJECTED","PAID"].includes(String(row.status))||row.confirmed!==true||row.flagged===true||!row.signedStorageId)throw fail("Only a confirmed signed payee row may be returned to the requester.",409,"PAYMENT_SHEET_SIGNED_ROWS_REQUIRED");
       const signedBytes=await privateGet(row.signedStorageId);
