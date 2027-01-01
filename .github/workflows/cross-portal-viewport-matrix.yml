@@ -75,10 +75,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "
-            node scripts/seed-authenticated-browser-fixture.cjs &&
-            npx playwright test --config=playwright.authenticated-governance.config.mjs --grep-invert='payment-sheet-signing-mobile|payment-sheet-bearer-links|structured-payment-sheet-real-routes|signature-type-palette-gate|Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs' --workers=1
-          "
+          npm run test:cross-portal-viewport --silent
       - name: Upload viewport matrix diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
