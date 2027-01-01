@@ -31,8 +31,19 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           const c = fs.readFileSync("wrangler.toml", "utf8");
-          const staging = c.match(/\\[env\\.staging\\.triggers\\]\\s*\\ncrons = \\[(.*?)\\]/s)?.[1] || "";
-          const production = c.match(/\\[env\\.production\\.triggers\\]\\s*\\ncrons = \\[(.*?)\\]/s)?.[1] || "";
+          const readCronLine = (name) => {
+            const header = `[env.${name}.triggers]`;
+            const start = c.indexOf(header);
+            if (start < 0) throw new Error(`${name.toUpperCase()}_TRIGGERS_SECTION_MISSING`);
+            const afterHeader = c.slice(start + header.length);
+            const nextHeader = afterHeader.indexOf("\n[");
+            const section = nextHeader < 0 ? afterHeader : afterHeader.slice(0, nextHeader);
+            const line = section.split("\n").map(value => value.trim()).find(value => value.startsWith("crons ="));
+            if (!line) throw new Error(`${name.toUpperCase()}_CRON_LINE_MISSING`);
+            return line;
+          };
+          const staging = readCronLine("staging");
+          const production = readCronLine("production");
           if (!staging.includes('"0 0,2,6,12,18 * * *"')) throw new Error("STAGING_CRON_SCHEDULE_MISMATCH");
           if (!production.includes('"0 */6 * * *"')) throw new Error("PRODUCTION_CRON_MUST_REMAIN_UNCHANGED");
           if (c.includes('name = "irpa-google-drive-gateway"')) throw new Error("GATEWAY_CONFIG_MUST_NOT_BE_DEPLOYED");
