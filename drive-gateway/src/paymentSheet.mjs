@@ -1517,6 +1517,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         });
       }
       updateStructuredPaymentSheetStatus(record);
+      const allDecided=record.signers.every(row=>["AUTHORISED","REJECTED"].includes(String(row.status)));
       // Historical cutoff metadata is not an access control; new decisions never create it.
       delete record.authoriserAccessExpiresAt;
       const previousCompiledStorageId=record.compiledSheetStorageId||null;

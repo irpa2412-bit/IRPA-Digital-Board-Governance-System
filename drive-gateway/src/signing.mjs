@@ -651,6 +651,10 @@ export async function resendInvitation(ctx,user,id,signerId,options={}){
   await mutate(ctx,id,async current=>{
     if(!owner(current,user))throw new HttpError(403,"Not authorized.");
     if(["Completed","Voided","Declined","Cancelled","Canceled"].includes(current.status))throw new HttpError(409,"A completed or cancelled signing envelope cannot send another link.");
+    // Legacy envelope-level expiry metadata is no longer an access deadline.
+    delete current.expiresAt;
+    delete current.tokenExpiresAt;
+    delete current.emailLinkExpiresAt;
     const signer=current.signers.find(s=>s.id===signerId);
     if(!signer||signer.status==="Signed")throw new HttpError(409,"This signer assignment can no longer receive another link.");
     if((current.signingMode||"Sequential")==="Sequential"&&current.signers.some(s=>s.order<signer.order&&s.status!=="Signed"))throw new HttpError(409,"This signer is not yet at the current signing position. Later signers cannot be emailed early.");

@@ -802,7 +802,14 @@ test("completed authoriser link remains read-only indefinitely and cannot change
  const decidedAt="2026-12-27T08:50:00.000Z";
  const completed=record({confidentialityDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0"},signers:record().signers.map(row=>({...row,status:"AUTHORISED",authorisation:{decidedAt},decisionAt:decidedAt,authorisedAt:decidedAt}))});
  let clock=new Date("2026-12-27T09:00:00.000Z");
- const {service,meta}=await setup(completed,{now:()=>new Date(clock)});
+ const {service,meta,storage}=await setup(completed,{now:()=>new Date(clock)});
+ const authoriserSignatureBytes=Uint8Array.from(atob(DRAWN_SIGNATURE_DATA_URL.slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
+ const authoriserSignature=await storage.put({path:"payment-sheets/"+ID+"/authoriser/signature-read-only-fixture.png",bytes:authoriserSignatureBytes,contentType:"image/png"});
+ const seeded=await meta.get("paymentSheets",ID);
+ for(const row of seeded.signers){
+  row.authorisation={decision:"AUTHORISED",actorUid:"ed-1",authorityRole:"Executive Director",authoriserName:authority.displayName,authoriserTitle:authority.appointmentTitle,capacity:"OFFICE_HOLDER",edUid:"ed-1",delegationId:null,authoriserSignatureStorageId:authoriserSignature.id,authoriserSignatureHash:await sha256Hex(authoriserSignatureBytes),signatureProfileUid:"ed-1",authoriserSignatureType:"SAVED_PROFILE",signedHash:String(row.signedHash),archiveHash:null,decidedAt};
+ }
+ await meta.update("paymentSheets",ID,seeded);
  const actor={uid:"ed-1",email:"ed@example.org"};
  const view=await service.authorisationDocument({id:ID,actor,authority});
  assert.equal(view.task.readOnly,true);

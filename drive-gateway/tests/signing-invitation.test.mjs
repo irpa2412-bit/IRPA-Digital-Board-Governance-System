@@ -154,8 +154,8 @@ test("owner can resend an account signer link without a calendar lifetime",async
   assert.notEqual(newLink,oldLink);
   assert.equal(sent.expiresAt,null);
   const updated=await f.ctx.meta.get("envelopes",f.created.envelopeId);
-  assert.equal(updated.expiresAt,undefined);
-  assert.equal(updated.signers[0].tokenExpiresAt,undefined);
+  assert.equal(updated.expiresAt??null,null,"legacy envelope expiry metadata is removed on resend");
+  assert.equal(updated.signers[0].tokenExpiresAt??null,null,"the replacement link has no token expiry");
   assert.equal(f.sent[1].expiresAt,undefined);
   await assert.rejects(()=>openSigning(f.ctx,oldLink,{uid:"signer-uid"}),/This link was replaced\. Please use the newest email\./);
   f.ctx.now=()=>new Date("2040-01-01T00:00:00.000Z");

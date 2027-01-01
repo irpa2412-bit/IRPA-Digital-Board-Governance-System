@@ -173,8 +173,8 @@ test("reassignment moves only a selected non-verified stamp and sends a new sign
   assert.equal(envelope.signers.find(signer=>signer.id==="S1").certificateSignatureValue,"Verified stamp specimen");
   const replacement=envelope.signers.find(signer=>signer.id==="S2");
   assert.equal(replacement.status,"Pending");
-  assert.equal(replacement.tokenExpiresAt,undefined);
-  assert.equal(replacement.emailLinkExpiresAt,undefined);
+  assert.equal(replacement.tokenExpiresAt??null,null,"replacement signer links have no calendar expiry");
+  assert.equal(replacement.emailLinkExpiresAt??null,null,"replacement email links have no calendar expiry");
   assert.equal(result.expiresAt,null);
   assert.equal(f.sent[0].expiresAt,undefined);
   assert.ok(envelope.events.some(event=>event.type==="recovery.stamp.reassigned"&&event.fieldIds.includes("SIG-2")));
