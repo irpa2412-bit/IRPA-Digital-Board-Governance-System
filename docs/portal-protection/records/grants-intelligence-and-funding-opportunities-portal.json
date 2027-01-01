@@ -173,19 +173,33 @@
     }
   ],
   "activeAmendment": {
-    "id": "FUNDING-DISCOVERY-2027-01-01",
-    "createdAt": "2027-01-01T10:04:21.802Z",
+    "id": "SHARED-APP-SHELL-2026-11-27",
+    "createdAt": "2026-11-27T17:41:34.000Z",
     "affectedPortals": [
       "Grants Intelligence and Funding Opportunities Portal"
     ],
-    "reason": "Owner instruction on 2027-01-01: “Please while generating this ability, merge PR #1729, open a new PR and address my foretasted instructions.” This authorises the Funding Portal user-interface integration for PR #1731 only.",
+    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged.\nOwner instruction on 2027-01-01 authorises the Funding Portal user-interface integration for PR #1731: authenticated opportunity URL submissions, lead saving into the DBGS review queue, and administrator-controlled source registration and scan telemetry.",
     "files": [
+      "src/App.jsx",
+      "scripts/meeting-portal-fixture-isolation-guard.sh",
+      "scripts/portal-protection-smoke.mjs",
+      "src/components/OrganisationalRelationshipSupport.jsx",
+      "firestore.rules",
+      "src/pages/OrganisationalWorkingRelationships.jsx",
+      "src/governance/organisationalRelationships.js",
+      "src/pages/AuthorizationWorkflow.jsx",
+      "src/firebase/authorizationWorkflow.js",
+      "src/firebase/workflowLinks.js",
       "src/pages/GrantIntelligencePortal.jsx",
       "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
       "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json"
     ],
-    "expectedEffect": "Add authenticated submission of funding/opportunity URLs into the isolated crawler review queue; allow saving public search leads to DBGS for review; expose the administrator-controlled public-source registry and its scan telemetry. New leads remain unverified until original issuer, current status, eligibility and application details are checked. No funding approval, application submission, financial commitment, portal-authority, or cross-portal permission change occurs.",
+    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate.\nPR #1731 adds authenticated submission of opportunity URLs into the isolated crawler review queue; saving public search leads to DBGS for review; and an administrator-controlled public-source registry with scan telemetry. All new leads remain unverified until checked against the original issuer. No funding approval, application submission, financial commitment, portal-authority, or cross-portal permission change occurs.",
     "prohibitedChanges": [
+      "Do not alter this portal's internal source, data model, business rules or role permissions.",
+      "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
+      "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
+      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests.",
       "Do not change Firestore rules, Gateway routes, secrets, identity permissions, portal access policy or deployment configuration.",
       "Do not submit grant applications, tender bids, expressions of interest, payments or commitments on IRPA's behalf.",
       "Do not mark an opportunity verified, open, eligible or approved based solely on search snippets, aggregator articles or staff-submitted text.",
@@ -259,6 +273,31 @@
         "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
         "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
         "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls."
+      ],
+      "lockTests": [
+        "tests/fundraising-source-registry.test.mjs"
+      ]
+    },
+    {
+      "id": "FUNDING-DISCOVERY-2027-01-01",
+      "createdAt": "2027-01-01T10:08:13.088Z",
+      "affectedPortals": [
+        "Grants Intelligence and Funding Opportunities Portal"
+      ],
+      "reason": "Owner instruction on 2027-01-01 authorises the Funding Portal user-interface integration for PR #1731: authenticated opportunity URL submissions, lead saving into the DBGS review queue, and administrator-controlled source registration and scan telemetry.",
+      "files": [
+        "src/pages/GrantIntelligencePortal.jsx",
+        "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+        "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json"
+      ],
+      "expectedEffect": "PR #1731 adds authenticated submission of opportunity URLs into the isolated crawler review queue; saving public search leads to DBGS for review; and an administrator-controlled public-source registry with scan telemetry. All new leads remain unverified until checked against the original issuer. No funding approval, application submission, financial commitment, portal-authority, or cross-portal permission change occurs.",
+      "prohibitedChanges": [
+        "Do not change Firestore rules, Gateway routes, secrets, identity permissions, portal access policy or deployment configuration.",
+        "Do not submit grant applications, tender bids, expressions of interest, payments or commitments on IRPA's behalf.",
+        "Do not mark an opportunity verified, open, eligible or approved based solely on search snippets, aggregator articles or staff-submitted text.",
+        "Do not change any other portal's source, data, permissions, authority or workflow.",
+        "Do not migrate or mutate live crawler D1 data under this PR; the migration is code-only and requires a separate approved release path.",
+        "Do not bypass the portal-protection policy, registered lock tests, required CI checks or production promotion controls."
       ],
       "lockTests": [
         "tests/fundraising-source-registry.test.mjs"
