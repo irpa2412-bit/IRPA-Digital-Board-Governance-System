@@ -338,7 +338,7 @@ test("owner-first portal signing survives both direct envelope creation and draf
   assert.match(app,/const \[emailSigningToken,setEmailSigningToken\]=useState\(\(\)=>params\.get\("emailSignToken"\)\|\|""\);/);
   assert.match(app,/const activeEmailSigningToken=emailSigningToken\|\|params\.get\("emailSignToken"\);/);
   assert.match(app,/const consumeEmailSigningLink=useCallback\(\(\)=>/);
-  assert.match(app,/const closeEmailSigningLink=useCallback\(\(\)=>\{consumeEmailSigningLink\(\);setEmailSigningToken\(""""\);\}/);
+  assert.ok(app.includes('const closeEmailSigningLink=useCallback(()=>{consumeEmailSigningLink();setEmailSigningToken("");}'));
   assert.match(app,/if\(activeEmailSigningToken\)return <EmailSigningReadOnlyPage token=\{activeEmailSigningToken\} onAuthoriserOpened=\{consumeEmailSigningLink\} onExit=\{closeEmailSigningLink\}\/>/);
   assert.match(app,/const\[gatewaySigningToken,setGatewaySigningToken\]=useState\(\(\)=>\{const token=params\.get\("gatewayToken"\)/);
 });
