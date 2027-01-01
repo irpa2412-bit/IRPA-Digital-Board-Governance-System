@@ -746,7 +746,7 @@ test("payment invitation is a no-login bearer token scoped to one payee row and 
   id,documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",
   confidentialityDeclaration:{accepted:true},originalHash:"source-hash",audit:[],signerCopies:[],
   signers:[{signerId,email:"payee@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",
-   tokenHash:await sha256Hex(new TextEncoder().encode(secret)),emailHash:await sha256Hex(new TextEncoder().encode("payee@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()+60_000).toISOString(),
+   tokenHash:await sha256Hex(new TextEncoder().encode(secret)),emailHash:await sha256Hex(new TextEncoder().encode("payee@example.org")),emailLinkStatus:"issued",
    emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
  });
  const service=createPaymentSheetService({meta,storage,env:{},now:()=>now});
@@ -768,6 +768,17 @@ test("payment invitation is a no-login bearer token scoped to one payee row and 
   const result=await service.openSigner({id:sheetId,signerId,token:sheetId+"."+signerId+"."+tokenSecret});
   assert.ok(result.signer.sessionToken,"legacy-expired and missing-expiry invitations remain usable while the payee row is unsigned");
  }
+});
+
+test("signed, revoked and replaced payee links remain refused without time expiry",async()=>{
+ const meta=memoryMeta(),storage=memoryStorage(),service=createPaymentSheetService({meta,storage,env:{},now:()=>new Date("2031-01-01T00:00:00.000Z")});
+ const signedSecret="d".repeat(64),revokedSecret="e".repeat(64),oldSecret="f".repeat(64),currentSecret="a".repeat(64);
+ await meta.create("paymentSheets","PAY-SIGNED-REFUSE1",{id:"PAY-SIGNED-REFUSE1",documentType:"PAYMENT_SHEET",signers:[{signerId:"row",email:"signed@example.org",status:"SIGNED",invitationStatus:"SENT",emailLinkStatus:"issued",tokenHash:await sha256Hex(new TextEncoder().encode(signedSecret)),emailHash:await sha256Hex(new TextEncoder().encode("signed@example.org"))}]});
+ await assert.rejects(()=>service.openSigner({id:"PAY-SIGNED-REFUSE1",signerId:"row",token:"PAY-SIGNED-REFUSE1.row."+signedSecret}),error=>error.code==="PAYMENT_SHEET_SIGNER_ALREADY_SIGNED");
+ await meta.create("paymentSheets","PAY-REVOKED-REFUSE1",{id:"PAY-REVOKED-REFUSE1",documentType:"PAYMENT_SHEET",signers:[{signerId:"row",email:"revoked@example.org",status:"REVOKED",invitationStatus:"REVOKED",emailLinkStatus:"revoked",tokenHash:null,emailHash:await sha256Hex(new TextEncoder().encode("revoked@example.org"))}]});
+ await assert.rejects(()=>service.openSigner({id:"PAY-REVOKED-REFUSE1",signerId:"row",token:"PAY-REVOKED-REFUSE1.row."+revokedSecret}),error=>error.code==="PAYMENT_SHEET_SIGNER_IDENTITY_FORBIDDEN");
+ await meta.create("paymentSheets","PAY-REPLACED-REFUSE1",{id:"PAY-REPLACED-REFUSE1",documentType:"PAYMENT_SHEET",signers:[{signerId:"row",email:"replaced@example.org",status:"PENDING",invitationStatus:"SENT",emailLinkStatus:"issued",tokenHash:await sha256Hex(new TextEncoder().encode(currentSecret)),emailHash:await sha256Hex(new TextEncoder().encode("replaced@example.org")),emailLinkTokenHistory:[{tokenHash:await sha256Hex(new TextEncoder().encode(oldSecret)),status:"replaced"}]}]});
+ await assert.rejects(()=>service.openSigner({id:"PAY-REPLACED-REFUSE1",signerId:"row",token:"PAY-REPLACED-REFUSE1.row."+oldSecret}),error=>error.code==="PAYMENT_SHEET_SIGNER_LINK_INVALID");
 });
 
 test("an opened payee signing session remains active without elapsed-time expiry until submission or revocation",async()=>{
