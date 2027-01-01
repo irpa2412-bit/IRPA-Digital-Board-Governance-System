@@ -6,7 +6,7 @@ const FIXTURE_AUTHORITIES = {
   "irpa-browser-fixture-no-role@example.test": [],
   "irpa-browser-fixture-admin@example.test": ["Administrator"],
   "irpa-startup-finance-director@example.test": ["Director Finance & Administration"],
-  "payment-sheet-browser-authoriser@example.invalid": ["Board Secretary", "Executive Director"],
+  "payment-sheet-browser-authoriser@example.invalid": ["Board Secretary", "Finance Manager", "Executive Director"],
   "payment-sheet-browser-authoriser-forwarded@example.invalid": ["Board Secretary", "Executive Director"]
 };
 
@@ -61,7 +61,7 @@ function authenticatedIdentity(headers) {
   }
 }
 
-export async function mockAccessAuthoritySession(page) {
+export async function mockAccessAuthoritySession(page, { initialAuthorityRole = "" } = {}) {
   await mockLoginContext(page);
   let session = null;
   await page.route("**/api/auth/access-authority-session", async route => {
@@ -105,6 +105,16 @@ export async function mockAccessAuthoritySession(page) {
       });
     }
     if (request.method() === "GET") {
+      if (!session && initialAuthorityRole) {
+        const allowedRoles = FIXTURE_AUTHORITIES[identity.email] || VISUAL_AUDIT_AUTHORITIES[identity.email] || [];
+        if (allowedRoles.includes(initialAuthorityRole)) {
+          session = {
+            uid, sessionId: "fixture-access-session-" + initialAuthorityRole.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+            authorityRole: initialAuthorityRole, revision: "fixture-initial-session",
+            selectedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString()
+          };
+        }
+      }
       if (session && headers["x-irpa-access-session"] === session.sessionId) {
         return route.fulfill({
           status: 200,

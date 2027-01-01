@@ -58,14 +58,33 @@ export default function PaymentSheetAuthoriserPage({sheetId="",onDocumentOpened,
     if(cancelled)return;
     setAuthorityOptions(options);
     const currentRole=String(session?.authorityRole||"").trim();
-    if(currentRole&&options.some(option=>option.role===currentRole)){
-     setSelectedAuthorityRole(currentRole);
-     setAuthoritySessionReady(true);
-    }else{
-     setSelectedAuthorityRole(options.some(option=>option.role==="Executive Director")?"Executive Director":options.length===1?options[0].role:"");
-     setAuthoritySessionReady(false);
+    // The active ED office-holder capacity takes precedence over a stale or
+    // previously selected departmental role such as Finance Manager.
+    const preferredRole=options.some(option=>option.role==="Executive Director")
+     ?"Executive Director"
+     :currentRole&&options.some(option=>option.role===currentRole)
+      ?currentRole
+      :options.length===1?options[0].role:"";
+    setSelectedAuthorityRole(preferredRole);
+    if(preferredRole){
+     if(currentRole===preferredRole&&session?.uid===user.uid){
+      setAuthoritySessionReady(true);
+      setNotice("Gateway login and current authority confirmed. Opening the assigned Payment Sheet.");
+     }else{
+      // The invitation is only a route to this task. The Gateway must establish
+      // a fresh, UID-bound authority session after Firebase login before any read.
+      const confirmed=await selectAccessAuthoritySession(preferredRole);
+      if(confirmed?.uid!==user.uid||confirmed?.authorityRole!==preferredRole){
+       throw new Error("The Gateway could not confirm this signed-in account and current Payment Sheet authority. Access remains blocked.");
+      }
+      if(!cancelled){
+       setAuthoritySessionReady(true);
+       setNotice("Gateway login and current authority confirmed. Opening the assigned Payment Sheet.");
+      }
+     }
+    }else if(!options.length){
+     setAuthorityError("No active Employee Register authority is linked to this account. Payment Sheet access is blocked until the Employee Register identity is reconciled.");
     }
-    if(!options.length)setAuthorityError("No active Employee Register authority is linked to this account. Payment Sheet access is limited to the current Executive Director or an active ED delegate.");
    }catch(error){
     if(!cancelled)setAuthorityError(error?.message||"The current Employee Register authority could not be loaded.");
    }finally{if(!cancelled)setAuthorityLoading(false);}
@@ -225,11 +244,11 @@ export default function PaymentSheetAuthoriserPage({sheetId="",onDocumentOpened,
  return <main style={panel} data-payment-sheet-authoriser-page="true">
   <h2>Authoriser review — confidential Payment Sheet</h2>
   <p>Profile: <strong>{authorityProfileName||user.displayName||user.email||user.uid}</strong> · Selected authority: <strong>{selectedAuthorityRole||"Not selected"}</strong>. The Gateway rechecks this UID and current ED/delegation authority before every document read and decision.</p>
-  {authorityLoading&&<p role="status">Loading active Employee Register authorities…</p>}
+  {authorityLoading&&<p role="status">Confirming your IRPA login and current authority with the Gateway…</p>}
   {authorityError&&<p role="alert">{authorityError}</p>}
   {!authorityLoading&&!authoritySessionReady&&<section data-payment-sheet-authority-selector="true" style={{border:"1px solid var(--border)",borderRadius:8,padding:12,margin:"12px 0"}}>
-   <h3 style={{marginTop:0}}>Select your Payment Sheet access authority</h3>
-   <p>Choose your current Executive Director capacity or the Employee Register role covered by an active ED-issued Payment Sheet delegation. Board-only capacities cannot authorise this document.</p>
+   <h3 style={{marginTop:0}}>Gateway login and authority confirmation</h3>
+   <p>The Gateway confirms your signed-in account and current Employee Register authority before opening this assigned Payment Sheet. If more than one eligible authority is linked, select the capacity for this task. Board-only capacities cannot authorise this document.</p>
    <label htmlFor="payment-sheet-access-authority">Access authority</label>
    <select id="payment-sheet-access-authority" value={selectedAuthorityRole} onChange={event=>{setSelectedAuthorityRole(event.target.value);setAuthoritySessionReady(false);setAuthorityError("");}} style={input} disabled={authorityBusy||!authorityOptions.length}>
     <option value="">Select an active Employee Register authority</option>
