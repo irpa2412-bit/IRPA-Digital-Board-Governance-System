@@ -760,13 +760,13 @@ test("payment invitation is a no-login bearer token scoped to one payee row and 
  assert.equal(saved.signers[0].uid,null,"payee identity remains the invitation record, not a Firebase UID");
  await assert.rejects(()=>service.openSigner({id,signerId,token}),error=>error.code==="PAYMENT_SHEET_SIGNER_LINK_REDEEMED");
  await assert.rejects(()=>service.signerCopyForSession({id,signerId:"another-row",sessionToken:opened.signer.sessionToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
- for(const [sheetId,expiry] of [["PAY-INVITE-OLD1","2020-01-01T00:00:00.000Z"],["PAY-INVITE-NONE1",null]]){
-  const signerId="row-"+sheetId,tokenSecret=(sheetId==="PAY-INVITE-OLD1"?"b":"c").repeat(64);
-  const row={signerId,email:"expired@example.org",status:"PENDING",invitationStatus:"SENT",tokenHash:await sha256Hex(new TextEncoder().encode(tokenSecret)),emailHash:await sha256Hex(new TextEncoder().encode("expired@example.org")),emailLinkStatus:"issued",emailLinkTokenHistory:[]};
+ for(const [sheetId,expiry,status,marker] of [["PAY-INVITE-OLD1","2020-01-01T00:00:00.000Z","issued","b"],["PAY-INVITE-NONE1",null,"issued","c"],["PAY-INVITE-STATUS1","2020-01-01T00:00:00.000Z","expired","d"]]){
+  const signerId="row-"+sheetId,tokenSecret=marker.repeat(64);
+  const row={signerId,email:"expired@example.org",status:"PENDING",invitationStatus:"SENT",tokenHash:await sha256Hex(new TextEncoder().encode(tokenSecret)),emailHash:await sha256Hex(new TextEncoder().encode("expired@example.org")),emailLinkStatus:status,emailLinkTokenHistory:[]};
   if(expiry)row.paymentInvitationExpiresAt=expiry;
   await meta.create("paymentSheets",sheetId,{id:sheetId,documentType:"PAYMENT_SHEET",signers:[row]});
   const result=await service.openSigner({id:sheetId,signerId,token:sheetId+"."+signerId+"."+tokenSecret});
-  assert.ok(result.signer.sessionToken,"legacy-expired and missing-expiry invitations remain usable while the payee row is unsigned");
+  assert.ok(result.signer.sessionToken,"old/missing expiry metadata and the legacy expired marker remain usable while the payee row is unsigned");
  }
 });
 
