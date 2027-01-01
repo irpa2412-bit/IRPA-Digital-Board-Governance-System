@@ -15,7 +15,7 @@ import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 import "../utils/signature/signature-portal.css";
 
-function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeId=null}){
+function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeId=null,selectedAuthority=""}){
  const [doc,setDoc]=useState(null);
  const [signingType,setSigningType]=useState("");
  const [declarationAccepted,setDeclarationAccepted]=useState(false);
@@ -108,17 +108,26 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
    <StructuredPaymentSheetPalette declarationAccepted={declarationAccepted} declarationAcceptedAt={declarationAcceptedAt}/>
   </section>}
   {!signerOnly&&<PaymentSheetRequesterInbox/>}
-  {!signerOnly&&<PaymentSheetAuthorisationInbox/>}
+  {!signerOnly&&<PaymentSheetAuthorisationInbox selectedAuthority={selectedAuthority}/>}
   {!signerOnly&&<SignatureRecoveryOwnerEnvelopes/>}
  </div>;
 }
 
 export default function SignaturePlatformWithUpload(props={}) {
  const route=resolvePaymentSheetRoute(window.location.search);
+ useEffect(()=>{
+  if(route?.mode!=="requester"&&route?.mode!=="oversight")return;
+  try{
+   const url=new URL(window.location.href);
+   url.searchParams.delete(route.mode==="requester"?"paymentRequesterSheet":"paymentOversightSheet");
+   if(url.searchParams.get("portal")==="Signature Platform")url.searchParams.delete("portal");
+   window.history.replaceState(window.history.state,document.title,url.pathname+url.search+url.hash);
+  }catch{}
+ },[route?.mode,route?.sheetId]);
  if(route?.mode==="invalid")return <main role="alert" className="panel">Open only one payment signer, owner collection or oversight link at a time.</main>;
  if(route?.mode==="signer")return <PaymentSheetSigningPage signerToken={route.signerToken}/>;
  if(route?.mode==="owner")return <PaymentSheetSigningPage ownerSheetId={route.ownerSheetId}/>;
- if(route?.mode==="oversight")return <PaymentSheetOversightPage sheetId={route.sheetId}/>;
+ if(route?.mode==="oversight")return <PaymentSheetOversightPage sheetId={route.sheetId} selectedAuthority={props.selectedAuthority||""}/>;
  if(route?.mode==="requester")return <PaymentSheetRequesterPage sheetId={route.sheetId}/>;
  return <SignaturePlatformWithUploadWorkspace {...props}/>;
 }

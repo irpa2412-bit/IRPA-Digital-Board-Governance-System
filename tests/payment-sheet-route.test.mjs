@@ -166,3 +166,44 @@ test("the Signature Portal exposes a persistent requester inbox with a row-scope
  assert.ok(inbox.includes("buildPaymentRequesterRouteUrl(task.id)"));
  assert.ok(portal.includes("<PaymentSheetRequesterInbox/>"),"the signed-in Signature Portal mounts the inbox without an emailed deep link");
 });
+
+
+test("selected Payment Sheet authority is server-bound before the displayed Shell role changes",()=>{
+ const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
+ const switchStart=app.indexOf("const setSelectedAuthority=async authority=>{");
+ const switchEnd=app.indexOf("// PR #1179 post-renewal repair activity",switchStart);
+ assert.ok(switchStart>=0&&switchEnd>switchStart,"role switching uses the server-verified authority-session path");
+ const switcher=app.slice(switchStart,switchEnd);
+ assert.match(switcher,/await selectAccessAuthoritySession\(role\)/);
+ assert.match(switcher,/session\?\.uid!==user\?\.uid\|\|session\?\.authorityRole!==role/);
+ assert.match(app,/getAccessAuthoritySession\(\)/);
+ assert.match(app,/<SignaturePlatformWithUpload selectedAuthority=\{selectedAuthority\}\/?>/);
+});
+
+test("Payment Sheet requester register hides the owner-only page for non-owner accounts without weakening Gateway ownership",()=>{
+ const requester=readFileSync(new URL("../src/pages/PaymentSheetRequesterPage.jsx",import.meta.url),"utf8");
+ const gateway=readFileSync(new URL("../drive-gateway/src/paymentSheet.mjs",import.meta.url),"utf8");
+ assert.match(requester,/response\.status===403&&data\.code==="PAYMENT_SHEET_OWNER_REQUIRED"/);
+ assert.match(requester,/if\(notOwner\)return null/);
+ assert.match(gateway,/Only the authenticated payer may manage payment rows/);
+});
+
+test("authoriser and requester/oversight links are consumed after opening, while payee link handling remains unchanged",()=>{
+ const email=readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
+ const portal=readFileSync(new URL("../src/pages/SignaturePlatformWithUpload.jsx",import.meta.url),"utf8");
+ assert.match(email,/route\?\.mode!=="authoriser"/);
+ assert.match(email,/url\.searchParams\.delete\("emailSignToken"\)/);
+ assert.match(portal,/url\.searchParams\.delete\(route\.mode==="requester"\?"paymentRequesterSheet":"paymentOversightSheet"\)/);
+ assert.match(portal,/route\?\.mode==="signer"\)return <PaymentSheetSigningPage signerToken=/);
+});
+
+test("authoriser inbox and oversight reload with the currently selected, matching Gateway authority session",()=>{
+ const inbox=readFileSync(new URL("../src/pages/PaymentSheetAuthorisationInbox.jsx",import.meta.url),"utf8");
+ const oversight=readFileSync(new URL("../src/pages/PaymentSheetOversightPage.jsx",import.meta.url),"utf8");
+ for(const source of [inbox,oversight]){
+  assert.match(source,/getAccessAuthoritySession/);
+  assert.match(source,/selectAccessAuthoritySession\(role\)/);
+  assert.match(source,/x-irpa-access-session/);
+ }
+ assert.match(oversight,/selectedAuthority=\{selectedAuthority\}/);
+});

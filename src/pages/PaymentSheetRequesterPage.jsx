@@ -7,7 +7,7 @@ const panel={width:"calc(100% - 24px)",maxWidth:900,boxSizing:"border-box",margi
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
 
 export default function PaymentSheetRequesterPage({sheetId=""}){
- const [record,setRecord]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(""),[authoriserEmail,setAuthoriserEmail]=useState(""),[authoriserReason,setAuthoriserReason]=useState(""),[authoriserBusy,setAuthoriserBusy]=useState(false) ,[authoriserMessage,setAuthoriserMessage]=useState(""),[selectedSignerIds,setSelectedSignerIds]=useState([]);
+ const [record,setRecord]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(""),[authoriserEmail,setAuthoriserEmail]=useState(""),[authoriserReason,setAuthoriserReason]=useState(""),[authoriserBusy,setAuthoriserBusy]=useState(false) ,[authoriserMessage,setAuthoriserMessage]=useState(""),[selectedSignerIds,setSelectedSignerIds]=useState([]),[notOwner,setNotOwner]=useState(false);
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
  const refresh=useCallback(async()=>{
   setLoading(true);setError("");
@@ -17,8 +17,9 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
    const token=await current.getIdToken(true);
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/manage",{headers:{Authorization:"Bearer "+token,Accept:"application/json"},credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));
+   if(response.status===403&&data.code==="PAYMENT_SHEET_OWNER_REQUIRED"){setNotOwner(true);setRecord(null);setError("");return;}
    if(!response.ok||data.ok!==true)throw new Error(data.error||"This payment-sheet register is restricted to its authenticated requester.");
-   setRecord(data);setAuthoriserEmail(String(data.authoriserEmail||""));
+   setNotOwner(false);setRecord(data);setAuthoriserEmail(String(data.authoriserEmail||""));
   }catch(e){setError(e?.message||"The requester payment-sheet register is unavailable.");}
   finally{setLoading(false);}
  },[gateway,sheetId]);
@@ -90,6 +91,7 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
    link.href=url;link.download=kind==="signed"?"IRPA-signed-payment-document.pdf":"IRPA-payment-particulars.pdf";document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   }catch(e){setError(e?.message||"The requester document could not be downloaded.");}
  };
+ if(notOwner)return null;
  return <main style={panel} data-payment-sheet-requester-page="true">
   <h2>Payment Sheet — requester register</h2>
   {loading&&<p role="status">Loading requester signing progress…</p>}

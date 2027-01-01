@@ -320,6 +320,15 @@ function EmailSigningDocumentPage({token}){
 
 export default function EmailSigningReadOnlyPage({token}){
  const route=resolvePaymentEmailSigningRoute(token);
+ useEffect(()=>{
+  if(route?.mode!=="authoriser")return;
+  try{
+   const url=new URL(window.location.href);
+   if(url.searchParams.get("emailSignToken")!==token)return;
+   url.searchParams.delete("emailSignToken");
+   window.history.replaceState(window.history.state,document.title,url.pathname+url.search+url.hash);
+  }catch{}
+ },[route?.mode,token]);
  if(route?.mode==="authoriser")return <PaymentSheetAuthoriserPage sheetId={route.sheetId}/>;
  if(route?.mode==="owner")return <PaymentSheetSigningPage ownerSheetId={route.ownerSheetId}/>;
  if(route?.mode==="signer")return <PaymentSheetSigningPage signerToken={route.signerToken}/>;

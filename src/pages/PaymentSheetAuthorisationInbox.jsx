@@ -1,7 +1,17 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import {onAuthStateChanged} from "firebase/auth";
 import {auth} from "../firebase/config";
-const selectedAuthoritySessionHeader=()=>{try{return {"x-irpa-access-session":window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||""}}catch{return {"x-irpa-access-session":""}}};
+import {getAccessAuthoritySession,selectAccessAuthoritySession} from "../firebase/data";
+async function selectedAuthoritySessionHeaders(user,requestedRole=""){
+ const role=String(requestedRole||(()=>{try{return window.sessionStorage.getItem("irpaActiveAccessAuthority")||""}catch{return""}})()).trim();
+ if(!role)throw new Error("Select your Payment Sheet access authority in the IRPA workspace before continuing.");
+ let session=await getAccessAuthoritySession().catch(()=>null);
+ if(session?.authorityRole!==role)session=await selectAccessAuthoritySession(role);
+ if(session?.authorityRole!==role||(session?.uid&&session.uid!==user?.uid))throw new Error("The selected Payment Sheet access authority could not be verified for this account.");
+ const sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim();
+ if(!sessionId)throw new Error("The selected Payment Sheet access-authority session is unavailable.");
+ return {"x-irpa-access-session":sessionId};
+}
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 import {doc,getDoc} from "firebase/firestore";
 import {db} from "../firebase/config";
@@ -10,7 +20,7 @@ const panel={width:"calc(100% - 24px)",maxWidth:1100,boxSizing:"border-box",marg
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
 const input={width:"100%",boxSizing:"border-box",padding:9,border:"1px solid var(--border)",borderRadius:7,background:"var(--surface)",color:"var(--text)"};
 
-export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
+export default function PaymentSheetAuthorisationInbox({sheetId="",selectedAuthority=""}={}){
  const [available,setAvailable]=useState(false),[authority,setAuthority]=useState(null),[tasks,setTasks]=useState([]),[availabilityReason,setAvailabilityReason]=useState("Sign in to check whether you have Payment Sheet authorisation tasks.");
  const [decisions,setDecisions]=useState({}),[loading,setLoading]=useState(true),[busyId,setBusyId]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState(""),[reviewTaskId,setReviewTaskId]=useState("");
  const [signatureProfile,setSignatureProfile]=useState(null),[signatureProfileError,setSignatureProfileError]=useState(""),[confirmedSignature,setConfirmedSignature]=useState(""),[signaturePadOpen,setSignaturePadOpen]=useState(false);
@@ -35,8 +45,9 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
    setSignatureProfile(usableProfile);setSignatureProfileError(profileError);
    const endpoint=sheetId?gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser/open":gateway+"/api/payment-sheets/authorisation-tasks";
     const authToken=await user.getIdToken(true);
+    const authorityHeaders=await selectedAuthoritySessionHeaders(user,selectedAuthority);
     const response=await fetch(endpoint,{
-     headers:{Authorization:"Bearer "+authToken,Accept:"application/json",...selectedAuthoritySessionHeader()},
+     headers:{Authorization:"Bearer "+authToken,Accept:"application/json",...authorityHeaders},
      credentials:"omit",cache:"no-store"
     });
     const data=await response.json().catch(()=>({}));
@@ -53,7 +64,7 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
     setDecisions(nextDecisions);
     const loaded=await Promise.all(availableTasks.map(async task=>{
      try{
-      const documentResponse=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(task.id)+"/authoriser/document.pdf",{headers:{Authorization:"Bearer "+authToken,Accept:"application/pdf",...selectedAuthoritySessionHeader()},credentials:"omit",cache:"no-store"});
+      const documentResponse=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(task.id)+"/authoriser/document.pdf",{headers:{Authorization:"Bearer "+authToken,Accept:"application/pdf",...authorityHeaders},credentials:"omit",cache:"no-store"});
       if(!documentResponse.ok){const failure=await documentResponse.json().catch(()=>({}));throw new Error(failure.error||"The complete signed document could not be opened.");}
       const bytes=new Uint8Array(await documentResponse.arrayBuffer());
       if(bytes.length<5||String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error("Gateway did not return a valid complete signed PDF.");
@@ -67,7 +78,7 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
     documentUrlsRef.current=urls;setDocumentUrls(urls);setDocumentErrors(errors);
   }catch(e){if(sequence!==refreshSequence.current)return;const reason=e?.message||"Unable to retrieve Payment Sheet authorisations.";setAvailable(false);setAuthority(null);setTasks([]);setDecisions({});setSignatureProfile(null);setSignatureProfileError("");setConfirmedSignature("");setAvailabilityReason("No authorisation items are shown: "+reason);setError(reason);}
   finally{if(sequence===refreshSequence.current)setLoading(false);}
- },[gateway,sheetId]);
+ },[gateway,sheetId,selectedAuthority]);
  useEffect(()=>{const unsubscribe=onAuthStateChanged(auth,user=>{void refresh(user);});return ()=>{unsubscribe();refreshSequence.current++;Object.values(documentUrlsRef.current).forEach(url=>URL.revokeObjectURL(url));documentUrlsRef.current={};};},[refresh]);
  const update=(sheetId,signerId,field,value)=>{
   setReviewTaskId("");
@@ -107,7 +118,7 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
   try{
    const user=auth.currentUser;if(!user)throw new Error("Sign in again before submitting authorisation.");
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(task.id)+"/authorisation",{
-    method:"POST",headers:{Authorization:"Bearer "+await user.getIdToken(true),"content-type":"application/json",Accept:"application/json",...selectedAuthoritySessionHeader()},
+    method:"POST",headers:{Authorization:"Bearer "+await user.getIdToken(true),"content-type":"application/json",Accept:"application/json",...await selectedAuthoritySessionHeaders(user,selectedAuthority)},
     credentials:"omit",cache:"no-store",body:JSON.stringify({decisions:selected.map(row=>({signerId:row.signerId,decision:row.decision,reason:row.reason||""})),signature:{type:"drawn",value:confirmedSignature}})
    });
    const data=await response.json().catch(()=>({}));

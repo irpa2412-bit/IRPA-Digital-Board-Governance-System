@@ -1,7 +1,17 @@
 import React,{useCallback,useEffect,useState} from "react";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
-const selectedAuthoritySessionHeader=()=>{try{return {"x-irpa-access-session":window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||""}}catch{return {"x-irpa-access-session":""}}};
+import {getAccessAuthoritySession,selectAccessAuthoritySession} from "../firebase/data";
+async function selectedAuthoritySessionHeaders(user,requestedRole=""){
+ const role=String(requestedRole||(()=>{try{return window.sessionStorage.getItem("irpaActiveAccessAuthority")||""}catch{return""}})()).trim();
+ if(!role)throw new Error("Select your Payment Sheet access authority in the IRPA workspace before continuing.");
+ let session=await getAccessAuthoritySession().catch(()=>null);
+ if(session?.authorityRole!==role)session=await selectAccessAuthoritySession(role);
+ if(session?.authorityRole!==role||(session?.uid&&session.uid!==user?.uid))throw new Error("The selected Payment Sheet access authority could not be verified for this account.");
+ const sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim();
+ if(!sessionId)throw new Error("The selected Payment Sheet access-authority session is unavailable.");
+ return {"x-irpa-access-session":sessionId};
+}
 
 const panel={width:"calc(100% - 24px)",maxWidth:1000,boxSizing:"border-box",margin:"12px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
@@ -14,7 +24,7 @@ async function verifiedPdf(response){
  if(response.headers.get("x-document-sha256")!==hash)throw new Error("The payment-sheet PDF hash check failed.");
  return URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
 }
-export default function PaymentSheetOversightPage({sheetId=""}){
+export default function PaymentSheetOversightPage({sheetId="",selectedAuthority=""}){
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
  const [loading,setLoading]=useState(true),[error,setError]=useState(""),[overview,setOverview]=useState(null),[sourceUrl,setSourceUrl]=useState(""),[compiledUrl,setCompiledUrl]=useState(""),[comment,setComment]=useState(""),[saving,setSaving]=useState(false);
  const refresh=useCallback(async()=>{
@@ -24,7 +34,7 @@ export default function PaymentSheetOversightPage({sheetId=""}){
    if(!gateway||!sheetId)throw new Error("The payment-sheet oversight link is invalid.");
    const user=auth.currentUser;if(!user)throw new Error("Sign in with your IRPA account to continue.");
    await user.reload();if(user.emailVerified!==true)throw new Error("Verify your IRPA email address before opening oversight.");
-   const token=await user.getIdToken(true),headers={Authorization:"Bearer "+token,Accept:"application/json",...selectedAuthoritySessionHeader()};
+   const token=await user.getIdToken(true),authorityHeaders=await selectedAuthoritySessionHeaders(user,selectedAuthority),headers={Authorization:"Bearer "+token,Accept:"application/json",...authorityHeaders};
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/oversight",{headers,credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"Current Executive Director or DIO authority could not be verified.");
@@ -37,7 +47,7 @@ export default function PaymentSheetOversightPage({sheetId=""}){
    if(nextSource)URL.revokeObjectURL(nextSource);if(nextCompiled)URL.revokeObjectURL(nextCompiled);
    setError(e?.message||"Payment-sheet oversight could not be loaded.");
   }finally{setLoading(false);}
- },[gateway,sheetId]);
+ },[gateway,sheetId,selectedAuthority]);
  useEffect(()=>{refresh();},[refresh]);
  useEffect(()=>()=>{if(sourceUrl)URL.revokeObjectURL(sourceUrl);if(compiledUrl)URL.revokeObjectURL(compiledUrl);},[sourceUrl,compiledUrl]);
  const appendComment=async()=>{
@@ -45,7 +55,7 @@ export default function PaymentSheetOversightPage({sheetId=""}){
   try{
    const user=auth.currentUser;if(!user)throw new Error("Sign in again before commenting.");
    const token=await user.getIdToken(true);
-   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/oversight/comments",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json",...selectedAuthoritySessionHeader()},body:JSON.stringify({comment}),credentials:"omit",cache:"no-store"});
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/oversight/comments",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json",...await selectedAuthoritySessionHeaders(user,selectedAuthority)},body:JSON.stringify({comment}),credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));
    if(!response.ok||data.ok!==true)throw new Error(data.error||"The oversight comment was not recorded.");
    setComment("");await refresh();
@@ -54,7 +64,7 @@ export default function PaymentSheetOversightPage({sheetId=""}){
  };
  return <main style={panel} data-payment-sheet-oversight="true">
   <h2>Payment Sheet oversight</h2>
-  <p>Read-only source and requester-layout compilation. Access is verified against the current IRPA authority register on every Gateway request.</p>
+  <p>Read-only source and requester-layout compilation. Selected access authority: <strong>{selectedAuthority||"Not selected"}</strong>. Access is verified against the current IRPA authority register on every Gateway request.</p>
   {loading&&<p role="status">Verifying authority and loading the payment-sheet record…</p>}
   {error&&<p role="alert" style={{color:"var(--error,var(--text))"}}>{error}</p>}
   {overview&&<section>
