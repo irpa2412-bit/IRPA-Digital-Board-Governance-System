@@ -1,5 +1,9 @@
 ALTER TABLE grant_opportunities ADD COLUMN opportunity_type TEXT NOT NULL DEFAULT 'grant_funding';
 ALTER TABLE grant_opportunities ADD COLUMN verification_status TEXT NOT NULL DEFAULT 'pending_official_verification';
+ALTER TABLE grant_opportunities ADD COLUMN last_discovery_check_at TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_unverified_user_submitted_leads
+  ON grant_opportunities(verification_status, discovery_engine, last_discovery_check_at, first_seen_at);
 
 CREATE TABLE IF NOT EXISTS grant_source_registry (
   id TEXT PRIMARY KEY,

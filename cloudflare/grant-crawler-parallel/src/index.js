@@ -442,11 +442,14 @@ async function readRegisteredSource(env) {
 }
 async function readSubmittedLeads(env) {
   const result = await env.GRANTS_DB.prepare(
-    "SELECT id, title, url, source_url, opportunity_type FROM grant_opportunities WHERE verification_status = 'unverified_lead' AND discovery_engine = 'user_submitted' ORDER BY first_seen_at ASC LIMIT ?"
+    "SELECT id, title, url, source_url, opportunity_type FROM grant_opportunities WHERE verification_status = 'unverified_lead' AND discovery_engine = 'user_submitted' ORDER BY COALESCE(last_discovery_check_at, first_seen_at) ASC, first_seen_at ASC LIMIT ?"
   ).bind(MAX_SUBMITTED_LEADS_PER_RUN).all();
   const leads = result.results || [];
   if (!leads.length) return { items: [], stats: { configured: 0, scanned: 0, found: 0, errors: [] } };
   const settled = await Promise.all(leads.map(async lead => {
+    await env.GRANTS_DB.prepare(
+      "UPDATE grant_opportunities SET last_discovery_check_at = CURRENT_TIMESTAMP WHERE id = ? AND verification_status = 'unverified_lead' AND discovery_engine = 'user_submitted'"
+    ).bind(lead.id).run();
     try {
       const scanned = await readDonorScanner({ name: "submitted_lead_" + lead.id, label: lead.title, url: lead.url });
       const items = (scanned.items || []).map(item => ({
