@@ -184,3 +184,19 @@ test("explicit Employee Register userUid and firebaseUid links are supported wit
     assert.ok(h.calls.some(call=>call.collection==="employees"&&call.field===field&&call.value===principalUid));
   }
 });
+
+
+test("top-level institutionalDesignation is verified when an active Employee Register record has no nested appointment object",async()=>{
+  const principalUid=principal();
+  const employee=firestoreDocument("employees/ed-designation-only",{
+    uid:"PCU-IRPA-ED-0001",authUid:principalUid,status:"Active",authorityStatus:"Current",
+    institutionalDesignation:"Executive Director",
+    displayName:"Registered office identity"
+  });
+  const h=makeVerifier({principalUid,authUidEmployees:[employee]});
+  const result=await h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director");
+  assert.equal(result.verified,true);
+  assert.equal(result.authoritySourceRecordId,"ed-designation-only");
+  assert.equal(result.authorityRole,"Executive Director");
+  assert.equal(result.authorityAppointmentTitle,"Executive Director");
+});
