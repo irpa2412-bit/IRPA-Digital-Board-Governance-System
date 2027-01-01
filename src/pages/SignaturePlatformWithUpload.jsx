@@ -1,4 +1,4 @@
-import React,{useEffect,useState}from"react";
+import React,{useCallback,useEffect,useState}from"react";
 import {onAuthStateChanged} from "firebase/auth";
 import SignaturePlatform from"./SignaturePlatform";
 import ControlledDocumentUpload from"../components/ControlledDocumentUpload";
@@ -114,11 +114,20 @@ function SignaturePlatformWithUploadWorkspace({signerOnly=false,signingEnvelopeI
 }
 
 export default function SignaturePlatformWithUpload(props={}) {
- const route=resolvePaymentSheetRoute(window.location.search);
+ const [route,setRoute]=useState(()=>resolvePaymentSheetRoute(window.location.search));
+ const consumeRequesterRoute=useCallback(()=>{
+  try{
+   const url=new URL(window.location.href);
+   url.searchParams.delete("paymentRequesterSheet");
+   if(url.searchParams.get("portal")==="Signature Platform")url.searchParams.delete("portal");
+   window.history.replaceState({},document.title,url.pathname+url.search+url.hash);
+  }catch{}
+ },[]);
+ const closeRequesterRoute=useCallback(()=>{consumeRequesterRoute();setRoute(null);},[consumeRequesterRoute]);
  if(route?.mode==="invalid")return <main role="alert" className="panel">Open only one payment signer, owner collection or oversight link at a time.</main>;
  if(route?.mode==="signer")return <PaymentSheetSigningPage signerToken={route.signerToken}/>;
  if(route?.mode==="owner")return <PaymentSheetSigningPage ownerSheetId={route.ownerSheetId}/>;
  if(route?.mode==="oversight")return <PaymentSheetOversightPage sheetId={route.sheetId}/>;
- if(route?.mode==="requester")return <PaymentSheetRequesterPage sheetId={route.sheetId}/>;
+ if(route?.mode==="requester")return <PaymentSheetRequesterPage sheetId={route.sheetId} onRegisterOpened={consumeRequesterRoute} onClose={closeRequesterRoute}/>;
  return <SignaturePlatformWithUploadWorkspace {...props}/>;
 }

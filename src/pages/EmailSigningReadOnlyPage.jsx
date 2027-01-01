@@ -318,9 +318,9 @@ function EmailSigningDocumentPage({token}){
  </main>;
 }
 
-export default function EmailSigningReadOnlyPage({token}){
+export default function EmailSigningReadOnlyPage({token,onAuthoriserOpened,onExit}){
  const route=resolvePaymentEmailSigningRoute(token);
- if(route?.mode==="authoriser")return <PaymentSheetAuthoriserPage sheetId={route.sheetId}/>;
+ if(route?.mode==="authoriser")return <PaymentSheetAuthoriserPage sheetId={route.sheetId} onDocumentOpened={onAuthoriserOpened} onExit={onExit}/>;
  if(route?.mode==="owner")return <PaymentSheetSigningPage ownerSheetId={route.ownerSheetId}/>;
  if(route?.mode==="signer")return <PaymentSheetSigningPage signerToken={route.signerToken}/>;
  if(route?.mode==="invalid")return <main role="alert" style={{maxWidth:680,margin:"24px auto",padding:20}}>This payment-signing invitation is invalid. Request a new secure link from the payer.</main>;
