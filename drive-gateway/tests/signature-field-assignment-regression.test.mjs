@@ -14,7 +14,7 @@ test("Gateway envelope creation and openSigning retain three shared-email identi
   const invitations=[];
   const ctx={
     env:{IRPA_ENVIRONMENT:"test"},
-    config:{ttlDays:7,emailLinkTtlDays:7,appUrl:"https://irpa.example.test"},
+    config:{ttlDays:7,appUrl:"https://irpa.example.test"},
     now:()=>new Date("2026-11-19T12:00:00.000Z"),
     storage:{get:async id=>id==="source"?bytes:null},
     sendInvitation:async message=>{invitations.push(message);},
