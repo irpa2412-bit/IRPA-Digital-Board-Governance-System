@@ -197,14 +197,18 @@ async function freshAuthoriserBearer(meta,tokenSecret="8".repeat(64)){
  return ID+"."+tokenSecret;
 }
 
-test("authoriser link accepts old and missing expiry metadata but remains UID-bound",async()=>{
- const {meta,service}=await setup();
+test("authoriser link and its item session accept old and missing expiry metadata while remaining UID-bound",async()=>{
+ let clock=new Date("2027-01-01T09:00:00.000Z");
+ const {meta,service}=await setup(record(),{now:()=>new Date(clock)});
  const token=await freshAuthoriserBearer(meta);
  let stored=await meta.get("paymentSheets",ID);
  stored.authoriserTokenExpiresAt="2000-01-01T00:00:00.000Z";
  await meta.update("paymentSheets",ID,stored);
  const oldExpiry=await service.openAuthoriser({id:ID,token,actorUid:"ed-1"});
  assert.equal(oldExpiry.ok,true);
+ clock=new Date("2031-01-01T09:00:00.000Z");
+ const longLivedSession=await service.authoriserSessionIdentity({id:ID,sessionToken:oldExpiry.sessionToken});
+ assert.equal(longLivedSession.uid,"ed-1");
  stored=await meta.get("paymentSheets",ID);
  delete stored.authoriserTokenExpiresAt;
  await meta.update("paymentSheets",ID,stored);
