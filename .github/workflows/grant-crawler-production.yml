@@ -13,6 +13,46 @@ concurrency:
   group: irpa-cloudflare-parallel-crawler-worker
   cancel-in-progress: false
 jobs:
+  classify-production-change:
+    runs-on: ubuntu-latest
+    outputs:
+      production_changed: ${{ steps.classify.outputs.production_changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Distinguish staging-only cron changes from production changes
+        id: classify
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          production_changed=true
+          if [[ "$BEFORE_SHA" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+            changed="$(git diff --name-only "$BEFORE_SHA" "$TARGET_SHA")"
+            unexpected=""
+            while IFS= read -r path; do
+              [[ -z "$path" ]] && continue
+              if [[ "$path" != "cloudflare/grant-crawler-parallel/wrangler.toml" && "$path" != ".github/workflows/grant-crawler-manual-staging-deploy.yml" && "$path" != ".github/workflows/grant-crawler-production.yml" ]]; then
+                unexpected="$path"
+              fi
+            done <<< "$changed"
+            if [[ -z "$unexpected" ]]; then
+              git show "$BEFORE_SHA:cloudflare/grant-crawler-parallel/wrangler.toml" > "$RUNNER_TEMP/wrangler-before.toml"
+              git show "$TARGET_SHA:cloudflare/grant-crawler-parallel/wrangler.toml" > "$RUNNER_TEMP/wrangler-after.toml"
+              node <<'NODE'
+          const fs = require("node:fs");
+          const extract = value => { const i = value.indexOf("[env.production]"); if (i < 0) throw new Error("PRODUCTION_CONFIG_SECTION_MISSING"); return value.slice(i); };
+          const before = extract(fs.readFileSync(process.env.RUNNER_TEMP + "/wrangler-before.toml", "utf8"));
+          const after = extract(fs.readFileSync(process.env.RUNNER_TEMP + "/wrangler-after.toml", "utf8"));
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "production_changed=" + (before === after ? "false" : "true") + "\n");
+          NODE
+              exit 0
+            fi
+          fi
+          echo "production_changed=$production_changed" >> "$GITHUB_OUTPUT"
   test:
     runs-on: ubuntu-latest
     defaults:
@@ -51,6 +91,8 @@ jobs:
         run: npm run build
 
   production-approval:
+    needs: [classify-production-change]
+    if: needs.classify-production-change.outputs.production_changed == 'true'
     # A required reviewer on the protected production Environment must approve before the crawler release can proceed.
     environment: production
     runs-on: ubuntu-latest
@@ -59,7 +101,8 @@ jobs:
         run: echo "Production Environment approval granted; crawler deployment remains separately protected."
 
   deploy-production:
-    needs: [test, dashboard-build, production-approval]
+    needs: [classify-production-change, test, dashboard-build, production-approval]
+    if: needs.classify-production-change.outputs.production_changed == 'true'
     # Main-branch release workflow deploys only the isolated crawler and never targets the Drive Gateway.
     runs-on: ubuntu-latest
     timeout-minutes: 25
