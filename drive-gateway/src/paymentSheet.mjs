@@ -663,7 +663,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
   const saveRecord=async record=>{await meta.update("paymentSheets",record.id,record);return record;};
   const provenanceFields=record=>({recordOrigin:record.recordOrigin,environment:record.environment,trialData:record.trialData===true,fixture:record.fixture===true,fixtureRunId:record.fixtureRunId||null,...(isStructuredPaymentSheet(record)?{}:{confidentialityLevel:record.confidentialityLevel||"L2"})});
   const appendAudit=async(record,event)=>{record.audit.push(event);if(typeof audit?.write==="function")await audit.write(crypto.randomUUID(),{paymentSheetId:record.id,...provenanceFields(record),...event});};
-  const appendReadAudit=async(record,{event,actorOffice,actorUid,capacity})=>meta.create("paymentSheets_audit",crypto.randomUUID(),{paymentSheetId:record.id,...provenanceFields(record),event,actorOffice:String(actorOffice||"UNKNOWN_OFFICE"),actorUid:String(actorUid||""),capacity:String(capacity||"UNKNOWN_CAPACITY"),at:now().toISOString()});
+  const appendReadAudit=async(record,{event,actorOffice,actorUid,capacity,...details})=>meta.create("paymentSheets_audit",crypto.randomUUID(),{paymentSheetId:record.id,...provenanceFields(record),event,actorOffice:String(actorOffice||"UNKNOWN_OFFICE"),actorUid:String(actorUid||""),capacity:String(capacity||"UNKNOWN_CAPACITY"),...details,at:now().toISOString()});
   const privatePut=async(path,bytes,contentType="application/pdf",classification=null)=>{
     if(typeof storage.put!=="function")throw fail("Private payment-sheet storage is unavailable.",503,"PAYMENT_SHEET_STORAGE_UNAVAILABLE");
     const result=await storage.put({path,bytes:new Uint8Array(bytes),contentType,metadata:{...(classification?{classification}:{}),noPublicAccess:true}});
@@ -1615,7 +1615,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         rows.push({signerId:row.signerId,signerName:row.signerName,status:row.status,signedAt:row.signedAt||null,authorisation:row.authorisation?{...row.authorisation}:null,authoriserNoticeStatus:row.authoriserNotice?.status||"NOT_RECORDED",authoriserNoticeAttempts:Number(row.authoriserNotice?.attempts||0),authoriserNoticeLastAttemptAt:row.authoriserNotice?.lastAttemptAt||null,authoriserNoticeLastErrorCode:row.authoriserNotice?.lastErrorCode||null,requesterNoticeStatus:row.requesterNotice?.status||"NOT_RECORDED",requesterNoticeAttempts:Number(row.requesterNotice?.attempts||0),requesterNoticeLastAttemptAt:row.requesterNotice?.lastAttemptAt||null,requesterNoticeLastErrorCode:row.requesterNotice?.lastErrorCode||null,rejectionReason:row.rejectionReason||null,requesterSignedDocumentAvailable:Boolean(row.signedStorageId&&["SIGNED","PAID","AUTHORISED","REJECTED"].includes(row.status)),requesterPaymentDetailsAvailable:Boolean(row.requesterPaymentDetailsStorageId&&["SIGNED","PAID","AUTHORISED","REJECTED"].includes(row.status)&&row.confirmed===true&&!row.flagged),amount:row.amount,currency:row.currency,paymentMethod:row.paymentMethod,particularsMode:row.particularsMode,particulars,mobileNumberVerified:row.mobileNumberVerified===true,mobileVerifiedAt:row.mobileVerifiedAt||null,paidAt:row.paidAt||null,paidByUid:row.paidByUid||null,flagged:row.flagged===true,confirmed:row.confirmed===true,canSendForAuthorisation:row.status==="SIGNED"&&row.confirmed===true&&row.flagged!==true&&Boolean(row.signedStorageId)&&/^[a-f0-9]{64}$/i.test(String(row.signedHash||""))&&row.authoriserNotice?.status!=="SENT"});
       }
       const hasDecision=(record.signers||[]).some(row=>["AUTHORISED","REJECTED"].includes(String(row.status)));
-       return {ok:true,id:record.id,title:record.title,period:record.period,status:record.status,termsAcceptedAt:record.termsAcceptedAt||null,requesterCheckDeclaration:record.requesterCheckDeclaration?{accepted:record.requesterCheckDeclaration.accepted===true,checkedBy:record.requesterCheckDeclaration.checkedBy||"",acceptedAt:record.requesterCheckDeclaration.acceptedAt||null,actorUid:record.requesterCheckDeclaration.actorUid||null,signerIds:Array.isArray(record.requesterCheckDeclaration.signerIds)?record.requesterCheckDeclaration.signerIds:[]}:null,requesterAccessExpiresAt,authoriserEmail:record.authoriserEmail||"",authoriserStatus:record.authoriserStatus||"NOT_ASSIGNED",authoriserLinkDeliveryStatus:record.authoriserLinkDeliveryStatus||"NOT_SENT",authoriserRoutingVersion:record.authoriserRoutingVersion||null,authoriserSubmittedSignerIds:Array.isArray(record.authoriserSubmittedSignerIds)?record.authoriserSubmittedSignerIds:[],authoriserLegacyReadOnly:isLegacyPaymentSheetAuthoriserRoute(record)&&record.authoriserLinkDeliveryStatus==="SENT",canReassignAuthoriser:!record.authoriserUid&&!hasDecision,canRevokeAuthoriser:Boolean(record.authoriserUid&&!hasDecision),rows};
+       return {ok:true,id:record.id,title:record.title,period:record.period,status:record.status,termsAcceptedAt:record.termsAcceptedAt||null,requesterCheckDeclaration:record.requesterCheckDeclaration?{checkedBy:record.requesterCheckDeclaration.checkedBy||"",acceptedAt:record.requesterCheckDeclaration.acceptedAt||null,actorUid:record.requesterCheckDeclaration.actorUid||null,signerIds:Array.isArray(record.requesterCheckDeclaration.signerIds)?record.requesterCheckDeclaration.signerIds:[]}:null,requesterAccessExpiresAt,authoriserEmail:record.authoriserEmail||"",authoriserStatus:record.authoriserStatus||"NOT_ASSIGNED",authoriserLinkDeliveryStatus:record.authoriserLinkDeliveryStatus||"NOT_SENT",authoriserRoutingVersion:record.authoriserRoutingVersion||null,authoriserSubmittedSignerIds:Array.isArray(record.authoriserSubmittedSignerIds)?record.authoriserSubmittedSignerIds:[],authoriserLegacyReadOnly:isLegacyPaymentSheetAuthoriserRoute(record)&&record.authoriserLinkDeliveryStatus==="SENT",canReassignAuthoriser:!record.authoriserUid&&!hasDecision,canRevokeAuthoriser:Boolean(record.authoriserUid&&!hasDecision),rows};
     },
     async resendRequesterNotice({id,signerId,actor,sendOwnerNotice,appUrl}) {
       const record=await getRecord(id),uid=String(actor?.uid||"");
@@ -2150,10 +2150,27 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
           currency:record.currency||"TZS",authorisedRows:authorisedRows.length,readyRows:readyRows.length,
           awaitingMobileVerificationRows,blockedIdentityReferenceRows:0,identityReferenceComplete:true,
           totalAuthorisedAmount:total(authorisedRows),totalReadyAmount:total(readyRows),
-          financeHandoffStatus:handoffStatus,handoffStatus,destinationOffice:"Finance",destinationQueue:"AUTHORISED_PAYMENT_SHEETS"
+          financeHandoffStatus:handoffStatus,handoffStatus,destinationOffice:"Finance",destinationQueue:"AUTHORISED_PAYMENT_SHEETS",archivedRows:authorisedRows.map(row=>({signerId:String(row.signerId),signedAt:row.signedAt||row.authorisation?.decidedAt||null,archiveHash:String(row.paymentArchive?.hash||""),financeHandoffStatus:String(row.paymentArchive?.handoffStatus||handoffStatus),ready:row.paymentArchive?.handoffStatus==="READY_FOR_PAYMENT"}))
         });
       }
       return tasks.slice(0,100);
+    },
+    async financeArchivePdf({id,signerId,actor}) {
+      const record=await getRecord(id);
+      const financeAuthorized=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
+      if(financeAuthorized!==true)throw fail("Finance payment archive access is restricted to the designated Finance office for this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+      if(!isStructuredPaymentSheet(record))throw fail("Only structured, confidential Payment Sheet archive copies are available through this route.",409,"PAYMENT_FINANCE_ARCHIVE_UNAVAILABLE");
+      const row=(record.signers||[]).find(item=>String(item.signerId)===String(signerId));
+      if(!row)throw fail("The authorised Payment Sheet archive row was not found.",404,"PAYMENT_FINANCE_ARCHIVE_ROW_NOT_FOUND");
+      const verification=await verifyFinanceArchive(record,row);
+      if(!verification.eligible)throw fail("The signed row is not eligible for Finance archive retrieval.",409,"PAYMENT_FINANCE_ARCHIVE_NOT_ELIGIBLE");
+      if(verification.modified)await saveRecord(record);
+      const bytes=await privateGet(row.paymentArchive.storageId);
+      const hash=await sha256Hex(bytes);
+      if(hash!==String(row.paymentArchive.hash||"").toLowerCase())throw fail("The Finance archive PDF failed its final SHA-256 check.",409,"PAYMENT_FINANCE_ARCHIVE_INTEGRITY_FAILED");
+      if(bytes.length<5||String.fromCharCode(...bytes.subarray(0,5))!=="%PDF-")throw fail("The Finance archive object is not a valid PDF.",409,"PAYMENT_FINANCE_ARCHIVE_INVALID_PDF");
+      await appendReadAudit(record,{event:"PAYMENT_FINANCE_ARCHIVE_PDF_READ",actorOffice:record.designatedFinanceOffice,actorUid:actor?.uid,capacity:"DESIGNATED_FINANCE_OFFICE",signerId:String(row.signerId),archiveHash:hash,sourceHash:String(row.signedHash||"").toLowerCase()});
+      return {bytes,hash,signerId:String(row.signerId)};
     },
     async financePdf({id,actor}) {
       const record=await getRecord(id);
