@@ -43,3 +43,21 @@ test("crawler mapping sanitizes source-provided card titles and descriptions",()
  assert.equal(record.title,"Pastoral grants & livestock");
  assert.equal(record.summary,"Official call for Tanzania pastoral groups.");
 });
+
+test("pending crawler records retain the portal's official-verification guard", () => {
+  const crawlerPending = mapCrawlerOpportunity({
+    id: "pending", title: "Tanzania rangeland grant", url: "https://issuer.example/call",
+    call_status: "open", verification_status: "pending_official_verification",
+    opportunity_type: "grant_funding"
+  });
+  assert.equal(crawlerPending.status, "Open");
+  assert.equal(crawlerPending.verificationStatus, "Pending official-call verification");
+
+  const staffLead = mapCrawlerOpportunity({
+    id: "staff-lead", title: "Staff-submitted tender lead", url: "https://publisher.example/lead",
+    call_status: "unknown", verification_status: "unverified_lead",
+    opportunity_type: "tender_procurement"
+  });
+  assert.equal(staffLead.verificationStatus, "Pending official-call verification — staff-submitted lead");
+  assert.equal(staffLead.opportunityType, "Tender / procurement");
+});

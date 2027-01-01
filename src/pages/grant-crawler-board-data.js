@@ -15,6 +15,19 @@ export function mapCrawlerOpportunity(item) {
   let fallbackFunder = "Funder not verified";
   try { fallbackFunder = new URL(item.source_url || item.url).hostname.replace(/^www\./, ""); } catch {}
   const callStatus = String(item.call_status || "").toLowerCase();
+  const verificationCode = String(item.verification_status || "").trim().toLowerCase();
+  const verificationStatus = verificationCode === "verified" || verificationCode === "verified official call"
+    ? "Verified official call"
+    : verificationCode === "unverified_lead"
+      ? "Pending official-call verification — staff-submitted lead"
+      : "Pending official-call verification";
+  const opportunityTypeLabels = {
+    grant_funding: "Grant / funding",
+    tender_procurement: "Tender / procurement",
+    corporate_support: "Corporate support / CSR",
+    partnership: "Partnership / expression of interest",
+    fellowship_award_challenge: "Fellowship / award / challenge"
+  };
   return {
     id: "crawler-" + item.id,
     title: cleanCrawlerText(item.title, 180) || "Untitled opportunity",
@@ -29,8 +42,8 @@ export function mapCrawlerOpportunity(item) {
     callStatus: item.call_status || "unknown",
     pillars: parseList(item.pillars),
     themes: parseList(item.themes),
-    verificationStatus: item.verification_status || "Pending official-call verification",
-    opportunityType: item.opportunity_type || "grant_funding",
+    verificationStatus,
+    opportunityType: opportunityTypeLabels[item.opportunity_type] || "Grant / funding",
     sourceType: "Cloudflare crawler",
     discoveryEngine: item.discovery_engine || "unknown",
     sourceUrl: item.source_url || "",
