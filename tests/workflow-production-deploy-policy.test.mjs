@@ -207,7 +207,11 @@ test("Gateway rollback reports success only after the previous 100% Worker versi
   assert.match(rollback, /PREVIOUS_COMMIT:/);
   assert.ok(rollback.includes("active.length===1&&Number(active[0]?.percentage)===100&&active[0].version_id===process.env.PREVIOUS_VERSION"), "rollback must verify exactly one active Worker version at 100%");
   assert.match(rollback, /if \[\[ "\$restored" != "true" \]\]/);
-  assert.match(rollback, /h\.commit!==process\.env\.PREVIOUS_COMMIT/);
+  assert.match(rollback, /h\.commit===process\.env\.PREVIOUS_COMMIT/);
+  assert.match(rollback, /health_restored=false/);
+  assert.match(rollback, /while \(\( SECONDS < deadline \)\)/);
+  assert.match(rollback, /officeDocumentUploadEnabled===true/);
+  assert.match(rollback, /Rollback health propagation pending/);
   assert.match(rollback, /workerVersionId:process\.env\.PREVIOUS_VERSION,commit:h\.commit/);
   assert.ok(
     rollback.indexOf('console.log(JSON.stringify({rollback:"VERIFIED"') < rollback.indexOf("PASS: previous Gateway version restored"),
