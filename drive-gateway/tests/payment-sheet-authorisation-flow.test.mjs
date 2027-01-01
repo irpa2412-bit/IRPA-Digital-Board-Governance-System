@@ -6,6 +6,9 @@ import {handlePaymentSheetRoute} from "../src/paymentSheetRouter.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 import {PDFDocument} from "pdf-lib";
 
+const REQUESTER_CHECK_DECLARATION={accepted:true,version:"IRPA-PAYMENT-SHEET-REQUESTER-CHECK-1.0",text:"I confirm that I have reviewed the returned signed Payment Sheet and checked the payee name, payment particulars, signature and date against the prepared pane before requesting authorisation."};
+const REQUESTER_CHECKED_BY="IRPA Executive Director";
+
 
 
 test("Payment Sheet ED authority follows the selected UID-bound Employee authority, not a co-held Board Member profile",async()=>{
@@ -72,27 +75,45 @@ test("an ED delegate must select their own Employee Register appointment before 
 test("Payment Sheet Gateway forwards the request-bound selected authority session to every ED/DIO resolver",()=>{
  const router=readFileSync(new URL("../src/paymentSheetRouter.mjs",import.meta.url),"utf8");
  assert.ok(router.includes("ctx.resolvePaymentSheetAuthoriser(user,request)"),"authorisation task, open, PDF and decision routes provide the original request to the resolver");
+ assert.ok(router.includes("requesterDeclaration:body?.requesterDeclaration")&&router.includes("checkedBy:body?.checkedBy"),"the send route forwards the mandatory requester review and checked-by attestations to the Gateway service");
  assert.ok(router.includes("ctx.resolvePaymentOversightAuthority(user,request)"),"oversight summary, source PDF and compiled PDF routes provide the original request to the resolver");
 });
 
 test("authoriser selection does not send; only the explicit requester send action delivers the link",async()=>{
  const {meta,service}=await setup();let sends=0;
  const resolution={authorised:true,uid:"ed-1",email:"ed@example.org",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1"};
- await service.assignAuthoriser({id:ID,actor:{uid:"requester-1"},email:"ed@example.org",reason:"Select the current ED",authoriserResolution:resolution,sendLink:async()=>{sends++;return{accepted:true};},appUrl:"https://irpa.example.org"});
+ await service.assignAuthoriser({id:ID,actor:{uid:"requester-1"},email:"ed@example.org",reason:"Select the current ED",authoriserResolution:resolution,requesterDeclaration:REQUESTER_CHECK_DECLARATION,checkedBy:REQUESTER_CHECKED_BY,sendLink:async()=>{sends++;return{accepted:true};},appUrl:"https://irpa.example.org"});
  assert.equal(sends,0);assert.equal((await meta.get("paymentSheets",ID)).authoriserLinkDeliveryStatus,"NOT_SENT");
- const sent=await service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},signerIds:["row-1"],authoriserResolution:resolution,sendLink:async message=>{sends++;assert.equal(message.email,"ed@example.org");return{accepted:true};},appUrl:"https://irpa.example.org"});
+ const sent=await service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},signerIds:["row-1"],authoriserResolution:resolution,requesterDeclaration:REQUESTER_CHECK_DECLARATION,checkedBy:REQUESTER_CHECKED_BY,sendLink:async message=>{sends++;assert.equal(message.email,"ed@example.org");return{accepted:true};},appUrl:"https://irpa.example.org"});
  assert.equal(sends,1);assert.equal(sent.authoriserLinkDeliveryStatus,"SENT");assert.equal(sent.resend,false);assert.deepEqual((await meta.get("paymentSheets",ID)).authoriserSubmittedSignerIds,["row-1"]);assert.equal((await meta.get("paymentSheets",ID)).signers[1].authoriserNotice.status,"NOT_SENT","unselected signed rows stay with the requester");
- const resent=await service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},signerIds:["row-1"],authoriserResolution:resolution,sendLink:async message=>{sends++;assert.equal(message.email,"ed@example.org");assert.ok(message.link.includes("emailSignToken=irpa-payment-authoriser."));return{accepted:true};},appUrl:"https://irpa.example.org"});
+ const resent=await service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},signerIds:["row-1"],authoriserResolution:resolution,requesterDeclaration:REQUESTER_CHECK_DECLARATION,checkedBy:REQUESTER_CHECKED_BY,sendLink:async message=>{sends++;assert.equal(message.email,"ed@example.org");assert.ok(message.link.includes("emailSignToken=irpa-payment-authoriser."));return{accepted:true};},appUrl:"https://irpa.example.org"});
  assert.equal(sends,2,"the requester may resend the existing authoriser link while the decision is pending");
  assert.equal(resent.resend,true);assert.equal(resent.sendAttempt,2);
  const saved=await meta.get("paymentSheets",ID);assert.equal(saved.authoriserLinkDeliveryStatus,"SENT");assert.equal(saved.authoriserLinkSendAttempts,2);
  assert.ok(saved.audit.some(item=>item.event==="PAYMENT_SHEET_AUTHORISATION_EMAIL_RESENT"));
- await assert.rejects(()=>service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},signerIds:["row-1"],authoriserResolution:resolution,sendLink:async()=>{throw Object.assign(new Error("SMTP unavailable"),{code:"SMTP_TEMPORARY_FAILURE"});},appUrl:"https://irpa.example.org"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_DELIVERY_FAILED");
+ await assert.rejects(()=>service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},signerIds:["row-1"],authoriserResolution:resolution,requesterDeclaration:REQUESTER_CHECK_DECLARATION,checkedBy:REQUESTER_CHECKED_BY,sendLink:async()=>{throw Object.assign(new Error("SMTP unavailable"),{code:"SMTP_TEMPORARY_FAILURE"});},appUrl:"https://irpa.example.org"}),error=>error.code==="PAYMENT_SHEET_AUTHORISER_DELIVERY_FAILED");
  const afterFailedResend=await meta.get("paymentSheets",ID);
  assert.equal(afterFailedResend.authoriserLinkDeliveryStatus,"SENT","a failed reminder must not invalidate the previously delivered authoriser link");
  assert.equal(afterFailedResend.authoriserLinkFailureCode,"SMTP_TEMPORARY_FAILURE");
  assert.ok(afterFailedResend.audit.some(item=>item.event==="PAYMENT_SHEET_AUTHORISATION_EMAIL_RESEND_FAILED"));
 });
+test("requester review declaration and checked-by particulars are mandatory before authorisation dispatch",async()=>{
+ const {meta,service}=await setup();let sends=0;
+ const resolution={authorised:true,uid:"ed-1",email:"ed@example.org",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1"};
+ await service.assignAuthoriser({id:ID,actor:{uid:"requester-1"},email:"ed@example.org",reason:"Select the current ED",authoriserResolution:resolution,sendLink:async()=>({accepted:true}),appUrl:"https://irpa.example.org"});
+ const send=overrides=>service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},signerIds:["row-1"],authoriserResolution:resolution,sendLink:async()=>{sends++;return{accepted:true};},appUrl:"https://irpa.example.org",...overrides});
+ await assert.rejects(()=>send(),error=>error.code==="PAYMENT_SHEET_REQUESTER_CHECK_REQUIRED");
+ await assert.rejects(()=>send({requesterDeclaration:REQUESTER_CHECK_DECLARATION,checkedBy:"AB"}),error=>error.code==="PAYMENT_SHEET_CHECKED_BY_REQUIRED");
+ assert.equal(sends,0,"no authoriser email is sent before a complete requester review declaration");
+ const sent=await send({requesterDeclaration:REQUESTER_CHECK_DECLARATION,checkedBy:REQUESTER_CHECKED_BY});
+ assert.equal(sent.authoriserLinkDeliveryStatus,"SENT");
+ const saved=await meta.get("paymentSheets",ID);
+ assert.deepEqual(saved.requesterCheckDeclaration.signerIds,["row-1"]);
+ assert.equal(saved.requesterCheckDeclaration.actorUid,"requester-1");
+ assert.equal(saved.requesterCheckDeclaration.checkedBy,REQUESTER_CHECKED_BY);
+ assert.ok(saved.audit.some(event=>event.event==="PAYMENT_SHEET_REQUESTER_CHECK_DECLARATION_ACCEPTED"&&event.actorUid==="requester-1"&&event.checkedBy===REQUESTER_CHECKED_BY));
+});
+
 test("authoriser receives complete signed payment documents and payment particulars after declaration",async()=>{
  const {service}=await setup(),result=await service.authorisationDocumentPdf({id:ID,actor:{uid:"ed-1",email:"ed@example.org"},authority});
  assert.match(await sha256Hex(result.bytes),/^[a-f0-9]{64}$/);
@@ -884,4 +905,57 @@ test("legacy early-sent sheets list only historically sent rows as read-only",as
  const after=await meta.get("paymentSheets",ID);
  assert.deepEqual(after.signers.map(row=>row.status),before.signers.map(row=>row.status));
  assert.equal(after.authoriserRoutingVersion,undefined,"legacy metadata is not migrated by listing or opening");
+});
+
+test("Finance can retrieve the exact authorised signed archive PDF with matching SHA-256 and permanent read audit",async()=>{
+ const {meta,storage,service}=await setup();
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ const stored=await meta.get("paymentSheets",ID),archiveId=stored.signers[0].paymentArchive.storageId;
+ const expectedBytes=await storage.get(archiveId),expectedHash=await sha256Hex(expectedBytes);
+ const result=await service.financeArchivePdf({id:ID,signerId:"row-1",actor:{uid:"finance-1"}});
+ assert.deepEqual(result.bytes,expectedBytes,"Finance archive retrieval must return the exact signed PDF, not a regenerated summary");
+ assert.equal(result.hash,expectedHash);
+ assert.equal(result.signerId,"row-1");
+ const events=await meta.list("paymentSheets_audit");
+ assert.ok(events.some(event=>event.event==="PAYMENT_FINANCE_ARCHIVE_PDF_READ"&&event.signerId==="row-1"&&event.archiveHash===expectedHash));
+ await assert.rejects(()=>service.financeArchivePdf({id:ID,signerId:"row-2",actor:{uid:"finance-1"}}),error=>error.code==="PAYMENT_FINANCE_ARCHIVE_NOT_ELIGIBLE");
+});
+
+test("Executive Director and Director of Internal Oversight can read the exact authorised archive without Finance workflow authority",async()=>{
+ const {meta,storage,service}=await setup();
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ const stored=await meta.get("paymentSheets",ID),archiveBytes=await storage.get(stored.signers[0].paymentArchive.storageId);
+ const restricted=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async actor=>actor?.uid==="finance-1"});
+ for(const role of ["Executive Director","Director Internal Oversight"]){
+  const result=await restricted.financeArchivePdf({id:ID,signerId:"row-1",actor:{uid:role==="Executive Director"?"ed-1":"dio-1"},oversightRole:role});
+  assert.deepEqual(result.bytes,archiveBytes);
+ }
+ await assert.rejects(()=>restricted.financeArchivePdf({id:ID,signerId:"row-1",actor:{uid:"unrelated-1"}}),error=>error.code==="PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+ const events=await meta.list("paymentSheets_audit");
+ assert.ok(events.some(event=>event.event==="PAYMENT_FINANCE_ARCHIVE_PDF_READ"&&event.actorOffice==="Executive Director"&&event.capacity==="Executive Director"));
+ assert.ok(events.some(event=>event.event==="PAYMENT_FINANCE_ARCHIVE_PDF_READ"&&event.actorOffice==="Director Internal Oversight"&&event.capacity==="Director Internal Oversight"));
+});
+
+test("Finance archive PDF route requires Finance authority and returns the verified archive hash",async()=>{
+ const {meta,storage,service}=await setup();
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ const ctx={
+  firestore:meta,
+  storage:{put:item=>storage.put(item),get:(path,id)=>storage.get(id),delete:(path,id)=>storage.delete(id)},
+  authenticate:async()=>({uid:"finance-1",email:"finance@example.org",emailVerified:true}),
+  verifyFreshEmail:async user=>user,
+  resolvePaymentFinanceAuthority:async actor=>actor?.uid==="finance-1",
+  resolvePaymentOversightAuthority:async actor=>actor?.uid==="dio-1"?"Director Internal Oversight":null,
+  corsHeaders:()=>({})
+ };
+ const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/finance-archive/row-1.pdf",{headers:{Authorization:"Bearer finance"}}),ctx);
+ assert.equal(response.status,200);
+ assert.equal(response.headers.get("content-type"),"application/pdf");
+ assert.match(response.headers.get("content-disposition")||"",/IRPA-authorised-signed-payment-row-row-1\.pdf/);
+ const bytes=new Uint8Array(await response.arrayBuffer());
+ assert.equal(response.headers.get("x-document-sha256"),await sha256Hex(bytes));
+ const denied=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/finance-archive/row-1.pdf",{headers:{Authorization:"Bearer finance"}}),{...ctx,resolvePaymentFinanceAuthority:async()=>false,resolvePaymentOversightAuthority:async()=>null});
+ assert.equal(denied.status,403);
+ const dio=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/finance-archive/row-1.pdf",{headers:{Authorization:"Bearer dio"}}),{...ctx,authenticate:async()=>({uid:"dio-1",email:"dio@example.org",emailVerified:true}),resolvePaymentFinanceAuthority:async()=>false});
+ assert.equal(dio.status,200,"current DIO oversight authority grants read-only archive retrieval");
 });
