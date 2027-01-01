@@ -933,6 +933,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         const previousTokenHash=String(row.tokenHash||"");
         const tokenSecret=randomHex(32);
         const issued=await issueEmailSigningLink({envelopeId:id,signerId:row.signerId,email:row.email,now:now(),secret:tokenSecret});
+        delete row.paymentInvitationExpiresAt;
         row.emailLinkTokenHistory=[...(row.emailLinkTokenHistory||[]),...(previousTokenHash?[{tokenHash:previousTokenHash,status:"replaced",replacedAt:now().toISOString()}]:[])].slice(-20);
         row.tokenHash=issued.record.tokenHash;row.emailHash=issued.record.emailHash;row.emailLinkStatus="issued";
         row.emailLinkSessions=[];
@@ -979,6 +980,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!/^https:\/\//i.test(base))throw fail("A secure application URL is required for payment-sheet links.",503,"PAYMENT_SHEET_APP_URL_UNAVAILABLE");
       const previousHash=String(row.tokenHash||""),tokenSecret=randomHex(32);
       const issued=await issueEmailSigningLink({envelopeId:id,signerId:row.signerId,email:row.email,now:now(),secret:tokenSecret});
+      delete row.paymentInvitationExpiresAt;
       row.emailLinkTokenHistory=[...(row.emailLinkTokenHistory||[]),...(previousHash?[{tokenHash:previousHash,status:"replaced",replacedAt:now().toISOString()}]:[])].slice(-20);
       row.tokenHash=issued.record.tokenHash;row.emailHash=issued.record.emailHash;row.emailLinkStatus="issued";row.emailLinkRedeemedAt=null;row.emailLinkSessions=[];
       row.sessionTokenHash=null;row.sessionTokenStatus="revoked";row.sessionExpiresAt=null;
@@ -2007,6 +2009,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         next.sessionTokenHash=null;next.sessionExpiresAt=null;next.emailLinkSessions=[];
         next.emailLinkSessionHash=null;next.emailLinkSessionStatus="revoked";next.emailLinkStatus="issued";
         const issued=await issueEmailSigningLink({envelopeId:id,signerId:row.signerId,email:row.email,now:now()});
+        delete next.paymentInvitationExpiresAt;
         const oldHash=String(row.tokenHash||"");
         next.emailLinkTokenHistory=[...(row.emailLinkTokenHistory||[]),...(oldHash?[{tokenHash:oldHash,status:"replaced",replacedAt:now().toISOString()}]:[])].slice(-20);
         next.tokenHash=issued.record.tokenHash;next.emailHash=issued.record.emailHash;next.invitationStatus="QUEUED";
