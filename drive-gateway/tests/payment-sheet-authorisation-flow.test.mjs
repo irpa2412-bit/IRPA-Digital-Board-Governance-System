@@ -213,6 +213,22 @@ test("authoriser link accepts legacy and missing expiry metadata while preservin
  await assert.rejects(()=>service.openAuthoriser({id:ID,token,actorUid:"another-uid"}),error=>error.code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
 });
 
+test("authoriser link accepts old and missing expiry metadata but remains UID-bound",async()=>{
+ const {meta,service}=await setup();
+ const token=await freshAuthoriserBearer(meta);
+ let stored=await meta.get("paymentSheets",ID);
+ stored.authoriserTokenExpiresAt="2000-01-01T00:00:00.000Z";
+ await meta.update("paymentSheets",ID,stored);
+ const oldExpiry=await service.openAuthoriser({id:ID,token,actorUid:"ed-1"});
+ assert.equal(oldExpiry.ok,true);
+ stored=await meta.get("paymentSheets",ID);
+ delete stored.authoriserTokenExpiresAt;
+ await meta.update("paymentSheets",ID,stored);
+ const missingExpiry=await service.openAuthoriser({id:ID,token,actorUid:"ed-1"});
+ assert.equal(missingExpiry.ok,true);
+ await assert.rejects(()=>service.openAuthoriser({id:ID,token,actorUid:"other-uid"}),error=>error.code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH");
+});
+
 test("authoriser decisions are refused until the selected signed-in UID accepts the access-category declaration",async()=>{
  const {service}=await setup(record({authoriserAccessDeclaration:null}));
  await assert.rejects(()=>service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]}),error=>error.code==="PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED");
