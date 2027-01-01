@@ -16,7 +16,7 @@ async function verifiedPdf(response){
 }
 export default function PaymentSheetOversightPage({sheetId=""}){
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
- const [loading,setLoading]=useState(true),[error,setError]=useState(""),[overview,setOverview]=useState(null),[sourceUrl,setSourceUrl]=useState(""),[compiledUrl,setCompiledUrl]=useState(""),[comment,setComment]=useState(""),[saving,setSaving]=useState(false);
+ const [loading,setLoading]=useState(true),[error,setError]=useState(""),[overview,setOverview]=useState(null),[sourceUrl,setSourceUrl]=useState(""),[compiledUrl,setCompiledUrl]=useState(""),[comment,setComment]=useState(""),[saving,setSaving]=useState(false),[archiveLoading,setArchiveLoading]=useState("");
  const refresh=useCallback(async()=>{
   setLoading(true);setError("");
   let nextSource="",nextCompiled="";
@@ -40,6 +40,16 @@ export default function PaymentSheetOversightPage({sheetId=""}){
  },[gateway,sheetId]);
  useEffect(()=>{refresh();},[refresh]);
  useEffect(()=>()=>{if(sourceUrl)URL.revokeObjectURL(sourceUrl);if(compiledUrl)URL.revokeObjectURL(compiledUrl);},[sourceUrl,compiledUrl]);
+ const downloadSignedArchive=async(row)=>{
+  setArchiveLoading(row.signerId);setError("");
+  try{
+   const user=auth.currentUser;if(!user)throw new Error("Sign in again before retrieving the signed archive.");
+   const token=await user.getIdToken(true),headers={Authorization:"Bearer "+token,Accept:"application/pdf",...selectedAuthoritySessionHeader()};
+   const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/finance-archive/"+encodeURIComponent(row.signerId)+".pdf",{headers,credentials:"omit",cache:"no-store"});
+   const url=await verifiedPdf(response),anchor=document.createElement("a");anchor.href=url;anchor.download="IRPA-authorised-signed-payment-row-"+row.signerId+".pdf";document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
+  }catch(e){setError(e?.message||"The exact signed archive could not be retrieved.");}
+  finally{setArchiveLoading("");}
+ };
  const appendComment=async()=>{
   setSaving(true);setError("");
   try{
@@ -61,7 +71,7 @@ export default function PaymentSheetOversightPage({sheetId=""}){
    <h3>{overview.title} · {overview.period}</h3>
    <p>Verified capacity: <strong>{overview.role}</strong> · Status: <strong>{overview.status}</strong></p>
    <h4>Signer progress</h4>
-   <div style={{overflowX:"auto"}}><table style={{width:"100%",minWidth:420,borderCollapse:"collapse"}}><thead><tr><th style={{textAlign:"left",padding:8}}>Signer</th><th style={{textAlign:"left",padding:8}}>Status</th><th style={{textAlign:"left",padding:8}}>Signed at</th></tr></thead><tbody>{overview.rows.map(row=><tr key={row.signerId}><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signerName}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="RESIGN_REQUIRED"?"Re-sign required":row.status}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signedAt||"—"}</td></tr>)}</tbody></table></div>
+   <div style={{overflowX:"auto"}}><table style={{width:"100%",minWidth:420,borderCollapse:"collapse"}}><thead><tr><th style={{textAlign:"left",padding:8}}>Signer</th><th style={{textAlign:"left",padding:8}}>Status</th><th style={{textAlign:"left",padding:8}}>Signed at</th><th style={{textAlign:"left",padding:8}}>Signed archive</th></tr></thead><tbody>{overview.rows.map(row=><tr key={row.signerId}><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signerName}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.status==="RESIGN_REQUIRED"?"Re-sign required":row.status}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.signedAt||"—"}</td><td style={{padding:8,borderTop:"1px solid var(--border)"}}>{row.archiveAvailable?<button type="button" style={button} disabled={archiveLoading===row.signerId} onClick={()=>downloadSignedArchive(row)}>{archiveLoading===row.signerId?"Verifying…":"Download exact signed archive"}</button>:"—"}</td></tr>)}</tbody></table></div>
    <h4>Original source PDF</h4>{sourceUrl&&<iframe title="Read-only original payment sheet" src={sourceUrl} style={{width:"100%",height:"min(65vh,700px)",border:"1px solid var(--border)",background:"#fff"}}/>}
    <h4>Compiled requester-layout sheet</h4>{compiledUrl&&<iframe title="Read-only compiled requester payment sheet" src={compiledUrl} style={{width:"100%",height:"min(65vh,700px)",border:"1px solid var(--border)",background:"#fff"}}/>}
    <h4>Append-only DIO comments</h4>

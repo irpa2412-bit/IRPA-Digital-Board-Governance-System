@@ -93,6 +93,7 @@ export async function handlePaymentSheetRoute(request,ctx){
  const requesterSignedMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-signed\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const requesterNoticeRetryMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-notices\/([A-Za-z0-9_-]{1,100})\/retry$/);
  const requesterPaymentDetailsMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/requester-payment-details\/([A-Za-z0-9_-]{1,100})\.pdf$/);
+ const financeArchiveMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance-archive\/([A-Za-z0-9_-]{1,100})\.pdf$/);
  const financeMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/finance\.pdf$/);
  const sheetAssetMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/(source|compiled)\.pdf$/);
  const oversightMatch=path.match(/^\/api\/payment-sheets\/([A-Za-z0-9_-]{8,80})\/oversight$/);
@@ -182,13 +183,13 @@ export async function handlePaymentSheetRoute(request,ctx){
    if(method==="POST"&&authoriserSendMatch){
     const user=await requireFreshUser(ctx,request);
     if(typeof ctx.resolvePaymentSheetAuthoriserEmail!=="function")throw fail("The Employee Register and ED delegation resolver is unavailable.",503,"PAYMENT_SHEET_AUTHORISER_RESOLVER_UNAVAILABLE");
-    let body;try{body=await request.json();}catch{throw fail("Select one or more signed payee rows before sending for authorisation.",422,"PAYMENT_SHEET_SIGNER_ROWS_REQUIRED");}
+    let body;try{body=await request.json();}catch{throw fail("The requester review declaration and checked-by particulars are required.",428,"PAYMENT_SHEET_REQUESTER_CHECK_REQUIRED");}
     const sendLink=message=>ctx.mailer?.sendPaymentSheetLink?.(message);
     const result=await withPaymentSheetLock(ctx,authoriserSendMatch[1],async()=>{
       const assigned=await ctx.firestore.get("paymentSheets",authoriserSendMatch[1]);
       if(!assigned)throw fail("Payment Sheet not found.",404,"PAYMENT_SHEET_NOT_FOUND");
       const authoriserResolution=await ctx.resolvePaymentSheetAuthoriserEmail(String(assigned.authoriserEmail||""));
-      return service.sendAuthoriserForAuthorization({id:authoriserSendMatch[1],actor:user,signerIds:body?.signerIds,authoriserResolution,sendLink,appUrl:ctx.appUrl});
+      return service.sendAuthoriserForAuthorization({id:authoriserSendMatch[1],actor:user,signerIds:body?.signerIds,authoriserResolution,requesterDeclaration:body?.requesterDeclaration,checkedBy:body?.checkedBy,sendLink,appUrl:ctx.appUrl});
     });
     return json(result,200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
    }
@@ -349,6 +350,12 @@ export async function handlePaymentSheetRoute(request,ctx){
    const user=await requireFreshUser(ctx,request);
    const result=await service.requesterPaymentDetailsDocument({id:requesterPaymentDetailsMatch[1],signerId:requesterPaymentDetailsMatch[2],actor:user});
    return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-payment-particulars.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers}});
+  }
+  if(method==="GET"&&financeArchiveMatch){
+   const user=await requireFreshUser(ctx,request);
+   const oversightRole=typeof ctx.resolvePaymentOversightAuthority==="function"?await ctx.resolvePaymentOversightAuthority(user,request):null;
+   const result=await service.financeArchivePdf({id:financeArchiveMatch[1],signerId:financeArchiveMatch[2],actor:user,oversightRole});
+   return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-authorised-signed-payment-row-'+result.signerId+'.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers,"access-control-expose-headers":[headers["access-control-expose-headers"],"x-document-sha256"].filter(Boolean).join(", ")}});
   }
   if(method==="GET"&&financeMatch){
    const user=await requireFreshUser(ctx,request);

@@ -5,7 +5,9 @@ const FIXTURE_AUTHORITIES = {
   "irpa-browser-fixture-one-role@example.test": ["Executive Director"],
   "irpa-browser-fixture-no-role@example.test": [],
   "irpa-browser-fixture-admin@example.test": ["Administrator"],
-  "irpa-startup-finance-director@example.test": ["Director Finance & Administration"]
+  "irpa-startup-finance-director@example.test": ["Director Finance & Administration"],
+  "payment-sheet-browser-authoriser@example.invalid": ["Board Secretary", "Executive Director"],
+  "payment-sheet-browser-authoriser-forwarded@example.invalid": ["Board Secretary", "Executive Director"]
 };
 
 const VISUAL_AUDIT_AUTHORITIES = Object.fromEntries(["Accountant","Board Secretary","Communication & Media","Communication and Media","Communications & Media","Communications & Media Officer","Communications Manager","Communications Officer","Communications and Media","Community Development Director","Director Community Development","Director Environment","Director Field Operations","Director Finance & Administration","Director Finance and Administration","Director Human Resources","Director Internal Oversight","Director Livestock","Director Operations","Director Outreach","Director Research","Director of Finance and Administration","Director, Research, Statistics and Knowledge","Environment Director","Environment Officer","Executive Director","Field Assistant","Finance Manager","Finance Officer","Finance Personnel","GIS Officer","GIS Specialist","GIS Technician","HR Manager","IT Specialist","Information Technology Officer","Internal Oversight Director","Livestock Director","Media Manager","Media Officer","Monitoring & Evaluation Officer","Outreach Director","Procurement Manager","Procurement Officer","Procurement Team Member","Project Officer","Public Relations Officer","Rangeland Officer","Research Directorate Director","Research Manager","Research Officer","Research, Statistics & Knowledge Officer","Secretary to the Board"].map(role => {
@@ -32,15 +34,16 @@ export async function mockLoginContext(page) {
     const roles = FIXTURE_AUTHORITIES[email] || VISUAL_AUDIT_AUTHORITIES[email] || [];
     const authorities = roles.map(role => {
       const id = "IRPA-AUTH-" + role.toUpperCase().replace(/[^A-Z0-9]+/g, "-");
-      return { id, authorityId: id, role, pathway: "Institutional Governance Workspace", source: "Isolated browser fixture", active: true };
+      const source = role.startsWith("Board ") ? "Member Register" : role === "Administrator" ? "Administrator Registry" : "Employee Register";
+      return { id, authorityId: id, role, pathway: "Institutional Governance Workspace", source, active: true };
     });
     return route.fulfill({
       status: 200, contentType: "application/json",
       body: JSON.stringify({
         ok: true, uid, email, roles, authorities,
         administrator: roles.includes("Administrator") ? { uid, email, role: "Administrator", active: true, status: "active" } : null,
-        member: roles.some(role => role.startsWith("Board ")) ? { uid, email, roles: roles.filter(role => role.startsWith("Board ")), status: "Active", registrationStatus: "Activated" } : null,
-        employee: roles.some(role => role === "Executive Director") ? { uid, email, role: "Executive Director", roles: ["Executive Director"], status: "Active", employmentStatus: "Active" } : null,
+        member: roles.some(role => role.startsWith("Board ")) ? { uid, email, name: "Synthetic Board Secretary", roles: roles.filter(role => role.startsWith("Board ")), status: "Active", registrationStatus: "Activated" } : null,
+        employee: roles.some(role => !role.startsWith("Board ") && role !== "Administrator") ? { uid, email, name: "Synthetic Payment Sheet Authoriser", role: roles.find(role => !role.startsWith("Board ") && role !== "Administrator"), roles: roles.filter(role => !role.startsWith("Board ") && role !== "Administrator"), status: "Active", employmentStatus: "Active" } : null,
         auditor: null, identityResolution: "ISOLATED_AUTH_FIXTURE"
       })
     });
