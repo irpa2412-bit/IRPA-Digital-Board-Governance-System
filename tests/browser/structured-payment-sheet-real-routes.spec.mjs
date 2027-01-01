@@ -261,6 +261,9 @@ test("sender creates structured sheet, one signer signs, sender receives signed 
  await page.getByRole("button",{name:"Download Gateway payment details"}).click();
  const detailsFile=await detailsDownload;
  expect(detailsFile.suggestedFilename()).toBe("IRPA-payment-particulars.pdf");
+ await page.getByRole("button",{name:"Close Payment Sheet requester register"}).click();
+ await expect(page.getByTestId("signature-portal-navigation-restored")).toBeVisible();
+ await expect(page.locator("[data-payment-sheet-requester-page]")).toHaveCount(0);
  const ownerUrl=new URL(ownerMail.link);
  const ownerEmailToken=ownerUrl.searchParams.get("emailSignToken");
  const ownerSheet=String(ownerEmailToken||"").replace(/^irpa-payment-owner\./,"");

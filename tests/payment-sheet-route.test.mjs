@@ -25,7 +25,7 @@ test("Payment Sheet authoriser email links identify one document but never suppl
 test("authoriser email identifiers use only the dedicated authenticated Payment Sheet route",()=>{
  const page=readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
  assert.match(page,/paymentSheetEmailRoute\.mjs/);
- assert.ok(page.includes("<PaymentSheetAuthoriserPage sheetId={route.sheetId}/>"),"the authoriser link opens the dedicated authenticated authoriser page");
+ assert.ok(page.includes('<PaymentSheetAuthoriserPage sheetId={route.sheetId} onDocumentOpened={onAuthoriserOpened} onExit={onExit}/>'),"the authoriser link opens the dedicated authenticated authoriser page and exposes optional route lifecycle callbacks");
  assert.doesNotMatch(page,/authoriserToken/,"the email entry page never forwards a bearer authoriser token");
 });
 
@@ -105,10 +105,10 @@ test("payee links remain login-free and authoriser links open through authentica
  const payee=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
  const authoriser=readFileSync(new URL("../src/pages/PaymentSheetAuthoriserPage.jsx",import.meta.url),"utf8");
  const inbox=readFileSync(new URL("../src/pages/PaymentSheetAuthorisationInbox.jsx",import.meta.url),"utf8");
- assert.ok(app.includes('if(activeEmailSigningToken)return <EmailSigningReadOnlyPage token={activeEmailSigningToken} onAuthoriserOpened={consumeEmailSigningLink} onExit={closeEmailSigningLink}/>'));
+ assert.ok(app.includes('if(activeEmailSigningToken)return <EmailSigningReadOnlyPage token={activeEmailSigningToken} onAuthoriserOpened={consumeEmailSigningLink} onExit={closeEmailSigningLink}/>'),"the shared shell retains the emailed authoriser route through authentication");
  assert.ok(emailPage.includes('route?.mode==="signer"'));
  assert.ok(emailPage.includes('route?.mode==="authoriser"'));
- assert.ok(emailPage.includes('<PaymentSheetAuthoriserPage sheetId={route.sheetId}/>'));
+ assert.ok(emailPage.includes('<PaymentSheetAuthoriserPage sheetId={route.sheetId} onDocumentOpened={onAuthoriserOpened} onExit={onExit}/>'));
  assert.ok(payee.includes('if(signerToken){'));
  assert.ok(payee.includes('headers:{"X-Payment-Session":activeSession'));
  assert.ok(!payee.includes("getMySignatureProfile"));
@@ -141,7 +141,7 @@ test("payer confirmation provides a working handoff to the authenticated request
  assert.match(payer,/OPEN REQUESTER AUTHORISATION WORKFLOW/);
  assert.match(payer,/buildPaymentRequesterRouteUrl\(ownerSheetId\)/);
  assert.ok(portal.includes('route?.mode==="requester"'));
- assert.ok(portal.includes('<PaymentSheetRequesterPage sheetId={route.sheetId}/>'));
+ assert.ok(portal.includes('<PaymentSheetRequesterPage sheetId={route.sheetId} onRegisterOpened={consumeRequesterRoute} onClose={closeRequesterRoute}/>'));
 });
 
 test("authoriser email delivery explicitly routes the selected approver to the authenticated signature page",()=>{
@@ -153,7 +153,7 @@ test("authoriser email delivery explicitly routes the selected approver to the a
  assert.match(gateway,/Payment Sheet authorisation — your signature required/);
  assert.match(gateway,/Open the Payment Sheet authorisation page/);
  assert.match(emailRoute,/return \{mode:"authoriser",sheetId\}/);
- assert.match(emailPage,/<PaymentSheetAuthoriserPage sheetId=\{route\.sheetId\}\/>/);
+ assert.match(emailPage,/<PaymentSheetAuthoriserPage sheetId=\{route\.sheetId\} onDocumentOpened=\{onAuthoriserOpened\} onExit=\{onExit\}\/>/);
  assert.match(authoriserPage,/CONFIRM MY SIGNATURE AND AUTHORIZE/);
  assert.match(authoriserPage,/getMySignatureProfile/);
  assert.match(authoriserPage,/authoriser\/open/);
@@ -168,4 +168,49 @@ test("the Signature Portal exposes a persistent requester inbox with a row-scope
  assert.ok(inbox.includes("/requester-notices/")&&inbox.includes("/retry"));
  assert.ok(inbox.includes("buildPaymentRequesterRouteUrl(task.id)"));
  assert.ok(portal.includes("<PaymentSheetRequesterInbox/>"),"the signed-in Signature Portal mounts the inbox without an emailed deep link");
+});
+
+
+test("authoriser link establishes the selected Employee Register authority and forwards its session to every protected Gateway action",()=>{
+ const page=readFileSync(new URL("../src/pages/PaymentSheetAuthoriserPage.jsx",import.meta.url),"utf8");
+ assert.ok(page.includes("resolveAuthenticatedLoginContext()"),"authority choices come from the authenticated Gateway login-context resolver");
+ assert.ok(page.includes('entry?.source||"").trim()==="Employee Register"'),"only verified Employee Register appointments are offered");
+ assert.ok(page.includes("selectAccessAuthoritySession(selectedAuthorityRole)"),"the selected role is established as a server-bound authority session");
+ assert.ok(page.includes("getAccessAuthoritySession()"),"an existing ED/delegate session can be resumed");
+ assert.ok(page.includes("x-irpa-access-session"),"the session is passed to Gateway requests");
+ assert.ok(page.includes("onDocumentOpened?.()"),"the email-link URL is consumed only after the same signed document is successfully opened");
+ assert.ok(page.includes('Selected authority: <strong>{selectedAuthorityRole')&&page.includes("authorityProfileName"),"the profile header reflects the selected Employee Register capacity");
+ assert.ok(page.includes("Continue with selected authority"),"the user can select authority on the email-link page rather than being stranded");
+});
+
+test("non-owner requester links do not expose the requester register or display the payer-only error",()=>{
+ const page=readFileSync(new URL("../src/pages/PaymentSheetRequesterPage.jsx",import.meta.url),"utf8");
+ assert.ok(page.includes('data.code==="PAYMENT_SHEET_OWNER_REQUIRED"'));
+ assert.ok(page.includes('window.location.replace("/")'),"non-creators return to the ordinary application entrypoint");
+ assert.ok(page.includes("if(notRequester)return null"),"the requester register is not rendered for another user's sheet");
+ const portal=readFileSync(new URL("../src/pages/SignaturePlatformWithUpload.jsx",import.meta.url),"utf8");
+ assert.ok(portal.includes('url.searchParams.delete("paymentRequesterSheet")'));
+ assert.ok(portal.includes('url.searchParams.delete("portal")'),"a consumed requester deep link does not survive into the next normal login");
+});
+
+
+test("requester register Close returns to the Signature Portal without changing the sheet",()=>{
+ const portal=readFileSync(new URL("../src/pages/SignaturePlatformWithUpload.jsx",import.meta.url),"utf8");
+ const page=readFileSync(new URL("../src/pages/PaymentSheetRequesterPage.jsx",import.meta.url),"utf8");
+ assert.ok(portal.includes("const [route,setRoute]=useState(()=>resolvePaymentSheetRoute(window.location.search))"));
+ assert.ok(portal.includes("const closeRequesterRoute=useCallback(()=>{consumeRequesterRoute();setRoute(null);},[consumeRequesterRoute])"));
+ assert.ok(portal.includes("<PaymentSheetRequesterPage sheetId={route.sheetId} onRegisterOpened={consumeRequesterRoute} onClose={closeRequesterRoute}/>"));
+ assert.ok(page.includes('aria-label="Close Payment Sheet requester register"'));
+ assert.ok(page.includes("onClick={()=>onClose?.()}"),"Close only dismisses the view through its parent callback");
+});
+
+test("the requester return inbox exposes the shared workspace Collapse ribbon",()=>{
+ const inbox=readFileSync(new URL("../src/pages/PaymentSheetRequesterInbox.jsx",import.meta.url),"utf8");
+ const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
+ assert.ok(inbox.includes('aria-label="Payment Sheet requester inbox"'));
+ assert.ok(inbox.includes(">Returned signed Payment Sheets</h2>"));
+ assert.ok(!inbox.includes('data-irpa-no-collapse="true"'),"the requester return section must not opt out of the shared pane controller");
+ assert.ok(app.includes('section[aria-label]'),"the shared pane selector recognises the labelled requester section");
+ assert.ok(app.includes('bar.dataset.irpaPaneCollapseRibbon = "true"'),"the shared controller injects its collapse ribbon");
+ assert.ok(app.includes('button.textContent = collapsed ? "EXPAND" : "COLLAPSE"'),"the shared ribbon exposes the Collapse/Expand control");
 });
