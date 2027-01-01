@@ -652,16 +652,16 @@ export async function resendInvitation(ctx,user,id,signerId,options={}){
     if(!owner(current,user))throw new HttpError(403,"Not authorized.");
     if(["Completed","Voided","Declined","Cancelled","Canceled"].includes(current.status))throw new HttpError(409,"A completed or cancelled signing envelope cannot send another link.");
     // Legacy envelope-level expiry metadata is no longer an access deadline.
-    delete current.expiresAt;
-    delete current.tokenExpiresAt;
-    delete current.emailLinkExpiresAt;
+    current.expiresAt=null;
+    current.tokenExpiresAt=null;
+    current.emailLinkExpiresAt=null;
     const signer=current.signers.find(s=>s.id===signerId);
     if(!signer||signer.status==="Signed")throw new HttpError(409,"This signer assignment can no longer receive another link.");
     if((current.signingMode||"Sequential")==="Sequential"&&current.signers.some(s=>s.order<signer.order&&s.status!=="Signed"))throw new HttpError(409,"This signer is not yet at the current signing position. Later signers cannot be emailed early.");
     const lock=signer.resendAttempt;
     if(current.emailSigningModule!=="v2"&&lock&&Number.isFinite(Date.parse(String(lock.startedAt||"")))&&now.getTime()-Date.parse(lock.startedAt)<10*60*1000)throw new HttpError(409,"A signing invitation resend is already in progress for this signer. Refresh delivery status before retrying.");
     Object.assign(signer,current.emailSigningModule==="v2"?reserveEmailSigningResend(signer,attemptId,now):{...signer,resendAttempt:{id:attemptId,startedAt:now.toISOString()}});
-    return{patch:{signers:current.signers,events:await chainEvents(current.events,{type:"invitation.resend.started",signerId,actor:user.uid,at:now.toISOString()})}};
+    return{patch:{expiresAt:current.expiresAt,tokenExpiresAt:current.tokenExpiresAt,emailLinkExpiresAt:current.emailLinkExpiresAt,signers:current.signers,events:await chainEvents(current.events,{type:"invitation.resend.started",signerId,actor:user.uid,at:now.toISOString()})}};
   });
   try{
     await ctx.sendInvitation({to:target.email,name:target.name,link,emailLink,title:envelope.title,ownerName:envelope.ownerName||user.email||"IRPA Document Owner",envelopeId:id,signerId,emailSigningModule:envelope.emailSigningModule,invitationKind:options.invitationKind||"resend",...signerPositionDetails(envelope.signers,target),onStage:createInvitationStageCallback(ctx,id,signerId),onAudit:createInvitationAuditCallback(ctx,{envelopeId:id,signerId,email:target.email,title:envelope.title,invitationKind:options.invitationKind||"resend",...signerPositionDetails(envelope.signers,target)})});
