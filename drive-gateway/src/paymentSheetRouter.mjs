@@ -1,4 +1,4 @@
-import { createPaymentSheetService, PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION, paymentSheetTemporaryAccessExpiry, paymentSheetAuthoriserSentRows, isLegacyPaymentSheetAuthoriserRoute, sha256Hex } from "./paymentSheet.mjs";
+import { createPaymentSheetService, PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION, paymentSheetAuthoriserSentRows, isLegacyPaymentSheetAuthoriserRoute, sha256Hex } from "./paymentSheet.mjs";
 
 const MAX_UPLOAD_BYTES=30*1024*1024;
 const MAX_SOURCE_BYTES=10*1024*1024;
@@ -126,8 +126,7 @@ export async function handlePaymentSheetRoute(request,ctx){
     ctx.firestore.list("paymentSheets","status","PARTIALLY_AUTHORISED",100)
    ]);
    const unique=[...new Map([...inProgress,...signed,...awaiting,...authorised,...rejected,...partiallyAuthorised].map(record=>[String(record.id),record])).values()];
-   const authoriserExpiryFor=record=>paymentSheetTemporaryAccessExpiry(record,"AUTHORISER");
-   const tasks=unique.filter(record=>record?.documentType==="PAYMENT_SHEET"&&record.authoriserStatus==="ASSIGNED"&&record.authoriserLinkDeliveryStatus==="SENT"&&String(record.authoriserUid||"")===String(user.uid||"")&&String(record.authoriserEmail||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(record.requesterUid||"")!==String(user.uid||"")&&(isLegacyPaymentSheetAuthoriserRoute(record)||(record.authoriserAccessDeclaration?.accepted===true&&record.authoriserAccessDeclaration?.version===PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION&&String(record.authoriserAccessDeclaration?.actorUid||"")===String(user.uid||""))))
+      const tasks=unique.filter(record=>record?.documentType==="PAYMENT_SHEET"&&record.authoriserStatus==="ASSIGNED"&&record.authoriserLinkDeliveryStatus==="SENT"&&String(record.authoriserUid||"")===String(user.uid||"")&&String(record.authoriserEmail||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(record.requesterUid||"")!==String(user.uid||"")&&(isLegacyPaymentSheetAuthoriserRoute(record)||(record.authoriserAccessDeclaration?.accepted===true&&record.authoriserAccessDeclaration?.version===PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION&&String(record.authoriserAccessDeclaration?.actorUid||"")===String(user.uid||""))))
     .map(record=>{
      const legacyReadOnly=isLegacyPaymentSheetAuthoriserRoute(record);
      const sentRows=paymentSheetAuthoriserSentRows(record);
@@ -136,14 +135,14 @@ export async function handlePaymentSheetRoute(request,ctx){
      }));
      return {
       id:String(record.id),title:String(record.title||"Payment Sheet"),period:String(record.period||""),status:String(record.status||""),dataMode:String(record.dataMode||record.recordOrigin||""),
-      temporaryAccessExpiresAt:authoriserExpiryFor(record),
+      temporaryAccessExpiresAt:null,
       requesterIdentity:record.requesterIdentity?{name:record.requesterIdentity.name,title:record.requesterIdentity.title,email:record.requesterIdentity.email}:null,
       legacyReadOnly,readOnly:legacyReadOnly||rows.every(row=>!row.canDecide),
       readOnlyReason:legacyReadOnly?"This sheet was sent under the previous authorisation routing. It is displayed read-only pending owner review.":null,
       rows
      };
     })
-    .filter(task=>task.rows.length>0&&(!Number.isFinite(Date.parse(task.temporaryAccessExpiresAt||""))||(ctx.clock?.()||new Date()).getTime()<Date.parse(task.temporaryAccessExpiresAt)))
+    .filter(task=>task.rows.length>0)
    return json({ok:true,authority:{role:authority.authorityRole,capacity:authority.capacity,displayName:authority.displayName,appointmentTitle:authority.appointmentTitle},tasks},200,{"cache-control":"no-store, private","pragma":"no-cache",...headers});
   }
     if(authoriserOpenMatch&&method!=="GET"){

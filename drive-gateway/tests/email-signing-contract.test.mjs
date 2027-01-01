@@ -27,6 +27,7 @@ async function fixture() {
     envelopeId: "ENV-CONTRACT01", signerId: "S1", email: "signer@example.org",
     now: NOW, expiresAt: EXPIRY, secret: "a".repeat(64)
   });
+  assert.equal(issued.record.expiresAt,undefined,"legacy expiry arguments do not add calendar expiry to an invitation");
   const envelope = { id: "ENV-CONTRACT01", status: "Sent", expiresAt: EXPIRY, emailSigningModule: "v2" };
   const signer = {
     id: "S1", email: "signer@example.org", name: "Signer One", status: "Pending",

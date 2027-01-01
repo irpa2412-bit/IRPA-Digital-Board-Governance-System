@@ -158,3 +158,12 @@ The existing ED-only Approver Authorisation manager now supports a dedicated `PA
 1. Supply the exact approved IRPA Document Register layout for the final authorised output.
 2. Supply the authoritative Implementer and Finance delivery-recipient mapping (records/UIDs or approved routing groups). No recipient has been guessed or hard-coded.
 3. Complete the current-head focused CI, Signature Portal migration, email-link, Gateway security and portal-protection checks before declaring Stage 2 validation complete.
+
+## Owner-directed Payment Sheet lifetime correction — 2027-01-01
+
+The owner-directed lifetime correction applies only to confidential Payment Sheets:
+
+- Payee invitation links have no calendar expiry. They remain bound to one Payment Sheet and one signer row, use the existing 256-bit secret/hash verification, and are not consumed by opening or a failed submission. A successful signature closes the link; replacement, revocation, recipient checks and row-level isolation remain enforced. Legacy `paymentInvitationExpiresAt` values are ignored and removed when opened or reissued.
+- The authenticated requester retains access to signed rows, the signed PDFs, payment-particulars PDFs and the full sheet without a timed viewing cutoff. Gateway requester UID/document-owner checks remain mandatory. Older requester-expiry fields are ignored; historical records and audit events are not rewritten.
+- The authoriser retains authenticated, read-only access to the submitted signed documents after a decision, without a calendar cutoff. The row decision is immutable: no second decision or amendment is permitted. Current UID/delegation checks, login, declaration, revocation and audit remain mandatory. Finance archive objects, hashes and audit history remain permanent and unchanged.
+- General signing and replacement links have no calendar expiry. Their validity remains bound to the correct envelope/signer, token hash, current workflow state and replacement/revocation status. Session, owner-collection, MFA reminder, recovery, rollback and repository-protection periods remain separate controls and are not changed.
