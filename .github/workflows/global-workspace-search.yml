@@ -90,6 +90,17 @@ jobs:
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Install isolated Playwright runner and Chromium for viewport regression
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_PREFIX="$RUNNER_TEMP/irpa-playwright"
+          mkdir -p "$PLAYWRIGHT_PREFIX"
+          npm install --prefix "$PLAYWRIGHT_PREFIX" --no-save --package-lock=false @playwright/test@1.56.1
+          mkdir -p node_modules/@playwright node_modules/.bin
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/@playwright/test" node_modules/@playwright/test
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/playwright" node_modules/playwright
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" node_modules/.bin/playwright
+          "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" install chromium
       - name: Run all tests and production build; report every failure
         shell: bash
         run: |
@@ -112,6 +123,7 @@ jobs:
           run_check "Federated search Firestore emulator regression" npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "node functions/workspaceSearch.emulator.test.cjs"
           run_check "SheetJS Finance and document interoperability regression" npm run test:spreadsheet-interop
           run_check "Production frontend build" npm run build
+          run_check "Cross-Portal Viewport Matrix" npm run test:cross-portal-viewport --silent
 
           echo "================ VERIFICATION SUMMARY ================"
           if [ "${#failures[@]}" -eq 0 ]; then
