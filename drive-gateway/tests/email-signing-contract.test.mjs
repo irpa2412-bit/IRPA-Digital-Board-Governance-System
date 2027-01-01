@@ -310,6 +310,6 @@ test("v2 invitation copy and Worker routes describe a reusable, signer-scoped li
 });
 
 
-test("resend confirmation masks the recipient and formats expiry in EAT", () => {
+test("resend confirmation masks the recipient", () => {
   assert.equal(maskEmailForConfirmation("board.secretary@example.org"), "bo***@example.org");
 });
