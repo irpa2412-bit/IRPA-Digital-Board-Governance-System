@@ -404,7 +404,7 @@ test("direct portal entry and Board Portal navigation cannot bypass the integrat
 test("authenticated requester return route is dispatched before the general authority gate can mount the Shell",()=>{
   const appSource=app;
   const accessDenied=appSource.indexOf("if(!profile)return <AccessDenied");
-  const requesterDispatch=appSource.indexOf("if(shouldOpenPaymentSheetRequesterEntry(window.location.search,{user,profile,invitationState}))return <SignaturePlatformWithUpload/>;");
+  const requesterDispatch=appSource.indexOf('if(shouldOpenPaymentSheetRequesterEntry(window.location.search,{user,profile,invitationState}))return <><FieldEntryDataGate portal="Signature Platform"/>');
   const gatewaySigning=appSource.indexOf("if(gatewaySigningToken)return <GatewaySigningPortal token={gatewaySigningToken}/>");
   const shell=appSource.indexOf("return <Shell buttonFeedback=");
   assert.ok(accessDenied>=0&&requesterDispatch>accessDenied,
