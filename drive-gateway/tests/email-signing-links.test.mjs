@@ -23,7 +23,7 @@ import {route as esignRoute,makeContext} from "../src/router.mjs";
 
 const NOW = new Date("2026-11-16T08:00:00.000Z");
 
-test("email signing invitation states that the original link does not expire by time",()=>{const message=buildEmailSigningInvitationMessage({name:"Signer",link:"https://irpa.example.test/?emailSignToken=token",title:"Board Policy",ownerName:"Document Owner"});assert.match(message.text,/no time-based expiry/i);assert.match(message.text,/until the envelope is completed/i);assert.doesNotMatch(message.text,/single-use|link expiry:/i);});
+test("email signing invitation contains no time-expiry wording",()=>{const message=buildEmailSigningInvitationMessage({name:"Signer",link:"https://irpa.example.test/?emailSignToken=token",title:"Board Policy",ownerName:"Document Owner"});assert.match(message.text,/Open your secure link/i);assert.doesNotMatch(message.text,/expir|expiry|expires/i);assert.doesNotMatch(message.html,/expir|expiry|expires/i);});
 
 test("email token has at least 32 random bytes and only its SHA-256 hash is persisted", async () => {
   const issued = await createEmailSigningToken({envelopeId:"ENV-TEST01",signerId:"S1",email:"Signer@Example.org",now:NOW});
