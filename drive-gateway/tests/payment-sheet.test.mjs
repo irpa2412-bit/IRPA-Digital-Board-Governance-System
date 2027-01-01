@@ -821,8 +821,8 @@ test("a redeemed payee session cannot submit particulars for a different existin
   id,documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",ownerCollectionEmail:"payer@example.org",
   confidentialityDeclaration:{accepted:true},originalHash:"source-hash",audit:[],signerCopies:[],
   signers:[
-   {signerId,email:"one@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",tokenHash:await sha256Hex(new TextEncoder().encode(secret)),emailHash:await sha256Hex(new TextEncoder().encode("one@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()+60_000).toISOString(),emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0},
-   {signerId:"row-two",email:"two@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",tokenHash:"e".repeat(64),emailHash:await sha256Hex(new TextEncoder().encode("two@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()+60_000).toISOString(),emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}
+   {signerId,email:"one@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",tokenHash:await sha256Hex(new TextEncoder().encode(secret)),emailHash:await sha256Hex(new TextEncoder().encode("one@example.org")),emailLinkStatus:"issued",emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0},
+   {signerId:"row-two",email:"two@example.org",uid:null,status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",tokenHash:"e".repeat(64),emailHash:await sha256Hex(new TextEncoder().encode("two@example.org")),emailLinkStatus:"issued",emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}
   ]
  });
  const service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret},now:()=>now});
