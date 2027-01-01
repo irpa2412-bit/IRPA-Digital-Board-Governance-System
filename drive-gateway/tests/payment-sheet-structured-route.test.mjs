@@ -301,7 +301,11 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(mail.filter(item=>item.kind==="authoriser").length,0);
  const beforeSendTasks=await call("/api/payment-sheets/authorisation-tasks",{user:"delegate-uid"});assert.deepEqual((await beforeSendTasks.json()).tasks,[],"an assigned but unsent authoriser has no dashboard item");
  const beforeSendOpen=await call("/api/payment-sheets/"+sheetId+"/authoriser/open",{user:"delegate-uid"});assert.equal(beforeSendOpen.status,403,"a direct URL cannot bypass the requester send action");
- const explicitSend=await call("/api/payment-sheets/"+sheetId+"/authoriser/send",{method:"POST",body:{signerIds:[firstId]}});
+ const noReviewSend=await call("/api/payment-sheets/"+sheetId+"/authoriser/send",{method:"POST",body:{signerIds:[firstId]}});
+ assert.equal(noReviewSend.status,428,"the Gateway requires the requester declaration before dispatch");
+ assert.equal((await noReviewSend.json()).code,"PAYMENT_SHEET_REQUESTER_CHECK_REQUIRED");
+ assert.equal(mail.filter(item=>item.kind==="authoriser").length,0,"a request without review evidence sends no authoriser email");
+ const explicitSend=await call("/api/payment-sheets/"+sheetId+"/authoriser/send",{method:"POST",body:{signerIds:[firstId],requesterDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-REQUESTER-CHECK-1.0",text:"I confirm that I have reviewed the returned signed Payment Sheet and checked the payee name, payment particulars, signature and date against the prepared pane before requesting authorisation."},checkedBy:"Synthetic Requester — IT Specialist"}});
  assert.equal(explicitSend.status,200);
  assert.equal((await explicitSend.json()).authoriserLinkDeliveryStatus,"SENT");
  assert.equal(mail.filter(item=>item.kind==="authoriser").length,1,"only the explicit SEND FOR AUTHORIZATION action sends the link");
@@ -377,7 +381,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const unsubmittedDecision=await call("/api/payment-sheets/"+sheetId+"/authorisation",{method:"POST",user:"delegate-uid",body:{decisions:[{signerId:secondId,decision:"AUTHORISED"}],signature:{type:"drawn",value:DRAWN_SIGNATURE}}});
  assert.equal(unsubmittedDecision.status,403,"a direct request cannot decide a signed row that was not sent");
  assert.equal((await unsubmittedDecision.json()).code,"PAYMENT_SHEET_ROW_NOT_SENT_FOR_AUTHORISATION");
- const secondSend=await call("/api/payment-sheets/"+sheetId+"/authoriser/send",{method:"POST",body:{signerIds:[secondId]}});
+ const secondSend=await call("/api/payment-sheets/"+sheetId+"/authoriser/send",{method:"POST",body:{signerIds:[secondId],requesterDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-REQUESTER-CHECK-1.0",text:"I confirm that I have reviewed the returned signed Payment Sheet and checked the payee name, payment particulars, signature and date against the prepared pane before requesting authorisation."},checkedBy:"Synthetic Requester — IT Specialist"}});
  assert.equal(secondSend.status,200,"the requester can explicitly add the newly signed row to the authoriser route");
  const afterSecondSend=await call("/api/payment-sheets/authorisation-tasks",{user:"delegate-uid"});
  const refreshedTasks=(await afterSecondSend.json()).tasks.find(task=>task.id===sheetId);
