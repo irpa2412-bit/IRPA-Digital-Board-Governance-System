@@ -32,6 +32,10 @@ on:
       - "firebase.emulator.test.json"
       - "firestore.rules"
       - "scripts/seed-authenticated-browser-fixture.cjs"
+      - "src/pages/FinancePortfolio.jsx"
+      - "src/pages/PaymentSheetRequesterInbox.jsx"
+      - "src/utils/signature/signature-portal.css"
+      - "package.json"
       - ".github/workflows/cross-portal-viewport-matrix.yml"
 
 permissions:
