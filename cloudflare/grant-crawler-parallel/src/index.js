@@ -9,7 +9,8 @@ import { filterValidCalls } from "../../../src/grantPipeline/validity.js";
 
 
 const FIREBASE_PROJECT_ID = "irpa-digital-board-governance";
-const MAX_DONOR_SCANNERS_PER_RUN = 14;
+// Reserve three of the existing fourteen scheduled source-scan slots for one custom source and two staff-submitted leads.
+const MAX_DONOR_SCANNERS_PER_RUN = 11;
 const MAX_REGISTERED_SOURCES_PER_RUN = 1;
 const MAX_SUBMITTED_LEADS_PER_RUN = 2;
 let firebaseJwkCache = { keys: [], expiresAt: 0 };
