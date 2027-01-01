@@ -11,6 +11,35 @@ const fail = (message, status=400, code="PAYMENT_SHEET_INVALID") => Object.assig
 const iso = value => new Date(value).toISOString();
 const STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-DECLARATION-1.0";
 const LEGACY_STRUCTURED_PAYMENT_SHEET_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-CONFIDENTIALITY-1.0";
+const STRUCTURED_PAYMENT_SHEET_PLACEMENT_VERSION=2;
+// Version 2 applies to newly generated structured sheets; legacy signed rows keep their stored placement.
+export function formatPaymentSheetSignedAtEAT(value){
+ const timestamp=Date.parse(String(value||""));
+ if(!Number.isFinite(timestamp))throw fail("A valid server signing timestamp is required.",422,"PAYMENT_SHEET_SIGNING_TIMESTAMP_INVALID");
+ const parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Dar_es_Salaam",day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date(timestamp)).map(part=>[part.type,part.value]));
+ return parts.day+" "+parts.month+" "+parts.year+", "+parts.hour+":"+parts.minute+" EAT";
+}
+export function getStructuredPayeePlacement(rowIndex){
+ const index=Number(rowIndex);
+ if(!Number.isInteger(index)||index<0||index>9)throw fail("A structured payee row index is invalid.",422,"PAYMENT_SHEET_PLACEMENT_INVALID");
+ const offset=index*5.8;
+ return {
+  nameField:{page:1,x:17.5,y:31+offset,width:20.5,height:4},
+  signatureField:{page:1,x:39.5,y:29.6+offset,width:14.5,height:4},
+  dateField:{page:1,x:59.1,y:31+offset,width:14.6,height:4}
+ };
+}
+function drawPaymentSheetTextField(page,field,value,font,{maxFontSize=9,minFontSize=5}={}){
+ if(!field||!String(value??"").trim())return;
+ const crop=page.getCropBox(),x=Number(field.x)*crop.width/100+crop.x,y=crop.y+crop.height-(Number(field.y)+Number(field.height))*crop.height/100,w=Number(field.width)*crop.width/100,h=Number(field.height)*crop.height/100;
+ if(![x,y,w,h].every(Number.isFinite)||w<=2||h<=0)throw fail("A payee text field has invalid placement geometry.",422,"PAYMENT_SHEET_TEXT_FIELD_INVALID");
+ const text=String(value).slice(0,80),available=w-2;
+ let size=Math.max(minFontSize,Math.min(maxFontSize,h*.72));
+ const measured=font.widthOfTextAtSize(text,size);
+ if(measured>available)size*=available/measured;
+ if(size<minFontSize||font.widthOfTextAtSize(text,size)>available+.01)throw fail("The complete payee date or name cannot fit on one line in its assigned field.",422,"PAYMENT_SHEET_TEXT_FIELD_TOO_NARROW");
+ page.drawText(text,{x:x+1,y:y+Math.max(1,(h-size)/2),size,font,maxWidth:available,color:rgb(0,0,0)});
+}
 export const PAYMENT_SHEET_AUTHORISER_ROUTING_VERSION=2;
 export function isLegacyPaymentSheetAuthoriserRoute(record){
  return Number(record?.authoriserRoutingVersion)!==PAYMENT_SHEET_AUTHORISER_ROUTING_VERSION;
@@ -838,25 +867,26 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     const pdf=await PDFDocument.load(original,{updateMetadata:false});
     const selected=signerIds?new Set(signerIds.map(String)):null;
     const textFont=await pdf.embedFont(StandardFonts.Helvetica);
-    const drawFieldText=(field,value)=>{if(!field||!String(value||"").trim())return;const target=pdf.getPages()[Number(field.page||1)-1];if(!target)throw fail("A signer name or date field references a missing source page.",422,"PAYMENT_SHEET_TEXT_FIELD_INVALID");const box=target.getCropBox(),x=Number(field.x)*box.width/100+box.x,y=box.y+box.height-(Number(field.y)+Number(field.height))*box.height/100,w=Number(field.width)*box.width/100,h=Number(field.height)*box.height/100,size=Math.max(6,Math.min(9,h*.72));target.drawText(String(value).slice(0,80),{x,y:y+Math.max(1,(h-size)/2),size,font:textFont,maxWidth:w,color:rgb(0,0,0)});};
-    for(const row of record.signers||[]){
+    const drawLegacyFieldText=(field,value)=>{if(!field||!String(value||"").trim())return;const target=pdf.getPages()[Number(field.page||1)-1];if(!target)throw fail("A signer name or date field references a missing source page.",422,"PAYMENT_SHEET_TEXT_FIELD_INVALID");const box=target.getCropBox(),x=Number(field.x)*box.width/100+box.x,y=box.y+box.height-(Number(field.y)+Number(field.height))*box.height/100,w=Number(field.width)*box.width/100,h=Number(field.height)*box.height/100,size=Math.max(6,Math.min(9,h*.72));target.drawText(String(value).slice(0,80),{x,y:y+Math.max(1,(h-size)/2),size,font:textFont,maxWidth:w,color:rgb(0,0,0)});};
+    for(const [rowIndex,row] of (record.signers||[]).entries()){
       const eligible=isStructuredPaymentSheet(record)?row.status==="AUTHORISED":["SIGNED","PAID"].includes(String(row.status));
       if(!eligible||!row.signatureStorageId||(selected&&!selected.has(String(row.signerId))))continue;
       const payloadBytes=await privateGet(row.signatureStorageId);
       let payload;
       try{payload=JSON.parse(new TextDecoder().decode(payloadBytes));}catch{throw fail("A stored signer signature could not be read for requester compilation.",409,"PAYMENT_COMPILED_SIGNATURE_INVALID");}
-      const field=row.signatureField||{},page=pdf.getPages()[Number(field.page||1)-1];
+      const placementVersion=isStructuredPaymentSheet(record)&&Number(row.signaturePlacementVersion||0)>=STRUCTURED_PAYMENT_SHEET_PLACEMENT_VERSION?STRUCTURED_PAYMENT_SHEET_PLACEMENT_VERSION:1,placement=placementVersion===STRUCTURED_PAYMENT_SHEET_PLACEMENT_VERSION?getStructuredPayeePlacement(rowIndex):row,field=placement.signatureField||row.signatureField||{},page=pdf.getPages()[Number(field.page||1)-1];
       if(!page)throw fail("A signer signature field references a missing source page.",422,"PAYMENT_SHEET_SIGNATURE_FIELD_INVALID");
       const crop=page.getCropBox(),x=Number(field.x)*crop.width/100+crop.x,y=crop.y+crop.height-(Number(field.y)+Number(field.height))*crop.height/100,w=Number(field.width)*crop.width/100,h=Number(field.height)*crop.height/100;
       if(payload.type==="drawn"&&String(payload.value||"").startsWith("data:image/png;base64,")){
         const raw=payload.value.slice("data:image/png;base64,".length),imageBytes=Uint8Array.from(atob(raw),character=>character.charCodeAt(0)),image=await pdf.embedPng(imageBytes),scale=Math.min(w/image.width,h/image.height),width=image.width*scale,height=image.height*scale;
         page.drawImage(image,{x:x+(w-width)/2,y:y+(h-height)/2,width,height});
       }else if(payload.type==="typed"&&String(payload.value||"").trim()){
-        const font=await pdf.embedFont(StandardFonts.HelveticaOblique),size=Math.max(7,Math.min(18,h*0.6));
-        page.drawText(String(payload.value).slice(0,120),{x,y:y+Math.max(1,(h-size)/2),size,font,maxWidth:w,color:rgb(0,0,0)});
+        const font=await pdf.embedFont(StandardFonts.HelveticaOblique);
+        if(placementVersion===STRUCTURED_PAYMENT_SHEET_PLACEMENT_VERSION)drawPaymentSheetTextField(page,field,payload.value,font,{maxFontSize:18,minFontSize:5});
+        else{const size=Math.max(7,Math.min(18,h*0.6));page.drawText(String(payload.value).slice(0,120),{x,y:y+Math.max(1,(h-size)/2),size,font,maxWidth:w,color:rgb(0,0,0)});}
       }else throw fail("A stored signer signature has an unsupported format.",409,"PAYMENT_COMPILED_SIGNATURE_INVALID");
-      drawFieldText(row.nameField,payload.signerName);
-      drawFieldText(row.dateField,payload.signedDate);
+      if(placementVersion===STRUCTURED_PAYMENT_SHEET_PLACEMENT_VERSION){drawPaymentSheetTextField(page,placement.nameField||row.nameField,payload.signerName,textFont);drawPaymentSheetTextField(page,placement.dateField||row.dateField,payload.signedDate,textFont);}
+      else{drawLegacyFieldText(row.nameField,payload.signerName);drawLegacyFieldText(row.dateField,payload.signedDate);}
     }
     if(isStructuredPaymentSheet(record))await appendPaymentIdentityReferencePages(pdf,record);
     const bytes=new Uint8Array(await pdf.save({useObjectStreams:false,updateMetadata:false}));
@@ -1102,27 +1132,29 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!["PENDING","SENT","RESIGN_REQUIRED"].includes(String(row.status)))throw fail("This signer row is not awaiting a signature.",409,"PAYMENT_SHEET_SIGN_STATE");
       if(!row.particularsCiphertext)throw fail("Payment particulars must be entered before signing.",409,"PAYMENT_SHEET_PARTICULARS_REQUIRED");
       if(Number(particularsVersion)!==Number(row.particularsVersion||0))throw fail("Payment particulars changed. Refresh and review them again before signing.",409,"PAYMENT_PARTICULARS_CHANGED");
-      const checked=await validateSignatureInput(signature),paymentParticulars=await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}),signedName=clean(paymentParticulars.accountName||paymentParticulars.registeredName).slice(0,80),signedDate=now().toISOString().slice(0,10),asset=record.signerCopies.find(item=>item.signerId===row.signerId);
+      const at=now().toISOString(),structured=isStructuredPaymentSheet(record),placementVersion=structured&&Number(row.signaturePlacementVersion||0)>=STRUCTURED_PAYMENT_SHEET_PLACEMENT_VERSION,signedDate=placementVersion?formatPaymentSheetSignedAtEAT(at):at.slice(0,10),checked=await validateSignatureInput(signature),paymentParticulars=await decryptPaymentParticulars(row.particularsCiphertext,{secret:secret(),envelopeId:id,signerId:row.signerId}),signedName=clean(paymentParticulars.accountName||paymentParticulars.registeredName).slice(0,80),asset=record.signerCopies.find(item=>item.signerId===row.signerId);
       if(!asset)throw fail("The private signer PDF is unavailable.",404,"PAYMENT_SHEET_ASSET_NOT_FOUND");
       const source=await privateGet(asset.storageId);
       if(await sha256Hex(source)!==asset.copyHash)throw fail("Signer-copy integrity check failed.",409,"PAYMENT_SHEET_COPY_HASH_MISMATCH");
-      const pdf=stripPaymentPdfMetadata(await PDFDocument.load(source,{updateMetadata:false})),field=row.signatureField,page=pdf.getPages()[Number(field?.page||1)-1];
+      const pdf=stripPaymentPdfMetadata(await PDFDocument.load(source,{updateMetadata:false})),placement=placementVersion?getStructuredPayeePlacement(index):row,field=placement.signatureField||row.signatureField,page=pdf.getPages()[Number(field?.page||1)-1];
       if(!page)throw fail("The signature field references a missing page.",422,"PAYMENT_SHEET_SIGNATURE_FIELD_INVALID");
       const crop=page.getCropBox(),x=Number(field.x)*crop.width/100+crop.x,y=crop.y+crop.height-(Number(field.y)+Number(field.height))*crop.height/100,w=Number(field.width)*crop.width/100,h=Number(field.height)*crop.height/100;
       if(checked.type==="drawn"){
         const raw=checked.value.slice("data:image/png;base64,".length),bytes=Uint8Array.from(atob(raw),character=>character.charCodeAt(0)),image=await pdf.embedPng(bytes),scale=Math.min(w/image.width,h/image.height),width=image.width*scale,height=image.height*scale;
         page.drawImage(image,{x:x+(w-width)/2,y:y+(h-height)/2,width,height});
       }else{
-        const font=await pdf.embedFont(StandardFonts.HelveticaOblique),size=Math.max(7,Math.min(18,h*0.6));
-        page.drawText(checked.value,{x,y:y+Math.max(1,(h-size)/2),size,font,maxWidth:w,color:rgb(0,0,0)});
+        const font=await pdf.embedFont(StandardFonts.HelveticaOblique);
+        if(placementVersion)drawPaymentSheetTextField(page,field,checked.value,font,{maxFontSize:18,minFontSize:5});
+        else{const size=Math.max(7,Math.min(18,h*0.6));page.drawText(checked.value,{x,y:y+Math.max(1,(h-size)/2),size,font,maxWidth:w,color:rgb(0,0,0)});}
       }
       const textFont=await pdf.embedFont(StandardFonts.Helvetica);
       const drawTextField=(targetField,value)=>{if(!targetField||!String(value||"").trim())return;const box=page.getCropBox(),tx=Number(targetField.x)*box.width/100+box.x,ty=box.y+box.height-(Number(targetField.y)+Number(targetField.height))*box.height/100,tw=Number(targetField.width)*box.width/100,th=Number(targetField.height)*box.height/100,size=Math.max(6,Math.min(9,th*.72));page.drawText(String(value).slice(0,80),{x:tx,y:ty+Math.max(1,(th-size)/2),size,font:textFont,maxWidth:tw,color:rgb(0,0,0)});};
-      drawTextField(row.nameField,signedName);drawTextField(row.dateField,signedDate);
+      if(placementVersion){drawPaymentSheetTextField(page,placement.nameField||row.nameField,signedName,textFont);drawPaymentSheetTextField(page,placement.dateField||row.dateField,signedDate,textFont);}
+      else{drawTextField(row.nameField,signedName);drawTextField(row.dateField,signedDate);}
       stripPaymentPdfMetadata(pdf);
       const signedBytes=new Uint8Array(await pdf.save({useObjectStreams:false,addDefaultPage:false,updateMetadata:false}));
       if(signedBytes.length>15*1024*1024)throw fail("Signed payment-sheet copy exceeds the 15 MB limit.",413,"PAYMENT_SHEET_SIGNED_COPY_TOO_LARGE");
-      const signedHash=await sha256Hex(signedBytes),at=now().toISOString(),signaturePayload=new TextEncoder().encode(JSON.stringify({type:checked.type,value:checked.value,signerName:signedName,signedDate}));
+      const signedHash=await sha256Hex(signedBytes),signaturePayload=new TextEncoder().encode(JSON.stringify({type:checked.type,value:checked.value,signerName:signedName,signedDate}));
       const previousCompiledStorageId=record.compiledSheetStorageId||null;
       const previousRequesterPaymentDetailsStorageId=row.requesterPaymentDetailsStorageId||null;
       let signedStorageId=null,signatureStorageId=null,requesterPaymentDetailsStorageId=null,requesterPaymentDetailsHash=null,compiled=null;
@@ -1713,7 +1745,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         const amountMinorUnits=BigInt(dailyAmountMinorUnits)*BigInt(days);
         if(amountMinorUnits>1000000000000000n)throw fail("Calculated signer total is outside the allowed range.",422,"PAYMENT_SHEET_AMOUNT_INVALID");
         const dailyAmount=dailyAmountMinorUnits/100,amount=Number(amountMinorUnits)/100;
-        return {signerId:"row-"+randomHex(12),email,signerName:email,dailyAmount,dailyAmountMinorUnits,days,amount,amountMinorUnits:String(amountMinorUnits),currency,paymentMethod,particularsMode:"signer",status:"PENDING",invitationStatus:"NOT_SENT",confirmed:false,flagged:false,particularsCiphertext:null,particularsVersion:0,signatureField:{page:1,x:44,y:24+index*5.8,width:23,height:4},nameField:{page:1,x:19,y:26+index*5.8,width:28,height:4},dateField:{page:1,x:58,y:26+index*5.8,width:12,height:4}};
+        return {signerId:"row-"+randomHex(12),email,signerName:email,dailyAmount,dailyAmountMinorUnits,days,amount,amountMinorUnits:String(amountMinorUnits),currency,paymentMethod,particularsMode:"signer",status:"PENDING",invitationStatus:"NOT_SENT",confirmed:false,flagged:false,particularsCiphertext:null,particularsVersion:0,signaturePlacementVersion:STRUCTURED_PAYMENT_SHEET_PLACEMENT_VERSION,...getStructuredPayeePlacement(index)};
       });
       const totalAmountMinorUnits=signers.reduce((sum,row)=>sum+BigInt(row.amountMinorUnits),0n);
       if(totalAmountMinorUnits>1000000000000000n)throw fail("Calculated payment-sheet total is outside the allowed range.",422,"PAYMENT_SHEET_AMOUNT_INVALID");
@@ -1753,7 +1785,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         page.drawText(String(row.days),{x:390,y,size:9,font,color:ink});
         page.drawText(row.amount.toFixed(2),{x:445,y,size:9,font,color:ink});
         page.drawText("Method: "+(row.paymentMethod==="mobile_money"?"Mobile money":"Bank transfer"),{x:80,y:y-16,size:8,font,color:muted});
-        page.drawText("Name: ____________________    Signature: ____________________    Date: __________",{x:80,y:y-30,size:8,font,color:muted});
+        page.drawText("Name: ____________________    Signature: ____________________    Date: ____________________",{x:80,y:y-30,size:8,font,color:muted});
       }
       const original=new Uint8Array(await pdf.save({useObjectStreams:false,addDefaultPage:false,updateMetadata:false}));
       const originalHash=await sha256Hex(original),id="PAY-"+crypto.randomUUID(),stored=[];
