@@ -22,7 +22,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
  const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[authBusy,setAuthBusy]=useState(false),[authError,setAuthError]=useState("");
  const [recoveryStep,setRecoveryStep]=useState("idle"),[recoveryConfirmation,setRecoveryConfirmation]=useState(null),[recoveryCode,setRecoveryCode]=useState(""),[maskedPhone,setMaskedPhone]=useState("");
  const [loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const [sheet,setSheet]=useState(null),[rows,setRows]=useState([]),[pdfUrl,setPdfUrl]=useState("");
+ const [sheet,setSheet]=useState(null),[rows,setRows]=useState([]),[pdfUrl,setPdfUrl]=useState(""),[verifiedAuthority,setVerifiedAuthority]=useState(null);
  const [signatureProfile,setSignatureProfile]=useState(null),[signatureProfileError,setSignatureProfileError]=useState("");
  const [declarationRequired,setDeclarationRequired]=useState(false);
  const [decision,setDecision]=useState(""),[reason,setReason]=useState(""),[complete,setComplete]=useState(false),[reloadCount,setReloadCount]=useState(0);
@@ -39,7 +39,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
   let cancelled=false;
   const run=async()=>{
    setLoading(true);setError("");setNotice("");
-   setSignatureProfile(null);setSignatureProfileError("Verifying the saved Signature Profile for this signed-in account…");
+   setVerifiedAuthority(null);setSignatureProfile(null);setSignatureProfileError("Verifying the saved Signature Profile for this signed-in account…");
    void getMySignatureProfile().then(ownProfile=>{
     const profileSignature=String(ownProfile?.signatureUrl||"");
     const profileValid=Boolean(ownProfile&&ownProfile.uid===user.uid&&String(ownProfile.email||"").trim().toLowerCase()===String(user.email||"").trim().toLowerCase()&&String(ownProfile.status||"").toLowerCase()==="active"&&profileSignature.startsWith("data:image/png;base64,")&&profileSignature.length>40&&/^[a-f0-9]{64}$/i.test(String(ownProfile.signatureSha256||"")));
@@ -63,7 +63,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
     if(!opened.ok||openedData.ok!==true){const code=String(openedData.code||"");if(code==="PAYMENT_SHEET_NOMINATED_AUTHORISER_MISMATCH"||code==="PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN")throw new Error("ACCESS REFUSED: This link belongs to a different assigned authoriser account. Sign in with the currently delegated IRPA account. This link remains available.");if(code==="PAYMENT_SHEET_AUTHORISER_REQUIRED"||code==="PAYMENT_SHEET_ED_DELEGATION_REQUIRED")throw new Error("ACCESS REFUSED: This account does not currently have delegated Payment Sheet authorisation. The link remains available if the current delegation is restored or the requester assigns you.");throw new Error(openedData.error||"ACCESS REFUSED: This account cannot open this Payment Sheet.");}
     const task=openedData.task||{};
     if(cancelled)return;
-    setDeclarationRequired(false);setSheet(task);setRows(Array.isArray(task.rows)?task.rows:[]);
+    setDeclarationRequired(false);setVerifiedAuthority(openedData.authority||null);setSheet(task);setRows(Array.isArray(task.rows)?task.rows:[]);
     setComplete(terminalStatuses.has(String(task.status||"").toUpperCase())&&(task.rows||[]).length===0);
     const pdf=await authenticatedFetch("/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser/document.pdf");
     if(!pdf.ok){const data=await pdf.json().catch(()=>({}));throw new Error(data.error||"The complete signed Payment Sheet could not be retrieved.");}
@@ -167,7 +167,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
 
  return <main style={panel} data-payment-sheet-authoriser-page="true">
   <h2>Authoriser review — confidential Payment Sheet</h2>
-  <p>Signed in as <strong>{user.email||user.uid}</strong>. The Gateway rechecks your current ED/delegation authority before every document read and decision.</p>
+  <p>Signed in as <strong>{user.email||user.uid}</strong> · Verified payment authority: <strong>{verifiedAuthority?.authorityRole||"Gateway verification pending"}</strong>{verifiedAuthority?.appointmentTitle?" · "+verifiedAuthority.appointmentTitle:""}. The Gateway rechecks your current ED/delegation authority before every document read and decision.</p>
   {error&&<p role="alert" style={{color:"var(--error,var(--text))"}}>{error}</p>}
   {notice&&<p role="status">{notice}</p>}
   {signatureProfileError&&<p role="status">{signatureProfileError}</p>}
