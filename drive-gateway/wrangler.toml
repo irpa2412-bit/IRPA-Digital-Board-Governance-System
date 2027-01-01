@@ -7,11 +7,11 @@ compatibility_date = "2026-09-29"
 workers_dev = true
 keep_vars = true
 
-# One daily Finance reminder scan at 07:00 Africa/Dar_es_Salaam (04:00 UTC).
-# KCB reminders remain inactive unless the KCB module feature flag is explicitly enabled.
+# Scheduled reminder handlers remain dormant while reminder flags are false.
+# Keep this Worker off the account Cron allocation until reminder scheduling is separately approved.
 
 [triggers]
-crons = ["0 4 * * *"]
+crons = []
 
 [vars]
 FIREBASE_PROJECT_ID = "irpa-digital-board-governance"

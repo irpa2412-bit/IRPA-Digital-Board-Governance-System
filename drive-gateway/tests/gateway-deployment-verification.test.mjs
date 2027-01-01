@@ -219,11 +219,15 @@ test("exhausted final verification fails the job and preserves strict automatic 
   assert.ok(rollback.includes("if: failure() && steps.previous.outputs.version_id != ''"));
   assert.ok(rollback.includes("PREVIOUS_VERSION"));
   assert.ok(rollback.includes("restored=false"));
+  assert.ok(rollback.includes("health_restored=false"));
+  assert.ok(rollback.includes("while (( SECONDS < deadline ))"));
   for (const required of [
     "Number(active[0]?.percentage)===100",
-    "h.documentPathwayV2Enabled!==false",
-    'h.documentPathwayV2Mode!=="disabled"',
-    "h.documentPathwayV2CanaryCount!==0",
-    "GATEWAY_ROLLBACK_HEALTH_OR_COMMIT_MISMATCH"
+    "h.documentPathwayV2Enabled===false",
+    'h.documentPathwayV2Mode==="disabled"',
+    "h.documentPathwayV2CanaryCount===0",
+    "h.commit===process.env.PREVIOUS_COMMIT",
+    "h.officeDocumentUploadEnabled===true",
+    "previous Gateway version reached 100% but its exact production health contract was not observed"
   ]) assert.ok(rollback.includes(required), "rollback must enforce " + required);
 });
