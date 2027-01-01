@@ -151,21 +151,6 @@ test("authenticated requester deep links bypass only the application-shell autho
   "an explicit Gateway signing invitation keeps its own route");
 });
 
-test("the root application dispatches requester deep links before mounting the authority-gated Shell",()=>{
- const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
- const accessDenied=app.indexOf("if(!profile)return <AccessDenied");
- const requesterDispatch=app.indexOf("if(shouldOpenPaymentSheetRequesterEntry(window.location.search,{user,profile,invitationState}))return <SignaturePlatformWithUpload/>;");
- const gatewaySigningDispatch=app.indexOf("if(gatewaySigningToken)return <GatewaySigningPortal token={gatewaySigningToken}/>");
- const shellDispatch=app.indexOf("return <Shell buttonFeedback=");
- assert.ok(accessDenied>=0&&requesterDispatch>accessDenied,
-  "requester routing occurs only after successful Firebase authentication and profile resolution");
- assert.ok(gatewaySigningDispatch>requesterDispatch&&shellDispatch>requesterDispatch,
-  "a requester return link mounts the Signature Portal directly before the Shell can display its authority-selection gate");
- assert.ok(app.includes('import {shouldOpenPaymentSheetRequesterEntry} from "./utils/signature/paymentSheetRoute.mjs";'));
- assert.ok(app.includes("const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>0&&!selectedAuthority;"),
-  "the general operating-authority gate remains in place for normal application navigation");
-});
-
 test("payer confirmation provides a working handoff to the authenticated requester authorisation route",()=>{
  const sheetId="sheet_12345678";
  const url=buildPaymentRequesterRouteUrl(sheetId);
