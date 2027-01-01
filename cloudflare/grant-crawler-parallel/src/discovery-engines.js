@@ -4,7 +4,7 @@ const MAX_PAGE_LINKS = 8;
 const MAX_TOTAL_DETAIL_PAGES = 2;
 const MAX_SOURCE_PAGES_PER_RUN = 4;
 const USER_AGENT = "IRPA-GrantDiscovery/1.0 (+https://www.irpa.or.tz)";
-const GRANT_TERMS = /grant|funding|fund|call for proposals|call for applications|request for proposals|request for applications|expression of interest|small grant|challenge fund|fellowship|award|open call|apply now|application window|tender opportunity|rolling calls?|rolling basis|rolling applications?|year.round applications?|ongoing calls?|continuous application|no fixed deadline|deadline|closing date|capacity building|seed funding|pastoralism|pastoralist|rangeland|dryland|grazing|land restoration|land degradation|invasive species|grassland|livestock|animal health|veterinary|fodder|forage|livestock market|value chain|value addition|meat processing|dairy|leather|hides and skins|market access|market systems|climate adaptation|climate resilience|drought|early warning|water security|biodiversity|ecosystem restoration|nature-based solutions|agroecology|irrigation|women.s empowerment|gender equality|gender equity|social inclusion|disability inclusion|indigenous peoples|youth|young people|women-led|community-led|community based|civil society|local organizations|livelihoods?|food security|nutrition|renewable energy|solar energy|energy access|entrepreneurship|economic empowerment|research|innovation|knowledge management|digital inclusion|community development/i;
+const GRANT_TERMS = /grant|funding|fund|call for proposals|call for applications|request for proposals|request for applications|request for quotations|request for information|expression of interest|small grant|challenge fund|challenge grant|fellowship|award|prize|open call|apply now|application window|tender|procurement|RFP|RFQ|business opportunity|partnership opportunity|corporate social responsibility|CSR|sponsorship|in.kind support|rolling calls?|rolling basis|rolling applications?|year.round applications?|ongoing calls?|continuous application|no fixed deadline|deadline|closing date|capacity building|seed funding|pastoralism|pastoralist|rangeland|dryland|grazing|land restoration|land degradation|invasive species|grassland|livestock|animal health|veterinary|fodder|forage|livestock market|value chain|value addition|meat processing|dairy|leather|hides and skins|market access|market systems|climate adaptation|climate resilience|drought|early warning|water security|biodiversity|ecosystem restoration|nature.based solutions|agroecology|irrigation|women.s empowerment|gender equality|gender equity|social inclusion|disability inclusion|indigenous peoples|youth|young people|women.led|community.led|community based|civil society|local organizations|livelihoods?|food security|nutrition|renewable energy|solar energy|energy access|entrepreneurship|economic empowerment|research|innovation|knowledge management|digital inclusion|community development/i
 const HTML_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 export function decodeHtml(value = "") {
   return String(value).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ").replace(/<[^>]*>/g, " ").replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (whole, token) => {
@@ -20,14 +20,22 @@ export function normalizeOpportunityUrl(value) {
   for (const key of [...url.searchParams.keys()]) if (/^(utm_.+|fbclid|gclid|mc_cid|mc_eid)$/i.test(key)) url.searchParams.delete(key);
   return url.href;
 }
-function isSpecificOpportunity(title = "", description = "") {
+export function classifyOpportunityType(value = "") {
+  const text = String(value || "").toLowerCase();
+  if (/\b(tender|procurement|request for proposal|request for quotation|rfp|rfq|bid submission|business opportunity)\b/i.test(text)) return "tender_procurement";
+  if (/\b(csr|corporate social responsibility|sponsorship|in.kind support|corporate partnership)\b/i.test(text)) return "corporate_support";
+  if (/\b(partnership|expression of interest|\beoi\b|strategic alliance|implementing partner)\b/i.test(text)) return "partnership";
+  if (/\b(fellowship|award|prize|challenge|accelerator|innovation competition)\b/i.test(text)) return "fellowship_award_challenge";
+  return "grant_funding";
+}
+export function isSpecificOpportunity(title = "", description = "") {
   const titleText = String(title).trim();
   const bodyText = String(description).trim();
   const combined = titleText + " " + bodyText;
-  const explicitCallTitle = /\b(call for proposals|call for applications|grant call|open grant|grant opportunity|funding opportunity|grant fund|small grants? (?:programme|program|fund)|open call|request for proposals|expression of interest|funding call|applications open|apply now|submit proposals|challenge fund|grant competition|award competition|funding available|funding announcement|grantmaking opportunity|grant programme|grant program|rolling call|rolling grant|seed funding|capacity building grant)\b/i.test(titleText);
-  const fundingSignal = /\b(grant|funding|funds|fund|proposal|application|award|fellowship|small grants?|financial support|call for|open call|donor opportunity|financing|seed funding|capacity building)\b/i.test(combined);
-  const actionableSignal = /\b(deadline|due date|closing date|apply by|submit (?:by|before)|applications? close|applications? due|application window|closes on|closing on|submission deadline|eligible applicants?|eligibility|apply|applications? (?:are )?open|invites? proposals?|seeking proposals?|call for proposals|funding opportunity|grant opportunity|small grants?|funding available|now accepting|rolling basis|rolling applications?|rolling call|year.round applications?|accepting applications year.round|ongoing applications?|continuous application|no fixed deadline)\b/i.test(combined);
-  const institutionalSignal = /\b(grants?|funding|call for proposals|funding opportunities|financial support|small grants?)\b/i.test(titleText);
+  const explicitCallTitle = /\b(call for proposals|call for applications|grant call|open grant|grant opportunity|funding opportunity|grant fund|small grants? (?:programme|program|fund)|open call|request for proposals?|request for quotations?|request for information|\brfp\b|\brfq\b|expression of interest|\beoi\b|funding call|applications open|apply now|submit proposals|challenge fund|challenge grant|grant competition|award competition|funding available|funding announcement|grantmaking opportunity|grant programme|grant program|rolling call|rolling grant|seed funding|capacity building grant|tender opportunity|tender notice|business opportunities|partnership opportunity|fellowship opportunity|sponsorship opportunity|csr opportunity)\b/i.test(titleText);
+  const fundingSignal = /\b(grant|funding|funds|fund|proposal|application|award|prize|fellowship|small grants?|financial support|call for|open call|donor opportunity|financing|seed funding|capacity building|tender|procurement|\brfp\b|\brfq\b|partnership|sponsorship|\bcsr\b|in.kind support|challenge|accelerator)\b/i.test(combined);
+  const actionableSignal = /\b(deadline|due date|closing date|apply by|submit (?:by|before)|applications? close|applications? due|application window|closes on|closing on|submission deadline|bid deadline|tender deadline|eligible applicants?|eligibility|apply|applications? (?:are )?open|invites? proposals?|seeking proposals?|call for proposals|funding opportunity|grant opportunity|small grants?|funding available|now accepting|rolling basis|rolling applications?|rolling call|year.round applications?|accepting applications year.round|ongoing applications?|continuous application|no fixed deadline|request for proposals?|request for quotations?|request for information|expression of interest|partnership opportunity|inviting partners|seeking implementing partners|sponsorship opportunity|submit bids?|submit quotations?|open tender|open procurement)\b/i.test(combined);
+  const institutionalSignal = /\b(grants?|funding|call for proposals|funding opportunities|financial support|small grants?|tenders?|procurement opportunities|business opportunities|partnership opportunities|sponsorship|fellowships?|awards?)\b/i.test(titleText);
   return explicitCallTitle || (fundingSignal && actionableSignal) || institutionalSignal;
 }
 
@@ -153,6 +161,12 @@ export const DONOR_SCANNERS = [
   { name: "global_eba_fund", label: "Global EbA Fund Small-Size Grants", url: "https://globalebafund.org/small-size-grants/" },
   { name: "climate_justice_resilience_fund", label: "Climate Justice Resilience Fund — East Africa", url: "https://cjrfund.org/our-grants/" },
   { name: "whitley_fund_for_nature", label: "Whitley Fund for Nature — Conservation Awards", url: "https://whitleyaward.org/apply-for-conservation-funding/" },
+  { name: "un_partner_portal", label: "UN Partner Portal — Civil Society Partnerships", url: "https://www.unpartnerportal.org/landing/opportunities/" },
+  { name: "afdb_procurement", label: "African Development Bank — Procurement and RFPs", url: "https://www.afdb.org/en/projects-and-operations/procurement" },
+  { name: "aecf_challenge_fund", label: "Africa Enterprise Challenge Fund — Funding Calls", url: "https://www.aecfafrica.org/" },
+  { name: "unops_business_opportunities", label: "UNOPS — Business Opportunities and Tenders", url: "https://www.unops.org/business-opportunities" },
+  { name: "trustafrica_grants", label: "TrustAfrica — Grants and Calls", url: "https://trustafrica.org/?Itemid=75&id=24&lang=en&option=com_grants&task=view" },
+  { name: "global_innovation_fund", label: "Global Innovation Fund — Funding Opportunities", url: "https://www.globalinnovation.fund/" },
 ];
 
 export async function readDonorScanner(scanner) {
@@ -346,7 +360,11 @@ export const SEARCH_QUERIES = [
   '"research grant" OR innovation OR "knowledge management" OR "community monitoring" rangeland livestock Africa',
   '"rolling call for proposals" OR "rolling grant" OR "rolling basis" OR "year-round applications" NGO Africa',
   '"no fixed deadline" OR "ongoing applications" OR "rolling applications" grant funding Tanzania Africa',
-  '"call for proposals" OR "application deadline" OR "closing date" grant climate livestock rangeland Tanzania Africa'
+  '"call for proposals" OR "application deadline" OR "closing date" grant climate livestock rangeland Tanzania Africa',
+  '"request for proposals" OR RFP OR RFQ OR tender OR procurement opportunity Tanzania East Africa NGO civil society',
+  '"expression of interest" OR EOI OR "implementing partner" OR "partnership opportunity" UN NGO Tanzania Africa',
+  'CSR OR "corporate social responsibility" OR sponsorship OR "in-kind support" community climate livelihoods Tanzania Africa',
+  'fellowship OR award OR prize OR accelerator OR "challenge fund" innovation community development Africa Tanzania'
 ];
 const SEARCH_BATCH_SIZE = 4;
 function activeSearchQueries(fullCatalog = false) {
@@ -362,7 +380,9 @@ export const GDELT_QUERIES = [
   '(grant OR funding OR "call for proposals") AND ("market access" OR "value addition" OR "livestock market" OR leather OR dairy) AND Africa',
   '(grant OR funding OR "call for proposals") AND (women OR youth OR gender OR "Indigenous Peoples" OR "social inclusion") AND (climate OR livelihoods OR biodiversity) AND Africa',
   '(rolling OR "year-round" OR "no fixed deadline") AND (grant OR funding OR "call for proposals") AND (NGO OR civil society OR Africa)',
-  '(deadline OR "closing date") AND ("call for proposals" OR grant) AND ("climate adaptation" OR water OR resilience OR restoration) AND Africa'
+  '(deadline OR "closing date") AND ("call for proposals" OR grant) AND ("climate adaptation" OR water OR resilience OR restoration) AND Africa',
+  '(tender OR procurement OR RFP OR RFQ OR "request for proposals") AND (NGO OR civil society OR community) AND (Tanzania OR Africa)',
+  '(partnership OR sponsorship OR CSR OR fellowship OR award OR prize OR "expression of interest") AND (climate OR livelihoods OR biodiversity OR youth) AND Africa'
 ];
 
 function xmlField(block, name) {
@@ -503,7 +523,7 @@ export async function searchFundraisingSources(query, mode = "all") {
     if(!title||!url||!signal.test(title+" "+description))return null;
     const sm=block.match(/<source\b[^>]*\burl=["']([^"']+)["'][^>]*>([\s\S]*?)<\/source\s*>/i);let sourceUrl=provider==="Bing RSS fallback"?"https://www.bing.com/":"https://news.google.com/";try{if(sm?.[1])sourceUrl=normalizeOpportunityUrl(sm[1])}catch{}
     const value=title+" "+description;
-    return {title,description,url,sourceUrl,sourceName:sm?decodeHtml(sm[2]).slice(0,120):provider+" indexed source",publishedAt:xmlField(block,"pubDate")||null,discoveryEngine:provider==="Bing RSS fallback"?"bing_rss":"google_news_rss",fundraisingType:/\b(csr|corporate social responsibility|sponsorship|in[- ]kind)\b/i.test(value)?"Corporate partnership / CSR":/\b(partnership|philanthrop)\b/i.test(value)?"Partnership / philanthropy":"Grant / funding lead",deadlineSignal:/\b(rolling basis|rolling applications?|rolling grants?|rolling calls?|year[- ]round|no fixed deadline|ongoing applications)\b/i.test(value)?"Possible rolling opportunity — verify issuer page":/\b(deadline|closing date|apply by|due date|applications close)\b/i.test(value)?"Deadline language detected — verify exact date":"Deadline not established from search result",verificationStatus:"unverified_lead",searchQuery};
+    return {title,description,url,sourceUrl,sourceName:sm?decodeHtml(sm[2]).slice(0,120):provider+" indexed source",publishedAt:xmlField(block,"pubDate")||null,discoveryEngine:provider==="Bing RSS fallback"?"bing_rss":"google_news_rss",fundraisingType:/\b(tender|procurement|rfp|rfq|request for quotations?|bid submission)\b/i.test(value)?"Tender / procurement":/\b(csr|corporate social responsibility|sponsorship|in[- ]kind)\b/i.test(value)?"Corporate partnership / CSR":/\b(partnership|philanthrop|expression of interest|\beoi\b)\b/i.test(value)?"Partnership / philanthropy":/\b(fellowship|award|prize|challenge|accelerator)\b/i.test(value)?"Fellowship / award / challenge":"Grant / funding lead",opportunityType:classifyOpportunityType(value),deadlineSignal:/\b(rolling basis|rolling applications?|rolling grants?|rolling calls?|year[- ]round|no fixed deadline|ongoing applications)\b/i.test(value)?"Possible rolling opportunity — verify issuer page":/\b(deadline|closing date|apply by|due date|applications close)\b/i.test(value)?"Deadline language detected — verify exact date":"Deadline not established from search result",verificationStatus:"unverified_lead",searchQuery};
    }).filter(Boolean);
    const googleUrl=new URL("https://news.google.com/rss/search");googleUrl.searchParams.set("q",searchQuery);googleUrl.searchParams.set("hl","en-TZ");googleUrl.searchParams.set("gl","TZ");googleUrl.searchParams.set("ceid","TZ:en");
    let provider="Google News RSS",items=[],fallbackReason="";

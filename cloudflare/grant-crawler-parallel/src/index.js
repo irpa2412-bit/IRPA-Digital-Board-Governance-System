@@ -1,5 +1,5 @@
 import { analyzeGrant } from "./assistant.js";
-import { DONOR_SCANNERS, SEARCH_QUERIES, GDELT_QUERIES, readDonorScanner, readOfficialPages, readWebSearch, readGdeltSearch, searchFundraisingSources, normalizeOpportunityUrl } from "./discovery-engines.js";
+import { DONOR_SCANNERS, SEARCH_QUERIES, GDELT_QUERIES, readDonorScanner, readOfficialPages, readWebSearch, readGdeltSearch, searchFundraisingSources, normalizeOpportunityUrl, classifyOpportunityType } from "./discovery-engines.js";
 import { handleApplicationPortal } from "./application-portal-handler.js";
 import { irpaProfile } from "../../../src/grantPipeline/irpaProfile.js";
 import { checkEligibility } from "../../../src/grantPipeline/eligibility.js";
@@ -10,6 +10,8 @@ import { filterValidCalls } from "../../../src/grantPipeline/validity.js";
 
 const FIREBASE_PROJECT_ID = "irpa-digital-board-governance";
 const MAX_DONOR_SCANNERS_PER_RUN = 14;
+const MAX_REGISTERED_SOURCES_PER_RUN = 1;
+const MAX_SUBMITTED_LEADS_PER_RUN = 2;
 let firebaseJwkCache = { keys: [], expiresAt: 0 };
 
 function decodeBase64Url(value) {
@@ -126,6 +128,7 @@ export async function listOpportunities(request, env) {
         fit_score, fit_assessment, fit_reasons, eligibility_status,
         call_status, geography_assessment, triage_assessment,
         deadline_at, discovery_engine, discovery_evidence,
+        opportunity_type, verification_status,
         first_seen_at, last_seen_at
        FROM grant_opportunities
        WHERE LOWER(COALESCE(call_status, 'unknown')) NOT IN ('closed', 'expired')
@@ -157,6 +160,8 @@ export async function listOpportunities(request, env) {
     { engine: "official_pages", label: "Official Funding Page Scanner", description: "Reads configured official donor pages, follows grant-related links on the same host, extracts public call details, and records HTTP failures without bypassing access controls.", sources: pageUrls, configured: pageUrls.length },
     { engine: "web_search", label: "Web Search Discovery", description: "Rotates 12 targeted queries across Google News RSS, Bing RSS fallback, or Brave Search API when configured; searches rolling calls, deadline-based calls, and all IRPA strategic pillars and cross-cutting themes.", sources: ["Google News RSS", "Bing RSS fallback", "Brave Search API (optional)"], queries: SEARCH_QUERIES, configured: 1 },
     { engine: "gdelt_search", label: "GDELT Global News and Web Index", description: "Runs rotating queries against the public GDELT DOC API for grant announcements, official calls, rolling opportunities, and deadline-based funding across pastoralism, rangelands, livestock, markets, climate, gender, youth and inclusion. Results are discovery leads and require official-call verification.", sources: ["GDELT DOC API"], queries: GDELT_QUERIES, configured: 1 },
+    { engine: "registered_sources", label: "IRPA-Registered Source Scanner", description: "Rotates through administrator-approved public source URLs, records scan health and extracts new opportunity candidates without submitting forms.", sources: ["Administrator-registered HTTPS source pages"], configured: 1 },
+    { engine: "submitted_lead_checks", label: "Staff-Submitted Opportunity Checks", description: "Revisits a small rotating queue of staff-submitted URLs, follows issuer/application links and records the resulting evidence for review.", sources: ["Authenticated staff-submitted URLs"], configured: 1 },
     { engine: "ai_eligibility", label: "AI Eligibility & Concept-Note Assistant", description: "Uses Cloudflare Workers AI for donor-requirement extraction, evidence-based eligibility analysis, compliance matrices and concept-note drafting. Deterministic deadline and known-applicant eligibility checks run first; AI output cannot override hard exclusions or invent IRPA track record. Inference availability depends on the Cloudflare AI account quota.", sources: ["POST /assistant/analyze", "Cloudflare Workers AI binding"], configured: 1, provisionStatus: "configured" },
     ...DONOR_SCANNERS.map(scanner => ({
       engine: scanner.name,
@@ -409,6 +414,64 @@ function assessFit(item) {
   };
 }
 
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(value)));
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+function safeHostname(value) {
+  try { return new URL(value).hostname.replace(/^www\./i, ""); } catch { return "unknown source"; }
+}
+async function readRegisteredSource(env) {
+  const result = await env.GRANTS_DB.prepare(
+    "SELECT id, name, url, source_type, region, focus FROM grant_source_registry WHERE status = 'active' ORDER BY COALESCE(last_scanned_at, '1970-01-01') ASC, created_at ASC LIMIT ?"
+  ).bind(MAX_REGISTERED_SOURCES_PER_RUN).all();
+  const source = result.results?.[0];
+  if (!source) return { items: [], stats: { configured: 0, scanned: 0, found: 0, errors: [] } };
+  try {
+    const scanned = await readDonorScanner({ name: "registered_source_" + source.id, label: source.name, url: source.url });
+    const items = (scanned.items || []).map(item => ({ ...item, sourceName: source.name, sourceRegistryId: source.id, opportunityType: classifyOpportunityType([source.source_type, item.title, item.description].join(" ")), discoveryEngine: "registered_source" }));
+    const errors = scanned.stats?.errors || [];
+    const status = errors.length ? (items.length ? "partial" : "failed") : "success";
+    await env.GRANTS_DB.prepare("UPDATE grant_source_registry SET last_scanned_at = CURRENT_TIMESTAMP, last_status = ?, last_error = ?, items_found = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(status, errors.length ? String(errors[0].error || errors[0]).slice(0, 500) : null, items.length, source.id).run();
+    return { items, stats: { configured: 1, scanned: scanned.stats?.pagesScanned ?? scanned.stats?.scanned ?? 1, pagesScanned: scanned.stats?.pagesScanned ?? scanned.stats?.scanned ?? 1, detailPagesScanned: scanned.stats?.detailPagesScanned ?? 0, found: items.length, errors } };
+  } catch (error) {
+    const message = String(error.message || error).slice(0, 500);
+    await env.GRANTS_DB.prepare("UPDATE grant_source_registry SET last_scanned_at = CURRENT_TIMESTAMP, last_status = 'failed', last_error = ?, items_found = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(message, source.id).run();
+    return { items: [], stats: { configured: 1, scanned: 0, found: 0, errors: [{ sourceUrl: source.url, error: message }] } };
+  }
+}
+async function readSubmittedLeads(env) {
+  const result = await env.GRANTS_DB.prepare(
+    "SELECT id, title, url, source_url, opportunity_type FROM grant_opportunities WHERE verification_status = 'unverified_lead' AND discovery_engine = 'user_submitted' ORDER BY first_seen_at ASC LIMIT ?"
+  ).bind(MAX_SUBMITTED_LEADS_PER_RUN).all();
+  const leads = result.results || [];
+  if (!leads.length) return { items: [], stats: { configured: 0, scanned: 0, found: 0, errors: [] } };
+  const settled = await Promise.all(leads.map(async lead => {
+    try {
+      const scanned = await readDonorScanner({ name: "submitted_lead_" + lead.id, label: lead.title, url: lead.url });
+      const items = (scanned.items || []).map(item => ({
+        ...item,
+        sourceName: "IRPA staff-submitted opportunity",
+        discoveryEngine: "submitted_lead_page",
+        opportunityType: lead.opportunity_type || classifyOpportunityType(item.title + " " + item.description),
+        verificationStatus: "pending_official_verification"
+      }));
+      return { items, pages: scanned.stats?.pagesScanned ?? scanned.stats?.scanned ?? 1, errors: scanned.stats?.errors || [] };
+    } catch (error) {
+      return { items: [], pages: 0, errors: [{ sourceUrl: lead.url, error: String(error.message || error).slice(0, 300) }] };
+    }
+  }));
+  return {
+    items: settled.flatMap(entry => entry.items),
+    stats: {
+      configured: leads.length,
+      scanned: settled.reduce((total, entry) => total + entry.pages, 0),
+      pagesScanned: settled.reduce((total, entry) => total + entry.pages, 0),
+      found: settled.reduce((total, entry) => total + entry.items.length, 0),
+      errors: settled.flatMap(entry => entry.errors)
+    }
+  };
+}
 async function crawl(env, { fullCatalog = false } = {}) {
   if (!env.GRANTS_DB) throw new Error("The isolated staging D1 database binding is missing.");
   // Run all engine types in parallel, rotating donor-specific scanners through
@@ -425,6 +488,8 @@ async function crawl(env, { fullCatalog = false } = {}) {
     { name: "official_pages", run: () => readOfficialPages(env), configured: (() => { try { return JSON.parse(env.GRANT_SOURCE_PAGE_URLS_JSON || env.GRANT_SOURCE_PAGE_URLS || "[]").length; } catch { return 0; } })() },
     { name: "web_search", run: () => readWebSearch(env, { fullCatalog }), configured: 1 },
     { name: "gdelt_search", run: () => readGdeltSearch({ fullCatalog }), configured: 1 },
+    { name: "registered_sources", run: () => readRegisteredSource(env), configured: 1 },
+    { name: "submitted_lead_checks", run: () => readSubmittedLeads(env), configured: 1 },
     ...scheduledDonorScanners.map(scanner => ({ name: scanner.name, run: () => readDonorScanner(scanner), configured: 1 })),
   ];
   const settled = await Promise.all(engines.map(async engine => {
@@ -457,6 +522,7 @@ async function crawl(env, { fullCatalog = false } = {}) {
   }));
   const successful = settled.filter(engine => engine.stats.status === "success");
   if (!successful.length) throw new Error("All grant discovery engines failed.");
+  const evidenceCandidates = settled.flatMap(engine => engine.items.map(raw => ({ ...raw, discoveryEngine: raw.discoveryEngine || engine.name })));
   const unique = new Map();
   for (const engine of settled) {
     for (const raw of engine.items) {
@@ -508,12 +574,32 @@ async function crawl(env, { fullCatalog = false } = {}) {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(item.url));
     const id = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
     const statement = env.GRANTS_DB.prepare(
-      "INSERT INTO grant_opportunities (id, title, description, url, published_at, source_url, fit_score, fit_assessment, fit_reasons, eligibility_status, call_status, geography_assessment, triage_assessment, deadline_at, discovery_engine, discovery_evidence, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(url) DO UPDATE SET title=excluded.title, description=excluded.description, published_at=excluded.published_at, source_url=excluded.source_url, fit_score=excluded.fit_score, fit_assessment=excluded.fit_assessment, fit_reasons=excluded.fit_reasons, eligibility_status=excluded.eligibility_status, call_status=excluded.call_status, geography_assessment=excluded.geography_assessment, triage_assessment=excluded.triage_assessment, deadline_at=excluded.deadline_at, discovery_engine=excluded.discovery_engine, discovery_evidence=excluded.discovery_evidence, last_seen_at=CURRENT_TIMESTAMP WHERE grant_opportunities.title IS NOT excluded.title OR grant_opportunities.description IS NOT excluded.description OR grant_opportunities.published_at IS NOT excluded.published_at OR grant_opportunities.source_url IS NOT excluded.source_url OR grant_opportunities.fit_score IS NOT excluded.fit_score OR grant_opportunities.fit_assessment IS NOT excluded.fit_assessment OR grant_opportunities.fit_reasons IS NOT excluded.fit_reasons OR grant_opportunities.eligibility_status IS NOT excluded.eligibility_status OR grant_opportunities.call_status IS NOT excluded.call_status OR grant_opportunities.geography_assessment IS NOT excluded.geography_assessment OR grant_opportunities.triage_assessment IS NOT excluded.triage_assessment OR grant_opportunities.deadline_at IS NOT excluded.deadline_at OR grant_opportunities.discovery_engine IS NOT excluded.discovery_engine OR grant_opportunities.discovery_evidence IS NOT excluded.discovery_evidence"
-    ).bind(id, item.title, item.description, item.url, item.publishedAt || null, item.sourceUrl || item.url, fit.score, fit.fitAssessment, JSON.stringify(fit.reasons), fit.eligibilityStatus, fit.callStatus, fit.geographyAssessment, fit.triageAssessment, fit.deadlineAt, sourceEngine, item.discoveryEvidence || item.eligibilityEvidence || null);
+      "INSERT INTO grant_opportunities (id, title, description, url, published_at, source_url, fit_score, fit_assessment, fit_reasons, eligibility_status, call_status, geography_assessment, triage_assessment, deadline_at, discovery_engine, discovery_evidence, opportunity_type, verification_status, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(url) DO UPDATE SET title=excluded.title, description=excluded.description, published_at=excluded.published_at, source_url=excluded.source_url, fit_score=excluded.fit_score, fit_assessment=excluded.fit_assessment, fit_reasons=excluded.fit_reasons, eligibility_status=excluded.eligibility_status, call_status=excluded.call_status, geography_assessment=excluded.geography_assessment, triage_assessment=excluded.triage_assessment, deadline_at=excluded.deadline_at, discovery_engine=excluded.discovery_engine, discovery_evidence=excluded.discovery_evidence, opportunity_type=excluded.opportunity_type, verification_status=CASE WHEN grant_opportunities.verification_status = 'verified' THEN 'verified' ELSE excluded.verification_status END, last_seen_at=CURRENT_TIMESTAMP WHERE grant_opportunities.title IS NOT excluded.title OR grant_opportunities.description IS NOT excluded.description OR grant_opportunities.published_at IS NOT excluded.published_at OR grant_opportunities.source_url IS NOT excluded.source_url OR grant_opportunities.fit_score IS NOT excluded.fit_score OR grant_opportunities.fit_assessment IS NOT excluded.fit_assessment OR grant_opportunities.fit_reasons IS NOT excluded.fit_reasons OR grant_opportunities.eligibility_status IS NOT excluded.eligibility_status OR grant_opportunities.call_status IS NOT excluded.call_status OR grant_opportunities.geography_assessment IS NOT excluded.geography_assessment OR grant_opportunities.triage_assessment IS NOT excluded.triage_assessment OR grant_opportunities.deadline_at IS NOT excluded.deadline_at OR grant_opportunities.discovery_engine IS NOT excluded.discovery_engine OR grant_opportunities.discovery_evidence IS NOT excluded.discovery_evidence OR grant_opportunities.opportunity_type IS NOT excluded.opportunity_type OR (grant_opportunities.verification_status IS NOT excluded.verification_status AND grant_opportunities.verification_status != 'verified')"
+    ).bind(id, item.title, item.description, item.url, item.publishedAt || null, item.sourceUrl || item.url, fit.score, fit.fitAssessment, JSON.stringify(fit.reasons), fit.eligibilityStatus, fit.callStatus, fit.geographyAssessment, fit.triageAssessment, fit.deadlineAt, sourceEngine, item.discoveryEvidence || item.eligibilityEvidence || null, item.opportunityType || classifyOpportunityType(item.title + " " + item.description), item.verificationStatus || "pending_official_verification");
     pendingUpserts.push({ statement, sourceEngine });
     if (pendingUpserts.length === 25) await flushUpserts();
   }
   await flushUpserts();
+  let evidenceRecordsSaved = 0;
+  const evidenceStatements = [];
+  const evidenceKeys = new Set();
+  for (const raw of evidenceCandidates) {
+    let originalUrl, sourceUrl;
+    try { originalUrl = normalizeOpportunityUrl(raw.url); sourceUrl = normalizeOpportunityUrl(raw.sourceUrl || raw.url); } catch { continue; }
+    const opportunityId = await sha256Hex(originalUrl);
+    const engineName = String(raw.discoveryEngine || "unknown").slice(0, 80);
+    const evidenceKey = opportunityId + "|" + sourceUrl + "|" + engineName;
+    if (evidenceKeys.has(evidenceKey)) continue;
+    evidenceKeys.add(evidenceKey);
+    const evidenceId = await sha256Hex(evidenceKey);
+    evidenceStatements.push(env.GRANTS_DB.prepare(
+      "INSERT INTO grant_opportunity_source_evidence (id, opportunity_id, discovery_engine, source_name, source_url, original_url, search_query, published_at, evidence_text, submitted_by_uid, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(opportunity_id, source_url, discovery_engine) DO UPDATE SET source_name=excluded.source_name, search_query=COALESCE(excluded.search_query, grant_opportunity_source_evidence.search_query), published_at=COALESCE(excluded.published_at, grant_opportunity_source_evidence.published_at), evidence_text=COALESCE(excluded.evidence_text, grant_opportunity_source_evidence.evidence_text), last_seen_at=CURRENT_TIMESTAMP"
+    ).bind(evidenceId, opportunityId, engineName, String(raw.sourceName || safeHostname(sourceUrl)).slice(0, 300), sourceUrl, originalUrl, String(raw.searchQuery || "").slice(0, 500) || null, raw.publishedAt || null, String(raw.discoveryEvidence || raw.eligibilityEvidence || raw.description || raw.title || "").slice(0, 4000), null));
+  }
+  for (let offset = 0; offset < evidenceStatements.length; offset += 25) {
+    const result = await env.GRANTS_DB.batch(evidenceStatements.slice(offset, offset + 25));
+    evidenceRecordsSaved += result.reduce((total, entry) => total + Number(entry?.meta?.changes || 0), 0);
+  }
   for (const engine of settled) {
     engine.stats.candidatesAfterDeduplication = candidatesByEngine.get(engine.name) || 0;
     engine.stats.sharedRegisterWrites = registerWritesByEngine.get(engine.name) || 0;
@@ -534,7 +620,7 @@ async function crawl(env, { fullCatalog = false } = {}) {
       title: item.title, description: item.description, url: item.url, sourceUrl: item.sourceUrl,
       discoveryEngine: item.discoveryEngine, fitScore: item.fit.score, fitAssessment: item.fit.fitAssessment,
       fitReasons: item.fit.reasons, strategicTrack: item.fit.strategicTrack, strategicTracks: item.fit.strategicTracks,
-      digitalGovernanceMatch: item.fit.digitalGovernanceMatch, deadlineAt: item.fit.deadlineAt,
+      digitalGovernanceMatch: item.fit.digitalGovernanceMatch, opportunityType: item.opportunityType || classifyOpportunityType(item.title + " " + item.description), deadlineAt: item.fit.deadlineAt,
       callStatus: item.fit.callStatus, geographyAssessment: item.fit.geographyAssessment,
       triageAssessment: item.fit.triageAssessment, eligibilityStatus: item.fit.eligibilityStatus,
     }));
@@ -551,6 +637,8 @@ async function crawl(env, { fullCatalog = false } = {}) {
     uniqueItemsSeen: items.length,
     itemsSeen: items.length,
     recordsChanged: changed,
+    evidenceRecordsSaved,
+    registeredSourceScans: settled.find(engine => engine.name === "registered_sources")?.stats.pagesScanned || 0,
     irpaFitMatches: matchCounts,
     topMatches,
   };
@@ -644,6 +732,58 @@ async function handleGrantPipelineRoute(request, env, url) {
   }
   return json({ error: "Not found." }, 404);
 }
+async function submitFundraisingLead(request, env, claims) {
+  if (!env.GRANTS_DB) return json({ error: "The crawler opportunity register is not configured." }, 503);
+  let body;
+  try { const raw = await request.text(); if (new TextEncoder().encode(raw).byteLength > 20000) return json({ error: "Lead submission exceeds the 20 KB limit." }, 413); body = JSON.parse(raw); }
+  catch { return json({ error: "Lead submission must be valid JSON." }, 400); }
+  const title = String(body?.title || "").trim().slice(0, 500);
+  const description = String(body?.description || "").trim().slice(0, 5000);
+  if (!title) return json({ error: "An opportunity title is required." }, 400);
+  let originalUrl, sourceUrl;
+  try { originalUrl = normalizeOpportunityUrl(String(body.url || "")); sourceUrl = normalizeOpportunityUrl(String(body.sourceUrl || body.url || "")); }
+  catch (error) { return json({ error: String(error.message || "A credential-free HTTPS opportunity URL is required.").slice(0, 240) }, 400); }
+  const opportunityType = classifyOpportunityType(String(body.opportunityType || body.fundraisingType || "") + " " + title + " " + description);
+  const fit = assessFit({ title, description, sourceUrl });
+  const id = await sha256Hex(originalUrl);
+  const sourceName = String(body.sourceName || safeHostname(sourceUrl)).trim().slice(0, 300);
+  const searchQuery = String(body.searchQuery || "").trim().slice(0, 500);
+  const evidenceText = String(body.evidenceText || description || title).slice(0, 4000);
+  const evidenceId = await sha256Hex(id + "|" + sourceUrl + "|user_submitted");
+  const discoveryEvidence = JSON.stringify({ sourceName, sourceUrl, searchQuery, verificationStatus: "unverified_lead" }).slice(0, 4000);
+  try {
+    await env.GRANTS_DB.batch([
+      env.GRANTS_DB.prepare("INSERT INTO grant_opportunities (id, title, description, url, published_at, source_url, fit_score, fit_assessment, fit_reasons, eligibility_status, call_status, geography_assessment, triage_assessment, deadline_at, discovery_engine, discovery_evidence, opportunity_type, verification_status, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'user_submitted', ?, ?, 'unverified_lead', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(url) DO UPDATE SET last_seen_at=CURRENT_TIMESTAMP").bind(id, title, description, originalUrl, String(body.publishedAt || "").slice(0, 80) || null, sourceUrl, fit.score, fit.fitAssessment, JSON.stringify(fit.reasons), fit.eligibilityStatus, fit.callStatus, fit.geographyAssessment, fit.triageAssessment, discoveryEvidence, opportunityType),
+      env.GRANTS_DB.prepare("INSERT INTO grant_opportunity_source_evidence (id, opportunity_id, discovery_engine, source_name, source_url, original_url, search_query, published_at, evidence_text, submitted_by_uid, first_seen_at, last_seen_at) VALUES (?, ?, 'user_submitted', ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(opportunity_id, source_url, discovery_engine) DO UPDATE SET source_name=excluded.source_name, search_query=COALESCE(excluded.search_query, grant_opportunity_source_evidence.search_query), published_at=COALESCE(excluded.published_at, grant_opportunity_source_evidence.published_at), evidence_text=COALESCE(excluded.evidence_text, grant_opportunity_source_evidence.evidence_text), last_seen_at=CURRENT_TIMESTAMP").bind(evidenceId, id, sourceName, sourceUrl, originalUrl, searchQuery || null, String(body.publishedAt || "").slice(0, 80) || null, evidenceText, claims.sub)
+    ]);
+    return json({ id, queued: true, verificationStatus: "unverified_lead", opportunityType, fitScore: fit.score, evidenceSaved: true, message: "Saved in the DBGS opportunity review queue. The issuer, eligibility and current call status remain unverified." }, 201);
+  } catch (error) {
+    const limited = isD1LimitError(error);
+    return json({ error: limited ? "D1 daily limit reached" : String(error.message || "Unable to save the opportunity lead.").slice(0, 300) }, limited ? 503 : 500);
+  }
+}
+async function submitFundraisingSource(request, env, claims) {
+  if (!env.GRANTS_DB) return json({ error: "The crawler source registry is not configured." }, 503);
+  let body;
+  try { const raw = await request.text(); if (new TextEncoder().encode(raw).byteLength > 10000) return json({ error: "Source registration exceeds the 10 KB limit." }, 413); body = JSON.parse(raw); }
+  catch { return json({ error: "Source registration must be valid JSON." }, 400); }
+  const name = String(body?.name || "").trim().slice(0, 250);
+  if (!name) return json({ error: "A source name is required." }, 400);
+  let url;
+  try { url = normalizeOpportunityUrl(String(body.url || "")); }
+  catch (error) { return json({ error: String(error.message || "A credential-free HTTPS source URL is required.").slice(0, 240) }, 400); }
+  const sourceType = String(body.sourceType || "donor").trim().slice(0, 80);
+  const region = String(body.region || "Africa").trim().slice(0, 100);
+  const focus = String(body.focus || "").trim().slice(0, 1000);
+  const id = await sha256Hex(url);
+  try {
+    await env.GRANTS_DB.prepare("INSERT INTO grant_source_registry (id, name, url, source_type, region, focus, status, submitted_by_uid, submitted_by_email, created_at, updated_at, last_status, items_found) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'pending', 0) ON CONFLICT(url) DO NOTHING").bind(id, name, url, sourceType, region, focus, claims.sub, String(claims.email || "").slice(0, 320)).run();
+    return json({ id, registered: true, status: "active", message: "Source registered for read-only scanning. It will be checked within the rotating source schedule; no application forms will be submitted." }, 201);
+  } catch (error) {
+    const limited = isD1LimitError(error);
+    return json({ error: limited ? "D1 daily limit reached" : String(error.message || "Unable to register the source.").slice(0, 300) }, limited ? 503 : 500);
+  }
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -651,6 +791,18 @@ export default {
     if (url.pathname === "/" || url.pathname === "/application" || url.pathname === "/application/" || url.pathname === "/application/drafts" || url.pathname.startsWith("/application/drafts/")) return handleApplicationPortal(request, env);
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ service: "irpa-grant-crawler", environment: env.IRPA_ENVIRONMENT || "local", storage: env.GRANTS_DB ? "configured" : "missing", ai: env.AI ? "configured" : "missing", identity: "firebase-id-token-verification-only", draftStorage: "cloudflare-d1", degraded: Boolean(lastD1QuotaReachedAt), degradedMessage: lastD1QuotaReachedAt ? D1_DEGRADED_MESSAGE : null, lastD1QuotaReachedAt });
+    }
+    if (request.method === "GET" && url.pathname === "/fundraising/sources") {
+      const token = String(request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      try { await verifyFirebaseIdToken(token, env, true); }
+      catch (error) { return json({ error: String(error.message || "An authorised crawler administrator must sign in.").slice(0, 300) }, 401); }
+      try {
+        const result = await env.GRANTS_DB.prepare("SELECT id, name, url, source_type, region, focus, status, created_at, updated_at, last_scanned_at, last_status, last_error, items_found FROM grant_source_registry ORDER BY created_at DESC LIMIT 100").all();
+        return json({ sources: result.results || [] });
+      } catch (error) {
+        const limited = isD1LimitError(error);
+        return json({ error: limited ? "D1 daily limit reached" : "Unable to retrieve registered sources." }, limited ? 503 : 500);
+      }
     }
     if (request.method === "GET" && url.pathname === "/opportunities") {
       const token = String(request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
@@ -661,7 +813,7 @@ export default {
     if (["/pipeline/calls", "/pipeline/evaluate", "/pipeline/stage", "/pipeline/evidence"].includes(url.pathname)) {
       return handleGrantPipelineRoute(request, env, url);
     }
-    if (request.method !== "POST" || !["/crawl", "/run", "/assistant/analyze", "/fundraising/search"].includes(url.pathname)) return json({ error: "Not found" }, 404);
+    if (request.method !== "POST" || !["/crawl", "/run", "/assistant/analyze", "/fundraising/search", "/fundraising/submit-lead", "/fundraising/submit-source"].includes(url.pathname)) return json({ error: "Not found" }, 404);
     if (url.pathname === "/run") {
       try {
         const token = String(request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
@@ -669,6 +821,14 @@ export default {
       } catch (error) {
         return json({ error: String(error.message || "Unauthorized").slice(0, 300) }, 401);
       }
+    } else if (url.pathname === "/fundraising/submit-lead") {
+      const token = String(request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      try { var leadClaims = await verifyFirebaseIdToken(token, env, false); }
+      catch (error) { return json({ error: String(error.message || "A valid sign-in is required.").slice(0, 300) }, 401); }
+    } else if (url.pathname === "/fundraising/submit-source") {
+      const token = String(request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      try { var sourceClaims = await verifyFirebaseIdToken(token, env, true); }
+      catch (error) { return json({ error: String(error.message || "An authorised crawler administrator must sign in.").slice(0, 300) }, 401); }
     } else if (url.pathname === "/fundraising/search") {
       const token = String(request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
       const expected = String(env.CRAWLER_CONTROL_TOKEN || "");
@@ -688,6 +848,8 @@ export default {
       if (expected.length < 32 || request.headers.get("authorization") !== "Bearer " + expected) return json({ error: "Unauthorized" }, 401);
     }
     try {
+      if (url.pathname === "/fundraising/submit-lead") return await submitFundraisingLead(request, env, leadClaims);
+      if (url.pathname === "/fundraising/submit-source") return await submitFundraisingSource(request, env, sourceClaims);
       if (url.pathname === "/fundraising/search") {
         let body; try { body = await request.json(); } catch { return json({ error: "Request body must be valid JSON." }, 400); }
         const extra = [body?.pillar, body?.theme].filter(value => typeof value === "string" && value.trim()).join(" ");
