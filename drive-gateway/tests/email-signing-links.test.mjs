@@ -203,7 +203,7 @@ test("failed resend preserves the previous active email-link token",async()=>{
       update:async(collection,id,patch,{ifVersion})=>{assert.equal(ifVersion,record._v);record={...record,...structuredClone(patch),_v:record._v+1};}
     },
     now:()=>NOW,
-    config:{appUrl:"https://irpa.example.org",emailLinkTtlDays:7},
+    config:{appUrl:"https://irpa.example.org",},
     sendInvitation:async()=>{throw new Error("SMTP unavailable")},
     logger:{error(){}}
   };
@@ -227,7 +227,7 @@ test("concurrent signer resends are serialized and the delivered token is the pe
       update:async(collection,id,patch,{ifVersion})=>{assert.equal(ifVersion,record._v);record={...record,...structuredClone(patch),_v:record._v+1};}
     },
     now:()=>NOW,
-    config:{appUrl:"https://irpa.example.org",emailLinkTtlDays:7},
+    config:{appUrl:"https://irpa.example.org",},
     sendInvitation:async invitation=>{sent.push(invitation);markSendStarted();await holdSend;},
     logger:{error(){}}
   };
@@ -327,7 +327,7 @@ test("parallel-mode signer can receive a resend without waiting for earlier sign
       update:async(collection,id,patch,{ifVersion})=>{assert.equal(ifVersion,record._v);record={...record,...structuredClone(patch),_v:record._v+1};}
     },
     now:()=>NOW,
-    config:{appUrl:"https://irpa.example.org",emailLinkTtlDays:7},
+    config:{appUrl:"https://irpa.example.org",},
     sendInvitation:async invitation=>{sent.push(invitation);},
     logger:{error(){}}
   };
