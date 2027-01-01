@@ -77,7 +77,11 @@ export function createPaymentSheetAuthoriserResolver({getFirestoreAdminAccessTok
   // Resolve only explicit Firebase UID fields or an explicit admin link for the ED.
   const directActors=currentEmployees.filter(row=>hasFirebaseUid(row,uid));
   const linkedEd=hasAdministratorUid(ed,uid)?[ed]:[];
-  const actorCandidates=[...new Map([...directActors,...linkedEd].map(row=>[rowUid(row),row])).values()];
+  // A current ED appointment explicitly linked to this administrator UID is
+  // the office-holder identity. Do not let a second departmental employee
+  // record for the same account downgrade or make that ED identity ambiguous.
+  const actorCandidates=linkedEd.length?linkedEd:
+   [...new Map(directActors.map(row=>[rowUid(row),row])).values()];
   if(actorCandidates.length!==1)throw fail("The signed-in UID does not resolve to one active Employee Register appointment. Identity reconciliation is required.",403,"PAYMENT_SHEET_AUTHORISER_APPOINTMENT_REQUIRED");
   const actor=actorCandidates[0],actorEmployeeUid=rowUid(actor),isExecutiveDirector=actorEmployeeUid===edUid;
   const registeredEmails=employeeEmails(actor);
@@ -135,7 +139,11 @@ export function createPaymentSheetAuthoriserUidResolver({getFirestoreAdminAccess
   const ed=eds[0],edUid=rowUid(ed);
   const directActors=currentEmployees.filter(row=>hasFirebaseUid(row,uid));
   const linkedEd=hasAdministratorUid(ed,uid)?[ed]:[];
-  const actorCandidates=[...new Map([...directActors,...linkedEd].map(row=>[rowUid(row),row])).values()];
+  // A current ED appointment explicitly linked to this administrator UID is
+  // the office-holder identity. Do not let a second departmental employee
+  // record for the same account downgrade or make that ED identity ambiguous.
+  const actorCandidates=linkedEd.length?linkedEd:
+   [...new Map(directActors.map(row=>[rowUid(row),row])).values()];
   if(actorCandidates.length!==1)throw fail("The assigned authoriser no longer resolves to one active Employee Register appointment.",403,"PAYMENT_SHEET_AUTHORISER_APPOINTMENT_REQUIRED");
   const actor=actorCandidates[0],employeeUid=rowUid(actor),isExecutiveDirector=employeeUid===edUid;
   const email=employeeEmails(actor)[0]||"";
