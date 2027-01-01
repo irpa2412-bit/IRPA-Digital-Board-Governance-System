@@ -158,3 +158,12 @@ The existing ED-only Approver Authorisation manager now supports a dedicated `PA
 1. Supply the exact approved IRPA Document Register layout for the final authorised output.
 2. Supply the authoritative Implementer and Finance delivery-recipient mapping (records/UIDs or approved routing groups). No recipient has been guessed or hard-coded.
 3. Complete the current-head focused CI, Signature Portal migration, email-link, Gateway security and portal-protection checks before declaring Stage 2 validation complete.
+
+## Owner-directed Payment Sheet lifetime correction — 2027-01-01
+
+The owner-directed lifetime correction applies only to confidential Payment Sheets:
+
+- Payee invitation links have no calendar expiry. They remain bound to one Payment Sheet and one signer row, use the existing 256-bit secret/hash verification, redeem once into the row-scoped session, and become unusable after signing, replacement, revocation or cancellation. Legacy `paymentInvitationExpiresAt` values are ignored and removed when the invitation is redeemed or reissued.
+- The authenticated requester retains access to signed rows, the signed PDFs, payment-particulars PDFs and the full sheet without a timed viewing cutoff. Gateway requester UID/document-owner checks remain mandatory. Older requester-expiry fields are ignored; historical records and audit events are not rewritten.
+- The separate authoriser read-only viewing window remains time-bounded from the final decision. Finance archive objects, hashes and audit history remain permanent and unchanged.
+- Owner-collection session expiry, authoriser session expiry, authentication, token format, signature evidence, row-level isolation, replacement/revocation and Finance controls are unchanged.

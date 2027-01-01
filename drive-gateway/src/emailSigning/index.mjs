@@ -24,7 +24,7 @@ export async function issueEmailSigningLink({ envelopeId, signerId, email, now =
       envelopeId: String(envelopeId),
       signerId: String(signerId),
       createdAt,
-      // Expiry is optional for existing general email-signing flows; payment sheets set a finite expiry.
+      // Invitation expiry is optional; any explicitly configured device-session expiry is checked separately.
       ...(expiry ? { expiresAt: expiry.toISOString() } : {}),
       status: "issued",
       attemptCount: 0,
@@ -60,7 +60,7 @@ export async function inspectEmailSigningLink({ token, envelope, signer, now = n
     throw new HttpError(401, "This signing link is unavailable. Contact the document owner for a new invitation.");
   }
   const tokenKind = sessionMatch ? "session" : "invitation";
-  const expiryValue = tokenKind === "session" ? sessionRecord?.expiresAt : signer?.paymentInvitationExpiresAt;
+  const expiryValue = tokenKind === "session" ? sessionRecord?.expiresAt : null;
   if (expiryValue) {
     const expiryTime = Date.parse(String(expiryValue));
     if (!Number.isFinite(expiryTime) || expiryTime <= new Date(now).getTime()) throw new HttpError(410, "This signing link has expired. Contact the document owner for a new invitation.");

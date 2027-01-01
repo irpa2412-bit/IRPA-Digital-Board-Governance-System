@@ -595,7 +595,7 @@ test("Executive Director and DIO aliases cannot use the legacy PDF preparation e
 });
 
 
-test("requester and authoriser access expires after 72 hours while Finance archive and audit remain permanent",async()=>{
+test("requester retains signed-sheet access after 72 hours while the authoriser viewing window still expires",async()=>{
  let clock=new Date("2027-01-01T09:00:00.000Z");
  const {meta,storage,service}=await setup(record({
   signers:[{signerId:"row-1",signerName:"Temporary Access Signer",email:"one@example.org",status:"SIGNED",confirmed:true,flagged:false,amount:100000,currency:"TZS",paymentMethod:"bank_account",signedStorageId:"signed-one",signedHash:HASH}]
@@ -604,9 +604,9 @@ test("requester and authoriser access expires after 72 hours while Finance archi
  assert.equal(decision.allDecided,true);
  const stored=await meta.get("paymentSheets",ID);
  const expiry="2027-01-04T09:00:00.000Z";
- assert.equal(stored.requesterAccessExpiresAt,expiry);
+ assert.equal(stored.requesterAccessExpiresAt,undefined,"new decisions do not set a requester access deadline");
  assert.equal(stored.authoriserAccessExpiresAt,expiry);
- assert.ok(stored.audit.some(event=>event.event==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRY_SET"&&event.financeArchiveRetained===true));
+ assert.ok(stored.audit.some(event=>event.event==="PAYMENT_SHEET_AUTHORISER_ACCESS_EXPIRY_SET"&&event.financeArchiveRetained===true));
  assert.ok(stored.signers[0].paymentArchive.storageId);
  const requester={uid:"requester-1"};
  const authoriser={uid:"ed-1",email:"ed@example.org"};
@@ -638,10 +638,13 @@ test("requester and authoriser access expires after 72 hours while Finance archi
  assert.equal(expiredTaskResponse.status,200);
  assert.equal((await expiredTaskResponse.json()).tasks.length,0,"the task list must hide completed rows at the exact expiry boundary");
  clock=new Date("2027-01-04T09:00:00.001Z");
- await assert.rejects(()=>service.requesterOverview({id:ID,actor:requester}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
- await assert.rejects(()=>service.getFullSheetAsset({id:ID,user:{uid:"requester-1"},asset:"compiled"}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
- await assert.rejects(()=>service.requesterSignedDocument({id:ID,signerId:"row-1",actor:requester}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
- await assert.rejects(()=>service.requesterPaymentDetailsDocument({id:ID,signerId:"row-1",actor:requester}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
+ const requesterTasksAfterWindow=await service.requesterTasks({actor:requester});
+ assert.equal(requesterTasksAfterWindow.length,1,"the authenticated requester retains the signed row after the former cutoff");
+ assert.equal(requesterTasksAfterWindow[0].requesterAccessExpiresAt,null);
+ await service.requesterOverview({id:ID,actor:requester});
+ await service.getFullSheetAsset({id:ID,user:{uid:"requester-1"},asset:"compiled"});
+ await service.requesterSignedDocument({id:ID,signerId:"row-1",actor:requester});
+ await service.requesterPaymentDetailsDocument({id:ID,signerId:"row-1",actor:requester});
  await assert.rejects(()=>service.authorisationDocument({id:ID,actor:authoriser,authority}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
  await assert.rejects(()=>service.authorisationDocumentPdf({id:ID,actor:authoriser,authority}),error=>error.code==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRED");
  const financeTasks=await service.financeTasks({actor:{uid:"finance-1"}});
@@ -652,7 +655,7 @@ test("requester and authoriser access expires after 72 hours while Finance archi
  const retained=await meta.get("paymentSheets",ID);
  assert.ok(await storage.get(retained.signers[0].paymentArchive.storageId));
  assert.ok(retained.audit.some(event=>event.event==="PAYMENT_SHEET_FINANCE_ARCHIVE_ROUTED"));
- assert.ok(retained.audit.some(event=>event.event==="PAYMENT_SHEET_TEMPORARY_ACCESS_EXPIRY_SET"));
+ assert.ok(retained.audit.some(event=>event.event==="PAYMENT_SHEET_AUTHORISER_ACCESS_EXPIRY_SET"));
 });
 
 test("Finance inbox tracks only Gateway-authorised archived rows and does not reveal payee particulars",async()=>{
