@@ -536,7 +536,7 @@ test("payee cannot change the payer-selected method through direct Gateway reque
  await meta.create("paymentSheets","PAY-DIRECT-12345678",{
   id:"PAY-DIRECT-12345678",documentType:"PAYMENT_SHEET",requesterUid:"payer-uid",documentOwnerUid:"payer-uid",
   ownerCollectionEmail:"payer@example.org",confidentialityDeclaration:{accepted:true},paymentMethod:"requester_selected_per_payee",audit:[],
-  signers:[{signerId:"payee-row",uid:"payee-uid",email:"payee@example.org",status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",particularsMode:"signer",particularsCiphertext:null,particularsVersion:0,emailLinkStatus:"issued",tokenHash:sha256Hex(Buffer.from(tokenSecret)),emailHash:sha256Hex(Buffer.from("payee@example.org")),paymentInvitationExpiresAt:new Date(Date.now()+60*60*1000).toISOString(),emailLinkTokenHistory:[],emailLinkSessions:[]}]
+  signers:[{signerId:"payee-row",uid:"payee-uid",email:"payee@example.org",status:"PENDING",invitationStatus:"SENT",paymentMethod:"bank_account",particularsMode:"signer",particularsCiphertext:null,particularsVersion:0,emailLinkStatus:"issued",tokenHash:sha256Hex(Buffer.from(tokenSecret)),emailHash:sha256Hex(Buffer.from("payee@example.org")),emailLinkTokenHistory:[],emailLinkSessions:[]}]
  });
  const ctx={
   firestore:meta,storage,
@@ -672,7 +672,7 @@ test("signed Payment Sheets stay visible in the authenticated requester inbox an
   id:"test-sheet-12345678",documentType:"PAYMENT_SHEET",requesterUid:"requester-1",documentOwnerUid:"requester-1",
   requesterEmail:"requester@example.org",ownerCollectionEmail:"requester@example.org",
   title:"Field allowance",period:"December 2026",status:"IN_PROGRESS",authoriserStatus:"NOT_ASSIGNED",
-  requesterAccessExpiresAt:null,audit:[],
+  audit:[],
   signers:[
    {signerId:"row-one",signerName:"Payee One",status:"SIGNED",confirmed:true,flagged:false,signedAt:"2026-12-31T10:00:00.000Z",signedStorageId:stored.id,signedHash,requesterNotice:{status:"FAILED",attempts:1,lastAttemptAt:"2026-12-31T10:00:01.000Z",lastErrorCode:"SMTP_TEMPORARY_FAILURE"}},
    {signerId:"row-two",signerName:"Payee Two",status:"SENT",confirmed:false,flagged:false}
