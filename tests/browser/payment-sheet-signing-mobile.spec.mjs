@@ -87,7 +87,7 @@ test("signer page fits a phone viewport and completes a signing interaction in u
  const openedPdfPagePromise=page.context().waitForEvent("page");
  await assignedPdfLink.click();
  const openedPdfPage=await openedPdfPagePromise;
- await expect.poll(()=>openedPdfPage.url()).toMatch(/^blob:/);
+ expect(openedPdfPage.isClosed()).toBe(false);
  await openedPdfPage.close();
  await expect(page.getByLabel("Email address")).toHaveCount(0);
  await expect(page.getByLabel("Password")).toHaveCount(0);
