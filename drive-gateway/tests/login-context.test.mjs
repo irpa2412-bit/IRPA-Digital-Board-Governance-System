@@ -182,3 +182,29 @@ test("login context recognises an explicit Administrator-to-Employee identity li
   assert.equal(result.employee.uid, "PCU-IRPA-ED-0001");
   assert.ok(result.authorities.some(item => item.role === "Executive Director" && item.source === "Employee Register"));
 });
+
+test("login context route queries Employee Register authUid and userUid identity links", async () => {
+  const calls = [];
+  const route = createLoginContextRoute({
+    authenticateFirebaseRequest: async () => ({ user_id: "firebase-ed-uid", email: "daniel@example.test" }),
+    getFirestoreAdminAccessToken: async () => "server-token",
+    getFirestoreDocument: async (_env, path) => path === "adminProfiles/firebase-ed-uid"
+      ? document("adminProfiles/firebase-ed-uid", { active: false }) : null,
+    getFirestoreDocumentsByField: async (_env, collection, field, value) => {
+      calls.push({ collection, field, value });
+      if (collection === "employees" && field === "authUid" && value === "firebase-ed-uid")
+        return [document("employees/ed-pcu-record", { uid: "PCU-IRPA-ED-0001", authUid: "firebase-ed-uid", status: "Active", role: "Executive Director" })];
+      return [];
+    },
+    firestoreDocumentToPlain: plain,
+    json: (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }),
+    corsHeaders: () => ({})
+  });
+  const response = await route(new Request("https://gateway.test/api/auth/login-context", { method: "POST" }), {});
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.identityResolution, "UID");
+  assert.equal(body.employee.uid, "PCU-IRPA-ED-0001");
+  assert.ok(body.authorities.some(item => item.role === "Executive Director" && item.source === "Employee Register"));
+  assert.ok(calls.some(item => item.field === "authUid" && item.value === "firebase-ed-uid"));
+});

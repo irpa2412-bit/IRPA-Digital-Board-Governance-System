@@ -202,3 +202,23 @@ test("delegated authoriser uses the Firebase UID while delegation remains bound 
  assert.equal(result.employeeRegisterUid,"PCU-DIO-0002");
  assert.equal(result.authorityRole,"ED Delegate");
 });
+
+test("authoriser email assignment returns the linked Firebase UID, not the Employee Register identifier",async()=>{
+ const employees=[
+  employee("PCU-ED-0001","Executive Director",{administratorUid:"ed-1",email:"ed@example.org"}),
+  employee("PCU-DIO-0002","Programme Officer",{authUid:"alternate-1",email:"alternate@example.org"})
+ ];
+ const delegations=[delegated({employeeUid:"PCU-DIO-0002",edUid:"PCU-ED-0001"})];
+ const resolveEmail=createPaymentSheetAuthoriserEmailResolver({
+  getFirestoreAdminAccessToken:async()=>"token",
+  getFirestoreDocumentsByField:async(collection,field,value)=>{
+   const rows=collection==="employees"?employees:collection==="approverDelegations"?delegations:[];
+   return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+data.uid}));
+  },
+  firestoreDocumentToPlain:raw=>raw?.data||raw,now:()=>NOW
+ });
+ const ed=await resolveEmail("ed@example.org");
+ assert.equal(ed.authorised,true);assert.equal(ed.uid,"ed-1");assert.equal(ed.edUid,"PCU-ED-0001");
+ const delegate=await resolveEmail("alternate@example.org");
+ assert.equal(delegate.authorised,true);assert.equal(delegate.uid,"alternate-1");assert.equal(delegate.edUid,"PCU-ED-0001");
+});

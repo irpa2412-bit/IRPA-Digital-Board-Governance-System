@@ -23,11 +23,11 @@ function appointmentTitle(appointment,row){return clean(appointment?.title||appo
 function rowUid(row){return clean(row?.uid||row?.employeeUid||row?.id);}
 function hasFirebaseUid(row,uid){const expected=clean(uid);return Boolean(expected)&&[row?.uid,row?.authUid,row?.userUid,row?.firebaseUid,row?.id].some(value=>clean(value)===expected);}
 function hasAdministratorUid(row,uid){const expected=clean(uid);return Boolean(expected)&&[row?.administratorUid,row?.adminUid,row?.linkedAdministratorUid].some(value=>clean(value)===expected);}
-function accountUid(row,{allowAdministratorLink=false}={}){return clean(row?.authUid||row?.userUid||row?.firebaseUid||(allowAdministratorLink?(row?.administratorUid||row?.adminUid||row?.linkedAdministratorUid):"")||row?.uid||row?.id);}
+function accountUid(row,{allowAdministratorLink=false}={}){const legacyUid=row?.pcuUid&&clean(row.uid)===clean(row.pcuUid)?"":row?.uid;return clean(row?.authUid||row?.userUid||row?.firebaseUid||(allowAdministratorLink?(row?.administratorUid||row?.adminUid||row?.linkedAdministratorUid):"")||legacyUid);}
 function employeeEmails(row){
  return [...new Set(["email","workEmail","primaryEmail","officialEmail","institutionalEmail","contactEmail","emailAddress"].map(key=>emailNormalized(row?.[key])).filter(value=>/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value)))];
 }
-function unwrap(raw,convert){const value=convert(raw);if(!value||typeof value!=="object")return null;return {...value,uid:rowUid(value)||String(raw?.name||"").split("/").pop()};}
+function unwrap(raw,convert){const value=convert(raw);if(!value||typeof value!=="object")return null;const documentId=String(raw?.name||"").split("/").pop()||"";return {...value,id:clean(value.id)||documentId,uid:rowUid(value)||documentId};}
 function validDelegation(grant,{uid,edUid,appointment,now}){
  const status=clean(grant?.status).toUpperCase(),type=clean(grant?.grantType||"APPROVER").toUpperCase(),portal=clean(grant?.portal).toUpperCase();
  const documentTypes=Array.isArray(grant?.docTypes)?grant.docTypes.map(value=>clean(value).toUpperCase()):[];
