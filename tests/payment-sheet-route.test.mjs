@@ -105,7 +105,7 @@ test("payee links remain login-free and authoriser links open through authentica
  const payee=readFileSync(new URL("../src/pages/PaymentSheetSigningPage.jsx",import.meta.url),"utf8");
  const authoriser=readFileSync(new URL("../src/pages/PaymentSheetAuthoriserPage.jsx",import.meta.url),"utf8");
  const inbox=readFileSync(new URL("../src/pages/PaymentSheetAuthorisationInbox.jsx",import.meta.url),"utf8");
- assert.ok(app.includes("return <EmailSigningReadOnlyPage token={emailSigningToken}/>"));
+ assert.ok(app.includes('if(activeEmailSigningToken)return <EmailSigningReadOnlyPage token={activeEmailSigningToken} onAuthoriserOpened={consumeEmailSigningLink} onExit={closeEmailSigningLink}/>'));
  assert.ok(emailPage.includes('route?.mode==="signer"'));
  assert.ok(emailPage.includes('route?.mode==="authoriser"'));
  assert.ok(emailPage.includes('<PaymentSheetAuthoriserPage sheetId={route.sheetId}/>'));
