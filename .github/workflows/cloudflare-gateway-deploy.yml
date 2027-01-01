@@ -276,6 +276,7 @@ jobs:
           npm run build
 
       - name: Recheck rollback state immediately before Gateway deployment
+        id: predeploy
         if: steps.preflight.outputs.already_rolled_back != 'true'
         env:
           GIT_SHA: ${{ github.sha }}
@@ -288,13 +289,19 @@ jobs:
           const fs = require("node:fs");
           const h = JSON.parse(fs.readFileSync("/tmp/gateway-predeploy-health.json", "utf8"));
           if (h.ok !== true || h.environment === "staging" || !h.commit) throw new Error("GATEWAY_PREDEPLOY_HEALTH_INVALID");
-          if (h.commit === process.env.GIT_SHA && h.documentPathwayV2Enabled === false) {
-            throw new Error("RELEASE_ALREADY_ROLLED_BACK; refusing queued Gateway re-enable.");
-          }
-          if (h.commit === process.env.GIT_SHA &&
-              (h.documentPathwayV2Enabled !== false || h.documentPathwayV2Mode !== "disabled" || h.documentPathwayV2CanaryCount !== 0)) {
+          if (h.commit === process.env.GIT_SHA) {
+            if (h.documentPathwayV2Enabled === false &&
+                h.documentPathwayV2Mode === "disabled" &&
+                h.documentPathwayV2CanaryCount === 0) {
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "already_rolled_back=true\\n");
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+                "### Gateway deployment result\\n- Status: skipped safely (this exact commit is already rolled back)\\n- V2: disabled\\n- Canary UIDs: 0\\n- No production Worker deployment was performed.\\n");
+              console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},expected:{commit:process.env.GIT_SHA,V2:false,mode:"disabled",canaryCount:0},action:"safe-no-op-already-rolled-back"}));
+              process.exit(0);
+            }
             throw new Error("GATEWAY_PREDEPLOY_STATE_MISMATCH");
           }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "already_rolled_back=false\\n");
           console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},expected:{commit:process.env.GIT_SHA,V2:false,mode:"disabled",canaryCount:0},action:"proceed"}));
           NODE
 
