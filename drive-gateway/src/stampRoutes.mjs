@@ -175,6 +175,7 @@ async function cleanupFixture(ctx,user,documentId){
   const refs=[document.storageReference,document.stampOriginalStorageRef,
     ...(Array.isArray(document.stampHistoryStorageRefs)?document.stampHistoryStorageRefs:[]),
     document.fileId?{provider:"drive",fileId:document.fileId}:null,
+    document.workbookFileId?{provider:"drive",fileId:document.workbookFileId}:null,
     document.primaryStorageId?legacyStorageReference(storageReferences(ctx),document.primaryStorageId,document.storageProvider):null,
     document.stampOriginalStorageId?legacyStorageReference(storageReferences(ctx),document.stampOriginalStorageId,document.stampOriginalStorageProvider):null,
     ...(Array.isArray(document.archives)?document.archives.map(item=>item?.id?{provider:"drive",fileId:item.id}:null):[])];
