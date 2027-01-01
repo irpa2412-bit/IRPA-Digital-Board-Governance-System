@@ -186,10 +186,12 @@ test("authoriser link establishes the selected Employee Register authority and f
  assert.ok(page.includes("Gateway login and current authority confirmed"),"the same invitation proceeds only after Gateway session confirmation");
 });
 
-test("non-owner requester links do not expose the requester register or display the payer-only error",()=>{
+test("non-owner requester links stay isolated from ED authorisation and do not expose the requester register",()=>{
  const page=readFileSync(new URL("../src/pages/PaymentSheetRequesterPage.jsx",import.meta.url),"utf8");
  assert.ok(page.includes('data.code==="PAYMENT_SHEET_OWNER_REQUIRED"'));
- assert.ok(page.includes('window.location.replace("/")'),"non-creators return to the ordinary application entrypoint");
+ assert.ok(page.includes("This secure link opens the requester register only"),"a non-owner sees a requester-specific access explanation");
+ assert.ok(page.includes("It does not open the Executive Director or ED-delegate authorisation declaration"),"a requester link cannot silently redirect into ED authorisation");
+ assert.ok(!page.includes('window.location.replace("/")'),"a non-owner is not redirected into the ordinary portal where ED authorisation may open");
  assert.ok(page.includes("if(notRequester)return null"),"the requester register is not rendered for another user's sheet");
  const portal=readFileSync(new URL("../src/pages/SignaturePlatformWithUpload.jsx",import.meta.url),"utf8");
  assert.ok(portal.includes('url.searchParams.delete("paymentRequesterSheet")'));
