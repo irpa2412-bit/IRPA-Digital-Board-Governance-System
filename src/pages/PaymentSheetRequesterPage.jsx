@@ -6,8 +6,8 @@ import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 const panel={width:"calc(100% - 24px)",maxWidth:900,boxSizing:"border-box",margin:"12px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
 
-export default function PaymentSheetRequesterPage({sheetId=""}){
- const [record,setRecord]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(""),[authoriserEmail,setAuthoriserEmail]=useState(""),[authoriserReason,setAuthoriserReason]=useState(""),[authoriserBusy,setAuthoriserBusy]=useState(false) ,[authoriserMessage,setAuthoriserMessage]=useState(""),[selectedSignerIds,setSelectedSignerIds]=useState([]);
+export default function PaymentSheetRequesterPage({sheetId="",onRegisterOpened,onClose}){
+ const [record,setRecord]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(""),[authoriserEmail,setAuthoriserEmail]=useState(""),[authoriserReason,setAuthoriserReason]=useState(""),[authoriserBusy,setAuthoriserBusy]=useState(false) ,[authoriserMessage,setAuthoriserMessage]=useState(""),[selectedSignerIds,setSelectedSignerIds]=useState([]),[notRequester,setNotRequester]=useState(false);
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/+$/,"");
  const refresh=useCallback(async()=>{
   setLoading(true);setError("");
@@ -17,11 +17,16 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
    const token=await current.getIdToken(true);
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/manage",{headers:{Authorization:"Bearer "+token,Accept:"application/json"},credentials:"omit",cache:"no-store"});
    const data=await response.json().catch(()=>({}));
+   if(response.status===403&&data.code==="PAYMENT_SHEET_OWNER_REQUIRED"){
+    setRecord(null);setError("");setNotRequester(true);
+    window.location.replace("/");
+    return;
+   }
    if(!response.ok||data.ok!==true)throw new Error(data.error||"This payment-sheet register is restricted to its authenticated requester.");
-   setRecord(data);setAuthoriserEmail(String(data.authoriserEmail||""));
+   setRecord(data);setAuthoriserEmail(String(data.authoriserEmail||""));onRegisterOpened?.();
   }catch(e){setError(e?.message||"The requester payment-sheet register is unavailable.");}
   finally{setLoading(false);}
- },[gateway,sheetId]);
+ },[gateway,sheetId,onRegisterOpened]);
  useEffect(()=>{
   let active=true;
   const unsubscribe=onAuthStateChanged(auth,current=>{
@@ -90,13 +95,14 @@ export default function PaymentSheetRequesterPage({sheetId=""}){
    link.href=url;link.download=kind==="signed"?"IRPA-signed-payment-document.pdf":"IRPA-payment-particulars.pdf";document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   }catch(e){setError(e?.message||"The requester document could not be downloaded.");}
  };
+ if(notRequester)return null;
  return <main style={panel} data-payment-sheet-requester-page="true">
-  <h2>Payment Sheet — requester register</h2>
+  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><h2 style={{margin:0}}>Payment Sheet — requester register</h2><button type="button" aria-label="Close Payment Sheet requester register" onClick={()=>onClose?.()} style={{...button,background:"var(--surface-raised)",color:"var(--text)",border:"1px solid var(--border)"}}>Close</button></div>
   {loading&&<p role="status">Loading requester signing progress…</p>}
   {error&&<p role="alert">{error}</p>}
   {record&&<>
    <h3>{record.title} · {record.period}</h3>
-   <p>Signing status: <strong>{record.status}</strong></p>
+   <p>Signing status: <strong>{record.status}</strong></p>{record.requesterAccessExpiresAt&&<p role="note">Temporary requester viewing access expires {new Date(record.requesterAccessExpiresAt).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam",dateStyle:"medium",timeStyle:"short"})} (East Africa time). The Finance archive is retained permanently after this access expires.</p>}
    <p>Authoriser: <strong>{record.authoriserStatus==="ASSIGNED"?record.authoriserEmail:"No authoriser"}</strong></p>
    {record.canReassignAuthoriser&&<section aria-label="Select a Payment Sheet authoriser" style={{margin:"12px 0",padding:12,border:"1px solid var(--border)",borderRadius:8}}>
     <h3 style={{marginTop:0}}>Select authoriser</h3>

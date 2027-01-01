@@ -7,6 +7,7 @@ import {
 } from "../firebase/auth";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 import {getMySignatureProfile} from "../firebase/signaturePlatform";
+import {resolveAuthenticatedLoginContext,getAccessAuthoritySession,selectAccessAuthoritySession} from "../firebase/data";
 
 const panel={width:"calc(100% - 24px)",maxWidth:980,boxSizing:"border-box",margin:"12px auto",padding:16,border:"1px solid var(--border)",borderRadius:12,background:"var(--surface-raised)",color:"var(--text)"};
 const button={padding:"10px 14px",border:0,borderRadius:7,background:"#174a78",color:"#fff",fontWeight:700,cursor:"pointer"};
@@ -14,8 +15,9 @@ const input={width:"100%",boxSizing:"border-box",padding:10,border:"1px solid va
 const ACCESS_DECLARATION_VERSION="IRPA-PAYMENT-SHEET-AUTHORISER-ACCESS-1.0";
 const ACCESS_DECLARATION_TEXT="I confirm that I am entering the Payment Sheet authorisation category as the selected Executive Director or current ED delegate. I understand that the Gateway verifies my signed-in identity and current authority before opening this confidential document or accepting a decision.";
 const terminalStatuses=new Set(["AUTHORISED","REJECTED","PARTIALLY_AUTHORISED"]);
+const selectedAuthoritySessionHeader=()=>{try{const id=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim();return id?{"x-irpa-access-session":id}:{}}catch{return{}}};
 
-export default function PaymentSheetAuthoriserPage({sheetId=""}){
+export default function PaymentSheetAuthoriserPage({sheetId="",onDocumentOpened,onExit}){
  sheetId=String(sheetId||"").trim();
  const validSheetId=/^[A-Za-z0-9_-]{8,80}$/.test(sheetId);
  const [authReady,setAuthReady]=useState(false),[user,setUser]=useState(null),[showLogin,setShowLogin]=useState(false);
@@ -25,6 +27,10 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
  const [sheet,setSheet]=useState(null),[rows,setRows]=useState([]),[pdfUrl,setPdfUrl]=useState("");
  const [signatureProfile,setSignatureProfile]=useState(null),[signatureProfileError,setSignatureProfileError]=useState("");
  const [declarationRequired,setDeclarationRequired]=useState(false);
+ const [authorityOptions,setAuthorityOptions]=useState([]);
+ const [selectedAuthorityRole,setSelectedAuthorityRole]=useState("");
+ const [authorityProfileName,setAuthorityProfileName]=useState("");
+ const [authorityLoading,setAuthorityLoading]=useState(false),[authorityBusy,setAuthorityBusy]=useState(false),[authoritySessionReady,setAuthoritySessionReady]=useState(false),[authorityError,setAuthorityError]=useState("");
  const [decision,setDecision]=useState(""),[reason,setReason]=useState(""),[complete,setComplete]=useState(false),[reloadCount,setReloadCount]=useState(0);
  const gateway=String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
 
@@ -33,9 +39,43 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
   return()=>unsubscribe();
  },[]);
  useEffect(()=>()=>{if(pdfUrl)URL.revokeObjectURL(pdfUrl);},[pdfUrl]);
+ useEffect(()=>{
+  if(!authReady||!user?.uid)return;
+  let cancelled=false;
+  const loadAuthorities=async()=>{
+   setAuthorityLoading(true);setAuthorityError("");
+   try{
+    const [loginContext,session]=await Promise.all([
+     resolveAuthenticatedLoginContext(),
+     getAccessAuthoritySession().catch(()=>null)
+    ]);
+    const employeeAuthorities=(Array.isArray(loginContext?.authorities)?loginContext.authorities:[])
+     .filter(entry=>entry?.active!==false&&String(entry?.source||"").trim()==="Employee Register"&&String(entry?.role||"").trim());
+    const roleNames=[...new Set(employeeAuthorities.map(entry=>String(entry.role||"").trim()))].sort();
+    const employeeProfile=loginContext?.employee||null;
+    const options=roleNames.map(role=>({role,entry:employeeAuthorities.find(entry=>String(entry?.role||"").trim()===role)}));
+    if(!cancelled)setAuthorityProfileName(String(employeeProfile?.name||employeeProfile?.fullName||employeeProfile?.displayName||"").trim());
+    if(cancelled)return;
+    setAuthorityOptions(options);
+    const currentRole=String(session?.authorityRole||"").trim();
+    if(currentRole&&options.some(option=>option.role===currentRole)){
+     setSelectedAuthorityRole(currentRole);
+     setAuthoritySessionReady(true);
+    }else{
+     setSelectedAuthorityRole(options.some(option=>option.role==="Executive Director")?"Executive Director":options.length===1?options[0].role:"");
+     setAuthoritySessionReady(false);
+    }
+    if(!options.length)setAuthorityError("No active Employee Register authority is linked to this account. Payment Sheet access is limited to the current Executive Director or an active ED delegate.");
+   }catch(error){
+    if(!cancelled)setAuthorityError(error?.message||"The current Employee Register authority could not be loaded.");
+   }finally{if(!cancelled)setAuthorityLoading(false);}
+  };
+  void loadAuthorities();
+  return()=>{cancelled=true;};
+ },[authReady,user?.uid]);
 
  useEffect(()=>{
-  if(!authReady||!user||!validSheetId||!gateway)return;
+  if(!authReady||!user||!validSheetId||!gateway||!authoritySessionReady||!selectedAuthorityRole)return;
   let cancelled=false;
   const run=async()=>{
    setLoading(true);setError("");setNotice("");
@@ -51,7 +91,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
     const current=auth.currentUser;
     if(!current?.uid)throw new Error("Sign in with the assigned IRPA account before opening this Payment Sheet.");
     const idToken=await current.getIdToken(true);
-    return fetch(gateway+path,{...options,headers:{...(options.headers||{}),Authorization:"Bearer "+idToken,Accept:"application/json"},credentials:"omit",cache:"no-store"});
+    return fetch(gateway+path,{...options,headers:{...(options.headers||{}),Authorization:"Bearer "+idToken,Accept:"application/json",...selectedAuthoritySessionHeader()},credentials:"omit",cache:"no-store"});
    };
    try{
     const opened=await authenticatedFetch("/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser/open");
@@ -74,13 +114,30 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
     const blob=new Blob([pdfBytes],{type:"application/pdf"}),objectUrl=URL.createObjectURL(blob);
     if(cancelled){URL.revokeObjectURL(objectUrl);return;}
     setPdfUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return objectUrl;});
+    onDocumentOpened?.();
    }catch(e){if(!cancelled){setSignatureProfile(null);setSignatureProfileError(e?.message||"The authoriser document could not be opened.");setError(e?.message||"The authoriser document could not be opened.");}}
    finally{if(!cancelled)setLoading(false);}
   };
   void run();
   return()=>{cancelled=true;};
- },[authReady,user,validSheetId,gateway,sheetId,reloadCount]);
+ },[authReady,user,validSheetId,gateway,sheetId,reloadCount,authoritySessionReady,selectedAuthorityRole,onDocumentOpened]);
 
+ const confirmAccessAuthority=async()=>{
+  if(!selectedAuthorityRole){setAuthorityError("Select your current Executive Director or ED-delegated Employee Register authority.");return;}
+  setAuthorityBusy(true);setAuthorityError("");setError("");setNotice("");
+  try{
+   const current=auth.currentUser;
+   if(!current?.uid)throw new Error("Sign in to IRPA-DBGS before selecting an access authority.");
+   const session=await selectAccessAuthoritySession(selectedAuthorityRole);
+   if(session?.uid!==current.uid||session?.authorityRole!==selectedAuthorityRole)throw new Error("The Gateway did not verify the selected authority for this signed-in account.");
+   setAuthoritySessionReady(true);
+   setNotice("Selected access authority verified: "+selectedAuthorityRole+". Opening this same Payment Sheet.");
+  }catch(error){
+   setAuthoritySessionReady(false);
+   setAuthorityError(error?.message||"The selected Payment Sheet authority could not be verified.");
+  }finally{setAuthorityBusy(false);}
+ };
+ const selectedAuthorityEntry=authorityOptions.find(option=>option.role===selectedAuthorityRole)?.entry||null;
  const signIn=async event=>{
   event.preventDefault();setAuthBusy(true);setAuthError("");
   try{await loginWithEmail(email,password);setPassword("");}
@@ -105,7 +162,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
    const current=auth.currentUser;if(!current?.uid)throw new Error("Sign in before accepting the access declaration.");
    const idToken=await current.getIdToken(true);
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser/access-declaration",{
-    method:"POST",headers:{"Authorization":"Bearer "+idToken,"content-type":"application/json","Accept":"application/json"},
+    method:"POST",headers:{"Authorization":"Bearer "+idToken,"content-type":"application/json","Accept":"application/json",...selectedAuthoritySessionHeader()},
     body:JSON.stringify({accepted:true,version:ACCESS_DECLARATION_VERSION,text:ACCESS_DECLARATION_TEXT}),credentials:"omit",cache:"no-store"
    });
    const data=await response.json().catch(()=>({}));
@@ -125,7 +182,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
    const current=auth.currentUser;if(!current?.uid)throw new Error("Your authenticated authoriser session is required.");
    const idToken=await current.getIdToken(true);
    const response=await fetch(gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authorisation",{
-    method:"POST",headers:{"Authorization":"Bearer "+idToken,"content-type":"application/json","Accept":"application/json"},
+    method:"POST",headers:{"Authorization":"Bearer "+idToken,"content-type":"application/json","Accept":"application/json",...selectedAuthoritySessionHeader()},
     body:JSON.stringify({decisions:[{signerId:row.signerId,decision,reason:reason.trim()}]}),
     credentials:"omit",cache:"no-store"
    });
@@ -167,7 +224,20 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
 
  return <main style={panel} data-payment-sheet-authoriser-page="true">
   <h2>Authoriser review — confidential Payment Sheet</h2>
-  <p>Signed in as <strong>{user.email||user.uid}</strong>. The Gateway rechecks your current ED/delegation authority before every document read and decision.</p>
+  <p>Profile: <strong>{authorityProfileName||user.displayName||user.email||user.uid}</strong> · Selected authority: <strong>{selectedAuthorityRole||"Not selected"}</strong>. The Gateway rechecks this UID and current ED/delegation authority before every document read and decision.</p>
+  {authorityLoading&&<p role="status">Loading active Employee Register authorities…</p>}
+  {authorityError&&<p role="alert">{authorityError}</p>}
+  {!authorityLoading&&!authoritySessionReady&&<section data-payment-sheet-authority-selector="true" style={{border:"1px solid var(--border)",borderRadius:8,padding:12,margin:"12px 0"}}>
+   <h3 style={{marginTop:0}}>Select your Payment Sheet access authority</h3>
+   <p>Choose your current Executive Director capacity or the Employee Register role covered by an active ED-issued Payment Sheet delegation. Board-only capacities cannot authorise this document.</p>
+   <label htmlFor="payment-sheet-access-authority">Access authority</label>
+   <select id="payment-sheet-access-authority" value={selectedAuthorityRole} onChange={event=>{setSelectedAuthorityRole(event.target.value);setAuthoritySessionReady(false);setAuthorityError("");}} style={input} disabled={authorityBusy||!authorityOptions.length}>
+    <option value="">Select an active Employee Register authority</option>
+    {authorityOptions.map(option=><option key={option.role} value={option.role}>{option.role}</option>)}
+   </select>
+   <button type="button" style={{...button,marginTop:10}} onClick={confirmAccessAuthority} disabled={authorityBusy||!selectedAuthorityRole||!authorityOptions.length}>{authorityBusy?"Verifying authority…":"Continue with selected authority"}</button>
+  </section>}
+  {authoritySessionReady&&<p role="status">Verified access authority: <strong>{selectedAuthorityRole}</strong></p>}
   {error&&<p role="alert" style={{color:"var(--error,var(--text))"}}>{error}</p>}
   {notice&&<p role="status">{notice}</p>}
   {signatureProfileError&&<p role="status">{signatureProfileError}</p>}
@@ -196,6 +266,7 @@ export default function PaymentSheetAuthoriserPage({sheetId=""}){
     <button type="button" style={{...button,marginTop:8}} onClick={submitDecision} disabled={busy||!decision||!signatureProfile}>{busy?"Recording…":decision==="REJECTED"?"CONFIRM MY SIGNATURE AND REJECT":"CONFIRM MY SIGNATURE AND AUTHORIZE"}</button>
    </section>}
   </section>}
-  <button type="button" style={{...button,background:"var(--surface-raised)",color:"var(--text)",border:"1px solid var(--border)",marginTop:14}} onClick={()=>logout()} disabled={busy}>Sign out</button>
+  {onExit&&<button type="button" style={{...button,background:"var(--surface-raised)",color:"var(--text)",border:"1px solid var(--border)",marginTop:14,marginRight:8}} onClick={onExit} disabled={busy}>Return to IRPA Dashboard</button>}
+  <button type="button" style={{...button,background:"var(--surface-raised)",color:"var(--text)",border:"1px solid var(--border)",marginTop:14}} onClick={()=>{onExit?.();void logout();}} disabled={busy}>Sign out</button>
  </main>;
 }
