@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolvePaymentEmailSigningRoute } from "../src/utils/paymentSheetEmailRoute.mjs";
-import { resolvePaymentSheetRoute, buildPaymentRequesterRouteUrl } from "../src/utils/signature/paymentSheetRoute.mjs";
+import { resolvePaymentSheetRoute, buildPaymentRequesterRouteUrl, shouldOpenPaymentSheetRequesterEntry } from "../src/utils/signature/paymentSheetRoute.mjs";
 
 test("ordinary Signature Portal navigation keeps the existing workspace",()=>{
  assert.equal(resolvePaymentSheetRoute("?portal=Signature%20Platform"),null);
@@ -127,6 +127,43 @@ test("payee links remain login-free and authoriser links open through authentica
  assert.match(authoriser,/authoriser\/access-declaration/);
  assert.ok(inbox.includes('sheetId?gateway+"/api/payment-sheets/"+encodeURIComponent(sheetId)+"/authoriser/open"'));
  assert.ok(payee.includes("Authorization:\"Bearer \"+idToken"),"the requester/owner collection still requires Firebase authentication");
+});
+
+
+test("authenticated requester deep links bypass only the application-shell authority selector",()=>{
+ const search="?portal=Signature%20Platform&paymentRequesterSheet=PAY-fa164898-0ef2-474c-8a05-0022ff69297b";
+ const context={user:{uid:"requester-uid"},profile:{uid:"requester-uid",authorizationType:"member"},invitationState:null};
+ assert.equal(shouldOpenPaymentSheetRequesterEntry(search,context),true,
+  "a signed-in registered requester must reach the requester route without choosing an unrelated operating authority");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry(search,{...context,user:null}),false,
+  "Firebase authentication remains mandatory");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry(search,{...context,profile:null}),false,
+  "the application profile must finish resolving before the requester route mounts");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry(search,{...context,profile:{authorizationType:"signer"}}),false,
+  "external signer sessions cannot be redirected into the requester workflow");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry(search,{...context,invitationState:"PASSWORD_SETUP_PENDING"}),false,
+  "pending invitation activation retains its dedicated completion path");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry("?paymentOwnerSheet=PAY-fa164898-0ef2-474c-8a05-0022ff69297b",context),false,
+  "owner collection links do not enter the requester route");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry(search+"&paymentOwnerSheet=PAY-fa164898-0ef2-474c-8a05-0022ff69297b",context),false,
+  "ambiguous payment routes fail closed");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry(search+"&gatewayToken=explicit-signing-token",context),false,
+  "an explicit Gateway signing invitation keeps its own route");
+});
+
+test("the root application dispatches requester deep links before mounting the authority-gated Shell",()=>{
+ const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
+ const accessDenied=app.indexOf("if(!profile)return <AccessDenied");
+ const requesterDispatch=app.indexOf("if(shouldOpenPaymentSheetRequesterEntry(window.location.search,{user,profile,invitationState}))return <SignaturePlatformWithUpload/>;");
+ const gatewaySigningDispatch=app.indexOf("if(gatewaySigningToken)return <GatewaySigningPortal token={gatewaySigningToken}/>");
+ const shellDispatch=app.indexOf("return <Shell buttonFeedback=");
+ assert.ok(accessDenied>=0&&requesterDispatch>accessDenied,
+  "requester routing occurs only after successful Firebase authentication and profile resolution");
+ assert.ok(gatewaySigningDispatch>requesterDispatch&&shellDispatch>requesterDispatch,
+  "a requester return link mounts the Signature Portal directly before the Shell can display its authority-selection gate");
+ assert.ok(app.includes('import {shouldOpenPaymentSheetRequesterEntry} from "./utils/signature/paymentSheetRoute.mjs";'));
+ assert.ok(app.includes("const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>0&&!selectedAuthority;"),
+  "the general operating-authority gate remains in place for normal application navigation");
 });
 
 test("payer confirmation provides a working handoff to the authenticated requester authorisation route",()=>{
