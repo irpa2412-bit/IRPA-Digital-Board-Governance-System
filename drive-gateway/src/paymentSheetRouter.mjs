@@ -353,7 +353,8 @@ export async function handlePaymentSheetRoute(request,ctx){
   }
   if(method==="GET"&&financeArchiveMatch){
    const user=await requireFreshUser(ctx,request);
-   const result=await service.financeArchivePdf({id:financeArchiveMatch[1],signerId:financeArchiveMatch[2],actor:user});
+   const oversightRole=typeof ctx.resolvePaymentOversightAuthority==="function"?await ctx.resolvePaymentOversightAuthority(user,request):null;
+   const result=await service.financeArchivePdf({id:financeArchiveMatch[1],signerId:financeArchiveMatch[2],actor:user,oversightRole});
    return new Response(result.bytes,{status:200,headers:{"content-type":"application/pdf","content-disposition":'attachment; filename="IRPA-authorised-signed-payment-row-'+result.signerId+'.pdf"',"cache-control":"no-store, private","pragma":"no-cache","x-content-type-options":"nosniff","content-security-policy":"default-src 'none'; sandbox","x-document-sha256":result.hash,...headers,"access-control-expose-headers":[headers["access-control-expose-headers"],"x-document-sha256"].filter(Boolean).join(", ")}});
   }
   if(method==="GET"&&financeMatch){

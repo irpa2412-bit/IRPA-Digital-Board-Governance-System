@@ -921,6 +921,20 @@ test("Finance can retrieve the exact authorised signed archive PDF with matching
  await assert.rejects(()=>service.financeArchivePdf({id:ID,signerId:"row-2",actor:{uid:"finance-1"}}),error=>error.code==="PAYMENT_FINANCE_ARCHIVE_NOT_ELIGIBLE");
 });
 
+test("Executive Director and Director of Internal Oversight can read the exact authorised archive without Finance workflow authority",async()=>{
+ const {meta,storage,service}=await setup();
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ const stored=await meta.get("paymentSheets",ID),archiveBytes=await storage.get(stored.signers[0].paymentArchive.storageId);
+ for(const role of ["Executive Director","Director Internal Oversight"]){
+  const result=await service.financeArchivePdf({id:ID,signerId:"row-1",actor:{uid:role==="Executive Director"?"ed-1":"dio-1"},oversightRole:role});
+  assert.deepEqual(result.bytes,archiveBytes);
+ }
+ await assert.rejects(()=>service.financeArchivePdf({id:ID,signerId:"row-1",actor:{uid:"unrelated-1"}}),error=>error.code==="PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+ const events=await meta.list("paymentSheets_audit");
+ assert.ok(events.some(event=>event.event==="PAYMENT_FINANCE_ARCHIVE_PDF_READ"&&event.actorOffice==="Executive Director"&&event.capacity==="Executive Director"));
+ assert.ok(events.some(event=>event.event==="PAYMENT_FINANCE_ARCHIVE_PDF_READ"&&event.actorOffice==="Director Internal Oversight"&&event.capacity==="Director Internal Oversight"));
+});
+
 test("Finance archive PDF route requires Finance authority and returns the verified archive hash",async()=>{
  const {meta,storage,service}=await setup();
  await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
@@ -930,6 +944,7 @@ test("Finance archive PDF route requires Finance authority and returns the verif
   authenticate:async()=>({uid:"finance-1",email:"finance@example.org",emailVerified:true}),
   verifyFreshEmail:async user=>user,
   resolvePaymentFinanceAuthority:async actor=>actor?.uid==="finance-1",
+  resolvePaymentOversightAuthority:async actor=>actor?.uid==="dio-1"?"Director Internal Oversight":null,
   corsHeaders:()=>({})
  };
  const response=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/finance-archive/row-1.pdf",{headers:{Authorization:"Bearer finance"}}),ctx);
@@ -938,6 +953,8 @@ test("Finance archive PDF route requires Finance authority and returns the verif
  assert.match(response.headers.get("content-disposition")||"",/IRPA-authorised-signed-payment-row-row-1\.pdf/);
  const bytes=new Uint8Array(await response.arrayBuffer());
  assert.equal(response.headers.get("x-document-sha256"),await sha256Hex(bytes));
- const denied=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/finance-archive/row-1.pdf",{headers:{Authorization:"Bearer finance"}}),{...ctx,resolvePaymentFinanceAuthority:async()=>false});
+ const denied=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/finance-archive/row-1.pdf",{headers:{Authorization:"Bearer finance"}}),{...ctx,resolvePaymentFinanceAuthority:async()=>false,resolvePaymentOversightAuthority:async()=>null});
  assert.equal(denied.status,403);
+ const dio=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/finance-archive/row-1.pdf",{headers:{Authorization:"Bearer dio"}}),{...ctx,authenticate:async()=>({uid:"dio-1",email:"dio@example.org",emailVerified:true}),resolvePaymentFinanceAuthority:async()=>false});
+ assert.equal(dio.status,200,"current DIO oversight authority grants read-only archive retrieval");
 });

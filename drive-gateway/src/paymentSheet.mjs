@@ -1236,7 +1236,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(!["Executive Director","Director Internal Oversight"].includes(String(oversightRole||"")))throw fail("Executive Director or Director Internal Oversight authority is required.",403,"PAYMENT_SHEET_OVERSIGHT_FORBIDDEN");
       const record=await getRecord(id);
       await appendReadAudit(record,{event:"PAYMENT_FULL_SHEET_OVERSIGHT_READ",actorOffice:oversightRole,actorUid:user?.uid,capacity:oversightRole});
-      return {ok:true,id:record.id,title:record.title,period:record.period,status:record.status,role:oversightRole,rows:record.signers.map(row=>({signerId:row.signerId,signerName:row.signerName,status:row.status,paymentMethod:METHODS.has(clean(row.paymentMethod).toLowerCase())?clean(row.paymentMethod).toLowerCase():null,methodAssignmentAvailable:row.status==="PENDING"&&!clean(row.paymentMethod)&&!row.particularsCiphertext,signedAt:row.signedAt||null,paidAt:row.paidAt||null})),comments:(record.audit||[]).filter(event=>event.event==="PAYMENT_DIO_COMMENT_ADDED").map(event=>({actorUid:event.actorUid,at:event.at,comment:event.comment}))};
+      return {ok:true,id:record.id,title:record.title,period:record.period,status:record.status,role:oversightRole,rows:record.signers.map(row=>({signerId:row.signerId,signerName:row.signerName,status:row.status,paymentMethod:METHODS.has(clean(row.paymentMethod).toLowerCase())?clean(row.paymentMethod).toLowerCase():null,methodAssignmentAvailable:row.status==="PENDING"&&!clean(row.paymentMethod)&&!row.particularsCiphertext,signedAt:row.signedAt||null,paidAt:row.paidAt||null,archiveAvailable:row.status==="AUTHORISED"&&Boolean(row.paymentArchive?.storageId&&row.paymentArchive?.hash)})),comments:(record.audit||[]).filter(event=>event.event==="PAYMENT_DIO_COMMENT_ADDED").map(event=>({actorUid:event.actorUid,at:event.at,comment:event.comment}))};
     },
     async appendOversightComment({id,actor,oversightRole,comment}) {
       if(String(oversightRole||"")!=="Director Internal Oversight")throw fail("Only the Director of Internal Oversight may append oversight comments.",403,"PAYMENT_SHEET_COMMENT_FORBIDDEN");
@@ -2155,10 +2155,11 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       }
       return tasks.slice(0,100);
     },
-    async financeArchivePdf({id,signerId,actor}) {
+    async financeArchivePdf({id,signerId,actor,oversightRole=null}) {
       const record=await getRecord(id);
       const financeAuthorized=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
-      if(financeAuthorized!==true)throw fail("Finance payment archive access is restricted to the designated Finance office for this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+      const oversightAuthorized=["Executive Director","Director Internal Oversight"].includes(String(oversightRole||""));
+      if(financeAuthorized!==true&&oversightAuthorized!==true)throw fail("Payment archive access requires designated Finance authority or current Executive Director/Director of Internal Oversight read-only authority.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       if(!isStructuredPaymentSheet(record))throw fail("Only structured, confidential Payment Sheet archive copies are available through this route.",409,"PAYMENT_FINANCE_ARCHIVE_UNAVAILABLE");
       const row=(record.signers||[]).find(item=>String(item.signerId)===String(signerId));
       if(!row)throw fail("The authorised Payment Sheet archive row was not found.",404,"PAYMENT_FINANCE_ARCHIVE_ROW_NOT_FOUND");
@@ -2169,7 +2170,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const hash=await sha256Hex(bytes);
       if(hash!==String(row.paymentArchive.hash||"").toLowerCase())throw fail("The Finance archive PDF failed its final SHA-256 check.",409,"PAYMENT_FINANCE_ARCHIVE_INTEGRITY_FAILED");
       if(bytes.length<5||String.fromCharCode(...bytes.subarray(0,5))!=="%PDF-")throw fail("The Finance archive object is not a valid PDF.",409,"PAYMENT_FINANCE_ARCHIVE_INVALID_PDF");
-      await appendReadAudit(record,{event:"PAYMENT_FINANCE_ARCHIVE_PDF_READ",actorOffice:record.designatedFinanceOffice,actorUid:actor?.uid,capacity:"DESIGNATED_FINANCE_OFFICE",signerId:String(row.signerId),archiveHash:hash,sourceHash:String(row.signedHash||"").toLowerCase()});
+      await appendReadAudit(record,{event:"PAYMENT_FINANCE_ARCHIVE_PDF_READ",actorOffice:oversightAuthorized?oversightRole:record.designatedFinanceOffice,actorUid:actor?.uid,capacity:oversightAuthorized?oversightRole:"DESIGNATED_FINANCE_OFFICE",signerId:String(row.signerId),archiveHash:hash,sourceHash:String(row.signedHash||"").toLowerCase()});
       return {bytes,hash,signerId:String(row.signerId)};
     },
     async financePdf({id,actor}) {
