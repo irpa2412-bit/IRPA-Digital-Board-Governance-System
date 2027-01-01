@@ -71,7 +71,20 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
   const employees = uniqueById(employeeDocuments.map(clean)).filter(record => activeRecord(record) && (
     hasFirebaseUid(record, uid) || hasAdministratorUid(record, uid)
   ));
-  const employee = employees[0] || null;
+  const isCurrentExecutiveDirectorRecord = record => {
+    const appointments = [
+      ...(record?.currentAppointment && typeof record.currentAppointment === "object" ? [record.currentAppointment] : []),
+      ...(Array.isArray(record?.appointments) ? record.appointments : [])
+    ];
+    return appointments.some(appointment => appointment?.current !== false &&
+      normalized(appointment?.title || appointment?.position || appointment?.designation ||
+        appointment?.institutionalDesignation || record?.role || record?.position) === "executive director");
+  };
+  // An explicit Administrator-to-Employee link to the active ED appointment
+  // identifies the office-holder even when the same Firebase account also has
+  // a direct departmental Employee Register record.
+  const employee = employees.find(record => hasAdministratorUid(record, uid) &&
+    isCurrentExecutiveDirectorRecord(record)) || employees[0] || null;
   const employeeRoles = [...new Set(employees.flatMap(record => [
     ...(Array.isArray(record?.roles) ? record.roles : []), record?.role,
     ...(Array.isArray(record?.assignedRoles) ? record.assignedRoles : []),
@@ -223,17 +236,18 @@ export function createLoginContextRoute(dependencies) {
     }
 
     const admin = adminDocument ? firestoreDocumentToPlain(adminDocument) : null;
-    if (admin?.active === true && !employeeDocuments.length) {
+    if (admin?.active === true) {
       const linkedFields = ["administratorUid", "adminUid", "linkedAdministratorUid"];
       for (const field of linkedFields) {
         const matches = await getFirestoreDocumentsByField(env, "employees", field, uid, adminToken, 10);
-        employeeDocuments.push(...matches);
-        if (matches.length) break;
+        const explicitMatches = matches.filter(document =>
+          hasAdministratorUid(firestoreDocumentToPlain(document) || {}, uid));
+        employeeDocuments.push(...explicitMatches);
+        if (explicitMatches.length) break;
       }
-      // Name similarity is not an identity link. If no explicit administrator
-      // link exists, leave the Employee profile unresolved for controlled UID
-      // reconciliation instead of guessing from a person's name.
-
+      // Keep explicit administrator-linked ED records alongside a direct
+      // departmental Employee record. The authenticated UID remains the
+      // identity key; email/name similarity is never used for ownership.
     }
 
     return json(buildAuthenticatedLoginContext({
