@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import { PDFDocument, PDFName, StandardFonts } from "pdf-lib";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
-import { createPaymentSheetService, decodeAndValidateMaskedPaymentPng, sha256Hex, createFinancePaymentPdf, validatePreparedPaymentInput } from "../src/paymentSheet.mjs";
+import { createPaymentSheetService, decodeAndValidateMaskedPaymentPng, sha256Hex, createFinancePaymentPdf, validatePreparedPaymentInput, formatPaymentSheetSignedAtEAT, getStructuredPayeePlacement } from "../src/paymentSheet.mjs";
 import { dispatchFeatureModule } from "../src/featureModuleDispatcher.mjs";
 import {
   encryptPaymentParticulars,decryptPaymentParticulars,validatePaymentSheetConfiguration,
@@ -613,6 +613,41 @@ test("structured Payment Sheet calculates seven days at TZS 12,500.50 in integer
  assert.equal(record.totalAmountMinorUnits,"8750350");
  assert.equal(record.totalAmount,87503.5);
 });
+test("TRIAL structured payee signature and EAT date stay on separate one-line fields in signed and compiled PDFs",async()=>{
+ const first=getStructuredPayeePlacement(0),second=getStructuredPayeePlacement(1);
+ assert.deepEqual(first.nameField,{page:1,x:17.5,y:31,width:20.5,height:4});
+ assert.deepEqual(first.signatureField,{page:1,x:39.5,y:29.6,width:14.5,height:4});
+ assert.deepEqual(first.dateField,{page:1,x:59.1,y:31,width:14.6,height:4});
+ assert.ok(first.nameField.x+first.nameField.width<first.signatureField.x,"payee name and signature fields must not overlap");
+ assert.ok(first.signatureField.x+first.signatureField.width<first.dateField.x,"signature and date fields must not overlap");
+ assert.ok(Math.abs((second.signatureField.y-first.signatureField.y)-5.8)<1e-9,"each payee row retains the same vertical spacing");
+ assert.equal(formatPaymentSheetSignedAtEAT("2027-01-01T04:50:00.000Z"),"01 Jan 2027, 07:50 EAT");
+ const meta=memoryMeta(),storage=memoryStorage(),signedAt="2027-01-01T04:50:00.000Z";
+ const service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret},now:()=>new Date(signedAt)});
+ const input={documentType:"PAYMENT_SHEET",dataMode:"TRIAL",requesterUid:"placement-owner",authoriserEmail:delegatedAuthoriserEmail,title:"TRIAL payee placement",period:"01 Jan 2027",ownerCollectionEmail:"owner@example.org",ownerCollectionEmailConfirmation:"owner@example.org",paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:"I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.",acceptedAt:signedAt,actorUid:"placement-owner"},signers:[{email:"trial-payee@example.org",paymentMethod:"mobile_money",dailyAmount:10000,days:1}]};
+ const evidence=await requesterAuditEvidence("placement-owner","owner@example.org");
+ const created=await service.createStructured({input,requester:{uid:"placement-owner",email:"owner@example.org"},...evidence,authoriserResolution:delegatedAuthoriserResolution});
+ const record=await meta.get("paymentSheets",created.id),row=record.signers[0],bearerSecret="b".repeat(64),sessionToken=created.id+"."+row.signerId+"."+bearerSecret;
+ row.status="SENT";row.invitationStatus="SENT";row.sessionTokenStatus="active";
+ row.sessionTokenHash=await sha256Hex(new TextEncoder().encode(bearerSecret));
+ row.particularsVersion=1;
+ row.particularsCiphertext=await encryptPaymentParticulars({provider:"Synthetic Mobile",mobileNumber:"+255700000001",registeredName:"Synthetic Payee"},{secret,envelopeId:created.id,signerId:row.signerId});
+ await meta.update("paymentSheets",created.id,record);
+ await service.signPaymentRow({id:created.id,signerId:row.signerId,sessionToken,signature:{type:"drawn",value:TEST_REQUESTER_SIGNATURE},consent:true,confirmParticulars:true,particularsVersion:1,sendOwnerNotice:async()=>({accepted:true}),appUrl:"https://irpa.example.org"});
+ const completed=await meta.get("paymentSheets",created.id),signedRow=completed.signers[0];
+ assert.equal(signedRow.status,"SIGNED");
+ assert.equal(signedRow.signaturePlacementVersion,2);
+ assert.equal(signedRow.signedAt,signedAt);
+ const signaturePayload=JSON.parse(new TextDecoder().decode(await storage.get(signedRow.signatureStorageId)));
+ assert.equal(signaturePayload.signedDate,"01 Jan 2027, 07:50 EAT");
+ const signedBytes=await storage.get(signedRow.signedStorageId),compiledBytes=await storage.get(completed.compiledSheetStorageId);
+ assert.ok(signedBytes instanceof Uint8Array&&compiledBytes instanceof Uint8Array);
+ assert.equal(await sha256Hex(signedBytes),signedRow.signedHash);
+ assert.equal(await sha256Hex(compiledBytes),completed.compiledSheetHash);
+ assert.equal((await PDFDocument.load(signedBytes)).getPageCount(),1);
+ assert.ok((await PDFDocument.load(compiledBytes)).getPageCount()>=1);
+});
+
 test("structured Payment Sheet creation calculates totals and stores signer-isolated PDFs without source uploads or masks",async()=>{
  const meta=memoryMeta(),storage=memoryStorage();
  const service=createPaymentSheetService({meta,storage,env:{},resolveActualDataGate:async()=>false,now:()=>new Date("2026-12-27T06:00:00Z")});
