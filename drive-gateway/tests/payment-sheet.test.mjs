@@ -40,7 +40,7 @@ async function openPayeeBearer({meta,service,id,signerId}){
  row.invitationStatus="SENT";row.status="SENT";row.emailLinkStatus="issued";
  row.emailHash=await sha256Hex(new TextEncoder().encode(String(row.email||"").trim().toLowerCase()));
  row.tokenHash=await sha256Hex(new TextEncoder().encode(tokenSecret));
- row.paymentInvitationExpiresAt=new Date(Date.now()+7*24*60*60*1000).toISOString();
+ delete row.paymentInvitationExpiresAt;
  await meta.update("paymentSheets",id,record);
  const opened=await service.openSigner({id,signerId,token:id+"."+signerId+"."+tokenSecret});
  return opened.signer.sessionToken;
@@ -760,12 +760,17 @@ test("payment invitation is a no-login bearer token scoped to one payee row and 
  assert.equal(saved.signers[0].uid,null,"payee identity remains the invitation record, not a Firebase UID");
  await assert.rejects(()=>service.openSigner({id,signerId,token}),error=>error.code==="PAYMENT_SHEET_SIGNER_LINK_REDEEMED");
  await assert.rejects(()=>service.signerCopyForSession({id,signerId:"another-row",sessionToken:opened.signer.sessionToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_COPY_FORBIDDEN");
- const expiredId="PAY-INVITE-EXPIRED1",expiredSecret="b".repeat(64);
- await meta.create("paymentSheets",expiredId,{id:expiredId,documentType:"PAYMENT_SHEET",signers:[{signerId:"row-expired",email:"expired@example.org",status:"PENDING",invitationStatus:"SENT",tokenHash:await sha256Hex(new TextEncoder().encode(expiredSecret)),emailHash:await sha256Hex(new TextEncoder().encode("expired@example.org")),emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(now.getTime()-1).toISOString(),emailLinkTokenHistory:[]}]});
- await assert.rejects(()=>service.openSigner({id:expiredId,signerId:"row-expired",token:expiredId+".row-expired."+expiredSecret}),error=>error.code==="PAYMENT_SHEET_INVITATION_EXPIRED");
+ for(const [sheetId,expiry] of [["PAY-INVITE-OLD1","2020-01-01T00:00:00.000Z"],["PAY-INVITE-NONE1",null]]){
+  const signerId="row-"+sheetId,tokenSecret=(sheetId==="PAY-INVITE-OLD1"?"b":"c").repeat(64);
+  const row={signerId,email:"expired@example.org",status:"PENDING",invitationStatus:"SENT",tokenHash:await sha256Hex(new TextEncoder().encode(tokenSecret)),emailHash:await sha256Hex(new TextEncoder().encode("expired@example.org")),emailLinkStatus:"issued",emailLinkTokenHistory:[]};
+  if(expiry)row.paymentInvitationExpiresAt=expiry;
+  await meta.create("paymentSheets",sheetId,{id:sheetId,documentType:"PAYMENT_SHEET",signers:[row]});
+  const result=await service.openSigner({id:sheetId,signerId,token:sheetId+"."+signerId+"."+tokenSecret});
+  assert.ok(result.signer.sessionToken,"legacy-expired and missing-expiry invitations remain usable while the payee row is unsigned");
+ }
 });
 
-test("an opened payee signing session remains active past invitation expiry until submission or revocation",async()=>{
+test("an opened payee signing session remains active without elapsed-time expiry until submission or revocation",async()=>{
  let clock=new Date("2026-12-27T12:00:00.000Z");
  const meta=memoryMeta(),storage=memoryStorage(),id="PAY-SESSION-LIFETIME-1234",signerId="row-one",bearerSecret="f".repeat(64);
  const copyBytes=await sourcePdf(1),copyHash=await sha256Hex(copyBytes);
@@ -777,21 +782,21 @@ test("an opened payee signing session remains active past invitation expiry unti
   audit:[],signerCopies:[{signerId,storageId:copy.id,copyHash,originalHash:copyHash}],
   signers:[{signerId,email,uid:null,status:"SENT",invitationStatus:"SENT",paymentMethod:"bank_account",amount:125000,currency:"TZS",
    tokenHash:await sha256Hex(new TextEncoder().encode(bearerSecret)),emailHash:await sha256Hex(new TextEncoder().encode(email)),
-   emailLinkStatus:"issued",paymentInvitationExpiresAt:new Date(clock.getTime()+60_000).toISOString(),
+   emailLinkStatus:"issued",
    emailLinkTokenHistory:[],emailLinkSessions:[],particularsMode:"signer",particularsCiphertext:null,particularsVersion:0}]
  });
  const service=createPaymentSheetService({meta,storage,env:{IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY:secret},now:()=>new Date(clock)});
  const bearerToken=id+"."+signerId+"."+bearerSecret;
  const opened=await service.openSigner({id,signerId,token:bearerToken});
  assert.equal(opened.signer.sessionExpiresAt,null,"a redeemed signer session has no idle expiry");
- await assert.rejects(()=>service.openSigner({id,signerId,token:bearerToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_LINK_REDEEMED","the one-time invitation cannot create a second session before its expiry");
+ await assert.rejects(()=>service.openSigner({id,signerId,token:bearerToken}),error=>error.code==="PAYMENT_SHEET_SIGNER_LINK_REDEEMED","the one-time invitation cannot create a second session after redemption");
  const afterIdle=new Date("2029-12-27T12:00:00.000Z");
- assert.ok(afterIdle.getTime()>Date.parse(new Date(clock.getTime()+60_000).toISOString()),"the original invitation is expired before the resumed session is used");
+
  clock=afterIdle;
  const resumedCopy=await service.signerCopyForSession({id,signerId,sessionToken:opened.signer.sessionToken});
  assert.equal(await sha256Hex(resumedCopy.bytes),copyHash,"the same active session can reopen its assigned signer copy after long idle time");
  const saved=await service.saveParticulars({id,signerId,sessionToken:opened.signer.sessionToken,particulars:{paymentMethod:"bank_account",bankName:"Synthetic Bank",accountName:"Long Session Payee",accountNumber:"123456789"}});
- assert.equal(saved.ok,true,"the same session can save particulars after the original invitation expiry");
+ assert.equal(saved.ok,true,"the same session can save particulars after long idle time");
  const persisted=await meta.get("paymentSheets",id);
  assert.equal(persisted.signers[0].sessionTokenStatus,"active");
  assert.equal(persisted.signers[0].sessionExpiresAt,null);
