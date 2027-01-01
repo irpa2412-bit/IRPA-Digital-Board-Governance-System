@@ -1064,7 +1064,6 @@ test("custom source registration is administrator-only and restricts source URLs
   const staff = await createPipelineTestToken({ email: "staff@example.org", email_verified: true });
   globalThis.fetch = async url => {
     if (String(url).includes("securetoken@system.gserviceaccount.com")) {
-      const auth = String(url).includes("never"); // The key ID is shared by the cached JWT public key.
       return new Response(JSON.stringify({ keys: [admin.jwk] }), { status: 200, headers: { "content-type": "application/json", "cache-control": "max-age=3600" } });
     }
     throw new Error("Unexpected network request in source registration test.");

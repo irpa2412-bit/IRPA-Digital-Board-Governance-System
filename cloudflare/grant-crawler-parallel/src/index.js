@@ -11,6 +11,7 @@ import { filterValidCalls } from "../../../src/grantPipeline/validity.js";
 const FIREBASE_PROJECT_ID = "irpa-digital-board-governance";
 const MAX_DONOR_SCANNERS_PER_RUN = 14;
 const MAX_REGISTERED_SOURCES_PER_RUN = 1;
+const MAX_SUBMITTED_LEADS_PER_RUN = 2;
 let firebaseJwkCache = { keys: [], expiresAt: 0 };
 
 function decodeBase64Url(value) {
@@ -159,6 +160,8 @@ export async function listOpportunities(request, env) {
     { engine: "official_pages", label: "Official Funding Page Scanner", description: "Reads configured official donor pages, follows grant-related links on the same host, extracts public call details, and records HTTP failures without bypassing access controls.", sources: pageUrls, configured: pageUrls.length },
     { engine: "web_search", label: "Web Search Discovery", description: "Rotates 12 targeted queries across Google News RSS, Bing RSS fallback, or Brave Search API when configured; searches rolling calls, deadline-based calls, and all IRPA strategic pillars and cross-cutting themes.", sources: ["Google News RSS", "Bing RSS fallback", "Brave Search API (optional)"], queries: SEARCH_QUERIES, configured: 1 },
     { engine: "gdelt_search", label: "GDELT Global News and Web Index", description: "Runs rotating queries against the public GDELT DOC API for grant announcements, official calls, rolling opportunities, and deadline-based funding across pastoralism, rangelands, livestock, markets, climate, gender, youth and inclusion. Results are discovery leads and require official-call verification.", sources: ["GDELT DOC API"], queries: GDELT_QUERIES, configured: 1 },
+    { engine: "registered_sources", label: "IRPA-Registered Source Scanner", description: "Rotates through administrator-approved public source URLs, records scan health and extracts new opportunity candidates without submitting forms.", sources: ["Administrator-registered HTTPS source pages"], configured: 1 },
+    { engine: "submitted_lead_checks", label: "Staff-Submitted Opportunity Checks", description: "Revisits a small rotating queue of staff-submitted URLs, follows issuer/application links and records the resulting evidence for review.", sources: ["Authenticated staff-submitted URLs"], configured: 1 },
     { engine: "ai_eligibility", label: "AI Eligibility & Concept-Note Assistant", description: "Uses Cloudflare Workers AI for donor-requirement extraction, evidence-based eligibility analysis, compliance matrices and concept-note drafting. Deterministic deadline and known-applicant eligibility checks run first; AI output cannot override hard exclusions or invent IRPA track record. Inference availability depends on the Cloudflare AI account quota.", sources: ["POST /assistant/analyze", "Cloudflare Workers AI binding"], configured: 1, provisionStatus: "configured" },
     ...DONOR_SCANNERS.map(scanner => ({
       engine: scanner.name,
@@ -437,6 +440,38 @@ async function readRegisteredSource(env) {
     return { items: [], stats: { configured: 1, scanned: 0, found: 0, errors: [{ sourceUrl: source.url, error: message }] } };
   }
 }
+async function readSubmittedLeads(env) {
+  const result = await env.GRANTS_DB.prepare(
+    "SELECT id, title, url, source_url, opportunity_type FROM grant_opportunities WHERE verification_status = 'unverified_lead' AND discovery_engine = 'user_submitted' ORDER BY first_seen_at ASC LIMIT ?"
+  ).bind(MAX_SUBMITTED_LEADS_PER_RUN).all();
+  const leads = result.results || [];
+  if (!leads.length) return { items: [], stats: { configured: 0, scanned: 0, found: 0, errors: [] } };
+  const settled = await Promise.all(leads.map(async lead => {
+    try {
+      const scanned = await readDonorScanner({ name: "submitted_lead_" + lead.id, label: lead.title, url: lead.url });
+      const items = (scanned.items || []).map(item => ({
+        ...item,
+        sourceName: "IRPA staff-submitted opportunity",
+        discoveryEngine: "submitted_lead_page",
+        opportunityType: lead.opportunity_type || classifyOpportunityType(item.title + " " + item.description),
+        verificationStatus: "pending_official_verification"
+      }));
+      return { items, pages: scanned.stats?.pagesScanned ?? scanned.stats?.scanned ?? 1, errors: scanned.stats?.errors || [] };
+    } catch (error) {
+      return { items: [], pages: 0, errors: [{ sourceUrl: lead.url, error: String(error.message || error).slice(0, 300) }] };
+    }
+  }));
+  return {
+    items: settled.flatMap(entry => entry.items),
+    stats: {
+      configured: leads.length,
+      scanned: settled.reduce((total, entry) => total + entry.pages, 0),
+      pagesScanned: settled.reduce((total, entry) => total + entry.pages, 0),
+      found: settled.reduce((total, entry) => total + entry.items.length, 0),
+      errors: settled.flatMap(entry => entry.errors)
+    }
+  };
+}
 async function crawl(env, { fullCatalog = false } = {}) {
   if (!env.GRANTS_DB) throw new Error("The isolated staging D1 database binding is missing.");
   // Run all engine types in parallel, rotating donor-specific scanners through
@@ -454,6 +489,7 @@ async function crawl(env, { fullCatalog = false } = {}) {
     { name: "web_search", run: () => readWebSearch(env, { fullCatalog }), configured: 1 },
     { name: "gdelt_search", run: () => readGdeltSearch({ fullCatalog }), configured: 1 },
     { name: "registered_sources", run: () => readRegisteredSource(env), configured: 1 },
+    { name: "submitted_lead_checks", run: () => readSubmittedLeads(env), configured: 1 },
     ...scheduledDonorScanners.map(scanner => ({ name: scanner.name, run: () => readDonorScanner(scanner), configured: 1 })),
   ];
   const settled = await Promise.all(engines.map(async engine => {

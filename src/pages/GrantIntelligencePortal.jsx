@@ -164,6 +164,9 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
  const [fundraisingSourceBusy,setFundraisingSourceBusy]=useState(false);
  const [fundraisingSourceNotice,setFundraisingSourceNotice]=useState("");
  const [registeredCrawlerSources,setRegisteredCrawlerSources]=useState([]);
+ const [manualLeadTitle,setManualLeadTitle]=useState("");
+ const [manualLeadUrl,setManualLeadUrl]=useState("");
+ const [manualLeadDescription,setManualLeadDescription]=useState("");
  const [assistantFormat,setAssistantFormat]=useState("Partnership request message");
  const [assistantTone,setAssistantTone]=useState("Professional and persuasive");
  const [assistantLength,setAssistantLength]=useState("Concise");
@@ -312,9 +315,9 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
  },[currentOpportunityRecords,smartKeywords]);
  async function saveFundraisingLead(lead){
    const key=text(lead.url||lead.title);
-   if(!key||fundraisingSavingLead)return;
+   if(!key||fundraisingSavingLead)return false;
    const token=await auth.currentUser?.getIdToken(true);
-   if(!token){setFundraisingSearchError("Sign in again to save this research lead.");return;}
+   if(!token){setFundraisingSearchError("Sign in again to save this research lead.");return false;}
    const workerUrl=String(import.meta.env.VITE_GRANT_CRAWLER_WORKER_URL||"https://irpa-grant-crawler-production.irpa-governance.workers.dev").replace(/\/+$/,"");
    setFundraisingSavingLead(key);setFundraisingSaveMessage("");setFundraisingSearchError("");
    try{
@@ -324,8 +327,22 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
      setFundraisingSavedLeads(current=>current.includes(key)?current:[...current,key]);
      setFundraisingSaveMessage(data.message||"Saved as an unverified DBGS review lead.");
      await loadCrawlerResults(false,0);
-   }catch(error){setFundraisingSearchError(error?.message||"Unable to save the opportunity lead.");}
+     return true;
+   }catch(error){setFundraisingSearchError(error?.message||"Unable to save the opportunity lead.");return false;}
    finally{setFundraisingSavingLead("");}
+ }
+ async function submitManualOpportunityLead(event){
+   event.preventDefault();
+   const saved=await saveFundraisingLead({
+     title:manualLeadTitle,
+     url:manualLeadUrl,
+     sourceUrl:manualLeadUrl,
+     sourceName:"IRPA staff-submitted opportunity URL",
+     description:manualLeadDescription,
+     evidenceText:manualLeadDescription,
+     fundraisingType:"Staff-submitted opportunity"
+   });
+   if(saved){setManualLeadTitle("");setManualLeadUrl("");setManualLeadDescription("");setFundraisingSaveMessage("Your opportunity URL has been saved as an unverified DBGS review lead. The crawler will revisit submitted leads and look for issuer/application details.");}
  }
  async function loadRegisteredCrawlerSources(){
    if(!canManage)return;
@@ -765,6 +782,15 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
    <div style={{...styles.muted,borderLeft:"3px solid #b78b3d",padding:"8px 12px"}}><strong>Governance control:</strong> saved drafts remain drafts in the IRPA workspace. Saving does not submit an application, approve expenditure, authorize a commitment, or replace IRPA's formal internal review and approval procedures.</div>
   </section>}
 
+  {uid&&<section style={{...styles.card,display:"grid",gap:10,borderColor:"#4e8b91"}} aria-labelledby="submit-opportunity-url-heading">
+   <div><div style={styles.eyebrow}>STAFF CONTRIBUTION · DISCOVERY QUEUE</div><h2 id="submit-opportunity-url-heading" style={{margin:"5px 0",fontSize:18}}>Submit an opportunity you found elsewhere</h2><p style={{...styles.muted,margin:0}}>Paste the opportunity's public page URL and its title. The crawler records the lead, keeps its source evidence, and revisits submitted links for issuer/application details. It remains unverified until reviewed.</p></div>
+   <form onSubmit={submitManualOpportunityLead} style={{display:"grid",gap:8}}>
+    <input aria-label="Opportunity title" style={styles.input} value={manualLeadTitle} onChange={e=>setManualLeadTitle(e.target.value)} placeholder="Opportunity title" required/>
+    <input aria-label="Opportunity public URL" style={styles.input} type="url" value={manualLeadUrl} onChange={e=>setManualLeadUrl(e.target.value)} placeholder="https://funder.example/opportunity" required/>
+    <textarea aria-label="Opportunity description or evidence" style={styles.input} rows={3} value={manualLeadDescription} onChange={e=>setManualLeadDescription(e.target.value)} placeholder="Optional details, deadline text, funder, or eligibility notes copied from the public page."/>
+    <button type="submit" style={styles.button} disabled={Boolean(fundraisingSavingLead)||!text(manualLeadTitle)||!text(manualLeadUrl)}>{fundraisingSavingLead?"Saving opportunity…":"Submit to DBGS review queue"}</button>
+   </form>
+  </section>}
   <FundraisingSourceRegistry onResearchSource={(source)=>{const query=source.name+" CSR ESG funding partnership";setFundraisingQuery(query);setFundraisingMode("corporate_support");runFundraisingSearch(query,"corporate_support");}} />
   {canManage&&<section style={{...styles.card,display:"grid",gap:10,borderColor:"#4e8b91"}} aria-labelledby="crawler-source-registry-heading">
    <div><div style={styles.eyebrow}>CRAWLER ADMINISTRATION · SOURCE COVERAGE</div><h2 id="crawler-source-registry-heading" style={{margin:"5px 0",fontSize:18}}>Expand the crawler's source network</h2><p style={{...styles.muted,margin:0}}>Register a public donor, foundation, government, multilateral, corporate, procurement or opportunity page for rotating read-only scanning. Only the designated crawler administrator can add sources. Source content is treated as untrusted evidence; the crawler never submits forms or applications.</p></div>
