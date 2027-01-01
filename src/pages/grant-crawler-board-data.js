@@ -30,6 +30,7 @@ export function mapCrawlerOpportunity(item) {
     pillars: parseList(item.pillars),
     themes: parseList(item.themes),
     verificationStatus: item.verification_status || "Pending official-call verification",
+    opportunityType: item.opportunity_type || "grant_funding",
     sourceType: "Cloudflare crawler",
     discoveryEngine: item.discovery_engine || "unknown",
     sourceUrl: item.source_url || "",

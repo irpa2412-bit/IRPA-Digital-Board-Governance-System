@@ -3,7 +3,7 @@ import { webcrypto } from "node:crypto";
 import assert from "node:assert/strict";
 import worker, { assessFit, isCurrentOpportunity, parseFeed, safeUrl, listOpportunities } from "../src/index.js";
 import { assessGeographicEligibility } from "../src/assistant.js";
-import { DONOR_SCANNERS, SEARCH_QUERIES, GDELT_QUERIES, decodeHtml, normalizeOpportunityUrl, parseOfficialPage, parseSearchRss, readDonorScanner, readOfficialPages, readWebSearch, readGdeltSearch, searchFundraisingSources } from "../src/discovery-engines.js";
+import { DONOR_SCANNERS, SEARCH_QUERIES, GDELT_QUERIES, decodeHtml, normalizeOpportunityUrl, parseOfficialPage, parseSearchRss, readDonorScanner, readOfficialPages, readWebSearch, readGdeltSearch, searchFundraisingSources, isSpecificOpportunity, classifyOpportunityType } from "../src/discovery-engines.js";
 
 test("expanded engine registry includes African NGO aggregators and conservation funders", () => {
   const names = new Set(DONOR_SCANNERS.map(scanner => scanner.name));
@@ -1004,9 +1004,97 @@ test("fundraising search endpoint accepts control-token smoke auth and returns e
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test("opportunity classifier recognizes tenders, partnerships, CSR and award calls", () => {
+  assert.equal(classifyOpportunityType("Request for Proposals (RFP) for community grazing infrastructure"), "tender_procurement");
+  assert.equal(classifyOpportunityType("Corporate social responsibility sponsorship for water access"), "corporate_support");
+  assert.equal(classifyOpportunityType("Expression of Interest for implementing partners"), "partnership");
+  assert.equal(classifyOpportunityType("Youth innovation fellowship award"), "fellowship_award_challenge");
+  assert.equal(classifyOpportunityType("Small grants for pastoral rangeland restoration"), "grant_funding");
+  assert.equal(isSpecificOpportunity("Open tender for climate resilience services", "Submit bids before the closing date"), true);
+  assert.equal(isSpecificOpportunity("Expression of Interest — implementing partners", "Partnership opportunity for community livelihoods"), true);
+});
+
+test("authenticated fundraising leads persist as unverified D1 review records with source evidence", async () => {
+  const auth = await createPipelineTestToken();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async url => {
+    if (String(url).includes("securetoken@system.gserviceaccount.com")) {
+      return new Response(JSON.stringify({ keys: [auth.jwk] }), { status: 200, headers: { "content-type": "application/json", "cache-control": "max-age=3600" } });
+    }
+    throw new Error("Unexpected network request in lead submission test.");
+  };
+  const db = pipelineTestDb();
+  const headers = { authorization: "Bearer " + auth.token, "content-type": "application/json" };
+  try {
+    const rejected = await worker.fetch(new Request("https://crawler.example/fundraising/submit-lead", {
+      method: "POST", headers, body: JSON.stringify({ title: "Unsafe local result", url: "http://127.0.0.1/private" })
+    }), { GRANTS_DB: db });
+    assert.equal(rejected.status, 400);
+    assert.equal(db.writes.batches.length, 0);
+
+    const response = await worker.fetch(new Request("https://crawler.example/fundraising/submit-lead", {
+      method: "POST", headers,
+      body: JSON.stringify({
+        title: "RFP for pastoral water infrastructure",
+        description: "Tender opportunity for community water security in Tanzania.",
+        url: "https://issuer.example/opportunities/water-rfp?utm_source=search",
+        sourceUrl: "https://publisher.example/funding-news",
+        sourceName: "Funding bulletin",
+        searchQuery: "pastoral water infrastructure tender"
+      })
+    }), { GRANTS_DB: db });
+    const body = await response.json();
+    assert.equal(response.status, 201, JSON.stringify(body));
+    assert.equal(body.queued, true);
+    assert.equal(body.verificationStatus, "unverified_lead");
+    assert.equal(body.opportunityType, "tender_procurement");
+    assert.equal(db.writes.batches.length, 1);
+    const statements = db.writes.batches[0];
+    assert.equal(statements.length, 2);
+    assert.match(statements[0].sql, /verification_status/);
+    assert.ok(statements[0].values.includes("unverified_lead"));
+    assert.match(statements[1].sql, /grant_opportunity_source_evidence/);
+    assert.ok(statements[1].values.includes("grant-pipeline-test-user"));
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("custom source registration is administrator-only and restricts source URLs", async () => {
+  const originalFetch = globalThis.fetch;
+  const admin = await createPipelineTestToken({ email: "irpa2412@gmail.com", email_verified: true });
+  const staff = await createPipelineTestToken({ email: "staff@example.org", email_verified: true });
+  globalThis.fetch = async url => {
+    if (String(url).includes("securetoken@system.gserviceaccount.com")) {
+      const auth = String(url).includes("never"); // The key ID is shared by the cached JWT public key.
+      return new Response(JSON.stringify({ keys: [admin.jwk] }), { status: 200, headers: { "content-type": "application/json", "cache-control": "max-age=3600" } });
+    }
+    throw new Error("Unexpected network request in source registration test.");
+  };
+  const db = pipelineTestDb();
+  const env = { GRANTS_DB: db, GRANT_CRAWLER_ADMIN_EMAILS: "irpa2412@gmail.com" };
+  try {
+    const headers = { "content-type": "application/json", authorization: "Bearer " + staff.token };
+    const denied = await worker.fetch(new Request("https://crawler.example/fundraising/submit-source", {
+      method: "POST", headers, body: JSON.stringify({ name: "Local-only source", url: "https://source.example/grants" })
+    }), env);
+    assert.equal(denied.status, 401);
+    assert.equal(db.writes.runs.length, 0);
+
+    const allowed = await worker.fetch(new Request("https://crawler.example/fundraising/submit-source", {
+      method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + admin.token },
+      body: JSON.stringify({ name: "Regional climate fund", url: "https://source.example/grants", sourceType: "donor", region: "East Africa", focus: "climate resilience" })
+    }), env);
+    const body = await allowed.json();
+    assert.equal(allowed.status, 201, JSON.stringify(body));
+    assert.equal(body.registered, true);
+    assert.match(db.writes.runs[0].sql, /INSERT INTO grant_source_registry/);
+    assert.equal(db.writes.runs[0].values[0], body.id);
+    assert.ok(db.writes.runs[0].values.includes("grant-pipeline-test-user"));
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 let pipelineTestKeyPair;
 let pipelineTestJwk;
-async function createPipelineTestToken() {
+async function createPipelineTestToken(overrides = {}) {
   if (!pipelineTestKeyPair) {
     pipelineTestKeyPair = await webcrypto.subtle.generateKey(
       { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: Uint8Array.of(1, 0, 1), hash: "SHA-256" },
@@ -1025,24 +1113,34 @@ async function createPipelineTestToken() {
     aud: "irpa-digital-board-governance",
     iss: "https://securetoken.google.com/irpa-digital-board-governance",
     sub: "grant-pipeline-test-user",
-    iat: now, auth_time: now, exp: now + 3600
+    iat: now, auth_time: now, exp: now + 3600,
+    ...overrides
   });
   const signature = await webcrypto.subtle.sign("RSASSA-PKCS1-v1_5", pair.privateKey, new TextEncoder().encode(unsigned));
   return { token: unsigned + "." + Buffer.from(signature).toString("base64url"), jwk };
 }
 
 function pipelineTestDb(rows = []) {
-  return {
+  const writes = { runs: [], batches: [], all: [] };
+  const db = {
+    writes,
     prepare(sql) {
       const statement = {
-        all: async () => ({ results: sql.includes("grant_opportunities") ? rows : [] }),
+        sql,
+        values: [],
+        all: async () => { writes.all.push({ sql, values: statement.values }); return { results: sql.includes("grant_opportunities") ? rows : [] }; },
         first: async () => null,
-        run: async () => ({ meta: { changes: 1 } }),
-        bind: (..._values) => statement
+        run: async () => { writes.runs.push({ sql, values: statement.values }); return { meta: { changes: 1 } }; },
+        bind: (...values) => { statement.values = values; return statement; }
       };
       return statement;
+    },
+    batch: async statements => {
+      writes.batches.push(statements.map(statement => ({ sql: statement.sql, values: statement.values })));
+      return statements.map(() => ({ meta: { changes: 1 } }));
     }
   };
+  return db;
 }
 
 test("Grant Pipeline routes expose CORS preflight and reject missing Firebase tokens", async () => {
