@@ -137,6 +137,10 @@ test("authenticated requester deep links bypass only the application-shell autho
   "a signed-in registered requester must reach the requester route without choosing an unrelated operating authority");
  assert.equal(shouldOpenPaymentSheetRequesterEntry(search,{...context,user:null}),false,
   "Firebase authentication remains mandatory");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry(search,{...context,profile:{uid:"different-uid",authorizationType:"member"}}),false,
+  "the resolved app profile must belong to the authenticated Firebase UID");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry("?paymentRequesterSheet=PAY-fa16498",context),false,
+  "a requester sheet identifier cannot route without the explicit Signature Platform portal target");
  assert.equal(shouldOpenPaymentSheetRequesterEntry(search,{...context,profile:null}),false,
   "the application profile must finish resolving before the requester route mounts");
  assert.equal(shouldOpenPaymentSheetRequesterEntry(search,{...context,profile:{authorizationType:"signer"}}),false,
