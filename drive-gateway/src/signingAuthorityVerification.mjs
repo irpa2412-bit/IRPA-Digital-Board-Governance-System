@@ -35,6 +35,15 @@ export function createGatewaySigningAuthorityVerifier({
     for(const collectionName of ["members","employees"]){
       for(const row of await getRows(collectionName,"uid",uid))add(row,collectionName,uid,false);
     }
+    // Match an Employee Register record by explicit Firebase UID linkage when
+    // the record's primary uid is a permanent PCU institutional identifier.
+    // Do not use email or display name as an identity substitute.
+    for(const field of ["authUid","userUid","firebaseUid"]){
+      for(const row of await getRows("employees",field,uid)){
+        const employee=firestoreDocumentToPlain(row)||{};
+        if(String(employee[field]||"").trim()===uid)add(row,"employees",uid,false);
+      }
+    }
     const originalEmail=String(user.email||"");
     const normalizedEmail=originalEmail.trim().toLowerCase();
     const emailValues=[...new Set([normalizedEmail,originalEmail].filter(Boolean))];
