@@ -199,12 +199,4 @@ export function maskEmailForConfirmation(email) {
   return `${local.slice(0, Math.min(2, local.length))}***@${domain}`;
 }
 
-export function formatEmailLinkExpiryEAT(value) {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return "expiry unavailable";
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Africa/Dar_es_Salaam",
-    day: "2-digit", month: "short", year: "numeric",
-    hour: "2-digit", minute: "2-digit", hour12: false
-  }).format(date) + " EAT";
-}
+
