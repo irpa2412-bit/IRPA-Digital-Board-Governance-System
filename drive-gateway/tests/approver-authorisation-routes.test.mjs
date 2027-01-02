@@ -4,9 +4,10 @@ import {readFile} from "node:fs/promises";
 import {createApproverAuthorisationRouter} from "../src/approverAuthorisationRoutes.mjs";
 import {resolveApprovers,APPROVER_RULE_VERSION} from "../src/employeeRegisterApproverResolver.mjs";
 const today=new Date().toISOString().slice(0,10);
+const ED_POSITION={id:"jd-executive-director",positionId:"executive-director",positionUid:"IRPA-PCU-POS-ED-TEST",positionIdentityKey:"PCU_POSITION_UID",uidLifecycle:"PERMANENT",identityPurpose:"ORGANISATION_SYSTEM_OWNER",ownerIdentityDesignation:"EXECUTIVE_DIRECTOR"};
 const future=new Date(Date.now()+86400000*30).toISOString().slice(0,10);
 const past="2025-01-01";
-const employee=(uid,position,extra={})=>({uid,fullName:uid,status:"Active",currentAppointment:{title:position,effectiveFrom:today,effectiveTo:future},...extra});
+const employee=(uid,position,extra={})=>({uid,fullName:uid,status:"Active",currentAppointment:{title:position,effectiveFrom:today,effectiveTo:future,...(position==="Executive Director"?{positionUid:ED_POSITION.positionUid}:{})},...extra});
 const ed=employee("ed-1","Executive Director",{roles:["Executive Director","Board Secretary"]});
 const director=employee("dir-1","Director Finance & Administration");
 const financeOfficer=employee("fin-1","Finance Officer");
@@ -19,6 +20,7 @@ function makeHarness({actor=ed,sessionRole="Executive Director",staff=[ed,direct
  const deps={
   authenticateFirebaseRequest:async()=>({user_id:actor.uid}),
   getFirestoreAdminAccessToken:async()=>"mock-token",
+  getFirestoreDocument:async(_env,path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,
   getFirestoreDocumentsByField:query,
   firestoreDocumentToPlain:x=>x.data,
   readAccessAuthoritySession:async()=>({uid:actor.uid,authorityRole:sessionRole}),
