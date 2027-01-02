@@ -282,7 +282,7 @@ function memberModules(p,e,selectedAuthority){
   if(isFinancePortalMember(authorityProfile,authorityEmployee))m.push("Finance Portfolio","Employee Payments","Reports","Audit Trail");
   if(roles.some(r=>HR_ROLES.includes(r)))m.push("Members & Personnel","Employee Payments","Reports");
   if(roles.some(r=>["Executive Director","Director Finance and Administration","Director of Finance and Administration","Director Finance & Administration","DFA","Director Human Resources","HR Manager","HR Officer","Board Secretary","Secretary to the Board"].includes(r)))m.push("Administrative Profiles & Archives");
-  if(roles.includes("Executive Director"))m.push(...EXECUTIVE_DIRECTOR_MODULES,"Reports","Executive Director Oversight","Settings","Department and Archive Registry","Department Portal Builder","External Auditor Portal","Auditors & Special Invitees","Induction Applications");if(BOARD_SECRETARY_AUTHORITY_ROLES.includes(selected))m.push("Board Secretary Oversight");if(COMMUNICATIONS_ROLES.includes(selected))m.push("Communication & Media");
+  if(roles.includes("Executive Director"))m.push(...EXECUTIVE_DIRECTOR_MODULES,"Reports","Executive Director Oversight");if(roles.includes("Executive Director"))m.push("Settings","Department and Archive Registry","Department Portal Builder","External Auditor Portal","Auditors & Special Invitees","Induction Applications");if(BOARD_SECRETARY_AUTHORITY_ROLES.includes(selected))m.push("Board Secretary Oversight");if(COMMUNICATIONS_ROLES.includes(selected))m.push("Communication & Media");
   return[...new Set(m)].filter(Boolean);
 }
 function InvitationPasswordSetupScreen({user}){
