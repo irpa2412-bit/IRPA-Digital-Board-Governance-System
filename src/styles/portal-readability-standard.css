@@ -816,18 +816,22 @@ html body #root .app-shell .active-portal-content .irpa-form-output-actions > bu
   -webkit-text-fill-color: #ffffff !important;
 }
 
-/* External Auditor reporting segment: enforce white text on the selected navy action. */
-html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment.active,
-html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment.active:hover,
-html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment.active:focus-visible {
+/* External Auditor reporting segments: all blue states use white text at WCAG AA contrast.
+   Keep every segment equally legible; the active segment receives a distinct gold border. */
+html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment,
+html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment:hover,
+html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment:focus-visible {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
   background: #084f8d !important;
   background-image: none !important;
-  border-color: #d6a52c !important;
+  border-color: #718a80 !important;
   text-shadow: none !important;
 }
-html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment.active :is(span, strong, small) {
+html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment.active {
+  border-color: #d6a52c !important;
+}
+html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment :is(span, strong, small) {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
   opacity: 1 !important;
