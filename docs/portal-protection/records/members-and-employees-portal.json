@@ -199,6 +199,16 @@
       "command": "renew",
       "reason": "Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
       "prNumber": null
+    },
+    {
+      "at": "2027-01-02T09:11:48.306Z",
+      "expiresAt": "2027-01-05T09:11:48.306Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Members and Employees Portal Owner-authorised 72-hour extension for the three active PRs (#1734, #1735, #1745). Preserve existing scope, portal-specific lock tests, security gates and prohibited-change boundaries. No merge or deployment.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1734#issuecomment-8303443408",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour extension for the three active PRs (#1734, #1735, #1745). Preserve existing scope, portal-specific lock tests, security gates and prohibited-change boundaries. No merge or deployment.",
+      "prNumber": null
     }
   ],
   "activeAmendment": {
