@@ -50,7 +50,7 @@ export function classifyProtectionOnlyChange(changedFiles, approval = null) {
   const eligible = allProtectionFiles && !hasPortalSource && !hasWorkerRoute && !hasFirestoreRule && !hasDeployWorkflow;
   const ownerApproved = approval?.authorLogin && approval.authorLogin === approval.ownerLogin && (
     String(approval.body ?? "").includes(MAINTENANCE_APPROVAL_QUOTE) ||
-    (approval.blanketAuthorization === true && /^BLANKET OWNER AUTHORIZATION\\b/im.test(String(approval.body ?? "")))
+    (approval.blanketAuthorization === true && /^BLANKET OWNER AUTHORIZATION\b/im.test(String(approval.body ?? "")))
   );
   return {
     eligible,
