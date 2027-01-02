@@ -14,7 +14,7 @@ const encode = value => value === null || value === undefined ? {nullValue:null}
 export function createFinancialApprovalRouter(deps) {
   const { authenticateFirebaseRequest, getFirestoreAdminAccessToken, getFirestoreDocumentsByField,
     firestoreDocumentToPlain, getFirestoreDocument, updateFirestoreDocument, json, corsHeaders, fetchFn = fetch, now = () => Date.now() } = deps;
-  const resolverDeps = {getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain};
+  const resolverDeps = {getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain};
   const financeRoleKey=value=>String(value||"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
   const financeStaffRole=value=>{
     const key=financeRoleKey(value);
