@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {canInitiate,assertInitiatorEligible,INITIATOR_RULE_VERSION} from "../src/employeeRegisterApproverResolver.mjs";
 const now=new Date("2026-12-17T10:00:00Z");
-const employee=(uid,title,extra={})=>({uid,status:"Active",currentAppointment:{title,effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"},...extra});
-function deps(rows,grants=[]){return{
+const ED_POSITION={id:"jd-executive-director",positionId:"executive-director",positionUid:"IRPA-PCU-POS-ED-TEST",positionIdentityKey:"PCU_POSITION_UID",uidLifecycle:"PERMANENT",identityPurpose:"ORGANISATION_SYSTEM_OWNER",ownerIdentityDesignation:"EXECUTIVE_DIRECTOR"};
+const employee=(uid,title,extra={})=>({uid,status:"Active",currentAppointment:{title,effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",...(title==="Executive Director"?{positionUid:ED_POSITION.positionUid}:{})},...extra});
+function deps(rows,grants=[],{edPosition=true}={}){return{
  getFirestoreAdminAccessToken:async()=>"mock",
- getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="employees"?rows.filter(x=>x[field]===value).map(data=>({data})):collection==="approverDelegations"?grants.filter(x=>x[field]===value).map(data=>({data})):[],
+ getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="employees"?rows.filter(x=>x[field]===value).map(data=>({data})):collection==="approverDelegations"?grants.filter(x=>x[field]===value).map(data=>({data})):collection==="pcuTenants/irpa/jobDescriptions"&&edPosition?[{data:ED_POSITION}]:[],
  firestoreDocumentToPlain:x=>x.data
 };}
 test("ordinary active employee with current appointment can initiate with active ED grant",async()=>{
@@ -39,4 +40,14 @@ test("role change invalidates initiation immediately",async()=>{
 });
 test("assertInitiatorEligible refuses missing or invalid grants",async()=>{
  await assert.rejects(()=>assertInitiatorEligible({portal:"FINANCE",docType:"PAYMENT_VOUCHER",employeeId:"staff",deps:deps([employee("staff","Programme Officer")]),now}),{code:"ACTIVE_INITIATOR_GRANT_REQUIRED"});
+});
+
+
+test("ED initiation requires the permanent PCU system-owner Position UID",async()=>{
+ const missing=await canInitiate({portal:"DOCUMENTS",docType:"PAYMENT_VOUCHER",employeeId:"ed",deps:deps([employee("ed","Executive Director")],[],{edPosition:false}),now});
+ const mismatched=await canInitiate({portal:"DOCUMENTS",docType:"PAYMENT_VOUCHER",employeeId:"ed",deps:deps([employee("ed","Executive Director",{currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2025-01-01",positionUid:"PCU-WRONG"}})]),now});
+ const matched=await canInitiate({portal:"DOCUMENTS",docType:"PAYMENT_VOUCHER",employeeId:"ed",deps:deps([employee("ed","Executive Director")]),now});
+ assert.equal(missing.allowed,false);
+ assert.equal(mismatched.allowed,false);
+ assert.equal(matched.allowed,true);
 });
