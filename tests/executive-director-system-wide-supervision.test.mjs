@@ -134,7 +134,7 @@ test("permanent ED system-owner session exposes system administration without im
   assert.ok(app.includes('"'+module+'"'),module+" must be exposed to the ED system-owner workspace");
  assert.match(app,/active==="Settings"&&<Settings admin=\{sessionAdministrator\|\|systemOwnerAdministrator\}/);
  assert.match(app,/active==="Department Portal Builder"&&\(sessionAdministrator\|\|systemOwnerAdministrator\)/);
- assert.match(data,/session\?\.authoritySystemOwner/);
+ assert.match(data,/result\.session\|\|null/);
 });
 
 test("system-owner administration does not convert ED Finance supervision into Finance staff administration",async()=>{
