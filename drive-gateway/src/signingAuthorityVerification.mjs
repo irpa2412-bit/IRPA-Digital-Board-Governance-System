@@ -104,11 +104,8 @@ export function createGatewaySigningAuthorityVerifier({
         linked.push(record);
       }
       const uniqueLinked=[...new Map(linked.map(record=>[record.id,record])).values()];
-      if(uniqueLinked.length!==1)throw Object.assign(new Error(uniqueLinked.length
-        ?"More than one active Employee Register identity is linked to the permanent Executive Director system-owner position. Reconcile the duplicate identity records."
-        :"The authenticated account is not uniquely linked to the active Employee Register identity occupying the permanent Executive Director system-owner position. Reconcile the ED identity link; no appointment letter or delegation is required for the ED's own office."),
-        {status:uniqueLinked.length?409:403,code:uniqueLinked.length?"ED_SYSTEM_OWNER_IDENTITY_AMBIGUOUS":"ED_SYSTEM_OWNER_IDENTITY_UNLINKED"});
-      edOfficeHolder=uniqueLinked[0];
+      if(uniqueLinked.length>1)throw Object.assign(new Error("More than one active Employee Register identity is linked to the permanent Executive Director system-owner position. Reconcile the duplicate identity records."),{status:409,code:"ED_SYSTEM_OWNER_IDENTITY_AMBIGUOUS"});
+      edOfficeHolder=uniqueLinked[0]||null;
     }
     const hasEligibleRequestedAuthority=()=>records.some(record=>
       isCurrentSigningAuthorityRecord(record,uid)&&currentAppointmentMatches(record)
@@ -171,12 +168,12 @@ export function createGatewaySigningAuthorityVerifier({
           const appointment=officeRecord.currentAppointment&&typeof officeRecord.currentAppointment==="object"
             ?officeRecord.currentAppointment
             :Array.isArray(officeRecord.appointments)
-              ?officeRecord.appointments.find(item=>item?.current===true)||officeRecord.appointments.find(item=>item?.current!==false)||officeRecord
-              :officeRecord;
-          const title=appointment.title||appointment.position||appointment.designation||appointment.institutionalDesignation||officeRecord.role||officeRecord.position||"";
+              ?officeRecord.appointments.find(item=>item?.current===true)||null:null;
+          if(!appointment||appointment.current!==true||String(appointment.positionUid||"").trim()!==String(permanentEdPosition.positionUid||"").trim())continue;
+          const title=appointment.title||appointment.position||appointment.designation||appointment.institutionalDesignation||"";
           const start=dateValue(appointment.effectiveFrom||appointment.startDate||officeRecord.appointmentStartDate||officeRecord.startDate);
           const end=dateValue(appointment.effectiveTo||appointment.endDate||officeRecord.appointmentEndDate||officeRecord.endDate);
-          if(normalizeGatewayAuthority(title)!==input||appointment.current===false||(start!==null&&start>now)||(end!==null&&end<now))continue;
+          if(normalizeGatewayAuthority(title)!==input||(start!==null&&start>now)||(end!==null&&end<now))continue;
           candidates.push({grant,officeRecord,actorRecord});
         }
         if(candidates.length===1)delegationContext=candidates[0];
@@ -184,6 +181,9 @@ export function createGatewaySigningAuthorityVerifier({
       }
     }
 
+    if(input===normalizeGatewayAuthority("Executive Director")&&!edOfficeHolder&&!delegationContext){
+      throw Object.assign(new Error("The authenticated account is not the verified ED office-holder and no valid scoped ED delegation exists. Reconcile the permanent ED identity link; the system will not substitute another officer."),{status:403,code:"ED_SYSTEM_OWNER_IDENTITY_UNLINKED"});
+    }
     const uniqueRecords=[...new Map(records.map(record=>[record.sourceCollection+":"+record.id,record])).values()];
     const candidates=record=>gatewayAuthorityCandidates(record);
     const active=record=>isCurrentSigningAuthorityRecord(record,uid);
