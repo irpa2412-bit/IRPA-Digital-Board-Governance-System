@@ -64,6 +64,33 @@ const DOCUMENT_WORKSPACE_PANE_STYLE=`
   min-width:0 !important;
   box-sizing:border-box !important;
 }
+@media screen and (min-width:601px) and (max-width:900px) {
+  #root .app-shell .content-area .document-lifecycle-module {
+    width:100% !important;
+    max-width:100% !important;
+    min-width:0 !important;
+    box-sizing:border-box !important;
+  }
+  #root .app-shell .content-area .document-lifecycle-module > .panel {
+    width:100% !important;
+    max-width:100% !important;
+    min-width:0 !important;
+    box-sizing:border-box !important;
+  }
+  #root .app-shell .content-area .document-lifecycle-workspace-grid {
+    grid-template-columns:minmax(0,1fr) !important;
+    width:100% !important;
+    max-width:100% !important;
+    min-width:0 !important;
+  }
+  #root .app-shell .content-area .document-lifecycle-module .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
+    flex-wrap:wrap !important;
+    width:100% !important;
+    max-width:100% !important;
+    min-width:0 !important;
+    box-sizing:border-box !important;
+  }
+}
 `;
 
 const STAGES=["WORKING","PENDING_SIGNATURE","SIGNED","POST_SIGNATURE","FINAL_ARCHIVE"];
@@ -124,7 +151,7 @@ export default function DocumentLifecycleModule({profile,employee,admin=false,in
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}{error&&<div className="error-message action-feedback" role="alert">{error}</div>}
   <div className="panel" style={{marginTop:12}}>
    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>{[["MY_WORK","My Documents"],["DEPARTMENT","Department"],["SHARED","Shared With Me"],["SIGNATURE","Signing"],["POST","Post-Signature Work"],["FINAL","Final Archive"],...(storageEnabled?[["STORAGE","Manage Storage"]]:[])].map(([id,label])=><button key={id} type="button" className={tab===id?"":"secondary-button"} onClick={()=>setTab(id)}>{label}</button>)}</div>
-   <div style={{display:"grid",gridTemplateColumns:"minmax(300px,1.1fr) minmax(360px,1fr)",gap:14}}>
+   <div className="document-lifecycle-workspace-grid" style={{display:"grid",gridTemplateColumns:"minmax(300px,1.1fr) minmax(360px,1fr)",gap:14}}>
     <div style={{minWidth:0}}>
      <div className="panel-header"><div><strong>{filtered.length} document{filtered.length===1?"":"s"}</strong><small style={{display:"block",marginTop:4}}>{busy?"Refreshing…":"Controlled results for the selected workspace."}</small></div><button type="button" className="secondary-button" onClick={load}>Refresh</button></div>
      <div style={{display:"grid",gap:8}}>{filtered.map(doc=><button key={doc.documentId} type="button" onClick={()=>select(doc)} style={{textAlign:"left",padding:12,borderRadius:10,border:selected?.documentId===doc.documentId?"2px solid rgba(109,93,252,.8)":"1px solid rgba(148,163,184,.25)",background:"transparent",color:"inherit"}}>

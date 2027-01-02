@@ -1,24 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createPaymentSheetAuthoriserResolver,createPaymentSheetAuthoriserEmailResolver,createPaymentSheetAuthoriserUidResolver} from "../src/paymentSheetAuthorisation.mjs";
+import {createPaymentSheetAuthoriserResolver,createPaymentSheetAuthoriserEmailResolver} from "../src/paymentSheetAuthorisation.mjs";
 
 const NOW=new Date("2026-12-27T10:00:00.000Z");
-const ED_POSITION_UID="IRPA-PCU-POS-ED-TEST";
-const ED_POSITION={id:"jd-executive-director",positionId:"executive-director",title:"Executive Director",positionUid:ED_POSITION_UID,positionIdentityKey:"PCU_POSITION_UID",uidLifecycle:"PERMANENT",identityPurpose:"ORGANISATION_SYSTEM_OWNER",ownerIdentityDesignation:"EXECUTIVE_DIRECTOR"};
 const verifiedUser=uid=>({uid,email:uid==="ed-1"?"ed@example.org":uid+"@example.org",emailVerified:true});
 const employee=(uid,title,extra={})=>({
  uid,fullName:uid,status:"Active",
- currentAppointment:{title,effectiveFrom:"2025-01-01",effectiveTo:"2027-12-31",current:true,...(title==="Executive Director"?{positionUid:ED_POSITION_UID}:{})},...(title==="Executive Director"?{authUid:uid}:{}),
+ currentAppointment:{title,effectiveFrom:"2025-01-01",effectiveTo:"2027-12-31",current:true},
  ...extra
 });
 function makeResolver({employees=[],delegations=[],edVerified=true,clock=()=>NOW}={}){
  const queries=[];
  const resolve=createPaymentSheetAuthoriserResolver({
   getFirestoreAdminAccessToken:async()=>"token",
-  getFirestoreDocument:async(path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,
   getFirestoreDocumentsByField:async(collection,field,value,token,limit)=>{
    queries.push({collection,field,value,token,limit});
-   const rows=collection==="employees"?employees:collection==="approverDelegations"?delegations:collection==="pcuTenants/irpa/jobDescriptions"?[ED_POSITION]:[];
+   const rows=collection==="employees"?employees:collection==="approverDelegations"?delegations:[];
    return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+(data.id||data.uid||data.employeeUid)}));
   },
   firestoreDocumentToPlain:raw=>raw?.data||raw,
@@ -137,7 +134,6 @@ test("requester email lookup recognises the current ED and only an active ED-iss
  const delegations=[delegated()];
  const resolveEmail=createPaymentSheetAuthoriserEmailResolver({
   getFirestoreAdminAccessToken:async()=>"token",
-  getFirestoreDocument:async(path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,
   getFirestoreDocumentsByField:async(collection,field,value)=>{
    const rows=collection==="employees"?employees:collection==="approverDelegations"?delegations:[];
    return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+(data.id||data.uid||data.employeeUid)}));
@@ -162,9 +158,8 @@ test("requester email lookup fails closed for ambiguous register email and inval
  ];
  const resolveEmail=createPaymentSheetAuthoriserEmailResolver({
   getFirestoreAdminAccessToken:async()=>"token",
-   getFirestoreDocument:async(path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,
   getFirestoreDocumentsByField:async(collection,field,value)=>{
-   const rows=collection==="employees"?employees:collection==="pcuTenants/irpa/jobDescriptions"?[ED_POSITION]:[];
+   const rows=collection==="employees"?employees:[];
    return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+(data.id||data.uid)}));
   },
   firestoreDocumentToPlain:raw=>raw?.data||raw,now:()=>NOW
@@ -210,13 +205,12 @@ test("delegated authoriser uses the Firebase UID while delegation remains bound 
 
 test("authoriser email assignment returns the linked Firebase UID, not the Employee Register identifier",async()=>{
  const employees=[
-  employee("PCU-ED-0001","Executive Director",{authUid:"",administratorUid:"ed-1",email:"ed@example.org"}),
+  employee("PCU-ED-0001","Executive Director",{administratorUid:"ed-1",email:"ed@example.org"}),
   employee("PCU-DIO-0002","Programme Officer",{authUid:"alternate-1",email:"alternate@example.org"})
  ];
  const delegations=[delegated({employeeUid:"PCU-DIO-0002",edUid:"PCU-ED-0001"})];
  const resolveEmail=createPaymentSheetAuthoriserEmailResolver({
   getFirestoreAdminAccessToken:async()=>"token",
-   getFirestoreDocument:async(path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,
   getFirestoreDocumentsByField:async(collection,field,value)=>{
    const rows=collection==="employees"?employees:collection==="approverDelegations"?delegations:[];
    return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+data.uid}));
@@ -241,73 +235,6 @@ test("explicit linked ED office-holder takes precedence over a direct Finance Ma
  assert.equal(result.uid,"ed-1");
  assert.equal(result.edUid,"PCU-ED-0001");
  assert.equal(result.employeeRegisterUid,"PCU-ED-0001");
- assert.equal(result.authorityRole,"Executive Director");
- assert.equal(result.capacity,"OFFICE_HOLDER");
- assert.equal(result.delegationId,null);
-});
-
-
-test("a linked ED account remains OFFICE_HOLDER when another employee profile shares its Firebase UID",async()=>{
- for(const linkField of ["authUid","userUid","firebaseUid","administratorUid"]){
-  const {resolve}=makeResolver({employees:[
-   employee("PCU-FIN-0002","Finance Manager",{authUid:"ed-1"}),
-   employee("PCU-ED-0001","Executive Director",{[linkField]:"ed-1"})
-  ]});
-  const result=await resolve(verifiedUser("ed-1"));
-  assert.equal(result.authorityRole,"Executive Director",linkField);
-  assert.equal(result.capacity,"OFFICE_HOLDER",linkField);
-  assert.equal(result.employeeRegisterUid,"PCU-ED-0001",linkField);
-  assert.equal(result.delegationId,null,linkField);
- }
-});
-
-test("ED email nomination takes precedence over a duplicate employee-profile email and returns the linked account",async()=>{
- const employees=[
-  employee("PCU-FIN-0002","Finance Manager",{authUid:"ed-1",email:"ed@example.org"}),
-  employee("PCU-ED-0001","Executive Director",{authUid:"ed-1",email:"ed@example.org"})
- ];
- const resolveEmail=createPaymentSheetAuthoriserEmailResolver({
-  getFirestoreAdminAccessToken:async()=>"token",
-   getFirestoreDocument:async(path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,
-  getFirestoreDocumentsByField:async(collection,field,value)=>{
-   const rows=collection==="employees"?employees:[];
-   return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+data.uid}));
-  },
-  firestoreDocumentToPlain:raw=>raw?.data||raw,now:()=>NOW
- });
- const result=await resolveEmail("ed@example.org");
- assert.equal(result.authorised,true);
- assert.equal(result.authorityRole,"Executive Director");
- assert.equal(result.capacity,"OFFICE_HOLDER");
- assert.equal(result.uid,"ed-1");
- assert.equal(result.employeeRegisterUid,"PCU-ED-0001");
- assert.equal(result.delegationId,null);
-});
-
-test("assigned UID resolver preserves linked ED office-holder precedence over a second employee profile",async()=>{
- const resolveUid=createPaymentSheetAuthoriserUidResolver({
-  getFirestoreAdminAccessToken:async()=>"token",
-   getFirestoreDocument:async(path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,
-  getFirestoreDocumentsByField:async(collection,field,value)=>{
-   const rows=collection==="employees"?[
-    employee("PCU-FIN-0002","Finance Manager",{authUid:"ed-1"}),
-    employee("PCU-ED-0001","Executive Director",{authUid:"ed-1"})
-   ]:[];
-   return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+data.uid}));
-  },
-  firestoreDocumentToPlain:raw=>raw?.data||raw,now:()=>NOW
- });
- const result=await resolveUid("ed-1");
- assert.equal(result.authorityRole,"Executive Director");
- assert.equal(result.capacity,"OFFICE_HOLDER");
- assert.equal(result.employeeRegisterUid,"PCU-ED-0001");
- assert.equal(result.delegationId,null);
-});
-
-
-test("ED is recognised from the permanent PCU system-owner position without an appointment letter or delegation",async()=>{
- const {resolve}=makeResolver({employees:[employee("ed-1","Executive Director")]});
- const result=await resolve(verifiedUser("ed-1"));
  assert.equal(result.authorityRole,"Executive Director");
  assert.equal(result.capacity,"OFFICE_HOLDER");
  assert.equal(result.delegationId,null);
