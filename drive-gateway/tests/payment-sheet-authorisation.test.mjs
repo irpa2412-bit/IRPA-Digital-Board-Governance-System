@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createPaymentSheetAuthoriserResolver,createPaymentSheetAuthoriserEmailResolver} from "../src/paymentSheetAuthorisation.mjs";
+import {createPaymentSheetAuthoriserResolver,createPaymentSheetAuthoriserEmailResolver,createPaymentSheetAuthoriserUidResolver} from "../src/paymentSheetAuthorisation.mjs";
 
 const NOW=new Date("2026-12-27T10:00:00.000Z");
 const verifiedUser=uid=>({uid,email:uid==="ed-1"?"ed@example.org":uid+"@example.org",emailVerified:true});
@@ -237,5 +237,61 @@ test("explicit linked ED office-holder takes precedence over a direct Finance Ma
  assert.equal(result.employeeRegisterUid,"PCU-ED-0001");
  assert.equal(result.authorityRole,"Executive Director");
  assert.equal(result.capacity,"OFFICE_HOLDER");
+ assert.equal(result.delegationId,null);
+});
+
+
+test("a linked ED account remains OFFICE_HOLDER when another employee profile shares its Firebase UID",async()=>{
+ for(const linkField of ["authUid","userUid","firebaseUid","administratorUid"]){
+  const {resolve}=makeResolver({employees:[
+   employee("PCU-FIN-0002","Finance Manager",{authUid:"ed-1"}),
+   employee("PCU-ED-0001","Executive Director",{[linkField]:"ed-1"})
+  ]});
+  const result=await resolve(verifiedUser("ed-1"));
+  assert.equal(result.authorityRole,"Executive Director",linkField);
+  assert.equal(result.capacity,"OFFICE_HOLDER",linkField);
+  assert.equal(result.employeeRegisterUid,"PCU-ED-0001",linkField);
+  assert.equal(result.delegationId,null,linkField);
+ }
+});
+
+test("ED email nomination takes precedence over a duplicate employee-profile email and returns the linked account",async()=>{
+ const employees=[
+  employee("PCU-FIN-0002","Finance Manager",{authUid:"ed-1",email:"ed@example.org"}),
+  employee("PCU-ED-0001","Executive Director",{authUid:"ed-1",email:"ed@example.org"})
+ ];
+ const resolveEmail=createPaymentSheetAuthoriserEmailResolver({
+  getFirestoreAdminAccessToken:async()=>"token",
+  getFirestoreDocumentsByField:async(collection,field,value)=>{
+   const rows=collection==="employees"?employees:[];
+   return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+data.uid}));
+  },
+  firestoreDocumentToPlain:raw=>raw?.data||raw,now:()=>NOW
+ });
+ const result=await resolveEmail("ed@example.org");
+ assert.equal(result.authorised,true);
+ assert.equal(result.authorityRole,"Executive Director");
+ assert.equal(result.capacity,"OFFICE_HOLDER");
+ assert.equal(result.uid,"ed-1");
+ assert.equal(result.employeeRegisterUid,"PCU-ED-0001");
+ assert.equal(result.delegationId,null);
+});
+
+test("assigned UID resolver preserves linked ED office-holder precedence over a second employee profile",async()=>{
+ const resolveUid=createPaymentSheetAuthoriserUidResolver({
+  getFirestoreAdminAccessToken:async()=>"token",
+  getFirestoreDocumentsByField:async(collection,field,value)=>{
+   const rows=collection==="employees"?[
+    employee("PCU-FIN-0002","Finance Manager",{authUid:"ed-1"}),
+    employee("PCU-ED-0001","Executive Director",{authUid:"ed-1"})
+   ]:[];
+   return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+data.uid}));
+  },
+  firestoreDocumentToPlain:raw=>raw?.data||raw,now:()=>NOW
+ });
+ const result=await resolveUid("ed-1");
+ assert.equal(result.authorityRole,"Executive Director");
+ assert.equal(result.capacity,"OFFICE_HOLDER");
+ assert.equal(result.employeeRegisterUid,"PCU-ED-0001");
  assert.equal(result.delegationId,null);
 });
