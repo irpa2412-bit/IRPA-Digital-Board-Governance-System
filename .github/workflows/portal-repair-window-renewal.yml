@@ -124,7 +124,7 @@ jobs:
         with:
           script: |
             const body = String(context.payload.comment.body || "").trim();
-            if (!/^BLANKET OWNER AUTHORIZATION\\b/im.test(body)) return;
+            if (!/^BLANKET OWNER AUTHORIZATION\b/im.test(body)) return;
             const { owner, repo } = context.repo;
             const repoInfo = await github.rest.repos.get({ owner, repo });
             const actor = context.payload.comment.user.login;
@@ -132,12 +132,12 @@ jobs:
               core.setFailed("Blanket renewal requires a comment by the repository owner account.");
               return;
             }
-            const appliesLine = body.match(/^This authorization applies to PRs\\s+([^\\n.]+)\\./im);
+            const appliesLine = body.match(/^This authorization applies to PRs\s+([^\n.]+)\./im);
             if (!appliesLine) {
               core.setFailed("Blanket authorization must explicitly enumerate its PR numbers.");
               return;
             }
-            const prNumbers = [...appliesLine[1].matchAll(/#(\\d+)/g)].map(match => Number(match[1]));
+            const prNumbers = [...appliesLine[1].matchAll(/#(\d+)/g)].map(match => Number(match[1]));
             if (prNumbers.length < 2 || new Set(prNumbers).size !== prNumbers.length ||
                 !context.payload.issue.pull_request || !prNumbers.includes(context.payload.issue.number)) {
               core.setFailed("Blanket authorization must list unique PRs and be posted on one of those PRs.");
@@ -156,7 +156,7 @@ jobs:
             };
             const updateFile = async (path, content, sha, ref, message) =>
               github.rest.repos.createOrUpdateFileContents({
-                owner, repo, path, message, content: Buffer.from(content + "\\n").toString("base64"), sha, branch: ref
+                owner, repo, path, message, content: Buffer.from(content + "\n").toString("base64"), sha, branch: ref
               });
             const commentUrl = context.payload.comment.html_url;
             const quote = body;
@@ -227,7 +227,7 @@ jobs:
                 prNumbers.map(n => "#" + n).join(", ") + " — " + commentUrl + " — expires " + expires.toISOString()
               );
               if (!approvalsFile.content.includes(commentUrl)) {
-                await updateFile("docs/approvals.md", approvalsFile.content.trimEnd() + "\\n" + lines.join("\\n"),
+                await updateFile("docs/approvals.md", approvalsFile.content.trimEnd() + "\n" + lines.join("\n"),
                   approvalsFile.sha, ref, "docs(approvals): record blanket 72-hour portal repair authorization");
               }
             }
