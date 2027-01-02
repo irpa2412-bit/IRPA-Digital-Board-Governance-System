@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Metadata-only review register for IRPA trial document cleanup. No deletion controls.">
+<title>IRPA Trial Document Cleanup Inventory</title>
+<style>
+:root{color-scheme:light dark;font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+*{box-sizing:border-box}body{margin:0;padding:16px;max-width:100%;background:Canvas;color:CanvasText}
+h1{font-size:1.35rem;line-height:1.25;margin:.2rem 0 .6rem}h2{font-size:1.1rem}
+p, label, input, select, button, th, td, small{font-size:12px}
+.notice{border:2px solid #a66b00;border-radius:8px;padding:12px;margin:12px 0;background:color-mix(in srgb,#e6a23c 12%,Canvas)}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
+.controls label{display:grid;gap:4px;font-weight:600}
+input,select,button{min-height:40px;padding:8px;border:1px solid GrayText;border-radius:6px;background:Canvas;color:CanvasText}
+button{font-weight:700;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}
+.table-wrap{overflow:auto;border:1px solid GrayText;border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:1200px;font-size:12px}
+th,td{padding:8px;border-bottom:1px solid GrayText;text-align:left;vertical-align:top;max-width:320px;overflow-wrap:anywhere}
+th{position:sticky;top:0;background:Canvas;font-weight:700}
+.pill{display:inline-block;border:1px solid GrayText;border-radius:20px;padding:2px 7px}
+.muted{opacity:.8}.summary{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+a{color:LinkText}code{overflow-wrap:anywhere}
+@media(max-width:600px){body{padding:10px}h1{font-size:1.2rem}.controls{grid-template-columns:1fr 1fr}.controls label:first-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<h1>IRPA Trial Document Cleanup Inventory</h1>
+<p>Metadata-only owner review. This page makes no Drive or Firestore requests and performs no deletion, movement or record updates.</p>
+<section class="notice" role="alert" aria-live="polite">
+<strong>INVENTORY NOT YET POPULATED — DO NOT TREAT THIS AS A ZERO-ITEM RESULT.</strong>
+<p>The repository does not contain a verified, complete metadata snapshot. The existing owner-scoped storage listing is not a complete inventory of Drive folders, registers, envelopes, signed copies, archives and attachments. No item can be classified until the complete source metadata and cross-reference checks are supplied by the authorised application workflow.</p>
+<p>All item counts below are therefore unavailable, not zero. This placeholder intentionally contains no selectable IDs.</p>
+</section>
+<div class="summary" aria-live="polite">
+<span class="pill" id="countAll">Items: unavailable</span>
+<span class="pill" id="countSafe">SAFE-TO-DELETE: unavailable</span>
+<span class="pill" id="countReview">REVIEW: unavailable</span>
+<span class="pill" id="countProtected">PROTECTED: unavailable</span>
+</div>
+<div class="controls">
+<label>Search metadata
+<input id="search" type="search" placeholder="ID, name, path, creator office, evidence…" autocomplete="off"></label>
+<label>Class
+<select id="classFilter"><option value="">All classes</option><option>SAFE-TO-DELETE</option><option>REVIEW</option><option>PROTECTED</option></select></label>
+<label>Type
+<select id="typeFilter"><option value="">All types</option><option>document</option><option>register file</option><option>envelope</option><option>signed copy</option><option>archive</option><option>attachment</option><option>folder</option><option>other</option></select></label>
+<div><label>&nbsp;</label><button id="copyIds" type="button" disabled>Copy checked IDs</button></div>
+</div>
+<p id="selectionStatus" class="muted" aria-live="polite">No inventory snapshot loaded. Nothing is selected.</p>
+<div class="table-wrap">
+<table>
+<thead><tr>
+<th>Selection</th><th>Class / reason</th><th>ID</th><th>Name</th><th>Drive link</th><th>Type</th><th>Folder path</th><th>Depth</th><th>Created date</th><th>Creator office</th><th>Positive TRIAL evidence</th><th>Linked Firestore/register record</th><th>ACTUAL references</th><th>Signed</th><th>Authorised</th><th>Archived</th><th>Retention / donor hold</th>
+</tr></thead>
+<tbody id="rows"><tr><td colspan="17">No verified metadata rows are embedded in this snapshot.</td></tr></tbody>
+</table>
+</div>
+<h2>Classification rules</h2>
+<ul>
+<li><strong>SAFE-TO-DELETE:</strong> positive stored TRIAL evidence, no references, not signed or authorised, and no retention or donor hold. A folder qualifies only when every descendant is proven TRIAL and otherwise eligible.</li>
+<li><strong>REVIEW:</strong> any missing, conflicting or unverified evidence. Never selectable.</li>
+<li><strong>PROTECTED:</strong> ACTUAL, signed, authorised, archived, referenced by an ACTUAL record, or retention-held. Never selectable.</li>
+</ul>
+<p>Nothing is pre-checked. Only SAFE-TO-DELETE rows may have a checkbox, and every checkbox starts unchecked. Register entries are never erased; any proposed register deletion note must preserve the audit record. Prefer moving an eligible item to a shallow folder over deletion.</p>
+<p>Any later deletion requires an exact owner-returned ID list, an exact-match dry run, a D44 gate reading “WAITING FOR HUMAN: confirm permanent deletion” with the count, and a manifest containing names, IDs, hashes, time and deciding office written to the audit log. Never delete a folder containing a non-trial item. This page does not implement those actions.</p>
+<script>
+"use strict";
+/* Snapshot data is intentionally empty until a complete, verified metadata export is available. */
+const INVENTORY = [];
+const $ = id => document.getElementById(id);
+const checked = new Set();
+function render(){
+ const q=$("search").value.trim().toLowerCase(), cls=$("classFilter").value, typ=$("typeFilter").value;
+ const rows=INVENTORY.filter(x=>(!cls||x.class===cls)&&(!typ||x.type===typ)&&(!q||Object.values(x).join(" ").toLowerCase().includes(q)));
+ $("rows").replaceChildren();
+ if(!rows.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=17;td.textContent=INVENTORY.length?"No items match these filters.":"No verified metadata rows are embedded in this snapshot.";tr.append(td);$("rows").append(tr);}
+ for(const item of rows){
+  const tr=document.createElement("tr");
+  const values=[null,item.class+(item.reason?" — "+item.reason:""),item.id,item.name,null,item.type,item.folderPath,item.depth,item.createdDate,item.creatorOffice,item.trialEvidence,item.linkedRecord,item.actualReferences,item.signed,item.authorised,item.archived,item.hold];
+  values.forEach((v,i)=>{const td=document.createElement("td");if(i===0){if(item.class==="SAFE-TO-DELETE"){const cb=document.createElement("input");cb.type="checkbox";cb.checked=checked.has(item.id);cb.setAttribute("aria-label","Select "+item.id);cb.addEventListener("change",()=>{cb.checked?checked.add(item.id):checked.delete(item.id);updateSelection();});td.append(cb);}else td.textContent="—";}
+   else if(i===4){if(item.driveLink){const a=document.createElement("a");a.href=item.driveLink;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Open Drive item";td.append(a);}else td.textContent="Unavailable";}
+   else td.textContent=v==null?"Not verified":String(v);tr.append(td);});
+  $("rows").append(tr);
+ }
+}
+function updateSelection(){$("selectionStatus").textContent=checked.size+" checked ID(s). This is a review selection only; it does not authorise deletion.";$("copyIds").disabled=checked.size===0;}
+["search","classFilter","typeFilter"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",render));
+$("copyIds").addEventListener("click",async()=>{if(!checked.size)return;try{await navigator.clipboard.writeText([...checked].join("\n"));$("selectionStatus").textContent=checked.size+" checked ID(s) copied. No records were changed.";}catch{$("selectionStatus").textContent="Clipboard access unavailable. Select IDs from the list manually."; }});
+render();updateSelection();
+</script>
+</body>
+</html>
