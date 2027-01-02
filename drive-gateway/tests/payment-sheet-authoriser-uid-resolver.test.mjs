@@ -47,3 +47,10 @@ test("removed or expired delegation is rejected at decision time",async()=>{
 test("UID absent from the active Employee Register cannot authorise",async()=>{
  await assert.rejects(()=>resolverFor()("former-uid"),error=>error.code==="PAYMENT_SHEET_AUTHORISER_APPOINTMENT_REQUIRED");
 });
+
+
+test("delegated Payment Sheet authorisation fails closed if the ED identity has no authoritative account link",async()=>{
+ const staff=employees.map(({authUid,...row})=>row);
+ const resolve=resolverFor({staff});
+ await assert.rejects(()=>resolve("delegate-uid"),error=>error.code==="PAYMENT_SHEET_ED_IDENTITY_UNLINKED");
+});
