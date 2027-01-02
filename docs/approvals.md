@@ -179,3 +179,5 @@ draft/renew-communication-and-media-portal-20261208
 - 2027-01-02T09:13:09.244Z — Signature Portal — RENEW Signature Portal Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303470568 — expires 2027-01-05T09:13:09.244Z
 
 - 2027-01-02T09:13:32.558Z — Grants Intelligence and Funding Opportunities Portal — RENEW Grants Intelligence and Funding Opportunities Portal Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303479569 — expires 2027-01-05T09:13:32.558Z
+
+- 2027-01-02T09:13:45.194Z — Board Members Portal — RENEW Board Members Portal Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303480472 — expires 2027-01-05T09:13:45.194Z
