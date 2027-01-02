@@ -112,12 +112,9 @@ jobs:
             const update = async (path, content, sha, message) => github.rest.repos.createOrUpdateFileContents({ owner, repo, path, message, content: Buffer.from(content + "\n").toString("base64"), sha, branch: ref });
             await update(windowPath, JSON.stringify(windowState, null, 2), winFile.sha, "chore(portal-guard): renew " + portal + " window for 72 hours");
             await update(recordPath, JSON.stringify(record, null, 2), recFile.sha, "chore(portal-guard): record owner renewal for " + portal);
-            let approvals = "";
-            try { approvals = (await getFile("docs/approvals.md", ref)).content; } catch {}
-            const entry = "\n- " + now.toISOString() + " — " + portal + " — " + quote + " — " + commentUrl + " — expires " + expires.toISOString();
-            const existing = await github.rest.repos.getContent({ owner, repo, path: "docs/approvals.md", ref }).catch(() => null);
-            await update("docs/approvals.md", (approvals || "# Owner approvals\n") + entry, existing?.data?.sha, "docs(approvals): record " + portal + " 72-hour renewal");
-            core.notice("Renewed " + portal + " for 72 hours. Lock tests and baseline/full regression requirements remain mandatory.");
+            // Keep the global approvals index out of portal-source PRs: it is maintained by a
+            // separate protection-only PR so it cannot fan out this portal's affected-owner set.
+            core.notice("Renewed " + portal + " for 72 hours. Lock tests and baseline/full regression remain mandatory; docs/approvals.md is updated separately.");
 
       - name: Apply blanket owner authorization to each affected portal on each listed PR
         uses: actions/github-script@v7
@@ -221,14 +218,6 @@ jobs:
                 await updateFile(recordPath, JSON.stringify(record, null, 2), recFile.sha, ref, "chore(portal-guard): record blanket owner renewal for " + portal);
                 summary.push("PR #" + prNumber + ": " + portal + " renewed");
               }
-              const approvalsFile = await getFile("docs/approvals.md", ref);
-              const lines = [...affected].sort().map(portal =>
-                "- " + now.toISOString() + " — " + portal + " — blanket owner authorization for PRs " +
-                prNumbers.map(n => "#" + n).join(", ") + " — " + commentUrl + " — expires " + expires.toISOString()
-              );
-              if (!approvalsFile.content.includes(commentUrl)) {
-                await updateFile("docs/approvals.md", approvalsFile.content.trimEnd() + "\n" + lines.join("\n"),
-                  approvalsFile.sha, ref, "docs(approvals): record blanket 72-hour portal repair authorization");
-              }
+              // The global docs/approvals.md index is maintained in a separate protection-only PR.
             }
             core.notice("Applied owner-approved 72-hour repair windows to the portal owners mapped from all listed PRs. Existing baseline, lock-test, security, approval and release gates remain mandatory. " + summary.join("; "));
