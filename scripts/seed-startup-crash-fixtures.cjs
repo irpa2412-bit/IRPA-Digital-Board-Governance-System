@@ -2,8 +2,8 @@ const admin = require("../functions/node_modules/firebase-admin");
 
 const fixtures = [
   {key:"board-member",email:"irpa-startup-board@example.test",password:"FixtureOnly-Authority-2026!",name:"Startup Fixture Board Member",collection:"members",record:{role:"Board Member",status:"active",registrationStatus:"activated",memberNumber:"IRPA-MEM-9001"}},
-  {key:"director",email:"irpa-startup-director@example.test",password:"FixtureOnly-Authority-2026!",name:"Startup Fixture Executive Director",collection:"employees",record:{role:"Executive Director",status:"active",employmentStatus:"active",employeeNumber:"IRPA-EMP-9001"}},
-  {key:"staff",email:"irpa-startup-staff@example.test",password:"FixtureOnly-Authority-2026!",name:"Startup Fixture Programme Officer",collection:"employees",record:{role:"Programme Officer",status:"active",employmentStatus:"active",employeeNumber:"IRPA-EMP-9002"}},
+  {key:"director",email:"irpa-startup-director@example.test",password:"FixtureOnly-Authority-2026!",name:"Startup Fixture Executive Director",collection:"employees",record:{role:"Executive Director",status:"active",employmentStatus:"active",employeeNumber:"IRPA-EMP-9001",authUid:"",currentAppointment:{appointmentUid:"APPT-ED-STARTUP-001",positionUid:"PCU-ED-STARTUP-001",title:"Executive Director",current:true,status:"Active",effectiveFrom:"2026-01-01",effectiveTo:"2028-12-31"}}},
+  {key:"staff",email:"irpa-startup-staff@example.test",password:"FixtureOnly-Authority-2026!",name:"Startup Fixture Programme Officer",collection:"employees",record:{role:"Programme Officer",status:"active",employmentStatus:"active",employeeNumber:"IRPA-EMP-9002",authUid:"",currentAppointment:{appointmentUid:"APPT-PO-STARTUP-001",positionUid:"PCU-PO-STARTUP-001",title:"Programme Officer",current:true,status:"Active",effectiveFrom:"2026-01-01",effectiveTo:"2028-12-31"}}},
   {key:"no-role",email:"irpa-startup-no-role@example.test",password:"FixtureOnly-Authority-2026!",name:"Startup Fixture No Role"}
 ];
 
@@ -28,6 +28,7 @@ async function main() {
         email:fixture.email,
         name:fixture.name,
         ...fixture.record,
+        authUid:user.uid,
         fixtureOnly:true
       });
     }
