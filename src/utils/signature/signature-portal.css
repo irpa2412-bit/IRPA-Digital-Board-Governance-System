@@ -259,10 +259,3 @@
     font-size: 21px !important;
   }
 }
-
-
-/* Requester inbox heading: white text on the dark Signature Portal panel meets WCAG AA. */
-.signature-portal-scope [data-payment-sheet-requester-inbox="true"] h2 {
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
-}
