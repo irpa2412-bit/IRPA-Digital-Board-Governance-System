@@ -2,8 +2,8 @@ const clean=value=>String(value??"").trim();
 const normalized=value=>clean(value).toLowerCase().replace(/[^a-z0-9]/g,"");
 const emailNormalized=value=>clean(value).toLowerCase();
 const fail=(message,status=403,code="PAYMENT_SHEET_AUTHORISER_FORBIDDEN")=>Object.assign(new Error(message),{status,code});
-const date=value=>{if(value===null||value===undefined||value==="")return null;const parsed=new Date(value);return Number.isFinite(parsed.getTime())?parsed:null;};
-const endDate=value=>{const raw=clean(value);if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return new Date(raw+"T23:59:59.999Z");return date(value);};
+const date=value=>{const raw=clean(value);if(!raw)return null;const dateOnly=/^\d{4}-\d{2}-\d{2}$/.test(raw);const parsed=new Date(dateOnly?raw+"T00:00:00.000+03:00":raw);return Number.isFinite(parsed.getTime())?parsed:null;};
+const endDate=value=>{const raw=clean(value);if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return new Date(raw+"T23:59:59.999+03:00");return date(value);};
 function activeEmployee(row){
  const statuses=[row?.status,row?.employmentStatus,row?.registrationStatus].filter(value=>value!==null&&value!==undefined&&clean(value)!=="").map(value=>clean(value).toLowerCase());
  return statuses.some(value=>["active","activated","registered"].includes(value))&&!statuses.some(value=>["inactive","suspended","former","terminated","archived"].includes(value));
@@ -11,15 +11,15 @@ function activeEmployee(row){
 function currentAppointments(row,now){
  const rows=Array.isArray(row?.appointments)?row.appointments:[];
  const direct=row?.currentAppointment&&typeof row.currentAppointment==="object"?[row.currentAppointment]:[];
- const candidates=direct.length?direct:rows.length?rows:[row];
+ const candidates=direct.length?direct:rows;
  return candidates.filter(appointment=>{
-  if(appointment?.current===false||row?.appointmentCurrent===false)return false;
-  const start=date(appointment?.effectiveFrom||appointment?.startDate||row?.appointmentStartDate||row?.startDate);
-  const end=endDate(appointment?.effectiveTo||appointment?.endDate||row?.appointmentEndDate||row?.endDate);
-  return Boolean(start)&&start<=now&&(!end||end>=now);
+  if(appointment?.current!==true||row?.appointmentCurrent===false)return false;
+  const start=date(appointment?.effectiveFrom||appointment?.startDate);
+  const end=endDate(appointment?.effectiveTo||appointment?.endDate);
+  return (!start||start<=now)&&(!end||end>=now);
  });
 }
-function appointmentTitle(appointment,row){return clean(appointment?.title||appointment?.position||appointment?.designation||appointment?.institutionalDesignation||row?.role||row?.position);}
+function appointmentTitle(appointment){return clean(appointment?.title||appointment?.position||appointment?.designation||appointment?.institutionalDesignation);}
 function rowUid(row){return clean(row?.uid||row?.employeeUid||row?.id);}
 function hasFirebaseUid(row,uid){const expected=clean(uid);return Boolean(expected)&&[row?.uid,row?.authUid,row?.userUid,row?.firebaseUid,row?.id].some(value=>clean(value)===expected);}
 function hasAdministratorUid(row,uid){const expected=clean(uid);return Boolean(expected)&&[row?.administratorUid,row?.adminUid,row?.linkedAdministratorUid].some(value=>clean(value)===expected);}
