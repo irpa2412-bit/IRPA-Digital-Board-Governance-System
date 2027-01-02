@@ -266,7 +266,7 @@ async function resolvePaymentSheetRequester(env,user) {
   const displayName=String(profile.displayName||profile.fullName||profile.name||[profile.firstName,profile.middleName,profile.lastName].filter(Boolean).join(" ")||"").trim();
   const appointmentTitle=String(appointment.title||appointment.position||appointment.designation||appointment.institutionalDesignation||profile.jobTitle||profile.position||profile.boardPosition||selectedRole||"").trim();
   const testAccount=profile.testAccount===true||String(profile.accountEnvironment||"").toUpperCase()==="TEST";
-  return {active:true,role:resolveGatewayAuthorityLabel(profile,selectedRole)||selectedRole,sourceCollection,displayName,appointmentTitle,testAccount,testOwnerUid:testAccount?String(profile.testAccountOwnerUid||profile.testOwnerUid||profile.testAccountOwnerFirebaseUid||"").trim():""};
+  return {active:true,role:resolveGatewayAuthorityLabel(profile,selectedRole)||selectedRole,sourceCollection,displayName,appointmentTitle,...(testAccount?{testAccount:true,testOwnerUid:String(profile.testAccountOwnerUid||profile.testOwnerUid||profile.testAccountOwnerFirebaseUid||"").trim()}:{})};
 }
 
 function getFirebaseProjectId(env) {
