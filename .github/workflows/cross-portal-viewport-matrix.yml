@@ -2,12 +2,30 @@ name: Cross-Portal Viewport Matrix
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tests/browser/**"
+      - "src/App.jsx"
+      - "src/main.jsx"
+      - "src/styles/**"
+      - "src/firebase/config.js"
+      - "playwright.authenticated-governance.config.mjs"
+      - "firebase.json"
+      - "firebase.emulator.test.json"
+      - "firestore.rules"
+      - "scripts/seed-authenticated-browser-fixture.cjs"
+      - "src/pages/FinancePortfolio.jsx"
+      - "src/pages/PaymentSheetRequesterInbox.jsx"
+      - ".github/workflows/cross-portal-viewport-matrix.yml"
   push:
     branches: [main]
     paths:
       - "tests/browser/**"
       - "src/App.jsx"
       - "src/main.jsx"
+      - "src/pages/FinancePortfolio.jsx"
+      - "src/pages/PaymentSheetRequesterInbox.jsx"
       - "src/styles/**"
       - "src/firebase/config.js"
       - "playwright.authenticated-governance.config.mjs"

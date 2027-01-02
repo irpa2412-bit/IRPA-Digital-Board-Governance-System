@@ -169,7 +169,7 @@ export async function assertApproverEligible({ portal, docType, requesterId, app
 
 /** Resolve initiation authority from the live Employee Register and ED grants. */
 export const INITIATOR_RULE_VERSION = "IRPA-EMPLOYEE-INITIATOR-V1";
-const currentAppointmentRows = row => {
+const currentAppointmentRows = (row, now = new Date()) => {
   const rows = Array.isArray(row?.appointments) ? row.appointments : [];
   const current = row?.currentAppointment && typeof row.currentAppointment === "object" ? [row.currentAppointment] : [];
   const base = current.length ? current : rows.length ? rows : [row];
@@ -177,11 +177,11 @@ const currentAppointmentRows = row => {
     const title = String(a?.title || a?.position || a?.designation || a?.institutionalDesignation || row?.role || row?.position || "");
     const start = date(a?.effectiveFrom || a?.startDate || row?.appointmentStartDate || row?.startDate);
     const end = endDate(a?.effectiveTo || a?.endDate || row?.appointmentEndDate || row?.endDate);
-    return title && a?.current !== false && row?.appointmentCurrent !== false && !!start && start <= new Date() && (!end || end >= new Date());
+    return title && a?.current !== false && row?.appointmentCurrent !== false && !!start && start <= now && (!end || end >= now);
   });
 };
-const hasOnlyBoardSecretaryAppointment = row => {
-  const current = currentAppointmentRows(row);
+const hasOnlyBoardSecretaryAppointment = (row, now = new Date()) => {
+  const current = currentAppointmentRows(row, now);
   return current.length > 0 && current.every(a => boardSecretary(a.title || a.position || a.designation || a.institutionalDesignation || row?.role || row?.position));
 };
 const initiatorGrantFor = (row, portal, docType, now, delegations) => delegations.find(item =>
@@ -218,9 +218,9 @@ export async function canInitiate({ portal, docType, employeeId, deps, env = {},
   const employee = rows.find(row => String(row.uid) === uid);
   // Initiation is distinct from approval. Owner-granted INITIATOR authority
   // must not be suppressed by approval-only eligibility flags.
-  if (!employee || !active(employee) || hasOnlyBoardSecretaryAppointment(employee))
+  if (!employee || !active(employee) || hasOnlyBoardSecretaryAppointment(employee, now))
     return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"INITIATOR_NOT_ELIGIBLE"};
-  const appointments = currentAppointmentRows(employee);
+  const appointments = currentAppointmentRows(employee, now);
   if (!appointments.length) return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"CURRENT_APPOINTMENT_REQUIRED"};
   // The Executive Director may initiate on the strength of the current ED appointment.
   const hasEdAppointment = appointments.some(a => norm(a.title || a.position || a.designation || a.institutionalDesignation || employee.role || employee.position) === "executivedirector");
