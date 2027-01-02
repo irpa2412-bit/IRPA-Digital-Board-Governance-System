@@ -223,6 +223,35 @@ test("authoriser decisions are refused until the selected signed-in UID accepts 
  await assert.rejects(()=>service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]}),error=>error.code==="PAYMENT_SHEET_ACCESS_DECLARATION_REQUIRED");
 });
 
+test("ED office-holder with a PCU Employee Register UID and explicit Firebase UID link can read and authorise",async()=>{
+ const data=record({
+  authoriserUid:"ed-auth-uid",
+  authoriserEmail:"ed@example.org",
+  authoriserAccessDeclaration:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT,actorUid:"ed-auth-uid",acceptedAt:"2026-12-27T08:30:00.000Z"},
+  signers:record().signers.map(row=>({...row,authoriserNotice:{status:"SENT",attempts:1,authoriserUid:"ed-auth-uid",authoriserEmail:"ed@example.org"}}))
+ });
+ const {meta,service}=await setup(data);
+ await installRequesterSignatureProfile(meta,"ed-auth-uid","ed@example.org");
+ const actor={uid:"ed-auth-uid",email:"ed@example.org",emailVerified:true};
+ const officeHolder={...authority,uid:"ed-auth-uid",edUid:"PCU-ED-0001",employeeRegisterUid:"PCU-ED-0001"};
+ const pdf=await service.authorisationDocumentPdf({id:ID,actor,authority:officeHolder});
+ assert.ok(pdf.bytes.length>0,"the authenticated ED office-holder can retrieve the authorised Payment Sheet copy");
+ const result=await service.authoriseRows({id:ID,actor,authority:officeHolder,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-auth-uid",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ assert.equal(result.ok,true);
+ const saved=await meta.get("paymentSheets",ID);
+ assert.equal(saved.signers[0].authorisation.actorUid,"ed-auth-uid");
+ assert.equal(saved.signers[0].authorisation.edUid,"PCU-ED-0001");
+ assert.equal(saved.signers[0].authorisation.capacity,"OFFICE_HOLDER");
+});
+
+test("ED office-holder fails closed when Employee Register identity does not match the current ED appointment",async()=>{
+ const data=record({authoriserUid:"ed-auth-uid",authoriserEmail:"ed@example.org",authoriserAccessDeclaration:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT,actorUid:"ed-auth-uid",acceptedAt:"2026-12-27T08:30:00.000Z"}});
+ const {service}=await setup(data);
+ const actor={uid:"ed-auth-uid",email:"ed@example.org",emailVerified:true};
+ const wrongOfficeHolder={...authority,uid:"ed-auth-uid",edUid:"PCU-ED-0001",employeeRegisterUid:"PCU-OTHER-0002"};
+ await assert.rejects(()=>service.authoriseRows({id:ID,actor,authority:wrongOfficeHolder,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-auth-uid",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]}),error=>error.code==="PAYMENT_SHEET_ED_IDENTITY_MISMATCH");
+});
+
 test("authoriser can decide only complete signed rows and records the authority evidence",async()=>{
  const {meta,service}=await setup();
  const result=await service.authoriseRows({  id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},
