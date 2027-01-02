@@ -33,7 +33,7 @@ const safeId=v=>String(v||"").replace(/[^A-Za-z0-9_-]/g,"");
 const fs=v=>v===null||v===undefined?{nullValue:null}:v instanceof Date?{timestampValue:v.toISOString()}:typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(fs)}}:typeof v==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,fs(x)]))}}:{stringValue:String(v)};
 const plain=doc=>Object.fromEntries(Object.entries(doc?.fields||{}).map(([k,v])=>[k,v.stringValue??v.booleanValue??v.integerValue??v.timestampValue??(v.arrayValue?.values||[]).map(x=>x.stringValue??x.booleanValue??x.integerValue)??v]));
 export function createApproverAuthorisationRouter(deps){
- const {authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders,fetchFn=fetch}=deps;
+ const {authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders,fetchFn=fetch}=deps;
  async function employees(env,token){
   const [a,b,c]=await Promise.all([
    getFirestoreDocumentsByField(env,"employees","status","Active",token,500),
