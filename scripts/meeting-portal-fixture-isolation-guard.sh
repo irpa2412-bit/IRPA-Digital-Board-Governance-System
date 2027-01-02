@@ -16,6 +16,23 @@ const base = `origin/${baseRef}`;
 execFileSync("git", ["cat-file", "-e", `${base}^{commit}`]);
 const changed = execFileSync("git", ["diff", "--name-only", `${base}...HEAD`], { encoding: "utf8" })
   .trim().split("\n").filter(Boolean).sort();
+const isMeetingPortalScopedPath = path =>
+  path === "scripts/meeting-portal-fixture-isolation-guard.sh" ||
+  path === "tests/meeting-isolation-guard.test.mjs" ||
+  path.startsWith(".github/workflows/meeting-") ||
+  path.startsWith("docs/portal-protection/") ||
+  path.startsWith("src/pages/Meeting") ||
+  path.startsWith("src/components/Meeting") ||
+  path.startsWith("src/firebase/meeting") ||
+  path.startsWith("src/styles/meeting") ||
+  path.startsWith("drive-gateway/src/meeting") ||
+  path.startsWith("drive-gateway/tests/meeting") ||
+  path.startsWith("tests/meeting") ||
+  path.startsWith("functions/meeting");
+if (!changed.some(isMeetingPortalScopedPath)) {
+  console.log("No Meeting Portal scoped files changed; fixture-isolation guard is not applicable.");
+  process.exit(0);
+}
 const protectionOnlyClassification = classifyProtectionOnlyChange(changed);
 if (protectionOnlyClassification.eligible) {
   console.log(JSON.stringify({
