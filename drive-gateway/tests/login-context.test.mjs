@@ -374,3 +374,22 @@ test("ambiguous linked Employee Register appointments fail closed instead of com
   assert.deepEqual(result.authorities, []);
   assert.equal(result.employee, null);
 });
+
+
+test("current ED appointment remains valid through its inclusive effective end date", () => {
+  const result = buildAuthenticatedLoginContext({
+    uid: "firebase-ed-uid", email: "ed@example.test",
+    employeeDocuments: [document("employees/ed-end-date", {
+      uid: "PCU-IRPA-ED-END", authUid: "firebase-ed-uid", status: "Active",
+      currentAppointment: {
+        title: "Executive Director", current: true,
+        effectiveFrom: "2025-01-01", effectiveTo: "2027-12-31"
+      }
+    })],
+    toPlain: plain,
+    now: new Date("2027-12-31T23:59:00.000Z")
+  });
+  assert.equal(result.identityResolution, "EXECUTIVE_DIRECTOR_APPOINTMENT");
+  assert.equal(result.employee.uid, "PCU-IRPA-ED-END");
+  assert.deepEqual(result.roles, ["Executive Director"]);
+});
