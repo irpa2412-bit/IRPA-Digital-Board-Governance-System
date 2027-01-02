@@ -55,10 +55,17 @@ export function createGatewaySigningAuthorityVerifier({
     // The permanent ED system-owner identity is linked directly to the authenticated
     // Firebase account; it must not depend on a separate Administrator profile.
     if(input===normalizeGatewayAuthority("Executive Director")){
-      for(const field of ["administratorUid","adminUid","linkedAdministratorUid"]){
-        for(const row of await getRows("employees",field,uid)){
-          const employee=firestoreDocumentToPlain(row)||{};
-          if(String(employee[field]||"").trim()===uid)add(row,"employees",uid,false);
+      // Administrator UID fields are a bridge through an Administrator profile,
+      // not a substitute for a direct Firebase UID link. Only use that bridge
+      // when the corresponding Administrator profile is active.
+      const adminDocument=await getFirestoreDocument(env,"adminProfiles/"+uid,adminToken);
+      const administrator=adminDocument?firestoreDocumentToPlain(adminDocument):null;
+      if(administrator?.active===true){
+        for(const field of ["administratorUid","adminUid","linkedAdministratorUid"]){
+          for(const row of await getRows("employees",field,uid)){
+            const employee=firestoreDocumentToPlain(row)||{};
+            if(String(employee[field]||"").trim()===uid)add(row,"employees",uid,false);
+          }
         }
       }
     }
