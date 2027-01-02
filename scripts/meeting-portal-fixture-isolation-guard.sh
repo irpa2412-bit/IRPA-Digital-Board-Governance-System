@@ -685,6 +685,9 @@ if (changed.includes("package-lock.json")) {
 }
 
 const sharedFormOutputReadabilityPaths = new Set([
+  ".github/workflows/authenticated-governance-browser-fixture.yml",
+  ".github/workflows/cross-portal-viewport-matrix.yml",
+  "tests/meeting-isolation-guard.test.mjs",
   "docs/approvals.md",
   "docs/portal-protection/records/board-members-portal.json",
   "docs/portal-protection/records/communication-and-media-portal.json",
