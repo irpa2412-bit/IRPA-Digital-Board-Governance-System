@@ -195,7 +195,8 @@
       {
         "path": "tests/payment-sheet-route.test.mjs",
         "expectedEffect": "Verifies ordinary Signature Portal navigation, signer/owner routes, authenticated requester-entry gating, application-shell dispatch ordering and fail-closed handling of ambiguous/conflicting links."
-      },
+      }
+,
       {
         "path": "src/App.jsx",
         "expectedEffect": "Dispatches only a valid authenticated Payment Sheet requester deep link after Firebase profile resolution and before the general Shell authority selector; does not select or grant operating authority and leaves Gateway requester ownership checks authoritative."
@@ -500,16 +501,6 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1681#issuecomment-8212278542",
       "command": "renew",
       "reason": "72-hour owner-authorized renewal for PR #1681: the shared application-shell ribbon collapse/expand interaction and form document-output readability repair. Preserve Signature Portal as an independent owner, its dedicated lock tests, exact baseline evidence, and all existing authorization boundaries. No portal-specific runtime source, data, permissions, Gateway routes, Firestore rules, or unrelated workflow changes are authorized. Do not bypass required checks or production-promotion controls.",
-      "prNumber": null
-    },
-    {
-      "at": "2027-01-02T10:06:39.898Z",
-      "expiresAt": "2027-01-05T10:06:39.898Z",
-      "actor": "irpa2412-bit",
-      "quotedApproval": "RENEW Signature Portal Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, portal-specific lock tests, security gates and prohibited-change boundaries. No unrelated changes, merge, rules publication or deployment.",
-      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1745#issuecomment-8304378439",
-      "command": "renew",
-      "reason": "Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, portal-specific lock tests, security gates and prohibited-change boundaries. No unrelated changes, merge, rules publication or deployment.",
       "prNumber": null
     }
   ],
