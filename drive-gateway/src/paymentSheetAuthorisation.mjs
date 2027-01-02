@@ -39,18 +39,45 @@ function validDelegation(grant,{uid,edUid,appointment,now}){
   &&(!grantedAppointment||grantedAppointment===currentAppointment)&&currentAppointment!=="boardsecretary"
   &&Boolean(from)&&from<=now&&(!to||to>=now);
 }
+const FOUNDER_POSITION_COLLECTION="pcuTenants/irpa/jobDescriptions";
+function isFounderPositionConfig(row){
+ return clean(row?.positionId)==="executive-director"&&clean(row?.positionIdentityKey)==="PCU_POSITION_UID"
+  &&clean(row?.uidLifecycle)==="PERMANENT"&&clean(row?.identityPurpose)==="ORGANISATION_SYSTEM_OWNER"
+  &&clean(row?.ownerIdentityDesignation)==="EXECUTIVE_DIRECTOR"&&Boolean(clean(row?.positionUid));
+}
+function founderCurrentAppointment(row,founderPosition,at){
+ if(!founderPosition||!isFounderPositionConfig(founderPosition))return false;
+ const rows=Array.isArray(row?.appointments)?row.appointments:[];
+ const direct=row?.currentAppointment&&typeof row.currentAppointment==="object"?[row.currentAppointment]:[];
+ const candidates=direct.length?direct:rows;
+ return candidates.some(appointment=>{
+  if(appointment?.current!==true||row?.appointmentCurrent===false)return false;
+  const positionUid=clean(appointment?.positionUid||row?.positionUid);
+  if(positionUid!==clean(founderPosition.positionUid))return false;
+  const start=date(appointment?.effectiveFrom||appointment?.startDate||row?.appointmentStartDate||row?.startDate);
+  const end=endDate(appointment?.effectiveTo||appointment?.endDate||row?.appointmentEndDate||row?.endDate);
+  return (!start||start<=at)&&(!end||end>=at);
+ });
+}
+function isFounderOfficeHolder(row,founderPosition,at){
+ return activeEmployee(row)&&founderCurrentAppointment(row,founderPosition,at);
+}
 function makeRegisterReader({getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,now}){
  return async()=>{
   const at=now(),token=await getFirestoreAdminAccessToken();
-  const [a,b,c]=await Promise.all([
+  const [a,b,c,founderRows]=await Promise.all([
    getFirestoreDocumentsByField("employees","status","Active",token,500),
    getFirestoreDocumentsByField("employees","employmentStatus","Active",token,500),
-   getFirestoreDocumentsByField("employees","registrationStatus","Activated",token,500)
+   getFirestoreDocumentsByField("employees","registrationStatus","Activated",token,500),
+   getFirestoreDocumentsByField(FOUNDER_POSITION_COLLECTION,"positionId","executive-director",token,10)
   ]);
   const employees=[...new Map([...a,...b,...c].map(raw=>unwrap(raw,firestoreDocumentToPlain))
    .filter(row=>row&&row.uid&&!row.fixture&&String(row.recordOrigin||"PRODUCTION").toUpperCase()!=="TRIAL"&&row.trialData!==true&&row.isTrial!==true)
    .map(row=>[String(row.uid),row])).values()];
-  return {at,token,currentEmployees:employees.filter(row=>activeEmployee(row)&&currentAppointments(row,at).length>0)};
+  const founderPositions=founderRows.map(raw=>unwrap(raw,firestoreDocumentToPlain)).filter(isFounderPositionConfig);
+  const founderPosition=founderPositions.length===1?founderPositions[0]:null;
+  const currentEmployees=employees.filter(row=>activeEmployee(row)&&(currentAppointments(row,at).length>0||founderCurrentAppointment(row,founderPosition,at)));
+  return {at,token,currentEmployees,founderPosition,founderPositionCount:founderPositions.length};
  };
 }
 function createGrantLookup({getFirestoreDocumentsByField,firestoreDocumentToPlain}){
@@ -70,8 +97,9 @@ export function createPaymentSheetAuthoriserResolver({getFirestoreAdminAccessTok
  return async function resolvePaymentSheetAuthoriser(user){
   const uid=clean(user?.uid),email=emailNormalized(user?.email);
   if(!uid||user?.emailVerified!==true||!email)throw fail("A freshly verified account is required to authorise a Payment Sheet.",401,"PAYMENT_SHEET_AUTHORISER_IDENTITY_REQUIRED");
-  const {at,token,currentEmployees}=await read(),eds=currentEmployees.filter(row=>currentAppointments(row,at).some(item=>normalized(appointmentTitle(item,row))==="executivedirector"));
-  if(eds.length!==1)throw fail("A single current Executive Director appointment could not be verified; authorisation is blocked.",503,"PAYMENT_SHEET_ED_REGISTER_AMBIGUOUS");
+  const {at,token,currentEmployees,founderPosition,founderPositionCount}=await read(),eds=currentEmployees.filter(row=>isFounderOfficeHolder(row,founderPosition,at));
+  if(founderPositionCount!==1)throw fail("The permanent IRPA founder/Executive Director position configuration is missing or ambiguous. Reconcile the PCU founder configuration before proceeding.",503,"PAYMENT_SHEET_ED_FOUNDER_CONFIG_MISSING");
+  if(eds.length!==1)throw fail("The founder's permanent Executive Director position is not uniquely linked to one active current Employee Register identity. Reconcile the founder identity link; no substitute authoriser will be selected.",503,"PAYMENT_SHEET_ED_REGISTER_AMBIGUOUS");
   const ed=eds[0],edUid=rowUid(ed);
   // Employee Register record identifiers are not necessarily Firebase UIDs.
   // Resolve only explicit Firebase UID fields or an explicit admin link for the ED.
@@ -86,7 +114,7 @@ export function createPaymentSheetAuthoriserResolver({getFirestoreAdminAccessTok
   const actorCandidates=linkedEd.length?linkedEd:
    [...new Map(directActors.map(row=>[rowUid(row),row])).values()];
   if(actorCandidates.length!==1)throw fail("The signed-in UID does not resolve to one active Employee Register appointment. Identity reconciliation is required.",403,"PAYMENT_SHEET_AUTHORISER_APPOINTMENT_REQUIRED");
-  const actor=actorCandidates[0],actorEmployeeUid=rowUid(actor),isExecutiveDirector=actorEmployeeUid===edUid;
+  const actor=actorCandidates[0],actorEmployeeUid=rowUid(actor),isExecutiveDirector=actorEmployeeUid===edUid&&isFounderOfficeHolder(actor,founderPosition,at);
   const registeredEmails=employeeEmails(actor);
   if(registeredEmails.length&&!registeredEmails.includes(email))throw fail("The authenticated email does not match the current Employee Register email for this authoriser.",403,"PAYMENT_SHEET_REGISTER_EMAIL_MISMATCH");
   if(isExecutiveDirector){
@@ -112,7 +140,8 @@ export function createPaymentSheetAuthoriserEmailResolver({getFirestoreAdminAcce
  return async function resolvePaymentSheetAuthoriserEmail(emailValue){
   const email=emailNormalized(emailValue);
   if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)||email.length>254)return {authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_INVALID"};
-  const {at,token,currentEmployees}=await read(),eds=currentEmployees.filter(row=>currentAppointments(row,at).some(item=>normalized(appointmentTitle(item,row))==="executivedirector"));
+  const {at,token,currentEmployees,founderPosition,founderPositionCount}=await read(),eds=currentEmployees.filter(row=>isFounderOfficeHolder(row,founderPosition,at));
+  if(founderPositionCount!==1)return {authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_FOUNDER_CONFIG_MISSING"};
   if(eds.length!==1)return {authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_REGISTER_AMBIGUOUS"};
   const ed=eds[0],edUid=rowUid(ed),matches=currentEmployees.filter(row=>employeeEmails(row).includes(email));
   // Email is only a nomination hint, never final authentication. If the same
@@ -141,8 +170,9 @@ export function createPaymentSheetAuthoriserUidResolver({getFirestoreAdminAccess
  return async function resolvePaymentSheetAuthoriserUid(uidValue){
   const uid=clean(uidValue);
   if(!uid)throw fail("The assigned authoriser UID is missing.",403,"PAYMENT_SHEET_AUTHORISER_UID_REQUIRED");
-  const {at,token,currentEmployees}=await read(),eds=currentEmployees.filter(row=>currentAppointments(row,at).some(item=>normalized(appointmentTitle(item,row))==="executivedirector"));
-  if(eds.length!==1)throw fail("A single current Executive Director appointment could not be verified; authorisation is blocked.",503,"PAYMENT_SHEET_ED_REGISTER_AMBIGUOUS");
+  const {at,token,currentEmployees,founderPosition,founderPositionCount}=await read(),eds=currentEmployees.filter(row=>isFounderOfficeHolder(row,founderPosition,at));
+  if(founderPositionCount!==1)throw fail("The permanent IRPA founder/Executive Director position configuration is missing or ambiguous. Reconcile the PCU founder configuration before proceeding.",503,"PAYMENT_SHEET_ED_FOUNDER_CONFIG_MISSING");
+  if(eds.length!==1)throw fail("The founder's permanent Executive Director position is not uniquely linked to one active current Employee Register identity. Reconcile the founder identity link; no substitute authoriser will be selected.",503,"PAYMENT_SHEET_ED_REGISTER_AMBIGUOUS");
   const ed=eds[0],edUid=rowUid(ed);
   const directActors=currentEmployees.filter(row=>hasFirebaseUid(row,uid));
   // The current ED's authoritative account link takes precedence over any
