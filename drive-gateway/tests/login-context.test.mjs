@@ -392,7 +392,7 @@ test("current ED appointment remains valid through its inclusive effective end d
       }
     })],
     toPlain: plain,
-    now: new Date("2027-12-31T23:59:00.000Z")
+    now: new Date("2027-12-31T20:59:00.000Z")
   });
   assert.equal(result.identityResolution, "EXECUTIVE_DIRECTOR_APPOINTMENT");
   assert.equal(result.employee.uid, "PCU-IRPA-ED-END");
