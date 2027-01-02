@@ -57,7 +57,7 @@ test("grant writes dated scoped delegation and immutable audit with ED and appro
  const audit=[...h.audits.values()][0];assert.equal(audit.edUid,"ed-1");assert.equal(audit.approverUid,"dir-1");assert.equal(audit.ruleVersion,APPROVER_RULE_VERSION);
 });
 test("expired delegation is ignored by shared resolver",async()=>{
- const rows=[ed,director];const delegation={id:"expired",employeeUid:"dir-1",edUid:"ed-1",status:"ACTIVE",portal:"FINANCE",docTypes:["INVOICE"],appointmentTitle:"Delegated Director",effectiveFrom:"2025-01-01",effectiveTo:"2025-02-01"};
+ const rows=[{...ed,currentAppointment:{...ed.currentAppointment,effectiveFrom:"2025-01-01"}},director];const delegation={id:"expired",employeeUid:"dir-1",edUid:"ed-1",status:"ACTIVE",portal:"FINANCE",docTypes:["INVOICE"],appointmentTitle:"Delegated Director",effectiveFrom:"2025-01-01",effectiveTo:"2025-02-01"};
  const deps={getFirestoreAdminAccessToken:async()=>"mock",getFirestoreDocument:async(_env,path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,getFirestoreDocumentsByField:async(_e,c,f,v)=>c==="employees"&&f==="status"?rows.filter(x=>x.status===v).map(data=>({data})):c==="approverDelegations"?[delegation].filter(x=>x.status===v).map(data=>({data})):[],firestoreDocumentToPlain:x=>x.data};
  const resolved=await resolveApprovers({portal:"FINANCE",docType:"INVOICE",requesterId:"requester",deps,now:new Date("2026-12-17T00:00:00Z")});
  assert.equal(resolved.some(item=>item.uid==="dir-1"),false);assert.equal(resolved.some(item=>item.uid==="ed-1"),true);
