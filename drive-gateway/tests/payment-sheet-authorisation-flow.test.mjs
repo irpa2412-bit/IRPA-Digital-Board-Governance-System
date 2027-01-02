@@ -1054,3 +1054,14 @@ test("requester to ED authorisation to Finance dashboard completes as one TRIAL 
  assert.ok(final.audit.some(event=>event.event==="PAYMENT_SHEET_REQUESTER_CHECK_DECLARATION_ACCEPTED"));
  assert.ok(final.audit.some(event=>event.event==="PAYMENT_SIGNER_AUTHORISED"&&event.actorUid==="ed-1"));
 });
+
+
+test("TEST requester accounts cannot create ACTUAL Payment Sheets",async()=>{
+ const {service}=await setup();
+ const declarationText="I confirm that I am authorised to initiate the selected signing workflow. For Payment Sheets, I understand that each invited payee receives an individual payment sheet prepared by the Gateway for their own particulars and signature.";
+ await assert.rejects(()=>service.createStructured({
+  input:{requesterUid:"requester-1",documentType:"PAYMENT_SHEET",dataMode:"ACTUAL",paymentSheetDeclaration:{accepted:true,version:"IRPA-PAYMENT-SHEET-DECLARATION-1.0",text:declarationText,actorUid:"requester-1",acceptedAt:"2027-01-02T00:00:00.000Z"}},
+  requester:{uid:"requester-1"},
+  requesterIdentity:{testAccount:true}
+ }),error=>error.code==="PAYMENT_SHEET_TEST_ACCOUNT_ACTUAL_DATA_FORBIDDEN");
+});
