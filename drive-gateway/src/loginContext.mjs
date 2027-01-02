@@ -103,35 +103,37 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
   ));
   const edRecords=employees.filter(record=>currentAppointments(record,now)
     .some(appointment=>normalized(appointmentRole(appointment))==="executivedirector"));
+  const currentEmployeeRecords=employees.filter(record=>currentAppointments(record,now).length>0);
   const ambiguous=edRecords.length>1||
-    (edRecords.length===0&&employees.length>1&&employees.filter(record=>currentAppointments(record,now).length>0).length!==1);
+    (edRecords.length===0&&employees.length>1&&currentEmployeeRecords.length!==1);
   const employee=edRecords.length===1?edRecords[0]:
-    (edRecords.length===0&&!ambiguous&&employees.length===1?employees[0]:null);
+    (edRecords.length===0&&!ambiguous&&currentEmployeeRecords.length===1?currentEmployeeRecords[0]:
+      (employees.length===1?employees[0]:null));
   const member=!employee&&!ambiguous&&members.length===1?members[0]:null;
   const identityLinkType=employee
     ?(hasAdministratorUid(employee,uid)&&!hasFirebaseUid(employee,uid)?"ADMINISTRATOR_LINK":"UID")
     :member?"UID":"NONE";
   const isExecutiveDirector=Boolean(employee&&edRecords.length===1);
+  const employeeCurrentAppointments=employee?currentAppointments(employee,now):[];
   const employeeRoles=isExecutiveDirector?["Executive Director"]:
-    employee?[...new Set([
+    employee?[...new Set((employeeCurrentAppointments.length?employeeCurrentAppointments.flatMap(appointment=>[
+      appointment.role,appointment.title,appointment.position,appointment.designation,
+      appointment.institutionalDesignation,appointment.departmentalRole,
+      ...(Array.isArray(appointment.roles)?appointment.roles:[]),
+      ...(Array.isArray(appointment.assignedRoles)?appointment.assignedRoles:[])
+    ]):[
       ...(Array.isArray(employee.roles)?employee.roles:[]),employee.role,employee.institutionalDesignation,
       ...(Array.isArray(employee.assignedRoles)?employee.assignedRoles:[]),
       ...(Array.isArray(employee.selectedRoles)?employee.selectedRoles:[]),
-      ...(Array.isArray(employee.roleAssignments)?employee.roleAssignments:[]),
-      ...currentAppointments(employee,now).flatMap(appointment=>[
-        appointment.role,appointment.title,appointment.position,appointment.designation,
-        appointment.institutionalDesignation,appointment.departmentalRole,
-        ...(Array.isArray(appointment.roles)?appointment.roles:[]),
-        ...(Array.isArray(appointment.assignedRoles)?appointment.assignedRoles:[])
-      ])
-    ].flatMap(value=>splitRoles([value])).filter(Boolean))]:[];
+      ...(Array.isArray(employee.roleAssignments)?employee.roleAssignments:[])
+    ]).flatMap(value=>splitRoles([value])).filter(value=>normalized(value)!=="executivedirector"))]:[];
   const memberRoles=member?[...new Set([
     ...(Array.isArray(member.roles)?member.roles:[]),member.role,member.boardPosition
   ].flatMap(value=>splitRoles([value])).filter(Boolean))]:[];
   const selectedRoles=isExecutiveDirector?["Executive Director"]:employee?employeeRoles:member?memberRoles:[];
   const configuredRoles=splitRoles(Array.isArray(firebaseClaims.irpaRoles)?firebaseClaims.irpaRoles:[]);
   const adminActive=admin?.active===true;
-  const roles=selectedRoles.length?selectedRoles:
+  const roles=selectedRecord?selectedRoles:
     (ambiguous?[]:[...new Set([...configuredRoles,...(firebaseClaims.admin===true||adminActive?["Administrator"]:[])])]);
   const selectedRecord=employee||member;
   const authorities=roles.map(role=>{
