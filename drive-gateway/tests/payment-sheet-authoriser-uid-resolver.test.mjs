@@ -37,6 +37,11 @@ test("current Executive Director UID resolves from the live appointment without 
  assert.equal(authority.capacity,"OFFICE_HOLDER");
 });
 
+test("top-level Executive Director designation without a current appointment cannot establish office-holder authority",async()=>{
+ const staff=[{uid:"ed-uid",status:"Active",email:"ed@example.org",role:"Executive Director"}];
+ await assert.rejects(()=>resolverFor({staff,delegations:[]})("ed-uid"),error=>error.code==="PAYMENT_SHEET_ED_REGISTER_AMBIGUOUS");
+});
+
 test("assigned ED Firebase UID resolves to the ED appointment ahead of a co-held employee profile",async()=>{
  const staff=[
   {uid:"PCU-ED-0001",authUid:"ed-uid",status:"Active",email:"ed@example.org",appointments:[{title:"Executive Director",current:true,effectiveFrom:"2024-01-01"}]},
