@@ -1,5 +1,27 @@
 import {test,expect} from "playwright/test";
 import {createHash} from "node:crypto";
+const blockedProductionRequests=[];
+const blockedProductionSuffixes=[".workers.dev",".web.app",".firebaseapp.com",".firebaseio.com",".cloudfunctions.net"];
+const blockedProductionHosts=new Set(["firestore.googleapis.com","identitytoolkit.googleapis.com","securetoken.googleapis.com","firebasestorage.googleapis.com"]);
+const isProductionHost=host=>{
+ const value=String(host||"").toLowerCase();
+ return value==="api.cloudflare.com"||value==="mail.irpa.or.tz"||blockedProductionHosts.has(value)||blockedProductionSuffixes.some(suffix=>value.endsWith(suffix));
+};
+test.beforeEach(async({page})=>{
+ blockedProductionRequests.length=0;
+ await page.route("**/*",async route=>{
+  const url=new URL(route.request().url());
+  if(isProductionHost(url.hostname)){
+   blockedProductionRequests.push(url.href);
+   await route.abort("blockedbyclient");
+   return;
+  }
+  await route.continue();
+ });
+});
+test.afterEach(()=>{
+ expect(blockedProductionRequests,"browser attempted to contact a production service").toEqual([]);
+});
 const gateway="**/api/payment-sheets/PAY-test1234";
 const pdf="%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF";
 const pdfHash=createHash("sha256").update(pdf).digest("hex");
