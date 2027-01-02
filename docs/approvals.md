@@ -189,3 +189,5 @@ draft/renew-communication-and-media-portal-20261208
 - 2027-01-02T09:14:38.204Z — GIS Mapping — RENEW GIS Mapping Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303497517 — expires 2027-01-05T09:14:38.204Z
 
 - 2027-01-02T09:15:06.788Z — Communication and Media Portal — RENEW Communication and Media Portal Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303505724 — expires 2027-01-05T09:15:06.788Z
+
+- 2027-01-02T09:15:29.720Z — Meeting Portal — RENEW Meeting Portal Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303512014 — expires 2027-01-05T09:15:29.720Z
