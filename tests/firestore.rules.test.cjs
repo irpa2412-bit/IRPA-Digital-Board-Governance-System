@@ -1154,3 +1154,56 @@ test("legacy journal with only submittedByUid can be safely attributed to that s
  const unassigned=testEnv.authenticatedContext("unassigned-user",{email:"unassigned@example.test"}).firestore();
  await assertFails(unassigned.doc("financeJournalBatches/legacy-attribution").update({createdByUid:"unassigned-user",initiatorUid:"unassigned-user"}));
 });
+
+
+test("current ED office-holder authority uses Employee Register UID plus its explicit Firebase identity link, ahead of an administrator profile", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db=context.firestore();
+    await db.doc("employees/requester-ed-auth-test").set({uid:"requester-ed-auth-test",status:"Active",role:"Finance Officer"});
+    await db.doc("employees/reviewer-ed-auth-test").set({uid:"reviewer-ed-auth-test",status:"Active",role:"Director Internal Oversight"});
+    await db.doc("employees/PCU-ED-0001").set({
+      uid:"PCU-ED-0001",authUid:"ed-auth-test",administratorUid:"ed-auth-test",
+      status:"Active",recordOrigin:"PRODUCTION",
+      currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2025-01-01",effectiveTo:"2027-12-31"}
+    });
+    await db.doc("employees/PCU-FIN-0002").set({
+      uid:"PCU-FIN-0002",authUid:"ed-auth-test",status:"Active",role:"Finance Manager"
+    });
+    await db.doc("adminProfiles/ed-auth-test").set({uid:"ed-auth-test",active:true,role:"Administrator"});
+  });
+  const requester=testEnv.authenticatedContext("requester-ed-auth-test",{email:"requester@example.test"}).firestore();
+  await assertSucceeds(requester.doc("workflowActions/ed-office-holder-test").set({
+    workflowType:"Authorization",module:"Authorization & Approvals",status:"Draft",stageIndex:0,
+    requestedByUid:"requester-ed-auth-test",reviewerUid:"reviewer-ed-auth-test",
+    approverUid:"ed-auth-test",approverEmployeeRegisterUid:"PCU-ED-0001",
+    approverAuthorityRole:"Executive Director",approverEdUid:"PCU-ED-0001",
+    approverDelegationId:"",approverRuleVersion:"ED-OFFICE-HOLDER-V1",
+    approverPortal:"FINANCE",approverDocType:"PAYMENT_VOUCHER",
+    involvedUids:["requester-ed-auth-test","reviewer-ed-auth-test","ed-auth-test"]
+  }));
+  const ed=testEnv.authenticatedContext("ed-auth-test",{email:"ed@example.test"}).firestore();
+  await assertSucceeds(ed.doc("workflowActions/ed-office-holder-test").get());
+});
+
+test("ED Firestore authorization fails closed when the current appointment or authoritative identity link is missing", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db=context.firestore();
+    await db.doc("employees/requester-ed-fail-test").set({uid:"requester-ed-fail-test",status:"Active",role:"Finance Officer"});
+    await db.doc("employees/reviewer-ed-fail-test").set({uid:"reviewer-ed-fail-test",status:"Active",role:"Director Internal Oversight"});
+    await db.doc("employees/PCU-ED-FAIL-0001").set({
+      uid:"PCU-ED-FAIL-0001",authUid:"different-auth-uid",status:"Active",
+      currentAppointment:{title:"Executive Director",current:false,effectiveFrom:"2025-01-01"}
+    });
+    await db.doc("adminProfiles/ed-fail-auth-test").set({uid:"ed-fail-auth-test",active:true,role:"Administrator"});
+  });
+  const requester=testEnv.authenticatedContext("requester-ed-fail-test",{email:"requester@example.test"}).firestore();
+  await assertFails(requester.doc("workflowActions/ed-office-holder-fail-test").set({
+    workflowType:"Authorization",module:"Authorization & Approvals",status:"Draft",stageIndex:0,
+    requestedByUid:"requester-ed-fail-test",reviewerUid:"reviewer-ed-fail-test",
+    approverUid:"ed-fail-auth-test",approverEmployeeRegisterUid:"PCU-ED-FAIL-0001",
+    approverAuthorityRole:"Executive Director",approverEdUid:"PCU-ED-FAIL-0001",
+    approverDelegationId:"",approverRuleVersion:"ED-OFFICE-HOLDER-V1",
+    approverPortal:"FINANCE",approverDocType:"PAYMENT_VOUCHER",
+    involvedUids:["requester-ed-fail-test","reviewer-ed-fail-test","ed-fail-auth-test"]
+  }));
+});
