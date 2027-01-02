@@ -543,7 +543,7 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
    </div>
   </section>
 
-  <section style={{...styles.card,display:"grid",gap:12,borderColor:"#4e8b91"}} aria-labelledby="grant-writing-assistant-heading">
+  <section style={{...styles.card,display:"grid",gap:12,borderColor:"#4e8b91"}} aria-labelledby="grant-writing-assistant-heading" data-irpa-no-collapse="true">
    <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"start",flexWrap:"wrap"}}>
     <div><div style={styles.eyebrow}>AI ASSISTANT · FLEXIBLE WRITING STUDIO</div><h2 id="grant-writing-assistant-heading" style={{fontSize:21,margin:"5px 0"}}>AI Writing & Funding Assistant</h2><p style={{...styles.muted,margin:0}}>Request the format you need. The assistant adapts structure, length and tone to your instructions and keeps the result editable. It does not submit messages or applications.</p></div>
     <span style={{...styles.tag,borderColor:"#4e8b91"}}>User-directed formats</span>
