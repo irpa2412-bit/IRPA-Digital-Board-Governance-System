@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2027-01-02T09:15:06.788Z",
-  "expiresAt": "2027-01-05T09:15:06.788Z",
-  "lastActivityAt": "2027-01-02T09:15:06.788Z",
+  "openedAt": "2026-12-30T06:32:26.378Z",
+  "expiresAt": "2027-01-02T06:32:26.378Z",
+  "lastActivityAt": "2026-12-30T06:32:26.378Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; this shared component is separately validated by every owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
@@ -142,28 +142,6 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1681#issuecomment-8212341014",
       "command": "renew",
       "reason": "72-hour owner-authorized renewal for PR #1681: the shared application-shell ribbon collapse/expand interaction and form document-output readability repair. Preserve Communication and Media Portal as an independent owner, its dedicated lock tests, exact baseline evidence, and all existing authorization boundaries. No portal-specific runtime source, data, permissions, Gateway routes, Firestore rules, or unrelated workflow changes are authorized. Do not bypass required checks or production-promotion controls.",
-      "prNumber": null,
-      "action": "owner-approved 72-hour renewal"
-    },
-    {
-      "at": "2027-01-02T09:06:39.449Z",
-      "expiresAt": "2027-01-05T09:06:39.449Z",
-      "actor": "irpa2412-bit",
-      "quotedApproval": "RENEW Communication and Media Portal Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
-      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303364776",
-      "command": "renew",
-      "reason": "Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
-      "prNumber": null,
-      "action": "owner-approved 72-hour renewal"
-    },
-    {
-      "at": "2027-01-02T09:15:06.788Z",
-      "expiresAt": "2027-01-05T09:15:06.788Z",
-      "actor": "irpa2412-bit",
-      "quotedApproval": "RENEW Communication and Media Portal Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates.",
-      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303505724",
-      "command": "renew",
-      "reason": "Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
     }
