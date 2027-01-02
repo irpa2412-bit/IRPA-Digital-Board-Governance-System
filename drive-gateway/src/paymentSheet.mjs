@@ -683,10 +683,21 @@ export function resolvePaymentSheetRecordProvenance({input={},id="",actualDataGa
     : {recordOrigin:"TRIAL",environment:"TRIAL",trialData:true,fixture:true,fixtureRunId:String(id||"").slice(0,120)};
 }
 
-export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,notifyRequester,sendInvitation,audit,resolvePaymentFinanceAuthority,resolveActualDataGate,now=()=>new Date()}={}) {
+export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,notifyRequester,sendInvitation,audit,resolvePaymentFinanceAuthority,resolvePaymentFinanceAccount,resolveActualDataGate,now=()=>new Date()}={}) {
   if(!meta||!storage) throw new Error("Payment Sheet metadata and private storage adapters are required.");
   const secret=()=>env?.IRPA_PAYMENT_PARTICULARS_ENCRYPTION_KEY||"";
   const actualDataGateOpen=async()=>typeof resolveActualDataGate==="function"&&await resolveActualDataGate()===true;
+  const resolveFinanceAccess=async(actor,office)=>{
+    if(typeof resolvePaymentFinanceAccount==="function"){
+      const access=await resolvePaymentFinanceAccount(actor,office);
+      return {authorized:access?.authorized===true,testAccount:access?.testAccount===true,testOwnerUid:String(access?.testOwnerUid||"")};
+    }
+    return {authorized:typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,office)===true,testAccount:false,testOwnerUid:""};
+  };
+  const assertFinanceTestScope=(record,access)=>{
+    if(access?.testAccount===true&&String(record?.dataMode||record?.recordOrigin||"").toUpperCase()!=="TRIAL")
+      throw fail("A TEST Finance account may access only TRIAL Payment Sheets.",403,"PAYMENT_SHEET_TEST_ACCOUNT_ACTUAL_DATA_FORBIDDEN");
+  };
   const getRecord=async id=>{const value=await meta.get("paymentSheets",id);if(!value)throw fail("Payment sheet not found.",404,"PAYMENT_SHEET_NOT_FOUND");return value;};
   const assertTemporaryAccess=()=>null;
   const saveRecord=async record=>{await meta.update("paymentSheets",record.id,record);return record;};
@@ -920,8 +931,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
      if(!["OFFICE_HOLDER","DELEGATE"].includes(capacity))throw fail("The resolved authority record has no valid office-holder or delegation capacity.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
        if(capacity==="OFFICE_HOLDER"&&String(authority?.authorityRole||"")!=="Executive Director")throw fail("The office-holder authority role is not the Executive Director.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
        if(capacity==="DELEGATE"&&String(authority?.authorityRole||"")!=="ED Delegate")throw fail("The delegated authority role is not an active ED delegate.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
-     if(capacity==="OFFICE_HOLDER"&&String(authority?.authorityRole||"")!=="Executive Director")throw fail("The office-holder authority role is not the Executive Director.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
-     if(capacity==="DELEGATE"&&String(authority?.authorityRole||"")!=="ED Delegate")throw fail("The delegated authority role is not an active ED delegate.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
+     if(authority?.testAccount===true&&String(record?.dataMode||record?.recordOrigin||"").toUpperCase()!=="TRIAL")throw fail("A TEST authoriser account may decide only TRIAL Payment Sheets.",403,"PAYMENT_SHEET_TEST_ACCOUNT_ACTUAL_DATA_FORBIDDEN");
      return uid;
    };
    return Object.freeze({
@@ -1328,7 +1338,16 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(blocked)throw fail("This email was already rejected as an authoriser for this payment session. Enter a different registered ED delegate; the rejected address is blocked for this sheet.",409,"PAYMENT_SHEET_AUTHORISER_EMAIL_BLOCKED");
       const nomination=authoriserResolution?.authorised===true&&String(authoriserResolution.email||"").toLowerCase()===nextEmail?authoriserResolution:null;
       if(!nomination)throw fail("The selected email does not resolve to the current Executive Director or an active ED-issued delegate. Choose a currently delegated authoriser.",422,String(authoriserResolution?.reasonCode||"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"));
-      if(String(nomination.uid||"")===uid)throw fail("The requester cannot authorise their own Payment Sheet. Choose another current ED-authorised person.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+      if(String(nomination.uid||"")===uid){
+        await appendAudit(record,{event:"PAYMENT_SHEET_SELF_AUTHORISATION_BLOCKED",actorUid:uid,requestedAuthoriserUid:String(nomination.uid||""),at:now().toISOString(),reasonCode:"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN"});
+        await saveRecord(record);
+        throw fail("The requester cannot authorise their own Payment Sheet. Choose another current ED-authorised person.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+      }
+      if(nomination.testAccount===true&&String(record.dataMode||record.recordOrigin||"").toUpperCase()!=="TRIAL"){
+        await appendAudit(record,{event:"PAYMENT_SHEET_TEST_ACCOUNT_ACTUAL_DATA_BLOCKED",actorUid:uid,requestedAuthoriserUid:String(nomination.uid||""),at:now().toISOString(),dataMode:String(record.dataMode||record.recordOrigin||"")});
+        await saveRecord(record);
+        throw fail("A TEST authoriser account may be assigned only to a TRIAL Payment Sheet.",403,"PAYMENT_SHEET_TEST_ACCOUNT_ACTUAL_DATA_FORBIDDEN");
+      }
       record.authoriserEmail=nextEmail;
       record.authoriserStatus="ASSIGNED";
       record.authoriserUid=nomination.uid;
@@ -1344,6 +1363,15 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
        const noticeAt=now().toISOString();
        for(const row of (record.signers||[]).filter(item=>String(item.status)==="SIGNED"&&item.confirmed===true&&item.flagged!==true)){row.authoriserNotice={status:"NOT_SENT",attempts:Number(row.authoriserNotice?.attempts||0),lastAttemptAt:null,sentAt:null,authoriserUid:String(nomination.uid),authoriserEmail:nextEmail,lastErrorCode:null};}
        await appendAudit(record,{event:"PAYMENT_SHEET_AUTHORISER_SELECTED",actorUid:uid,at:noticeAt,authoriserEmail:nextEmail,authoriserUid:nomination.uid,authoriserAuthorityRole:nomination.authorityRole||null,authoriserDelegationId:nomination.delegationId||null,assignmentReason,linkStatus});
+       const requesterTest=record.requesterIdentity?.testAccount===true,authoriserTest=nomination.testAccount===true;
+       if(requesterTest&&authoriserTest){
+         const requesterTestOwner=String(record.requesterIdentity?.testOwnerUid||""),authoriserTestOwner=String(nomination.testOwnerUid||"");
+         if(requesterTestOwner&&authoriserTestOwner){
+           await appendAudit(record,{event:"PAYMENT_SHEET_TEST_ACCOUNTS_OWNER_COMPARISON",actorUid:uid,at:noticeAt,requesterUid:String(record.requesterUid||""),authoriserUid:String(nomination.uid||""),requesterTestAccount:true,authoriserTestAccount:true,testAccountsSameOwner:requesterTestOwner===authoriserTestOwner,dataMode:String(record.dataMode||record.recordOrigin||"")});
+         }else{
+           await appendAudit(record,{event:"PAYMENT_SHEET_TEST_ACCOUNT_OWNER_LINK_UNVERIFIED",actorUid:uid,at:noticeAt,requesterUid:String(record.requesterUid||""),authoriserUid:String(nomination.uid||""),requesterTestAccount:true,authoriserTestAccount:true,dataMode:String(record.dataMode||record.recordOrigin||"")});
+         }
+       }
       await saveRecord(record);
       return {ok:true,id:record.id,authoriserEmail:nextEmail,authoriserStatus:"ASSIGNED",authoriserAssigned:true,authoriserAuthorityRole:nomination.authorityRole||null,authoriserLinkStatus:linkStatus,reasonCode:null};
     },
@@ -1370,7 +1398,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       if(record.authoriserStatus!=="ASSIGNED"||!record.authoriserUid||!record.authoriserEmail)throw fail("Select a current ED or ED delegate before sending for authorisation.",409,"PAYMENT_SHEET_AUTHORISER_NOT_SELECTED");
       const resend=record.authoriserLinkDeliveryStatus==="SENT";
       if(String(record.authoriserUid)===uid)throw fail("The requester cannot authorise their own Payment Sheet.",403,"PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
-      const current=authoriserResolution?.authorised===true&&String(authoriserResolution.uid||"")===String(record.authoriserUid)&&String(authoriserResolution.email||"").trim().toLowerCase()===String(record.authoriserEmail||"").trim().toLowerCase();
+      if(authoriserResolution?.testAccount===true&&String(record.dataMode||record.recordOrigin||"").toUpperCase()!=="TRIAL")throw fail("A TEST authoriser account may be assigned only to a TRIAL Payment Sheet.",403,"PAYMENT_SHEET_TEST_ACCOUNT_ACTUAL_DATA_FORBIDDEN");
+       const current=authoriserResolution?.authorised===true&&String(authoriserResolution.uid||"")===String(record.authoriserUid)&&String(authoriserResolution.email||"").trim().toLowerCase()===String(record.authoriserEmail||"").trim().toLowerCase();
       if(!current){await clearAuthoriserAssignment(record,{reasonCode:String(authoriserResolution?.reasonCode||"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"),actorUid:uid});await saveRecord(record);throw fail("The selected authoriser is no longer the current ED or an active ED delegate. Select a currently delegated authoriser.",409,"PAYMENT_SHEET_AUTHORISER_ASSIGNMENT_STALE");}
       const base=String(appUrl||"").replace(/\/$/,"");
       if(typeof sendLink!=="function"||!/^https:\/\//i.test(base))throw fail("Authoriser delivery is unavailable; the selected authoriser remains unsent.",503,"PAYMENT_SHEET_AUTHORISER_DELIVERY_UNAVAILABLE");
@@ -1829,7 +1858,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         const signerCopies=signerCopyResults.map(result=>result.value);
 
 
-        const record={id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({input:{...input,documentType:"PAYMENT_SHEET"},id,actualDataGateOpen:actualOpen}),paymentSheetDeclaration:declarationRecord,title,period,ownerCollectionEmail:ownerEmail,authoriserEmail:"",authoriserStatus:"NOT_ASSIGNED",authoriserRoutingVersion:PAYMENT_SHEET_AUTHORISER_ROUTING_VERSION,authoriserSubmittedSignerIds:[],authoriserUid:null,authoriserAuthorityRole:null,authoriserEdUid:null,authoriserDelegationId:null,authoriserResolutionReasonCode:null,authoriserBlockedEmails:[],authoriserLinkDeliveryStatus:"NOT_SENT",requesterUid:String(requester.uid),documentOwnerUid:String(requester.uid),requesterEmail:clean(requester.email).toLowerCase(),requesterRole:String(requester.paymentSheetRequesterRole||""),requesterRegisterCollection:String(requester.paymentSheetRequesterSource||""),requesterIdentity:{uid:String(requester.uid),email:requesterEmail,name:requesterName,title:requesterTitle,sourceCollection:String(requesterIdentity.sourceCollection||requester.paymentSheetRequesterSource||""),signatureProfileUid:String(requesterSignature.profileUid),signatureStorageId:requesterSignatureStorageId,signatureHash:requesterSignatureHash,signatureType:"SAVED_PROFILE",recordedAt:now().toISOString()},designatedFinanceOffice:"Finance",paymentMethod:"requester_selected_per_payee",currency,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),originalHash,originalStorageId,sharedRegions:[],totalsRevealed:false,signingMode:"PARALLEL",status:"PREPARED",termsVersion:null,termsAcceptedAt:null,termsAcceptedByUid:null,createdAt:now().toISOString(),signers,signerCopies,audit:[{event:"PAYMENT_SHEET_DECLARATION_ACCEPTED",actorUid:String(requester.uid),at:declarationRecord.acceptedAt,version:declarationRecord.version},{event:"PAYMENT_SHEET_CREATED_FROM_STRUCTURED_ENTRIES",actorUid:String(requester.uid),requesterName,requesterTitle,requesterSignatureProfileUid:String(requesterSignature.profileUid),requesterSignatureHash,at:now().toISOString(),originalHash,signerCount:signers.length}]};
+        const record={id,documentType:"PAYMENT_SHEET",...resolvePaymentSheetRecordProvenance({input:{...input,documentType:"PAYMENT_SHEET"},id,actualDataGateOpen:actualOpen}),paymentSheetDeclaration:declarationRecord,title,period,ownerCollectionEmail:ownerEmail,authoriserEmail:"",authoriserStatus:"NOT_ASSIGNED",authoriserRoutingVersion:PAYMENT_SHEET_AUTHORISER_ROUTING_VERSION,authoriserSubmittedSignerIds:[],authoriserUid:null,authoriserAuthorityRole:null,authoriserEdUid:null,authoriserDelegationId:null,authoriserResolutionReasonCode:null,authoriserBlockedEmails:[],authoriserLinkDeliveryStatus:"NOT_SENT",requesterUid:String(requester.uid),documentOwnerUid:String(requester.uid),requesterEmail:clean(requester.email).toLowerCase(),requesterRole:String(requester.paymentSheetRequesterRole||""),requesterRegisterCollection:String(requester.paymentSheetRequesterSource||""),requesterIdentity:{uid:String(requester.uid),email:requesterEmail,name:requesterName,title:requesterTitle,sourceCollection:String(requesterIdentity.sourceCollection||requester.paymentSheetRequesterSource||""),testAccount:requesterIdentity.testAccount===true,testOwnerUid:requesterIdentity.testAccount===true?String(requesterIdentity.testOwnerUid||""):"",signatureProfileUid:String(requesterSignature.profileUid),signatureStorageId:requesterSignatureStorageId,signatureHash:requesterSignatureHash,signatureType:"SAVED_PROFILE",recordedAt:now().toISOString()},designatedFinanceOffice:"Finance",paymentMethod:"requester_selected_per_payee",currency,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),originalHash,originalStorageId,sharedRegions:[],totalsRevealed:false,signingMode:"PARALLEL",status:"PREPARED",termsVersion:null,termsAcceptedAt:null,termsAcceptedByUid:null,createdAt:now().toISOString(),signers,signerCopies,audit:[{event:"PAYMENT_SHEET_DECLARATION_ACCEPTED",actorUid:String(requester.uid),at:declarationRecord.acceptedAt,version:declarationRecord.version},{event:"PAYMENT_SHEET_CREATED_FROM_STRUCTURED_ENTRIES",actorUid:String(requester.uid),requesterName,requesterTitle,requesterSignatureProfileUid:String(requesterSignature.profileUid),requesterSignatureHash,at:now().toISOString(),originalHash,signerCount:signers.length}]};
         await meta.create("paymentSheets",id,record);
         return {ok:true,id,status:record.status,totalAmount,totalAmountMinorUnits:String(totalAmountMinorUnits),paymentMethod:"requester_selected_per_payee",currency,originalHash,authoriserEmail:"",authoriserStatus:record.authoriserStatus,authoriserUid:null,authoriserAuthorityRole:null,authoriserReasonCode:null,signers:signers.map(row=>({signerId:row.signerId,email:row.email,dailyAmount:row.dailyAmount,dailyAmountMinorUnits:row.dailyAmountMinorUnits,days:row.days,total:row.amount,amountMinorUnits:row.amountMinorUnits,currency:row.currency,paymentMethod:row.paymentMethod,copyHash:signerCopies.find(copy=>copy.signerId===row.signerId).copyHash}))};
       }catch(error){for(const storageId of stored)await storage.delete?.(storageId).catch?.(()=>{});throw error;}
@@ -2131,7 +2160,7 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     async markPaid({id,signerId,actor,idempotencyKey,financeAuthorized=false}) {
       const record=await getRecord(id);
       if(isStructuredPaymentSheet(record))throw fail("A structured Payment Sheet ends at AUTHORISED or REJECTED and does not record payment execution or a PAID state.",409,"PAYMENT_SHEET_NO_PAYMENT_EXECUTION");
-      const designatedFinance=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
+      const financeAccess=await resolveFinanceAccess(actor,record.designatedFinanceOffice);assertFinanceTestScope(record,financeAccess);const designatedFinance=financeAccess.authorized===true;
       if(String(actor?.uid||"")!==record.requesterUid&&!designatedFinance)throw fail("Only the payer or the designated Finance office may mark payment.",403,"PAYMENT_MARK_PAID_FORBIDDEN");
       const index=record.signers.findIndex(row=>row.signerId===String(signerId));
       if(index<0)throw fail("Signer row not found.",404);
@@ -2147,11 +2176,11 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       return {ok:true,status:"PAID",paidAt:record.signers[index].paidAt};
     },
     async financeTasks({actor}) {
-      const authorised=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,"Finance")===true;
-      if(!authorised)throw fail("Finance payment-sheet inbox access is restricted to active registered Finance personnel.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+      const financeAccess=await resolveFinanceAccess(actor,"Finance");
+      if(!financeAccess.authorized)throw fail("Finance payment-sheet inbox access is restricted to active registered Finance personnel.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       const records=await meta.list("paymentSheets");
       const tasks=[];
-      for(const record of (Array.isArray(records)?records:[]).filter(item=>item?.documentType==="PAYMENT_SHEET"&&item?.designatedFinanceOffice==="Finance"&&isStructuredPaymentSheet(item)&&Array.isArray(item.signers))) {
+      for(const record of (Array.isArray(records)?records:[]).filter(item=>item?.documentType==="PAYMENT_SHEET"&&item?.designatedFinanceOffice==="Finance"&&isStructuredPaymentSheet(item)&&Array.isArray(item.signers)&&(!financeAccess.testAccount||String(item.dataMode||item.recordOrigin||"").toUpperCase()==="TRIAL"))) {
         const candidateRows=record.signers.filter(row=>row.status==="AUTHORISED"&&row.confirmed===true&&row.flagged!==true);
         if(!candidateRows.length)continue;
         const total=(rows)=>rows.reduce((sum,row)=>sum+(Number.isFinite(Number(row.amount))?Number(row.amount):0),0);
@@ -2191,9 +2220,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     },
     async financeArchivePdf({id,signerId,actor,oversightRole=null}) {
       const record=await getRecord(id);
-      const financeAuthorized=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
+      const financeAccess=await resolveFinanceAccess(actor,record.designatedFinanceOffice);assertFinanceTestScope(record,financeAccess);
       const oversightAuthorized=["Executive Director","Director Internal Oversight"].includes(String(oversightRole||""));
-      if(financeAuthorized!==true&&oversightAuthorized!==true)throw fail("Payment archive access requires designated Finance authority or current Executive Director/Director of Internal Oversight read-only authority.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+      if(financeAccess.authorized!==true&&oversightAuthorized!==true)throw fail("Payment archive access requires designated Finance authority or current Executive Director/Director of Internal Oversight read-only authority.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       if(!isStructuredPaymentSheet(record))throw fail("Only structured, confidential Payment Sheet archive copies are available through this route.",409,"PAYMENT_FINANCE_ARCHIVE_UNAVAILABLE");
       const row=(record.signers||[]).find(item=>String(item.signerId)===String(signerId));
       if(!row)throw fail("The authorised Payment Sheet archive row was not found.",404,"PAYMENT_FINANCE_ARCHIVE_ROW_NOT_FOUND");
@@ -2209,8 +2238,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
     },
     async financePdf({id,actor}) {
       const record=await getRecord(id);
-      const financeAuthorized=typeof resolvePaymentFinanceAuthority==="function"&&await resolvePaymentFinanceAuthority(actor,record.designatedFinanceOffice)===true;
-      if(financeAuthorized!==true)throw fail("Finance payment PDF access is restricted to the designated Finance office for this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
+      const financeAccess=await resolveFinanceAccess(actor,record.designatedFinanceOffice);assertFinanceTestScope(record,financeAccess);
+      if(financeAccess.authorized!==true)throw fail("Finance payment PDF access is restricted to the designated Finance office for this sheet.",403,"PAYMENT_FINANCE_ACCESS_FORBIDDEN");
       if(isStructuredPaymentSheet(record)){
         const identityCheck=await verifyFinanceIdentityReferences(record);
         if(!identityCheck.complete)throw fail("Finance payment is blocked until requester and authoriser names, official titles and saved signature references are complete and verified.",409,"PAYMENT_FINANCE_IDENTITY_REFERENCE_REQUIRED");
