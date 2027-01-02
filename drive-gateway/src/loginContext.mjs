@@ -102,7 +102,7 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
     hasFirebaseUid(record, uid) || hasAdministratorUid(record, uid)
   ));
   const edRecords=employees.filter(record=>currentAppointments(record,now)
-    .some(appointment=>normalized(appointmentRole(appointment))==="executivedirector"));
+    .some(appointment=>normalized(appointmentRole(appointment)).replace(/[^a-z0-9]/g,"")==="executivedirector"));
   const currentEmployeeRecords=employees.filter(record=>currentAppointments(record,now).length>0);
   const ambiguous=edRecords.length>1||
     (edRecords.length===0&&employees.length>1&&currentEmployeeRecords.length!==1);
@@ -126,7 +126,7 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
       ...(Array.isArray(employee.assignedRoles)?employee.assignedRoles:[]),
       ...(Array.isArray(employee.selectedRoles)?employee.selectedRoles:[]),
       ...(Array.isArray(employee.roleAssignments)?employee.roleAssignments:[])
-    ]).flatMap(value=>splitRoles([value])).filter(value=>normalized(value)!=="executivedirector"))]:[];
+    ]).flatMap(value=>splitRoles([value])).filter(value=>normalized(value).replace(/[^a-z0-9]/g,"")!=="executivedirector"))]:[];
   const memberRoles=member?[...new Set([
     ...(Array.isArray(member.roles)?member.roles:[]),member.role,member.boardPosition
   ].flatMap(value=>splitRoles([value])).filter(Boolean))]:[];
@@ -166,7 +166,7 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
   ];
   const identityResolution=ambiguous?"AMBIGUOUS":
     isExecutiveDirector?"EXECUTIVE_DIRECTOR_APPOINTMENT":
-    employee?"EMPLOYEE_REGISTER":
+    employee?identityLinkType:
     member?"MEMBER_REGISTER":
     roles.length?"GATEWAY_CONFIGURATION":"NONE";
   return {
