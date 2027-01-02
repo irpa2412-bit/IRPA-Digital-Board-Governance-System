@@ -8,6 +8,7 @@ const firestoreDocument=(path,fields)=>({name:"projects/fixture-project/database
 const plain=document=>document?.fields||null;
 const activeAppointment=(title,uid=principal())=>firestoreDocument("employees/"+uid,{
   uid,status:"Active",authorityStatus:"Current",role:title,
+  ...(title==="Executive Director"?{authUid:uid}:{}),
   currentAppointment:{title,current:true,effectiveFrom:"2020-01-01T00:00:00.000Z",...(title==="Executive Director"?{positionUid:"IRPA-PCU-POS-ED-TEST"}:{})},
   displayName:"Registered office identity",
   readableConfidentialityLevels:["L1","L2"],designatedL3:false
