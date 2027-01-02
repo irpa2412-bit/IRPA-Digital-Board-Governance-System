@@ -56,13 +56,43 @@ function configuredPathwayFor(role) {
   return "Institutional Governance Workspace";
 }
 
-export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}, adminDocument, memberDocuments = [], employeeDocuments = [], toPlain }) {
+function appointmentDate(value,{end=false}={}) {
+  const raw=String(value||"").trim();
+  if(!raw)return null;
+  const parsed=new Date(/^\\d{4}-\\d{2}-\\d{2}$/.test(raw)&&end?raw+"T23:59:59.999Z":raw);
+  return Number.isFinite(parsed.getTime())?parsed:null;
+}
+function currentAppointments(record,now) {
+  const candidates=[
+    ...(record?.currentAppointment&&typeof record.currentAppointment==="object"?[record.currentAppointment]:[]),
+    ...(Array.isArray(record?.appointments)?record.appointments:[])
+  ];
+  return candidates.filter(appointment=>{
+    if(appointment?.current!==true)return false;
+    const from=appointmentDate(appointment.effectiveFrom||appointment.effectiveFromAt||appointment.startDate);
+    const to=appointmentDate(appointment.effectiveTo||appointment.effectiveToAt||appointment.endDate,{end:true});
+    return (!from||from<=now)&&(!to||to>=now);
+  });
+}
+function appointmentRole(appointment) {
+  return String(appointment?.title||appointment?.position||appointment?.designation||
+    appointment?.institutionalDesignation||appointment?.departmentalRole||"").trim();
+}
+function testRecord(record) {
+  return String(record?.recordOrigin||"").toUpperCase()==="TRIAL"||
+    record?.trialData===true||record?.isTrial===true||record?.fixture===true||
+    record?.testAccount===true||record?.accountEnvironment==="TEST";
+}
+export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}, adminDocument, memberDocuments = [], employeeDocuments = [], toPlain, now = new Date() }) {
   const clean = document => document ? { id: recordId(document), ...(toPlain(document) || {}) } : null;
   const admin = clean(adminDocument);
   const activeRecord = record => {
     if (!record) return false;
-    const status = String(record.status || record.employmentStatus || record.registrationStatus || "Active").trim().toLowerCase();
-    return !INACTIVE_STATUSES.has(status);
+    const statuses=[record.status,record.employmentStatus,record.registrationStatus]
+      .filter(value=>value!==null&&value!==undefined&&String(value).trim()!=="")
+      .map(value=>String(value).trim().toLowerCase());
+    return (!statuses.length||statuses.some(value=>["active","activated","registered"].includes(value)))&&
+      !statuses.some(value=>INACTIVE_STATUSES.has(value));
   };
   const uniqueById = records => [...new Map(records.filter(Boolean).map(item => [
     String(item.id || item.uid || item.employeeNumber || item.email), item
@@ -71,141 +101,84 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
   const employees = uniqueById(employeeDocuments.map(clean)).filter(record => activeRecord(record) && (
     hasFirebaseUid(record, uid) || hasAdministratorUid(record, uid)
   ));
-  const isCurrentExecutiveDirectorRecord = record => {
-    const appointments = [
-      ...(record?.currentAppointment && typeof record.currentAppointment === "object" ? [record.currentAppointment] : []),
-      ...(Array.isArray(record?.appointments) ? record.appointments : [])
-    ];
-    return appointments.some(appointment => appointment?.current !== false &&
-      normalized(appointment?.title || appointment?.position || appointment?.designation ||
-        appointment?.institutionalDesignation || record?.role || record?.position) === "executive director");
-  };
-  // An explicit Administrator-to-Employee link to the active ED appointment
-  // identifies the office-holder even when the same Firebase account also has
-  // a direct departmental Employee Register record.
-  const employee = employees.find(record => hasAdministratorUid(record, uid) &&
-    isCurrentExecutiveDirectorRecord(record)) || employees[0] || null;
-  // Employee Register records may store the held office in the current
-  // institutional designation rather than the legacy role/title fields.
-  // Expose that same current appointment capacity to the selector; do not
-  // promote a historical appointment (current:false) into an active authority.
-  const currentAppointmentRoles = employees.flatMap(record => {
-    const current = record?.currentAppointment && typeof record.currentAppointment === "object" &&
-      record.currentAppointment.current !== false ? [record.currentAppointment] : [];
-    const currentHistory = Array.isArray(record?.appointments)
-      ? record.appointments.filter(appointment => appointment?.current === true)
-      : [];
-    return [...current, ...currentHistory].flatMap(appointment => [
-      appointment?.role, appointment?.title, appointment?.position,
-      appointment?.designation, appointment?.institutionalDesignation,
-      appointment?.departmentalRole,
-      ...(Array.isArray(appointment?.roles) ? appointment.roles : []),
-      ...(Array.isArray(appointment?.assignedRoles) ? appointment.assignedRoles : [])
-    ]);
+  const edRecords=employees.filter(record=>currentAppointments(record,now)
+    .some(appointment=>normalized(appointmentRole(appointment))==="executivedirector"));
+  const ambiguous=edRecords.length>1||
+    (edRecords.length===0&&employees.length>1&&employees.filter(record=>currentAppointments(record,now).length>0).length!==1);
+  const employee=edRecords.length===1?edRecords[0]:
+    (edRecords.length===0&&!ambiguous&&employees.length===1?employees[0]:null);
+  const member=!employee&&!ambiguous&&members.length===1?members[0]:null;
+  const identityLinkType=employee
+    ?(hasAdministratorUid(employee,uid)&&!hasFirebaseUid(employee,uid)?"ADMINISTRATOR_LINK":"UID")
+    :member?"UID":"NONE";
+  const isExecutiveDirector=Boolean(employee&&edRecords.length===1);
+  const employeeRoles=isExecutiveDirector?["Executive Director"]:
+    employee?[...new Set([
+      ...(Array.isArray(employee.roles)?employee.roles:[]),employee.role,employee.institutionalDesignation,
+      ...(Array.isArray(employee.assignedRoles)?employee.assignedRoles:[]),
+      ...(Array.isArray(employee.selectedRoles)?employee.selectedRoles:[]),
+      ...(Array.isArray(employee.roleAssignments)?employee.roleAssignments:[]),
+      ...currentAppointments(employee,now).flatMap(appointment=>[
+        appointment.role,appointment.title,appointment.position,appointment.designation,
+        appointment.institutionalDesignation,appointment.departmentalRole,
+        ...(Array.isArray(appointment.roles)?appointment.roles:[]),
+        ...(Array.isArray(appointment.assignedRoles)?appointment.assignedRoles:[])
+      ])
+    ].flatMap(value=>splitRoles([value])).filter(Boolean))]:[];
+  const memberRoles=member?[...new Set([
+    ...(Array.isArray(member.roles)?member.roles:[]),member.role,member.boardPosition
+  ].flatMap(value=>splitRoles([value])).filter(Boolean))]:[];
+  const selectedRoles=isExecutiveDirector?["Executive Director"]:employee?employeeRoles:member?memberRoles:[];
+  const configuredRoles=splitRoles(Array.isArray(firebaseClaims.irpaRoles)?firebaseClaims.irpaRoles:[]);
+  const adminActive=admin?.active===true;
+  const roles=selectedRoles.length?selectedRoles:
+    (ambiguous?[]:[...new Set([...configuredRoles,...(firebaseClaims.admin===true||adminActive?["Administrator"]:[])])]);
+  const selectedRecord=employee||member;
+  const authorities=roles.map(role=>{
+    const cleanRole=String(role||"").trim();
+    const authorityId="IRPA-AUTH-"+cleanRole.toUpperCase().replace(/[^A-Z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,48);
+    return {id:authorityId,authorityId,role:cleanRole,
+      pathway:pathwayFor(cleanRole,selectedRecord||{}),
+      department:selectedRecord?.department||null,unit:selectedRecord?.unit||null,
+      source:employee?"Employee Register":member?"Member Register":"Gateway Configuration",active:true};
   });
-  const employeeRoles = [...new Set([
-    ...employees.flatMap(record => [
-      ...(Array.isArray(record?.roles) ? record.roles : []), record?.role,
-      record?.institutionalDesignation,
-      ...(Array.isArray(record?.assignedRoles) ? record.assignedRoles : []),
-      ...(Array.isArray(record?.selectedRoles) ? record.selectedRoles : []),
-      ...(Array.isArray(record?.roleAssignments) ? record.roleAssignments : [])
-    ]),
-    ...currentAppointmentRoles
-  ].flatMap(value => splitRoles([value])))];
-
-  const financeRoleAliases = new Map([
-    ["financepersonnel","Finance Personnel"],
-    ["financemanager","Finance Manager"],
-    ["accountant","Accountant"],
-    ["financeofficer","Finance Officer"],
-    ["executivedirector","Executive Director"],
-    ["directorfinanceadministration","Director Finance & Administration"],
-    ["directorfinanceandadministration","Director Finance and Administration"],
-    ["directoroffinanceandadministration","Director of Finance and Administration"],
-    ["directoroffinanceadministration","Director of Finance and Administration"]
-  ]);
-  const financeRoleValues = employees.flatMap(record => [
-    record?.title, record?.position, record?.departmentalRole,
-    record?.currentAppointment?.title, record?.currentAppointment?.position,
-    record?.currentAppointment?.designation, record?.jobTitle
-  ]).map(value => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, ""));
-  financeRoleValues.forEach(value => {
-    const role = financeRoleAliases.get(value);
-    if (role && !employeeRoles.includes(role)) employeeRoles.push(role);
-  });
-
-  const contextValues = employees.flatMap(record => [
-    record?.department, record?.unit, record?.jobTitle, record?.position, record?.title, record?.designation
-  ]).map(normalized).filter(Boolean);
-  if (
-    contextValues.some(value => value === "it" || value === "it unit" || value.includes("information technology") ||
-      value.includes("it specialist") || value.includes("information technology officer")) &&
-    !employeeRoles.some(role => ["IT Specialist", "Information Technology Officer"].includes(role))
-  ) employeeRoles.push("IT Specialist");
-
-  const configuredRoles = splitRoles(Array.isArray(firebaseClaims.irpaRoles) ? firebaseClaims.irpaRoles : []);
-  if (firebaseClaims.admin === true && !configuredRoles.includes("Administrator")) configuredRoles.unshift("Administrator");
-  const configuredAuthorityMap = new Map();
-  configuredRoles.forEach(role => {
-    const cleanRole = String(role || "").trim();
-    if (!cleanRole) return;
-    const authorityId = "IRPA-AUTH-" + cleanRole.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
-    configuredAuthorityMap.set(authorityId, {
-      id: authorityId, authorityId, role: cleanRole, pathway: configuredPathwayFor(cleanRole),
-      source: "Gateway Configuration", active: true
-    });
-  });
-
-  const slug = value => String(value || "").toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
-  const authorityMap = new Map();
-  const addAuthority = (role, record, source) => {
-    const cleanRole = String(role || "").trim();
-    if (!cleanRole) return;
-    const suppliedId = String(record?.accessAuthorityId || record?.authorityId || "").trim();
-    const authorityId = suppliedId || "IRPA-AUTH-" + slug(cleanRole) + (record?.unit ? "-" + slug(record.unit) : "");
-    const existing = authorityMap.get(authorityId);
-    const authority = {
-      id: authorityId, authorityId, role: cleanRole, pathway: pathwayFor(cleanRole, record),
-      department: record?.department || null, unit: record?.unit || null, source, active: true
-    };
-    authorityMap.set(authorityId, existing ? { ...existing, ...authority } : authority);
-  };
-
-  if (admin?.active === true) addAuthority("Administrator", admin, "Administrator Registry");
-  members.forEach(record => {
-    const values = [
-      ...(Array.isArray(record?.roles) ? record.roles : []), record?.role, record?.boardPosition
-    ].flatMap(value => splitRoles([value]));
-    const guaranteed = values.length ? values : [String(record?.boardPosition || "Board Member").trim()];
-    guaranteed.filter(Boolean).forEach(role => addAuthority(role, record, "Member Register"));
-  });
-  employees.forEach(record => {
-    const values = [
-      ...(Array.isArray(record?.roles) ? record.roles : []), record?.role,
-      ...(Array.isArray(record?.assignedRoles) ? record.assignedRoles : []),
-      ...(Array.isArray(record?.selectedRoles) ? record.selectedRoles : []),
-      ...(Array.isArray(record?.roleAssignments) ? record.roleAssignments : [])
-    ].flatMap(value => splitRoles([value]));
-    const institutionalFallback = String(record?.jobTitle || record?.position || record?.title || record?.designation || record?.department || "Employee").trim();
-    const guaranteed = values.length ? values : [institutionalFallback];
-    guaranteed.filter(Boolean).forEach(role => addAuthority(role, record, "Employee Register"));
-  });
-  employeeRoles.forEach(role => addAuthority(role, employee, "Employee Register"));
-
-  const authorities = [...configuredAuthorityMap.values(), ...authorityMap.values()]
-    .filter((authority, index, list) => list.findIndex(item => String(item.authorityId) === String(authority.authorityId)) === index);
-
+  const linkedRecords=[
+    ...members.map(record=>({collection:"members",id:record.id,uid:record.uid||record.id,
+      linkedBy:"FIREBASE_UID",role:String(record.boardPosition||record.role||"Member"),
+      appointment:null,isTest:testRecord(record),recordOrigin:record.recordOrigin||"PRODUCTION"})),
+    ...employees.map(record=>{
+      const appointments=currentAppointments(record,now);
+      const appointment=appointments.length===1?appointments[0]:null;
+      return {collection:"employees",id:record.id,uid:record.uid||record.id,
+        linkedBy:hasAdministratorUid(record,uid)&&!hasFirebaseUid(record,uid)?"ADMINISTRATOR_UID":"FIREBASE_UID",
+        role:isExecutiveDirector&&record.id===employee?.id?"Executive Director":
+          String(appointment?appointmentRole(appointment):record.role||record.jobTitle||record.position||"Unresolved"),
+        appointment:appointment?{
+          title:appointmentRole(appointment),
+          effectiveFrom:appointment.effectiveFrom||appointment.effectiveFromAt||appointment.startDate||null,
+          effectiveTo:appointment.effectiveTo||appointment.effectiveToAt||appointment.endDate||null,
+          current:appointment.current===true
+        }:null,
+        isTest:testRecord(record),recordOrigin:record.recordOrigin||"PRODUCTION"};
+    })
+  ];
+  const identityResolution=ambiguous?"AMBIGUOUS":
+    isExecutiveDirector?"EXECUTIVE_DIRECTOR_APPOINTMENT":
+    employee?"EMPLOYEE_REGISTER":
+    member?"MEMBER_REGISTER":
+    roles.length?"GATEWAY_CONFIGURATION":"NONE";
   return {
-    ok: true, uid, email,
-    administrator: admin?.active === true ? admin : null,
-    member: members[0] || null,
-    employee: employee ? { ...employee, roles: [...new Set([...(Array.isArray(employee.roles) ? employee.roles : []), ...employeeRoles])] } : null,
-    roles: configuredRoles.length ? configuredRoles : employeeRoles,
-    authorities,
-    identityResolution: employee
-      ? (hasAdministratorUid(employee, uid) && !hasFirebaseUid(employee, uid) ? "ADMINISTRATOR_LINK" : "UID")
-      : "NONE"
+    ok:true,uid,email,
+    administrator:adminActive?admin:null,
+    member,
+    employee:employee?{...employee,roles:employeeRoles}:null,
+    roles,authorities,linkedRecords,identityLinkType,
+    recognisedRole:roles.length===1?roles[0]:null,
+    identityResolution,
+    testAccount:linkedRecords.length>0&&linkedRecords.every(record=>record.isTest),
+    testAuditNote:linkedRecords.some(record=>record.isTest)
+      ?"TEST account/register record. This identity is for isolated testing only and must not be treated as production authority."
+      :null
   };
 }
 
@@ -258,18 +231,16 @@ export function createLoginContextRoute(dependencies) {
     }
 
     const admin = adminDocument ? firestoreDocumentToPlain(adminDocument) : null;
-    if (admin?.active === true) {
-      const linkedFields = ["administratorUid", "adminUid", "linkedAdministratorUid"];
-      for (const field of linkedFields) {
-        const matches = await getFirestoreDocumentsByField(env, "employees", field, uid, adminToken, 10);
-        const explicitMatches = matches.filter(document =>
-          hasAdministratorUid(firestoreDocumentToPlain(document) || {}, uid));
-        employeeDocuments.push(...explicitMatches);
-        if (explicitMatches.length) break;
-      }
-      // Keep explicit administrator-linked ED records alongside a direct
-      // departmental Employee record. The authenticated UID remains the
-      // identity key; email/name similarity is never used for ownership.
+    // Employee Register identity links are authoritative only when they match this
+    // authenticated Firebase UID. Query explicit administrator-link fields for every
+    // signed-in account; an active Administrator profile is not required to prove the link.
+    const linkedFields = ["administratorUid", "adminUid", "linkedAdministratorUid"];
+    for (const field of linkedFields) {
+      const matches = await getFirestoreDocumentsByField(env, "employees", field, uid, adminToken, 10);
+      const explicitMatches = matches.filter(document =>
+        hasAdministratorUid(firestoreDocumentToPlain(document) || {}, uid));
+      employeeDocuments.push(...explicitMatches);
+      if (explicitMatches.length) break;
     }
 
     return json(buildAuthenticatedLoginContext({
