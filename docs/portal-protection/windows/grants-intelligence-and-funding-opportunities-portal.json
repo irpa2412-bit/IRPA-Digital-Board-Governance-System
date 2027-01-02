@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2027-01-02T09:18:48.662Z",
-  "expiresAt": "2027-01-05T09:18:48.662Z",
-  "lastActivityAt": "2027-01-02T09:18:48.662Z",
+  "openedAt": "2026-12-30T06:33:18.030Z",
+  "expiresAt": "2027-01-02T06:33:18.030Z",
+  "lastActivityAt": "2026-12-30T06:33:18.030Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
@@ -151,50 +151,6 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1681#issuecomment-8212408701",
       "command": "renew",
       "reason": "72-hour owner-authorized renewal for PR #1681: the shared application-shell ribbon collapse/expand interaction and form document-output readability repair. Preserve Grants Intelligence and Funding Opportunities Portal as an independent owner, its dedicated lock tests, exact baseline evidence, and all existing authorization boundaries. No portal-specific runtime source, data, permissions, Gateway routes, Firestore rules, or unrelated workflow changes are authorized. Do not bypass required checks or production-promotion controls.",
-      "prNumber": null,
-      "action": "owner-approved 72-hour renewal"
-    },
-    {
-      "at": "2027-01-02T08:54:35.876Z",
-      "expiresAt": "2027-01-05T08:54:35.876Z",
-      "actor": "irpa2412-bit",
-      "quotedApproval": "RENEW Grants Intelligence and Funding Opportunities Portal Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
-      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1734#issuecomment-8303159209",
-      "command": "renew",
-      "reason": "Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
-      "prNumber": null,
-      "action": "owner-approved 72-hour renewal"
-    },
-    {
-      "at": "2027-01-02T09:08:54.563Z",
-      "expiresAt": "2027-01-05T09:08:54.563Z",
-      "actor": "irpa2412-bit",
-      "quotedApproval": "RENEW Grants Intelligence and Funding Opportunities Portal Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
-      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1734#issuecomment-8303402963",
-      "command": "renew",
-      "reason": "Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
-      "prNumber": null,
-      "action": "owner-approved 72-hour renewal"
-    },
-    {
-      "at": "2027-01-02T09:11:08.354Z",
-      "expiresAt": "2027-01-05T09:11:08.354Z",
-      "actor": "irpa2412-bit",
-      "quotedApproval": "RENEW Grants Intelligence and Funding Opportunities Portal Owner-authorised 72-hour extension for the three active PRs (#1734, #1735, #1745). Preserve existing scope, portal-specific lock tests, security gates and prohibited-change boundaries. No merge or deployment.",
-      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1734#issuecomment-8303439797",
-      "command": "renew",
-      "reason": "Owner-authorised 72-hour extension for the three active PRs (#1734, #1735, #1745). Preserve existing scope, portal-specific lock tests, security gates and prohibited-change boundaries. No merge or deployment.",
-      "prNumber": null,
-      "action": "owner-approved 72-hour renewal"
-    },
-    {
-      "at": "2027-01-02T09:18:48.662Z",
-      "expiresAt": "2027-01-05T09:18:48.662Z",
-      "actor": "irpa2412-bit",
-      "quotedApproval": "RENEW Grants Intelligence and Funding Opportunities Portal Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
-      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1734#issuecomment-8303568213",
-      "command": "renew",
-      "reason": "Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
     }
