@@ -52,3 +52,12 @@ test("ED initiation requires the permanent PCU system-owner Position UID",async(
  assert.equal(mismatched.allowed,false);
  assert.equal(matched.allowed,true);
 });
+
+
+test("ED system-owner initiation resolves through the authoritative Firebase UID link on the PCU Employee Register record",async()=>{
+ const ed=employee("PCU-IRPA-ED-0001","Executive Director",{authUid:"firebase-ed"});
+ const result=await canInitiate({portal:"DOCUMENTS",docType:"PAYMENT_VOUCHER",employeeId:"firebase-ed",deps:deps([ed]),now});
+ assert.equal(result.allowed,true);
+ assert.equal(result.employeeUid,"PCU-IRPA-ED-0001");
+ assert.equal(result.grantId,null);
+});
