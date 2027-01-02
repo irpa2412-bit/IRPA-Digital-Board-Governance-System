@@ -16,7 +16,6 @@ export const INSTITUTIONAL_APPROVER_DELEGATIONS = Object.freeze([
 ]);
 const norm = value => String(value ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
 const boardSecretary = value => norm(value) === "boardsecretary";
-const ED_POSITION_COLLECTION="pcuTenants/irpa/jobDescriptions";
 const validEdPosition=row=>row?.positionId==="executive-director"&&row?.positionIdentityKey==="PCU_POSITION_UID"&&row?.uidLifecycle==="PERMANENT"&&row?.identityPurpose==="ORGANISATION_SYSTEM_OWNER"&&row?.ownerIdentityDesignation==="EXECUTIVE_DIRECTOR"&&Boolean(String(row?.positionUid||"").trim());
 async function readPermanentEdPosition(deps,env,token){
  if(typeof deps.getFirestoreDocument!=="function")return null;
