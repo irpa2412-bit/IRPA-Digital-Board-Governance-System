@@ -15,6 +15,7 @@ function makeResolver({employees=[],delegations=[],edVerified=true,clock=()=>NOW
  const queries=[];
  const resolve=createPaymentSheetAuthoriserResolver({
   getFirestoreAdminAccessToken:async()=>"token",
+  getFirestoreDocument:async(path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,
   getFirestoreDocumentsByField:async(collection,field,value,token,limit)=>{
    queries.push({collection,field,value,token,limit});
    const rows=collection==="employees"?employees:collection==="approverDelegations"?delegations:collection==="pcuTenants/irpa/jobDescriptions"?[ED_POSITION]:[];
@@ -136,6 +137,7 @@ test("requester email lookup recognises the current ED and only an active ED-iss
  const delegations=[delegated()];
  const resolveEmail=createPaymentSheetAuthoriserEmailResolver({
   getFirestoreAdminAccessToken:async()=>"token",
+  getFirestoreDocument:async(path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,
   getFirestoreDocumentsByField:async(collection,field,value)=>{
    const rows=collection==="employees"?employees:collection==="approverDelegations"?delegations:[];
    return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+(data.id||data.uid||data.employeeUid)}));
