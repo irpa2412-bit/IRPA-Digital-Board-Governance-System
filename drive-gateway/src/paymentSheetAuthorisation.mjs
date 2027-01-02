@@ -76,7 +76,10 @@ export function createPaymentSheetAuthoriserResolver({getFirestoreAdminAccessTok
   // Employee Register record identifiers are not necessarily Firebase UIDs.
   // Resolve only explicit Firebase UID fields or an explicit admin link for the ED.
   const directActors=currentEmployees.filter(row=>hasFirebaseUid(row,uid));
-  const linkedEd=hasAdministratorUid(ed,uid)?[ed]:[];
+  // Resolve the ED office-holder first through every authoritative account-link field.
+  // A second employee/admin profile for the same Firebase account must never
+  // downgrade the uniquely linked ED appointment to a delegate or ambiguity.
+  const linkedEd=(hasFirebaseUid(ed,uid)||hasAdministratorUid(ed,uid))?[ed]:[];
   // A current ED appointment explicitly linked to this administrator UID is
   // the office-holder identity. Do not let a second departmental employee
   // record for the same account downgrade or make that ED identity ambiguous.
@@ -111,9 +114,13 @@ export function createPaymentSheetAuthoriserEmailResolver({getFirestoreAdminAcce
   if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)||email.length>254)return {authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_INVALID"};
   const {at,token,currentEmployees}=await read(),eds=currentEmployees.filter(row=>currentAppointments(row,at).some(item=>normalized(appointmentTitle(item,row))==="executivedirector"));
   if(eds.length!==1)return {authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_REGISTER_AMBIGUOUS"};
-  const ed=eds[0],edUid=String(ed.uid),matches=currentEmployees.filter(row=>employeeEmails(row).includes(email));
-  if(matches.length!==1)return {authorised:false,status:"NO_AUTHORISER",reasonCode:matches.length?"PAYMENT_SHEET_AUTHORISER_EMAIL_AMBIGUOUS":"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"};
-  const employee=matches[0],employeeUid=rowUid(employee),isExecutiveDirector=employeeUid===edUid;
+  const ed=eds[0],edUid=rowUid(ed),matches=currentEmployees.filter(row=>employeeEmails(row).includes(email));
+  // Email is only a nomination hint, never final authentication. If the same
+  // registered email appears on an ED and another profile, retain the ED
+  // office-holder candidate; the signed-in account is independently rechecked.
+  const edEmailMatches=employeeEmails(ed).includes(email);
+  if(!edEmailMatches&&matches.length!==1)return {authorised:false,status:"NO_AUTHORISER",reasonCode:matches.length?"PAYMENT_SHEET_AUTHORISER_EMAIL_AMBIGUOUS":"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"};
+  const employee=edEmailMatches?ed:matches[0],employeeUid=rowUid(employee),isExecutiveDirector=employeeUid===edUid;
   const uid=accountUid(employee,{allowAdministratorLink:isExecutiveDirector});
   if(!uid)return {authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_UID_UNLINKED"};
   if(isExecutiveDirector)return {authorised:true,status:"ASSIGNED",uid,email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,employeeRegisterUid:employeeUid,delegationId:null};
@@ -138,7 +145,9 @@ export function createPaymentSheetAuthoriserUidResolver({getFirestoreAdminAccess
   if(eds.length!==1)throw fail("A single current Executive Director appointment could not be verified; authorisation is blocked.",503,"PAYMENT_SHEET_ED_REGISTER_AMBIGUOUS");
   const ed=eds[0],edUid=rowUid(ed);
   const directActors=currentEmployees.filter(row=>hasFirebaseUid(row,uid));
-  const linkedEd=hasAdministratorUid(ed,uid)?[ed]:[];
+  // The current ED's authoritative account link takes precedence over any
+  // additional employee profile sharing the same authenticated UID.
+  const linkedEd=(hasFirebaseUid(ed,uid)||hasAdministratorUid(ed,uid))?[ed]:[];
   // A current ED appointment explicitly linked to this administrator UID is
   // the office-holder identity. Do not let a second departmental employee
   // record for the same account downgrade or make that ED identity ambiguous.
