@@ -988,3 +988,43 @@ test("Finance archive PDF route requires Finance authority and returns the verif
  const dio=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+ID+"/finance-archive/row-1.pdf",{headers:{Authorization:"Bearer dio"}}),{...ctx,authenticate:async()=>({uid:"dio-1",email:"dio@example.org",emailVerified:true}),resolvePaymentFinanceAuthority:async()=>false});
  assert.equal(dio.status,200,"current DIO oversight authority grants read-only archive retrieval");
 });
+
+
+test("different TEST requester and ED accounts owned by the same person are flagged in the TRIAL audit trail",async()=>{
+ const {meta,service}=await setup(record({dataMode:"TRIAL",recordOrigin:"TRIAL"}));
+ const stored=await meta.get("paymentSheets",ID);
+ stored.requesterIdentity={...stored.requesterIdentity,testAccount:true,testOwnerUid:"owner-firebase-uid"};
+ await meta.update("paymentSheets",ID,stored);
+ const nomination={authorised:true,uid:"ed-test-uid",email:"ed-test@example.org",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"PCU-ED-0001",employeeRegisterUid:"PCU-ED-0001",testAccount:true,testOwnerUid:"owner-firebase-uid"};
+ await service.assignAuthoriser({id:ID,actor:{uid:"requester-1"},email:"ed-test@example.org",authoriserResolution:nomination,reason:"TRIAL workflow verification"});
+ const after=await meta.get("paymentSheets",ID);
+ assert.equal(after.authoriserUid,"ed-test-uid");
+ assert.ok(after.audit.some(event=>event.event==="PAYMENT_SHEET_TEST_ACCOUNTS_OWNER_COMPARISON"&&event.requesterUid==="requester-1"&&event.authoriserUid==="ed-test-uid"&&event.testAccountsSameOwner===true&&event.dataMode==="TRIAL"));
+});
+
+test("same-account requester authorisation attempt is rejected and written to the audit trail",async()=>{
+ const {meta,service}=await setup(record({dataMode:"TRIAL",recordOrigin:"TRIAL"}));
+ await assert.rejects(()=>service.assignAuthoriser({id:ID,actor:{uid:"requester-1"},email:"requester@example.org",authoriserResolution:{authorised:true,uid:"requester-1",email:"requester@example.org",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"requester-1"}}),error=>error.code==="PAYMENT_SHEET_SELF_AUTHORISATION_FORBIDDEN");
+ const after=await meta.get("paymentSheets",ID);
+ assert.ok(after.audit.some(event=>event.event==="PAYMENT_SHEET_SELF_AUTHORISATION_BLOCKED"&&event.actorUid==="requester-1"));
+});
+
+test("TEST authoriser cannot be assigned to ACTUAL data and the block is audited",async()=>{
+ const {meta,service}=await setup(record({dataMode:"ACTUAL",recordOrigin:"ACTUAL"}));
+ await assert.rejects(()=>service.assignAuthoriser({id:ID,actor:{uid:"requester-1"},email:"ed-test@example.org",authoriserResolution:{authorised:true,uid:"ed-test-uid",email:"ed-test@example.org",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"PCU-ED-0001",employeeRegisterUid:"PCU-ED-0001",testAccount:true,testOwnerUid:"owner-firebase-uid"}}),error=>error.code==="PAYMENT_SHEET_TEST_ACCOUNT_ACTUAL_DATA_FORBIDDEN");
+ const after=await meta.get("paymentSheets",ID);
+ assert.ok(after.audit.some(event=>event.event==="PAYMENT_SHEET_TEST_ACCOUNT_ACTUAL_DATA_BLOCKED"));
+});
+
+test("TEST Finance accounts see only TRIAL Payment Sheets and cannot open ACTUAL archives",async()=>{
+ const {meta,storage,service}=await setup(record({dataMode:"TRIAL",recordOrigin:"TRIAL"}));
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ const authorisedTrial=await meta.get("paymentSheets",ID);
+ const actualId="PAY-AUTH-TEST-87654321";
+ await meta.create("paymentSheets",actualId,{...authorisedTrial,id:actualId,dataMode:"ACTUAL",recordOrigin:"ACTUAL",environment:"ACTUAL",trialData:false,fixture:false});
+ const testFinance=createPaymentSheetService({meta,storage,env:{},resolvePaymentFinanceAuthority:async()=>true,resolvePaymentFinanceAccount:async()=>({authorized:true,testAccount:true,testOwnerUid:"owner-firebase-uid"})});
+ const tasks=await testFinance.financeTasks({actor:{uid:"finance-test-uid"}});
+ assert.deepEqual(tasks.map(item=>item.id),[ID]);
+ await assert.rejects(()=>testFinance.financeArchivePdf({id:actualId,signerId:"row-1",actor:{uid:"finance-test-uid"}}),error=>error.code==="PAYMENT_SHEET_TEST_ACCOUNT_ACTUAL_DATA_FORBIDDEN");
+ await assert.rejects(()=>testFinance.financePdf({id:actualId,actor:{uid:"finance-test-uid"}}),error=>error.code==="PAYMENT_SHEET_TEST_ACCOUNT_ACTUAL_DATA_FORBIDDEN");
+});
