@@ -218,12 +218,9 @@ export async function expandAllWorkspacePanes(page) {
         }
       });
 
-      // Finish with the browser's native nearest-scrollport reveal, centered
-      // below fixed application chrome. This is deliberately before the viewport
-      // assertion; it does not bypass the assertion or force-click the control.
-      await toggle.evaluate(element => {
-        element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
-      });
+      // The explicit ancestor-scroll pass above is authoritative. Playwright's
+      // secondary scrollIntoViewIfNeeded can re-align a nested scrollport behind
+      // the fixed application chrome, so do not undo that measured position.
       await toggle.evaluate(element => new Promise(resolve => {
         requestAnimationFrame(() => requestAnimationFrame(resolve));
       }));
@@ -251,6 +248,29 @@ export async function expandAllWorkspacePanes(page) {
         }
         return true;
       });
+      const observerIntersection = await toggle.evaluate(element => new Promise(resolve => {
+        let settled = false;
+        let observer;
+        const finish = value => {
+          if (settled) return;
+          settled = true;
+          observer?.disconnect();
+          resolve(value);
+        };
+        observer = new IntersectionObserver(entries => {
+          const entry = entries[0];
+          finish({ ratio: entry?.intersectionRatio ?? 0, rect: entry?.intersectionRect ? {
+            top: entry.intersectionRect.top, right: entry.intersectionRect.right,
+            bottom: entry.intersectionRect.bottom, left: entry.intersectionRect.left,
+            width: entry.intersectionRect.width, height: entry.intersectionRect.height
+          } : null });
+        }, { threshold: [0, 0.001] });
+        observer.observe(element);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (!settled) finish({ ratio: 0, rect: null, callback: "no-intersection-callback" });
+        }));
+      }));
+      fullyInViewport = fullyInViewport && observerIntersection.ratio > 0;
       if (fullyInViewport) break;
       await page.waitForTimeout(80);
     }
@@ -261,6 +281,25 @@ export async function expandAllWorkspacePanes(page) {
       return {
         button: { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left, width: rect.width, height: rect.height },
         viewport: { width: window.innerWidth, height: window.innerHeight, scrollY: window.scrollY },
+        intersection: (() => {
+          const ancestors = [];
+          let parent = element.parentElement;
+          while (parent) {
+            const style = window.getComputedStyle(parent);
+            const rect = parent.getBoundingClientRect();
+            ancestors.push({
+              tag: parent.tagName, id: parent.id || null,
+              className: typeof parent.className === "string" ? parent.className : null,
+              overflowX: style.overflowX, overflowY: style.overflowY,
+              clipPath: style.clipPath, contain: style.contain,
+              contentVisibility: style.contentVisibility, transform: style.transform,
+              maskImage: style.maskImage, opacity: style.opacity,
+              rect: { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left, width: rect.width, height: rect.height }
+            });
+            parent = parent.parentElement;
+          }
+          return ancestors;
+        })(),
         mainArea: mainRect ? { top: mainRect.top, bottom: mainRect.bottom, scrollTop: mainArea.scrollTop, clientHeight: mainArea.clientHeight, scrollHeight: mainArea.scrollHeight } : null,
         clippingAncestors: (() => {
           const ancestors = [];
