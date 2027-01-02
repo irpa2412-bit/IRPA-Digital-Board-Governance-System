@@ -918,6 +918,8 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
      if(capacity==="OFFICE_HOLDER"&&(employeeRegisterUid?employeeRegisterUid!==edUid:edUid!==uid))throw fail("The Executive Director office-holder Employee Register appointment does not match the resolved authority record.",403,"PAYMENT_SHEET_ED_IDENTITY_MISMATCH");
      if(capacity==="DELEGATE"&&(!delegationId||(employeeRegisterUid?employeeRegisterUid===edUid:edUid===uid)))throw fail("A current ED delegation record is required for an alternate authoriser.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
      if(!["OFFICE_HOLDER","DELEGATE"].includes(capacity))throw fail("The resolved authority record has no valid office-holder or delegation capacity.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
+       if(capacity==="OFFICE_HOLDER"&&String(authority?.authorityRole||"")!=="Executive Director")throw fail("The office-holder authority role is not the Executive Director.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
+       if(capacity==="DELEGATE"&&String(authority?.authorityRole||"")!=="ED Delegate")throw fail("The delegated authority role is not an active ED delegate.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
      if(capacity==="OFFICE_HOLDER"&&String(authority?.authorityRole||"")!=="Executive Director")throw fail("The office-holder authority role is not the Executive Director.",403,"PAYMENT_SHEET_AUTHORISER_REQUIRED");
      if(capacity==="DELEGATE"&&String(authority?.authorityRole||"")!=="ED Delegate")throw fail("The delegated authority role is not an active ED delegate.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
      return uid;
