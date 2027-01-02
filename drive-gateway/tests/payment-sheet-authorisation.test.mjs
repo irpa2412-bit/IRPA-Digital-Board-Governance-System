@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import {createPaymentSheetAuthoriserResolver,createPaymentSheetAuthoriserEmailResolver,createPaymentSheetAuthoriserUidResolver} from "../src/paymentSheetAuthorisation.mjs";
 
 const NOW=new Date("2026-12-27T10:00:00.000Z");
+const ED_POSITION_UID="IRPA-PCU-POS-ED-TEST";
+const ED_POSITION={id:"jd-executive-director",positionId:"executive-director",title:"Executive Director",positionUid:ED_POSITION_UID,positionIdentityKey:"PCU_POSITION_UID",uidLifecycle:"PERMANENT",identityPurpose:"ORGANISATION_SYSTEM_OWNER",ownerIdentityDesignation:"EXECUTIVE_DIRECTOR"};
 const verifiedUser=uid=>({uid,email:uid==="ed-1"?"ed@example.org":uid+"@example.org",emailVerified:true});
 const employee=(uid,title,extra={})=>({
  uid,fullName:uid,status:"Active",
- currentAppointment:{title,effectiveFrom:"2025-01-01",effectiveTo:"2027-12-31",current:true},
+ currentAppointment:{title,effectiveFrom:"2025-01-01",effectiveTo:"2027-12-31",current:true,...(title==="Executive Director"?{positionUid:ED_POSITION_UID}:{})},
  ...extra
 });
 function makeResolver({employees=[],delegations=[],edVerified=true,clock=()=>NOW}={}){
@@ -15,7 +17,7 @@ function makeResolver({employees=[],delegations=[],edVerified=true,clock=()=>NOW
   getFirestoreAdminAccessToken:async()=>"token",
   getFirestoreDocumentsByField:async(collection,field,value,token,limit)=>{
    queries.push({collection,field,value,token,limit});
-   const rows=collection==="employees"?employees:collection==="approverDelegations"?delegations:[];
+   const rows=collection==="employees"?employees:collection==="approverDelegations"?delegations:collection==="pcuTenants/irpa/jobDescriptions"?[ED_POSITION]:[];
    return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+(data.id||data.uid||data.employeeUid)}));
   },
   firestoreDocumentToPlain:raw=>raw?.data||raw,
@@ -159,7 +161,7 @@ test("requester email lookup fails closed for ambiguous register email and inval
  const resolveEmail=createPaymentSheetAuthoriserEmailResolver({
   getFirestoreAdminAccessToken:async()=>"token",
   getFirestoreDocumentsByField:async(collection,field,value)=>{
-   const rows=collection==="employees"?employees:[];
+   const rows=collection==="employees"?employees:collection==="pcuTenants/irpa/jobDescriptions"?[ED_POSITION]:[];
    return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+(data.id||data.uid)}));
   },
   firestoreDocumentToPlain:raw=>raw?.data||raw,now:()=>NOW
@@ -293,5 +295,14 @@ test("assigned UID resolver preserves linked ED office-holder precedence over a 
  assert.equal(result.authorityRole,"Executive Director");
  assert.equal(result.capacity,"OFFICE_HOLDER");
  assert.equal(result.employeeRegisterUid,"PCU-ED-0001");
+ assert.equal(result.delegationId,null);
+});
+
+
+test("ED is recognised from the permanent PCU system-owner position without an appointment letter or delegation",async()=>{
+ const {resolve}=makeResolver({employees:[employee("ed-1","Executive Director")]});
+ const result=await resolve(verifiedUser("ed-1"));
+ assert.equal(result.authorityRole,"Executive Director");
+ assert.equal(result.capacity,"OFFICE_HOLDER");
  assert.equal(result.delegationId,null);
 });
