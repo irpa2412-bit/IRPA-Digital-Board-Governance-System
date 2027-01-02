@@ -1028,3 +1028,28 @@ test("TEST Finance accounts see only TRIAL Payment Sheets and cannot open ACTUAL
  await assert.rejects(()=>testFinance.financeArchivePdf({id:actualId,signerId:"row-1",actor:{uid:"finance-test-uid"}}),error=>error.code==="PAYMENT_SHEET_TEST_ACCOUNT_ACTUAL_DATA_FORBIDDEN");
  await assert.rejects(()=>testFinance.financePdf({id:actualId,actor:{uid:"finance-test-uid"}}),error=>error.code==="PAYMENT_SHEET_TEST_ACCOUNT_ACTUAL_DATA_FORBIDDEN");
 });
+
+
+test("requester to ED authorisation to Finance dashboard completes as one TRIAL workflow",async()=>{
+ const {meta,service}=await setup(record({dataMode:"TRIAL",recordOrigin:"TRIAL"}));
+ const ed={authorised:true,uid:"ed-1",email:"ed@example.org",authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid:"ed-1",employeeRegisterUid:"ed-1"};
+ await service.assignAuthoriser({id:ID,actor:{uid:"requester-1"},email:ed.email,reason:"Current ED office-holder",authoriserResolution:ed,sendLink:async()=>({accepted:true}),appUrl:"https://irpa.example.org"});
+ await service.sendAuthoriserForAuthorization({id:ID,actor:{uid:"requester-1"},signerIds:["row-1"],authoriserResolution:ed,requesterDeclaration:REQUESTER_CHECK_DECLARATION,checkedBy:REQUESTER_CHECKED_BY,sendLink:async()=>({accepted:true}),appUrl:"https://irpa.example.org"});
+ const beforeDecision=await meta.get("paymentSheets",ID);
+ assert.equal(beforeDecision.authoriserLinkDeliveryStatus,"SENT");
+ assert.equal(beforeDecision.signers[0].authoriserNotice.status,"SENT");
+ assert.equal(beforeDecision.signers[1].authoriserNotice.status,"NOT_SENT");
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ const tasks=await service.financeTasks({actor:{uid:"finance-1"}});
+ assert.equal(tasks.length,1);
+ assert.equal(tasks[0].id,ID);
+ assert.equal(tasks[0].authorisedRows,1);
+ assert.equal(tasks[0].destinationQueue,"AUTHORISED_PAYMENT_SHEETS");
+ assert.equal(tasks[0].financeHandoffStatus,"READY_FOR_PAYMENT");
+ const final=await meta.get("paymentSheets",ID);
+ assert.equal(final.signers[0].status,"AUTHORISED");
+ assert.equal(final.signers[1].status,"SIGNED","unselected payee row remains independent");
+ assert.ok(final.audit.some(event=>event.event==="PAYMENT_SHEET_AUTHORISER_SELECTED"));
+ assert.ok(final.audit.some(event=>event.event==="PAYMENT_SHEET_REQUESTER_CHECK_DECLARATION_ACCEPTED"));
+ assert.ok(final.audit.some(event=>event.event==="PAYMENT_SIGNER_AUTHORISED"&&event.actorUid==="ed-1"));
+});
