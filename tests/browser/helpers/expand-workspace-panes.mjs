@@ -152,6 +152,9 @@ export async function expandAllWorkspacePanes(page) {
     // viewport assertion. The assertion remains mandatory; no force-click path.
     let fullyInViewport = false;
     for (let attempt = 0; attempt < 4; attempt += 1) {
+      // Let Playwright reveal the target through nested scrollports first;
+      // the measured alignment below then compensates for fixed application chrome.
+      await toggle.scrollIntoViewIfNeeded();
       await toggle.evaluate((element) => {
         const scrollableAncestors = [];
         let ancestor = element.parentElement;
@@ -204,7 +207,6 @@ export async function expandAllWorkspacePanes(page) {
           }
         }
 
-        element.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
         const finalRect = element.getBoundingClientRect();
         if (finalRect.top < 12) window.scrollBy(0, finalRect.top - 12);
         else if (finalRect.bottom > window.innerHeight - 12) {
@@ -224,10 +226,27 @@ export async function expandAllWorkspacePanes(page) {
       }));
       fullyInViewport = await toggle.evaluate((element) => {
         const rect = element.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0
+        if (!(rect.width > 0 && rect.height > 0
           && rect.top >= -1 && rect.left >= -1
           && rect.bottom <= window.innerHeight + 1
-          && rect.right <= window.innerWidth + 1;
+          && rect.right <= window.innerWidth + 1)) return false;
+        let parent = element.parentElement;
+        while (parent) {
+          const style = window.getComputedStyle(parent);
+          const clipX = /(auto|scroll|overlay|hidden|clip)/.test(style.overflowX);
+          const clipY = /(auto|scroll|overlay|hidden|clip)/.test(style.overflowY);
+          if (clipX || clipY) {
+            const bounds = parent.getBoundingClientRect();
+            const left = bounds.left + parent.clientLeft;
+            const top = bounds.top + parent.clientTop;
+            const right = left + parent.clientWidth;
+            const bottom = top + parent.clientHeight;
+            if (clipX && (rect.left < left - 1 || rect.right > right + 1)) return false;
+            if (clipY && (rect.top < top - 1 || rect.bottom > bottom + 1)) return false;
+          }
+          parent = parent.parentElement;
+        }
+        return true;
       });
       if (fullyInViewport) break;
       await page.waitForTimeout(80);
