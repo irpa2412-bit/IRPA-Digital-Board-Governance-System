@@ -218,6 +218,8 @@ test("permanent ED system-owner PCU identity authorises the linked ED without ap
   assert.equal(result.verified,true);
   assert.equal(result.authorityRole,"Executive Director");
   assert.equal(result.authorityCapacity,"holder");
+  assert.equal(result.authoritySystemOwner,true);
+  assert.equal(result.authorityPositionUid,"IRPA-PCU-POS-ED-TEST");
   assert.equal(result.authorityDelegationVerified,false);
   assert.equal(result.authorityDelegationId,null);
   assert.equal(result.authoritySourceRecordId,"ed-system-owner");
@@ -233,5 +235,7 @@ test("permanent ED identity takes precedence over a second employee profile shar
   const result=await h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director");
   assert.equal(result.authoritySourceRecordId,"ed-profile");
   assert.equal(result.authorityCapacity,"holder");
+  assert.equal(result.authoritySystemOwner,true);
+  assert.equal(result.authorityPositionUid,"IRPA-PCU-POS-ED-TEST");
   assert.equal(result.verificationMethod,"Permanent PCU Executive Director system-owner identity");
 });
