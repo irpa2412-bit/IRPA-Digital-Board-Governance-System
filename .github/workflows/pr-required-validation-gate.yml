@@ -1,0 +1,83 @@
+name: PR Required Validation Gate
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-required-validation-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  required-validation:
+    name: PR Required Validation Gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      GCLOUD_PROJECT: demo-irpa-dgbs
+    steps:
+      - name: Checkout exact pull request head with full history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java for Firebase emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install locked application dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install locked Firebase Functions runtime dependencies
+        run: npm ci --prefix functions --omit=dev --no-audit --no-fund
+
+      - name: Install locked Gateway dependencies
+        run: npm ci --prefix drive-gateway --no-audit --no-fund
+
+      - name: Validate the gate and every workflow changed by this pull request
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          mapfile -t changed_workflows < <(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- '.github/workflows/*.yml' '.github/workflows/*.yaml')
+          files=(.github/workflows/pr-required-validation-gate.yml)
+          for file in "${changed_workflows[@]}"; do
+            [[ "$file" == ".github/workflows/pr-required-validation-gate.yml" ]] || files+=("$file")
+          done
+          ruby -e 'require "yaml"; ARGV.uniq.each { |file| YAML.parse_file(file); puts "PASS: #{file}" }' "${files[@]}"
+
+      - name: Validate JavaScript syntax for CI failure reporter
+        run: node --check scripts/ci-failure-highlighter.mjs
+
+      - name: Run production readability and policy controls
+        run: npm run check:production-readability
+
+      - name: Build the complete production application
+        run: npm run build
+
+      - name: Independently verify production readability
+        run: npm run verify:production-readability
+
+      - name: Run complete repository test suite against isolated Firebase emulators
+        env:
+          FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+        run: |
+          npx firebase emulators:exec \
+            --config firebase.emulator.test.json \
+            --only auth,firestore \
+            --project demo-irpa-dgbs \
+            "npm run test:all"
