@@ -7,7 +7,7 @@ const today=new Date().toISOString().slice(0,10);
 const ED_POSITION={id:"jd-executive-director",positionId:"executive-director",positionUid:"IRPA-PCU-POS-ED-TEST",positionIdentityKey:"PCU_POSITION_UID",uidLifecycle:"PERMANENT",identityPurpose:"ORGANISATION_SYSTEM_OWNER",ownerIdentityDesignation:"EXECUTIVE_DIRECTOR"};
 const future=new Date(Date.now()+86400000*30).toISOString().slice(0,10);
 const past="2025-01-01";
-const employee=(uid,position,extra={})=>({uid,fullName:uid,status:"Active",currentAppointment:{title:position,effectiveFrom:today,effectiveTo:future,...(position==="Executive Director"?{positionUid:ED_POSITION.positionUid}:{})},...extra});
+const employee=(uid,position,extra={})=>({uid,fullName:uid,status:"Active",currentAppointment:{title:position,effectiveFrom:today,effectiveTo:future,...(position==="Executive Director"?{positionUid:ED_POSITION.positionUid,authUid:uid}:{})},...extra});
 const ed=employee("ed-1","Executive Director",{roles:["Executive Director","Board Secretary"]});
 const director=employee("dir-1","Director Finance & Administration");
 const financeOfficer=employee("fin-1","Finance Officer");
