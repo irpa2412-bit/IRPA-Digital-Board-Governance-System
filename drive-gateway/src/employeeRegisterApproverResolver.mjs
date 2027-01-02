@@ -16,6 +16,14 @@ export const INSTITUTIONAL_APPROVER_DELEGATIONS = Object.freeze([
 ]);
 const norm = value => String(value ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
 const boardSecretary = value => norm(value) === "boardsecretary";
+const hasExplicitIdentityLink=row=>[row?.authUid,row?.userUid,row?.firebaseUid,row?.administratorUid,row?.adminUid,row?.linkedAdministratorUid].some(value=>String(value||"").trim());
+const validEdPosition=row=>row?.positionId==="executive-director"&&row?.positionIdentityKey==="PCU_POSITION_UID"&&row?.uidLifecycle==="PERMANENT"&&row?.identityPurpose==="ORGANISATION_SYSTEM_OWNER"&&row?.ownerIdentityDesignation==="EXECUTIVE_DIRECTOR"&&Boolean(String(row?.positionUid||"").trim());
+async function readPermanentEdPosition(deps,env,token){
+ if(typeof deps.getFirestoreDocument!=="function")return null;
+ const raw=await deps.getFirestoreDocument(env,"pcuTenants/irpa/jobDescriptions/jd-executive-director",token);
+ const position=raw?deps.firestoreDocumentToPlain(raw):null;
+ return validEdPosition(position)?position:null;
+}
 const director = value => {
   const role = norm(value);
   return role === "executivedirector" || role.includes("director");
@@ -34,16 +42,19 @@ const endDate = value => {
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return new Date(raw + "T23:59:59.999Z");
   return date(value);
 };
-function appointmentOf(row) {
+function appointmentOf(row, now = new Date()) {
   const appointment = row?.currentAppointment && typeof row.currentAppointment === "object"
     ? row.currentAppointment : row;
   const title = appointment.title || appointment.position || appointment.designation || appointment.institutionalDesignation || row?.role || row?.position || "";
   const start = date(appointment.effectiveFrom || appointment.startDate || row?.appointmentStartDate || row?.startDate);
   const end = endDate(appointment.effectiveTo || appointment.endDate || row?.appointmentEndDate || row?.endDate);
-  const now = new Date();
   const current = appointment.current === false || row?.appointmentCurrent === false ? false :
     !!start && start <= now && (!end || end >= now);
-  return { title: String(title), current, start, end };
+  return { title: String(title), current, start, end, positionUid:String(appointment.positionUid||row?.positionUid||"").trim() };
+}
+function isPermanentEdOfficeHolder(row,position,now=new Date()){
+ const appointment=appointmentOf(row,now);
+ return Boolean(position&&active(row)&&appointment.current&&norm(appointment.title)==="executivedirector"&&appointment.positionUid===String(position.positionUid||"").trim());
 }
 function delegationFor(row, portal, docType, now, delegations = INSTITUTIONAL_APPROVER_DELEGATIONS) {
   return delegations.find(item =>
@@ -59,8 +70,9 @@ function delegationFor(row, portal, docType, now, delegations = INSTITUTIONAL_AP
   ) || null;
 }
 function separationConflict(row, portal, docType, requesterId, context) {
+  const identityUids=[row.uid,row.id,row.authUid,row.userUid,row.firebaseUid,row.administratorUid,row.adminUid,row.linkedAdministratorUid].map(value=>String(value||"")).filter(Boolean);
+  if (identityUids.includes(String(requesterId||"")) || identityUids.includes(String(context?.initiatorUid||""))) return "SELF_APPROVAL";
   const uid = String(row.uid || row.id || "");
-  if (uid === String(requesterId || "") || uid === String(context?.initiatorUid || "")) return "SELF_APPROVAL";
   if (portal === "FINANCE" && context?.procurementInitiatorUid === uid)
     return "PROCUREMENT_INITIATOR_CANNOT_APPROVE_PAYMENT";
   if (portal === "PROCUREMENT" && docType === "PURCHASE_ORDER" &&
@@ -79,10 +91,11 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
       typeof deps?.firestoreDocumentToPlain !== "function")
     throw Object.assign(new Error("Employee Register is unavailable for approver resolution."), {code:"EMPLOYEE_REGISTER_UNAVAILABLE",status:503});
   const token = await deps.getFirestoreAdminAccessToken(env);
-  const [activeRows, employmentRows, registrationRows] = await Promise.all([
+  const [activeRows, employmentRows, registrationRows, edPosition] = await Promise.all([
     deps.getFirestoreDocumentsByField(env,"employees","status","Active",token,500),
     deps.getFirestoreDocumentsByField(env,"employees","employmentStatus","Active",token,500),
-    deps.getFirestoreDocumentsByField(env,"employees","registrationStatus","Activated",token,500)
+    deps.getFirestoreDocumentsByField(env,"employees","registrationStatus","Activated",token,500),
+    readPermanentEdPosition(deps,env,token)
   ]);
   if (!Array.isArray(delegations)) {
     const [activeDelegations,approvedDelegations] = await Promise.all([
@@ -97,15 +110,15 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
       String(row.recordOrigin || "PRODUCTION").toUpperCase() !== "TRIAL" &&
       row.trialData !== true && row.isTrial !== true)
     .map(row => [String(row.uid),row])).values()];
-  const currentExecutiveDirectorUids = rows.filter(row => active(row) && appointmentOf(row).current && norm(appointmentOf(row).title) === "executivedirector").map(row => String(row.uid));
+  const currentExecutiveDirectorUids = rows.filter(row => isPermanentEdOfficeHolder(row,edPosition,now)&&hasExplicitIdentityLink(row)).map(row => String(row.uid));
   delegations = delegations.filter(item => item.edUid && currentExecutiveDirectorUids.includes(String(item.edUid)));
   const isInternalOversightDirector = row => ["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(norm(appointmentOf(row).title));
-  const requesterIsExecutiveDirector = rows.some(row => String(row.uid) === String(requesterId || "") && active(row) && appointmentOf(row).current && norm(appointmentOf(row).title) === "executivedirector");
+  const requesterIsExecutiveDirector = rows.some(row => ([row.uid,row.authUid,row.userUid,row.firebaseUid,row.administratorUid,row.adminUid,row.linkedAdministratorUid].some(value=>String(value||"")===String(requesterId||""))) && isPermanentEdOfficeHolder(row,edPosition,now));
   const activeInternalOversightDirectorExists = rows.some(row => active(row) && appointmentOf(row).current && isInternalOversightDirector(row));
   const resolved = [];
   for (const row of rows) {
     const appointment = appointmentOf(row);
-    const isExecutiveDirector = norm(appointment.title) === "executivedirector";
+    const isExecutiveDirector = isPermanentEdOfficeHolder(row,edPosition,now);
     // ED management authority is inherent in the current ED appointment. Other
     // employees retain every existing eligibility flag and restriction.
     if (!active(row) || (!isExecutiveDirector && (row.documentApprovalAvailable === false || row.approvalEligible === false))) continue;
@@ -119,7 +132,8 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
       (!item.effectiveTo || (endDate(item.effectiveTo) && endDate(item.effectiveTo) >= now)) &&
       (!item.docTypes || item.docTypes.includes(docType) || item.docTypes.includes("*"))
     );
-    const operationalTitle = !boardSecretary(appointmentTitle) && director(appointmentTitle) ? appointmentTitle : null;
+    // Executive Director is never treated as an ordinary director fallback: without the canonical permanent PCU position and current linked appointment, ED authority must fail closed.
+    const operationalTitle = !boardSecretary(appointmentTitle) && norm(appointmentTitle)!=="executivedirector" && director(appointmentTitle) ? appointmentTitle : null;
     const roleScope = APPROVER_DOC_TYPE_ROLE_SCOPE[String(docType || "").toUpperCase()];
     const baseAppointmentTitle = operationalTitle || (higherOfficial ? appointmentTitle : null);
     const scopedOperationalTitle = isExecutiveDirector
@@ -169,7 +183,7 @@ export async function assertApproverEligible({ portal, docType, requesterId, app
 
 /** Resolve initiation authority from the live Employee Register and ED grants. */
 export const INITIATOR_RULE_VERSION = "IRPA-EMPLOYEE-INITIATOR-V1";
-const currentAppointmentRows = row => {
+const currentAppointmentRows = (row, now = new Date()) => {
   const rows = Array.isArray(row?.appointments) ? row.appointments : [];
   const current = row?.currentAppointment && typeof row.currentAppointment === "object" ? [row.currentAppointment] : [];
   const base = current.length ? current : rows.length ? rows : [row];
@@ -177,11 +191,11 @@ const currentAppointmentRows = row => {
     const title = String(a?.title || a?.position || a?.designation || a?.institutionalDesignation || row?.role || row?.position || "");
     const start = date(a?.effectiveFrom || a?.startDate || row?.appointmentStartDate || row?.startDate);
     const end = endDate(a?.effectiveTo || a?.endDate || row?.appointmentEndDate || row?.endDate);
-    return title && a?.current !== false && row?.appointmentCurrent !== false && !!start && start <= new Date() && (!end || end >= new Date());
+    return title && a?.current !== false && row?.appointmentCurrent !== false && !!start && start <= now && (!end || end >= now);
   });
 };
-const hasOnlyBoardSecretaryAppointment = row => {
-  const current = currentAppointmentRows(row);
+const hasOnlyBoardSecretaryAppointment = (row, now = new Date()) => {
+  const current = currentAppointmentRows(row, now);
   return current.length > 0 && current.every(a => boardSecretary(a.title || a.position || a.designation || a.institutionalDesignation || row?.role || row?.position));
 };
 const initiatorGrantFor = (row, portal, docType, now, delegations) => delegations.find(item =>
@@ -205,33 +219,35 @@ export async function canInitiate({ portal, docType, employeeId, deps, env = {},
       typeof deps?.firestoreDocumentToPlain !== "function")
     throw Object.assign(new Error("Employee Register is unavailable for initiation-authority resolution."), {code:"EMPLOYEE_REGISTER_UNAVAILABLE",status:503});
   const token = await deps.getFirestoreAdminAccessToken(env);
-  const [a,b,c] = await Promise.all([
+  const [a,b,c,edPosition] = await Promise.all([
     deps.getFirestoreDocumentsByField(env,"employees","status","Active",token,500),
     deps.getFirestoreDocumentsByField(env,"employees","employmentStatus","Active",token,500),
-    deps.getFirestoreDocumentsByField(env,"employees","registrationStatus","Activated",token,500)
+    deps.getFirestoreDocumentsByField(env,"employees","registrationStatus","Activated",token,500),
+    readPermanentEdPosition(deps,env,token)
   ]);
   const rows = [...new Map([...a,...b,...c].map(deps.firestoreDocumentToPlain)
     .filter(row => row?.uid && row.fixture !== true &&
       String(row.recordOrigin || "PRODUCTION").toUpperCase() !== "TRIAL" &&
       row.trialData !== true && row.isTrial !== true)
     .map(row => [String(row.uid),row])).values()];
-  const employee = rows.find(row => String(row.uid) === uid);
+  const employee = rows.find(row => [row.uid,row.authUid,row.userUid,row.firebaseUid,row.administratorUid,row.adminUid,row.linkedAdministratorUid].some(value=>String(value||"")===uid));
+  const employeeRegisterUid=String(employee?.uid||uid);
   // Initiation is distinct from approval. Owner-granted INITIATOR authority
   // must not be suppressed by approval-only eligibility flags.
-  if (!employee || !active(employee) || hasOnlyBoardSecretaryAppointment(employee))
-    return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"INITIATOR_NOT_ELIGIBLE"};
-  const appointments = currentAppointmentRows(employee);
-  if (!appointments.length) return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"CURRENT_APPOINTMENT_REQUIRED"};
+  if (!employee || !active(employee) || hasOnlyBoardSecretaryAppointment(employee, now))
+    return {allowed:false,employeeUid:employeeRegisterUid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"INITIATOR_NOT_ELIGIBLE"};
+  const appointments = currentAppointmentRows(employee, now);
+  if (!appointments.length) return {allowed:false,employeeUid:employeeRegisterUid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"CURRENT_APPOINTMENT_REQUIRED"};
   // The Executive Director may initiate on the strength of the current ED appointment.
-  const hasEdAppointment = appointments.some(a => norm(a.title || a.position || a.designation || a.institutionalDesignation || employee.role || employee.position) === "executivedirector");
-  if (hasEdAppointment) return {allowed:true,employeeUid:uid,grantId:null,appointmentTitle:"Executive Director",ruleVersion:INITIATOR_RULE_VERSION};
+  const hasEdAppointment = isPermanentEdOfficeHolder(employee,edPosition,now);
+  if (hasEdAppointment) return {allowed:true,employeeUid:employeeRegisterUid,grantId:null,appointmentTitle:"Executive Director",ruleVersion:INITIATOR_RULE_VERSION};
   if (!Array.isArray(delegations)) {
     const stored = await deps.getFirestoreDocumentsByField(env,"approverDelegations","status","ACTIVE",token,500).catch(() => []);
     delegations = stored.map(deps.firestoreDocumentToPlain).filter(Boolean);
   }
-  const grant = initiatorGrantFor(employee,scope,type,now,delegations);
-  if (!grant) return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"ACTIVE_INITIATOR_GRANT_REQUIRED"};
-  return {allowed:true,employeeUid:uid,grantId:grant.id || null,appointmentTitle:appointments[0].title || appointments[0].position || "",ruleVersion:INITIATOR_RULE_VERSION};
+  const grant = initiatorGrantFor({...employee,uid:employeeRegisterUid},scope,type,now,delegations);
+  if (!grant) return {allowed:false,employeeUid:employeeRegisterUid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"ACTIVE_INITIATOR_GRANT_REQUIRED"};
+  return {allowed:true,employeeUid:employeeRegisterUid,grantId:grant.id || null,appointmentTitle:appointments[0].title || appointments[0].position || "",ruleVersion:INITIATOR_RULE_VERSION};
 }
 
 export async function assertInitiatorEligible(args) {

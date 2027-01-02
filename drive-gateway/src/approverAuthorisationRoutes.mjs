@@ -33,7 +33,7 @@ const safeId=v=>String(v||"").replace(/[^A-Za-z0-9_-]/g,"");
 const fs=v=>v===null||v===undefined?{nullValue:null}:v instanceof Date?{timestampValue:v.toISOString()}:typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(fs)}}:typeof v==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,fs(x)]))}}:{stringValue:String(v)};
 const plain=doc=>Object.fromEntries(Object.entries(doc?.fields||{}).map(([k,v])=>[k,v.stringValue??v.booleanValue??v.integerValue??v.timestampValue??(v.arrayValue?.values||[]).map(x=>x.stringValue??x.booleanValue??x.integerValue)??v]));
 export function createApproverAuthorisationRouter(deps){
- const {authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders,fetchFn=fetch}=deps;
+ const {authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders,fetchFn=fetch}=deps;
  async function employees(env,token){
   const [a,b,c]=await Promise.all([
    getFirestoreDocumentsByField(env,"employees","status","Active",token,500),
@@ -72,7 +72,7 @@ export function createApproverAuthorisationRouter(deps){
    const docType=String(new URL(request.url).searchParams.get("docType")||"").toUpperCase();
    const initiatorUid=String(new URL(request.url).searchParams.get("initiatorUid")||uid).trim();
    if(initiatorUid!==uid||!["DOCUMENTS","FINANCE","PROCUREMENT"].includes(portal)||!docType)return json({ok:false,error:"Approver options must be resolved for the authenticated initiator and a valid request scope.",code:"INVALID_AUTHORIZATION_SCOPE"},400,headers);
-   const resolved=await resolveApprovers({portal,docType,requesterId:uid,deps:{getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain},env});
+   const resolved=await resolveApprovers({portal,docType,requesterId:uid,deps:{getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain},env});
    const approvers=resolved.filter(x=>x.delegated||x.authorityRole==="Executive Director"||(portal==="FINANCE"&&x.authorityRole==="Director Internal Oversight"));
    return json({ok:true,initiatorUid:uid,portal,docType,ruleVersion:APPROVER_RULE_VERSION,approvers:approvers.map(x=>({uid:x.uid,displayName:x.displayName,authorityRole:x.authorityRole,appointmentTitle:x.appointmentTitle,delegated:x.delegated,delegationId:x.delegationId,edUid:x.edUid||(x.authorityRole==="Executive Director"?x.uid:null),ruleVersion:x.ruleVersion,portal,docType}))},200,headers);
   }

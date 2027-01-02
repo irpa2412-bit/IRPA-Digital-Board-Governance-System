@@ -33,6 +33,13 @@ const outsider = () => env.authenticatedContext("outsider").firestore();
 const admin = () => env.authenticatedContext("admin-user", {admin:true}).firestore();
 const executiveAdmin = () => env.authenticatedContext("executive-admin", {admin:true,irpaRoles:["Executive Director"]}).firestore();
 
+test("Finance Portfolio declares unique static DOM IDs", () => {
+  const source = fs.readFileSync("src/pages/FinancePortfolio.jsx", "utf8");
+  const ids = [...source.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
+  const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
+  assert.deepEqual([...new Set(duplicates)], [], "Finance Portfolio must not render duplicate static pane IDs.");
+});
+
 test("Finance Department staff can read and create production finance records", async () => {
   await assertSucceeds(finance().doc("financeTransactions/live-record").get());
   await assertSucceeds(finance().doc("financeTransactions/new-record").set({recordOrigin:"PRODUCTION",status:"Draft",workflowStage:"Draft",amount:10}));

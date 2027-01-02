@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createFinancialApprovalRouter} from "../src/financialApprovalRoutes.mjs";
 const today="2026-01-01",future="2027-12-31";
-const employee=(uid,position)=>({uid,status:"Active",fullName:uid,currentAppointment:{title:position,effectiveFrom:today,effectiveTo:future}});
+const ED_POSITION={id:"jd-executive-director",positionId:"executive-director",positionUid:"IRPA-PCU-POS-ED-TEST",positionIdentityKey:"PCU_POSITION_UID",uidLifecycle:"PERMANENT",identityPurpose:"ORGANISATION_SYSTEM_OWNER",ownerIdentityDesignation:"EXECUTIVE_DIRECTOR"};
+const employee=(uid,position)=>({uid,status:"Active",fullName:uid,...(position==="Executive Director"?{authUid:uid}:{}),currentAppointment:{title:position,effectiveFrom:today,effectiveTo:future,...(position==="Executive Director"?{positionUid:ED_POSITION.positionUid}:{})}});
 function harness({actor="approver",employees=[],grants=[],record={},path="financeTransactions",collections={},documents={}}={}){
  const writes=[],audits=[],queryCalls=[];let adminTokenCalls=0;
  const deps={
@@ -11,7 +12,7 @@ function harness({actor="approver",employees=[],grants=[],record={},path="financ
   getFirestoreDocumentsByField:async(_env,collection,field,value)=>{queryCalls.push({kind:"equal",collection,field,value});return collection==="employees"?employees.filter(x=>x[field]===value).map(data=>({data})):collection==="approverDelegations"?grants.filter(x=>x[field]===value).map(data=>({data})):((collections[collection]||[]).filter(x=>x[field]===value).map(data=>({data,name:"projects/mock/databases/(default)/documents/"+collection+"/"+data.id})));},
   getFirestoreDocumentsByFieldIn:async(_env,collection,field,values)=>{queryCalls.push({kind:"in",collection,field,values});return (collections[collection]||[]).filter(item=>values.includes(item[field])).map(data=>({data,name:"projects/mock/databases/(default)/documents/"+collection+"/"+data.id}));},
   firestoreDocumentToPlain:x=>x?.data||x,
-  getFirestoreDocument:async(_env,p)=>documents[p]?{data:documents[p],updateTime:"document-update"}:p===path+"/record"?{data:record,updateTime:"record-update"}:p==="procurementRequests/record"?{data:record,updateTime:"record-update"}:null,
+  getFirestoreDocument:async(_env,p)=>p==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION,updateTime:"position-update"}:documents[p]?{data:documents[p],updateTime:"document-update"}:p===path+"/record"?{data:record,updateTime:"record-update"}:p==="procurementRequests/record"?{data:record,updateTime:"record-update"}:null,
   updateFirestoreDocument:async(_env,p,_token,fields)=>{writes.push({path:p,fields});return{}},
   json:(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers}),
   corsHeaders:()=>({}),

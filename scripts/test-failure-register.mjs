@@ -133,7 +133,7 @@ function install(root, suites = []) {
     const r = spawnSync("npm", ["ci", "--prefix", dir, "--no-audit", "--no-fund"], { cwd: root, encoding: "utf8", timeout: 30 * 60 * 1000, maxBuffer: 20 * 1024 * 1024 });
     if (r.status !== 0) throw new Error("npm ci failed in " + (rel || "root") + ": " + redact((r.stderr || r.stdout || "").slice(-1000)));
   }
-  const b = spawnSync("npm", ["install", "--no-save", "--package-lock=false", "--legacy-peer-deps", "playwright@1.56.1"], { cwd: root, encoding: "utf8", timeout: 15 * 60 * 1000, maxBuffer: 20 * 1024 * 1024 });
+  const b = spawnSync("npm", ["install", "--no-save", "--package-lock=false", "--legacy-peer-deps", "playwright@1.56.1", "@playwright/test@1.56.1"], { cwd: root, encoding: "utf8", timeout: 15 * 60 * 1000, maxBuffer: 20 * 1024 * 1024 });
   if (b.status !== 0) throw new Error("Playwright install failed: " + redact((b.stderr || b.stdout || "").slice(-1000)));
   if (suites.some(suite => /playwright test/.test(suite.command || ""))) {
     const browser = spawnSync("npx", ["playwright", "install", "--with-deps", "chromium"], { cwd: root, encoding: "utf8", timeout: 20 * 60 * 1000, maxBuffer: 20 * 1024 * 1024 });

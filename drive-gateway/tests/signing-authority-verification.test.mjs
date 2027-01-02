@@ -8,7 +8,8 @@ const firestoreDocument=(path,fields)=>({name:"projects/fixture-project/database
 const plain=document=>document?.fields||null;
 const activeAppointment=(title,uid=principal())=>firestoreDocument("employees/"+uid,{
   uid,status:"Active",authorityStatus:"Current",role:title,
-  currentAppointment:{title,current:true,effectiveFrom:"2020-01-01T00:00:00.000Z"},
+  ...(title==="Executive Director"?{authUid:uid}:{}),
+  currentAppointment:{title,current:true,effectiveFrom:"2020-01-01T00:00:00.000Z",...(title==="Executive Director"?{positionUid:"IRPA-PCU-POS-ED-TEST"}:{})},
   displayName:"Registered office identity",
   readableConfidentialityLevels:["L1","L2"],designatedL3:false
 });
@@ -19,6 +20,12 @@ function makeVerifier({principalUid=principal(),adminProfile=null,linkedEmployee
     ["adminProfiles/"+principalUid,adminProfile],
     ["members/"+principalUid,null],
     ["employees/"+principalUid,null],
+    ["pcuTenants/irpa/jobDescriptions/jd-executive-director",firestoreDocument("pcuTenants/irpa/jobDescriptions/jd-executive-director",{
+      id:"jd-executive-director",positionId:"executive-director",title:"Executive Director",
+      positionUid:"IRPA-PCU-POS-ED-TEST",positionIdentityKey:"PCU_POSITION_UID",
+      uidLifecycle:"PERMANENT",identityPurpose:"ORGANISATION_SYSTEM_OWNER",
+      ownerIdentityDesignation:"EXECUTIVE_DIRECTOR"
+    })],
     ...officeRecords.map(record=>[String(record.name).split("/").pop()&&"employees/"+String(record.name).split("/").pop(),record])
   ]);
   const getFirestoreDocument=async(_env,path,token)=>{
@@ -33,6 +40,7 @@ function makeVerifier({principalUid=principal(),adminProfile=null,linkedEmployee
     if(collection==="employees"&&field==="authUid"&&value===principalUid)return authUidEmployees.filter(row=>plain(row)?.authUid===value);
     if(collection==="employees"&&field==="userUid"&&value===principalUid)return userUidEmployees.filter(row=>plain(row)?.userUid===value);
     if(collection==="employees"&&field==="firebaseUid"&&value===principalUid)return firebaseUidEmployees.filter(row=>plain(row)?.firebaseUid===value);
+    if(collection==="employees"&&["administratorUid","adminUid","linkedAdministratorUid"].includes(field)&&value===principalUid)return linkedEmployees.filter(row=>plain(row)?.[field]===value);
     if(collection==="employees"&&field==="administratorUid"&&value===principalUid)return linkedEmployees;
     if(collection==="approverDelegations"&&field==="employeeUid"&&value===principalUid)return delegations;
     return[];
@@ -58,7 +66,7 @@ test("active Administrator profile resolves the ED appointment through its expli
   assert.equal(result.authorityCapacity,"holder");
   assert.equal(result.authorityDisplayName,"Registered office identity");
   assert.equal(result.authorityAppointmentTitle,"Executive Director");
-  assert.equal(result.verificationMethod,"Active Administrator-to-Employee Register Link");
+  assert.equal(result.verificationMethod,"Permanent PCU Executive Director system-owner identity");
   assert.ok(h.calls.some(call=>call.collection==="employees"&&call.field==="administratorUid"&&call.value===principalUid));
 });
 
@@ -67,7 +75,7 @@ test("an Administrator profile alone cannot grant Executive Director authority",
   const h=makeVerifier({principalUid,adminProfile:firestoreDocument("adminProfiles/"+principalUid,{active:true})});
   await assert.rejects(
     ()=>h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director"),
-    error=>error.status===403&&/role does not match|no register record/i.test(error.message)
+    error=>error.status===403&&error.code==="ED_SYSTEM_OWNER_IDENTITY_UNLINKED"
   );
 });
 
@@ -102,7 +110,7 @@ test("ordinary UID-bound ED Employee Register verification remains unchanged",as
   const result=await h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director");
   assert.equal(result.verified,true);
   assert.equal(result.authoritySourceRecordId,principalUid);
-  assert.equal(result.verificationMethod,"Authenticated Gateway Member/Employee Register Match");
+  assert.equal(result.verificationMethod,"Permanent PCU Executive Director system-owner identity");
 });
 
 test("a current scoped and unrevoked ED delegation resolves to the ED appointment profile",async()=>{
@@ -155,7 +163,7 @@ test("explicit Employee Register authUid link verifies the current ED appointmen
   const employeeUid="PCU-IRPA-ED-0001";
   const employee=firestoreDocument("employees/ed-pcu-record",{
     uid:employeeUid,authUid:principalUid,status:"Active",authorityStatus:"Current",
-    currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z"},
+    currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z",positionUid:"IRPA-PCU-POS-ED-TEST"},
     displayName:"Registered office identity",
     readableConfidentialityLevels:["L1","L2"],designatedL3:false
   });
@@ -166,7 +174,7 @@ test("explicit Employee Register authUid link verifies the current ED appointmen
   assert.equal(result.authoritySourceCollection,"employees");
   assert.equal(result.authoritySourceRecordId,"ed-pcu-record");
   assert.equal(result.authorityAppointmentTitle,"Executive Director");
-  assert.equal(result.verificationMethod,"Authenticated Gateway Member/Employee Register Match");
+  assert.equal(result.verificationMethod,"Permanent PCU Executive Director system-owner identity");
   assert.ok(h.calls.some(call=>call.collection==="employees"&&call.field==="authUid"&&call.value===principalUid));
 });
 
@@ -175,7 +183,7 @@ test("explicit Employee Register userUid and firebaseUid links are supported wit
     const principalUid=principal();
     const employee=firestoreDocument("employees/linked-"+field,{
       uid:"PCU-IRPA-0007",[field]:principalUid,status:"Active",authorityStatus:"Current",
-      currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z"}
+      currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z",positionUid:"IRPA-PCU-POS-ED-TEST"}
     });
     const h=makeVerifier({principalUid,[field==="userUid"?"userUidEmployees":"firebaseUidEmployees"]:[employee]});
     const result=await h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director");
@@ -186,7 +194,7 @@ test("explicit Employee Register userUid and firebaseUid links are supported wit
 });
 
 
-test("top-level institutionalDesignation is verified when an active Employee Register record has no nested appointment object",async()=>{
+test("ED title without a current appointment linked to the permanent PCU Position UID is rejected",async()=>{
   const principalUid=principal();
   const employee=firestoreDocument("employees/ed-designation-only",{
     uid:"PCU-IRPA-ED-0001",authUid:principalUid,status:"Active",authorityStatus:"Current",
@@ -194,9 +202,59 @@ test("top-level institutionalDesignation is verified when an active Employee Reg
     displayName:"Registered office identity"
   });
   const h=makeVerifier({principalUid,authUidEmployees:[employee]});
+  await assert.rejects(()=>h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director"),
+    error=>error.code==="ED_SYSTEM_OWNER_IDENTITY_UNLINKED");
+});
+
+
+test("permanent ED system-owner PCU identity authorises the linked ED without appointment letter or delegation",async()=>{
+  const principalUid=principal();
+  const employee=firestoreDocument("employees/ed-system-owner",{
+    uid:"PCU-IRPA-ED-0001",authUid:principalUid,status:"Active",authorityStatus:"Current",
+    currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z",positionUid:"IRPA-PCU-POS-ED-TEST"},
+    displayName:"ED system owner"
+  });
+  const h=makeVerifier({principalUid,authUidEmployees:[employee]});
   const result=await h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director");
   assert.equal(result.verified,true);
-  assert.equal(result.authoritySourceRecordId,"ed-designation-only");
   assert.equal(result.authorityRole,"Executive Director");
-  assert.equal(result.authorityAppointmentTitle,"Executive Director");
+  assert.equal(result.authorityCapacity,"holder");
+  assert.equal(result.authoritySystemOwner,true);
+  assert.equal(result.authorityPositionUid,"IRPA-PCU-POS-ED-TEST");
+  assert.equal(result.authorityDelegationVerified,false);
+  assert.equal(result.authorityDelegationId,null);
+  assert.equal(result.authoritySourceRecordId,"ed-system-owner");
+  assert.equal(result.verificationMethod,"Permanent PCU Executive Director system-owner identity");
+  assert.ok(h.calls.some(call=>call.collection==="employees"&&call.field==="authUid"&&call.value===principalUid));
+});
+
+test("permanent ED identity takes precedence over a second employee profile sharing the same account",async()=>{
+  const principalUid=principal();
+  const finance=firestoreDocument("employees/finance-profile",{uid:"PCU-FIN-0002",authUid:principalUid,status:"Active",authorityStatus:"Current",currentAppointment:{title:"Finance Manager",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z"}});
+  const ed=firestoreDocument("employees/ed-profile",{uid:"PCU-IRPA-ED-0001",authUid:principalUid,status:"Active",authorityStatus:"Current",currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z",positionUid:"IRPA-PCU-POS-ED-TEST"}});
+  const h=makeVerifier({principalUid,authUidEmployees:[finance,ed]});
+  const result=await h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director");
+  assert.equal(result.authoritySourceRecordId,"ed-profile");
+  assert.equal(result.authorityCapacity,"holder");
+  assert.equal(result.authoritySystemOwner,true);
+  assert.equal(result.authorityPositionUid,"IRPA-PCU-POS-ED-TEST");
+  assert.equal(result.verificationMethod,"Permanent PCU Executive Director system-owner identity");
+});
+
+
+test("ambiguous duplicate ED Employee Register identities fail closed without selecting a substitute",async()=>{
+  const principalUid=principal();
+  const first=firestoreDocument("employees/ed-one",{uid:"PCU-ED-ONE",authUid:principalUid,status:"Active",authorityStatus:"Current",currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z",positionUid:"IRPA-PCU-POS-ED-TEST"}});
+  const second=firestoreDocument("employees/ed-two",{uid:"PCU-ED-TWO",authUid:principalUid,status:"Active",authorityStatus:"Current",currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z",positionUid:"IRPA-PCU-POS-ED-TEST"}});
+  const h=makeVerifier({principalUid,authUidEmployees:[first,second]});
+  await assert.rejects(()=>h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director"),
+    error=>error.code==="ED_SYSTEM_OWNER_IDENTITY_AMBIGUOUS");
+});
+
+test("ED Employee Register appointment linked to a different PCU Position UID is not recognised",async()=>{
+  const principalUid=principal();
+  const wrong=firestoreDocument("employees/ed-wrong-position",{uid:"PCU-IRPA-ED-0001",authUid:principalUid,status:"Active",authorityStatus:"Current",currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z",positionUid:"PCU-OTHER-POSITION"}});
+  const h=makeVerifier({principalUid,authUidEmployees:[wrong]});
+  await assert.rejects(()=>h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director"),
+    error=>error.code==="ED_SYSTEM_OWNER_IDENTITY_UNLINKED");
 });

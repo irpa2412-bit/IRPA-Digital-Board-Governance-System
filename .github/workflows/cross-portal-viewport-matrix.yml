@@ -2,11 +2,11 @@ name: Cross-Portal Viewport Matrix
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
+  pull_request:
     paths:
       - "tests/browser/**"
       - "src/App.jsx"
+      - "src/pages/DocumentLifecycleModule.jsx"
       - "src/main.jsx"
       - "src/styles/**"
       - "src/firebase/config.js"
@@ -15,6 +15,29 @@ on:
       - "firebase.emulator.test.json"
       - "firestore.rules"
       - "scripts/seed-authenticated-browser-fixture.cjs"
+      - "src/pages/FinancePortfolio.jsx"
+      - "src/pages/PaymentSheetRequesterInbox.jsx"
+      - "src/utils/signature/signature-portal.css"
+      - "package.json"
+      - ".github/workflows/cross-portal-viewport-matrix.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tests/browser/**"
+      - "src/App.jsx"
+      - "src/pages/DocumentLifecycleModule.jsx"
+      - "src/main.jsx"
+      - "src/styles/**"
+      - "src/firebase/config.js"
+      - "playwright.authenticated-governance.config.mjs"
+      - "firebase.json"
+      - "firebase.emulator.test.json"
+      - "firestore.rules"
+      - "scripts/seed-authenticated-browser-fixture.cjs"
+      - "src/pages/FinancePortfolio.jsx"
+      - "src/pages/PaymentSheetRequesterInbox.jsx"
+      - "src/utils/signature/signature-portal.css"
+      - "package.json"
       - ".github/workflows/cross-portal-viewport-matrix.yml"
 
 permissions:
@@ -22,7 +45,9 @@ permissions:
 
 concurrency:
   group: cross-portal-viewport-matrix-${{ github.ref }}
-  cancel-in-progress: false
+  # A newer PR commit supersedes an older viewport run on the same ref.
+  # Keep the latest matrix from waiting behind stale browser diagnostics.
+  cancel-in-progress: true
 
 jobs:
   viewport-matrix:
@@ -75,10 +100,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "
-            node scripts/seed-authenticated-browser-fixture.cjs &&
-            npx playwright test --config=playwright.authenticated-governance.config.mjs --grep-invert='payment-sheet-signing-mobile|payment-sheet-bearer-links|structured-payment-sheet-real-routes|signature-type-palette-gate|Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs' --workers=1
-          "
+          npm run test:cross-portal-viewport --silent
       - name: Upload viewport matrix diagnostics
         if: failure()
         uses: actions/upload-artifact@v4

@@ -27,6 +27,10 @@ test("production stamp canary uses issued-document PDF and marked lifecycle DOCX
  const source=await readFile(script,"utf8");
  assert.match(source,/api\/document-lifecycle\/issue/);
  assert.match(source,/api\/document-lifecycle\/attach-issued-pdf/);
+ assert.match(source,/async function financeWorkbook/);
+ assert.match(source,/workbookBase64:workbookBytes\.toString\("base64"\)/);
+ assert.match(source,/attached\.json\.workbookFileId/);
+ assert.match(source,/attached\.json\.workbookSha256!==workbookHash/);
  assert.match(source,/api\/document-lifecycle\/upload/);
  assert.match(source,/cleanup-stamp-canary-fixtures/);
  assert.match(source,/x-irpa-access-session/);

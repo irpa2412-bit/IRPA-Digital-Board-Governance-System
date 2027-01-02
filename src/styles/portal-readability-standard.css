@@ -790,3 +790,50 @@ html body #root .app-shell .active-portal-content .irpa-form-output-actions > bu
     flex: 1 1 100%;
   }
 }
+
+
+/* Procurement workflow-section cards use a dark surface with white copy; this
+   narrowly scoped rule overrides the legacy light-card typography token. */
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-architecture-card {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  background-color: #13213a !important;
+  background-image: none !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-architecture-card :where(span, strong, small) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-command-card {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  background-color: #13213a !important;
+  background-image: none !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-command-card :where(span, strong, small) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+/* External Auditor reporting segments: all blue states use white text at WCAG AA contrast.
+   Keep every segment equally legible; the active segment receives a distinct gold border. */
+html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment,
+html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment:hover,
+html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment:focus-visible {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  background: #084f8d !important;
+  background-image: none !important;
+  border-color: #718a80 !important;
+  text-shadow: none !important;
+}
+html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment.active {
+  border-color: #d6a52c !important;
+}
+html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment :is(span, strong, small) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}

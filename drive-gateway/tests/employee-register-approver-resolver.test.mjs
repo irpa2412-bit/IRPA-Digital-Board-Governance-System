@@ -2,11 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {resolveApprovers,assertApproverEligible,APPROVER_RULE_VERSION} from "../src/employeeRegisterApproverResolver.mjs";
 const NOW=new Date("2026-12-17T10:00:00Z");
-const row=(uid,role,extra={})=>({uid,name:uid,status:"Active",position:role,appointmentStartDate:"2025-01-01",...extra});
-function fixture(rows){
+const ED_POSITION={id:"jd-executive-director",positionId:"executive-director",title:"Executive Director",positionUid:"IRPA-PCU-POS-ED-TEST",positionIdentityKey:"PCU_POSITION_UID",uidLifecycle:"PERMANENT",identityPurpose:"ORGANISATION_SYSTEM_OWNER",ownerIdentityDesignation:"EXECUTIVE_DIRECTOR"};
+const row=(uid,role,extra={})=>({uid,name:uid,status:"Active",position:role,appointmentStartDate:"2025-01-01",...(role==="Executive Director"?{positionUid:ED_POSITION.positionUid,authUid:uid}:{}),...extra});
+function fixture(rows,{edPosition=true}={}){
  const deps={
   getFirestoreAdminAccessToken:async()=>"mock-token",
-  getFirestoreDocumentsByField:async(_env,_collection,field,value)=>rows.filter(r=>r[field]===value).map(data=>({data})),
+  getFirestoreDocument:async(_env,path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"&&edPosition?{data:ED_POSITION}:null,
+  getFirestoreDocumentsByField:async(_env,collection,field,value)=>{
+   if(collection==="pcuTenants/irpa/jobDescriptions")return edPosition?[{data:ED_POSITION}]:[];
+   return rows.filter(r=>r[field]===value).map(data=>({data}));
+  },
   firestoreDocumentToPlain:doc=>doc.data
  };
  return deps;
@@ -14,7 +19,7 @@ function fixture(rows){
 async function resolve(rows,opts={}){
  const edUid=rows.find(r=>String(r.position||"").toLowerCase().replace(/[^a-z]/g,"")==="executivedirector")?.uid;
  const defaultDelegations=edUid?rows.filter(r=>String(r.position||"").toLowerCase().includes("director")&&String(r.position||"").toLowerCase()!=="executive director").map(r=>({employeeUid:r.uid,edUid,status:"ACTIVE",portal:"BOTH",docTypes:["*"],appointmentTitle:r.position,effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:true})):[];
- return resolveApprovers({portal:opts.portal||"DOCUMENTS",docType:opts.docType||"PAYMENT_VOUCHER",requesterId:opts.requesterId||"requester",deps:fixture(rows),now:NOW,context:opts.context||{},delegations:opts.delegations??defaultDelegations});
+ return resolveApprovers({portal:opts.portal||"DOCUMENTS",docType:opts.docType||"PAYMENT_VOUCHER",requesterId:opts.requesterId||"requester",deps:fixture(rows,{edPosition:opts.edPosition!==false}),now:NOW,context:opts.context||{},delegations:opts.delegations??defaultDelegations});
 }
 test("active director and Executive Director are eligible from Employee Register",async()=>{
  const result=await resolve([row("dir","Director Internal Oversight"),row("ed","Executive Director")]);
@@ -195,4 +200,23 @@ test("ED-originated Finance requests use an active ED-delegated authorizer only 
 test("ED-originated Finance requests fail closed when DIO is absent and no valid ED delegate exists",async()=>{
  const result=await resolve([row("ed","Executive Director"),row("dfa","Director Finance & Administration")],{portal:"FINANCE",docType:"PAYMENT_VOUCHER",requesterId:"ed",delegations:[]});
  assert.deepEqual(result,[]);
+});
+
+
+test("Executive Director eligibility requires the permanent PCU system-owner Position UID",async()=>{
+ const missing=await resolve([row("ed","Executive Director")],{edPosition:false});
+ assert.equal(missing.some(item=>item.uid==="ed"),false);
+ const mismatched=await resolve([row("ed","Executive Director",{positionUid:"PCU-WRONG-POSITION"})]);
+ assert.equal(mismatched.some(item=>item.uid==="ed"),false);
+ const matched=await resolve([row("ed","Executive Director")]);
+ assert.equal(matched.some(item=>item.uid==="ed"),true);
+});
+
+
+test("linked ED Firebase identity is recognised as requester and cannot self-approve under its PCU UID",async()=>{
+ const ed=row("PCU-IRPA-ED-0001","Executive Director",{authUid:"firebase-ed"});
+ const dio=row("dio","Director Internal Oversight");
+ const result=await resolve([ed,dio],{portal:"FINANCE",docType:"PAYMENT_VOUCHER",requesterId:"firebase-ed"});
+ assert.equal(result.some(item=>item.uid==="PCU-IRPA-ED-0001"),false,"ED must not self-approve through a different register UID");
+ assert.equal(result.some(item=>item.uid==="dio"),true,"DIO remains the independent ED-originated approver");
 });

@@ -9,7 +9,7 @@ export async function readAccessAuthoritySession(env,uid,id,now=Date.now()){
  try{record=await readStrongSession(env,uid,id)}catch{return null}
  if(!record||record.uid!==String(uid)||record.sessionId!==String(id)||record.pending===true||!String(record.authorityRole||"").trim())return null;
  const expires=Number(record.expiresAtMs||0);if(!Number.isFinite(expires)||expires<=now)return null;
- return {uid:record.uid,sessionId:record.sessionId,authorityRole:record.authorityRole,revision:String(record.version||""),version:Number(record.version||0),selectedAt:record.selectedAt,expiresAt:new Date(expires).toISOString()};
+ return {uid:record.uid,sessionId:record.sessionId,authorityRole:record.authorityRole,authoritySystemOwner:record.authoritySystemOwner===true,authorityPositionUid:String(record.authorityPositionUid||"")||null,revision:String(record.version||""),version:Number(record.version||0),selectedAt:record.selectedAt,expiresAt:new Date(expires).toISOString()};
 }
 
 export function createAccessAuthoritySessionRoute({authenticateFirebaseRequest,verifyAuthority,recordAudit,json,corsHeaders,now=()=>new Date()}){
@@ -40,7 +40,7 @@ export function createAccessAuthoritySessionRoute({authenticateFirebaseRequest,v
   if(request.method==="GET"){
    const session=await readAccessAuthoritySession(env,uid,id,now().getTime());
    if(!session)return json({ok:false,error:"Select your access authority first",reasonCode:"ACCESS_AUTHORITY_REQUIRED"},409,corsHeaders(request));
-   return json({ok:true,session:{authorityRole:session.authorityRole,revision:session.revision,selectedAt:session.selectedAt,expiresAt:session.expiresAt}},200,corsHeaders(request));
+   return json({ok:true,session:{authorityRole:session.authorityRole,authoritySystemOwner:session.authoritySystemOwner,authorityPositionUid:session.authorityPositionUid,revision:session.revision,selectedAt:session.selectedAt,expiresAt:session.expiresAt}},200,corsHeaders(request));
   }
   if(request.method!=="POST")return json({ok:false,error:"Method not allowed."},405,corsHeaders(request));
   const body=await request.json().catch(()=>({}));const role=String(body?.authorityRole||"").trim();
@@ -55,15 +55,18 @@ export function createAccessAuthoritySessionRoute({authenticateFirebaseRequest,v
   let verified;
   try{verified=await verifyAuthority(env,claims,role);if(!verified?.verified||String(verified.authorityRole||"").trim()!==role)throw Object.assign(new Error("Authority not held."),{reasonCode:"AUTHORITY_NOT_HELD",status:403});}
   catch(error){
-   const reasonCode=String(error?.reasonCode||"AUTHORITY_NOT_HELD");
+   const rawCode=String(error?.reasonCode||error?.code||"");
+   const isEdIdentityFailure=rawCode.startsWith("ED_SYSTEM_OWNER_");
+   const reasonCode=rawCode||"AUTHORITY_NOT_HELD";
    try{await recordAudit?.(env,claims,{action:"ACCESS_AUTHORITY_SELECTION_DENIED",reasonCode,authorityRole:role,occurredAt:now().toISOString()})}
    catch{return json({ok:false,error:"The access-authority denial could not be audited.",reasonCode:"ACCESS_AUTHORITY_AUDIT_FAILED"},503,corsHeaders(request))}
-   return json({ok:false,error:"The selected authority is not held by the authenticated account.",reasonCode},Number(error?.status)||403,corsHeaders(request))
+   const message=isEdIdentityFailure?String(error?.message||"The Executive Director system-owner identity requires reconciliation. No substitute authority will be selected."):"The selected authority is not held by the authenticated account.";
+   return json({ok:false,error:message,reasonCode},Number(error?.status)||403,corsHeaders(request))
   }
   let record;
-  try{record=await writeStrongSession(env,uid,sessionId,{uid,sessionId,authorityRole:role,pending:false,selectedAt,expiresAtMs})}
+  try{record=await writeStrongSession(env,uid,sessionId,{uid,sessionId,authorityRole:role,authoritySystemOwner:verified.authoritySystemOwner===true,authorityPositionUid:String(verified.authorityPositionUid||"")||null,pending:false,selectedAt,expiresAtMs})}
   catch{return json({ok:false,error:"Strongly consistent access-authority session storage is unavailable.",reasonCode:"ACCESS_AUTHORITY_STORAGE_UNAVAILABLE"},503,corsHeaders(request))}
-  const session={uid,sessionId,authorityRole:role,revision:String(record?.version||""),version:Number(record?.version||0),selectedAt,expiresAt:new Date(expiresAtMs).toISOString()};
+  const session={uid,sessionId,authorityRole:role,authoritySystemOwner:verified.authoritySystemOwner===true,authorityPositionUid:String(verified.authorityPositionUid||"")||null,revision:String(record?.version||""),version:Number(record?.version||0),selectedAt,expiresAt:new Date(expiresAtMs).toISOString()};
   return json({ok:true,sessionId,session},200,corsHeaders(request));
  };
 }

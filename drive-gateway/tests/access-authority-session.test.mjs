@@ -22,7 +22,7 @@ function harness(roles=["Executive Director","Board Secretary"],authenticateFire
  const env={ESIGN_DO:new MemoryDurableObjectNamespace()};
  const route=createAccessAuthoritySessionRoute({
   authenticateFirebaseRequest,
-  verifyAuthority:async(_env,_claims,role)=>({verified:roles.includes(role),authorityRole:role}),
+  verifyAuthority:async(_env,_claims,role)=>({verified:roles.includes(role),authorityRole:role,...(role==="Executive Director"?{authoritySystemOwner:true,authorityPositionUid:"IRPA-PCU-POS-ED-TEST"}:{})}),
   recordAudit:async()=>{},
   json:(data,status=200,headers={})=>Response.json(data,{status,headers}),
   corsHeaders:()=>({}),now:fixed
@@ -31,11 +31,11 @@ function harness(roles=["Executive Director","Board Secretary"],authenticateFire
 }
 test("same account receives distinct ED and BS authority revisions in strongly consistent ESIGN_DO storage",async()=>{
  const h=harness();let r=await h.route(new Request("https://gateway/api/auth/access-authority-session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({authorityRole:"Executive Director"})}),h.env);
- const ed=await r.json();assert.equal(r.status,200);
+ const ed=await r.json();assert.equal(r.status,200);assert.equal(ed.session.authoritySystemOwner,true);assert.equal(ed.session.authorityPositionUid,"IRPA-PCU-POS-ED-TEST");
  r=await h.route(new Request("https://gateway/api/auth/access-authority-session",{method:"POST",headers:{"content-type":"application/json","x-irpa-access-session":ed.sessionId},body:JSON.stringify({authorityRole:"Board Secretary"})}),h.env);
  const bs=await r.json();assert.equal(bs.session.authorityRole,"Board Secretary");assert.notEqual(bs.session.revision,ed.session.revision);
  const current=await readAccessAuthoritySession(h.env,"same-user",ed.sessionId,fixed().getTime());
- assert.equal(current.authorityRole,"Board Secretary");
+ assert.equal(current.authorityRole,"Board Secretary");assert.equal(current.authoritySystemOwner,false);
 });
 test("account cannot select an authority it does not hold and pending session remains fail-closed",async()=>{
  const h=harness(["Executive Director"]);const r=await h.route(new Request("https://gateway/api/auth/access-authority-session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({authorityRole:"Board Secretary"})}),h.env);
@@ -100,4 +100,34 @@ test("Firestore capacity failure is shown as temporary service capacity, not a m
  assert.equal(body.reasonCode,"SERVICE_TEMPORARILY_AT_CAPACITY");
  assert.match(body.error,/temporarily at capacity/i);
  assert.doesNotMatch(body.error,/profile.*not found/i);
+});
+
+test("GET returns the verified system-owner capability from the selected ED session",async()=>{
+ const h=harness();
+ const created=await h.route(new Request("https://gateway/api/auth/access-authority-session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({authorityRole:"Executive Director"})}),h.env);
+ const body=await created.json();
+ const response=await h.route(new Request("https://gateway/api/auth/access-authority-session",{headers:{"x-irpa-access-session":body.sessionId}}),h.env);
+ const result=await response.json();
+ assert.equal(result.ok,true);
+ assert.equal(result.session.authorityRole,"Executive Director");
+ assert.equal(result.session.authoritySystemOwner,true);
+ assert.equal(result.session.authorityPositionUid,"IRPA-PCU-POS-ED-TEST");
+});
+
+
+test("ED system-owner identity reconciliation reason is returned explicitly and audited",async()=>{
+ const env={ESIGN_DO:new MemoryDurableObjectNamespace()},audits=[];
+ const failure=Object.assign(new Error("The permanent Executive Director PCU system-owner identity is missing. Reconcile the canonical ED position configuration; no substitute authority will be selected."),{status:503,code:"ED_SYSTEM_OWNER_CONFIGURATION_REQUIRED"});
+ const route=createAccessAuthoritySessionRoute({
+  authenticateFirebaseRequest:async()=>({user_id:"ed-account"}),
+  verifyAuthority:async()=>{throw failure;},
+  recordAudit:async(_env,_claims,details)=>audits.push(details),
+  json:(data,status=200,headers={})=>Response.json(data,{status,headers}),corsHeaders:()=>({}),now:fixed
+ });
+ const response=await route(new Request("https://gateway/api/auth/access-authority-session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({authorityRole:"Executive Director"})}),env);
+ const body=await response.json();
+ assert.equal(response.status,503);
+ assert.equal(body.reasonCode,"ED_SYSTEM_OWNER_CONFIGURATION_REQUIRED");
+ assert.match(body.error,/Reconcile the canonical ED position configuration/);
+ assert.equal(audits[0].reasonCode,"ED_SYSTEM_OWNER_CONFIGURATION_REQUIRED");
 });

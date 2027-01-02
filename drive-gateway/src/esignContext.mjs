@@ -149,6 +149,8 @@ export class EsignRecordDurableObject {
           uid,
           sessionId,
           authorityRole: pending ? null : String(requested.authorityRole || "").trim(),
+          authoritySystemOwner: pending ? false : requested.authoritySystemOwner === true,
+          authorityPositionUid: pending ? null : String(requested.authorityPositionUid || "").trim() || null,
           pending,
           version: Number(current?.version || 0) + 1,
           selectedAt: String(requested.selectedAt || new Date().toISOString()),

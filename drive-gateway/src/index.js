@@ -285,7 +285,7 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
   return verifyCanonicalSignatureEnvelopeRecord(ctx,envelopeId);
 }
 
-const approverAuthorisationRouter = createApproverAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
+const approverAuthorisationRouter = createApproverAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
 const formTemplateAuthorisationRouter = createFormTemplateAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
 async function renderStaffApplicationSignaturePdf(request){
   const pdf=await PDFDocument.create();
@@ -537,7 +537,7 @@ const requestAuthorisationRouter = createRequestAuthorisationRouter({
   getFirestoreDocument,
   getFirestoreDocumentsByField,
   firestoreDocumentToPlain,
-  resolverDeps:{getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain},
+  resolverDeps:{getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain},
   sendNotification: (env,message) => smtpSend(env,message),
   getIssuedDocument: async (env,documentId) => {
     const token = await getFirestoreAdminAccessToken(env);
@@ -618,6 +618,7 @@ const documentLifecycleRouter = createDocumentLifecycleRouter({
   },
   fetch: (...args) => fetch(...args),
   getFirestoreAdminAccessToken: env => getFirestoreAdminAccessToken(env),
+  getFirestoreDocument,
   getFirestoreDocumentsByField,
   issueIrpaDocument: (env,input) => issueIrpaDocumentTransaction(env,input),
   getCashReceiptOfficialStamp,
@@ -1020,6 +1021,7 @@ async function createFeatureModuleContext(moduleName, env) {
   };
   const paymentSheetAuthoriserDeps = {
     getFirestoreAdminAccessToken: () => getFirestoreAdminAccessToken(env),
+    getFirestoreDocument: (path,token) => getFirestoreDocument(env,path,token),
     getFirestoreDocumentsByField: (...args) => getFirestoreDocumentsByField(env, ...args),
     firestoreDocumentToPlain,
     now: () => new Date()
