@@ -218,9 +218,12 @@ export async function expandAllWorkspacePanes(page) {
         }
       });
 
-      // The explicit ancestor-scroll pass above is authoritative. Playwright's
-      // secondary scrollIntoViewIfNeeded can re-align a nested scrollport behind
-      // the fixed application chrome, so do not undo that measured position.
+      // Finish with the browser's native nearest-scrollport reveal, centered
+      // below fixed application chrome. This is deliberately before the viewport
+      // assertion; it does not bypass the assertion or force-click the control.
+      await toggle.evaluate(element => {
+        element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      });
       await toggle.evaluate(element => new Promise(resolve => {
         requestAnimationFrame(() => requestAnimationFrame(resolve));
       }));
