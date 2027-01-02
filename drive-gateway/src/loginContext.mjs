@@ -69,7 +69,8 @@ function configuredPathwayFor(role) {
 function appointmentDate(value,{end=false}={}) {
   const raw=String(value||"").trim();
   if(!raw)return null;
-  const parsed=new Date(/^\d{4}-\d{2}-\d{2}$/.test(raw)&&end?raw+"T23:59:59.999Z":raw);
+  const dateOnly=/^\d{4}-\d{2}-\d{2}$/.test(raw);
+  const parsed=new Date(dateOnly?raw+(end?"T23:59:59.999+03:00":"T00:00:00.000+03:00"):raw);
   return Number.isFinite(parsed.getTime())?parsed:null;
 }
 function currentAppointments(record,now) {
