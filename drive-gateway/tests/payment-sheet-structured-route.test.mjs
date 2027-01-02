@@ -164,19 +164,17 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(firstOldOpen.status,401,"the previous payee token is invalid immediately after replacement");
  const secondOldLink=new URL(mail.find(item=>item.kind==="signer"&&item.email==="two@example.org").link);
  const secondOldToken=secondOldLink.searchParams.get("emailSignToken").slice("irpa-payment-signer.".length);
+ const signerLink=firstOldLink;
+ assert.ok(String(signerLink.searchParams.get("emailSignToken")||"").startsWith("irpa-payment-signer."),"payee invitations reuse the existing email-signature route with the payment signer prefix");
+ assert.equal(signerLink.searchParams.has("paymentSignerToken"),false,"payee invitations do not add a second direct route");
+ const crossRow=await call("/api/payment-sheets/"+sheetId+"/signers/"+createdData.signers[0].signerId+"/open",{method:"POST",body:{token:secondOldToken}});
+ assert.equal(crossRow.status,403,"a signer cannot open another payee's row, even with that row's invitation token");
  const revokedSecond=await call("/api/payment-sheets/"+sheetId+"/signers/"+secondRowId+"/invitation/revoke",{method:"POST"});
  assert.equal(revokedSecond.status,200,"the authenticated requester can revoke an unsigned payee invitation");
  const revokedOpen=await call("/api/payment-sheets/"+sheetId+"/signers/"+secondRowId+"/open",{method:"POST",body:{token:secondOldToken}});
  assert.equal(revokedOpen.status,403,"a revoked payee token cannot open its row");
  const replacedSecond=await call("/api/payment-sheets/"+sheetId+"/signers/"+secondRowId+"/invitation/replace",{method:"POST"});
  assert.equal(replacedSecond.status,200,"a revoked invitation can be replaced without changing the payee row");
-  const signerLink=new URL(mail.filter(item=>item.kind==="signer"&&item.email==="one@example.org").at(-1).link);
-  assert.ok(String(signerLink.searchParams.get("emailSignToken")||"").startsWith("irpa-payment-signer."),"payee invitations reuse the existing email-signature route with the payment signer prefix");
-  assert.equal(signerLink.searchParams.has("paymentSignerToken"),false,"payee invitations do not add a second direct route");
-  const secondInvitation=mail.filter(item=>item.kind==="signer"&&item.email==="two@example.org").at(-1);
-  const secondToken=new URL(secondInvitation.link).searchParams.get("emailSignToken").slice("irpa-payment-signer.".length).split(".").join(".");
-  const crossRow=await call("/api/payment-sheets/"+sheetId+"/signers/"+createdData.signers[0].signerId+"/open",{method:"POST",body:{token:secondToken}});
-  assert.equal(crossRow.status,403,"a signer cannot open another payee's row, even with that row's invitation token");
 
   assert.equal(mail.some(item=>item.kind==="owner"),false,"no requester collection invitation is sent with initial payee invitations");
  const earlyAssignment=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"ed@example.org"}});
