@@ -286,6 +286,10 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(current.authoriserStatus,"ASSIGNED","an invalid replacement must preserve the current ED assignment");
  assert.equal(current.authoriserUid,"ed-uid");
  assert.deepEqual(current.authoriserBlockedEmails||[],[],"do not persist email-only nominations or blocked-email state");
+ const revokeCurrentEd=await call("/api/payment-sheets/"+sheetId+"/authoriser/revoke",{method:"POST"});
+ assert.equal(revokeCurrentEd.status,200,"the requester may revoke an assigned but not-yet-sent authoriser before any row decision");
+ current=await meta.get("paymentSheets",sheetId);
+ assert.equal(current.authoriserUid,null,"revocation clears the previous ED assignment before a delegate is selected");
  const returnedToRequester=await call("/api/payment-sheets/"+sheetId+"/collection",{user:"requester-uid"});
  assert.equal(returnedToRequester.status,200);
  const collectionData=await returnedToRequester.json();
