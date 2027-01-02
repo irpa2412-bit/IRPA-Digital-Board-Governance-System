@@ -314,7 +314,7 @@ export function createDocumentLifecycleRouter(deps) {
         ?await deps.getDocumentAuthoritySession({request,env,identity}):null;
       const destinationPortal=spec.destinationPortal||spec.portal;const portal=destinationPortal==="Documents Portal"?"DOCUMENTS":destinationPortal==="Procurement Portal"?"PROCUREMENT":"FINANCE";
       const legacyAuthority=type==="PURCHASE_ORDER"?purchaseOrderReleaseAllowed(identity,authoritySession):documentIssueAllowed(identity,authoritySession,type)&&(spec.initiationMode!=="PROCUREMENT_PORTAL_ONLY"||documentDirectIssueAllowed(identity,authoritySession,type));
-      const initiatorAuthority=legacyAuthority?{allowed:false}:await canInitiate({portal,docType:type,employeeId:identity.uid,deps:{getFirestoreAdminAccessToken:deps.getFirestoreAdminAccessToken,getFirestoreDocumentsByField:deps.getFirestoreDocumentsByField,firestoreDocumentToPlain:deps.firestoreDocumentToPlain},env});
+      const initiatorAuthority=legacyAuthority?{allowed:false}:await canInitiate({portal,docType:type,employeeId:identity.uid,deps:{getFirestoreAdminAccessToken:deps.getFirestoreAdminAccessToken,getFirestoreDocument:deps.getFirestoreDocument,getFirestoreDocumentsByField:deps.getFirestoreDocumentsByField,firestoreDocumentToPlain:deps.firestoreDocumentToPlain},env});
       let governanceRequest=null;
       const suppliedRequestId=clean(data.requestId);
       if(suppliedRequestId){
