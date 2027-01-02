@@ -833,3 +833,13 @@ html body #root .app-shell .main-area .content-area:not(.dashboard-content-area)
   opacity: 1 !important;
   text-shadow: none !important;
 }
+
+
+/* Signature requester-return inbox uses a dark raised panel; keep its heading
+   light instead of inheriting the generic dark heading token. */
+html body #root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content
+  section.payment-sheet-requester-inbox h2.payment-sheet-requester-inbox-heading {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  opacity: 1 !important;
+}
