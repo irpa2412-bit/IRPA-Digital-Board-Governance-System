@@ -183,3 +183,5 @@ draft/renew-communication-and-media-portal-20261208
 - 2027-01-02T09:13:45.194Z — Board Members Portal — RENEW Board Members Portal Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303480472 — expires 2027-01-05T09:13:45.194Z
 
 - 2027-01-02T09:14:00.285Z — Board Members Portal — RENEW Board Members Portal Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303487219 — expires 2027-01-05T09:14:00.285Z
+
+- 2027-01-02T09:14:25.757Z — Members and Employees Portal — RENEW Members and Employees Portal Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303493755 — expires 2027-01-05T09:14:25.757Z
