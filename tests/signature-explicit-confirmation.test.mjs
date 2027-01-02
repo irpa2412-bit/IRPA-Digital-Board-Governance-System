@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const platform = read("../src/pages/SignaturePlatform.jsx");
+const email = read("../src/pages/EmailSigningReadOnlyPage.jsx");
 const gatewayPortal = read("../src/pages/GatewaySigningPortal.jsx");
 const pad = read("../src/components/SignatureFieldConfirmationPad.jsx");
 const service = read("../src/firebase/signaturePlatform.js");
@@ -135,4 +136,11 @@ test("Gateway assigned Date fields are Gateway stamped and explicit email-link d
   assert.doesNotMatch(gatewayPortal, /type="date"/,"Gateway-assigned dates cannot be manually changed");
   assert.match(worker, /if\(f\.type==="Date"&&value!=="SERVER_TIMESTAMP_PENDING"\)/);
   assert.match(pdf, /savedFieldValue === "SERVER_TIMESTAMP_PENDING" \? serverDateTime : savedFieldValue/);
+});
+
+
+test("final signed PDF date values remain a single-line East Africa Time stamp without field UI", () => {
+ assert.match(pdf,/return \`\$\{eat\.getUTCFullYear\(\)\}-\$\{pad\(eat\.getUTCMonth\(\) \+ 1\)\}-\$\{pad\(eat\.getUTCDate\(\)\)\} \$\{pad\(eat\.getUTCHours\(\)\)\}:\$\{pad\(eat\.getUTCMinutes\(\)\)\} EAT\`/);
+ assert.match(pdf,/field\.type === "Date"[\\s\\S]*?serverDateTime/);
+ assert.doesNotMatch(pdf,/Required|signature-signing-field|signature-placement-field/);
 });

@@ -1,3 +1,4 @@
+import "../utils/signature/signature-portal.css";
 import React,{useEffect,useRef,useState} from "react";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 import {trimSignatureCanvas} from "../utils/signatureImageCanvas.mjs";
