@@ -1248,3 +1248,9 @@ table td{color:var(--text)}
   color:#ffffff!important;
   -webkit-text-fill-color:#ffffff!important;
 }
+/* Payment Sheet requester inbox copy must remain fully opaque and readable on its dark surface. */
+#root .app-shell .main-area .content-area .payment-sheet-requester-inbox p.payment-sheet-requester-inbox-description {
+  color: #f4f8f6 !important;
+  -webkit-text-fill-color: #f4f8f6 !important;
+  opacity: 1 !important;
+}
