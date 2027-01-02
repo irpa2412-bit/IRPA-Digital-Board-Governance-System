@@ -8,7 +8,7 @@ const ED_POSITION={id:"jd-executive-director",positionId:"executive-director",ti
 const verifiedUser=uid=>({uid,email:uid==="ed-1"?"ed@example.org":uid+"@example.org",emailVerified:true});
 const employee=(uid,title,extra={})=>({
  uid,fullName:uid,status:"Active",
- currentAppointment:{title,effectiveFrom:"2025-01-01",effectiveTo:"2027-12-31",current:true,...(title==="Executive Director"?{positionUid:ED_POSITION_UID}:{})},
+ currentAppointment:{title,effectiveFrom:"2025-01-01",effectiveTo:"2027-12-31",current:true,...(title==="Executive Director"?{positionUid:ED_POSITION_UID}:{})},...(title==="Executive Director"?{authUid:uid}:{}),
  ...extra
 });
 function makeResolver({employees=[],delegations=[],edVerified=true,clock=()=>NOW}={}){
