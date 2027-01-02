@@ -82,7 +82,7 @@ export async function findOwnerMaintenanceApprovalForEvent({
   // authorization comment from another PR. Verify the comment directly via the API;
   // never trust a copied URL or PR description alone.
   const linkedAuthorization = String(event.pull_request?.body ?? "").match(
-    /^Owner authorization reference:\\s*(https:\\/\\/github\\.com\\/([^/]+\\/[^/]+)\\/pull\\/\\d+#issuecomment-(\\d+))\\s*$/im
+    /^Owner authorization reference:\s*(https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/\d+#issuecomment-(\d+))\s*$/im
   );
   if (linkedAuthorization && linkedAuthorization[2].toLowerCase() === repository.toLowerCase()) {
     const linkedResponse = await fetchImpl(
@@ -91,9 +91,9 @@ export async function findOwnerMaintenanceApprovalForEvent({
     if (linkedResponse.ok) {
       const linkedComment = await linkedResponse.json();
       const linkedBody = String(linkedComment.body ?? "");
-      const prLine = linkedBody.match(/^This authorization applies to PRs\\s+([^\\n.]+)\\./im);
-      const linkedPrs = prLine ? [...prLine[1].matchAll(/#(\\d+)/g)].map(match => Number(match[1])) : [];
-      if (linkedComment.user?.login === ownerLogin && /^BLANKET OWNER AUTHORIZATION\\b/im.test(linkedBody) &&
+      const prLine = linkedBody.match(/^This authorization applies to PRs\s+([^\n.]+)\./im);
+      const linkedPrs = prLine ? [...prLine[1].matchAll(/#(\d+)/g)].map(match => Number(match[1])) : [];
+      if (linkedComment.user?.login === ownerLogin && /^BLANKET OWNER AUTHORIZATION\b/im.test(linkedBody) &&
           linkedPrs.length >= 2 && new Set(linkedPrs).size === linkedPrs.length) {
         return { authorLogin: linkedComment.user.login, ownerLogin, body: linkedBody, blanketAuthorization: true };
       }
