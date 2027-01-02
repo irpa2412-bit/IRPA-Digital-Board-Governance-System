@@ -58,7 +58,7 @@ export default function PaymentSheetRequesterInbox(){
  const openRegister=task=>{window.location.assign(buildPaymentRequesterRouteUrl(task.id));};
  return <section className="payment-sheet-requester-inbox" style={panel} aria-label="Payment Sheet requester inbox" data-payment-sheet-requester-inbox="true">
   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
-   <div><span className="eyebrow">PAYMENT SHEET · REQUESTER RETURN</span><h2 className="payment-sheet-requester-inbox-heading" style={{margin:"4px 0",color:"#ffffff"}}>Returned signed Payment Sheets</h2><p style={{margin:"4px 0",opacity:.8}}>Signed payee rows are listed here even when the return email is delayed or not accepted by the mail service.</p></div>
+   <div><span className="eyebrow">PAYMENT SHEET · REQUESTER RETURN</span><h2 className="payment-sheet-requester-inbox-heading" style={{margin:"4px 0",color:"#ffffff"}}>Returned signed Payment Sheets</h2><p className="payment-sheet-requester-inbox-description" style={{margin:"4px 0"}}>Signed payee rows are listed here even when the return email is delayed or not accepted by the mail service.</p></div>
    <button type="button" style={button} onClick={()=>void refresh()} disabled={loading||Boolean(busySigner)}>Refresh inbox</button>
   </div>
   {loading&&<p role="status">Checking signed Payment Sheets returned to this requester…</p>}
