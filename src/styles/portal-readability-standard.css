@@ -804,3 +804,14 @@ html body #root .app-shell .active-portal-content .irpa-form-output-actions > bu
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
 }
+
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-command-card {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  background-color: #13213a !important;
+  background-image: none !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-command-card :where(span, strong, small) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
