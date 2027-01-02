@@ -6,6 +6,15 @@ import { normalizeSignatureField } from "../utils/signatureFieldCoordinates.mjs"
 
 const GATEWAY_URL = getGoogleDriveGatewayUrl();
 
+function selectedAccessAuthorityHeader() {
+  try {
+    const id = String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId") || "").trim();
+    return id ? { "x-irpa-access-session": id } : {};
+  } catch {
+    return {};
+  }
+}
+
 function requireGateway() {
   if (!GATEWAY_URL) {
     throw new Error("Google Drive gateway is not configured. Set VITE_GOOGLE_DRIVE_GATEWAY_URL.");
@@ -18,7 +27,8 @@ async function authHeaders() {
   const token = await getIdToken(auth.currentUser);
   return {
     Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json"
+    "Content-Type": "application/json",
+    ...selectedAccessAuthorityHeader()
   };
 }
 
