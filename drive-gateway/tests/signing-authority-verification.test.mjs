@@ -183,7 +183,7 @@ test("explicit Employee Register userUid and firebaseUid links are supported wit
     const principalUid=principal();
     const employee=firestoreDocument("employees/linked-"+field,{
       uid:"PCU-IRPA-0007",[field]:principalUid,status:"Active",authorityStatus:"Current",
-      currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z"}
+      currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z",positionUid:"IRPA-PCU-POS-ED-TEST"}
     });
     const h=makeVerifier({principalUid,[field==="userUid"?"userUidEmployees":"firebaseUidEmployees"]:[employee]});
     const result=await h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director");
