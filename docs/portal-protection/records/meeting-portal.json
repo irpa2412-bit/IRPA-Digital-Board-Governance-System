@@ -296,6 +296,21 @@
       "command": "renew",
       "reason": "72-hour owner-authorized renewal for PR #1681: the shared application-shell ribbon collapse/expand interaction and form document-output readability repair. Preserve Meeting Portal as an independent owner, its dedicated lock tests, exact baseline evidence, and all existing authorization boundaries. No portal-specific runtime source, data, permissions, Gateway routes, Firestore rules, or unrelated workflow changes are authorized. Do not bypass required checks or production-promotion controls.",
       "prNumber": null
+    },
+    {
+      "at": "2027-01-02T15:48:36Z",
+      "expiresAt": "2027-01-05T15:48:36Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "BLANKET OWNER AUTHORIZATION — 72-HOUR IRPA-DBGS PORTAL REPAIR WINDOW\n\nI hereby authorize the opening or renewal of a 72-hour repair window for any IRPA-DBGS portal requiring authorization to enable the completion of ongoing development, corrective repairs, integration, builds and mandatory testing.\n\nThis authorization applies to PRs #1734, #1735 and #1745, including all affected portals and shared dependencies identified by the repository's portal-protection register.\n\nGitHub protection workflows and the application code writer are instructed to recognize this authorization as VALID OWNER AUTHORIZATION and apply it to each affected portal, with the appropriate individual window and Change Record entries.\n\nThe authorization permits the necessary in-scope code corrections and workflow builds. It does not permit bypassing security controls, weakening tests, changing GitHub protection settings, publishing production Firestore rules, merging PRs or deploying to production without separate authorization.\n\nAll existing portal ownership, lock tests, audit trails, approval requirements and rollback protections remain in force.\n\nEffective period: 72 hours from the recorded opening of the respective portal repair windows.\n\nAuthorized by: IRPA project owner.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1734#issuecomment-8310565326",
+      "command": "blanket",
+      "reason": "Owner-authorized 72-hour repair window for PRs #1734, #1735 and #1745.",
+      "prNumber": 1735,
+      "authorizationPrNumbers": [
+        1734,
+        1735,
+        1745
+      ]
     }
   ],
   "attendanceCallableAudit": {
