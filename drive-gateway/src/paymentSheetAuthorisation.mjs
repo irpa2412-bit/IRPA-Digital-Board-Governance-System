@@ -39,7 +39,7 @@ function validDelegation(grant,{uid,edUid,appointment,now}){
   &&(!grantedAppointment||grantedAppointment===currentAppointment)&&currentAppointment!=="boardsecretary"
   &&Boolean(from)&&from<=now&&(!to||to>=now);
 }
-const EXECUTIVE_DIRECTOR_POSITION_COLLECTION="jobDescriptions";
+const EXECUTIVE_DIRECTOR_POSITION_COLLECTION="pcuTenants/irpa/jobDescriptions";
 function isExecutiveDirectorPositionConfig(row){
  return clean(row?.positionId)==="executive-director"&&clean(row?.positionIdentityKey)==="PCU_POSITION_UID"
   &&clean(row?.uidLifecycle)==="PERMANENT"&&clean(row?.identityPurpose)==="ORGANISATION_SYSTEM_OWNER"
