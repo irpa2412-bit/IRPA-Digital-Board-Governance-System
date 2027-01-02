@@ -136,3 +136,9 @@ test("Gateway assigned Date fields are Gateway stamped and explicit email-link d
   assert.match(worker, /if\(f\.type==="Date"&&value!=="SERVER_TIMESTAMP_PENDING"\)/);
   assert.match(pdf, /savedFieldValue === "SERVER_TIMESTAMP_PENDING" \? serverDateTime : savedFieldValue/);
 });
+
+
+test("shared Signature Platform renders Gateway-generated Date fields without exposing the internal sentinel", () => {
+  assert.match(platform, /value==="SERVER_TIMESTAMP_PENDING"\?"GATEWAY DATE & TIME ON SUBMISSION":value\|\|"CLICK TO INSERT DATE"/);
+  assert.match(platform, /setValue\(f,"SERVER_TIMESTAMP_PENDING"\)/);
+});
