@@ -5,7 +5,7 @@ import { createPaymentSheetAuthoriserUidResolver } from "../src/paymentSheetAuth
 const NOW=new Date("2026-12-28T08:00:00.000Z");
 const ED_POSITION={id:"jd-executive-director",positionId:"executive-director",title:"Executive Director",positionUid:"IRPA-PCU-POS-ED-TEST",positionIdentityKey:"PCU_POSITION_UID",uidLifecycle:"PERMANENT",identityPurpose:"ORGANISATION_SYSTEM_OWNER",ownerIdentityDesignation:"EXECUTIVE_DIRECTOR"};
 const employees=[
- {uid:"ed-uid",status:"Active",email:"ed@example.org",appointments:[{title:"Executive Director",current:true,effectiveFrom:"2024-01-01",positionUid:ED_POSITION.positionUid}]},
+ {uid:"ed-uid",authUid:"ed-uid",status:"Active",email:"ed@example.org",appointments:[{title:"Executive Director",current:true,effectiveFrom:"2024-01-01",positionUid:ED_POSITION.positionUid}]},
  {uid:"delegate-uid",status:"Active",email:"delegate@example.org",appointments:[{title:"Programme Officer",current:true,effectiveFrom:"2025-01-01"}]}
 ];
 const grants=[{id:"grant-1",employeeUid:"delegate-uid",edUid:"ed-uid",grantType:"APPROVER",status:"APPROVED",portal:"FINANCE",docTypes:["PAYMENT_SHEET"],effectiveFrom:"2026-01-01",effectiveTo:"2027-01-01"}];
