@@ -16,6 +16,7 @@ export const INSTITUTIONAL_APPROVER_DELEGATIONS = Object.freeze([
 ]);
 const norm = value => String(value ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
 const boardSecretary = value => norm(value) === "boardsecretary";
+const hasExplicitIdentityLink=row=>[row?.authUid,row?.userUid,row?.firebaseUid,row?.administratorUid,row?.adminUid,row?.linkedAdministratorUid].some(value=>String(value||"").trim());
 const validEdPosition=row=>row?.positionId==="executive-director"&&row?.positionIdentityKey==="PCU_POSITION_UID"&&row?.uidLifecycle==="PERMANENT"&&row?.identityPurpose==="ORGANISATION_SYSTEM_OWNER"&&row?.ownerIdentityDesignation==="EXECUTIVE_DIRECTOR"&&Boolean(String(row?.positionUid||"").trim());
 async function readPermanentEdPosition(deps,env,token){
  if(typeof deps.getFirestoreDocument!=="function")return null;
@@ -109,7 +110,7 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
       String(row.recordOrigin || "PRODUCTION").toUpperCase() !== "TRIAL" &&
       row.trialData !== true && row.isTrial !== true)
     .map(row => [String(row.uid),row])).values()];
-  const currentExecutiveDirectorUids = rows.filter(row => isPermanentEdOfficeHolder(row,edPosition,now)).map(row => String(row.uid));
+  const currentExecutiveDirectorUids = rows.filter(row => isPermanentEdOfficeHolder(row,edPosition,now)&&hasExplicitIdentityLink(row)).map(row => String(row.uid));
   delegations = delegations.filter(item => item.edUid && currentExecutiveDirectorUids.includes(String(item.edUid)));
   const isInternalOversightDirector = row => ["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(norm(appointmentOf(row).title));
   const requesterIsExecutiveDirector = rows.some(row => ([row.uid,row.authUid,row.userUid,row.firebaseUid,row.administratorUid,row.adminUid,row.linkedAdministratorUid].some(value=>String(value||"")===String(requesterId||""))) && isPermanentEdOfficeHolder(row,edPosition,now));
