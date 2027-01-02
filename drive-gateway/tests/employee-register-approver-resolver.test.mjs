@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {resolveApprovers,assertApproverEligible,APPROVER_RULE_VERSION} from "../src/employeeRegisterApproverResolver.mjs";
 const NOW=new Date("2026-12-17T10:00:00Z");
 const ED_POSITION={id:"jd-executive-director",positionId:"executive-director",title:"Executive Director",positionUid:"IRPA-PCU-POS-ED-TEST",positionIdentityKey:"PCU_POSITION_UID",uidLifecycle:"PERMANENT",identityPurpose:"ORGANISATION_SYSTEM_OWNER",ownerIdentityDesignation:"EXECUTIVE_DIRECTOR"};
-const row=(uid,role,extra={})=>({uid,name:uid,status:"Active",position:role,appointmentStartDate:"2025-01-01",...(role==="Executive Director"?{positionUid:ED_POSITION.positionUid}:{}),...extra});
+const row=(uid,role,extra={})=>({uid,name:uid,status:"Active",position:role,appointmentStartDate:"2025-01-01",...(role==="Executive Director"?{positionUid:ED_POSITION.positionUid,authUid:uid}:{}),...extra});
 function fixture(rows,{edPosition=true}={}){
  const deps={
   getFirestoreAdminAccessToken:async()=>"mock-token",
