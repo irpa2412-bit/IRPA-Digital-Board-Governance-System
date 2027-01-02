@@ -815,3 +815,21 @@ html body #root .app-shell .active-portal-content .irpa-form-output-actions > bu
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
 }
+
+/* External Auditor reporting segment: enforce white text on the selected navy action. */
+html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment.active,
+html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment.active:hover,
+html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment.active:focus-visible {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  background: #084f8d !important;
+  background-image: none !important;
+  border-color: #d6a52c !important;
+  text-shadow: none !important;
+}
+html body #root .app-shell .main-area .content-area:not(.dashboard-content-area) .active-portal-content .page.external-auditor-portal .stat-grid > button.external-auditor-reporting-segment.active :is(span, strong, small) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
