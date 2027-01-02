@@ -210,7 +210,7 @@ test("delegated authoriser uses the Firebase UID while delegation remains bound 
 
 test("authoriser email assignment returns the linked Firebase UID, not the Employee Register identifier",async()=>{
  const employees=[
-  employee("PCU-ED-0001","Executive Director",{administratorUid:"ed-1",email:"ed@example.org"}),
+  employee("PCU-ED-0001","Executive Director",{authUid:"",administratorUid:"ed-1",email:"ed@example.org"}),
   employee("PCU-DIO-0002","Programme Officer",{authUid:"alternate-1",email:"alternate@example.org"})
  ];
  const delegations=[delegated({employeeUid:"PCU-DIO-0002",edUid:"PCU-ED-0001"})];
