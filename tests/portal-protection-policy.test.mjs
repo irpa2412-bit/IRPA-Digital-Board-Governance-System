@@ -469,3 +469,55 @@ test("direct push with no merged PR associated with its commit fails closed", as
   assert.equal(approval, null);
   assert.equal(classifyProtectionOnlyChange(sevenPortalProtectionFiles, approval).ok, false);
 });
+
+test("linked blanket authorization is verified against the repository owner's original GitHub comment", async () => {
+  const commentUrl = "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1734#issuecomment-8310565326";
+  const ownerBody = "BLANKET OWNER AUTHORIZATION — 72-HOUR IRPA-DBGS PORTAL REPAIR WINDOW\\n\\nThis authorization applies to PRs #1734, #1735 and #1745, including affected portals.";
+  const calls = [];
+  const approval = await findOwnerMaintenanceApprovalForEvent({
+    event: { pull_request: { number: 1800, body: "Owner authorization reference: " + commentUrl } },
+    repository: "irpa2412-bit/IRPA-Digital-Board-Governance-System",
+    token: "test-token",
+    fetchImpl: async url => {
+      calls.push(String(url));
+      if (String(url).endsWith("/repos/irpa2412-bit/IRPA-Digital-Board-Governance-System")) {
+        return new Response(JSON.stringify({ owner: { login: "irpa2412-bit" } }), { status: 200 });
+      }
+      if (String(url).endsWith("/issues/comments/8310565326")) {
+        return new Response(JSON.stringify({ user: { login: "irpa2412-bit" }, body: ownerBody }), { status: 200 });
+      }
+      return new Response("not found", { status: 404 });
+    }
+  });
+  assert.equal(approval.blanketAuthorization, true);
+  assert.equal(approval.authorLogin, "irpa2412-bit");
+  assert.ok(calls.some(url => url.endsWith("/issues/comments/8310565326")));
+  assert.equal(classifyProtectionOnlyChange([
+    ".github/workflows/portal-repair-window-renewal.yml",
+    "scripts/portal-repair-window-renewal.mjs",
+    "tests/portal-repair-window-renewal.test.mjs",
+    "docs/portal-protection/README.md"
+  ], approval).ok, true);
+});
+
+test("linked blanket authorization fails closed for a non-owner comment or foreign repository URL", async () => {
+  const commentUrl = "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1734#issuecomment-8310565326";
+  const ownerBody = "BLANKET OWNER AUTHORIZATION\\nThis authorization applies to PRs #1734, #1735 and #1745.";
+  const run = async (login, url) => findOwnerMaintenanceApprovalForEvent({
+    event: { pull_request: { number: 1800, body: "Owner authorization reference: " + url } },
+    repository: "irpa2412-bit/IRPA-Digital-Board-Governance-System",
+    token: "test-token",
+    fetchImpl: async requestUrl => {
+      if (String(requestUrl).endsWith("/repos/irpa2412-bit/IRPA-Digital-Board-Governance-System")) {
+        return new Response(JSON.stringify({ owner: { login: "irpa2412-bit" } }), { status: 200 });
+      }
+      if (String(requestUrl).endsWith("/issues/comments/8310565326")) {
+        return new Response(JSON.stringify({ user: { login }, body: ownerBody }), { status: 200 });
+      }
+      return new Response("not found", { status: 404 });
+    }
+  });
+  assert.equal(await run("not-owner", commentUrl), null);
+  assert.equal(await run("irpa2412-bit", commentUrl.replace("github.com/irpa2412-bit", "github.com/other-owner")), null);
+});
+
