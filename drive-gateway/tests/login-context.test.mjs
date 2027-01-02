@@ -169,12 +169,13 @@ test("login context resolves Employee Register records through an explicit authU
     uid: "firebase-ed-uid", email: "daniel@example.test",
     employeeDocuments: [document("employees/ed-pcu-record", {
       uid: "PCU-IRPA-ED-0001", authUid: "firebase-ed-uid", status: "Active",
-      role: "Executive Director"
+      role: "Executive Director", currentAppointment: { title: "Executive Director", current: true, effectiveFrom: "2026-01-01" }
     })],
     toPlain: plain
   });
   assert.equal(result.employee.uid, "PCU-IRPA-ED-0001");
-  assert.equal(result.identityResolution, "UID");
+  assert.equal(result.identityResolution, "EXECUTIVE_DIRECTOR_APPOINTMENT");
+  assert.equal(result.identityLinkType, "UID");
   assert.ok(result.authorities.some(item => item.role === "Executive Director" && item.source === "Employee Register"));
 });
 
@@ -184,11 +185,12 @@ test("login context recognises an explicit Administrator-to-Employee identity li
     adminDocument: document("adminProfiles/firebase-admin-uid", { active: true }),
     employeeDocuments: [document("employees/ed-pcu-record", {
       uid: "PCU-IRPA-ED-0001", administratorUid: "firebase-admin-uid", status: "Active",
-      role: "Executive Director"
+      role: "Executive Director", currentAppointment: { title: "Executive Director", current: true, effectiveFrom: "2026-01-01" }
     })],
     toPlain: plain
   });
-  assert.equal(result.identityResolution, "ADMINISTRATOR_LINK");
+  assert.equal(result.identityResolution, "EXECUTIVE_DIRECTOR_APPOINTMENT");
+  assert.equal(result.identityLinkType, "ADMINISTRATOR_LINK");
   assert.equal(result.employee.uid, "PCU-IRPA-ED-0001");
   assert.ok(result.authorities.some(item => item.role === "Executive Director" && item.source === "Employee Register"));
 });
@@ -203,7 +205,7 @@ test("login context route queries Employee Register authUid and userUid identity
     getFirestoreDocumentsByField: async (_env, collection, field, value) => {
       calls.push({ collection, field, value });
       if (collection === "employees" && field === "authUid" && value === "firebase-ed-uid")
-        return [document("employees/ed-pcu-record", { uid: "PCU-IRPA-ED-0001", authUid: "firebase-ed-uid", status: "Active", role: "Executive Director" })];
+        return [document("employees/ed-pcu-record", { uid: "PCU-IRPA-ED-0001", authUid: "firebase-ed-uid", status: "Active", role: "Executive Director", currentAppointment: { title: "Executive Director", current: true, effectiveFrom: "2026-01-01" } })];
       return [];
     },
     firestoreDocumentToPlain: plain,
@@ -213,7 +215,8 @@ test("login context route queries Employee Register authUid and userUid identity
   const response = await route(new Request("https://gateway.test/api/auth/login-context", { method: "POST" }), {});
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.equal(body.identityResolution, "UID");
+  assert.equal(body.identityResolution, "EXECUTIVE_DIRECTOR_APPOINTMENT");
+  assert.equal(body.identityLinkType, "UID");
   assert.equal(body.employee.uid, "PCU-IRPA-ED-0001");
   assert.ok(body.authorities.some(item => item.role === "Executive Director" && item.source === "Employee Register"));
   assert.ok(calls.some(item => item.field === "authUid" && item.value === "firebase-ed-uid"));
@@ -235,7 +238,8 @@ test("login context keeps the current ED appointment separate from a co-held Fin
     ],
     toPlain: plain
   });
-  assert.equal(result.identityResolution, "ADMINISTRATOR_LINK");
+  assert.equal(result.identityResolution, "EXECUTIVE_DIRECTOR_APPOINTMENT");
+  assert.equal(result.identityLinkType, "ADMINISTRATOR_LINK");
   assert.equal(result.employee.id, "ed-pcu-record");
   assert.deepEqual(result.roles, ["Executive Director"]);
   assert.deepEqual(result.authorities.map(item => item.role), ["Executive Director"]);
@@ -269,7 +273,8 @@ test("login context route queries an explicit ED administrator link even when a 
   const response = await route(new Request("https://gateway.test/api/auth/login-context", { method: "POST" }), {});
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.equal(body.identityResolution, "ADMINISTRATOR_LINK");
+  assert.equal(body.identityResolution, "EXECUTIVE_DIRECTOR_APPOINTMENT");
+  assert.equal(body.identityLinkType, "ADMINISTRATOR_LINK");
   assert.equal(body.employee.id, "ed-pcu-record");
   assert.ok(body.authorities.some(item => item.role === "Executive Director" && item.source === "Employee Register"));
   assert.ok(calls.some(item => item.field === "administratorUid"));
