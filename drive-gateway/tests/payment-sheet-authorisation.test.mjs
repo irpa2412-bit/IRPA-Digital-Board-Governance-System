@@ -162,6 +162,7 @@ test("requester email lookup fails closed for ambiguous register email and inval
  ];
  const resolveEmail=createPaymentSheetAuthoriserEmailResolver({
   getFirestoreAdminAccessToken:async()=>"token",
+   getFirestoreDocument:async(path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,
   getFirestoreDocumentsByField:async(collection,field,value)=>{
    const rows=collection==="employees"?employees:collection==="pcuTenants/irpa/jobDescriptions"?[ED_POSITION]:[];
    return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+(data.id||data.uid)}));
@@ -215,6 +216,7 @@ test("authoriser email assignment returns the linked Firebase UID, not the Emplo
  const delegations=[delegated({employeeUid:"PCU-DIO-0002",edUid:"PCU-ED-0001"})];
  const resolveEmail=createPaymentSheetAuthoriserEmailResolver({
   getFirestoreAdminAccessToken:async()=>"token",
+   getFirestoreDocument:async(path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,
   getFirestoreDocumentsByField:async(collection,field,value)=>{
    const rows=collection==="employees"?employees:collection==="approverDelegations"?delegations:[];
    return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+data.uid}));
@@ -266,6 +268,7 @@ test("ED email nomination takes precedence over a duplicate employee-profile ema
  ];
  const resolveEmail=createPaymentSheetAuthoriserEmailResolver({
   getFirestoreAdminAccessToken:async()=>"token",
+   getFirestoreDocument:async(path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,
   getFirestoreDocumentsByField:async(collection,field,value)=>{
    const rows=collection==="employees"?employees:[];
    return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+data.uid}));
@@ -284,6 +287,7 @@ test("ED email nomination takes precedence over a duplicate employee-profile ema
 test("assigned UID resolver preserves linked ED office-holder precedence over a second employee profile",async()=>{
  const resolveUid=createPaymentSheetAuthoriserUidResolver({
   getFirestoreAdminAccessToken:async()=>"token",
+   getFirestoreDocument:async(path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,
   getFirestoreDocumentsByField:async(collection,field,value)=>{
    const rows=collection==="employees"?[
     employee("PCU-FIN-0002","Finance Manager",{authUid:"ed-1"}),
