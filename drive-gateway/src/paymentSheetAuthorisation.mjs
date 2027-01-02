@@ -137,7 +137,7 @@ export function createPaymentSheetAuthoriserResolver({getFirestoreAdminAccessTok
 /** Nomination check only. Final authority is re-resolved from the signed-in verified account. */
 export function createPaymentSheetAuthoriserEmailResolver({getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain,now=()=>new Date()}={}){
  if(typeof getFirestoreAdminAccessToken!=="function"||typeof getFirestoreDocument!=="function"||typeof getFirestoreDocumentsByField!=="function"||typeof firestoreDocumentToPlain!=="function")throw new Error("Payment-sheet authoriser email resolution requires the canonical PCU position and Employee Register readers.");
- const read=makeRegisterReader({getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,now});
+ const read=makeRegisterReader({getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain,now});
  const findGrants=createGrantLookup({getFirestoreDocumentsByField,firestoreDocumentToPlain});
  return async function resolvePaymentSheetAuthoriserEmail(emailValue){
   const email=emailNormalized(emailValue);
@@ -168,7 +168,7 @@ export function createPaymentSheetAuthoriserEmailResolver({getFirestoreAdminAcce
  */
 export function createPaymentSheetAuthoriserUidResolver({getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain,now=()=>new Date()}={}){
  if(typeof getFirestoreAdminAccessToken!=="function"||typeof getFirestoreDocument!=="function"||typeof getFirestoreDocumentsByField!=="function"||typeof firestoreDocumentToPlain!=="function")throw new Error("Payment-sheet authoriser UID resolution requires the canonical PCU position and Employee Register readers.");
- const read=makeRegisterReader({getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,now});
+ const read=makeRegisterReader({getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain,now});
  const findGrants=createGrantLookup({getFirestoreDocumentsByField,firestoreDocumentToPlain});
  return async function resolvePaymentSheetAuthoriserUid(uidValue){
   const uid=clean(uidValue);
