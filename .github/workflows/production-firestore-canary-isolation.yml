@@ -1,0 +1,22 @@
+name: Production Firestore Canary Isolation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/cloudflare-production-gateway-no-secret-sync.yml"
+      - ".github/workflows/stamp-production-canary.yml"
+      - "tests/no-authenticated-production-firestore-canaries.test.mjs"
+      - ".github/workflows/production-firestore-canary-isolation.yml"
+permissions:
+  contents: read
+jobs:
+  production-canary-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Assert production deploy path has no authenticated Firestore canary
+        run: node --test tests/no-authenticated-production-firestore-canaries.test.mjs
