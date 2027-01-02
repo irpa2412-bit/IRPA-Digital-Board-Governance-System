@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolvePaymentEmailSigningRoute } from "../src/utils/paymentSheetEmailRoute.mjs";
-import { resolvePaymentSheetRoute, buildPaymentRequesterRouteUrl } from "../src/utils/signature/paymentSheetRoute.mjs";
+import { resolvePaymentSheetRoute, buildPaymentRequesterRouteUrl, shouldOpenPaymentSheetRequesterEntry } from "../src/utils/signature/paymentSheetRoute.mjs";
 
 test("ordinary Signature Portal navigation keeps the existing workspace",()=>{
  assert.equal(resolvePaymentSheetRoute("?portal=Signature%20Platform"),null);
@@ -129,6 +129,32 @@ test("payee links remain login-free and authoriser links open through authentica
  assert.ok(payee.includes("Authorization:\"Bearer \"+idToken"),"the requester/owner collection still requires Firebase authentication");
 });
 
+
+test("authenticated requester deep links bypass only the application-shell authority selector",()=>{
+ const search="?portal=Signature%20Platform&paymentRequesterSheet=PAY-fa164898-0ef2-474c-8a05-0022ff69297b";
+ const context={user:{uid:"requester-uid"},profile:{uid:"requester-uid",authorizationType:"member"},invitationState:null};
+ assert.equal(shouldOpenPaymentSheetRequesterEntry(search,context),true,
+  "a signed-in registered requester must reach the requester route without choosing an unrelated operating authority");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry(search,{...context,user:null}),false,
+  "Firebase authentication remains mandatory");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry(search,{...context,profile:{uid:"different-uid",authorizationType:"member"}}),false,
+  "the resolved app profile must belong to the authenticated Firebase UID");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry("?paymentRequesterSheet=PAY-fa16498",context),false,
+  "a requester sheet identifier cannot route without the explicit Signature Platform portal target");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry(search,{...context,profile:null}),false,
+  "the application profile must finish resolving before the requester route mounts");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry(search,{...context,profile:{authorizationType:"signer"}}),false,
+  "external signer sessions cannot be redirected into the requester workflow");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry(search,{...context,invitationState:"PASSWORD_SETUP_PENDING"}),false,
+  "pending invitation activation retains its dedicated completion path");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry("?paymentOwnerSheet=PAY-fa164898-0ef2-474c-8a05-0022ff69297b",context),false,
+  "owner collection links do not enter the requester route");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry(search+"&paymentOwnerSheet=PAY-fa164898-0ef2-474c-8a05-0022ff69297b",context),false,
+  "ambiguous payment routes fail closed");
+ assert.equal(shouldOpenPaymentSheetRequesterEntry(search+"&gatewayToken=explicit-signing-token",context),false,
+  "an explicit Gateway signing invitation keeps its own route");
+});
+
 test("payer confirmation provides a working handoff to the authenticated requester authorisation route",()=>{
  const sheetId="sheet_12345678";
  const url=buildPaymentRequesterRouteUrl(sheetId);
@@ -180,13 +206,18 @@ test("authoriser link establishes the selected Employee Register authority and f
  assert.ok(page.includes("x-irpa-access-session"),"the session is passed to Gateway requests");
  assert.ok(page.includes("onDocumentOpened?.()"),"the email-link URL is consumed only after the same signed document is successfully opened");
  assert.ok(page.includes('Selected authority: <strong>{selectedAuthorityRole')&&page.includes("authorityProfileName"),"the profile header reflects the selected Employee Register capacity");
- assert.ok(page.includes("Continue with selected authority"),"the user can select authority on the email-link page rather than being stranded");
+ assert.ok(page.includes("Continue with selected authority"),"a manual choice remains available when multiple eligible authorities need disambiguation");
+ assert.ok(page.includes("Gateway login and authority confirmation"),"the issued authoriser link presents the Gateway confirmation step");
+ assert.ok(page.includes("selectAccessAuthoritySession(preferredRole)"),"the Gateway automatically confirms the established ED or single eligible authority after login");
+ assert.ok(page.includes("Gateway login and current authority confirmed"),"the same invitation proceeds only after Gateway session confirmation");
 });
 
-test("non-owner requester links do not expose the requester register or display the payer-only error",()=>{
+test("non-owner requester links stay isolated from ED authorisation and do not expose the requester register",()=>{
  const page=readFileSync(new URL("../src/pages/PaymentSheetRequesterPage.jsx",import.meta.url),"utf8");
  assert.ok(page.includes('data.code==="PAYMENT_SHEET_OWNER_REQUIRED"'));
- assert.ok(page.includes('window.location.replace("/")'),"non-creators return to the ordinary application entrypoint");
+ assert.ok(page.includes("This secure link opens the requester register only"),"a non-owner sees a requester-specific access explanation");
+ assert.ok(page.includes("It does not open the Executive Director or ED-delegate authorisation declaration"),"a requester link cannot silently redirect into ED authorisation");
+ assert.ok(!page.includes('window.location.replace("/")'),"a non-owner is not redirected into the ordinary portal where ED authorisation may open");
  assert.ok(page.includes("if(notRequester)return null"),"the requester register is not rendered for another user's sheet");
  const portal=readFileSync(new URL("../src/pages/SignaturePlatformWithUpload.jsx",import.meta.url),"utf8");
  assert.ok(portal.includes('url.searchParams.delete("paymentRequesterSheet")'));

@@ -79,6 +79,16 @@ test("signer page fits a phone viewport and completes a signing interaction in u
  const started=Date.now();
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=signer");
  await expect(page.getByText("Your assigned copy")).toBeVisible();
+ const assignedPdfLink=page.getByRole("link",{name:"Open assigned PDF"});
+ await expect(assignedPdfLink).toBeVisible();
+ await expect(assignedPdfLink).toHaveAttribute("href",/^blob:/);
+ await expect(assignedPdfLink).toHaveAttribute("target","_blank");
+ await expect(assignedPdfLink).toHaveAttribute("rel","noopener noreferrer");
+ const openedPdfPagePromise=page.context().waitForEvent("page");
+ await assignedPdfLink.click();
+ const openedPdfPage=await openedPdfPagePromise;
+ expect(openedPdfPage.isClosed()).toBe(false);
+ await openedPdfPage.close();
  await expect(page.getByLabel("Email address")).toHaveCount(0);
  await expect(page.getByLabel("Password")).toHaveCount(0);
  await page.screenshot({path:test.info().outputPath("payee-bearer-phone.png"),fullPage:true});

@@ -23,8 +23,10 @@ test("Member, Employee and Auditor profile lookup is Firebase-UID bound, not ema
 });
 
 test("login context accepts exact UID records and explicit administrator links only", () => {
-  assert.match(loginContext, /record\.uid \|\| record\.authUid \|\| record\.userUid \|\| record\.id/);
-  assert.match(loginContext, /record\.administratorUid, record\.adminUid, record\.linkedAdministratorUid/);
+  assert.match(loginContext, /function hasFirebaseUid\(record, uid\)/);
+  assert.match(loginContext, /record\?\.uid, record\?\.authUid, record\?\.userUid, record\?\.firebaseUid, record\?\.id/);
+  assert.match(loginContext, /function hasAdministratorUid\(record, uid\)/);
+  assert.match(loginContext, /record\?\.administratorUid, record\?\.adminUid, record\?\.linkedAdministratorUid/);
   assert.doesNotMatch(loginContext, /fallbackQueries/);
   assert.doesNotMatch(loginContext, /identityName/);
   assert.match(loginContext, /"ADMINISTRATOR_LINK"/);
