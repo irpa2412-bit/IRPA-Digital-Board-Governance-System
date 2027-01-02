@@ -790,3 +790,17 @@ html body #root .app-shell .active-portal-content .irpa-form-output-actions > bu
     flex: 1 1 100%;
   }
 }
+
+
+/* Procurement workflow-section cards use a dark surface with white copy; this
+   narrowly scoped rule overrides the legacy light-card typography token. */
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-architecture-card {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  background-color: #13213a !important;
+  background-image: none !important;
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page .procurement-architecture-card :where(span, strong, small) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
