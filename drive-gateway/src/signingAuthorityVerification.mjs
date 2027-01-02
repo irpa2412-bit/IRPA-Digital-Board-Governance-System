@@ -217,6 +217,8 @@ export function createGatewaySigningAuthorityVerifier({
       authorityDisplayName,
       authorityAppointmentTitle,
       authorityCapacity:capacity,
+      authoritySystemOwner:edOfficeHolder===match,
+      authorityPositionUid:edOfficeHolder===match?permanentEdPosition.positionUid:String(match.positionUid||match.currentAppointment?.positionUid||"")||null,
       authorityDelegationVerified:delegated,
       authorityDelegationId:delegated?String(delegationContext.grant.id||""):null,
       authorityDelegationScope:delegated?{portal:delegationContext.grant.portal||"BOTH",docTypes:Array.isArray(delegationContext.grant.docTypes)?delegationContext.grant.docTypes:["*"],effectiveFrom:delegationContext.grant.effectiveFrom||null,effectiveTo:delegationContext.grant.effectiveTo||null}:null,
