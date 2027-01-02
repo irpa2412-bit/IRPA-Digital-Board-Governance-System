@@ -20,6 +20,7 @@ function makeHarness({actor=ed,sessionRole="Executive Director",staff=[ed,direct
  const deps={
   authenticateFirebaseRequest:async()=>({user_id:actor.uid}),
   getFirestoreAdminAccessToken:async()=>"mock-token",
+  getFirestoreDocument:async(_env,path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,
   getFirestoreDocumentsByField:query,
   firestoreDocumentToPlain:x=>x.data,
   readAccessAuthoritySession:async()=>({uid:actor.uid,authorityRole:sessionRole}),
@@ -57,7 +58,7 @@ test("grant writes dated scoped delegation and immutable audit with ED and appro
 });
 test("expired delegation is ignored by shared resolver",async()=>{
  const rows=[ed,director];const delegation={id:"expired",employeeUid:"dir-1",edUid:"ed-1",status:"ACTIVE",portal:"FINANCE",docTypes:["INVOICE"],appointmentTitle:"Delegated Director",effectiveFrom:"2025-01-01",effectiveTo:"2025-02-01"};
- const deps={getFirestoreAdminAccessToken:async()=>"mock",getFirestoreDocumentsByField:async(_e,c,f,v)=>c==="employees"&&f==="status"?rows.filter(x=>x.status===v).map(data=>({data})):c==="approverDelegations"?[delegation].filter(x=>x.status===v).map(data=>({data})):[],firestoreDocumentToPlain:x=>x.data};
+ const deps={getFirestoreAdminAccessToken:async()=>"mock",getFirestoreDocument:async(_env,path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,getFirestoreDocumentsByField:async(_e,c,f,v)=>c==="employees"&&f==="status"?rows.filter(x=>x.status===v).map(data=>({data})):c==="approverDelegations"?[delegation].filter(x=>x.status===v).map(data=>({data})):[],firestoreDocumentToPlain:x=>x.data};
  const resolved=await resolveApprovers({portal:"FINANCE",docType:"INVOICE",requesterId:"requester",deps,now:new Date("2026-12-17T00:00:00Z")});
  assert.equal(resolved.some(item=>item.uid==="dir-1"),false);assert.equal(resolved.some(item=>item.uid==="ed-1"),true);
 });
@@ -66,7 +67,7 @@ test("revoke takes effect immediately in persisted config and resolver",async()=
  const grant=await json(await h.route(request("POST",{employeeUid:"dir-1",portal:"FINANCE",docTypes:["INVOICE"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations"));
  const id=grant.record.id;await h.route(request("POST",{action:"revoke",recordId:id}),env,"/api/admin-profile/approver-authorisations");
  assert.equal(h.records.get(id).status,"REVOKED");
- const deps={getFirestoreAdminAccessToken:async()=>"mock",getFirestoreDocumentsByField:async(_e,c,f,v)=>c==="employees"?[ed,director].filter(x=>x[f]===v).map(data=>({data})):c==="approverDelegations"?[...h.records.values()].filter(x=>x[f]===v).map(data=>({data})):[],firestoreDocumentToPlain:x=>x.data};
+ const deps={getFirestoreAdminAccessToken:async()=>"mock",getFirestoreDocument:async(_env,path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,getFirestoreDocumentsByField:async(_e,c,f,v)=>c==="employees"?[ed,director].filter(x=>x[f]===v).map(data=>({data})):c==="approverDelegations"?[...h.records.values()].filter(x=>x[f]===v).map(data=>({data})):[],firestoreDocumentToPlain:x=>x.data};
  const afterRevoke=await resolveApprovers({portal:"FINANCE",docType:"INVOICE",requesterId:"requester",deps});assert.equal(afterRevoke.some(item=>item.uid==="dir-1"),false);assert.equal(afterRevoke.some(item=>item.uid==="ed-1"),true);
 });
 test("SoD conflict rejects overlapping Purchase Order and payment delegations",async()=>{
@@ -93,7 +94,7 @@ test("non-ED write attempts are rejected by Worker even if they submit a valid d
 test("a current-position change invalidates an existing delegation immediately",async()=>{
  const changed={...director,role:"Programme Officer",currentAppointment:{...director.currentAppointment,title:"Programme Officer",position:"Programme Officer"}};
  const delegation={id:"delegated",employeeUid:"dir-1",edUid:"ed-1",status:"ACTIVE",portal:"FINANCE",docTypes:["INVOICE"],appointmentTitle:"Director Finance & Administration",effectiveFrom:today,effectiveTo:future};
- const deps={getFirestoreAdminAccessToken:async()=>"mock",getFirestoreDocumentsByField:async(_e,c,f,v)=>c==="employees"?[ed,changed].filter(x=>x[f]===v).map(data=>({data})):c==="approverDelegations"?[delegation].filter(x=>x[f]===v).map(data=>({data})):[],firestoreDocumentToPlain:x=>x.data};
+ const deps={getFirestoreAdminAccessToken:async()=>"mock",getFirestoreDocument:async(_env,path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,getFirestoreDocumentsByField:async(_e,c,f,v)=>c==="employees"?[ed,changed].filter(x=>x[f]===v).map(data=>({data})):c==="approverDelegations"?[delegation].filter(x=>x[f]===v).map(data=>({data})):[],firestoreDocumentToPlain:x=>x.data};
  const resolved=await resolveApprovers({portal:"FINANCE",docType:"INVOICE",requesterId:"requester",deps});assert.equal(resolved.some(item=>item.uid==="dir-1"),false);
 });
 test("Administrative Profiles renders the section only in the verified ED view",async()=>{
