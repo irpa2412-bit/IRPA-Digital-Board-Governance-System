@@ -8,12 +8,36 @@ on:
       - ".github/workflows/ci-failure-highlighter-validate.yml"
       - ".github/workflows/authenticated-governance-browser-fixture.yml"
       - "scripts/ci-failure-highlighter.mjs"
+      - ".github/workflows/readability-ci.yml"
+      - ".github/workflows/firestore-rules-approval.yml"
+      - ".github/workflows/authorization-functions-integration-gate.yml"
+      - ".github/workflows/meeting-cloudflare-migration-tests.yml"
+      - ".github/workflows/external-form-delivery-regression.yml"
+      - ".github/workflows/mail-invitation-tests.yml"
+      - ".github/workflows/gateway-syntax-literal-newline-guard.yml"
+      - ".github/workflows/security-baseline.yml"
+      - ".github/workflows/signature-security-regression.yml"
+      - ".github/workflows/shared-document-pathway-ci.yml"
+      - ".github/workflows/auth-identity-parity.yml"
+      - ".github/workflows/signature-docx-e2e.yml"
   pull_request:
     paths:
       - ".github/workflows/ci-failure-highlighter.yml"
       - ".github/workflows/ci-failure-highlighter-validate.yml"
       - ".github/workflows/authenticated-governance-browser-fixture.yml"
       - "scripts/ci-failure-highlighter.mjs"
+      - ".github/workflows/readability-ci.yml"
+      - ".github/workflows/firestore-rules-approval.yml"
+      - ".github/workflows/authorization-functions-integration-gate.yml"
+      - ".github/workflows/meeting-cloudflare-migration-tests.yml"
+      - ".github/workflows/external-form-delivery-regression.yml"
+      - ".github/workflows/mail-invitation-tests.yml"
+      - ".github/workflows/gateway-syntax-literal-newline-guard.yml"
+      - ".github/workflows/security-baseline.yml"
+      - ".github/workflows/signature-security-regression.yml"
+      - ".github/workflows/shared-document-pathway-ci.yml"
+      - ".github/workflows/auth-identity-parity.yml"
+      - ".github/workflows/signature-docx-e2e.yml"
 
 permissions:
   contents: read
@@ -28,15 +52,52 @@ jobs:
           ruby -e 'require "yaml"; ARGV.each { |file| YAML.parse_file(file); puts "PASS: #{file}" }' \
             .github/workflows/authenticated-governance-browser-fixture.yml \
             .github/workflows/ci-failure-highlighter-validate.yml \
-            .github/workflows/ci-failure-highlighter.yml
+            .github/workflows/ci-failure-highlighter.yml \
+            .github/workflows/readability-ci.yml \
+            .github/workflows/firestore-rules-approval.yml \
+            .github/workflows/authorization-functions-integration-gate.yml \
+            .github/workflows/meeting-cloudflare-migration-tests.yml \
+            .github/workflows/external-form-delivery-regression.yml \
+            .github/workflows/mail-invitation-tests.yml \
+            .github/workflows/gateway-syntax-literal-newline-guard.yml \
+            .github/workflows/security-baseline.yml \
+            .github/workflows/signature-security-regression.yml \
+            .github/workflows/shared-document-pathway-ci.yml \
+            .github/workflows/auth-identity-parity.yml \
+            .github/workflows/signature-docx-e2e.yml
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Validate highlighter JavaScript syntax
         run: node --check scripts/ci-failure-highlighter.mjs
-      - name: Require explicit workflow completion sources and non-recursive push handling
+      - name: Require failure-only collection and non-recursive workflow-run handling
         run: |
-          grep -Fq "github.event_name == 'push'" .github/workflows/ci-failure-highlighter.yml
-          grep -Fq "github.event_name == 'workflow_run'" .github/workflows/ci-failure-highlighter.yml
+          grep -Fq "github.event.workflow_run.conclusion == 'failure'" .github/workflows/ci-failure-highlighter.yml
           grep -Fq "workflows:" .github/workflows/ci-failure-highlighter.yml
+          ! grep -Eq '^  push:' .github/workflows/ci-failure-highlighter.yml
+          ! grep -Eq '^  noop:' .github/workflows/ci-failure-highlighter.yml
           ! grep -Fq '"CI Failure Highlighter"' .github/workflows/ci-failure-highlighter.yml
+          grep -Fq 'group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}' .github/workflows/readability-ci.yml
+          grep -Fq 'cancel-in-progress: true' .github/workflows/readability-ci.yml
+          grep -Fq 'group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}' .github/workflows/firestore-rules-approval.yml
+          grep -Fq 'cancel-in-progress: true' .github/workflows/firestore-rules-approval.yml
+          grep -Fq 'group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}' .github/workflows/authorization-functions-integration-gate.yml
+          grep -Fq 'cancel-in-progress: true' .github/workflows/authorization-functions-integration-gate.yml
+          grep -Fq 'group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}' .github/workflows/meeting-cloudflare-migration-tests.yml
+          grep -Fq 'cancel-in-progress: true' .github/workflows/meeting-cloudflare-migration-tests.yml
+          grep -Fq 'group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}' .github/workflows/external-form-delivery-regression.yml
+          grep -Fq 'cancel-in-progress: true' .github/workflows/external-form-delivery-regression.yml
+          grep -Fq 'group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}' .github/workflows/mail-invitation-tests.yml
+          grep -Fq 'cancel-in-progress: true' .github/workflows/mail-invitation-tests.yml
+          grep -Fq 'group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}' .github/workflows/gateway-syntax-literal-newline-guard.yml
+          grep -Fq 'cancel-in-progress: true' .github/workflows/gateway-syntax-literal-newline-guard.yml
+          grep -Fq 'group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}' .github/workflows/security-baseline.yml
+          grep -Fq 'cancel-in-progress: true' .github/workflows/security-baseline.yml
+          grep -Fq 'group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}' .github/workflows/signature-security-regression.yml
+          grep -Fq 'cancel-in-progress: true' .github/workflows/signature-security-regression.yml
+          grep -Fq 'group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}' .github/workflows/shared-document-pathway-ci.yml
+          grep -Fq 'cancel-in-progress: true' .github/workflows/shared-document-pathway-ci.yml
+          grep -Fq 'group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}' .github/workflows/auth-identity-parity.yml
+          grep -Fq 'cancel-in-progress: true' .github/workflows/auth-identity-parity.yml
+          grep -Fq 'group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}' .github/workflows/signature-docx-e2e.yml
+          grep -Fq 'cancel-in-progress: true' .github/workflows/signature-docx-e2e.yml
