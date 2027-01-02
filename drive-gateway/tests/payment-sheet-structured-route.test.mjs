@@ -170,7 +170,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(revokedOpen.status,403,"a revoked payee token cannot open its row");
  const replacedSecond=await call("/api/payment-sheets/"+sheetId+"/signers/"+secondRowId+"/invitation/replace",{method:"POST"});
  assert.equal(replacedSecond.status,200,"a revoked invitation can be replaced without changing the payee row");
-  const signerLink=new URL(mail.filter(item=>item.kind==="signer"&&item.email==="requester@example.org").at(-1).link);
+  const signerLink=new URL(mail.filter(item=>item.kind==="signer"&&item.email==="one@example.org").at(-1).link);
   assert.ok(String(signerLink.searchParams.get("emailSignToken")||"").startsWith("irpa-payment-signer."),"payee invitations reuse the existing email-signature route with the payment signer prefix");
   assert.equal(signerLink.searchParams.has("paymentSignerToken"),false,"payee invitations do not add a second direct route");
   const secondInvitation=mail.filter(item=>item.kind==="signer"&&item.email==="two@example.org").at(-1);
