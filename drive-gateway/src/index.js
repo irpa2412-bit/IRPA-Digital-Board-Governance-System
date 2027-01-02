@@ -1020,6 +1020,7 @@ async function createFeatureModuleContext(moduleName, env) {
   };
   const paymentSheetAuthoriserDeps = {
     getFirestoreAdminAccessToken: () => getFirestoreAdminAccessToken(env),
+    getFirestoreDocument: (path,token) => getFirestoreDocument(env,path,token),
     getFirestoreDocumentsByField: (...args) => getFirestoreDocumentsByField(env, ...args),
     firestoreDocumentToPlain,
     now: () => new Date()
