@@ -239,3 +239,21 @@ test("permanent ED identity takes precedence over a second employee profile shar
   assert.equal(result.authorityPositionUid,"IRPA-PCU-POS-ED-TEST");
   assert.equal(result.verificationMethod,"Permanent PCU Executive Director system-owner identity");
 });
+
+
+test("ambiguous duplicate ED Employee Register identities fail closed without selecting a substitute",async()=>{
+  const principalUid=principal();
+  const first=firestoreDocument("employees/ed-one",{uid:"PCU-ED-ONE",authUid:principalUid,status:"Active",authorityStatus:"Current",currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z",positionUid:"IRPA-PCU-POS-ED-TEST"}});
+  const second=firestoreDocument("employees/ed-two",{uid:"PCU-ED-TWO",authUid:principalUid,status:"Active",authorityStatus:"Current",currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z",positionUid:"IRPA-PCU-POS-ED-TEST"}});
+  const h=makeVerifier({principalUid,authUidEmployees:[first,second]});
+  await assert.rejects(()=>h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director"),
+    error=>error.code==="ED_SYSTEM_OWNER_IDENTITY_AMBIGUOUS");
+});
+
+test("ED Employee Register appointment linked to a different PCU Position UID is not recognised",async()=>{
+  const principalUid=principal();
+  const wrong=firestoreDocument("employees/ed-wrong-position",{uid:"PCU-IRPA-ED-0001",authUid:principalUid,status:"Active",authorityStatus:"Current",currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z",positionUid:"PCU-OTHER-POSITION"}});
+  const h=makeVerifier({principalUid,authUidEmployees:[wrong]});
+  await assert.rejects(()=>h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director"),
+    error=>error.code==="ED_SYSTEM_OWNER_IDENTITY_UNLINKED");
+});
