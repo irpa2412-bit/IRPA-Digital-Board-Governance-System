@@ -162,6 +162,16 @@
       "command": "renew",
       "reason": "Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
       "prNumber": null
+    },
+    {
+      "at": "2027-01-02T09:15:06.788Z",
+      "expiresAt": "2027-01-05T09:15:06.788Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Communication and Media Portal Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303505724",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates.",
+      "prNumber": null
     }
   ],
   "activeAmendment": {
