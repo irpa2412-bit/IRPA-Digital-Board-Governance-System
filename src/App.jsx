@@ -356,7 +356,7 @@ function resolveLoginCategories(profile,employee,admin){
   ...(Array.isArray(employee?.roleAssignments)?employee.roleAssignments:[]),
   employee?.role
  ].flatMap(v=>String(v||"").split(",").map(normalize).filter(Boolean));
- const filtered=values.filter(v=>!(boardRoles.includes(v)&&boardPosition&&v!==boardPosition));
+ const filtered=values.filter(v=>!(boardRoles.includes(v)&&boardPosition&&v!==boardPosition)&&v.toLowerCase()!=="executive director");
  // Institutional capacity may be stored in the Employee Register without being
  // duplicated into the roles array. Reconcile the verified employment context
  // so an IT Specialist who is also an Administrator is offered both capacities.
@@ -382,13 +382,13 @@ function LoginCategoryBadges({profile,employee,admin,selectedAuthority}){let ses
 function PinnedRoleDuties({selectedAuthority,profile,employee}){
  const candidates=[selectedAuthority,employee?.jobTitle,employee?.position,employee?.role,profile?.jobTitle,profile?.position,profile?.title,profile?.boardPosition,profile?.role,...(Array.isArray(employee?.roles)?employee.roles:[]),...(Array.isArray(profile?.roles)?profile.roles:[])].filter(Boolean).map(x=>String(x).trim().toLowerCase());
  const matches=authorityConfig.roles.filter(role=>candidates.some(candidate=>candidate===role.title.toLowerCase()||candidate===role.id.toLowerCase()));
- const isExecutiveDirector=profile?.identityResolution==="EXECUTIVE_DIRECTOR_APPOINTMENT"||matches.some(role=>role.id==="executive-director")||candidates.includes("executive director");
- const roles=isExecutiveDirector?matches.filter(role=>role.id==="executive-director"):[...matches];
+ const isExecutiveDirector=profile?.identityResolution==="EXECUTIVE_DIRECTOR_APPOINTMENT";
+ const roles=isExecutiveDirector?matches.filter(role=>role.id==="executive-director"):matches.filter(role=>role.id!=="executive-director");
  const unique=roles.filter((role,index,array)=>array.findIndex(item=>item.id===role.id)===index);
  if(!unique.length)return null;
  return <section className="panel" style={{margin:"18px 0",border:"2px solid #d7e3ed",borderRadius:14,padding:18}} aria-label="Pinned role and duties">
   <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}><span aria-hidden="true" style={{fontSize:24}}>📌</span><div><span className="eyebrow">PERSONAL GOVERNANCE RECORD</span><h2 style={{margin:"2px 0"}}>Your Role & Assigned Duties</h2><p className="muted" style={{margin:0}}>Pinned to your profile from IRPA’s approved organisational role register.</p></div></div>
-  {unique.map(role=><article key={role.id} style={{marginTop:16,paddingTop:12,borderTop:"1px solid #d7e3ed"}}><h3 style={{margin:"0 0 6px",color:"#18352f",WebkitTextFillColor:"#18352f"}}>{role.title}{role.id==="board-secretary"&&isExecutiveDirector?" · Permanent employee office":""}</h3><p>{role.purpose}</p><ul>{(role.keyDuties||[]).map((duty,index)=><li key={index} style={{color:"#18352f",WebkitTextFillColor:"#18352f"}}>{duty}</li>)}</ul><small><strong>Appointment status:</strong> {role.appointmentStatus||"Not confirmed"}{role.engagementStatus?" · "+role.engagementStatus:""}</small></article>)}
+  {unique.map(role=><article key={role.id} style={{marginTop:16,paddingTop:12,borderTop:"1px solid #d7e3ed"}}><h3 style={{margin:"0 0 6px",color:"#18352f",WebkitTextFillColor:"#18352f"}}>{role.title}</h3><p>{role.purpose}</p><ul>{(role.keyDuties||[]).map((duty,index)=><li key={index} style={{color:"#18352f",WebkitTextFillColor:"#18352f"}}>{duty}</li>)}</ul><small><strong>Appointment status:</strong> {role.appointmentStatus||"Not confirmed"}{role.engagementStatus?" · "+role.engagementStatus:""}</small></article>)}
   {isExecutiveDirector&&<p className="muted" style={{marginTop:14}}>The Executive Director may initiate and approve role-description amendments through the controlled governance review process. Changes must retain version history and must not alter system permissions, bank mandates or signing authority by implication.</p>}
   <p className="muted" style={{marginTop:10,fontSize:12}}>Role descriptions define duties and reporting. They do not independently confer system access, financial approval, procurement authority, signature authority or bank-signatory status.</p>
  </section>;
@@ -1384,7 +1384,7 @@ useEffect(()=>{
       const serverContextRoles=identityAmbiguous?[]:executiveDirectorOfficeHolder?["Executive Director"]:[...new Set([
         ...(Array.isArray(loginContext?.roles)?loginContext.roles:[]),
         ...tokenRoles
-      ].flatMap(v=>String(v||"").split(",").map(x=>x.trim()).filter(Boolean)))];
+      ].flatMap(v=>String(v||"").split(",").map(x=>x.trim()).filter(Boolean)))].filter(role=>String(role).toLowerCase()!=="executive director");
       // Configuration-only Gateway entry: if an authenticated account has a
       // configured authority but no register record, it may still enter. The
       // registers enrich the profile after entry; they do not decide entry.
@@ -1478,7 +1478,7 @@ useEffect(()=>{
           ...roleValues(canonicalProfile?.roles||canonicalProfile?.role),
           ...roleValues(activeEmployee?.roles||activeEmployee?.role),
           ...serverContextRoles
-        ])].filter(Boolean);
+        ])].filter(role=>String(role||"").trim()&&String(role).trim().toLowerCase()!=="executive director");
       setProfile({
         ...canonicalProfile,
         registeredProfileUid:String(canonicalProfile?.uid||canonicalProfile?.id||""),
