@@ -1243,3 +1243,28 @@ table td{color:var(--text)}
     font-size: 15px;
   }
 }
+
+
+/* Signature Platform requester inbox is rendered beside, not inside, the
+   active-portal-content wrapper. Give this real section its own light surface
+   and matching dark typography so desktop/tablet/mobile share one contrast
+   contract instead of inheriting the dark application shell tokens. */
+html body #root .app-shell .main-area > .content-area:not(.dashboard-content-area) .payment-sheet-requester-inbox {
+  --surface: #ffffff;
+  --surface-raised: #f4f8f5;
+  --text: #17372b;
+  --text-muted: #40584d;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: #17372b !important;
+}
+html body #root .app-shell .main-area > .content-area:not(.dashboard-content-area) .payment-sheet-requester-inbox .payment-sheet-requester-inbox-heading {
+  color: #17372b !important;
+  -webkit-text-fill-color: #17372b !important;
+  opacity: 1 !important;
+}
+html body #root .app-shell .main-area > .content-area:not(.dashboard-content-area) .payment-sheet-requester-inbox :where(p, li, small, .eyebrow, strong, label, span) {
+  color: #40584d !important;
+  -webkit-text-fill-color: #40584d !important;
+  opacity: 1 !important;
+}
