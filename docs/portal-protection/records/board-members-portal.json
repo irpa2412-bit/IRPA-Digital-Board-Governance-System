@@ -203,6 +203,16 @@
       "command": "renew",
       "reason": "Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates.",
       "prNumber": null
+    },
+    {
+      "at": "2027-01-02T09:14:00.285Z",
+      "expiresAt": "2027-01-05T09:14:00.285Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303487219",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates.",
+      "prNumber": null
     }
   ],
   "activeAmendment": {
