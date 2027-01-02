@@ -113,3 +113,21 @@ test("GET returns the verified system-owner capability from the selected ED sess
  assert.equal(result.session.authoritySystemOwner,true);
  assert.equal(result.session.authorityPositionUid,"IRPA-PCU-POS-ED-TEST");
 });
+
+
+test("ED system-owner identity reconciliation reason is returned explicitly and audited",async()=>{
+ const env={ESIGN_DO:new MemoryDurableObjectNamespace()},audits=[];
+ const failure=Object.assign(new Error("The permanent Executive Director PCU system-owner identity is missing. Reconcile the canonical ED position configuration; no substitute authority will be selected."),{status:503,code:"ED_SYSTEM_OWNER_CONFIGURATION_REQUIRED"});
+ const route=createAccessAuthoritySessionRoute({
+  authenticateFirebaseRequest:async()=>({user_id:"ed-account"}),
+  verifyAuthority:async()=>{throw failure;},
+  recordAudit:async(_env,_claims,details)=>audits.push(details),
+  json:(data,status=200,headers={})=>Response.json(data,{status,headers}),corsHeaders:()=>({}),now:fixed
+ });
+ const response=await route(new Request("https://gateway/api/auth/access-authority-session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({authorityRole:"Executive Director"})}),env);
+ const body=await response.json();
+ assert.equal(response.status,503);
+ assert.equal(body.reasonCode,"ED_SYSTEM_OWNER_CONFIGURATION_REQUIRED");
+ assert.match(body.error,/Reconcile the canonical ED position configuration/);
+ assert.equal(audits[0].reasonCode,"ED_SYSTEM_OWNER_CONFIGURATION_REQUIRED");
+});
