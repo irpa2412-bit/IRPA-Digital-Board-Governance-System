@@ -265,6 +265,15 @@ export function evaluatePolicy({ changedFiles, registry, windowState, record, ow
   const specificSourceAffected = new Set();
   const protectedFiles = [];
   for (const file of changedFiles) {
+    const exclusiveOwners = Object.entries(registry.portals)
+      .filter(([, entry]) => (entry.exclusivePaths ?? []).some(path => isWithin(file, path)))
+      .map(([portal]) => portal);
+    if (exclusiveOwners.length === 1) {
+      specificAffected.add(exclusiveOwners[0]);
+      specificSourceAffected.add(exclusiveOwners[0]);
+      protectedFiles.push(file);
+      continue;
+    }
     const owners = new Set();
     for (const shared of registry.shared ?? []) {
       if (isWithin(file, shared.path)) {
