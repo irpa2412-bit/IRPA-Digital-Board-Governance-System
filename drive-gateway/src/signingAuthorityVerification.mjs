@@ -52,6 +52,16 @@ export function createGatewaySigningAuthorityVerifier({
         for(const row of await getRows(collectionName,"email",email))add(row,collectionName,uid,true);
       }
     }
+    // The permanent ED system-owner identity is linked directly to the authenticated
+    // Firebase account; it must not depend on a separate Administrator profile.
+    if(input===normalizeGatewayAuthority("Executive Director")){
+      for(const field of ["administratorUid","adminUid","linkedAdministratorUid"]){
+        for(const row of await getRows("employees",field,uid)){
+          const employee=firestoreDocumentToPlain(row)||{};
+          if(String(employee[field]||"").trim()===uid)add(row,"employees",uid,false);
+        }
+      }
+    }
     const currentAppointmentMatches=record=>{
       const rows=Array.isArray(record?.appointments)?record.appointments:[];
       const current=record?.currentAppointment&&typeof record.currentAppointment==="object"
