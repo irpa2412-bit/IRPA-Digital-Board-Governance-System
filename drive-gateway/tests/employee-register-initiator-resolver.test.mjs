@@ -6,7 +6,7 @@ const ED_POSITION={id:"jd-executive-director",positionId:"executive-director",po
 const employee=(uid,title,extra={})=>({uid,status:"Active",currentAppointment:{title,effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",...(title==="Executive Director"?{positionUid:ED_POSITION.positionUid}:{})},...extra});
 function deps(rows,grants=[],{edPosition=true}={}){return{
  getFirestoreAdminAccessToken:async()=>"mock",
- getFirestoreDocument:async(_env,path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,
+ getFirestoreDocument:async(_env,path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"&&edPosition?{data:ED_POSITION}:null,
  getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="employees"?rows.filter(x=>x[field]===value).map(data=>({data})):collection==="approverDelegations"?grants.filter(x=>x[field]===value).map(data=>({data})):collection==="pcuTenants/irpa/jobDescriptions"&&edPosition?[{data:ED_POSITION}]:[],
  firestoreDocumentToPlain:x=>x.data
 };}
