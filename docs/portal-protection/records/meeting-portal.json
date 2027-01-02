@@ -96,7 +96,7 @@
   },
   "repairWindow": {
     "openedAt": "2026-12-23T18:48:24Z",
-    "lastActivityAt": "2026-12-23T18:50:54Z",
+    "lastActivityAt": "2027-01-02T09:15:29.720Z",
     "expiresAt": "2026-12-26T18:48:24Z",
     "durationHours": 72,
     "emergency": false,
@@ -295,6 +295,46 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1681#issuecomment-8212437548",
       "command": "renew",
       "reason": "72-hour owner-authorized renewal for PR #1681: the shared application-shell ribbon collapse/expand interaction and form document-output readability repair. Preserve Meeting Portal as an independent owner, its dedicated lock tests, exact baseline evidence, and all existing authorization boundaries. No portal-specific runtime source, data, permissions, Gateway routes, Firestore rules, or unrelated workflow changes are authorized. Do not bypass required checks or production-promotion controls.",
+      "prNumber": null
+    },
+    {
+      "at": "2027-01-02T09:01:54.772Z",
+      "expiresAt": "2027-01-05T09:01:54.772Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1734#issuecomment-8303283964",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
+      "prNumber": null
+    },
+    {
+      "at": "2027-01-02T09:07:01.202Z",
+      "expiresAt": "2027-01-05T09:07:01.202Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303370991",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
+      "prNumber": null
+    },
+    {
+      "at": "2027-01-02T09:10:26.028Z",
+      "expiresAt": "2027-01-05T09:10:26.028Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal Owner-authorised 72-hour extension for the three active PRs (#1734, #1735, #1745). This is an explicit owner approval. Preserve existing scopes, lock tests, security gates and prohibited-change boundaries; no merge or deployment.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1734#issuecomment-8303427925",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour extension for the three active PRs (#1734, #1735, #1745). This is an explicit owner approval. Preserve existing scopes, lock tests, security gates and prohibited-change boundaries; no merge or deployment.",
+      "prNumber": null
+    },
+    {
+      "at": "2027-01-02T09:15:29.720Z",
+      "expiresAt": "2027-01-05T09:15:29.720Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303512014",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates.",
       "prNumber": null
     }
   ],
