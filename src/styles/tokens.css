@@ -1243,3 +1243,8 @@ table td{color:var(--text)}
     font-size: 15px;
   }
 }
+/* Payment Sheet requester return inbox: keep its heading readable on the dark raised panel. */
+#root .app-shell .main-area > .content-area .payment-sheet-requester-inbox .payment-sheet-requester-inbox-heading{
+  color:var(--text,#f4f8f6)!important;
+  -webkit-text-fill-color:var(--text,#f4f8f6)!important;
+}

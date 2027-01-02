@@ -145,10 +145,8 @@ test("fresh authoriser email link requires sign-in, records the access declarati
  await page.getByLabel("IRPA registered email").fill(fixture.email);
  await page.getByLabel("Password",{exact:true}).fill(fixture.password);
  await page.getByRole("button",{name:"Sign in",exact:true}).click();
- await expect(page.getByRole("heading",{name:"Select your Payment Sheet access authority"})).toBeVisible();
- await page.getByLabel("Access authority").selectOption("Executive Director");
- await page.getByRole("button",{name:"Continue with selected authority"}).click();
  await expect(page.getByRole("heading",{name:"Confidential access declaration"})).toBeVisible();
+ await expect.poll(()=>openCalls).toBeGreaterThan(0);
  await expect(page.getByText("Payee One",{exact:true}),"no document details are visible before the access declaration").toHaveCount(0);
  await page.screenshot({path:test.info().outputPath("authoriser-access-gate-phone.png"),fullPage:true});
  await page.setViewportSize({width:1440,height:900});
@@ -176,9 +174,6 @@ test("already signed-in authoriser returns to the emailed document without anoth
   return route.fulfill({status:200,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:true,authority:{capacity:"OFFICE_HOLDER"},task:{id:"PAY-test1234",title:"Field allowance",period:"December 2026",status:"IN_PROGRESS",rows:[{signerId:"row-one",signerName:"Payee One",amount:90000,currency:"TZS",signedAt:"2026-12-28T06:00:00.000Z"}]}})});
  });
  await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser-signed-in&sheet=PAY-test1234&emailSignToken=irpa-payment-authoriser.PAY-test1234");
- await expect(page.getByRole("button",{name:"Continue with selected authority"})).toBeVisible();
- await page.getByLabel("Access authority").selectOption("Executive Director");
- await page.getByRole("button",{name:"Continue with selected authority"}).click();
  await expect(page.getByRole("heading",{name:"Authoriser review — confidential Payment Sheet"})).toBeVisible();
  await expect(page.getByLabel("IRPA registered email")).toHaveCount(0);
  await expect(page.getByLabel("Password",{exact:true})).toHaveCount(0);
@@ -207,9 +202,6 @@ test("forwarded authoriser link refuses a different signed-in user without discl
  await page.getByLabel("IRPA registered email").fill(fixture.email);
  await page.getByLabel("Password",{exact:true}).fill(fixture.password);
  await page.getByRole("button",{name:"Sign in",exact:true}).click();
- await expect(page.getByRole("button",{name:"Continue with selected authority"})).toBeVisible();
- await page.getByLabel("Access authority").selectOption("Executive Director");
- await page.getByRole("button",{name:"Continue with selected authority"}).click();
  await expect(page.getByRole("heading",{name:"Authoriser review — confidential Payment Sheet"})).toBeVisible();
  await expect(page.getByRole("alert")).toContainText("different assigned authoriser account");
  await expect(page.getByText("Payee One",{exact:true})).toHaveCount(0);
@@ -265,4 +257,21 @@ test("replayed authoriser bearer invitation still requires authenticated sign-in
  await expect(page.getByLabel("IRPA registered email")).toBeVisible();
  expect(openRequests).toBe(0);
  await expect(page.getByText("Payee One")).toHaveCount(0);
+});
+
+
+test("an existing Finance Manager session is upgraded to the verified Executive Director authority for the ED invitation",async({page})=>{
+ await mockAccessAuthoritySession(page,{initialAuthorityRole:"Finance Manager"});
+ await page.addInitScript(()=>sessionStorage.setItem("irpaAccessAuthoritySessionId","fixture-access-session-finance-manager"));
+ let openAuthorization="";
+ await installSignedAuthoriserPdf(page);
+ await page.route("**/api/payment-sheets/PAY-test1234/authoriser/open",async route=>{
+  const headers=await route.request().allHeaders();
+  openAuthorization=headers["x-irpa-access-session"]||"";
+  return route.fulfill({status:200,contentType:"application/json",headers:{"cache-control":"no-store"},body:JSON.stringify({ok:true,authority:{capacity:"OFFICE_HOLDER"},task:{id:"PAY-test1234",title:"Field allowance",period:"December 2026",status:"IN_PROGRESS",rows:[{signerId:"row-one",signerName:"Payee One",amount:90000,currency:"TZS",signedAt:"2026-12-28T06:00:00.000Z"}]}})});
+ });
+ await page.goto("/tests/browser/payment-sheet-signing-harness.html?mode=authoriser-signed-in&sheet=PAY-test1234&emailSignToken=irpa-payment-authoriser.PAY-test1234");
+ await expect(page.getByRole("heading",{name:"Authoriser review — confidential Payment Sheet"})).toBeVisible();
+ await expect.poll(()=>openAuthorization,{message:"The authoriser open request must be made with the freshly verified Executive Director session."}).toBe("fixture-access-session-executive-director");
+ await expect(page.getByText("Payee One",{exact:true})).toBeVisible();
 });

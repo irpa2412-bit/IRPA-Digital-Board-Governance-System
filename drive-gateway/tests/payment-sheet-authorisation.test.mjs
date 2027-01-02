@@ -169,3 +169,73 @@ test("requester email lookup fails closed for ambiguous register email and inval
  const invalid=await resolveEmail("not-an-email");
  assert.equal(invalid.authorised,false);assert.equal(invalid.status,"NO_AUTHORISER");
 });
+
+
+test("the ED resolves through Employee Register authUid without confusing register UID with Firebase UID",async()=>{
+ const {resolve}=makeResolver({employees:[employee("PCU-ED-0001","Executive Director",{authUid:"ed-1"})]});
+ const result=await resolve(verifiedUser("ed-1"));
+ assert.equal(result.uid,"ed-1");
+ assert.equal(result.edUid,"PCU-ED-0001");
+ assert.equal(result.employeeRegisterUid,"PCU-ED-0001");
+ assert.equal(result.authorityRole,"Executive Director");
+});
+
+test("the ED resolves through an explicit Administrator-to-Employee link",async()=>{
+ const {resolve}=makeResolver({employees:[employee("PCU-ED-0001","Executive Director",{administratorUid:"ed-1"})]});
+ const result=await resolve(verifiedUser("ed-1"));
+ assert.equal(result.uid,"ed-1");
+ assert.equal(result.edUid,"PCU-ED-0001");
+ assert.equal(result.capacity,"OFFICE_HOLDER");
+});
+
+test("delegated authoriser uses the Firebase UID while delegation remains bound to Employee Register UID",async()=>{
+ const {resolve}=makeResolver({
+  employees:[
+   employee("PCU-ED-0001","Executive Director"),
+   employee("PCU-DIO-0002","Programme Officer",{authUid:"alternate-1"})
+  ],
+  delegations:[delegated({employeeUid:"PCU-DIO-0002",edUid:"PCU-ED-0001"})]
+ });
+ const result=await resolve(verifiedUser("alternate-1"));
+ assert.equal(result.uid,"alternate-1");
+ assert.equal(result.edUid,"PCU-ED-0001");
+ assert.equal(result.employeeRegisterUid,"PCU-DIO-0002");
+ assert.equal(result.authorityRole,"ED Delegate");
+});
+
+test("authoriser email assignment returns the linked Firebase UID, not the Employee Register identifier",async()=>{
+ const employees=[
+  employee("PCU-ED-0001","Executive Director",{administratorUid:"ed-1",email:"ed@example.org"}),
+  employee("PCU-DIO-0002","Programme Officer",{authUid:"alternate-1",email:"alternate@example.org"})
+ ];
+ const delegations=[delegated({employeeUid:"PCU-DIO-0002",edUid:"PCU-ED-0001"})];
+ const resolveEmail=createPaymentSheetAuthoriserEmailResolver({
+  getFirestoreAdminAccessToken:async()=>"token",
+  getFirestoreDocumentsByField:async(collection,field,value)=>{
+   const rows=collection==="employees"?employees:collection==="approverDelegations"?delegations:[];
+   return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+data.uid}));
+  },
+  firestoreDocumentToPlain:raw=>raw?.data||raw,now:()=>NOW
+ });
+ const ed=await resolveEmail("ed@example.org");
+ assert.equal(ed.authorised,true);assert.equal(ed.uid,"ed-1");assert.equal(ed.edUid,"PCU-ED-0001");
+ const delegate=await resolveEmail("alternate@example.org");
+ assert.equal(delegate.authorised,true);assert.equal(delegate.uid,"alternate-1");assert.equal(delegate.edUid,"PCU-ED-0001");
+});
+
+
+test("explicit linked ED office-holder takes precedence over a direct Finance Manager employee record", async () => {
+ const {resolve}=makeResolver({
+  employees:[
+   employee("PCU-FIN-0002","Finance Manager",{authUid:"ed-1"}),
+   employee("PCU-ED-0001","Executive Director",{administratorUid:"ed-1"})
+  ]
+ });
+ const result=await resolve(verifiedUser("ed-1"));
+ assert.equal(result.uid,"ed-1");
+ assert.equal(result.edUid,"PCU-ED-0001");
+ assert.equal(result.employeeRegisterUid,"PCU-ED-0001");
+ assert.equal(result.authorityRole,"Executive Director");
+ assert.equal(result.capacity,"OFFICE_HOLDER");
+ assert.equal(result.delegationId,null);
+});

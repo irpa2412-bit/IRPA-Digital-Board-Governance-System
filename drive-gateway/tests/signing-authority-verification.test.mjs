@@ -13,7 +13,7 @@ const activeAppointment=(title,uid=principal())=>firestoreDocument("employees/"+
   readableConfidentialityLevels:["L1","L2"],designatedL3:false
 });
 
-function makeVerifier({principalUid=principal(),adminProfile=null,linkedEmployees=[],directMembers=[],directEmployees=[],delegations=[],officeRecords=[]}={}){
+function makeVerifier({principalUid=principal(),adminProfile=null,linkedEmployees=[],directMembers=[],directEmployees=[],authUidEmployees=[],userUidEmployees=[],firebaseUidEmployees=[],delegations=[],officeRecords=[]}={}){
   const calls=[];
   const documentByPath=new Map([
     ["adminProfiles/"+principalUid,adminProfile],
@@ -30,6 +30,9 @@ function makeVerifier({principalUid=principal(),adminProfile=null,linkedEmployee
     calls.push({collection,field,value,limit});
     if(field==="uid"&&collection==="members")return directMembers.filter(row=>plain(row)?.uid===value);
     if(field==="uid"&&collection==="employees")return [...directEmployees,...officeRecords].filter(row=>plain(row)?.uid===value);
+    if(collection==="employees"&&field==="authUid"&&value===principalUid)return authUidEmployees.filter(row=>plain(row)?.authUid===value);
+    if(collection==="employees"&&field==="userUid"&&value===principalUid)return userUidEmployees.filter(row=>plain(row)?.userUid===value);
+    if(collection==="employees"&&field==="firebaseUid"&&value===principalUid)return firebaseUidEmployees.filter(row=>plain(row)?.firebaseUid===value);
     if(collection==="employees"&&field==="administratorUid"&&value===principalUid)return linkedEmployees;
     if(collection==="approverDelegations"&&field==="employeeUid"&&value===principalUid)return delegations;
     return[];
@@ -144,4 +147,56 @@ test("revoked, expired or out-of-scope delegation cannot establish the office ow
     const h=makeVerifier({principalUid:delegateUid,directEmployees:[delegate],delegations:[grant],officeRecords:[office]});
     await assert.rejects(()=>h.verify({}, {uid:delegateUid,token:"firebase-token"},"Executive Director"),error=>error.status===403);
   }
+});
+
+
+test("explicit Employee Register authUid link verifies the current ED appointment when uid is a PCU UID",async()=>{
+  const principalUid=principal();
+  const employeeUid="PCU-IRPA-ED-0001";
+  const employee=firestoreDocument("employees/ed-pcu-record",{
+    uid:employeeUid,authUid:principalUid,status:"Active",authorityStatus:"Current",
+    currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z"},
+    displayName:"Registered office identity",
+    readableConfidentialityLevels:["L1","L2"],designatedL3:false
+  });
+  const h=makeVerifier({principalUid,authUidEmployees:[employee]});
+  const result=await h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director");
+  assert.equal(result.verified,true);
+  assert.equal(result.authorityRole,"Executive Director");
+  assert.equal(result.authoritySourceCollection,"employees");
+  assert.equal(result.authoritySourceRecordId,"ed-pcu-record");
+  assert.equal(result.authorityAppointmentTitle,"Executive Director");
+  assert.equal(result.verificationMethod,"Authenticated Gateway Member/Employee Register Match");
+  assert.ok(h.calls.some(call=>call.collection==="employees"&&call.field==="authUid"&&call.value===principalUid));
+});
+
+test("explicit Employee Register userUid and firebaseUid links are supported without email matching",async()=>{
+  for(const field of ["userUid","firebaseUid"]){
+    const principalUid=principal();
+    const employee=firestoreDocument("employees/linked-"+field,{
+      uid:"PCU-IRPA-0007",[field]:principalUid,status:"Active",authorityStatus:"Current",
+      currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z"}
+    });
+    const h=makeVerifier({principalUid,[field==="userUid"?"userUidEmployees":"firebaseUidEmployees"]:[employee]});
+    const result=await h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director");
+    assert.equal(result.verified,true,field+" must resolve from the explicit Firebase UID link");
+    assert.equal(result.authoritySourceRecordId,"linked-"+field);
+    assert.ok(h.calls.some(call=>call.collection==="employees"&&call.field===field&&call.value===principalUid));
+  }
+});
+
+
+test("top-level institutionalDesignation is verified when an active Employee Register record has no nested appointment object",async()=>{
+  const principalUid=principal();
+  const employee=firestoreDocument("employees/ed-designation-only",{
+    uid:"PCU-IRPA-ED-0001",authUid:principalUid,status:"Active",authorityStatus:"Current",
+    institutionalDesignation:"Executive Director",
+    displayName:"Registered office identity"
+  });
+  const h=makeVerifier({principalUid,authUidEmployees:[employee]});
+  const result=await h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director");
+  assert.equal(result.verified,true);
+  assert.equal(result.authoritySourceRecordId,"ed-designation-only");
+  assert.equal(result.authorityRole,"Executive Director");
+  assert.equal(result.authorityAppointmentTitle,"Executive Director");
 });

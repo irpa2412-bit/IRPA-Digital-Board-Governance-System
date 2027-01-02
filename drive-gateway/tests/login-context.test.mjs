@@ -152,3 +152,166 @@ test("login context route rejects non-POST methods", async () => {
   const response = await route(new Request("https://gateway.test/api/auth/login-context", { method: "GET" }), {});
   assert.equal(response.status, 405);
 });
+
+
+test("login context resolves Employee Register records through an explicit authUid when uid is an institutional identifier", () => {
+  const result = buildAuthenticatedLoginContext({
+    uid: "firebase-ed-uid", email: "daniel@example.test",
+    employeeDocuments: [document("employees/ed-pcu-record", {
+      uid: "PCU-IRPA-ED-0001", authUid: "firebase-ed-uid", status: "Active",
+      role: "Executive Director"
+    })],
+    toPlain: plain
+  });
+  assert.equal(result.employee.uid, "PCU-IRPA-ED-0001");
+  assert.equal(result.identityResolution, "UID");
+  assert.ok(result.authorities.some(item => item.role === "Executive Director" && item.source === "Employee Register"));
+});
+
+test("login context recognises an explicit Administrator-to-Employee identity link", () => {
+  const result = buildAuthenticatedLoginContext({
+    uid: "firebase-admin-uid", email: "daniel@example.test",
+    adminDocument: document("adminProfiles/firebase-admin-uid", { active: true }),
+    employeeDocuments: [document("employees/ed-pcu-record", {
+      uid: "PCU-IRPA-ED-0001", administratorUid: "firebase-admin-uid", status: "Active",
+      role: "Executive Director"
+    })],
+    toPlain: plain
+  });
+  assert.equal(result.identityResolution, "ADMINISTRATOR_LINK");
+  assert.equal(result.employee.uid, "PCU-IRPA-ED-0001");
+  assert.ok(result.authorities.some(item => item.role === "Executive Director" && item.source === "Employee Register"));
+});
+
+test("login context route queries Employee Register authUid and userUid identity links", async () => {
+  const calls = [];
+  const route = createLoginContextRoute({
+    authenticateFirebaseRequest: async () => ({ user_id: "firebase-ed-uid", email: "daniel@example.test" }),
+    getFirestoreAdminAccessToken: async () => "server-token",
+    getFirestoreDocument: async (_env, path) => path === "adminProfiles/firebase-ed-uid"
+      ? document("adminProfiles/firebase-ed-uid", { active: false }) : null,
+    getFirestoreDocumentsByField: async (_env, collection, field, value) => {
+      calls.push({ collection, field, value });
+      if (collection === "employees" && field === "authUid" && value === "firebase-ed-uid")
+        return [document("employees/ed-pcu-record", { uid: "PCU-IRPA-ED-0001", authUid: "firebase-ed-uid", status: "Active", role: "Executive Director" })];
+      return [];
+    },
+    firestoreDocumentToPlain: plain,
+    json: (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }),
+    corsHeaders: () => ({})
+  });
+  const response = await route(new Request("https://gateway.test/api/auth/login-context", { method: "POST" }), {});
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.identityResolution, "UID");
+  assert.equal(body.employee.uid, "PCU-IRPA-ED-0001");
+  assert.ok(body.authorities.some(item => item.role === "Executive Director" && item.source === "Employee Register"));
+  assert.ok(calls.some(item => item.field === "authUid" && item.value === "firebase-ed-uid"));
+});
+
+
+test("login context retains an explicit linked ED appointment alongside a direct Finance Manager record", () => {
+  const result = buildAuthenticatedLoginContext({
+    uid: "firebase-ed-uid", email: "daniel@example.test",
+    adminDocument: document("adminProfiles/firebase-ed-uid", { active: true }),
+    employeeDocuments: [
+      document("employees/finance-record", {
+        uid: "firebase-ed-uid", status: "Active", role: "Finance Manager"
+      }),
+      document("employees/ed-pcu-record", {
+        uid: "PCU-IRPA-ED-0001", administratorUid: "firebase-ed-uid", status: "Active",
+        currentAppointment: { title: "Executive Director", current: true, effectiveFrom: "2026-01-01" }
+      })
+    ],
+    toPlain: plain
+  });
+  assert.equal(result.identityResolution, "ADMINISTRATOR_LINK");
+  assert.equal(result.employee.id, "ed-pcu-record");
+  assert.ok(result.authorities.some(item => item.role === "Finance Manager" && item.source === "Employee Register"));
+  assert.ok(result.authorities.some(item => item.role === "Executive Director" && item.source === "Employee Register"));
+});
+
+test("login context route queries an explicit ED administrator link even when a direct Finance record exists", async () => {
+  const calls = [];
+  const route = createLoginContextRoute({
+    authenticateFirebaseRequest: async () => ({ user_id: "firebase-ed-uid", email: "daniel@example.test" }),
+    getFirestoreAdminAccessToken: async () => "server-token",
+    getFirestoreDocument: async (_env, path) => {
+      if (path === "adminProfiles/firebase-ed-uid") return document("adminProfiles/firebase-ed-uid", { active: true });
+      if (path === "employees/firebase-ed-uid") return document("employees/firebase-ed-uid", {
+        uid: "firebase-ed-uid", status: "Active", role: "Finance Manager"
+      });
+      return null;
+    },
+    getFirestoreDocumentsByField: async (_env, collection, field, value) => {
+      calls.push({ collection, field, value });
+      if (collection === "employees" && field === "administratorUid") return [document("employees/ed-pcu-record", {
+        uid: "PCU-IRPA-ED-0001", administratorUid: "firebase-ed-uid", status: "Active",
+        currentAppointment: { title: "Executive Director", current: true, effectiveFrom: "2026-01-01" }
+      })];
+      return [];
+    },
+    firestoreDocumentToPlain: plain,
+    json: (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }),
+    corsHeaders: () => ({})
+  });
+  const response = await route(new Request("https://gateway.test/api/auth/login-context", { method: "POST" }), {});
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.identityResolution, "ADMINISTRATOR_LINK");
+  assert.equal(body.employee.id, "ed-pcu-record");
+  assert.ok(body.authorities.some(item => item.role === "Executive Director" && item.source === "Employee Register"));
+  assert.ok(calls.some(item => item.field === "administratorUid"));
+});
+
+
+test("login context exposes top-level institutionalDesignation as an Employee Register authority", () => {
+  const result = buildAuthenticatedLoginContext({
+    uid: "firebase-ed-uid", email: "daniel@example.test",
+    employeeDocuments: [document("employees/ed-pcu-record", {
+      uid: "PCU-IRPA-ED-0001", authUid: "firebase-ed-uid", status: "Active",
+      fullName: "Mr. Daniel E. Mollel", institutionalDesignation: "Executive Director"
+    })],
+    toPlain: plain
+  });
+  assert.equal(result.employee.fullName, "Mr. Daniel E. Mollel");
+  assert.ok(result.authorities.some(item =>
+    item.role === "Executive Director" && item.source === "Employee Register" && item.active === true
+  ));
+});
+
+test("login context exposes the institutionalDesignation on the current Employee Register appointment", () => {
+  const result = buildAuthenticatedLoginContext({
+    uid: "firebase-ed-uid", email: "daniel@example.test",
+    employeeDocuments: [document("employees/ed-pcu-record", {
+      uid: "PCU-IRPA-ED-0001", authUid: "firebase-ed-uid", status: "Active",
+      fullName: "Mr. Daniel E. Mollel",
+      currentAppointment: {
+        current: true,
+        institutionalDesignation: "Executive Director",
+        effectiveFrom: "2026-01-01",
+        effectiveTo: "2027-12-31"
+      }
+    })],
+    toPlain: plain
+  });
+  assert.equal(result.employee.id, "ed-pcu-record");
+  assert.ok(result.authorities.some(item =>
+    item.role === "Executive Director" && item.source === "Employee Register" && item.active === true
+  ));
+});
+
+test("login context does not expose a historical institutional designation as a current Employee Register authority", () => {
+  const result = buildAuthenticatedLoginContext({
+    uid: "firebase-ed-uid", email: "daniel@example.test",
+    employeeDocuments: [document("employees/employee-history", {
+      uid: "firebase-ed-uid", status: "Active",
+      appointments: [{ current: false, institutionalDesignation: "Executive Director" }]
+    })],
+    toPlain: plain
+  });
+  assert.equal(result.employee.id, "employee-history");
+  assert.equal(result.authorities.some(item =>
+    item.role === "Executive Director" && item.source === "Employee Register"
+  ), false);
+});
