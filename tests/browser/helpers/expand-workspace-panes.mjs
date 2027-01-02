@@ -239,7 +239,31 @@ export async function expandAllWorkspacePanes(page) {
       return {
         button: { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left, width: rect.width, height: rect.height },
         viewport: { width: window.innerWidth, height: window.innerHeight, scrollY: window.scrollY },
-        mainArea: mainRect ? { top: mainRect.top, bottom: mainRect.bottom, scrollTop: mainArea.scrollTop, clientHeight: mainArea.clientHeight, scrollHeight: mainArea.scrollHeight } : null
+        mainArea: mainRect ? { top: mainRect.top, bottom: mainRect.bottom, scrollTop: mainArea.scrollTop, clientHeight: mainArea.clientHeight, scrollHeight: mainArea.scrollHeight } : null,
+        clippingAncestors: (() => {
+          const ancestors = [];
+          let parent = element.parentElement;
+          while (parent) {
+            const style = window.getComputedStyle(parent);
+            const rect = parent.getBoundingClientRect();
+            ancestors.push({
+              tag: parent.tagName,
+              id: parent.id || null,
+              className: typeof parent.className === "string" ? parent.className : null,
+              overflowX: style.overflowX,
+              overflowY: style.overflowY,
+              position: style.position,
+              display: style.display,
+              visibility: style.visibility,
+              opacity: style.opacity,
+              rect: { top: rect.top, right: rect.right, bottom: rect.bottom, left: rect.left, width: rect.width, height: rect.height },
+              client: { width: parent.clientWidth, height: parent.clientHeight },
+              scroll: { width: parent.scrollWidth, height: parent.scrollHeight }
+            });
+            parent = parent.parentElement;
+          }
+          return ancestors;
+        })()
       };
     });
     if (!fullyInViewport) {
