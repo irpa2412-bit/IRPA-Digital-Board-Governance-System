@@ -472,7 +472,7 @@ test("direct push with no merged PR associated with its commit fails closed", as
 
 test("linked blanket authorization is verified against the repository owner's original GitHub comment", async () => {
   const commentUrl = "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1734#issuecomment-8310565326";
-  const ownerBody = "BLANKET OWNER AUTHORIZATION — 72-HOUR IRPA-DBGS PORTAL REPAIR WINDOW\\n\\nThis authorization applies to PRs #1734, #1735 and #1745, including affected portals.";
+  const ownerBody = "BLANKET OWNER AUTHORIZATION — 72-HOUR IRPA-DBGS PORTAL REPAIR WINDOW\n\nThis authorization applies to PRs #1734, #1735 and #1745, including affected portals.";
   const calls = [];
   const approval = await findOwnerMaintenanceApprovalForEvent({
     event: { pull_request: { number: 1800, body: "Owner authorization reference: " + commentUrl } },
@@ -502,7 +502,7 @@ test("linked blanket authorization is verified against the repository owner's or
 
 test("linked blanket authorization fails closed for a non-owner comment or foreign repository URL", async () => {
   const commentUrl = "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1734#issuecomment-8310565326";
-  const ownerBody = "BLANKET OWNER AUTHORIZATION\\nThis authorization applies to PRs #1734, #1735 and #1745.";
+  const ownerBody = "BLANKET OWNER AUTHORIZATION\nThis authorization applies to PRs #1734, #1735 and #1745.";
   const run = async (login, url) => findOwnerMaintenanceApprovalForEvent({
     event: { pull_request: { number: 1800, body: "Owner authorization reference: " + url } },
     repository: "irpa2412-bit/IRPA-Digital-Board-Governance-System",
