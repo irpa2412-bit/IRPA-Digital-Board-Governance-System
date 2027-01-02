@@ -162,7 +162,7 @@ test("explicit Employee Register authUid link verifies the current ED appointmen
   const employeeUid="PCU-IRPA-ED-0001";
   const employee=firestoreDocument("employees/ed-pcu-record",{
     uid:employeeUid,authUid:principalUid,status:"Active",authorityStatus:"Current",
-    currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z"},
+    currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z",positionUid:"IRPA-PCU-POS-ED-TEST"},
     displayName:"Registered office identity",
     readableConfidentialityLevels:["L1","L2"],designatedL3:false
   });
@@ -193,7 +193,7 @@ test("explicit Employee Register userUid and firebaseUid links are supported wit
 });
 
 
-test("top-level institutionalDesignation is verified when an active Employee Register record has no nested appointment object",async()=>{
+test("ED title without a current appointment linked to the permanent PCU Position UID is rejected",async()=>{
   const principalUid=principal();
   const employee=firestoreDocument("employees/ed-designation-only",{
     uid:"PCU-IRPA-ED-0001",authUid:principalUid,status:"Active",authorityStatus:"Current",
@@ -201,11 +201,8 @@ test("top-level institutionalDesignation is verified when an active Employee Reg
     displayName:"Registered office identity"
   });
   const h=makeVerifier({principalUid,authUidEmployees:[employee]});
-  const result=await h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director");
-  assert.equal(result.verified,true);
-  assert.equal(result.authoritySourceRecordId,"ed-designation-only");
-  assert.equal(result.authorityRole,"Executive Director");
-  assert.equal(result.authorityAppointmentTitle,"Executive Director");
+  await assert.rejects(()=>h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director"),
+    error=>error.code==="ED_SYSTEM_OWNER_IDENTITY_UNLINKED");
 });
 
 
