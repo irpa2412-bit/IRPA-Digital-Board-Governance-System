@@ -41,19 +41,18 @@ const endDate = value => {
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return new Date(raw + "T23:59:59.999Z");
   return date(value);
 };
-function appointmentOf(row) {
+function appointmentOf(row, now = new Date()) {
   const appointment = row?.currentAppointment && typeof row.currentAppointment === "object"
     ? row.currentAppointment : row;
   const title = appointment.title || appointment.position || appointment.designation || appointment.institutionalDesignation || row?.role || row?.position || "";
   const start = date(appointment.effectiveFrom || appointment.startDate || row?.appointmentStartDate || row?.startDate);
   const end = endDate(appointment.effectiveTo || appointment.endDate || row?.appointmentEndDate || row?.endDate);
-  const now = new Date();
   const current = appointment.current === false || row?.appointmentCurrent === false ? false :
     !!start && start <= now && (!end || end >= now);
   return { title: String(title), current, start, end, positionUid:String(appointment.positionUid||row?.positionUid||"").trim() };
 }
-function isPermanentEdOfficeHolder(row,position){
- const appointment=appointmentOf(row);
+function isPermanentEdOfficeHolder(row,position,now=new Date()){
+ const appointment=appointmentOf(row,now);
  return Boolean(position&&active(row)&&appointment.current&&norm(appointment.title)==="executivedirector"&&appointment.positionUid===String(position.positionUid||"").trim());
 }
 function delegationFor(row, portal, docType, now, delegations = INSTITUTIONAL_APPROVER_DELEGATIONS) {
@@ -109,15 +108,15 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
       String(row.recordOrigin || "PRODUCTION").toUpperCase() !== "TRIAL" &&
       row.trialData !== true && row.isTrial !== true)
     .map(row => [String(row.uid),row])).values()];
-  const currentExecutiveDirectorUids = rows.filter(row => isPermanentEdOfficeHolder(row,edPosition)).map(row => String(row.uid));
+  const currentExecutiveDirectorUids = rows.filter(row => isPermanentEdOfficeHolder(row,edPosition,now)).map(row => String(row.uid));
   delegations = delegations.filter(item => item.edUid && currentExecutiveDirectorUids.includes(String(item.edUid)));
   const isInternalOversightDirector = row => ["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(norm(appointmentOf(row).title));
-  const requesterIsExecutiveDirector = rows.some(row => String(row.uid) === String(requesterId || "") && isPermanentEdOfficeHolder(row,edPosition));
+  const requesterIsExecutiveDirector = rows.some(row => ([row.uid,row.authUid,row.userUid,row.firebaseUid,row.administratorUid,row.adminUid,row.linkedAdministratorUid].some(value=>String(value||"")===String(requesterId||""))) && isPermanentEdOfficeHolder(row,edPosition,now));
   const activeInternalOversightDirectorExists = rows.some(row => active(row) && appointmentOf(row).current && isInternalOversightDirector(row));
   const resolved = [];
   for (const row of rows) {
     const appointment = appointmentOf(row);
-    const isExecutiveDirector = isPermanentEdOfficeHolder(row,edPosition);
+    const isExecutiveDirector = isPermanentEdOfficeHolder(row,edPosition,now);
     // ED management authority is inherent in the current ED appointment. Other
     // employees retain every existing eligibility flag and restriction.
     if (!active(row) || (!isExecutiveDirector && (row.documentApprovalAvailable === false || row.approvalEligible === false))) continue;
@@ -228,23 +227,24 @@ export async function canInitiate({ portal, docType, employeeId, deps, env = {},
       String(row.recordOrigin || "PRODUCTION").toUpperCase() !== "TRIAL" &&
       row.trialData !== true && row.isTrial !== true)
     .map(row => [String(row.uid),row])).values()];
-  const employee = rows.find(row => String(row.uid) === uid);
+  const employee = rows.find(row => [row.uid,row.authUid,row.userUid,row.firebaseUid,row.administratorUid,row.adminUid,row.linkedAdministratorUid].some(value=>String(value||"")===uid));
+  const employeeRegisterUid=String(employee?.uid||uid);
   // Initiation is distinct from approval. Owner-granted INITIATOR authority
   // must not be suppressed by approval-only eligibility flags.
   if (!employee || !active(employee) || hasOnlyBoardSecretaryAppointment(employee, now))
-    return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"INITIATOR_NOT_ELIGIBLE"};
+    return {allowed:false,employeeUid:employeeRegisterUid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"INITIATOR_NOT_ELIGIBLE"};
   const appointments = currentAppointmentRows(employee, now);
-  if (!appointments.length) return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"CURRENT_APPOINTMENT_REQUIRED"};
+  if (!appointments.length) return {allowed:false,employeeUid:employeeRegisterUid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"CURRENT_APPOINTMENT_REQUIRED"};
   // The Executive Director may initiate on the strength of the current ED appointment.
-  const hasEdAppointment = isPermanentEdOfficeHolder(employee,edPosition);
-  if (hasEdAppointment) return {allowed:true,employeeUid:uid,grantId:null,appointmentTitle:"Executive Director",ruleVersion:INITIATOR_RULE_VERSION};
+  const hasEdAppointment = isPermanentEdOfficeHolder(employee,edPosition,now);
+  if (hasEdAppointment) return {allowed:true,employeeUid:employeeRegisterUid,grantId:null,appointmentTitle:"Executive Director",ruleVersion:INITIATOR_RULE_VERSION};
   if (!Array.isArray(delegations)) {
     const stored = await deps.getFirestoreDocumentsByField(env,"approverDelegations","status","ACTIVE",token,500).catch(() => []);
     delegations = stored.map(deps.firestoreDocumentToPlain).filter(Boolean);
   }
-  const grant = initiatorGrantFor(employee,scope,type,now,delegations);
-  if (!grant) return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"ACTIVE_INITIATOR_GRANT_REQUIRED"};
-  return {allowed:true,employeeUid:uid,grantId:grant.id || null,appointmentTitle:appointments[0].title || appointments[0].position || "",ruleVersion:INITIATOR_RULE_VERSION};
+  const grant = initiatorGrantFor({...employee,uid:employeeRegisterUid},scope,type,now,delegations);
+  if (!grant) return {allowed:false,employeeUid:employeeRegisterUid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"ACTIVE_INITIATOR_GRANT_REQUIRED"};
+  return {allowed:true,employeeUid:employeeRegisterUid,grantId:grant.id || null,appointmentTitle:appointments[0].title || appointments[0].position || "",ruleVersion:INITIATOR_RULE_VERSION};
 }
 
 export async function assertInitiatorEligible(args) {
