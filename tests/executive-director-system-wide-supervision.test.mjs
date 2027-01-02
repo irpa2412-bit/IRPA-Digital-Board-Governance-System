@@ -122,3 +122,23 @@ test("Board Secretary inspection routes are role-bound and read-only; Executive 
  assert.match(app,/Return to \{supervisionViewAuthority==="Board Secretary"\?"Board Secretary":"Executive Director"} Oversight/);
  assert.match(app,/Read-only Board governance inspection/);
 });
+
+
+test("permanent ED system-owner session exposes system administration without impersonating Administrator",async()=>{
+ const app=await read("src/App.jsx");
+ const data=await read("src/firebase/data.js");
+ assert.match(app,/getAccessAuthoritySession/);
+ assert.match(app,/session\?\.authorityRole==="Executive Director"&&session\?\.authoritySystemOwner===true/);
+ assert.match(app,/const systemOwnerAdministrator=selectedAuthority==="Executive Director"&&verifiedSystemOwner/);
+ for(const module of ["Settings","Department and Archive Registry","Department Portal Builder","External Auditor Portal","Auditors & Special Invitees","Induction Applications"])
+  assert.ok(app.includes('"'+module+'"'),module+" must be exposed to the ED system-owner workspace");
+ assert.match(app,/active==="Settings"&&<Settings admin=\{sessionAdministrator\|\|systemOwnerAdministrator\}/);
+ assert.match(app,/active==="Department Portal Builder"&&\(sessionAdministrator\|\|systemOwnerAdministrator\)/);
+ assert.match(data,/session\?\.authoritySystemOwner/);
+});
+
+test("system-owner administration does not convert ED Finance supervision into Finance staff administration",async()=>{
+ const app=await read("src/App.jsx");
+ assert.match(app,/FinancePortfolio profile=\{profile\} employee=\{employee\} isAdmin=\{sessionAdministrator\} readOnlyAccess=\{\["Executive Director","Director Internal Oversight","Internal Oversight Director"\]\.includes\(selectedAuthority\)\}/);
+ assert.match(app,/const systemOwnerAdministrator=selectedAuthority==="Executive Director"&&verifiedSystemOwner/);
+});
