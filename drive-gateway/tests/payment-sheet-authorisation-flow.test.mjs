@@ -1040,7 +1040,13 @@ test("requester to ED authorisation to Finance dashboard completes as one TRIAL 
  assert.equal(beforeDecision.authoriserLinkDeliveryStatus,"SENT");
  assert.equal(beforeDecision.signers[0].authoriserNotice.status,"SENT");
  assert.equal(beforeDecision.signers[1].authoriserNotice.status,"NOT_SENT");
- await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+ const edActor={uid:"ed-1",email:"ed@example.org",emailVerified:true};
+ const declarationAccepted=await service.acceptAuthoriserAccessDeclaration({
+  id:ID,actor:edActor,authority,
+  declaration:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT}
+ });
+ assert.equal(declarationAccepted.accepted,true);
+ await service.authoriseRows({id:ID,actor:edActor,authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
  const tasks=await service.financeTasks({actor:{uid:"finance-1"}});
  assert.equal(tasks.length,1);
  assert.equal(tasks[0].id,ID);
