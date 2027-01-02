@@ -231,3 +231,34 @@ test("server refuses self-approval",async()=>{
  const deps=resolverDeps([ed]);
  await assert.rejects(()=>assertApproverEligible({portal:"FINANCE",docType:"INVOICE",requesterId:"ed-1",approverId:"ed-1",deps}),error=>error.status===403&&error.code==="APPROVER_NOT_ELIGIBLE");
 });
+
+test("Finance & Administration department receives ALL_DOCUMENTS initiation across issuance portals",async()=>{
+ const staff=employee("finance-staff","Finance Officer",{department:"Finance & Administration"});
+ for(const portal of ["DOCUMENTS","FINANCE","PROCUREMENT"]){
+  for(const docType of ["PROCUREMENT_REQUEST","RFQ","PURCHASE_ORDER","INVOICE","CASH_RECEIPT","PAYMENT_VOUCHER","EXPENSE_CLAIM"]){
+   const result=await canInitiate({portal,docType,employeeId:"finance-staff",deps:resolverDeps([staff]),now:new Date("2026-12-19T00:00:00Z"),delegations:[]});
+   assert.equal(result.allowed,true,portal+" "+docType);
+   assert.equal(result.documentScope,"ALL_DOCUMENTS");
+   assert.equal(result.departmentScope,"FINANCE_ADMINISTRATION");
+  }
+ }
+});
+test("Internal Oversight department receives ALL_DOCUMENTS initiation across issuance portals",async()=>{
+ const staff=employee("oversight-staff","Oversight Officer",{department:"Internal Oversight Department"});
+ for(const portal of ["DOCUMENTS","FINANCE","PROCUREMENT"]){
+  for(const docType of ["PROCUREMENT_REQUEST","RFQ","PURCHASE_ORDER","INVOICE","CASH_RECEIPT","PAYMENT_VOUCHER","EXPENSE_CLAIM"]){
+   const result=await canInitiate({portal,docType,employeeId:"oversight-staff",deps:resolverDeps([staff]),now:new Date("2026-12-19T00:00:00Z"),delegations:[]});
+   assert.equal(result.allowed,true,portal+" "+docType);
+   assert.equal(result.documentScope,"ALL_DOCUMENTS");
+   assert.equal(result.departmentScope,"INTERNAL_OVERSIGHT");
+  }
+ }
+});
+test("department-wide initiation does not grant authority to inactive or Board Secretary-only staff",async()=>{
+ const inactiveFinance=employee("inactive-finance","Finance Officer",{department:"Finance & Administration",status:"Inactive"});
+ const secretary=employee("secretary","Board Secretary",{department:"Internal Oversight Department"});
+ for(const staff of [inactiveFinance,secretary]){
+  const result=await canInitiate({portal:"DOCUMENTS",docType:"INVOICE",employeeId:staff.uid,deps:resolverDeps([staff]),now:new Date("2026-12-19T00:00:00Z"),delegations:[]});
+  assert.equal(result.allowed,false);
+ }
+});
