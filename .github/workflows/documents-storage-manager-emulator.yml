@@ -1,0 +1,43 @@
+name: Documents Storage Manager Firestore Emulator Tests
+
+on:
+  pull_request:
+    paths:
+      - "drive-gateway/src/documentsStorageManager.mjs"
+      - "drive-gateway/tests/documents-storage-manager.test.mjs"
+      - "drive-gateway/tests/documents-storage-manager-emulator.test.mjs"
+      - "src/pages/DocumentsStorageManager.jsx"
+      - "src/firebase/documentLifecycle.js"
+      - ".github/workflows/documents-storage-manager-emulator.yml"
+  push:
+    branches: [main]
+    paths:
+      - "drive-gateway/src/documentsStorageManager.mjs"
+      - "drive-gateway/tests/documents-storage-manager.test.mjs"
+      - "drive-gateway/tests/documents-storage-manager-emulator.test.mjs"
+      - "src/pages/DocumentsStorageManager.jsx"
+      - "src/firebase/documentLifecycle.js"
+      - ".github/workflows/documents-storage-manager-emulator.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  documents-storage-manager-emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GCLOUD_PROJECT: demo-irpa-storage-manager
+      FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install repository dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run isolated Firestore emulator contract
+        run: npx firebase emulators:exec --project demo-irpa-storage-manager --only firestore "node --test drive-gateway/tests/documents-storage-manager-emulator.test.mjs"
+      - name: Run complete storage-manager fixture tests
+        run: node --test drive-gateway/tests/documents-storage-manager.test.mjs
