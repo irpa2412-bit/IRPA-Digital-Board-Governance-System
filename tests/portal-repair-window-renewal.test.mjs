@@ -5,6 +5,22 @@ import fs from "node:fs";
 const registry = JSON.parse(fs.readFileSync(new URL("../docs/portal-protection/portal-register.json", import.meta.url), "utf8"));
 const names = Object.keys(registry.portals);
 
+
+test("blanket owner authorization resolves every explicitly listed PR and rejects malformed lists", () => {
+  const body = [
+    "BLANKET OWNER AUTHORIZATION — 72-HOUR IRPA-DBGS PORTAL REPAIR WINDOW",
+    "",
+    "This authorization applies to PRs #1734, #1735 and #1745, including affected portals."
+  ].join("\\n");
+  assert.deepEqual(parseOwnerRenewalCommand(body, names), {
+    kind: "blanket",
+    prNumbers: [1734, 1735, 1745],
+    reason: "Owner-authorized 72-hour repair window for the listed in-progress IRPA-DBGS PRs."
+  });
+  assert.equal(parseOwnerRenewalCommand("BLANKET OWNER AUTHORIZATION\\nThis authorization applies to PRs #1734 only.", names), null);
+  assert.equal(parseOwnerRenewalCommand("BLANKET OWNER AUTHORIZATION\\nThis authorization applies to PRs #1734 and #1734.", names), null);
+});
+
 test("APPROVE command binds the exact PR number and preserves the full reason", () => {
   assert.deepEqual(parseOwnerRenewalCommand("APPROVE 845 renew the Meeting Portal window", names), {
     kind: "approve", prNumber: 845, reason: "renew the Meeting Portal window"
@@ -42,6 +58,8 @@ test("renewal workflow is owner-only, PR-scoped, 72 hours and records the exact 
   assert.ok(workflow.includes("record.renewals"));
   assert.ok(workflow.includes("docs/approvals.md"));
   assert.ok(workflow.includes("multi-portal PRs cannot be renewed"));
+  assert.ok(workflow.includes("Apply blanket owner authorization to each affected portal on each listed PR"));
+  assert.ok(workflow.includes("BLANKET OWNER AUTHORIZATION"));
   assert.ok(workflow.includes("Renewal commands must be posted on a pull request"));
   const template = fs.readFileSync(new URL("../.github/pull_request_template.md", import.meta.url), "utf8");
   assert.ok(template.includes("Adapter-only boundary"));
