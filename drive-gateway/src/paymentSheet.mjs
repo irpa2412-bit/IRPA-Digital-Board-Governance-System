@@ -987,24 +987,15 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
         await persistDispatchProgress();
         return delivery;
       });
-      const ownerTask=(async()=>{
-        if(record.ownerCollectionLinkStatus==="SENT")return;
-        try{
-          const sent=await sendLink({email:record.ownerCollectionEmail,link:ownerLink,kind:"owner"});
-          if(sent?.accepted!==true)throw new Error("Payment-sheet owner email was not accepted by SMTP.");
-          record.ownerCollectionLinkSentAt=now().toISOString();record.ownerCollectionLinkStatus="SENT";
-        }catch(error){
-          record.ownerCollectionLinkStatus="FAILED";
-          await appendAudit(record,{event:"PAYMENT_OWNER_COLLECTION_LINK_FAILED",at:now().toISOString(),code:String(error?.code||"MAIL_DELIVERY_FAILED")});
-        }
-        await persistDispatchProgress();
-      })();
+      // The requester is not an initial recipient. The signed payee copy returns through
+      // the requester inbox and requester-notice email after the payee completes signing.
+      record.ownerCollectionLinkStatus="NOT_SENT";
       const authoriserTask=(async()=>{record.authoriserLinkDeliveryStatus=record.authoriserStatus==="ASSIGNED"?"NOT_SENT":"NOT_ASSIGNED";await persistDispatchProgress();})();
-       const [deliveries]=await Promise.all([Promise.all(signerTasks),ownerTask,authoriserTask]);
-      record.status=record.signers.every(row=>row.invitationStatus==="SENT")&&record.ownerCollectionLinkStatus==="SENT"?"INVITATIONS_SENT":"INVITATION_FAILURE";
-      await appendAudit(record,{event:"PAYMENT_SHEET_INVITATIONS_DISPATCHED",actorUid:String(actor.uid),at:now().toISOString(),deliveries:deliveries.map(({signerId,status})=>({signerId,status})),ownerLinkStatus:record.ownerCollectionLinkStatus||"NOT_SENT",authoriserLinkStatus:record.authoriserLinkDeliveryStatus||"NOT_SENT",retry:retrying,signingMode:"PARALLEL"});
+      const [deliveries]=await Promise.all([Promise.all(signerTasks),authoriserTask]);
+      record.status=record.signers.every(row=>row.invitationStatus==="SENT")?"INVITATIONS_SENT":"INVITATION_FAILURE";
+      await appendAudit(record,{event:"PAYMENT_SHEET_INVITATIONS_DISPATCHED",actorUid:String(actor.uid),at:now().toISOString(),deliveries:deliveries.map(({signerId,status})=>({signerId,status})),ownerLinkStatus:"NOT_SENT",authoriserLinkStatus:record.authoriserLinkDeliveryStatus||"NOT_SENT",retry:retrying,signingMode:"PARALLEL"});
       await saveRecord(record);
-      return {id,status:record.status,signers:deliveries,ownerCollectionLinkStatus:record.ownerCollectionLinkStatus,authoriserLinkStatus:record.authoriserLinkDeliveryStatus,signingMode:"PARALLEL"};
+      return {id,status:record.status,signers:deliveries,ownerCollectionLinkStatus:"NOT_SENT",authoriserLinkStatus:record.authoriserLinkDeliveryStatus,signingMode:"PARALLEL"};
     },
     async replaceSignerInvitation({id,signerId,actor,sendLink,appUrl}) {
       const record=await getRecord(id),uid=String(actor?.uid||"");

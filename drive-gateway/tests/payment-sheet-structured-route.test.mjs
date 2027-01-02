@@ -43,9 +43,9 @@ test("an unassigned authoriser never blocks payee invitations",async()=>{
  }),ctx);
  assert.equal(terms.status,200);
  const sent=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+created.id+"/send",{method:"POST"}),ctx);
- assert.equal(sent.status,200,"payee and payer links are sent without a delegated authoriser");
+ assert.equal(sent.status,200,"payee-only invitations are sent without a delegated authoriser");
  assert.equal(mail.filter(item=>item.kind==="signer").length,1);
- assert.equal(mail.filter(item=>item.kind==="owner").length,1);
+ assert.equal(mail.filter(item=>item.kind==="owner").length,0,"the requester receives no initial owner invitation");
  assert.equal(mail.some(item=>item.kind==="authoriser"||item.kind==="payment-sheet-signed-row-authoriser-notice"),false);
 });
 test("IT Specialist creates and sends, signer uses existing email-link flow, and authoriser decides per row",async()=>{
@@ -113,7 +113,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",
   paymentSheetDeclaration,
   signers:[
-   {email:"requester@example.org",paymentMethod:"bank_account",dailyAmountMinorUnits:3000000,days:3},
+   {email:"one@example.org",paymentMethod:"bank_account",dailyAmountMinorUnits:3000000,days:3},
    {email:"two@example.org",paymentMethod:"bank_account",dailyAmountMinorUnits:5000000,days:2}
   ]
  }});
@@ -135,9 +135,11 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const dispatchStartedAt=performance.now();
  const sent=await call("/api/payment-sheets/"+sheetId+"/send",{method:"POST"});
  assert.equal(sent.status,200);
- assertUnder45Seconds("parallel payee and owner link dispatch",dispatchStartedAt);
+ assertUnder45Seconds("parallel payee invitation dispatch",dispatchStartedAt);
  assert.equal(mail.filter(item=>item.kind==="signer").length,2);
- assert.equal(mail.filter(item=>item.kind==="owner").length,1);
+ assert.deepEqual(mail.map(item=>item.email).sort(),["one@example.org","two@example.org"],"initial invitations go only to the two payees; requester is not a recipient");
+ assert.ok(mail.every(item=>item.kind==="signer"),"initial dispatch contains payee signing invitations only");
+ assert.equal(mail.filter(item=>item.kind==="owner").length,0,"the requester receives no initial owner invitation");
  assert.equal(mail.filter(item=>item.kind==="authoriser").length,0,"payee dispatch must not send an authoriser link");
  const dispatchedRecord=await meta.get("paymentSheets",sheetId),issuedSecrets=[];
  for(const message of mail.filter(item=>item.kind==="signer")){
@@ -154,7 +156,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(new Set(issuedSecrets).size,2,"payee invitations use independent random secrets; authoriser identity is authenticated separately");
  for(const secret of issuedSecrets)assert.equal(JSON.stringify(dispatchedRecord).includes(secret),false,"raw bearer secrets are never persisted");
  const firstRowId=createdData.signers[0].signerId,secondRowId=createdData.signers[1].signerId;
- const firstOldLink=new URL(mail.find(item=>item.kind==="signer"&&item.email==="requester@example.org").link);
+ const firstOldLink=new URL(mail.find(item=>item.kind==="signer"&&item.email==="one@example.org").link);
  const firstOldToken=firstOldLink.searchParams.get("emailSignToken").slice("irpa-payment-signer.".length);
  const replacedFirst=await call("/api/payment-sheets/"+sheetId+"/signers/"+firstRowId+"/invitation/replace",{method:"POST"});
  assert.equal(replacedFirst.status,200,"the authenticated requester can replace a payee bearer invitation");
@@ -162,23 +164,19 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(firstOldOpen.status,401,"the previous payee token is invalid immediately after replacement");
  const secondOldLink=new URL(mail.find(item=>item.kind==="signer"&&item.email==="two@example.org").link);
  const secondOldToken=secondOldLink.searchParams.get("emailSignToken").slice("irpa-payment-signer.".length);
+ const signerLink=firstOldLink;
+ assert.ok(String(signerLink.searchParams.get("emailSignToken")||"").startsWith("irpa-payment-signer."),"payee invitations reuse the existing email-signature route with the payment signer prefix");
+ assert.equal(signerLink.searchParams.has("paymentSignerToken"),false,"payee invitations do not add a second direct route");
+ const crossRow=await call("/api/payment-sheets/"+sheetId+"/signers/"+createdData.signers[0].signerId+"/open",{method:"POST",body:{token:secondOldToken}});
+ assert.equal(crossRow.status,403,"a signer cannot open another payee's row, even with that row's invitation token");
  const revokedSecond=await call("/api/payment-sheets/"+sheetId+"/signers/"+secondRowId+"/invitation/revoke",{method:"POST"});
  assert.equal(revokedSecond.status,200,"the authenticated requester can revoke an unsigned payee invitation");
  const revokedOpen=await call("/api/payment-sheets/"+sheetId+"/signers/"+secondRowId+"/open",{method:"POST",body:{token:secondOldToken}});
  assert.equal(revokedOpen.status,403,"a revoked payee token cannot open its row");
  const replacedSecond=await call("/api/payment-sheets/"+sheetId+"/signers/"+secondRowId+"/invitation/replace",{method:"POST"});
  assert.equal(replacedSecond.status,200,"a revoked invitation can be replaced without changing the payee row");
-  const signerLink=new URL(mail.filter(item=>item.kind==="signer"&&item.email==="requester@example.org").at(-1).link);
-  assert.ok(String(signerLink.searchParams.get("emailSignToken")||"").startsWith("irpa-payment-signer."),"payee invitations reuse the existing email-signature route with the payment signer prefix");
-  assert.equal(signerLink.searchParams.has("paymentSignerToken"),false,"payee invitations do not add a second direct route");
-  const secondInvitation=mail.filter(item=>item.kind==="signer"&&item.email==="two@example.org").at(-1);
-  const secondToken=new URL(secondInvitation.link).searchParams.get("emailSignToken").slice("irpa-payment-signer.".length).split(".").join(".");
-  const crossRow=await call("/api/payment-sheets/"+sheetId+"/signers/"+createdData.signers[0].signerId+"/open",{method:"POST",body:{token:secondToken}});
-  assert.equal(crossRow.status,403,"a signer cannot open another payee's row, even with that row's invitation token");
 
-  const ownerLink=new URL(mail.find(item=>item.kind==="owner").link);
-  assert.equal(ownerLink.searchParams.get("emailSignToken"),"irpa-payment-owner."+sheetId,"the payer invitation reuses the existing email-signature route");
-  assert.equal(ownerLink.searchParams.has("paymentOwnerSheet"),false,"owner invitations do not add a second direct route");
+  assert.equal(mail.some(item=>item.kind==="owner"),false,"no requester collection invitation is sent with initial payee invitations");
  const earlyAssignment=await call("/api/payment-sheets/"+sheetId+"/authoriser",{method:"POST",body:{email:"ed@example.org"}});
  assert.equal(earlyAssignment.status,200,"the requester may nominate the current ED before any payee signs");
  assert.equal((await earlyAssignment.json()).authoriserAssigned,true,"nomination records authority but sends no link");
@@ -258,9 +256,13 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   return row.signerId;
  };
  delegationActive=false;
- const firstId=await signRow({index:0,user:"requester-uid",email:"requester@example.org"});
+ const firstId=await signRow({index:0,user:"requester-uid",email:"one@example.org"});
  const firstSignedRecord=await meta.get("paymentSheets",sheetId);
  assert.equal(firstSignedRecord.signers.find(row=>row.signerId===firstId)?.requesterNotice?.status,"FAILED","failed SMTP acceptance is retained after the payee signature is committed");
+ const financeBeforeAuthorisation=await call("/api/payment-sheets/finance-tasks",{user:"finance-uid"});
+ assert.equal(financeBeforeAuthorisation.status,200);
+ assert.equal((await financeBeforeAuthorisation.json()).tasks.some(task=>task.id===sheetId),false,"Finance receives no Payment Sheet before requester submission and authorisation");
+
  const returnedTasks=await call("/api/payment-sheets/requester-tasks");
  const returnedData=await returnedTasks.json();
  assert.equal(returnedData.tasks.length,1,"the requester can find the signed row even though its return email failed");
@@ -284,6 +286,10 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(current.authoriserStatus,"ASSIGNED","an invalid replacement must preserve the current ED assignment");
  assert.equal(current.authoriserUid,"ed-uid");
  assert.deepEqual(current.authoriserBlockedEmails||[],[],"do not persist email-only nominations or blocked-email state");
+ const revokeCurrentEd=await call("/api/payment-sheets/"+sheetId+"/authoriser/revoke",{method:"POST"});
+ assert.equal(revokeCurrentEd.status,200,"the requester may revoke an assigned but not-yet-sent authoriser before any row decision");
+ current=await meta.get("paymentSheets",sheetId);
+ assert.equal(current.authoriserUid,null,"revocation clears the previous ED assignment before a delegate is selected");
  const returnedToRequester=await call("/api/payment-sheets/"+sheetId+"/collection",{user:"requester-uid"});
  assert.equal(returnedToRequester.status,200);
  const collectionData=await returnedToRequester.json();
@@ -609,15 +615,15 @@ test("an undelegated authoriser nomination does not block payee or requester inv
  assert.equal(dispatched.status,"INVITATIONS_SENT");
  assert.equal(dispatched.signers.length,1);
  assert.equal(dispatched.signers[0].status,"SENT");
- assert.equal(dispatched.ownerCollectionLinkStatus,"SENT");
+ assert.equal(dispatched.ownerCollectionLinkStatus,"NOT_SENT");
  assert.equal(dispatched.authoriserLinkStatus,"NOT_ASSIGNED");
  assert.equal(mail.filter(item=>item.kind==="signer").length,1);
- assert.equal(mail.filter(item=>item.kind==="owner").length,1);
+ assert.equal(mail.filter(item=>item.kind==="owner").length,0,"the requester receives no initial owner invitation");
  assert.equal(mail.some(item=>item.kind==="authoriser"),false);
  record=await meta.get("paymentSheets",sheetId);
  assert.equal(record.status,"INVITATIONS_SENT");
  assert.equal(record.signers[0].status,"SENT");
- assert.equal(record.ownerCollectionLinkStatus,"SENT");
+ assert.equal(record.ownerCollectionLinkStatus,"NOT_SENT");
 });
 test("a Payment Sheet can be created without preselecting an authoriser",async()=>{
  const meta=memoryMeta(),storage=memoryStorage(),mail=[];
