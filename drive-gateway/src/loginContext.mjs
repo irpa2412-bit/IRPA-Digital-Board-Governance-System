@@ -133,9 +133,9 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
   const selectedRoles=isExecutiveDirector?["Executive Director"]:employee?employeeRoles:member?memberRoles:[];
   const configuredRoles=splitRoles(Array.isArray(firebaseClaims.irpaRoles)?firebaseClaims.irpaRoles:[]);
   const adminActive=admin?.active===true;
+  const selectedRecord=employee||member;
   const roles=selectedRecord?selectedRoles:
     (ambiguous?[]:[...new Set([...configuredRoles,...(firebaseClaims.admin===true||adminActive?["Administrator"]:[])])]);
-  const selectedRecord=employee||member;
   const authorities=roles.map(role=>{
     const cleanRole=String(role||"").trim();
     const authorityId="IRPA-AUTH-"+cleanRole.toUpperCase().replace(/[^A-Z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,48);
