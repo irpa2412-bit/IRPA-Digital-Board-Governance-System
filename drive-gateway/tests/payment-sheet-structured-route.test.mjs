@@ -43,7 +43,7 @@ test("an unassigned authoriser never blocks payee invitations",async()=>{
  }),ctx);
  assert.equal(terms.status,200);
  const sent=await handlePaymentSheetRoute(new Request("https://gateway.test/api/payment-sheets/"+created.id+"/send",{method:"POST"}),ctx);
- assert.equal(sent.status,200,"payee and payer links are sent without a delegated authoriser");
+ assert.equal(sent.status,200,"payee-only invitations are sent without a delegated authoriser");
  assert.equal(mail.filter(item=>item.kind==="signer").length,1);
  assert.equal(mail.filter(item=>item.kind==="owner").length,0,"the requester receives no initial owner invitation");
  assert.equal(mail.some(item=>item.kind==="authoriser"||item.kind==="payment-sheet-signed-row-authoriser-notice"),false);
@@ -135,7 +135,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  const dispatchStartedAt=performance.now();
  const sent=await call("/api/payment-sheets/"+sheetId+"/send",{method:"POST"});
  assert.equal(sent.status,200);
- assertUnder45Seconds("parallel payee and owner link dispatch",dispatchStartedAt);
+ assertUnder45Seconds("parallel payee invitation dispatch",dispatchStartedAt);
  assert.equal(mail.filter(item=>item.kind==="signer").length,2);
  assert.deepEqual(mail.map(item=>item.email).sort(),["one@example.org","two@example.org"],"initial invitations go only to the two payees; requester is not a recipient");
  assert.ok(mail.every(item=>item.kind==="signer"),"initial dispatch contains payee signing invitations only");
