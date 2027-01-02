@@ -274,7 +274,8 @@ test("authoriser can decide only complete signed rows and records the authority 
 test("Finance handoff blocks authorised rows without verified requester and authoriser signature references",async()=>{
  for(const missing of ["requester","authoriser"]){
   const {meta,service}=await setup();
-  await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
+  await service.acceptAuthoriserAccessDeclaration({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,declaration:{accepted:true,version:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_VERSION,text:PAYMENT_SHEET_AUTHORISER_ACCESS_DECLARATION_TEXT}});
+ await service.authoriseRows({id:ID,actor:{uid:"ed-1",email:"ed@example.org",emailVerified:true},authority,signature:DRAWN_SIGNATURE,signatureProfileUid:"ed-1",decisions:[{signerId:"row-1",decision:"AUTHORISED"}]});
   const stored=await meta.get("paymentSheets",ID);
   if(missing==="requester")stored.requesterIdentity=null;
   else stored.signers[0].authorisation.authoriserSignatureStorageId="missing-private-signature-asset";
