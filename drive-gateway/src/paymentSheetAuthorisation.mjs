@@ -23,6 +23,7 @@ function appointmentTitle(appointment,row){return clean(appointment?.title||appo
 function rowUid(row){return clean(row?.uid||row?.employeeUid||row?.id);}
 function hasFirebaseUid(row,uid){const expected=clean(uid);return Boolean(expected)&&[row?.uid,row?.authUid,row?.userUid,row?.firebaseUid,row?.id].some(value=>clean(value)===expected);}
 function hasAdministratorUid(row,uid){const expected=clean(uid);return Boolean(expected)&&[row?.administratorUid,row?.adminUid,row?.linkedAdministratorUid].some(value=>clean(value)===expected);}
+function hasExplicitAccountLink(row){return [row?.authUid,row?.userUid,row?.firebaseUid,row?.administratorUid,row?.adminUid,row?.linkedAdministratorUid].some(value=>Boolean(clean(value)));}
 function accountUid(row,{allowAdministratorLink=false}={}){const legacyUid=row?.pcuUid&&clean(row.uid)===clean(row.pcuUid)?"":row?.uid;return clean(row?.authUid||row?.userUid||row?.firebaseUid||(allowAdministratorLink?(row?.administratorUid||row?.adminUid||row?.linkedAdministratorUid):"")||legacyUid);}
 function employeeEmails(row){
  return [...new Set(["email","workEmail","primaryEmail","officialEmail","institutionalEmail","contactEmail","emailAddress"].map(key=>emailNormalized(row?.[key])).filter(value=>/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value)))];
@@ -154,6 +155,7 @@ export function createPaymentSheetAuthoriserEmailResolver({getFirestoreAdminAcce
   const uid=accountUid(employee,{allowAdministratorLink:isExecutiveDirector});
   if(!uid)return {authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_UID_UNLINKED"};
   if(isExecutiveDirector)return {authorised:true,status:"ASSIGNED",uid,email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,employeeRegisterUid:employeeUid,delegationId:null};
+  if(!hasExplicitAccountLink(ed))return {authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_IDENTITY_UNLINKED"};
   const {grants,appointment}=await findGrants(employeeUid,edUid,employee,at,token);
   if(grants.length!==1)return {authorised:false,status:"NO_AUTHORISER",reasonCode:grants.length?"PAYMENT_SHEET_ED_DELEGATION_AMBIGUOUS":"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"};
   const grant=grants[0];
@@ -188,6 +190,7 @@ export function createPaymentSheetAuthoriserUidResolver({getFirestoreAdminAccess
   const actor=actorCandidates[0],employeeUid=rowUid(actor),isExecutiveDirector=employeeUid===edUid;
   const email=employeeEmails(actor)[0]||"";
   if(isExecutiveDirector)return {uid,authoriserEmail:email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,employeeRegisterUid:employeeUid,delegationId:null,appointmentTitle:"Executive Director",resolvedAt:at.toISOString()};
+  if(!hasExplicitAccountLink(ed))throw fail("The current ED Employee Register identity has no authoritative account link. Reconcile the ED identity before any delegated Payment Sheet authorisation.",403,"PAYMENT_SHEET_ED_IDENTITY_UNLINKED");
   const {grants,appointment}=await findGrants(employeeUid,edUid,actor,at,token);
   if(!grants.length)throw fail("The assigned UID no longer has a current, approved Executive Director delegation for Payment Sheet authorisation.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
   if(grants.length>1)throw fail("More than one current delegation covers this Payment Sheet; resolve the overlapping delegation records before proceeding.",409,"PAYMENT_SHEET_ED_DELEGATION_AMBIGUOUS");
