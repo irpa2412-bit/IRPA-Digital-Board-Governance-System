@@ -7,6 +7,7 @@ const row=(uid,role,extra={})=>({uid,name:uid,status:"Active",position:role,appo
 function fixture(rows,{edPosition=true}={}){
  const deps={
   getFirestoreAdminAccessToken:async()=>"mock-token",
+  getFirestoreDocument:async(_env,path)=>path==="pcuTenants/irpa/jobDescriptions/jd-executive-director"?{data:ED_POSITION}:null,
   getFirestoreDocumentsByField:async(_env,collection,field,value)=>{
    if(collection==="pcuTenants/irpa/jobDescriptions")return edPosition?[{data:ED_POSITION}]:[];
    return rows.filter(r=>r[field]===value).map(data=>({data}));
