@@ -142,7 +142,31 @@ function install(root, suites = []) {
 }
 
 const norm = s => String(s || "").toLowerCase().replace(/\s+/g, " ").replace(/[^a-z0-9 _:/.-]/g, "").trim();
-const stale = f => /(?:retired|removed|disabled|no longer exists|not deployed|unavailable|no staging|staging.{0,80}(?:404|retired|disabled|removed|unavailable)|(?:404|retired|disabled|removed).{0,80}staging)/i.test([f.test, f.assertion, f.expected, f.actual, f.evidence].join(" "));
+const HUMAN_GATE_PATTERN = /(?:HUMAN ACTION REQUIRED|WAITING FOR HUMAN|owner action required|requires? owner approval|owner approval (?:is )?(?:pending|required)|approval label (?:is )?missing|required approval label|firestore-rules-approved label|protected environment approval (?:is )?pending|waiting for environment approval|D44.{0,30}(?:gate|approval))/i;
+const INFRA_PATTERN = /(?:\b(?:ENOTFOUND|EAI_AGAIN|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ECONNABORTED|RESOURCE_EXHAUSTED)\b|temporary failure in name resolution|network request failed|connection refused|rate limit(?:ed)?|HTTP(?: error)? 429|service unavailable|HTTP(?: error)? 503|emulator.{0,80}(?:failed to start|unavailable|connection)|(?:failed|unable) to connect to (?:firebase|cloudflare|the emulator|server|service)|runner.{0,80}(?:lost|unavailable)|No space left on device|out of memory)/i;
+export function classify(f, base) {
+  const evidence = [f.test, f.assertion, f.expected, f.actual, f.evidence].join(" ");
+  const same = base?.failures?.some(x => norm(x.test) === norm(f.test));
+  const baseAvailable = typeof base?.status === "number";
+  const firstSeenOnMain = same ? "yes" : baseAvailable && base.status === 0 ? "no" : "unknown";
+
+  if (HUMAN_GATE_PATTERN.test(evidence)) {
+    return { causeClass: "HUMAN_GATE", firstSeenOnMain, evidenceClass: "Explicit owner-controlled or protected-environment action is evidenced." };
+  }
+  if (INFRA_PATTERN.test(evidence)) {
+    return { causeClass: "INFRA", firstSeenOnMain, evidenceClass: "Runner, emulator, network, quota, or service availability prevented a reliable assertion." };
+  }
+  if (!baseAvailable) {
+    return { causeClass: "UNKNOWN", firstSeenOnMain: "unknown", evidenceClass: "Base-SHA comparison unavailable." };
+  }
+  if (same) {
+    return { causeClass: "INHERITED", firstSeenOnMain: "yes", evidenceClass: "The same named assertion also fails on the PR base SHA." };
+  }
+  if (base.status === 0) {
+    return { causeClass: "DEFECT", firstSeenOnMain: "no", evidenceClass: "The suite passes on the PR base SHA; the failure is introduced by the current PR." };
+  }
+  return { causeClass: "UNKNOWN", firstSeenOnMain: "unknown", evidenceClass: "The base suite also failed, but this same assertion did not match; cause is not established." };
+}
 function portal(f) {
   const s = [f.file, f.suite, f.test].join(" ").toLowerCase();
   if (/firestore\.rules|rules-emulator|workflow.*deploy|deploy.*policy/.test(s)) return "Governance / CI";
@@ -156,13 +180,6 @@ function portal(f) {
   if (/personnel|employee|board|member|governance|pcu/.test(s)) return "Board / Personnel";
   if (/communication|media|social|meta.oauth/.test(s)) return "Communications";
   return "Gateway / Shared";
-}
-function classify(f, base) {
-  const same = base?.failures?.some(x => norm(x.test) === norm(f.test));
-  if (stale(f)) return { causeClass: "STALE", firstSeenOnMain: same ? "yes" : base?.status === 0 ? "no" : "unknown", evidenceClass: "Obsolete or retired staging expectation identified in failure output." };
-  if (!base || base.status === null) return { causeClass: "UNKNOWN", firstSeenOnMain: "unknown", evidenceClass: "Base-SHA comparison unavailable." };
-  if (same) return { causeClass: "DEFECT", firstSeenOnMain: "yes", evidenceClass: "Same test also fails on the PR base SHA." };
-  return { causeClass: "PR", firstSeenOnMain: "no", evidenceClass: "Same test failure did not reproduce on the PR base SHA." };
 }
 const cell = x => String(x ?? "—").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").slice(0, 450) || "—";
 
@@ -203,7 +220,8 @@ async function main() {
 
   const runId = process.env.GITHUB_RUN_ID || "local";
   const runUrl = process.env.GITHUB_SERVER_URL && process.env.GITHUB_REPOSITORY ? process.env.GITHUB_SERVER_URL + "/" + process.env.GITHUB_REPOSITORY + "/actions/runs/" + runId : "not available";
-  const counts = Object.fromEntries(["STALE", "DEFECT", "PR", "UNKNOWN"].map(k => [k, failures.filter(f => f.causeClass === k).length]));
+  const causeClasses = ["DEFECT", "HUMAN_GATE", "INHERITED", "INFRA", "UNKNOWN"];
+  const counts = Object.fromEntries(causeClasses.map(k => [k, failures.filter(f => f.causeClass === k).length]));
   const md = [
     "# Test Failure Register", "",
     "- Run: [" + runId + "](" + runUrl + ")",
@@ -213,7 +231,7 @@ async function main() {
     "- Passed suites: **" + results.filter(x => x.status === 0).length + "**",
     "- Failed suites: **" + results.filter(x => x.status !== 0).length + "**",
     "- Register count: **" + failures.length + "**",
-    "- Cause classes: **STALE " + counts.STALE + " / DEFECT " + counts.DEFECT + " / PR " + counts.PR + " / UNKNOWN " + counts.UNKNOWN + "**",
+    "- Cause classes: **DEFECT " + counts.DEFECT + " / HUMAN_GATE " + counts.HUMAN_GATE + " / INHERITED " + counts.INHERITED + " / INFRA " + counts.INFRA + " / UNKNOWN " + counts.UNKNOWN + "**",
     baseError ? "- Base comparison issue: " + baseError : "",
     "", "## Consolidated failures", "",
     "| Test file:line | Test name | Assertion / reason | Expected | Actual | Cause class | First seen on main? | Owning portal |",
@@ -226,7 +244,7 @@ async function main() {
   }
   md.push("", "## Suite results", "", "| Suite | Type | Result | Seconds | Failures |", "|---|---|---:|---:|---:|");
   for (const r of results) md.push("| " + [r.name, r.kind, r.status === 0 ? "PASS" : "FAIL", r.seconds, r.failures.length].map(cell).join(" | ") + " |");
-  md.push("", "Every discovered package test, lint and check script was invoked independently. Aggregator scripts test:all and test:all:* are excluded to ensure one failure cannot stop later suites. Suite-level runner failures are retained.", "");
+  md.push("", "Every discovered package test, lint and check script was invoked independently. Aggregator scripts test:all and test:all:* are excluded to ensure one failure cannot stop later suites. Standalone browser and acceptance workflows run in their own scope-matched jobs and are not implied by this package-script register. Suite-level runner failures are retained.", "");
   const report = md.join("\n");
   fs.mkdirSync(path.join(ROOT, "reports"), { recursive: true });
   fs.writeFileSync(path.join(ROOT, "reports/test-failure-register.md"), report);
