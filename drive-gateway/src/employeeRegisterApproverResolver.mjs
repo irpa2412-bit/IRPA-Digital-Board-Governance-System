@@ -69,8 +69,9 @@ function delegationFor(row, portal, docType, now, delegations = INSTITUTIONAL_AP
   ) || null;
 }
 function separationConflict(row, portal, docType, requesterId, context) {
+  const identityUids=[row.uid,row.id,row.authUid,row.userUid,row.firebaseUid,row.administratorUid,row.adminUid,row.linkedAdministratorUid].map(value=>String(value||"")).filter(Boolean);
+  if (identityUids.includes(String(requesterId||"")) || identityUids.includes(String(context?.initiatorUid||""))) return "SELF_APPROVAL";
   const uid = String(row.uid || row.id || "");
-  if (uid === String(requesterId || "") || uid === String(context?.initiatorUid || "")) return "SELF_APPROVAL";
   if (portal === "FINANCE" && context?.procurementInitiatorUid === uid)
     return "PROCUREMENT_INITIATOR_CANNOT_APPROVE_PAYMENT";
   if (portal === "PROCUREMENT" && docType === "PURCHASE_ORDER" &&
