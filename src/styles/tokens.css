@@ -1169,7 +1169,7 @@ table td{color:var(--text)}
   border-radius: 12px !important;
   box-shadow: 0 3px 10px rgba(18,52,77,.07) !important;
 }
-#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content :is(.panel,.module-panel,.record-panel,.form-panel,.register-panel,.section-card,.payment-sheet-requester-inbox) {
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content :is(.panel,.module-panel,.record-panel,.form-panel,.register-panel,.section-card) {
   background: var(--irpa-ia-surface) !important;
   color: var(--irpa-ia-ink) !important;
   border: 1px solid var(--irpa-ia-line) !important;
@@ -1243,28 +1243,8 @@ table td{color:var(--text)}
     font-size: 15px;
   }
 }
-
-
-/* Signature Platform requester inbox is rendered beside, not inside, the
-   active-portal-content wrapper. Give this real section its own light surface
-   and matching dark typography so desktop/tablet/mobile share one contrast
-   contract instead of inheriting the dark application shell tokens. */
-html body #root .app-shell .main-area > .content-area:not(.dashboard-content-area) .payment-sheet-requester-inbox {
-  --surface: #ffffff;
-  --surface-raised: #f4f8f5;
-  --text: #17372b;
-  --text-muted: #40584d;
-  background: #ffffff !important;
-  background-color: #ffffff !important;
-  color: #17372b !important;
-}
-html body #root .app-shell .main-area > .content-area:not(.dashboard-content-area) .payment-sheet-requester-inbox .payment-sheet-requester-inbox-heading {
-  color: #17372b !important;
-  -webkit-text-fill-color: #17372b !important;
-  opacity: 1 !important;
-}
-html body #root .app-shell .main-area > .content-area:not(.dashboard-content-area) .payment-sheet-requester-inbox :where(p, li, small, .eyebrow, strong, label, span) {
-  color: #40584d !important;
-  -webkit-text-fill-color: #40584d !important;
-  opacity: 1 !important;
+/* Payment Sheet requester return inbox: keep its heading readable on the dark raised panel. */
+#root .app-shell .main-area > .content-area .payment-sheet-requester-inbox .payment-sheet-requester-inbox-heading{
+  color:var(--text,#f4f8f6)!important;
+  -webkit-text-fill-color:var(--text,#f4f8f6)!important;
 }
