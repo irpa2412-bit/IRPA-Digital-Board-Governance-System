@@ -164,7 +164,8 @@ export function createGatewaySigningAuthorityVerifier({
           if(!raw?.fields)continue;
           add(raw,"employees",edUid,false);
           const officeRecord=records.find(record=>record.sourceCollection==="employees"&&record.id===String(raw.name||"").split("/").pop());
-          if(!officeRecord||!isCurrentSigningAuthorityRecord(officeRecord,edUid)||!currentAppointmentMatches(officeRecord))continue;
+          const hasExplicitOfficeAccountLink=[officeRecord?.authUid,officeRecord?.userUid,officeRecord?.firebaseUid,officeRecord?.administratorUid,officeRecord?.adminUid,officeRecord?.linkedAdministratorUid].some(value=>String(value||"").trim());
+          if(!officeRecord||!hasExplicitOfficeAccountLink||!isCurrentSigningAuthorityRecord(officeRecord,edUid)||!currentAppointmentMatches(officeRecord))continue;
           const appointment=officeRecord.currentAppointment&&typeof officeRecord.currentAppointment==="object"
             ?officeRecord.currentAppointment
             :Array.isArray(officeRecord.appointments)
