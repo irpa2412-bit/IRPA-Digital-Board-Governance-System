@@ -118,6 +118,16 @@
       "command": "renew",
       "reason": "72-hour owner-authorized renewal for PR #1681: the shared application-shell ribbon collapse/expand interaction and form document-output readability repair. Preserve GIS Mapping as an independent owner, its dedicated lock tests, exact baseline evidence, and all existing authorization boundaries. No GIS-specific runtime source, map data, GIS permissions, Worker routes, Firestore rules, or unrelated workflow changes are authorized. Do not bypass any required checks or production-promotion controls.",
       "prNumber": null
+    },
+    {
+      "at": "2027-01-02T10:06:50.289Z",
+      "expiresAt": "2027-01-05T10:06:50.289Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, portal-specific lock tests, security gates and prohibited-change boundaries. No unrelated changes, merge, rules publication or deployment.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1745#issuecomment-8304380654",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, portal-specific lock tests, security gates and prohibited-change boundaries. No unrelated changes, merge, rules publication or deployment.",
+      "prNumber": null
     }
   ],
   "activeAmendment": {
