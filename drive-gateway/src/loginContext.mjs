@@ -147,7 +147,7 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
   const linkedRecords=[
     ...members.map(record=>({collection:"members",id:record.id,uid:record.uid||record.id,
       linkedBy:"FIREBASE_UID",role:String(record.boardPosition||record.role||"Member"),
-      appointment:null,isTest:testRecord(record),recordOrigin:record.recordOrigin||"PRODUCTION"})),
+      appointment:null,isTest:testRecord(record),testOwnerLinkPresent:Boolean(record.testAccountOwnerUid||record.testOwnerUid||record.testAccountOwnerFirebaseUid),recordOrigin:record.recordOrigin||"PRODUCTION"})),
     ...employees.map(record=>{
       const appointments=currentAppointments(record,now);
       const appointment=appointments.length===1?appointments[0]:null;
