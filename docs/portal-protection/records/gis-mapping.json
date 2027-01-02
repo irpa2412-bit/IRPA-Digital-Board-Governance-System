@@ -27,7 +27,7 @@
   },
   "repairWindow": {
     "openedAt": "2026-12-05T04:28:03Z",
-    "lastActivityAt": "2026-12-05T04:28:03Z",
+    "lastActivityAt": "2027-01-02T10:06:50.289Z",
     "emergency": false
   },
   "baseline": {
@@ -117,6 +117,86 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1681#issuecomment-8212135166",
       "command": "renew",
       "reason": "72-hour owner-authorized renewal for PR #1681: the shared application-shell ribbon collapse/expand interaction and form document-output readability repair. Preserve GIS Mapping as an independent owner, its dedicated lock tests, exact baseline evidence, and all existing authorization boundaries. No GIS-specific runtime source, map data, GIS permissions, Worker routes, Firestore rules, or unrelated workflow changes are authorized. Do not bypass any required checks or production-promotion controls.",
+      "prNumber": null
+    },
+    {
+      "at": "2027-01-02T08:55:30.079Z",
+      "expiresAt": "2027-01-05T08:55:30.079Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1734#issuecomment-8303174044",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
+      "prNumber": null
+    },
+    {
+      "at": "2027-01-02T09:07:34.398Z",
+      "expiresAt": "2027-01-05T09:07:34.398Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303377167",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
+      "prNumber": null
+    },
+    {
+      "at": "2027-01-02T09:09:20.085Z",
+      "expiresAt": "2027-01-05T09:09:20.085Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1734#issuecomment-8303407648",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
+      "prNumber": null
+    },
+    {
+      "at": "2027-01-02T09:12:43.171Z",
+      "expiresAt": "2027-01-05T09:12:43.171Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping Owner-authorised 72-hour extension for the three active PRs (#1734, #1735, #1745). Preserve existing scope, portal-specific lock tests, security gates and prohibited-change boundaries. No merge or deployment.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303465347",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour extension for the three active PRs (#1734, #1735, #1745). Preserve existing scope, portal-specific lock tests, security gates and prohibited-change boundaries. No merge or deployment.",
+      "prNumber": null
+    },
+    {
+      "at": "2027-01-02T09:14:38.204Z",
+      "expiresAt": "2027-01-05T09:14:38.204Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1735#issuecomment-8303497517",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour extension for PRs #1734, #1735 and #1745. Preserve existing scope, lock tests and security/release gates.",
+      "prNumber": null
+    },
+    {
+      "at": "2027-01-02T09:16:17.511Z",
+      "expiresAt": "2027-01-05T09:16:17.511Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping Owner-authorised 72-hour extension for the three active PRs (#1734, #1735, #1745). Preserve existing scope, portal-specific lock tests, baseline and full regression requirements; no unrelated changes, merge, or production publication.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1734#issuecomment-8303523415",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour extension for the three active PRs (#1734, #1735, #1745). Preserve existing scope, portal-specific lock tests, baseline and full regression requirements; no unrelated changes, merge, or production publication.",
+      "prNumber": null
+    },
+    {
+      "at": "2027-01-02T09:19:35.567Z",
+      "expiresAt": "2027-01-05T09:19:35.567Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1734#issuecomment-8303576709",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, lock tests, security gates and prohibited-change boundaries.",
+      "prNumber": null
+    },
+    {
+      "at": "2027-01-02T10:06:50.289Z",
+      "expiresAt": "2027-01-05T10:06:50.289Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, portal-specific lock tests, security gates and prohibited-change boundaries. No unrelated changes, merge, rules publication or deployment.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1745#issuecomment-8304380654",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour extension across all portals for the three in-progress PRs (#1734, #1735, #1745). Preserve existing scopes, portal-specific lock tests, security gates and prohibited-change boundaries. No unrelated changes, merge, rules publication or deployment.",
       "prNumber": null
     }
   ],
