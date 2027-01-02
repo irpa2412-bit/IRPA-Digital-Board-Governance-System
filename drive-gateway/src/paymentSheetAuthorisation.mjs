@@ -39,7 +39,6 @@ function validDelegation(grant,{uid,edUid,appointment,now}){
   &&(!grantedAppointment||grantedAppointment===currentAppointment)&&currentAppointment!=="boardsecretary"
   &&Boolean(from)&&from<=now&&(!to||to>=now);
 }
-const EXECUTIVE_DIRECTOR_POSITION_COLLECTION="pcuTenants/irpa/jobDescriptions";
 function isExecutiveDirectorPositionConfig(row){
  return clean(row?.positionId)==="executive-director"&&clean(row?.positionIdentityKey)==="PCU_POSITION_UID"
   &&clean(row?.uidLifecycle)==="PERMANENT"&&clean(row?.identityPurpose)==="ORGANISATION_SYSTEM_OWNER"
@@ -63,19 +62,20 @@ function executiveDirectorCurrentAppointment(row,executiveDirectorPosition,at){
 function isExecutiveDirectorOfficeHolder(row,executiveDirectorPosition,at){
  return activeEmployee(row)&&executiveDirectorCurrentAppointment(row,executiveDirectorPosition,at);
 }
-function makeRegisterReader({getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,now}){
+function makeRegisterReader({getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain,now}){
  return async()=>{
   const at=now(),token=await getFirestoreAdminAccessToken();
-  const [a,b,c,executiveDirectorPositionRows]=await Promise.all([
+  const [a,b,c,executiveDirectorPositionRaw]=await Promise.all([
    getFirestoreDocumentsByField("employees","status","Active",token,500),
    getFirestoreDocumentsByField("employees","employmentStatus","Active",token,500),
    getFirestoreDocumentsByField("employees","registrationStatus","Activated",token,500),
-   getFirestoreDocumentsByField(EXECUTIVE_DIRECTOR_POSITION_COLLECTION,"positionId","executive-director",token,10)
+   getFirestoreDocument("pcuTenants/irpa/jobDescriptions/jd-executive-director",token)
   ]);
   const employees=[...new Map([...a,...b,...c].map(raw=>unwrap(raw,firestoreDocumentToPlain))
    .filter(row=>row&&row.uid&&!row.fixture&&String(row.recordOrigin||"PRODUCTION").toUpperCase()!=="TRIAL"&&row.trialData!==true&&row.isTrial!==true)
    .map(row=>[String(row.uid),row])).values()];
-  const executiveDirectorPositions=executiveDirectorPositionRows.map(raw=>unwrap(raw,firestoreDocumentToPlain)).filter(isExecutiveDirectorPositionConfig);
+  const executiveDirectorPositionValue=unwrap(executiveDirectorPositionRaw,firestoreDocumentToPlain);
+  const executiveDirectorPositions=executiveDirectorPositionValue&&isExecutiveDirectorPositionConfig(executiveDirectorPositionValue)?[executiveDirectorPositionValue]:[];
   const executiveDirectorPosition=executiveDirectorPositions.length===1?executiveDirectorPositions[0]:null;
   const currentEmployees=employees.filter(row=>activeEmployee(row)&&(currentAppointments(row,at).length>0||executiveDirectorCurrentAppointment(row,executiveDirectorPosition,at)));
   return {at,token,currentEmployees,executiveDirectorPosition,executiveDirectorPositionCount:executiveDirectorPositions.length};
@@ -91,9 +91,9 @@ function createGrantLookup({getFirestoreDocumentsByField,firestoreDocumentToPlai
  };
 }
 /** Resolve an authenticated approver against the current ED or ED-issued Payment Sheet delegation. */
-export function createPaymentSheetAuthoriserResolver({getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,verifyExecutiveDirector,now=()=>new Date()}={}){
- if(typeof getFirestoreAdminAccessToken!=="function"||typeof getFirestoreDocumentsByField!=="function"||typeof firestoreDocumentToPlain!=="function")throw new Error("Payment-sheet authoriser resolution requires the Employee Register and delegation readers.");
- const read=makeRegisterReader({getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,now});
+export function createPaymentSheetAuthoriserResolver({getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain,verifyExecutiveDirector,now=()=>new Date()}={}){
+ if(typeof getFirestoreAdminAccessToken!=="function"||typeof getFirestoreDocument!=="function"||typeof getFirestoreDocumentsByField!=="function"||typeof firestoreDocumentToPlain!=="function")throw new Error("Payment-sheet authoriser resolution requires the Employee Register and delegation readers.");
+ const read=makeRegisterReader({getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain,now});
  const findGrants=createGrantLookup({getFirestoreDocumentsByField,firestoreDocumentToPlain});
  return async function resolvePaymentSheetAuthoriser(user){
   const uid=clean(user?.uid),email=emailNormalized(user?.email);
@@ -134,7 +134,7 @@ export function createPaymentSheetAuthoriserResolver({getFirestoreAdminAccessTok
  };
 }
 /** Nomination check only. Final authority is re-resolved from the signed-in verified account. */
-export function createPaymentSheetAuthoriserEmailResolver({getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,now=()=>new Date()}={}){
+export function createPaymentSheetAuthoriserEmailResolver({getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain,now=()=>new Date()}={}){
  if(typeof getFirestoreAdminAccessToken!=="function"||typeof getFirestoreDocumentsByField!=="function"||typeof firestoreDocumentToPlain!=="function")throw new Error("Payment-sheet authoriser email resolution requires the Employee Register and delegation readers.");
  const read=makeRegisterReader({getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,now});
  const findGrants=createGrantLookup({getFirestoreDocumentsByField,firestoreDocumentToPlain});
@@ -164,7 +164,7 @@ export function createPaymentSheetAuthoriserEmailResolver({getFirestoreAdminAcce
  * This intentionally does not authenticate an account or trust an email supplied by the browser.
  * The UID is loaded from the Payment Sheet assignment and rechecked against current register/delegation data.
  */
-export function createPaymentSheetAuthoriserUidResolver({getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,now=()=>new Date()}={}){
+export function createPaymentSheetAuthoriserUidResolver({getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain,now=()=>new Date()}={}){
  if(typeof getFirestoreAdminAccessToken!=="function"||typeof getFirestoreDocumentsByField!=="function"||typeof firestoreDocumentToPlain!=="function")throw new Error("Payment-sheet authoriser UID resolution requires the Employee Register and delegation readers.");
  const read=makeRegisterReader({getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,now});
  const findGrants=createGrantLookup({getFirestoreDocumentsByField,firestoreDocumentToPlain});
