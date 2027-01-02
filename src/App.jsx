@@ -1404,7 +1404,12 @@ useEffect(()=>{
           authorities:configuredAuthorities,
           administratorAvailable:configuredAdminAuthority,
           authorizationType:configuredAdminAuthority?"administrator":"member",
-          identityResolution:"GATEWAY_CONFIGURATION"
+          identityResolution:loginContext?.identityResolution||"GATEWAY_CONFIGURATION",
+          linkedRecords:loginContext?.linkedRecords||[],
+          recognisedRole:loginContext?.recognisedRole||null,
+          identityLinkType:loginContext?.identityLinkType||"NONE",
+          testAccount:loginContext?.testAccount===true,
+          testAuditNote:loginContext?.testAuditNote||null
         };
         setEmployee(null);
         setProfile(configuredProfile);
@@ -1434,7 +1439,12 @@ useEffect(()=>{
           authorizationType:"authenticated",
           enrollmentType:"authenticated-session",
           meetingIdentityAvailable:Boolean(m||employeeDirect),
-          identityResolution:loginContext?.identityResolution||"AUTHENTICATED_SESSION"
+          identityResolution:loginContext?.identityResolution||"AUTHENTICATED_SESSION",
+          linkedRecords:loginContext?.linkedRecords||[],
+          recognisedRole:loginContext?.recognisedRole||null,
+          identityLinkType:loginContext?.identityLinkType||"NONE",
+          testAccount:loginContext?.testAccount===true,
+          testAuditNote:loginContext?.testAuditNote||null
         };
         setEmployee(null);
         setProfile(authenticatedProfile);
@@ -1481,7 +1491,12 @@ useEffect(()=>{
         roles:resolvedRegisteredRoles,
         serverAuthorizedRoles:serverContextRoles,
         authorities:Array.isArray(loginContext?.authorities)?loginContext.authorities:[],
-        identityResolution:loginContext?.identityResolution||null
+        identityResolution:loginContext?.identityResolution||null,
+        linkedRecords:loginContext?.linkedRecords||[],
+        recognisedRole:loginContext?.recognisedRole||null,
+        identityLinkType:loginContext?.identityLinkType||"NONE",
+        testAccount:loginContext?.testAccount===true,
+        testAuditNote:loginContext?.testAuditNote||null
       });
       setEmployee(activeEmployeeContext);
       try{
