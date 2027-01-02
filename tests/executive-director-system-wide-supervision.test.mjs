@@ -122,3 +122,20 @@ test("Board Secretary inspection routes are role-bound and read-only; Executive 
  assert.match(app,/Return to \{supervisionViewAuthority==="Board Secretary"\?"Board Secretary":"Executive Director"} Oversight/);
  assert.match(app,/Read-only Board governance inspection/);
 });
+
+
+test("ED duties are derived from the current ED appointment and never inject Board Secretary duties",async()=>{
+ const app=await read("src/App.jsx");
+ assert.match(app,/identityResolution==="EXECUTIVE_DIRECTOR_APPOINTMENT"\)return \["Executive Director"\]/);
+ assert.doesNotMatch(app,/if\(isExecutiveDirector&&!roles\.some\(role=>role\.id==="board-secretary"\)\)/);
+ assert.match(app,/const roles=isExecutiveDirector\?matches\.filter\(role=>role\.id==="executive-director"\):\[\.\.\.matches\]/);
+});
+
+test("ED appointment identity overrides co-held role claims and Administrator navigation in the application shell",async()=>{
+ const app=await read("src/App.jsx");
+ assert.match(app,/loginContext\?\.identityResolution==="EXECUTIVE_DIRECTOR_APPOINTMENT"&&loginContext\?\.recognisedRole==="Executive Director"/);
+ assert.match(app,/const serverContextRoles=executiveDirectorOfficeHolder\?\["Executive Director"\]/);
+ assert.match(app,/const configuredAdminAuthority=!executiveDirectorOfficeHolder&&/);
+ assert.match(app,/const resolvedRegisteredRoles=loginContext\?\.identityResolution==="EXECUTIVE_DIRECTOR_APPOINTMENT"\s*\?\["Executive Director"\]/);
+ assert.match(app,/const administratorIdentityAvailable=!executiveDirectorOfficeHolder&&/);
+});
