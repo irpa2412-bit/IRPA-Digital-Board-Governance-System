@@ -156,7 +156,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(new Set(issuedSecrets).size,2,"payee invitations use independent random secrets; authoriser identity is authenticated separately");
  for(const secret of issuedSecrets)assert.equal(JSON.stringify(dispatchedRecord).includes(secret),false,"raw bearer secrets are never persisted");
  const firstRowId=createdData.signers[0].signerId,secondRowId=createdData.signers[1].signerId;
- const firstOldLink=new URL(mail.find(item=>item.kind==="signer"&&item.email==="requester@example.org").link);
+ const firstOldLink=new URL(mail.find(item=>item.kind==="signer"&&item.email==="one@example.org").link);
  const firstOldToken=firstOldLink.searchParams.get("emailSignToken").slice("irpa-payment-signer.".length);
  const replacedFirst=await call("/api/payment-sheets/"+sheetId+"/signers/"+firstRowId+"/invitation/replace",{method:"POST"});
  assert.equal(replacedFirst.status,200,"the authenticated requester can replace a payee bearer invitation");
