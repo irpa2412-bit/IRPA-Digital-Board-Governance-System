@@ -6,6 +6,7 @@ on:
     paths:
       - "tests/browser/**"
       - "src/App.jsx"
+      - "src/pages/DocumentLifecycleModule.jsx"
       - "src/main.jsx"
       - "src/styles/**"
       - "src/firebase/config.js"
@@ -24,6 +25,7 @@ on:
     paths:
       - "tests/browser/**"
       - "src/App.jsx"
+      - "src/pages/DocumentLifecycleModule.jsx"
       - "src/main.jsx"
       - "src/styles/**"
       - "src/firebase/config.js"
