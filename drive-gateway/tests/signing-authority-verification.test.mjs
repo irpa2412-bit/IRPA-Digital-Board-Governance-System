@@ -174,7 +174,7 @@ test("explicit Employee Register authUid link verifies the current ED appointmen
   assert.equal(result.authoritySourceCollection,"employees");
   assert.equal(result.authoritySourceRecordId,"ed-pcu-record");
   assert.equal(result.authorityAppointmentTitle,"Executive Director");
-  assert.equal(result.verificationMethod,"Authenticated Gateway Member/Employee Register Match");
+  assert.equal(result.verificationMethod,"Permanent PCU Executive Director system-owner identity");
   assert.ok(h.calls.some(call=>call.collection==="employees"&&call.field==="authUid"&&call.value===principalUid));
 });
 
