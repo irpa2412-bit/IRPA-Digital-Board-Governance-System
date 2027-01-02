@@ -118,3 +118,117 @@ jobs:
             const existing = await github.rest.repos.getContent({ owner, repo, path: "docs/approvals.md", ref }).catch(() => null);
             await update("docs/approvals.md", (approvals || "# Owner approvals\n") + entry, existing?.data?.sha, "docs(approvals): record " + portal + " 72-hour renewal");
             core.notice("Renewed " + portal + " for 72 hours. Lock tests and baseline/full regression requirements remain mandatory.");
+
+      - name: Apply blanket owner authorization to each affected portal on each listed PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = String(context.payload.comment.body || "").trim();
+            if (!/^BLANKET OWNER AUTHORIZATION\\b/im.test(body)) return;
+            const { owner, repo } = context.repo;
+            const repoInfo = await github.rest.repos.get({ owner, repo });
+            const actor = context.payload.comment.user.login;
+            if (context.payload.comment.author_association !== "OWNER" || actor !== repoInfo.data.owner.login) {
+              core.setFailed("Blanket renewal requires a comment by the repository owner account.");
+              return;
+            }
+            const appliesLine = body.match(/^This authorization applies to PRs\\s+([^\\n.]+)\\./im);
+            if (!appliesLine) {
+              core.setFailed("Blanket authorization must explicitly enumerate its PR numbers.");
+              return;
+            }
+            const prNumbers = [...appliesLine[1].matchAll(/#(\\d+)/g)].map(match => Number(match[1]));
+            if (prNumbers.length < 2 || new Set(prNumbers).size !== prNumbers.length ||
+                !context.payload.issue.pull_request || !prNumbers.includes(context.payload.issue.number)) {
+              core.setFailed("Blanket authorization must list unique PRs and be posted on one of those PRs.");
+              return;
+            }
+            const registryResponse = await github.rest.repos.getContent({
+              owner, repo, path: "docs/portal-protection/portal-register.json", ref: repoInfo.data.default_branch
+            });
+            const registry = JSON.parse(Buffer.from(registryResponse.data.content, "base64").toString("utf8"));
+            const matches = (file, path) => file === path || (path.endsWith("/") && file.startsWith(path));
+            const slug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+            const getFile = async (path, ref) => {
+              const response = await github.rest.repos.getContent({ owner, repo, path, ref });
+              if (Array.isArray(response.data) || !response.data.content) throw new Error("Expected file: " + path);
+              return { sha: response.data.sha, content: Buffer.from(response.data.content, "base64").toString("utf8") };
+            };
+            const updateFile = async (path, content, sha, ref, message) =>
+              github.rest.repos.createOrUpdateFileContents({
+                owner, repo, path, message, content: Buffer.from(content + "\\n").toString("base64"), sha, branch: ref
+              });
+            const commentUrl = context.payload.comment.html_url;
+            const quote = body;
+            const reason = "Owner-authorized 72-hour repair window for PRs " + prNumbers.map(n => "#" + n).join(", ");
+            const now = new Date();
+            const expires = new Date(now.getTime() + 72 * 60 * 60 * 1000);
+            const summary = [];
+            for (const prNumber of prNumbers) {
+              const pr = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+              if (pr.data.state !== "open" || pr.data.merged_at || pr.data.base.ref !== "main") {
+                core.setFailed("Blanket renewal refused: PR #" + prNumber + " must be open and target main.");
+                return;
+              }
+              const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: prNumber, per_page: 100 });
+              const affected = new Set();
+              for (const file of files.map(item => item.filename)) {
+                for (const [portal, entry] of Object.entries(registry.portals)) {
+                  if ((entry.paths || []).some(path => matches(file, path))) affected.add(portal);
+                }
+                for (const shared of registry.shared || []) {
+                  if (matches(file, shared.path)) for (const portal of shared.portals || []) affected.add(portal);
+                }
+              }
+              if (!affected.size) {
+                core.setFailed("Blanket renewal refused: PR #" + prNumber + " has no portal mapped by the authoritative register.");
+                return;
+              }
+              const ref = pr.data.head.ref;
+              for (const portal of [...affected].sort()) {
+                const key = slug(portal);
+                const windowPath = "docs/portal-protection/windows/" + key + ".json";
+                const recordPath = "docs/portal-protection/records/" + key + ".json";
+                const winFile = await getFile(windowPath, ref);
+                const recFile = await getFile(recordPath, ref);
+                const windowState = JSON.parse(winFile.content);
+                const record = JSON.parse(recFile.content);
+                if (windowState.portal !== portal || record.portal !== portal) {
+                  core.setFailed("Portal identity mismatch for " + portal + "; no renewal applied.");
+                  return;
+                }
+                if ((record.renewals || []).some(item => item.commentUrl === commentUrl)) {
+                  summary.push("PR #" + prNumber + ": " + portal + " already renewed");
+                  continue;
+                }
+                const approval = {
+                  at: now.toISOString(), expiresAt: expires.toISOString(), actor,
+                  quotedApproval: quote, commentUrl, command: "blanket", reason, prNumber,
+                  authorizationPrNumbers: prNumbers
+                };
+                windowState.status = "open";
+                windowState.openedAt = now.toISOString();
+                windowState.lastActivityAt = now.toISOString();
+                windowState.expiresAt = expires.toISOString();
+                windowState.durationHours = 72;
+                windowState.inactivityCloseHours = 72;
+                windowState.warningHours = 12;
+                windowState.emergency = false;
+                windowState.emergencyExpiresAt = null;
+                windowState.activityLog = [...(windowState.activityLog || []), { ...approval, action: "owner-approved blanket 72-hour portal repair renewal" }];
+                record.renewals = [...(record.renewals || []), approval];
+                await updateFile(windowPath, JSON.stringify(windowState, null, 2), winFile.sha, ref, "chore(portal-guard): renew " + portal + " window for 72 hours");
+                await updateFile(recordPath, JSON.stringify(record, null, 2), recFile.sha, ref, "chore(portal-guard): record blanket owner renewal for " + portal);
+                summary.push("PR #" + prNumber + ": " + portal + " renewed");
+              }
+              const approvalsFile = await getFile("docs/approvals.md", ref);
+              const lines = [...affected].sort().map(portal =>
+                "- " + now.toISOString() + " — " + portal + " — blanket owner authorization for PRs " +
+                prNumbers.map(n => "#" + n).join(", ") + " — " + commentUrl + " — expires " + expires.toISOString()
+              );
+              if (!approvalsFile.content.includes(commentUrl)) {
+                await updateFile("docs/approvals.md", approvalsFile.content.trimEnd() + "\\n" + lines.join("\\n"),
+                  approvalsFile.sha, ref, "docs(approvals): record blanket 72-hour portal repair authorization");
+              }
+            }
+            core.notice("Applied owner-approved 72-hour repair windows to the portal owners mapped from all listed PRs. Existing baseline, lock-test, security, approval and release gates remain mandatory. " + summary.join("; "));
