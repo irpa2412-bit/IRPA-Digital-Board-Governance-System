@@ -96,8 +96,9 @@ export function createGatewaySigningAuthorityVerifier({
         const appointment=record.currentAppointment&&typeof record.currentAppointment==="object"
           ?record.currentAppointment
           :Array.isArray(record.appointments)?record.appointments.find(item=>item?.current===true)||null:null;
-        const title=appointment?.title||appointment?.position||appointment?.designation||appointment?.institutionalDesignation||record.role||record.position||record.institutionalDesignation||"";
-        const appointmentPositionUid=String(appointment?.positionUid||record.positionUid||"").trim();
+        if(!appointment||appointment.current!==true)continue;
+        const title=appointment.title||appointment.position||appointment.designation||appointment.institutionalDesignation||"";
+        const appointmentPositionUid=String(appointment.positionUid||"").trim();
         if(normalizeGatewayAuthority(title)!==normalizeGatewayAuthority("Executive Director")||appointmentPositionUid!==positionUid)continue;
         if(!currentAppointmentMatches({...record,currentAppointment:appointment||record.currentAppointment}))continue;
         linked.push(record);
