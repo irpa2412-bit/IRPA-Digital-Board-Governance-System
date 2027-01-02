@@ -11,14 +11,14 @@ test("blanket owner authorization resolves every explicitly listed PR and reject
     "BLANKET OWNER AUTHORIZATION — 72-HOUR IRPA-DBGS PORTAL REPAIR WINDOW",
     "",
     "This authorization applies to PRs #1734, #1735 and #1745, including affected portals."
-  ].join("\\n");
+  ].join("\n");
   assert.deepEqual(parseOwnerRenewalCommand(body, names), {
     kind: "blanket",
     prNumbers: [1734, 1735, 1745],
     reason: "Owner-authorized 72-hour repair window for the listed in-progress IRPA-DBGS PRs."
   });
-  assert.equal(parseOwnerRenewalCommand("BLANKET OWNER AUTHORIZATION\\nThis authorization applies to PRs #1734 only.", names), null);
-  assert.equal(parseOwnerRenewalCommand("BLANKET OWNER AUTHORIZATION\\nThis authorization applies to PRs #1734 and #1734.", names), null);
+  assert.equal(parseOwnerRenewalCommand("BLANKET OWNER AUTHORIZATION\nThis authorization applies to PRs #1734 only.", names), null);
+  assert.equal(parseOwnerRenewalCommand("BLANKET OWNER AUTHORIZATION\nThis authorization applies to PRs #1734 and #1734.", names), null);
 });
 
 test("APPROVE command binds the exact PR number and preserves the full reason", () => {
