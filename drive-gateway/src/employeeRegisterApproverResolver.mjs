@@ -132,7 +132,8 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
       (!item.effectiveTo || (endDate(item.effectiveTo) && endDate(item.effectiveTo) >= now)) &&
       (!item.docTypes || item.docTypes.includes(docType) || item.docTypes.includes("*"))
     );
-    const operationalTitle = !boardSecretary(appointmentTitle) && director(appointmentTitle) ? appointmentTitle : null;
+    // Executive Director is never treated as an ordinary director fallback: without the canonical permanent PCU position and current linked appointment, ED authority must fail closed.
+    const operationalTitle = !boardSecretary(appointmentTitle) && norm(appointmentTitle)!=="executivedirector" && director(appointmentTitle) ? appointmentTitle : null;
     const roleScope = APPROVER_DOC_TYPE_ROLE_SCOPE[String(docType || "").toUpperCase()];
     const baseAppointmentTitle = operationalTitle || (higherOfficial ? appointmentTitle : null);
     const scopedOperationalTitle = isExecutiveDirector
