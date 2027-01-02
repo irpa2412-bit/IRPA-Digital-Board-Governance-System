@@ -218,7 +218,7 @@ export async function handlePaymentSheetRoute(request,ctx){
    if(!/^data:image[/]png;base64,[A-Za-z0-9+/]+={0,2}$/.test(signatureUrl)||!/^[a-f0-9]{64}$/i.test(String(profile.signatureSha256||"")))throw fail("The requester's saved Signature Profile specimen is invalid.",403,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_INVALID");
    const signatureBytes=Uint8Array.from(atob(signatureUrl.slice("data:image/png;base64,".length)),character=>character.charCodeAt(0));
    if(await sha256Hex(signatureBytes)!==String(profile.signatureSha256).toLowerCase())throw fail("The requester's saved Signature Profile hash does not match.",403,"PAYMENT_SHEET_REQUESTER_SIGNATURE_PROFILE_HASH_MISMATCH");
-   const requesterIdentity={uid:String(user.uid),email:String(user.email).trim().toLowerCase(),name:requester.paymentSheetRequesterName,title:requester.paymentSheetRequesterTitle,sourceCollection:requester.paymentSheetRequesterSource,testAccount:requester.paymentSheetRequesterTestAccount===true,testOwnerUid:requester.paymentSheetRequesterTestOwnerUid||""};
+   const requesterIdentity={uid:String(user.uid),email:String(user.email).trim().toLowerCase(),name:requester.paymentSheetRequesterName,title:requester.paymentSheetRequesterTitle,sourceCollection:requester.paymentSheetRequesterSource,...(requester.paymentSheetRequesterTestAccount===true?{testAccount:true,testOwnerUid:requester.paymentSheetRequesterTestOwnerUid||""}:{})};
    const result=await service.createStructured({input:body,requester,requesterIdentity,requesterSignature:{profileUid:String(profile.uid),value:signatureUrl,sha256:String(profile.signatureSha256).toLowerCase()}});
    return json(result,201,{"cache-control":"no-store",...headers});
   }
