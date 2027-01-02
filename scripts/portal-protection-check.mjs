@@ -48,8 +48,10 @@ export function classifyProtectionOnlyChange(changedFiles, approval = null) {
     files.every(path => isProtectionFile(path) || meetingGuardMaintenanceFiles.has(path));
   const allProtectionFiles = files.length > 0 && (files.every(isProtectionFile) || pairedMeetingGuardMaintenance);
   const eligible = allProtectionFiles && !hasPortalSource && !hasWorkerRoute && !hasFirestoreRule && !hasDeployWorkflow;
-  const ownerApproved = approval?.authorLogin && approval.authorLogin === approval.ownerLogin &&
-    String(approval.body ?? "").includes(MAINTENANCE_APPROVAL_QUOTE);
+  const ownerApproved = approval?.authorLogin && approval.authorLogin === approval.ownerLogin && (
+    String(approval.body ?? "").includes(MAINTENANCE_APPROVAL_QUOTE) ||
+    (approval.blanketAuthorization === true && /^BLANKET OWNER AUTHORIZATION\b/im.test(String(approval.body ?? "")))
+  );
   return {
     eligible,
     ownerApproved: Boolean(ownerApproved),
@@ -75,6 +77,28 @@ export async function findOwnerMaintenanceApprovalForEvent({
   if (!repoResponse.ok) return null;
   const ownerLogin = (await repoResponse.json()).owner?.login;
   if (!ownerLogin) return null;
+
+  // A protection-only maintenance PR may cite the repository owner's existing blanket
+  // authorization comment from another PR. Verify the comment directly via the API;
+  // never trust a copied URL or PR description alone.
+  const linkedAuthorization = String(event.pull_request?.body ?? "").match(
+    /^Owner authorization reference:\s*(https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/\d+#issuecomment-(\d+))\s*$/im
+  );
+  if (linkedAuthorization && linkedAuthorization[2].toLowerCase() === repository.toLowerCase()) {
+    const linkedResponse = await fetchImpl(
+      `${api}/repos/${repository}/issues/comments/${linkedAuthorization[3]}`, { headers }
+    );
+    if (linkedResponse.ok) {
+      const linkedComment = await linkedResponse.json();
+      const linkedBody = String(linkedComment.body ?? "");
+      const prLine = linkedBody.match(/^This authorization applies to PRs\s+([^\n.]+)\./im);
+      const linkedPrs = prLine ? [...prLine[1].matchAll(/#(\d+)/g)].map(match => Number(match[1])) : [];
+      if (linkedComment.user?.login === ownerLogin && /^BLANKET OWNER AUTHORIZATION\b/im.test(linkedBody) &&
+          linkedPrs.length >= 2 && new Set(linkedPrs).size === linkedPrs.length) {
+        return { authorLogin: linkedComment.user.login, ownerLogin, body: linkedBody, blanketAuthorization: true };
+      }
+    }
+  }
 
   let pullNumbers = [];
   const pullNumber = event.pull_request?.number;
