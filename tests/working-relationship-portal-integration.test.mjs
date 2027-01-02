@@ -112,3 +112,23 @@ test("Signature Portal repair amendment preserves inherited shared dependency co
   assert.ok(signatureRecord.activeAmendment?.files?.includes(path),`Signature Portal repair amendment omits inherited shared dependency: ${path}`);
  }
 });
+
+test("Grants Funding Portal discovery amendment preserves shared-shell history and exact review-queue scope", () => {
+ const slug="grants-intelligence-and-funding-opportunities-portal";
+ const record=JSON.parse(read(`../docs/portal-protection/records/${slug}.json`));
+ const window=JSON.parse(read(`../docs/portal-protection/windows/${slug}.json`));
+ const required=[
+  "src/App.jsx",
+  "src/pages/GrantIntelligencePortal.jsx",
+  "docs/portal-protection/records/"+slug+".json",
+  "docs/portal-protection/windows/"+slug+".json"
+ ];
+ for(const path of required){
+  assert.ok(record.activeAmendment?.files?.includes(path),`Grants active amendment omits ${path}`);
+  assert.ok(record.declaration?.files?.includes(path),`Grants declaration omits ${path}`);
+  assert.ok(window.scope.includes(path),`Grants repair window omits ${path}`);
+ }
+ assert.ok(record.amendmentHistory?.some(entry=>entry.id==="FUNDING-DISCOVERY-2027-01-01"));
+ assert.equal(window.status,"open");
+ assert.equal(window.expiresAt,"2027-01-02T06:33:18.030Z");
+});

@@ -153,6 +153,20 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
  const [fundraisingSearchBusy,setFundraisingSearchBusy]=useState(false);
  const [fundraisingSearchError,setFundraisingSearchError]=useState("");
  const [fundraisingSearchMeta,setFundraisingSearchMeta]=useState(null);
+ const [fundraisingSavingLead,setFundraisingSavingLead]=useState("");
+ const [fundraisingSavedLeads,setFundraisingSavedLeads]=useState([]);
+ const [fundraisingSaveMessage,setFundraisingSaveMessage]=useState("");
+ const [fundraisingSourceName,setFundraisingSourceName]=useState("");
+ const [fundraisingSourceUrl,setFundraisingSourceUrl]=useState("");
+ const [fundraisingSourceType,setFundraisingSourceType]=useState("donor");
+ const [fundraisingSourceRegion,setFundraisingSourceRegion]=useState("Africa");
+ const [fundraisingSourceFocus,setFundraisingSourceFocus]=useState("");
+ const [fundraisingSourceBusy,setFundraisingSourceBusy]=useState(false);
+ const [fundraisingSourceNotice,setFundraisingSourceNotice]=useState("");
+ const [registeredCrawlerSources,setRegisteredCrawlerSources]=useState([]);
+ const [manualLeadTitle,setManualLeadTitle]=useState("");
+ const [manualLeadUrl,setManualLeadUrl]=useState("");
+ const [manualLeadDescription,setManualLeadDescription]=useState("");
  const [assistantFormat,setAssistantFormat]=useState("Partnership request message");
  const [assistantTone,setAssistantTone]=useState("Professional and persuasive");
  const [assistantLength,setAssistantLength]=useState("Concise");
@@ -221,6 +235,7 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
      setCrawlerRecords(current=>mergeCrawlerOpportunityPage(current,mappedItems,offset));
      if(data.lastRun||Array.isArray(data.engineRuns)){const sourceSummary=summarizeCrawlerSources(data);setCrawlerStatus({status:data.lastRun?.status,created:data.lastRun?.created??data.lastRun?.items_changed,candidatesFound:data.lastRun?.candidatesFound??data.lastRun?.items_seen,lastCompletedAt:data.lastRun?.finished_at,lastStartedAt:data.lastRun?.started_at,configuredSources:sourceSummary.checked,healthySources:sourceSummary.healthy,failedSources:sourceSummary.failed});}
      if(showNotice)setNotice("Refreshed "+String(data.count||0)+" grant records from the Cloudflare crawler. Eligibility remains unverified.");
+     if(canManage)await loadRegisteredCrawlerSources();
    }catch(err){console.error("Crawler result retrieval failed",err);setError(err?.message||"Unable to load crawler results.");}
    finally{setCrawlerResultsBusy(false);}
  }
@@ -298,6 +313,66 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
      .sort((a,b)=>b._smartScore-a._smartScore||dateMillis(a.deadline||a.deadline_at)-dateMillis(b.deadline||b.deadline_at))
      .slice(0,8);
  },[currentOpportunityRecords,smartKeywords]);
+ async function saveFundraisingLead(lead){
+   const key=text(lead.url||lead.title);
+   if(!key||fundraisingSavingLead)return false;
+   const token=await auth.currentUser?.getIdToken(true);
+   if(!token){setFundraisingSearchError("Sign in again to save this research lead.");return false;}
+   const workerUrl=String(import.meta.env.VITE_GRANT_CRAWLER_WORKER_URL||"https://irpa-grant-crawler-production.irpa-governance.workers.dev").replace(/\/+$/,"");
+   setFundraisingSavingLead(key);setFundraisingSaveMessage("");setFundraisingSearchError("");
+   try{
+     const response=await fetch(workerUrl+"/fundraising/submit-lead",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({title:lead.title,description:lead.description,url:lead.url,sourceUrl:lead.sourceUrl||lead.url,sourceName:lead.sourceName||lead.discoveryEngine,searchQuery:lead.searchQuery,publishedAt:lead.publishedAt,opportunityType:lead.opportunityType,fundraisingType:lead.fundraisingType,evidenceText:lead.description}),signal:AbortSignal.timeout(20000)});
+     const data=await response.json().catch(()=>({}));
+     if(!response.ok)throw new Error(data.error||"Could not save this opportunity lead ("+response.status+").");
+     setFundraisingSavedLeads(current=>current.includes(key)?current:[...current,key]);
+     setFundraisingSaveMessage(data.message||"Saved as an unverified DBGS review lead.");
+     await loadCrawlerResults(false,0);
+     return true;
+   }catch(error){setFundraisingSearchError(error?.message||"Unable to save the opportunity lead.");return false;}
+   finally{setFundraisingSavingLead("");}
+ }
+ async function submitManualOpportunityLead(event){
+   event.preventDefault();
+   const saved=await saveFundraisingLead({
+     title:manualLeadTitle,
+     url:manualLeadUrl,
+     sourceUrl:manualLeadUrl,
+     sourceName:"IRPA staff-submitted opportunity URL",
+     description:manualLeadDescription,
+     evidenceText:manualLeadDescription,
+     fundraisingType:"Staff-submitted opportunity"
+   });
+   if(saved){setManualLeadTitle("");setManualLeadUrl("");setManualLeadDescription("");setFundraisingSaveMessage("Your opportunity URL has been saved as an unverified DBGS review lead. The crawler will revisit submitted leads and look for issuer/application details.");}
+ }
+ async function loadRegisteredCrawlerSources(){
+   if(!canManage)return;
+   const token=await auth.currentUser?.getIdToken();
+   if(!token)return;
+   const workerUrl=String(import.meta.env.VITE_GRANT_CRAWLER_WORKER_URL||"https://irpa-grant-crawler-production.irpa-governance.workers.dev").replace(/\/+$/,"");
+   try{
+     const response=await fetch(workerUrl+"/fundraising/sources",{headers:{Authorization:"Bearer "+token,Accept:"application/json"},signal:AbortSignal.timeout(12000)});
+     const data=await response.json().catch(()=>({}));
+     if(response.ok)setRegisteredCrawlerSources(Array.isArray(data.sources)?data.sources:[]);
+   }catch(error){console.warn("Registered crawler source list unavailable",error);}
+ }
+ async function submitCrawlerSource(event){
+   event.preventDefault();
+   const name=text(fundraisingSourceName),url=text(fundraisingSourceUrl);
+   if(!name||!url){setFundraisingSourceNotice("Enter a source name and its public HTTPS page.");return;}
+   const token=await auth.currentUser?.getIdToken(true);
+   if(!token){setFundraisingSourceNotice("Sign in again before registering a source.");return;}
+   const workerUrl=String(import.meta.env.VITE_GRANT_CRAWLER_WORKER_URL||"https://irpa-grant-crawler-production.irpa-governance.workers.dev").replace(/\/+$/,"");
+   setFundraisingSourceBusy(true);setFundraisingSourceNotice("");
+   try{
+     const response=await fetch(workerUrl+"/fundraising/submit-source",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({name,url,sourceType:fundraisingSourceType,region:fundraisingSourceRegion,focus:fundraisingSourceFocus}),signal:AbortSignal.timeout(15000)});
+     const data=await response.json().catch(()=>({}));
+     if(!response.ok)throw new Error(data.error||"Source registration failed ("+response.status+").");
+     setFundraisingSourceNotice(data.message||"Source added to the read-only scan registry.");
+     setFundraisingSourceName("");setFundraisingSourceUrl("");setFundraisingSourceFocus("");
+     await loadRegisteredCrawlerSources();
+   }catch(error){setFundraisingSourceNotice(error?.message||"Unable to register this source.");}
+   finally{setFundraisingSourceBusy(false);}
+ }
  async function runFundraisingSearch(searchQuery=fundraisingQuery, searchMode=fundraisingMode){
    const query=text(searchQuery);
    if(query.length<2){setFundraisingSearchError("Enter at least two characters, such as rangeland restoration, livestock markets, women-led enterprises, CSR or digital governance.");return;}
@@ -707,7 +782,32 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
    <div style={{...styles.muted,borderLeft:"3px solid #b78b3d",padding:"8px 12px"}}><strong>Governance control:</strong> saved drafts remain drafts in the IRPA workspace. Saving does not submit an application, approve expenditure, authorize a commitment, or replace IRPA's formal internal review and approval procedures.</div>
   </section>}
 
+  {uid&&<section style={{...styles.card,display:"grid",gap:10,borderColor:"#4e8b91"}} aria-labelledby="submit-opportunity-url-heading">
+   <div><div style={styles.eyebrow}>STAFF CONTRIBUTION · DISCOVERY QUEUE</div><h2 id="submit-opportunity-url-heading" style={{margin:"5px 0",fontSize:18}}>Submit an opportunity you found elsewhere</h2><p style={{...styles.muted,margin:0}}>Paste the opportunity's public page URL and its title. The crawler records the lead, keeps its source evidence, and revisits submitted links for issuer/application details. It remains unverified until reviewed.</p></div>
+   <form onSubmit={submitManualOpportunityLead} style={{display:"grid",gap:8}}>
+    <input aria-label="Opportunity title" style={styles.input} value={manualLeadTitle} onChange={e=>setManualLeadTitle(e.target.value)} placeholder="Opportunity title" required/>
+    <input aria-label="Opportunity public URL" style={styles.input} type="url" value={manualLeadUrl} onChange={e=>setManualLeadUrl(e.target.value)} placeholder="https://funder.example/opportunity" required/>
+    <textarea aria-label="Opportunity description or evidence" style={styles.input} rows={3} value={manualLeadDescription} onChange={e=>setManualLeadDescription(e.target.value)} placeholder="Optional details, deadline text, funder, or eligibility notes copied from the public page."/>
+    <button type="submit" style={styles.button} disabled={Boolean(fundraisingSavingLead)||!text(manualLeadTitle)||!text(manualLeadUrl)}>{fundraisingSavingLead?"Saving opportunity…":"Submit to DBGS review queue"}</button>
+   </form>
+  </section>}
   <FundraisingSourceRegistry onResearchSource={(source)=>{const query=source.name+" CSR ESG funding partnership";setFundraisingQuery(query);setFundraisingMode("corporate_support");runFundraisingSearch(query,"corporate_support");}} />
+  {canManage&&<section style={{...styles.card,display:"grid",gap:10,borderColor:"#4e8b91"}} aria-labelledby="crawler-source-registry-heading">
+   <div><div style={styles.eyebrow}>CRAWLER ADMINISTRATION · SOURCE COVERAGE</div><h2 id="crawler-source-registry-heading" style={{margin:"5px 0",fontSize:18}}>Expand the crawler's source network</h2><p style={{...styles.muted,margin:0}}>Register a public donor, foundation, government, multilateral, corporate, procurement or opportunity page for rotating read-only scanning. Only the designated crawler administrator can add sources. Source content is treated as untrusted evidence; the crawler never submits forms or applications.</p></div>
+   <form onSubmit={submitCrawlerSource} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:8}}>
+    <input aria-label="Funding source name" style={styles.input} value={fundraisingSourceName} onChange={e=>setFundraisingSourceName(e.target.value)} placeholder="Source name"/>
+    <input aria-label="Public source page URL" style={styles.input} type="url" value={fundraisingSourceUrl} onChange={e=>setFundraisingSourceUrl(e.target.value)} placeholder="https://source.example/opportunities"/>
+    <select aria-label="Source category" style={styles.input} value={fundraisingSourceType} onChange={e=>setFundraisingSourceType(e.target.value)}><option value="donor">Donor / foundation</option><option value="government">Government funding</option><option value="multilateral">UN / development bank</option><option value="procurement">Tender / procurement</option><option value="corporate">Corporate / CSR</option><option value="partnership">Partnership / fellowship</option><option value="aggregator">Opportunity aggregator</option></select>
+    <input aria-label="Source region" style={styles.input} value={fundraisingSourceRegion} onChange={e=>setFundraisingSourceRegion(e.target.value)} placeholder="Region (e.g. Africa)"/>
+    <input aria-label="Source focus areas" style={styles.input} value={fundraisingSourceFocus} onChange={e=>setFundraisingSourceFocus(e.target.value)} placeholder="Focus areas (optional)"/>
+    <button type="submit" style={styles.button} disabled={fundraisingSourceBusy}>{fundraisingSourceBusy?"Registering…":"Register source"}</button>
+   </form>
+   {fundraisingSourceNotice&&<div role="status" style={styles.muted}>{fundraisingSourceNotice}</div>}
+   <div style={{display:"grid",gap:6}}>
+    <strong style={{fontSize:13}}>Registered source scan status</strong>
+    {registeredCrawlerSources.length===0?<p style={{...styles.muted,margin:0}}>No custom sources returned by the crawler yet. A source is checked in the rotating schedule, one registered source per crawl cycle.</p>:registeredCrawlerSources.map(source=><div key={source.id} style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:8,padding:"8px 0",borderTop:"1px solid var(--border-color, #344255)"}}><div style={{minWidth:0}}><strong style={{fontSize:13}}>{source.name}</strong><div style={{...styles.muted,fontSize:12,overflowWrap:"anywhere"}}>{source.url}</div></div><div style={{fontSize:12,textAlign:"right"}}><strong>{source.last_status||"pending"}</strong><div style={styles.muted}>{Number(source.items_found||0)} leads · {source.last_scanned_at?dateLabel(source.last_scanned_at):"Not scanned"}</div></div></div>)}
+   </div>
+  </section>}
   <section style={{...styles.card,display:"grid",gap:12,borderColor:"#4e8b91"}} aria-labelledby="grant-fundraising-search-heading">
    <div><div style={styles.eyebrow}>FUNDRAISING INTELLIGENCE · LIVE PUBLIC-WEB SEARCH</div><h2 id="grant-fundraising-search-heading" style={{margin:"5px 0",fontSize:20}}>Research funding, donors and partnership leads</h2><p style={{...styles.muted,margin:0}}>Search live public indexes for grants, rolling opportunities, deadline-based calls, corporate social responsibility (CSR), sponsorship, philanthropy, partnerships, fellowships and in-kind support. Results are research leads—not verified offers or proof of eligibility.</p></div>
    <form onSubmit={e=>{e.preventDefault();runFundraisingSearch();}} style={{display:"grid",gridTemplateColumns:"minmax(0,1fr)",gap:9}}>
@@ -717,12 +817,13 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
    </form>
    <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>{["sustainable rangeland restoration Tanzania","pastoral livelihoods climate resilience","livestock health veterinary fodder banks","livestock market access value addition","women youth green enterprises","CSR sponsorship water solar","digital governance nonprofit technology","rolling grants Tanzania NGOs"].map(q=><button key={q} type="button" style={{...styles.button,background:"transparent",fontSize:12,padding:"7px 10px"}} onClick={()=>setFundraisingQuery(q)}>{q}</button>)}</div>
    {fundraisingSearchError&&<div role="alert" style={{...styles.card,borderColor:"#b65c5c",color:"#ffb8b8"}}>{fundraisingSearchError}</div>}
+   {fundraisingSaveMessage&&<div role="status" style={styles.muted}>{fundraisingSaveMessage}</div>}
    {fundraisingSearchMeta&&<div aria-live="polite" style={styles.muted}>Found {fundraisingSearchMeta.resultCount} research lead{fundraisingSearchMeta.resultCount===1?"":"s"} using {(fundraisingSearchMeta.providers||[]).join(" and ")||"public search sources"}. Each lead requires source and eligibility verification.</div>}
    {fundraisingSearchMeta?.errors?.length>0&&<div style={{...styles.card,borderStyle:"dashed"}}><strong>Some search sources did not respond</strong><p style={{...styles.muted,margin:"5px 0 0"}}>{fundraisingSearchMeta.errors.map(e=>e.provider+": "+e.error).join(" · ")}</p></div>}
    {fundraisingResults.map((lead,index)=><article key={lead.url||lead.title+index} style={{...styles.card,display:"grid",gap:8}}><details><summary style={{cursor:"pointer",display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:10,alignItems:"start"}}><div style={{minWidth:0}}><div style={styles.eyebrow}>{text(lead.fundraisingType)} · {text(lead.sourceName||lead.discoveryEngine)}</div><strong style={{display:"block",fontSize:15,marginTop:4}}>{lead.title}</strong><p style={{...styles.muted,margin:"5px 0"}}>{text(lead.description).slice(0,180)||"Open to review source details."}</p><span style={{...styles.muted,fontSize:12}}>Expand for full details and actions</span></div><div style={{fontSize:12,minWidth:0,textAlign:"right"}}><div style={styles.muted}>Indexed</div><strong>{dateLabel(lead.publishedAt)}</strong><div style={{...styles.muted,marginTop:5}}>Status</div><strong>Unverified</strong></div></summary><div style={{display:"grid",gap:8,marginTop:12,borderTop:"1px solid var(--border-color, #344255)",paddingTop:12}}>
     <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",alignItems:"start"}}><div style={{flex:"1 1 300px"}}><div style={styles.eyebrow}>{text(lead.fundraisingType)} · {text(lead.sourceName||lead.discoveryEngine)}</div><strong style={{display:"block",fontSize:15,marginTop:4}}>{lead.title}</strong><p style={{...styles.muted,margin:"5px 0"}}>{text(lead.description).slice(0,420)||"The search result contains limited detail; open the source to inspect the original information."}</p></div><div style={{fontSize:12,minWidth:150}}><div style={styles.muted}>Date indexed</div><strong>{dateLabel(lead.publishedAt)}</strong><div style={{...styles.muted,marginTop:5}}>Status</div><strong>Unverified research lead</strong></div></div>
     <div style={{...styles.muted,fontSize:12}}>{text(lead.deadlineSignal)} · Relevance score: {Number(lead.relevanceScore||0)}</div>
-    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" style={styles.button} onClick={()=>useFundraisingLeadInAssistant(lead)}>Analyse with AI Assistant</button>{lead.url&&<a href={lead.url} target="_blank" rel="noreferrer" style={{...styles.button,textDecoration:"none",display:"inline-block"}}>Open result ↗</a>}{lead.sourceUrl&&lead.sourceUrl!==lead.url&&<a href={lead.sourceUrl} target="_blank" rel="noreferrer" style={{...styles.button,background:"transparent",textDecoration:"none",display:"inline-block"}}>Open publisher ↗</a>}</div>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" style={styles.button} onClick={()=>useFundraisingLeadInAssistant(lead)}>Analyse with AI Assistant</button><button type="button" style={{...styles.button,background:"transparent"}} disabled={fundraisingSavingLead===text(lead.url||lead.title)||fundraisingSavedLeads.includes(text(lead.url||lead.title))} onClick={()=>saveFundraisingLead(lead)}>{fundraisingSavedLeads.includes(text(lead.url||lead.title))?"Saved to DBGS review queue":fundraisingSavingLead===text(lead.url||lead.title)?"Saving…":"Save to DBGS review queue"}</button>{lead.url&&<a href={lead.url} target="_blank" rel="noreferrer" style={{...styles.button,textDecoration:"none",display:"inline-block"}}>Open result ↗</a>}{lead.sourceUrl&&lead.sourceUrl!==lead.url&&<a href={lead.sourceUrl} target="_blank" rel="noreferrer" style={{...styles.button,background:"transparent",textDecoration:"none",display:"inline-block"}}>Open publisher ↗</a>}</div>
    </div></details></article>)}
   </section>
   <section style={{...styles.card,display:"grid",gap:12,borderColor:"#4e8b91"}} aria-labelledby="grant-smart-assistant-heading">

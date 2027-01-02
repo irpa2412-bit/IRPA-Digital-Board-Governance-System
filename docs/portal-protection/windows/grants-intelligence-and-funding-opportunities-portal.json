@@ -7,10 +7,10 @@
   "warningHours": 12,
   "openedAt": "2026-12-30T06:33:18.030Z",
   "expiresAt": "2027-01-02T06:33:18.030Z",
-  "lastActivityAt": "2026-12-30T06:33:18.030Z",
+  "lastActivityAt": "2027-01-01T10:04:21.802Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner instruction on 2027-01-01: “Please while generating this ability, merge PR #1729, open a new PR and address my foretasted instructions.” This authorises the Funding Portal user-interface integration for PR #1731 only.",
   "scope": [
     "src/pages/GrantIntelligencePortal.jsx",
     "src/pages/grant-fundraising/",
@@ -33,7 +33,9 @@
     "src/components/FinanceAccountingEngine.jsx",
     "src/components/FinanceDonorControlCockpit.jsx",
     "src/components/DonorFunderRelations.jsx",
-    "src/components/PaymentSheetSignaturePad.jsx"
+    "src/components/PaymentSheetSignaturePad.jsx",
+    "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+    "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json"
   ],
   "activityLog": [
     {
@@ -153,6 +155,17 @@
       "reason": "72-hour owner-authorized renewal for PR #1681: the shared application-shell ribbon collapse/expand interaction and form document-output readability repair. Preserve Grants Intelligence and Funding Opportunities Portal as an independent owner, its dedicated lock tests, exact baseline evidence, and all existing authorization boundaries. No portal-specific runtime source, data, permissions, Gateway routes, Firestore rules, or unrelated workflow changes are authorized. Do not bypass required checks or production-promotion controls.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2027-01-01T10:04:21.802Z",
+      "action": "owner-authorised Grants Portal funding-discovery UI scope",
+      "description": "PR #1731 adds the exact Funding Portal source-submission and review-queue UI files. The existing 72-hour window and its original expiry are preserved; no policy gate or prohibited boundary is changed.",
+      "files": [
+        "src/pages/GrantIntelligencePortal.jsx",
+        "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+        "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json"
+      ],
+      "prNumber": 1731
     }
   ],
   "emergencyExpiresAt": null,
