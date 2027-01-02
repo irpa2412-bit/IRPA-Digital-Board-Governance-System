@@ -64,11 +64,17 @@
   margin-top: 2px;
   accent-color: #9a3412;
 }
-.signature-portal-scope .signature-confidential-payment-locked {
+/* This denial status can be rendered by both the live workspace and an
+   isolated browser fixture. Target its unique ID instead of depending on
+   either container's portal-wrapper order; the double-ID specificity
+   intentionally outranks global #root/.active-portal-content text rules. */
+#root #payment-sheet-palette-access-warning {
   padding: 10px 12px;
-  border-left: 4px solid #c2410c;
-  background: #ffedd5;
-  color: #7c2d12;
+  border-left: 4px solid #c2410c !important;
+  background: #ffedd5 !important;
+  color: #7c2d12 !important;
+  -webkit-text-fill-color: #7c2d12 !important;
+  opacity: 1 !important;
   font-weight: 700;
 }
 
@@ -258,4 +264,43 @@
   :is(.signature-portal-scope, #root .app-shell .content-area:not(.dashboard-content-area) .page .signature-portal-scope) .signature-type-choice__title {
     font-size: 21px !important;
   }
+}
+
+
+/* Payment Sheet authorisation inbox sits inside the Signature Portal scope,
+   rather than a generic .page/.panel wrapper. Keep its dark-card heading
+   readable against the portal's dark raised surface in both colour schemes. */
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .signature-portal-scope [data-payment-sheet-authorisation-inbox="true"] .payment-sheet-authorisation-heading,
+#root .app-shell .content-area .signature-portal-scope [data-payment-sheet-authorisation-inbox="true"] .payment-sheet-authorisation-heading {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  opacity: 1 !important;
+}
+
+
+/* Gateway error status in the authorisation pane (including unavailable
+   local fixtures) must remain readable when the global muted paragraph
+   rule is active. The ID selector deliberately outranks that shared rule. */
+#root #payment-sheet-authorisation-error {
+  padding: 10px 12px;
+  border-left: 4px solid #c2410c !important;
+  background: #ffedd5 !important;
+  color: #7c2d12 !important;
+  -webkit-text-fill-color: #7c2d12 !important;
+  opacity: 1 !important;
+  font-weight: 700;
+}
+
+
+/* Accessible empty-state status for the Payment Sheet authorisation pane.
+   This explicit ID selector outranks the global muted-text treatment while
+   remaining scoped to the single status message. */
+#root #payment-sheet-authorisation-empty-reason {
+  padding: 10px 12px;
+  border-left: 4px solid #c2410c !important;
+  background: #ffedd5 !important;
+  color: #7c2d12 !important;
+  -webkit-text-fill-color: #7c2d12 !important;
+  opacity: 1 !important;
+  font-weight: 700;
 }

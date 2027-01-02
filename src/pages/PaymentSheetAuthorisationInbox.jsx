@@ -126,11 +126,11 @@ export default function PaymentSheetAuthorisationInbox({sheetId=""}={}){
    <button type="button" style={button} onClick={()=>void refresh()} disabled={loading||Boolean(busyId)}>Refresh</button>
   </div>
   {loading&&<p role="status">Checking pending authorisations…</p>}
-  {error&&<p role="alert">{error}</p>}
+  {error&&<p id="payment-sheet-authorisation-error" role="alert">{error}</p>}
   {signatureProfileError&&<p role="alert">{signatureProfileError}</p>}
   {message&&<p role="status">{message}</p>}
-  {!loading&&!available&&<p role="status" data-testid="payment-sheet-authorisation-empty-reason">{availabilityReason}</p>}
-  {!loading&&available&&tasks.length===0&&<p role="status" data-testid="payment-sheet-authorisation-empty-reason">No signed signer rows are currently awaiting your decision. This authorisation pane remains open; refresh to check again.</p>}
+  {!loading&&!available&&<p id="payment-sheet-authorisation-empty-reason" role="status" data-testid="payment-sheet-authorisation-empty-reason">{availabilityReason}</p>}
+  {!loading&&available&&tasks.length===0&&<p id="payment-sheet-authorisation-empty-reason" role="status" data-testid="payment-sheet-authorisation-empty-reason">No signed signer rows are currently awaiting your decision. This authorisation pane remains open; refresh to check again.</p>}
   {tasks.map(task=><article key={task.id} style={{marginTop:14,padding:12,border:"1px solid var(--border)",borderRadius:9,background:"var(--surface)"}}>
    <h3 style={{margin:"0 0 4px"}}>{task.title}</h3>
    <p style={{margin:"0 0 10px",opacity:.78}}>{task.period} · Reference {task.id} · {task.status}</p>{task.legacyReadOnly&&<p role="status" data-testid="payment-sheet-legacy-read-only">This Payment Sheet was sent under the previous routing and is shown read-only pending owner review. Only its historically sent, signed rows are visible; unsigned and unsubmitted rows are hidden. No decision can be recorded from this item.</p>}{!task.legacyReadOnly&&task.rows.every(row=>!row.canDecide)&&<p role="status">This Payment Sheet has been decided. It remains available read-only; no further decision can be submitted.</p>}
