@@ -137,5 +137,5 @@ test("ED appointment identity overrides co-held role claims and Administrator na
  assert.match(app,/const serverContextRoles=executiveDirectorOfficeHolder\?\["Executive Director"\]/);
  assert.match(app,/const configuredAdminAuthority=!executiveDirectorOfficeHolder&&/);
  assert.match(app,/const resolvedRegisteredRoles=loginContext\?\.identityResolution==="EXECUTIVE_DIRECTOR_APPOINTMENT"\s*\?\["Executive Director"\]/);
- assert.match(app,/const administratorIdentityAvailable=!executiveDirectorOfficeHolder&&/);
+ assert.match(app,/const administratorIdentityAvailable=profile?.identityResolution!=="EXECUTIVE_DIRECTOR_APPOINTMENT"&&/);
 });
