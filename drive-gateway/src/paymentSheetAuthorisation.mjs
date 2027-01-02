@@ -80,7 +80,8 @@ export function createPaymentSheetAuthoriserResolver({getFirestoreAdminAccessTok
   // A current ED appointment explicitly linked to this administrator UID is
   // the office-holder identity. Do not let a second departmental employee
   // record for the same account downgrade or make that ED identity ambiguous.
-  const actorCandidates=linkedEd.length?linkedEd:
+  const directEd=directActors.filter(row=>rowUid(row)===edUid);
+  const actorCandidates=linkedEd.length?linkedEd:directEd.length?directEd:
    [...new Map(directActors.map(row=>[rowUid(row),row])).values()];
   if(actorCandidates.length!==1)throw fail("The signed-in UID does not resolve to one active Employee Register appointment. Identity reconciliation is required.",403,"PAYMENT_SHEET_AUTHORISER_APPOINTMENT_REQUIRED");
   const actor=actorCandidates[0],actorEmployeeUid=rowUid(actor),isExecutiveDirector=actorEmployeeUid===edUid;
@@ -111,10 +112,19 @@ export function createPaymentSheetAuthoriserEmailResolver({getFirestoreAdminAcce
   if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)||email.length>254)return {authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_INVALID"};
   const {at,token,currentEmployees}=await read(),eds=currentEmployees.filter(row=>currentAppointments(row,at).some(item=>normalized(appointmentTitle(item,row))==="executivedirector"));
   if(eds.length!==1)return {authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_REGISTER_AMBIGUOUS"};
-  const ed=eds[0],edUid=String(ed.uid),matches=currentEmployees.filter(row=>employeeEmails(row).includes(email));
+  const ed=eds[0],edUid=rowUid(ed);
+  // When the nominated email belongs to the current ED appointment, preserve
+  // that office-holder identity even if the same account has another employee
+  // profile with the same email. Final authority is re-resolved by Firebase UID.
+  if(employeeEmails(ed).includes(email)){
+   const uid=accountUid(ed,{allowAdministratorLink:true});
+   if(!uid)return {authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_UID_UNLINKED"};
+   return {authorised:true,status:"ASSIGNED",uid,email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,employeeRegisterUid:edUid,delegationId:null};
+  }
+  const matches=currentEmployees.filter(row=>rowUid(row)!==edUid&&employeeEmails(row).includes(email));
   if(matches.length!==1)return {authorised:false,status:"NO_AUTHORISER",reasonCode:matches.length?"PAYMENT_SHEET_AUTHORISER_EMAIL_AMBIGUOUS":"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"};
-  const employee=matches[0],employeeUid=rowUid(employee),isExecutiveDirector=employeeUid===edUid;
-  const uid=accountUid(employee,{allowAdministratorLink:isExecutiveDirector});
+  const employee=matches[0],employeeUid=rowUid(employee),isExecutiveDirector=false;
+  const uid=accountUid(employee);
   if(!uid)return {authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_UID_UNLINKED"};
   if(isExecutiveDirector)return {authorised:true,status:"ASSIGNED",uid,email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,employeeRegisterUid:employeeUid,delegationId:null};
   const {grants,appointment}=await findGrants(employeeUid,edUid,employee,at,token);
@@ -142,7 +152,8 @@ export function createPaymentSheetAuthoriserUidResolver({getFirestoreAdminAccess
   // A current ED appointment explicitly linked to this administrator UID is
   // the office-holder identity. Do not let a second departmental employee
   // record for the same account downgrade or make that ED identity ambiguous.
-  const actorCandidates=linkedEd.length?linkedEd:
+  const directEd=directActors.filter(row=>rowUid(row)===edUid);
+  const actorCandidates=linkedEd.length?linkedEd:directEd.length?directEd:
    [...new Map(directActors.map(row=>[rowUid(row),row])).values()];
   if(actorCandidates.length!==1)throw fail("The assigned authoriser no longer resolves to one active Employee Register appointment.",403,"PAYMENT_SHEET_AUTHORISER_APPOINTMENT_REQUIRED");
   const actor=actorCandidates[0],employeeUid=rowUid(actor),isExecutiveDirector=employeeUid===edUid;
