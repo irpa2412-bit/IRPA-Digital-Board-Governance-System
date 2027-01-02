@@ -537,7 +537,7 @@ const requestAuthorisationRouter = createRequestAuthorisationRouter({
   getFirestoreDocument,
   getFirestoreDocumentsByField,
   firestoreDocumentToPlain,
-  resolverDeps:{getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain},
+  resolverDeps:{getFirestoreAdminAccessToken,getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain},
   sendNotification: (env,message) => smtpSend(env,message),
   getIssuedDocument: async (env,documentId) => {
     const token = await getFirestoreAdminAccessToken(env);
