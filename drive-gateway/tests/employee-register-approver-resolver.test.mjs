@@ -211,3 +211,12 @@ test("Executive Director eligibility requires the permanent PCU system-owner Pos
  const matched=await resolve([row("ed","Executive Director")]);
  assert.equal(matched.some(item=>item.uid==="ed"),true);
 });
+
+
+test("linked ED Firebase identity is recognised as requester and cannot self-approve under its PCU UID",async()=>{
+ const ed=row("PCU-IRPA-ED-0001","Executive Director",{authUid:"firebase-ed"});
+ const dio=row("dio","Director Internal Oversight");
+ const result=await resolve([ed,dio],{portal:"FINANCE",docType:"PAYMENT_VOUCHER",requesterId:"firebase-ed"});
+ assert.equal(result.some(item=>item.uid==="PCU-IRPA-ED-0001"),false,"ED must not self-approve through a different register UID");
+ assert.equal(result.some(item=>item.uid==="dio"),true,"DIO remains the independent ED-originated approver");
+});
