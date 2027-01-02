@@ -45,7 +45,9 @@ permissions:
 
 concurrency:
   group: cross-portal-viewport-matrix-${{ github.ref }}
-  cancel-in-progress: false
+  # A newer PR commit supersedes an older viewport run on the same ref.
+  # Keep the latest matrix from waiting behind stale browser diagnostics.
+  cancel-in-progress: true
 
 jobs:
   viewport-matrix:
