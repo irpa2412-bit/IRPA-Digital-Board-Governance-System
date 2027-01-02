@@ -67,6 +67,38 @@ export function createGatewaySigningAuthorityVerifier({
         (startAt===null||Number.isFinite(startAt)&&startAt<=now)&&
         (endAt===null||Number.isFinite(endAt)&&endAt>=now);
     };
+    const isAuthoritativeEdLink=record=>[record?.uid,record?.authUid,record?.userUid,record?.firebaseUid,record?.administratorUid,record?.adminUid,record?.linkedAdministratorUid]
+      .some(value=>String(value||"").trim()===uid);
+    let permanentEdPosition=null,edOfficeHolder=null;
+    if(input===normalizeGatewayAuthority("Executive Director")){
+      const rawPosition=await getFirestoreDocument(env,"pcuTenants/irpa/jobDescriptions/jd-executive-director",adminToken);
+      const position=rawPosition?firestoreDocumentToPlain(rawPosition)||{}:null;
+      const positionUid=String(position?.positionUid||"").trim();
+      const positionIsOwner=position?.positionId==="executive-director"&&
+        position?.positionIdentityKey==="PCU_POSITION_UID"&&position?.uidLifecycle==="PERMANENT"&&
+        position?.identityPurpose==="ORGANISATION_SYSTEM_OWNER"&&
+        position?.ownerIdentityDesignation==="EXECUTIVE_DIRECTOR"&&Boolean(positionUid);
+      if(!positionIsOwner)throw Object.assign(new Error("The permanent Executive Director PCU system-owner identity is missing or invalid. Reconcile the canonical Executive Director position configuration; no substitute authority will be selected."),{status:503,code:"ED_SYSTEM_OWNER_CONFIGURATION_REQUIRED"});
+      permanentEdPosition={...position,positionUid};
+      const linked=[];
+      for(const record of records){
+        if(record.sourceCollection!=="employees"||!isAuthoritativeEdLink(record)||!isCurrentSigningAuthorityRecord(record,uid))continue;
+        const appointment=record.currentAppointment&&typeof record.currentAppointment==="object"
+          ?record.currentAppointment
+          :Array.isArray(record.appointments)?record.appointments.find(item=>item?.current===true)||null:null;
+        const title=appointment?.title||appointment?.position||appointment?.designation||appointment?.institutionalDesignation||record.role||record.position||record.institutionalDesignation||"";
+        const appointmentPositionUid=String(appointment?.positionUid||record.positionUid||"").trim();
+        if(normalizeGatewayAuthority(title)!==normalizeGatewayAuthority("Executive Director")||appointmentPositionUid!==positionUid)continue;
+        if(!currentAppointmentMatches({...record,currentAppointment:appointment||record.currentAppointment}))continue;
+        linked.push(record);
+      }
+      const uniqueLinked=[...new Map(linked.map(record=>[record.id,record])).values()];
+      if(uniqueLinked.length!==1)throw Object.assign(new Error(uniqueLinked.length
+        ?"More than one active Employee Register identity is linked to the permanent Executive Director system-owner position. Reconcile the duplicate identity records."
+        :"The authenticated account is not uniquely linked to the active Employee Register identity occupying the permanent Executive Director system-owner position. Reconcile the ED identity link; no appointment letter or delegation is required for the ED's own office."),
+        {status:uniqueLinked.length?409:403,code:uniqueLinked.length?"ED_SYSTEM_OWNER_IDENTITY_AMBIGUOUS":"ED_SYSTEM_OWNER_IDENTITY_UNLINKED"});
+      edOfficeHolder=uniqueLinked[0];
+    }
     const hasEligibleRequestedAuthority=()=>records.some(record=>
       isCurrentSigningAuthorityRecord(record,uid)&&currentAppointmentMatches(record)
     );
@@ -144,7 +176,7 @@ export function createGatewaySigningAuthorityVerifier({
     const uniqueRecords=[...new Map(records.map(record=>[record.sourceCollection+":"+record.id,record])).values()];
     const candidates=record=>gatewayAuthorityCandidates(record);
     const active=record=>isCurrentSigningAuthorityRecord(record,uid);
-    const match=delegationContext?.officeRecord||uniqueRecords.find(record=>active(record)&&currentAppointmentMatches(record));
+    const match=edOfficeHolder||delegationContext?.officeRecord||uniqueRecords.find(record=>active(record)&&currentAppointmentMatches(record));
     if(!match){
       const inactive=uniqueRecords.find(record=>!active(record));
       const activeRecord=uniqueRecords.find(record=>active(record));
@@ -180,7 +212,7 @@ export function createGatewaySigningAuthorityVerifier({
       authorityActorSourceRecordId:delegated?delegationContext.actorRecord.id:match.id,
       readableConfidentialityLevels:Array.isArray(accessRecord.readableConfidentialityLevels)?accessRecord.readableConfidentialityLevels:["L1"],
       designatedL3:accessRecord.designatedL3===true,
-      verificationMethod:delegated?"Active scoped office delegation":linkedToAdministrator?"Active Administrator-to-Employee Register Link":"Authenticated Gateway Member/Employee Register Match"
+      verificationMethod:delegated?"Active scoped office delegation":edOfficeHolder?"Permanent PCU Executive Director system-owner identity":linkedToAdministrator?"Active Administrator-to-Employee Register Link":"Authenticated Gateway Member/Employee Register Match"
     };
   };
 }
