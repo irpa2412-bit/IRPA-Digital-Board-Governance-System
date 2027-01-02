@@ -1164,7 +1164,7 @@ test("current ED office-holder authority uses Employee Register UID plus its exp
     await db.doc("employees/PCU-ED-0001").set({
       uid:"PCU-ED-0001",authUid:"ed-auth-test",administratorUid:"ed-auth-test",
       status:"Active",recordOrigin:"PRODUCTION",
-      currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2025-01-01",effectiveTo:"2027-12-31"}
+      currentAppointment:{title:"Executive Director",current:true,status:"Active",appointmentUid:"APPT-ED-0001",positionUid:"OFFICE-ED",effectiveFrom:"2025-01-01",effectiveTo:"2027-12-31"}
     });
     await db.doc("employees/PCU-FIN-0002").set({
       uid:"PCU-FIN-0002",authUid:"ed-auth-test",status:"Active",role:"Finance Manager"
