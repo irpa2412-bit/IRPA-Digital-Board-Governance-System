@@ -142,7 +142,11 @@ export async function expandAllWorkspacePanes(page) {
       throw new Error("A reachable EXPAND control has no enhanced pane identity.");
     }
 
-    const toggle = page.locator(
+    // Pane IDs are generated within portal workspaces, so two mounted (but
+    // hidden) portals can contain the same ID. Scope to the active workspace
+    // to avoid scrolling/asserting against a hidden duplicate.
+    const activeWorkspace = page.locator("[data-active-portal-content]:visible").first();
+    const toggle = activeWorkspace.locator(
       `#${state.targetId} > .irpa-workspace-pane-collapse-bar > [data-irpa-pane-collapse-toggle]`
     );
     await expect(toggle, "the next outermost pane must expose its real EXPAND control").toBeVisible();
