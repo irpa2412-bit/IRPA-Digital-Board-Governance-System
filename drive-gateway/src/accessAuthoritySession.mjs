@@ -55,10 +55,13 @@ export function createAccessAuthoritySessionRoute({authenticateFirebaseRequest,v
   let verified;
   try{verified=await verifyAuthority(env,claims,role);if(!verified?.verified||String(verified.authorityRole||"").trim()!==role)throw Object.assign(new Error("Authority not held."),{reasonCode:"AUTHORITY_NOT_HELD",status:403});}
   catch(error){
-   const reasonCode=String(error?.reasonCode||"AUTHORITY_NOT_HELD");
+   const rawCode=String(error?.reasonCode||error?.code||"");
+   const isEdIdentityFailure=rawCode.startsWith("ED_SYSTEM_OWNER_");
+   const reasonCode=rawCode||"AUTHORITY_NOT_HELD";
    try{await recordAudit?.(env,claims,{action:"ACCESS_AUTHORITY_SELECTION_DENIED",reasonCode,authorityRole:role,occurredAt:now().toISOString()})}
    catch{return json({ok:false,error:"The access-authority denial could not be audited.",reasonCode:"ACCESS_AUTHORITY_AUDIT_FAILED"},503,corsHeaders(request))}
-   return json({ok:false,error:"The selected authority is not held by the authenticated account.",reasonCode},Number(error?.status)||403,corsHeaders(request))
+   const message=isEdIdentityFailure?String(error?.message||"The Executive Director system-owner identity requires reconciliation. No substitute authority will be selected."):"The selected authority is not held by the authenticated account.";
+   return json({ok:false,error:message,reasonCode},Number(error?.status)||403,corsHeaders(request))
   }
   let record;
   try{record=await writeStrongSession(env,uid,sessionId,{uid,sessionId,authorityRole:role,authoritySystemOwner:verified.authoritySystemOwner===true,authorityPositionUid:String(verified.authorityPositionUid||"")||null,pending:false,selectedAt,expiresAtMs})}
