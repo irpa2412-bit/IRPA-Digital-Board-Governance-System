@@ -7,6 +7,16 @@ function normalized(value) {
 function splitRoles(values) {
   return values.flatMap(value => String(value || "").split(",").map(item => item.trim()).filter(Boolean));
 }
+function uniqueRolesByAuthorityId(values) {
+  const roles = new Map();
+  for (const value of values) {
+    const role = String(value || "").trim();
+    if (!role) continue;
+    const authorityId = "IRPA-AUTH-" + role.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+    if (!roles.has(authorityId)) roles.set(authorityId, role);
+  }
+  return [...roles.values()];
+}
 
 function recordId(document) {
   return String(document?.name || "").split("/").pop() || "";
@@ -122,7 +132,7 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
       ...(Array.isArray(appointment.roles)?appointment.roles:[]),
       ...(Array.isArray(appointment.assignedRoles)?appointment.assignedRoles:[])
     ]):[
-      ...(Array.isArray(employee.roles)?employee.roles:[]),employee.role,employee.institutionalDesignation,
+      ...(Array.isArray(employee.roles)?employee.roles:[]),employee.role,employee.title,employee.jobTitle,employee.position,employee.institutionalDesignation,
       ...(Array.isArray(employee.assignedRoles)?employee.assignedRoles:[]),
       ...(Array.isArray(employee.selectedRoles)?employee.selectedRoles:[]),
       ...(Array.isArray(employee.roleAssignments)?employee.roleAssignments:[])
@@ -134,15 +144,19 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
   const configuredRoles=splitRoles(Array.isArray(firebaseClaims.irpaRoles)?firebaseClaims.irpaRoles:[]);
   const adminActive=admin?.active===true;
   const selectedRecord=employee||member;
-  const roles=selectedRecord?selectedRoles:
-    (ambiguous?[]:[...new Set([...configuredRoles,...(firebaseClaims.admin===true||adminActive?["Administrator"]:[])])]);
+  const roles=ambiguous?[]:employee?selectedRoles:member?
+    uniqueRolesByAuthorityId([...memberRoles,...configuredRoles]):
+    uniqueRolesByAuthorityId([...configuredRoles,...(firebaseClaims.admin===true||adminActive?["Administrator"]:[])]);
   const authorities=roles.map(role=>{
     const cleanRole=String(role||"").trim();
     const authorityId="IRPA-AUTH-"+cleanRole.toUpperCase().replace(/[^A-Z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,48);
     return {id:authorityId,authorityId,role:cleanRole,
       pathway:pathwayFor(cleanRole,selectedRecord||{}),
       department:selectedRecord?.department||null,unit:selectedRecord?.unit||null,
-      source:employee?"Employee Register":member?"Member Register":"Gateway Configuration",active:true};
+      source:employee?"Employee Register":configuredRoles.some(value=>{
+        const configuredId="IRPA-AUTH-"+String(value||"").trim().toUpperCase().replace(/[^A-Z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,48);
+        return configuredId===authorityId;
+      })?"Gateway Configuration":member?"Member Register":"Gateway Configuration",active:true};
   });
   const linkedRecords=[
     ...members.map(record=>({collection:"members",id:record.id,uid:record.uid||record.id,
