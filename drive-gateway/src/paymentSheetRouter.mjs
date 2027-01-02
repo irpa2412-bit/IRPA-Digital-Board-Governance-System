@@ -11,6 +11,7 @@ function authoriserRejection(resolution){
   PAYMENT_SHEET_AUTHORISER_EMAIL_INVALID:"Enter a valid email address for the current Executive Director or an active ED delegate.",
   PAYMENT_SHEET_ED_REGISTER_AMBIGUOUS:"The current Executive Director identity cannot be verified uniquely against the permanent PCU position and active Employee Register. No invitations were sent.",
   PAYMENT_SHEET_ED_POSITION_CONFIG_MISSING:"The permanent Executive Director PCU Position UID configuration is missing or ambiguous. Reconcile the Executive Director position identity before proceeding. No invitations were sent.",
+  PAYMENT_SHEET_ED_IDENTITY_UNLINKED:"The active Executive Director Employee Register record is not linked to an authoritative account identity. Reconcile the ED identity before delegated Payment Sheet authorisation. No invitations were sent.",
   PAYMENT_SHEET_AUTHORISER_UID_UNLINKED:"The current Executive Director's Employee Register record is not linked to a verified account. Reconcile the ED identity link before proceeding. No invitations were sent.",
   PAYMENT_SHEET_AUTHORISER_APPOINTMENT_REQUIRED:"The signed-in account cannot be uniquely matched to a current Employee Register appointment. Reconcile the identity record before proceeding. No invitations were sent.",
   PAYMENT_SHEET_REGISTER_EMAIL_MISMATCH:"The authenticated email does not match the current Employee Register email. Reconcile the registered identity before proceeding. No invitations were sent.",
