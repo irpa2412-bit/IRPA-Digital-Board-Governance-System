@@ -29,7 +29,7 @@ function employeeEmails(row){
 }
 function testAccountInfo(row){
  const testAccount=row?.testAccount===true||String(row?.accountEnvironment||"").toUpperCase()==="TEST";
- return {testAccount,testOwnerUid:testAccount?clean(row?.testAccountOwnerUid||row?.testOwnerUid||row?.testAccountOwnerFirebaseUid):""};
+ return testAccount?{testAccount:true,testOwnerUid:clean(row?.testAccountOwnerUid||row?.testOwnerUid||row?.testAccountOwnerFirebaseUid)}:{};
 }
 function unwrap(raw,convert){const value=convert(raw);if(!value||typeof value!=="object")return null;const documentId=String(raw?.name||"").split("/").pop()||"";return {...value,id:clean(value.id)||documentId,uid:rowUid(value)||documentId};}
 function validDelegation(grant,{uid,edUid,appointment,now}){
