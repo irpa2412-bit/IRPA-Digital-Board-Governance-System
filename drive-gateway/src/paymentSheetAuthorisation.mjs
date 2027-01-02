@@ -2,8 +2,8 @@ const clean=value=>String(value??"").trim();
 const normalized=value=>clean(value).toLowerCase().replace(/[^a-z0-9]/g,"");
 const emailNormalized=value=>clean(value).toLowerCase();
 const fail=(message,status=403,code="PAYMENT_SHEET_AUTHORISER_FORBIDDEN")=>Object.assign(new Error(message),{status,code});
-const date=value=>{if(value===null||value===undefined||value==="")return null;const parsed=new Date(value);return Number.isFinite(parsed.getTime())?parsed:null;};
-const endDate=value=>{const raw=clean(value);if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return new Date(raw+"T23:59:59.999Z");return date(value);};
+const date=value=>{const raw=clean(value);if(!raw)return null;const dateOnly=/^\d{4}-\d{2}-\d{2}$/.test(raw);const parsed=new Date(dateOnly?raw+"T00:00:00.000+03:00":raw);return Number.isFinite(parsed.getTime())?parsed:null;};
+const endDate=value=>{const raw=clean(value);if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return new Date(raw+"T23:59:59.999+03:00");return date(value);};
 function activeEmployee(row){
  const statuses=[row?.status,row?.employmentStatus,row?.registrationStatus].filter(value=>value!==null&&value!==undefined&&clean(value)!=="").map(value=>clean(value).toLowerCase());
  return statuses.some(value=>["active","activated","registered"].includes(value))&&!statuses.some(value=>["inactive","suspended","former","terminated","archived"].includes(value));
@@ -11,21 +11,25 @@ function activeEmployee(row){
 function currentAppointments(row,now){
  const rows=Array.isArray(row?.appointments)?row.appointments:[];
  const direct=row?.currentAppointment&&typeof row.currentAppointment==="object"?[row.currentAppointment]:[];
- const candidates=direct.length?direct:rows.length?rows:[row];
+ const candidates=direct.length?direct:rows;
  return candidates.filter(appointment=>{
-  if(appointment?.current===false||row?.appointmentCurrent===false)return false;
-  const start=date(appointment?.effectiveFrom||appointment?.startDate||row?.appointmentStartDate||row?.startDate);
-  const end=endDate(appointment?.effectiveTo||appointment?.endDate||row?.appointmentEndDate||row?.endDate);
-  return Boolean(start)&&start<=now&&(!end||end>=now);
+  if(appointment?.current!==true||row?.appointmentCurrent===false)return false;
+  const start=date(appointment?.effectiveFrom||appointment?.startDate);
+  const end=endDate(appointment?.effectiveTo||appointment?.endDate);
+  return (!start||start<=now)&&(!end||end>=now);
  });
 }
-function appointmentTitle(appointment,row){return clean(appointment?.title||appointment?.position||appointment?.designation||appointment?.institutionalDesignation||row?.role||row?.position);}
+function appointmentTitle(appointment){return clean(appointment?.title||appointment?.position||appointment?.designation||appointment?.institutionalDesignation);}
 function rowUid(row){return clean(row?.uid||row?.employeeUid||row?.id);}
 function hasFirebaseUid(row,uid){const expected=clean(uid);return Boolean(expected)&&[row?.uid,row?.authUid,row?.userUid,row?.firebaseUid,row?.id].some(value=>clean(value)===expected);}
 function hasAdministratorUid(row,uid){const expected=clean(uid);return Boolean(expected)&&[row?.administratorUid,row?.adminUid,row?.linkedAdministratorUid].some(value=>clean(value)===expected);}
 function accountUid(row,{allowAdministratorLink=false}={}){const legacyUid=row?.pcuUid&&clean(row.uid)===clean(row.pcuUid)?"":row?.uid;return clean(row?.authUid||row?.userUid||row?.firebaseUid||(allowAdministratorLink?(row?.administratorUid||row?.adminUid||row?.linkedAdministratorUid):"")||legacyUid);}
 function employeeEmails(row){
  return [...new Set(["email","workEmail","primaryEmail","officialEmail","institutionalEmail","contactEmail","emailAddress"].map(key=>emailNormalized(row?.[key])).filter(value=>/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value)))];
+}
+function testAccountInfo(row){
+ const testAccount=row?.testAccount===true||String(row?.accountEnvironment||"").toUpperCase()==="TEST";
+ return testAccount?{testAccount:true,testOwnerUid:clean(row?.testAccountOwnerUid||row?.testOwnerUid||row?.testAccountOwnerFirebaseUid)}:{};
 }
 function unwrap(raw,convert){const value=convert(raw);if(!value||typeof value!=="object")return null;const documentId=String(raw?.name||"").split("/").pop()||"";return {...value,id:clean(value.id)||documentId,uid:rowUid(value)||documentId};}
 function validDelegation(grant,{uid,edUid,appointment,now}){
@@ -80,7 +84,8 @@ export function createPaymentSheetAuthoriserResolver({getFirestoreAdminAccessTok
   // A current ED appointment explicitly linked to this administrator UID is
   // the office-holder identity. Do not let a second departmental employee
   // record for the same account downgrade or make that ED identity ambiguous.
-  const actorCandidates=linkedEd.length?linkedEd:
+  const directEd=directActors.filter(row=>rowUid(row)===edUid);
+  const actorCandidates=linkedEd.length?linkedEd:directEd.length?directEd:
    [...new Map(directActors.map(row=>[rowUid(row),row])).values()];
   if(actorCandidates.length!==1)throw fail("The signed-in UID does not resolve to one active Employee Register appointment. Identity reconciliation is required.",403,"PAYMENT_SHEET_AUTHORISER_APPOINTMENT_REQUIRED");
   const actor=actorCandidates[0],actorEmployeeUid=rowUid(actor),isExecutiveDirector=actorEmployeeUid===edUid;
@@ -91,14 +96,14 @@ export function createPaymentSheetAuthoriserResolver({getFirestoreAdminAccessTok
    const verified=await verifyExecutiveDirector(user);
    if(verified?.verified!==true||normalized(verified.authorityRole)!=="executivedirector")throw fail("The current Executive Director office-holder must verify the active authority session.",403,"PAYMENT_SHEET_ED_AUTHORITY_REQUIRED");
    const displayName=String(actor.displayName||actor.fullName||actor.name||[actor.firstName,actor.middleName,actor.lastName].filter(Boolean).join(" ")||"").trim();
-   return {uid,authoriserEmail:email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,employeeRegisterUid:actorEmployeeUid,delegationId:null,displayName,appointmentTitle:"Executive Director",resolvedAt:at.toISOString()};
+   return {uid,authoriserEmail:email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,employeeRegisterUid:actorEmployeeUid,delegationId:null,displayName,appointmentTitle:"Executive Director",...testAccountInfo(actor),resolvedAt:at.toISOString()};
   }
   const {grants,appointment}=await findGrants(actorEmployeeUid,edUid,actor,at,token);
   if(!grants.length)throw fail("No current, approved Executive Director delegation covers Payment Sheet authorisation.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
   if(grants.length>1)throw fail("More than one current delegation covers this Payment Sheet; resolve the overlapping delegation records before proceeding.",409,"PAYMENT_SHEET_ED_DELEGATION_AMBIGUOUS");
   const grant=grants[0];
   const displayName=String(actor.displayName||actor.fullName||actor.name||[actor.firstName,actor.middleName,actor.lastName].filter(Boolean).join(" ")||"").trim();
-  return {uid,authoriserEmail:email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid,employeeRegisterUid:actorEmployeeUid,delegationId:grant.id,delegationScope:{portal:grant.portal,docTypes:grant.docTypes,effectiveFrom:grant.effectiveFrom,effectiveTo:grant.effectiveTo||null},displayName,appointmentTitle:appointment,resolvedAt:at.toISOString()};
+  return {uid,authoriserEmail:email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid,employeeRegisterUid:actorEmployeeUid,delegationId:grant.id,delegationScope:{portal:grant.portal,docTypes:grant.docTypes,effectiveFrom:grant.effectiveFrom,effectiveTo:grant.effectiveTo||null},displayName,appointmentTitle:appointment,...testAccountInfo(actor),resolvedAt:at.toISOString()};
  };
 }
 /** Nomination check only. Final authority is re-resolved from the signed-in verified account. */
@@ -111,16 +116,25 @@ export function createPaymentSheetAuthoriserEmailResolver({getFirestoreAdminAcce
   if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)||email.length>254)return {authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_EMAIL_INVALID"};
   const {at,token,currentEmployees}=await read(),eds=currentEmployees.filter(row=>currentAppointments(row,at).some(item=>normalized(appointmentTitle(item,row))==="executivedirector"));
   if(eds.length!==1)return {authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_ED_REGISTER_AMBIGUOUS"};
-  const ed=eds[0],edUid=String(ed.uid),matches=currentEmployees.filter(row=>employeeEmails(row).includes(email));
+  const ed=eds[0],edUid=rowUid(ed);
+  // When the nominated email belongs to the current ED appointment, preserve
+  // that office-holder identity even if the same account has another employee
+  // profile with the same email. Final authority is re-resolved by Firebase UID.
+  if(employeeEmails(ed).includes(email)){
+   const uid=accountUid(ed,{allowAdministratorLink:true});
+   if(!uid)return {authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_UID_UNLINKED"};
+   return {authorised:true,status:"ASSIGNED",uid,email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,employeeRegisterUid:edUid,delegationId:null,...testAccountInfo(ed)};
+  }
+  const matches=currentEmployees.filter(row=>rowUid(row)!==edUid&&employeeEmails(row).includes(email));
   if(matches.length!==1)return {authorised:false,status:"NO_AUTHORISER",reasonCode:matches.length?"PAYMENT_SHEET_AUTHORISER_EMAIL_AMBIGUOUS":"PAYMENT_SHEET_AUTHORISER_EMAIL_UNREGISTERED"};
-  const employee=matches[0],employeeUid=rowUid(employee),isExecutiveDirector=employeeUid===edUid;
-  const uid=accountUid(employee,{allowAdministratorLink:isExecutiveDirector});
+  const employee=matches[0],employeeUid=rowUid(employee),isExecutiveDirector=false;
+  const uid=accountUid(employee);
   if(!uid)return {authorised:false,status:"NO_AUTHORISER",reasonCode:"PAYMENT_SHEET_AUTHORISER_UID_UNLINKED"};
   if(isExecutiveDirector)return {authorised:true,status:"ASSIGNED",uid,email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,employeeRegisterUid:employeeUid,delegationId:null};
   const {grants,appointment}=await findGrants(employeeUid,edUid,employee,at,token);
   if(grants.length!==1)return {authorised:false,status:"NO_AUTHORISER",reasonCode:grants.length?"PAYMENT_SHEET_ED_DELEGATION_AMBIGUOUS":"PAYMENT_SHEET_ED_DELEGATION_REQUIRED"};
   const grant=grants[0];
-  return {authorised:true,status:"ASSIGNED",uid,email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid,employeeRegisterUid:employeeUid,delegationId:grant.id,appointmentTitle:appointment};
+  return {authorised:true,status:"ASSIGNED",uid,email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid,employeeRegisterUid:employeeUid,delegationId:grant.id,appointmentTitle:appointment,...testAccountInfo(employee)};
  };
 }
 /** Resolve the currently assigned authoriser by immutable register UID for a bearer-link decision.
@@ -142,16 +156,17 @@ export function createPaymentSheetAuthoriserUidResolver({getFirestoreAdminAccess
   // A current ED appointment explicitly linked to this administrator UID is
   // the office-holder identity. Do not let a second departmental employee
   // record for the same account downgrade or make that ED identity ambiguous.
-  const actorCandidates=linkedEd.length?linkedEd:
+  const directEd=directActors.filter(row=>rowUid(row)===edUid);
+  const actorCandidates=linkedEd.length?linkedEd:directEd.length?directEd:
    [...new Map(directActors.map(row=>[rowUid(row),row])).values()];
   if(actorCandidates.length!==1)throw fail("The assigned authoriser no longer resolves to one active Employee Register appointment.",403,"PAYMENT_SHEET_AUTHORISER_APPOINTMENT_REQUIRED");
   const actor=actorCandidates[0],employeeUid=rowUid(actor),isExecutiveDirector=employeeUid===edUid;
   const email=employeeEmails(actor)[0]||"";
-  if(isExecutiveDirector)return {uid,authoriserEmail:email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,employeeRegisterUid:employeeUid,delegationId:null,appointmentTitle:"Executive Director",resolvedAt:at.toISOString()};
+  if(isExecutiveDirector)return {uid,authoriserEmail:email,authorityRole:"Executive Director",capacity:"OFFICE_HOLDER",edUid,employeeRegisterUid:employeeUid,delegationId:null,appointmentTitle:"Executive Director",...testAccountInfo(actor),resolvedAt:at.toISOString()};
   const {grants,appointment}=await findGrants(employeeUid,edUid,actor,at,token);
   if(!grants.length)throw fail("The assigned UID no longer has a current, approved Executive Director delegation for Payment Sheet authorisation.",403,"PAYMENT_SHEET_ED_DELEGATION_REQUIRED");
   if(grants.length>1)throw fail("More than one current delegation covers this Payment Sheet; resolve the overlapping delegation records before proceeding.",409,"PAYMENT_SHEET_ED_DELEGATION_AMBIGUOUS");
   const grant=grants[0];
-  return {uid,authoriserEmail:email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid,employeeRegisterUid:employeeUid,delegationId:grant.id,delegationScope:{portal:grant.portal,docTypes:grant.docTypes,effectiveFrom:grant.effectiveFrom,effectiveTo:grant.effectiveTo||null},appointmentTitle:appointment,resolvedAt:at.toISOString()};
+  return {uid,authoriserEmail:email,authorityRole:"ED Delegate",capacity:"DELEGATE",edUid,employeeRegisterUid:employeeUid,delegationId:grant.id,delegationScope:{portal:grant.portal,docTypes:grant.docTypes,effectiveFrom:grant.effectiveFrom,effectiveTo:grant.effectiveTo||null},appointmentTitle:appointment,...testAccountInfo(actor),resolvedAt:at.toISOString()};
  };
 }

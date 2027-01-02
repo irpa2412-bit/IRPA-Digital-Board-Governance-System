@@ -37,6 +37,37 @@ test("current Executive Director UID resolves from the live appointment without 
  assert.equal(authority.capacity,"OFFICE_HOLDER");
 });
 
+test("top-level Executive Director designation without a current appointment cannot establish office-holder authority",async()=>{
+ const staff=[{uid:"ed-uid",status:"Active",email:"ed@example.org",role:"Executive Director"}];
+ await assert.rejects(()=>resolverFor({staff,delegations:[]})("ed-uid"),error=>error.code==="PAYMENT_SHEET_ED_REGISTER_AMBIGUOUS");
+});
+
+test("assigned ED Firebase UID resolves to the ED appointment ahead of a co-held employee profile",async()=>{
+ const staff=[
+  {uid:"PCU-ED-0001",authUid:"ed-uid",status:"Active",email:"ed@example.org",appointments:[{title:"Executive Director",current:true,effectiveFrom:"2024-01-01"}]},
+  {uid:"finance-record-1",authUid:"ed-uid",status:"Active",email:"ed@example.org",appointments:[{title:"Finance Manager",current:true,effectiveFrom:"2025-01-01"}]}
+ ];
+ const authority=await resolverFor({staff})( "ed-uid");
+ assert.equal(authority.capacity,"OFFICE_HOLDER");
+ assert.equal(authority.authorityRole,"Executive Director");
+ assert.equal(authority.edUid,"PCU-ED-0001");
+ assert.equal(authority.employeeRegisterUid,"PCU-ED-0001");
+ assert.equal(authority.delegationId,null);
+});
+
+test("assigned ED administrator UID resolves to the linked ED appointment ahead of a co-held employee profile",async()=>{
+ const staff=[
+  {uid:"PCU-ED-0001",administratorUid:"ed-uid",status:"Active",email:"ed@example.org",appointments:[{title:"Executive Director",current:true,effectiveFrom:"2024-01-01"}]},
+  {uid:"finance-record-1",authUid:"ed-uid",status:"Active",email:"ed@example.org",appointments:[{title:"Finance Manager",current:true,effectiveFrom:"2025-01-01"}]}
+ ];
+ const authority=await resolverFor({staff})( "ed-uid");
+ assert.equal(authority.capacity,"OFFICE_HOLDER");
+ assert.equal(authority.authorityRole,"Executive Director");
+ assert.equal(authority.edUid,"PCU-ED-0001");
+ assert.equal(authority.employeeRegisterUid,"PCU-ED-0001");
+ assert.equal(authority.delegationId,null);
+});
+
 test("removed or expired delegation is rejected at decision time",async()=>{
  const resolve=resolverFor({delegations:[{...grants[0],status:"REVOKED"}]});
  await assert.rejects(()=>resolve("delegate-uid"),error=>error.code==="PAYMENT_SHEET_ED_DELEGATION_REQUIRED");

@@ -333,6 +333,8 @@ function Loading({message}){const[slow,setSlow]=useState(false);useEffect(()=>{c
 function AccessDenied({user,reason}){return <main className="auth-screen"><section className="auth-card"><h1>Access Not Authorised</h1><p>{reason||"No active IRPA authorization profile was found."}</p><p className="muted">{user?.email}</p><button type="button" className="logout-button" onClick={logout} aria-label="Sign out of IRPA Digital Governance">Sign Out</button></section></main>}
 function profileLabel(admin,employee){return admin?"Administrator":employee?.employeeNumber?("Authorized employee • "+employee.employeeNumber):"Authorized IRPA user"}
 function resolveLoginCategories(profile,employee,admin){
+ if(profile?.identityResolution==="EXECUTIVE_DIRECTOR_APPOINTMENT")return ["Executive Director"];
+ if(profile?.identityResolution==="AMBIGUOUS")return [];
  const administratorAvailable=admin||profile?.administratorAvailable===true||profile?.authorizationType==="administrator_candidate";
  const normalize=v=>String(v||"").trim();
  const canonicalBoardPosition=v=>{
@@ -354,7 +356,7 @@ function resolveLoginCategories(profile,employee,admin){
   ...(Array.isArray(employee?.roleAssignments)?employee.roleAssignments:[]),
   employee?.role
  ].flatMap(v=>String(v||"").split(",").map(normalize).filter(Boolean));
- const filtered=values.filter(v=>!(boardRoles.includes(v)&&boardPosition&&v!==boardPosition));
+ const filtered=values.filter(v=>!(boardRoles.includes(v)&&boardPosition&&v!==boardPosition)&&v.toLowerCase()!=="executive director");
  // Institutional capacity may be stored in the Employee Register without being
  // duplicated into the roles array. Reconcile the verified employment context
  // so an IT Specialist who is also an Administrator is offered both capacities.
@@ -380,18 +382,49 @@ function LoginCategoryBadges({profile,employee,admin,selectedAuthority}){let ses
 function PinnedRoleDuties({selectedAuthority,profile,employee}){
  const candidates=[selectedAuthority,employee?.jobTitle,employee?.position,employee?.role,profile?.jobTitle,profile?.position,profile?.title,profile?.boardPosition,profile?.role,...(Array.isArray(employee?.roles)?employee.roles:[]),...(Array.isArray(profile?.roles)?profile.roles:[])].filter(Boolean).map(x=>String(x).trim().toLowerCase());
  const matches=authorityConfig.roles.filter(role=>candidates.some(candidate=>candidate===role.title.toLowerCase()||candidate===role.id.toLowerCase()));
- const isExecutiveDirector=matches.some(role=>role.id==="executive-director")||candidates.includes("executive director");
- const roles=[...matches];
- if(isExecutiveDirector&&!roles.some(role=>role.id==="board-secretary")){const secretary=authorityConfig.roles.find(role=>role.id==="board-secretary");if(secretary)roles.push(secretary);}
+ const isExecutiveDirector=profile?.identityResolution==="EXECUTIVE_DIRECTOR_APPOINTMENT";
+ const boardSecretaryOffice=authorityConfig.roles.find(role=>role.id==="board-secretary");
+ const roles=isExecutiveDirector?matches.filter(role=>role.id==="executive-director"):matches.filter(role=>role.id!=="executive-director");
  const unique=roles.filter((role,index,array)=>array.findIndex(item=>item.id===role.id)===index);
  if(!unique.length)return null;
  return <section className="panel" style={{margin:"18px 0",border:"2px solid #d7e3ed",borderRadius:14,padding:18}} aria-label="Pinned role and duties">
   <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}><span aria-hidden="true" style={{fontSize:24}}>📌</span><div><span className="eyebrow">PERSONAL GOVERNANCE RECORD</span><h2 style={{margin:"2px 0"}}>Your Role & Assigned Duties</h2><p className="muted" style={{margin:0}}>Pinned to your profile from IRPA’s approved organisational role register.</p></div></div>
-  {unique.map(role=><article key={role.id} style={{marginTop:16,paddingTop:12,borderTop:"1px solid #d7e3ed"}}><h3 style={{margin:"0 0 6px",color:"#18352f",WebkitTextFillColor:"#18352f"}}>{role.title}{role.id==="board-secretary"&&isExecutiveDirector?" · Permanent employee office":""}</h3><p>{role.purpose}</p><ul>{(role.keyDuties||[]).map((duty,index)=><li key={index} style={{color:"#18352f",WebkitTextFillColor:"#18352f"}}>{duty}</li>)}</ul><small><strong>Appointment status:</strong> {role.appointmentStatus||"Not confirmed"}{role.engagementStatus?" · "+role.engagementStatus:""}</small></article>)}
-  {isExecutiveDirector&&<p className="muted" style={{marginTop:14}}>The Executive Director may initiate and approve role-description amendments through the controlled governance review process. Changes must retain version history and must not alter system permissions, bank mandates or signing authority by implication.</p>}
+  {unique.map(role=><article key={role.id} style={{marginTop:16,paddingTop:12,borderTop:"1px solid #d7e3ed"}}><h3 style={{margin:"0 0 6px",color:"#18352f",WebkitTextFillColor:"#18352f"}}>{role.title}</h3><p>{role.purpose}</p><ul>{(role.keyDuties||[]).map((duty,index)=><li key={index} style={{color:"#18352f",WebkitTextFillColor:"#18352f"}}>{duty}</li>)}</ul><small><strong>Appointment status:</strong> {role.appointmentStatus||"Not confirmed"}{role.engagementStatus?" · "+role.engagementStatus:""}</small></article>)}
+  {isExecutiveDirector&&boardSecretaryOffice&&<aside className="panel" aria-label="Separate Board Secretary employee capacity" style={{marginTop:14,padding:14,border:"1px solid #d7e3ed"}}><strong>{boardSecretaryOffice.title}</strong><p className="muted" style={{margin:"4px 0 0"}}>Permanent employee office. This is a separate, governance-only capacity; its duties and permissions are not merged into the Executive Director office.</p></aside>}
+ {isExecutiveDirector&&<p className="muted" style={{marginTop:14}}>The Executive Director may initiate and approve role-description amendments through the controlled governance review process. Changes must retain version history and must not alter system permissions, bank mandates or signing authority by implication.</p>}
   <p className="muted" style={{marginTop:10,fontSize:12}}>Role descriptions define duties and reporting. They do not independently confer system access, financial approval, procurement authority, signature authority or bank-signatory status.</p>
  </section>;
 }
+function AccountIdentityCheck({user,profile}){
+ const records=Array.isArray(profile?.linkedRecords)?profile.linkedRecords:[];
+ const resolution=String(profile?.identityResolution||"NOT_RESOLVED");
+ const role=String(profile?.recognisedRole||"").trim();
+ return <section className="panel account-identity-check" aria-label="Read-only account identity check" style={{margin:"18px 0",padding:18}}>
+  <div className="panel-heading"><div><span className="eyebrow">READ-ONLY IDENTITY REGISTER</span><h2>Account Identity Check</h2><p className="muted">The records below are linked to this authenticated account. Records remain separate; no role is inferred from an email address or display name.</p></div></div>
+  <div className="dashboard-grid" style={{marginTop:12}}>
+   <div className="stat-card"><span>AUTHENTICATED ACCOUNT</span><strong>{user?.email||"Email unavailable"}</strong><small>Firebase UID: {user?.uid||"Unavailable"}</small></div>
+   <div className="stat-card"><span>RECOGNISED ROLE</span><strong>{role||"Not resolved"}</strong><small>Resolution: {resolution.replace(/_/g," ")}</small></div>
+  </div>
+  {resolution==="AMBIGUOUS"&&<div className="auth-message" role="alert" style={{marginTop:12}}>Authority is withheld because more than one current Employee Register appointment is linked to this account. Reconcile the records before using operational workflows.</div>}
+  <div style={{marginTop:14}}>
+   <h3>Linked register records</h3>
+   {records.length?records.map((record,index)=><article key={record.collection+":"+record.id+":"+index} style={{border:"1px solid #cbd5e1",borderRadius:10,padding:12,marginTop:10}}>
+    <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}><strong>{record.collection==="employees"?"Employee Register":"Member Register"}</strong>{record.isTest&&<span style={{display:"inline-block",padding:"3px 8px",borderRadius:999,background:"#fff0c2",color:"#704900",fontWeight:700,fontSize:11}}>TEST</span>}</div>
+    <p style={{margin:"6px 0"}}>Record ID: <strong>{record.id||"Not recorded"}</strong></p>
+    <p style={{margin:"6px 0"}}>Institutional UID: <strong>{record.uid||"Not recorded"}</strong> · Identity link: <strong>{record.linkedBy||"Not recorded"}</strong></p>
+    <p style={{margin:"6px 0"}}>Record role: <strong>{record.role||"Unresolved"}</strong></p>
+    {record.appointment&&<p style={{margin:"6px 0"}}>Current appointment: <strong>{record.appointment.title||"Unspecified"}</strong> · {record.appointment.effectiveFrom||"Start not recorded"} to {record.appointment.effectiveTo||"No end recorded"}</p>}
+    {!record.appointment&&record.collection==="employees"&&<p className="muted" style={{margin:"6px 0"}}>No current dated appointment was resolved for this Employee Register record.</p>}
+    <small>Record environment: {record.isTest?"TEST":String(record.recordOrigin||"PRODUCTION").toUpperCase()}</small>
+    {record.isTest&&<p className="muted" style={{margin:"6px 0 0"}}>TEST owner link: {record.testOwnerLinkPresent?"present — ownership can be compared in the Payment Sheet audit":"missing — the audit cannot confirm common ownership until the approved register marker is added."}</p>}
+    {record.isTest&&<p className="muted" style={{margin:"6px 0 0"}}>Audit note: TEST record; retain this identity separately and do not treat it as production authority.</p>}
+   </article>):<p className="muted">No Member or Employee Register record was linked to this authenticated account.</p>}
+  </div>
+  {profile?.testAuditNote&&<p className="auth-message" style={{marginTop:12}}><strong>TEST audit note:</strong> {profile.testAuditNote}</p>}
+  <p className="muted" style={{marginTop:12,fontSize:12}}>Read-only inspection. No account, register, appointment or authority record is changed. To inspect another separate account, sign in to that account and open this same screen; accounts are never joined by email similarity.</p>
+ </section>;
+}
+
 function Dashboard({user,admin,employee,profile,onNavigate,selectedAuthority,authorityCategories}){
  const[liveNow,setLiveNow]=useState(()=>new Date());
  const[stats,setStats]=useState({employees:0,members:0,meetings:0,authorizations:0,actions:0,risks:0,payments:0,signatures:0,reports:0});
@@ -470,6 +503,7 @@ function Dashboard({user,admin,employee,profile,onNavigate,selectedAuthority,aut
   const activityStatusClass=status=>{const v=String(status||"").toLowerCase();if(v.includes("reject")||v.includes("declin")||v.includes("cancel"))return "is-danger";if(v.includes("pend")||v.includes("review")||v.includes("await"))return "is-warning";if(v.includes("activ")||v.includes("approv")||v.includes("submit")||v.includes("complet"))return "is-success";return "is-neutral"};
  return <div className="page dashboard-command">
    <PinnedRoleDuties selectedAuthority={selectedAuthority} profile={profile} employee={employee}/>
+   <AccountIdentityCheck user={user} profile={profile}/>
    <div className="dashboard-desktop-view">
     <section className="desktop-quote4-hero">
       <div className="desktop-quote4-hero-image"></div>
@@ -734,7 +768,7 @@ function GlobalWorkspaceSearch({modules,onNavigate}){
  </div></>
 }
 
-function Shell({user,profile,admin,employee,initiatorPortals=[],initiatorDocumentTypes=[],inductionComplete,onInductionComplete,buttonFeedback,setButtonFeedback,registeredPortals,setRegisteredPortals}){const authorityCategories=resolveLoginCategories(profile,employee,admin);const authorityRecords=[...new Map([...authorityCategories.map(role=>({id:"IRPA-AUTH-"+String(role).toUpperCase().replace(/[^A-Z0-9]+/g,"-"),authorityId:"IRPA-AUTH-"+String(role).toUpperCase().replace(/[^A-Z0-9]+/g,"-"),role,pathway:"Institutional Governance Workspace",active:true})),...(Array.isArray(profile?.authorities)?profile.authorities:[])].filter(a=>a?.role).map(a=>[String(a.role).trim(),a])).values()];const[storedAuthority,setStoredAuthority]=useState("");const[supervisionViewTarget,setSupervisionViewTarget]=useState("");const[supervisionViewAuthority,setSupervisionViewAuthority]=useState("");const administratorIdentityAvailable=Boolean(admin||profile?.authorizationType==="administrator");const sessionAdministrator=administratorIdentityAvailable&&(authorityCategories.length<2||storedAuthority==="Administrator");useEffect(()=>{let disposed=false;if(!user){setRegisteredPortals([]);return()=>{disposed=true}}getDocs(collection(db,"portalDefinitions")).then(snapshot=>{if(!disposed)setRegisteredPortals(snapshot.docs.map(item=>({id:item.id,...item.data()})).filter(portal=>String(portal.status||"").toLowerCase()==="active"))}).catch(error=>{console.warn("Department portal registry unavailable.",error);if(!disposed)setRegisteredPortals([])});return()=>{disposed=true}},[user,sessionAdministrator]);const selectedAuthority=sessionAdministrator?"Administrator":(storedAuthority!=="Administrator"&&(authorityCategories.includes(storedAuthority)||authorityRecords.some(a=>a?.active!==false&&String(a.role||"").trim()===storedAuthority))?storedAuthority:"");const setSelectedAuthority=authority=>{if(sessionAdministrator||authority==="Administrator"||!(authorityCategories.includes(authority)||authorityRecords.some(a=>a?.active!==false&&String(a.role||"").trim()===authority))||authority===selectedAuthority)return;try{window.sessionStorage.setItem("irpaActiveAccessAuthority",authority);window.sessionStorage.removeItem("irpaPendingAccessAuthority")}catch{}setStoredAuthority(authority);setActiveAuthorityLoginRequired(false);setMobileNav("");setActive("Dashboard");};// PR #1179 post-renewal repair activity: persist the selected authority with Gateway before browser activation; keep this flow server-session-bound.
+function Shell({user,profile,admin,employee,initiatorPortals=[],initiatorDocumentTypes=[],inductionComplete,onInductionComplete,buttonFeedback,setButtonFeedback,registeredPortals,setRegisteredPortals}){const authorityCategories=resolveLoginCategories(profile,employee,admin);const authorityRecords=[...new Map([...authorityCategories.map(role=>({id:"IRPA-AUTH-"+String(role).toUpperCase().replace(/[^A-Z0-9]+/g,"-"),authorityId:"IRPA-AUTH-"+String(role).toUpperCase().replace(/[^A-Z0-9]+/g,"-"),role,pathway:"Institutional Governance Workspace",active:true})),...(Array.isArray(profile?.authorities)?profile.authorities:[])].filter(a=>a?.role).map(a=>[String(a.role).trim(),a])).values()];const[storedAuthority,setStoredAuthority]=useState("");const[supervisionViewTarget,setSupervisionViewTarget]=useState("");const[supervisionViewAuthority,setSupervisionViewAuthority]=useState("");const administratorIdentityAvailable=profile?.identityResolution!=="EXECUTIVE_DIRECTOR_APPOINTMENT"&&Boolean(admin||profile?.authorizationType==="administrator");const sessionAdministrator=administratorIdentityAvailable&&(authorityCategories.length<2||storedAuthority==="Administrator");useEffect(()=>{let disposed=false;if(!user){setRegisteredPortals([]);return()=>{disposed=true}}getDocs(collection(db,"portalDefinitions")).then(snapshot=>{if(!disposed)setRegisteredPortals(snapshot.docs.map(item=>({id:item.id,...item.data()})).filter(portal=>String(portal.status||"").toLowerCase()==="active"))}).catch(error=>{console.warn("Department portal registry unavailable.",error);if(!disposed)setRegisteredPortals([])});return()=>{disposed=true}},[user,sessionAdministrator]);const selectedAuthority=sessionAdministrator?"Administrator":profile?.identityResolution==="EXECUTIVE_DIRECTOR_APPOINTMENT"?"Executive Director":(storedAuthority!=="Administrator"&&(authorityCategories.includes(storedAuthority)||authorityRecords.some(a=>a?.active!==false&&String(a.role||"").trim()===storedAuthority))?storedAuthority:"");const setSelectedAuthority=authority=>{if(sessionAdministrator||authority==="Administrator"||!(authorityCategories.includes(authority)||authorityRecords.some(a=>a?.active!==false&&String(a.role||"").trim()===authority))||authority===selectedAuthority)return;try{window.sessionStorage.setItem("irpaActiveAccessAuthority",authority);window.sessionStorage.removeItem("irpaPendingAccessAuthority")}catch{}setStoredAuthority(authority);setActiveAuthorityLoginRequired(false);setMobileNav("");setActive("Dashboard");};// PR #1179 post-renewal repair activity: persist the selected authority with Gateway before browser activation; keep this flow server-session-bound.
 const confirmInitialAuthority=async authority=>{
  if(!authority)return;
  const role=String(authority.role||"").trim();
@@ -1297,10 +1331,13 @@ useEffect(()=>{
 
       // The concurrent register lookup above is the bounded fallback; do not issue
       // the same Firestore reads a second time after the server resolver completes.
-      const memberAuthorized=Boolean(memberDirect)&&((String(memberDirect?.status||"").trim().toLowerCase()==="active")||(String(memberDirect?.status||"").trim().toLowerCase()==="activated")||(String(memberDirect?.registrationStatus||"").trim().toLowerCase()==="activated"));
+      const identityAmbiguous=loginContext?.identityResolution==="AMBIGUOUS";
+      const resolvedMember=loginContext?.member||memberDirect;
+      const memberAuthorized=!identityAmbiguous&&Boolean(resolvedMember)&&((String(resolvedMember?.status||"").trim().toLowerCase()==="active")||(String(resolvedMember?.status||"").trim().toLowerCase()==="activated")||(String(resolvedMember?.registrationStatus||"").trim().toLowerCase()==="activated"));
       const auditorAuthorized=Boolean(auditorDirect)&&auditorDirect.active!==false&&((String(auditorDirect?.status||"").trim().toLowerCase()==="active")||(String(auditorDirect?.status||"").trim().toLowerCase()==="activated")||(String(auditorDirect?.registrationStatus||"").trim().toLowerCase()==="activated")||auditorDirect.accountActivated===true);
-      const employeeAuthorized=Boolean(employeeDirect)&&((String(employeeDirect?.status||"").trim().toLowerCase()==="active")||(String(employeeDirect?.employmentStatus||"").trim().toLowerCase()==="active")||(String(employeeDirect?.registrationStatus||"").trim().toLowerCase()==="activated"));
-      const administratorAuthorized=adminDirect?.active===true;
+      const resolvedEmployee=loginContext?.employee||employeeDirect;
+      const employeeAuthorized=!identityAmbiguous&&Boolean(resolvedEmployee)&&((String(resolvedEmployee?.status||"").trim().toLowerCase()==="active")||(String(resolvedEmployee?.employmentStatus||"").trim().toLowerCase()==="active")||(String(resolvedEmployee?.registrationStatus||"").trim().toLowerCase()==="activated"));
+      const administratorAuthorized=!identityAmbiguous&&adminDirect?.active===true;
       // If the browser lost invitation context, recover the authoritative state from
       // the server before allowing an unauthorised authenticated session to continue.
       // Established Member/Employee/Admin logins are not sent through this path.
@@ -1330,30 +1367,31 @@ useEffect(()=>{
           if(!disposed)setInvitationSessionState(null);
         }
       }
-      const configuredGatewayAuthority=IRPA_GATEWAY_CONNECTED?Boolean(tokenResult?.claims?.admin===true)||
+      const configuredGatewayAuthority=!identityAmbiguous&&(IRPA_GATEWAY_CONNECTED?Boolean(tokenResult?.claims?.admin===true)||
         (Array.isArray(tokenRoles)&&tokenRoles.length>0)||
         (Array.isArray(loginContext?.roles)&&loginContext.roles.length>0):Boolean(tokenResult?.claims?.admin===true)||
-        (Array.isArray(tokenRoles)&&tokenRoles.length>0)||memberAuthorized||employeeAuthorized||auditorAuthorized||administratorAuthorized;
+        (Array.isArray(tokenRoles)&&tokenRoles.length>0)||memberAuthorized||employeeAuthorized||auditorAuthorized||administratorAuthorized);
       if(!configuredGatewayAuthority){
         // Authentication is complete. Gateway authority is an access-capacity concern,
         // not a login blocker. Keep the authenticated session in the non-sensitive
         // workspace; downstream portal/data authorization remains enforced.
         setEmployee(null);
-        setProfile({...((auditorAuthorized&&auditorDirect)||{}),uid:u.uid,email:u.email||"",name:u.displayName||u.email||"Authenticated IRPA User",role:"",roles:[],serverAuthorizedRoles:[],authorities:[],administratorAvailable:false,authorizationType:"authenticated",identityResolution:"AUTHENTICATED_SESSION"});
+        setProfile({...((auditorAuthorized&&auditorDirect)||{}),uid:u.uid,email:u.email||"",name:u.displayName||u.email||"Authenticated IRPA User",role:"",roles:[],serverAuthorizedRoles:[],authorities:[],linkedRecords:loginContext?.linkedRecords||[],recognisedRole:loginContext?.recognisedRole||null,identityLinkType:loginContext?.identityLinkType||"NONE",testAccount:loginContext?.testAccount===true,testAuditNote:loginContext?.testAuditNote||null,administratorAvailable:false,authorizationType:"authenticated",identityResolution:loginContext?.identityResolution||"AUTHENTICATED_SESSION"});
         setInductionComplete(false);
         return;
       }
       const serverContextMember=loginContext?.member||null;
       const serverContextEmployee=loginContext?.employee||null;
-      const serverContextRoles=[...new Set([
+      const executiveDirectorOfficeHolder=loginContext?.identityResolution==="EXECUTIVE_DIRECTOR_APPOINTMENT"&&loginContext?.recognisedRole==="Executive Director";
+      const serverContextRoles=identityAmbiguous?[]:executiveDirectorOfficeHolder?["Executive Director"]:[...new Set([
         ...(Array.isArray(loginContext?.roles)?loginContext.roles:[]),
         ...tokenRoles
-      ].flatMap(v=>String(v||"").split(",").map(x=>x.trim()).filter(Boolean)))];
+      ].flatMap(v=>String(v||"").split(",").map(x=>x.trim()).filter(Boolean)))].filter(role=>String(role).toLowerCase()!=="executive director");
       // Configuration-only Gateway entry: if an authenticated account has a
       // configured authority but no register record, it may still enter. The
       // registers enrich the profile after entry; they do not decide entry.
-      const configuredAdminAuthority=tokenResult?.claims?.admin===true||serverContextRoles.includes("Administrator")||String(u.email||"").trim().toLowerCase()==="irpa2412@gmail.com";
-      const configuredGatewayEntry=serverContextRoles.length>0||tokenResult?.claims?.admin===true;
+      const configuredAdminAuthority=!identityAmbiguous&&!executiveDirectorOfficeHolder&&(tokenResult?.claims?.admin===true||serverContextRoles.includes("Administrator")||String(u.email||"").trim().toLowerCase()==="irpa2412@gmail.com");
+      const configuredGatewayEntry=!identityAmbiguous&&(serverContextRoles.length>0||tokenResult?.claims?.admin===true);
       // A verified server-issued Administrator claim/role must take precedence over a coexisting Employee record.
       // This prevents an Administrator + Communication Officer identity from being downgraded to Employee navigation.
       if(configuredGatewayEntry&&(configuredAdminAuthority||(!memberAuthorized&&!employeeAuthorized&&!administratorAuthorized))){
@@ -1368,7 +1406,12 @@ useEffect(()=>{
           authorities:configuredAuthorities,
           administratorAvailable:configuredAdminAuthority,
           authorizationType:configuredAdminAuthority?"administrator":"member",
-          identityResolution:"GATEWAY_CONFIGURATION"
+          identityResolution:loginContext?.identityResolution||"GATEWAY_CONFIGURATION",
+          linkedRecords:loginContext?.linkedRecords||[],
+          recognisedRole:loginContext?.recognisedRole||null,
+          identityLinkType:loginContext?.identityLinkType||"NONE",
+          testAccount:loginContext?.testAccount===true,
+          testAuditNote:loginContext?.testAuditNote||null
         };
         setEmployee(null);
         setProfile(configuredProfile);
@@ -1398,7 +1441,12 @@ useEffect(()=>{
           authorizationType:"authenticated",
           enrollmentType:"authenticated-session",
           meetingIdentityAvailable:Boolean(m||employeeDirect),
-          identityResolution:loginContext?.identityResolution||"AUTHENTICATED_SESSION"
+          identityResolution:loginContext?.identityResolution||"AUTHENTICATED_SESSION",
+          linkedRecords:loginContext?.linkedRecords||[],
+          recognisedRole:loginContext?.recognisedRole||null,
+          identityLinkType:loginContext?.identityLinkType||"NONE",
+          testAccount:loginContext?.testAccount===true,
+          testAuditNote:loginContext?.testAuditNote||null
         };
         setEmployee(null);
         setProfile(authenticatedProfile);
@@ -1416,7 +1464,7 @@ useEffect(()=>{
       );
       const isExecutiveDirectorEmployee=employeeIdentityRoles.some(value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"")==="executivedirector");
       const preferEmployeeIdentity=Boolean(activeEmployee)&&(
-        loginContext?.identityResolution==="ADMINISTRATOR_LINK"||isExecutiveDirectorEmployee
+        loginContext?.identityResolution==="ADMINISTRATOR_LINK"||loginContext?.identityResolution==="EXECUTIVE_DIRECTOR_APPOINTMENT"||isExecutiveDirectorEmployee
       );
       const canonicalProfile = preferEmployeeIdentity ? activeEmployee : (activeMember || activeEmployee);
       const canonicalIsEmployee=canonicalProfile===activeEmployee;
@@ -1425,13 +1473,14 @@ useEffect(()=>{
         registeredProfileUid:String(activeEmployee.uid||activeEmployee.id||""),
         uid:u.uid,
         authenticatedOwnerUid:u.uid,
-        identityLinkType:loginContext?.identityResolution==="ADMINISTRATOR_LINK"?"ADMINISTRATOR_LINK":activeEmployee.identityLinkType||"UID"
+        identityLinkType:loginContext?.identityLinkType||(loginContext?.identityResolution==="ADMINISTRATOR_LINK"?"ADMINISTRATOR_LINK":activeEmployee.identityLinkType||"UID")
       }:null;
-      const resolvedRegisteredRoles=[...new Set([
-        ...roleValues(canonicalProfile?.roles||canonicalProfile?.role),
-        ...roleValues(activeEmployee?.roles||activeEmployee?.role),
-        ...serverContextRoles
-      ])].filter(Boolean);
+      const resolvedRegisteredRoles=loginContext?.identityResolution==="EXECUTIVE_DIRECTOR_APPOINTMENT"
+        ?["Executive Director"]:[...new Set([
+          ...roleValues(canonicalProfile?.roles||canonicalProfile?.role),
+          ...roleValues(activeEmployee?.roles||activeEmployee?.role),
+          ...serverContextRoles
+        ])].filter(role=>String(role||"").trim()&&String(role).trim().toLowerCase()!=="executive director");
       setProfile({
         ...canonicalProfile,
         registeredProfileUid:String(canonicalProfile?.uid||canonicalProfile?.id||""),
@@ -1444,7 +1493,12 @@ useEffect(()=>{
         roles:resolvedRegisteredRoles,
         serverAuthorizedRoles:serverContextRoles,
         authorities:Array.isArray(loginContext?.authorities)?loginContext.authorities:[],
-        identityResolution:loginContext?.identityResolution||null
+        identityResolution:loginContext?.identityResolution||null,
+        linkedRecords:loginContext?.linkedRecords||[],
+        recognisedRole:loginContext?.recognisedRole||null,
+        identityLinkType:loginContext?.identityLinkType||"NONE",
+        testAccount:loginContext?.testAccount===true,
+        testAuditNote:loginContext?.testAuditNote||null
       });
       setEmployee(activeEmployeeContext);
       try{

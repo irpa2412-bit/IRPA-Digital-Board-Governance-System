@@ -63,9 +63,15 @@ for (const fixture of fixtures) {
           authorityId: "IRPA-AUTH-" + role.toUpperCase().replace(/[^A-Z0-9]+/g, "-"),
           role, pathway: "Institutional Governance Workspace", source: "Isolated startup fixture", active: true
         }] : [];
+        const isExecutiveDirector=fixture.label==="director";
+        const employee=isExecutiveDirector?{
+          uid,authUid:uid,firebaseAuthUid:uid,email:fixture.email,name:"Startup Fixture Executive Director",
+          status:"Active",employmentStatus:"Active",role:"Executive Director",
+          currentAppointment:{appointmentUid:"APPT-ED-STARTUP-001",positionUid:"PCU-ED-STARTUP-001",title:"Executive Director",current:true,status:"Active",effectiveFrom:"2026-01-01",effectiveTo:"2028-12-31"}
+        }:null;
         return route.fulfill({
           status: 200, contentType: "application/json",
-          body: JSON.stringify({ok:true,uid,email:fixture.email,roles:role?[role]:[],authorities,administrator:null,member:null,employee:null,auditor:null,identityResolution:"ISOLATED_AUTH_FIXTURE"})
+          body: JSON.stringify({ok:true,uid,email:fixture.email,roles:role?[role]:[],authorities,administrator:null,member:null,employee,auditor:null,identityResolution:isExecutiveDirector?"EXECUTIVE_DIRECTOR_APPOINTMENT":"ISOLATED_AUTH_FIXTURE",identityLinkType:isExecutiveDirector?"FIREBASE_UID":null,identityLinkVerified:isExecutiveDirector})
         });
       }
       if (["localhost","127.0.0.1"].includes(url.hostname)) return route.continue();
@@ -93,10 +99,14 @@ for (const fixture of fixtures) {
     console.log("STARTUP_ROLE_STATE "+JSON.stringify({scenario:fixture.label,url:page.url(),body:state.slice(0,2500),externalRequestsBlocked:external.length}));
     console.log("STARTUP_ROLE_SUMMARY "+JSON.stringify({scenario:fixture.label,consoleErrors:errors.filter(e=>e.kind==="console").length,pageErrors:errors.filter(e=>e.kind==="pageerror").length,externalRequestsBlocked:external.length}));
     const authorityGate = page.locator(".authority-capacity-gate");
-    if (fixture.label === "no-role account") {
-      await expect(page.locator(".app-shell"),"no-role authenticated user must reach the workspace shell without a startup crash").toBeVisible({timeout:5000});
+    if (fixture.label === "no-role account" || fixture.label === "director") {
+      await expect(page.locator(".app-shell"),"single-authority and ED office-holder accounts must enter the workspace without an unnecessary authority-selection gate").toBeVisible({timeout:5000});
+      if (fixture.label === "director") {
+        await expect(authorityGate).toHaveCount(0);
+        await expect(page.getByText("Executive Director",{exact:false}).first()).toBeVisible();
+      }
     } else {
-      await expect(authorityGate,"role-bearing authenticated user must reach the explicit authority-selection gate without a startup crash").toBeVisible({timeout:5000});
+      await expect(authorityGate,"multi-authority authenticated users must reach the explicit authority-selection gate without a startup crash").toBeVisible({timeout:5000});
       await expect(authorityGate.getByRole("heading",{name:"Select Your Access Authority"})).toBeVisible();
     }
     await expect(page.getByText("The workspace encountered a startup error.",{exact:false})).toHaveCount(0);

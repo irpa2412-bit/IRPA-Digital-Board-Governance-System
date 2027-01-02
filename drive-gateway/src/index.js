@@ -215,31 +215,38 @@ async function resolvePaymentSeniorFinanceVerifier(env,user,preparerUid) {
   return candidates.some(candidate=>candidate.uid===uid&&candidate.rank===highestRank);
 }
 
+async function resolvePaymentFinanceAccountForOffice(env,user,designatedOffice) {
+       const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
+       const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
+       const memberActive=identity?.memberActivated===true,employeeActive=identity?.employeeActive===true;
+       if(!memberActive&&!employeeActive)return {authorized:false,testAccount:false,testOwnerUid:""};
+       const unwrap=value=>{
+         if(!value||typeof value!=="object")return value;
+         if(Object.prototype.hasOwnProperty.call(value,"stringValue"))return value.stringValue;
+         if(Object.prototype.hasOwnProperty.call(value,"booleanValue"))return value.booleanValue;
+         if(Object.prototype.hasOwnProperty.call(value,"integerValue"))return Number(value.integerValue);
+         if(Object.prototype.hasOwnProperty.call(value,"doubleValue"))return Number(value.doubleValue);
+         if(Object.prototype.hasOwnProperty.call(value,"timestampValue"))return value.timestampValue;
+         if(Object.prototype.hasOwnProperty.call(value,"nullValue"))return null;
+         if(value.arrayValue)return (value.arrayValue.values||[]).map(unwrap);
+         if(value.mapValue)return unwrapRecord({fields:value.mapValue.fields||{}});
+         return value;
+       };
+       const unwrapRecord=record=>Object.fromEntries(Object.entries(record?.fields||record||{}).map(([key,value])=>[key,unwrap(value)]));
+       const member=memberActive?unwrapRecord(identity.memberRecord)||{}:{},employee=employeeActive?unwrapRecord(identity.employeeRecord)||{}:{};
+       const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
+       const expected=normalise(designatedOffice);
+       if(!expected)return {authorized:false,testAccount:false,testOwnerUid:""};
+       const assignedOffices=[member.office,member.department,member.departmentName,member.unit,member.unitName,employee.office,employee.department,employee.departmentName,employee.unit,employee.unitName].map(normalise).filter(Boolean);
+       const selected=employeeActive?employee:member;
+       const testAccount=selected?.testAccount===true||String(selected?.accountEnvironment||"").toUpperCase()==="TEST";
+       return {authorized:assignedOffices.includes(expected),testAccount,testOwnerUid:testAccount?String(selected?.testAccountOwnerUid||selected?.testOwnerUid||selected?.testAccountOwnerFirebaseUid||"").trim():""};
+     }
+
 async function resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice) {
-      const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
-      const identity=await resolveActivatedIdentity({env,claims,getFirestoreAdminAccessToken,getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail});
-      const memberActive=identity?.memberActivated===true,employeeActive=identity?.employeeActive===true;
-      if(!memberActive&&!employeeActive)return false;
-      const unwrap=value=>{
-        if(!value||typeof value!=="object")return value;
-        if(Object.prototype.hasOwnProperty.call(value,"stringValue"))return value.stringValue;
-        if(Object.prototype.hasOwnProperty.call(value,"booleanValue"))return value.booleanValue;
-        if(Object.prototype.hasOwnProperty.call(value,"integerValue"))return Number(value.integerValue);
-        if(Object.prototype.hasOwnProperty.call(value,"doubleValue"))return Number(value.doubleValue);
-        if(Object.prototype.hasOwnProperty.call(value,"timestampValue"))return value.timestampValue;
-        if(Object.prototype.hasOwnProperty.call(value,"nullValue"))return null;
-        if(value.arrayValue)return (value.arrayValue.values||[]).map(unwrap);
-        if(value.mapValue)return unwrapRecord({fields:value.mapValue.fields||{}});
-        return value;
-      };
-      const unwrapRecord=record=>Object.fromEntries(Object.entries(record?.fields||record||{}).map(([key,value])=>[key,unwrap(value)]));
-      const member=memberActive?unwrapRecord(identity.memberRecord)||{}:{},employee=employeeActive?unwrapRecord(identity.employeeRecord)||{}:{};
-      const normalise=value=>String(value||"").trim().toLowerCase().replace(/[^a-z]/g,"");
-      const expected=normalise(designatedOffice);
-      if(!expected)return false;
-      const assignedOffices=[member.office,member.department,member.departmentName,member.unit,member.unitName,employee.office,employee.department,employee.departmentName,employee.unit,employee.unitName].map(normalise).filter(Boolean);
-      return assignedOffices.includes(expected);
-    }
+       const access=await resolvePaymentFinanceAccountForOffice(env,user,designatedOffice);
+       return access.authorized===true;
+     }
 
 async function resolvePaymentSheetRequester(env,user) {
   const claims={user_id:String(user?.uid||""),email:String(user?.email||"")};
@@ -258,7 +265,8 @@ async function resolvePaymentSheetRequester(env,user) {
       :profile;
   const displayName=String(profile.displayName||profile.fullName||profile.name||[profile.firstName,profile.middleName,profile.lastName].filter(Boolean).join(" ")||"").trim();
   const appointmentTitle=String(appointment.title||appointment.position||appointment.designation||appointment.institutionalDesignation||profile.jobTitle||profile.position||profile.boardPosition||selectedRole||"").trim();
-  return {active:true,role:resolveGatewayAuthorityLabel(profile,selectedRole)||selectedRole,sourceCollection,displayName,appointmentTitle};
+  const testAccount=profile.testAccount===true||String(profile.accountEnvironment||"").toUpperCase()==="TEST";
+  return {active:true,role:resolveGatewayAuthorityLabel(profile,selectedRole)||selectedRole,sourceCollection,displayName,appointmentTitle,...(testAccount?{testAccount:true,testOwnerUid:String(profile.testAccountOwnerUid||profile.testOwnerUid||profile.testAccountOwnerFirebaseUid||"").trim()}:{})};
 }
 
 function getFirebaseProjectId(env) {
@@ -1326,6 +1334,7 @@ async function createFeatureModuleContext(moduleName, env) {
     },
     resolvePaymentSheetRequester: async user => resolvePaymentSheetRequester(env,user),
     resolvePaymentFinanceAuthority: async (user, designatedOffice) => resolvePaymentFinanceAuthorityForOffice(env,user,designatedOffice),
+     resolvePaymentFinanceAccount: async (user, designatedOffice) => resolvePaymentFinanceAccountForOffice(env,user,designatedOffice),
     resolvePaymentSeniorFinanceVerifier: async (user, preparerUid) => resolvePaymentSeniorFinanceVerifier(env,user,preparerUid),
     resolvePaymentExecutiveDirectorAuthority: async user => {
       const authority = await verifyGatewaySigningAuthority(env, user, "Executive Director");
