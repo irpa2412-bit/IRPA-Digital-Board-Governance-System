@@ -414,6 +414,7 @@ function AccountIdentityCheck({user,profile}){
     {record.appointment&&<p style={{margin:"6px 0"}}>Current appointment: <strong>{record.appointment.title||"Unspecified"}</strong> · {record.appointment.effectiveFrom||"Start not recorded"} to {record.appointment.effectiveTo||"No end recorded"}</p>}
     {!record.appointment&&record.collection==="employees"&&<p className="muted" style={{margin:"6px 0"}}>No current dated appointment was resolved for this Employee Register record.</p>}
     <small>Record environment: {record.isTest?"TEST":String(record.recordOrigin||"PRODUCTION").toUpperCase()}</small>
+    {record.isTest&&<p className="muted" style={{margin:"6px 0 0"}}>TEST owner link: {record.testOwnerLinkPresent?"present — ownership can be compared in the Payment Sheet audit":"missing — the audit cannot confirm common ownership until the approved register marker is added."}</p>}
     {record.isTest&&<p className="muted" style={{margin:"6px 0 0"}}>Audit note: TEST record; retain this identity separately and do not treat it as production authority.</p>}
    </article>):<p className="muted">No Member or Employee Register record was linked to this authenticated account.</p>}
   </div>
