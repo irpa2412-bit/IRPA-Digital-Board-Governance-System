@@ -1173,7 +1173,7 @@ test("current ED office-holder authority uses Employee Register UID plus its exp
   });
   const requester=testEnv.authenticatedContext("requester-ed-auth-test",{email:"requester@example.test"}).firestore();
   await assertSucceeds(requester.doc("workflowActions/ed-office-holder-test").set({
-    workflowType:"Authorization",module:"Authorization & Approvals",status:"Draft",stageIndex:0,
+    workflowType:"Authorization",module:"Authorization & Approvals",status:"Draft",stageIndex:0,recordOrigin:"TRIAL",
     requestedByUid:"requester-ed-auth-test",reviewerUid:"reviewer-ed-auth-test",
     approverUid:"ed-auth-test",approverEmployeeRegisterUid:"PCU-ED-0001",
     approverAuthorityRole:"Executive Director",approverEdUid:"PCU-ED-0001",
@@ -1198,7 +1198,7 @@ test("ED Firestore authorization fails closed when the current appointment or au
   });
   const requester=testEnv.authenticatedContext("requester-ed-fail-test",{email:"requester@example.test"}).firestore();
   await assertFails(requester.doc("workflowActions/ed-office-holder-fail-test").set({
-    workflowType:"Authorization",module:"Authorization & Approvals",status:"Draft",stageIndex:0,
+    workflowType:"Authorization",module:"Authorization & Approvals",status:"Draft",stageIndex:0,recordOrigin:"TRIAL",
     requestedByUid:"requester-ed-fail-test",reviewerUid:"reviewer-ed-fail-test",
     approverUid:"ed-fail-auth-test",approverEmployeeRegisterUid:"PCU-ED-FAIL-0001",
     approverAuthorityRole:"Executive Director",approverEdUid:"PCU-ED-FAIL-0001",
