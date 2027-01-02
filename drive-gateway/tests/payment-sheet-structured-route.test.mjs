@@ -113,7 +113,7 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   ownerCollectionEmail:"requester@example.org",ownerCollectionEmailConfirmation:"requester@example.org",
   paymentSheetDeclaration,
   signers:[
-   {email:"requester@example.org",paymentMethod:"bank_account",dailyAmountMinorUnits:3000000,days:3},
+   {email:"one@example.org",paymentMethod:"bank_account",dailyAmountMinorUnits:3000000,days:3},
    {email:"two@example.org",paymentMethod:"bank_account",dailyAmountMinorUnits:5000000,days:2}
   ]
  }});
@@ -137,6 +137,8 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
  assert.equal(sent.status,200);
  assertUnder45Seconds("parallel payee and owner link dispatch",dispatchStartedAt);
  assert.equal(mail.filter(item=>item.kind==="signer").length,2);
+ assert.deepEqual(mail.map(item=>item.email).sort(),["one@example.org","two@example.org"],"initial invitations go only to the two payees; requester is not a recipient");
+ assert.ok(mail.every(item=>item.kind==="signer"),"initial dispatch contains payee signing invitations only");
  assert.equal(mail.filter(item=>item.kind==="owner").length,0,"the requester receives no initial owner invitation");
  assert.equal(mail.filter(item=>item.kind==="authoriser").length,0,"payee dispatch must not send an authoriser link");
  const dispatchedRecord=await meta.get("paymentSheets",sheetId),issuedSecrets=[];
@@ -256,9 +258,13 @@ test("IT Specialist creates and sends, signer uses existing email-link flow, and
   return row.signerId;
  };
  delegationActive=false;
- const firstId=await signRow({index:0,user:"requester-uid",email:"requester@example.org"});
+ const firstId=await signRow({index:0,user:"requester-uid",email:"one@example.org"});
  const firstSignedRecord=await meta.get("paymentSheets",sheetId);
  assert.equal(firstSignedRecord.signers.find(row=>row.signerId===firstId)?.requesterNotice?.status,"FAILED","failed SMTP acceptance is retained after the payee signature is committed");
+ const financeBeforeAuthorisation=await call("/api/payment-sheets/finance-tasks",{user:"finance-uid"});
+ assert.equal(financeBeforeAuthorisation.status,200);
+ assert.equal((await financeBeforeAuthorisation.json()).tasks.some(task=>task.id===sheetId),false,"Finance receives no Payment Sheet before requester submission and authorisation");
+
  const returnedTasks=await call("/api/payment-sheets/requester-tasks");
  const returnedData=await returnedTasks.json();
  assert.equal(returnedData.tasks.length,1,"the requester can find the signed row even though its return email failed");
