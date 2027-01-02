@@ -171,6 +171,55 @@ test("requester email lookup fails closed for ambiguous register email and inval
 });
 
 
+test("the current ED office-holder wins over a co-held employee profile linked to the same Firebase UID",async()=>{
+ const {resolve}=makeResolver({employees:[
+  employee("PCU-ED-0001","Executive Director",{authUid:"ed-1",email:"ed@example.org"}),
+  employee("finance-record-1","Finance Manager",{authUid:"ed-1",email:"ed@example.org"})
+ ]});
+ const result=await resolve(verifiedUser("ed-1"));
+ assert.equal(result.capacity,"OFFICE_HOLDER");
+ assert.equal(result.authorityRole,"Executive Director");
+ assert.equal(result.uid,"ed-1");
+ assert.equal(result.edUid,"PCU-ED-0001");
+ assert.equal(result.employeeRegisterUid,"PCU-ED-0001");
+ assert.equal(result.delegationId,null);
+});
+
+test("the current ED office-holder wins over a co-held profile when linked through the Administrator UID",async()=>{
+ const {resolve}=makeResolver({employees:[
+  employee("PCU-ED-0001","Executive Director",{administratorUid:"ed-1",email:"ed@example.org"}),
+  employee("finance-record-1","Finance Manager",{authUid:"ed-1",email:"ed@example.org"})
+ ]});
+ const result=await resolve(verifiedUser("ed-1"));
+ assert.equal(result.capacity,"OFFICE_HOLDER");
+ assert.equal(result.authorityRole,"Executive Director");
+ assert.equal(result.edUid,"PCU-ED-0001");
+ assert.equal(result.employeeRegisterUid,"PCU-ED-0001");
+ assert.equal(result.delegationId,null);
+});
+
+test("ED nomination remains OFFICE_HOLDER when a co-held employee profile shares the registered email",async()=>{
+ const employees=[
+  employee("PCU-ED-0001","Executive Director",{administratorUid:"ed-1",email:"ed@example.org"}),
+  employee("finance-record-1","Finance Manager",{authUid:"ed-1",email:"ed@example.org"})
+ ];
+ const resolveEmail=createPaymentSheetAuthoriserEmailResolver({
+  getFirestoreAdminAccessToken:async()=>"token",
+  getFirestoreDocumentsByField:async(collection,field,value)=>{
+   const rows=collection==="employees"?employees:[];
+   return rows.filter(row=>String(row[field]??"")===String(value??"")).map(data=>({data,name:"projects/test/databases/(default)/documents/"+collection+"/"+(data.id||data.uid)}));
+  },
+  firestoreDocumentToPlain:raw=>raw?.data||raw,now:()=>NOW
+ });
+ const result=await resolveEmail("ed@example.org");
+ assert.equal(result.authorised,true);
+ assert.equal(result.capacity,"OFFICE_HOLDER");
+ assert.equal(result.uid,"ed-1");
+ assert.equal(result.edUid,"PCU-ED-0001");
+ assert.equal(result.employeeRegisterUid,"PCU-ED-0001");
+ assert.equal(result.delegationId,null);
+});
+
 test("the ED resolves through Employee Register authUid without confusing register UID with Firebase UID",async()=>{
  const {resolve}=makeResolver({employees:[employee("PCU-ED-0001","Executive Director",{authUid:"ed-1"})]});
  const result=await resolve(verifiedUser("ed-1"));
