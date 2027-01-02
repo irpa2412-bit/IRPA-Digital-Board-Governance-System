@@ -161,7 +161,7 @@ export function buildAuthenticatedLoginContext({ uid, email, firebaseClaims = {}
           effectiveTo:appointment.effectiveTo||appointment.effectiveToAt||appointment.endDate||null,
           current:appointment.current===true
         }:null,
-        isTest:testRecord(record),recordOrigin:record.recordOrigin||"PRODUCTION"};
+        isTest:testRecord(record),testOwnerLinkPresent:Boolean(record.testAccountOwnerUid||record.testOwnerUid||record.testAccountOwnerFirebaseUid),recordOrigin:record.recordOrigin||"PRODUCTION"};
     })
   ];
   const identityResolution=ambiguous?"AMBIGUOUS":
