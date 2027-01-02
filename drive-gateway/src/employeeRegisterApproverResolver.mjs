@@ -19,9 +19,10 @@ const boardSecretary = value => norm(value) === "boardsecretary";
 const ED_POSITION_COLLECTION="pcuTenants/irpa/jobDescriptions";
 const validEdPosition=row=>row?.positionId==="executive-director"&&row?.positionIdentityKey==="PCU_POSITION_UID"&&row?.uidLifecycle==="PERMANENT"&&row?.identityPurpose==="ORGANISATION_SYSTEM_OWNER"&&row?.ownerIdentityDesignation==="EXECUTIVE_DIRECTOR"&&Boolean(String(row?.positionUid||"").trim());
 async function readPermanentEdPosition(deps,env,token){
- const rows=await deps.getFirestoreDocumentsByField(env,ED_POSITION_COLLECTION,"positionId","executive-director",token,10);
- const matches=(Array.isArray(rows)?rows:[]).map(deps.firestoreDocumentToPlain).filter(validEdPosition);
- return matches.length===1?matches[0]:null;
+ if(typeof deps.getFirestoreDocument!=="function")return null;
+ const raw=await deps.getFirestoreDocument(env,"pcuTenants/irpa/jobDescriptions/jd-executive-director",token);
+ const position=raw?deps.firestoreDocumentToPlain(raw):null;
+ return validEdPosition(position)?position:null;
 }
 const director = value => {
   const role = norm(value);
