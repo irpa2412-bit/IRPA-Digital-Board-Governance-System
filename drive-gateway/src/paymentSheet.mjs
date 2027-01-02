@@ -1758,9 +1758,9 @@ export function createPaymentSheetService({meta,storage,env,renderMaskedPdf,noti
       const declarationRecord={accepted:true,version:declaration.version,text:requiredDeclarationText,acceptedAt:now().toISOString(),actorUid:String(requester.uid)};
       const title=clean(input.title),period=clean(input.period),ownerEmail=clean(input.ownerCollectionEmail).toLowerCase(),ownerEmailConfirmation=clean(input.ownerCollectionEmailConfirmation).toLowerCase();
       if(!["TRIAL","ACTUAL"].includes(String(input.dataMode||"")))throw fail("Select TRIAL or ACTUAL data mode explicitly.",422,"PAYMENT_SHEET_DATA_MODE_REQUIRED");
+      if(requesterIdentity?.testAccount===true&&input.dataMode!=="TRIAL")throw fail("A TEST requester account may create only TRIAL Payment Sheets.",403,"PAYMENT_SHEET_TEST_ACCOUNT_ACTUAL_DATA_FORBIDDEN");
       const actualOpen=await actualDataGateOpen();
       if(input.dataMode==="ACTUAL"&&(input.actualDataConfirmed!==true||!actualOpen))throw fail("ACTUAL payment-sheet creation is blocked because the explicit confirmation or Gateway ACTUAL-data gate is not satisfied.",403,"PAYMENT_SHEET_ACTUAL_DATA_GATE_CLOSED");
-      if(requesterIdentity?.testAccount===true&&input.dataMode!=="TRIAL")throw fail("A TEST requester account may create only TRIAL Payment Sheets.",403,"PAYMENT_SHEET_TEST_ACCOUNT_ACTUAL_DATA_FORBIDDEN");
       if(!title||title.length>180||!period||period.length>120)throw fail("A title and payment period are required.",422,"PAYMENT_SHEET_HEADER_REQUIRED");
       if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(ownerEmail)||ownerEmail.length>254)throw fail("A valid owner collection email is required.",422,"PAYMENT_SHEET_OWNER_EMAIL_REQUIRED");
       if(ownerEmailConfirmation!==ownerEmail)throw fail("Confirm the owner collection email before creating and sending the payment sheet.",422,"PAYMENT_SHEET_OWNER_EMAIL_CONFIRMATION_REQUIRED");
