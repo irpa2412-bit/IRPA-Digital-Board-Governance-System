@@ -66,7 +66,7 @@ test("active Administrator profile resolves the ED appointment through its expli
   assert.equal(result.authorityCapacity,"holder");
   assert.equal(result.authorityDisplayName,"Registered office identity");
   assert.equal(result.authorityAppointmentTitle,"Executive Director");
-  assert.equal(result.verificationMethod,"Active Administrator-to-Employee Register Link");
+  assert.equal(result.verificationMethod,"Permanent PCU Executive Director system-owner identity");
   assert.ok(h.calls.some(call=>call.collection==="employees"&&call.field==="administratorUid"&&call.value===principalUid));
 });
 
@@ -75,7 +75,7 @@ test("an Administrator profile alone cannot grant Executive Director authority",
   const h=makeVerifier({principalUid,adminProfile:firestoreDocument("adminProfiles/"+principalUid,{active:true})});
   await assert.rejects(
     ()=>h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director"),
-    error=>error.status===403&&/role does not match|no register record/i.test(error.message)
+    error=>error.status===403&&error.code==="ED_SYSTEM_OWNER_IDENTITY_UNLINKED"
   );
 });
 
@@ -110,7 +110,7 @@ test("ordinary UID-bound ED Employee Register verification remains unchanged",as
   const result=await h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director");
   assert.equal(result.verified,true);
   assert.equal(result.authoritySourceRecordId,principalUid);
-  assert.equal(result.verificationMethod,"Authenticated Gateway Member/Employee Register Match");
+  assert.equal(result.verificationMethod,"Permanent PCU Executive Director system-owner identity");
 });
 
 test("a current scoped and unrevoked ED delegation resolves to the ED appointment profile",async()=>{
