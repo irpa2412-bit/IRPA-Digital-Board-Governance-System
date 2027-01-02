@@ -1244,7 +1244,7 @@ table td{color:var(--text)}
   }
 }
 /* Payment Sheet requester return inbox: keep its heading readable on the dark raised panel. */
-#root .app-shell .main-area > .content-area .payment-sheet-requester-inbox .payment-sheet-requester-inbox-heading{
+#root .app-shell .main-area > .content-area:not(.dashboard-content-area) .active-portal-content .payment-sheet-requester-inbox h2.payment-sheet-requester-inbox-heading{
   color:#ffffff!important;
   -webkit-text-fill-color:#ffffff!important;
 }
